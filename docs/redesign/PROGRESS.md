@@ -30,5 +30,6 @@ Statuses: todo / doing / done / verified. On a resume, continue from the first l
 ## Resume point (2026-11-28)
 
 - NextBrain: everything merged on `feature/redesign` = `test` (front 19c852cd, back 714259e5); test env https://nextbrain.site/app-test/ updated to that.
-- Running: Alfaheem re-sync to those heads + one-time switch of its live theme to the blue kit at its next deploy (seed step, marker `alfaheem.kit_theme_applied`).
+- Alfaheem: synced to those heads and pushed on its `feature/redesign` (front da782e95, back 23901403); its seed switches the live theme to the blue kit once at the next deploy (marker `alfaheem.kit_theme_applied`).
+- Nothing running. Next only on owner request: merge to production + deploy (both products), or more changes.
 - Nothing on production/main, nothing deployed to production. Owner questions left: REPORT.md section 4 "Still open".
