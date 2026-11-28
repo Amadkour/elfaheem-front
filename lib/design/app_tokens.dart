@@ -311,8 +311,8 @@ abstract final class AppHeroMetrics {
   static double padBottom(double overlap) => overlap + AppSpace.md;
 
   /// AppFoldHead (D-1900): how deep the carved edge of the open head reaches, from 700 px / below it.
-  static const double carveWide = 84;
-  static const double carvePhone = 52;
+  static const double carveWide = 72;
+  static const double carvePhone = 44;
 
   /// The same edge on the folded bar.
   static const double carveBarWide = 20;
@@ -324,6 +324,12 @@ abstract final class AppHeroMetrics {
 
   /// One slow breath of the carve (a decorative loop: parked under Reduce motion).
   static const Duration carveBreath = Duration(seconds: 12);
+
+  /// The rounded corner where the canvas meets the shell's frame (the sidebar beside the head; the phone bar under
+  /// the page), open head / folded bar / phone bar.
+  static const double carveJoin = 36;
+  static const double carveJoinBar = 22;
+  static const double carveJoinNav = 24;
 }
 
 /// Border widths.

@@ -350,6 +350,8 @@ class _HomeScreenState extends State<HomeScreen> {
               final kicker = guest ? 'sa_greet_guest'.tr : studentGreetingKicker(_firstOr(user?.name, 'sir'.tr));
               return AppFoldHead(
                 maxWidth: kHomeWideMax,
+                // a sidebar at the reading start: the head turns down into it (one green frame, D-1900)
+                joinStart: !phone,
                 onRefresh: _refresh,
                 hero: hero,
                 body: body,

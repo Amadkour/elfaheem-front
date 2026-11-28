@@ -1,17 +1,25 @@
-// lib/design/app_fold_head.dart — the folding head (D-1900).
+// lib/design/app_fold_head.dart — the folding head and the shell's green field (D-1900).
 //
-// The page's top bar and its hero are ONE container in the hero colours, with a carved bottom edge (a scoop under
-// the reading start, a crest, a long tail rising to the end) instead of a straight line. Scrolling folds the
-// container into a bar of the usual toolbar height that keeps a smaller carve, and the body's first cards ride up
-// over the carve. A gold line and a small light travel along the edge and the carve breathes slowly (a decorative
-// loop, parked under Reduce motion).
+// The shell's chrome (the sidebar on a wide window, the phone bar) and the page's head share ONE green field: one
+// gradient laid over the whole window ([AppFieldScope]) that every green part paints its own piece of
+// ([AppFieldPaint]), so the sidebar, the head and the bar read as one frame around the page's light canvas. The
+// canvas meets the frame with rounded inner corners ([AppFieldEars] above the phone bar, the head's join beside the
+// sidebar).
 //
-//   AppFoldHead(toolbar: (context, fold) => …, hero: AppHero(surface: false, …), body: …, onRefresh: …)
-//   AppFoldTitle(open: 'Home', folded: 'Good evening, Faisal', fold: fold)   the bar's title, cross-folding
-//   AppCarveClipper / appCarveEdge                                          the carved edge (mirrors in RTL)
+// The page's top bar and its hero are one carved piece of that field: a long, smooth S edge (low under the reading
+// start, rising to the end) instead of a straight line. Scrolling lifts the canvas: the head shrinks into a bar of
+// the usual toolbar height that keeps a smaller carve, while the first cards ride over the edge. A gold line and a
+// small light travel along the edge, and the edge breathes slowly (a decorative loop, parked under Reduce motion).
+//
+//   AppFieldScope(child: …)                                  the window the field is laid over (the shells)
+//   AppFieldPaint(child: …)                                  paints its piece of the field under its child
+//   AppFieldEars(radius: …)                                  the canvas's rounded bottom corners above the phone bar
+//   AppFoldHead(toolbar: (context, fold) => …, hero: AppHero(surface: false, …), body: …, joinStart: …)
+//   AppFoldTitle(open: 'Home', folded: 'Good evening, Faisal', fold: fold)
 library;
 
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -23,54 +31,208 @@ import 'app_hero.dart';
 import 'app_refresh.dart';
 import 'app_tokens.dart';
 import 'chrome_button.dart' show ChromeBar;
+import 'motion/motion_drift.dart' show AppDriftShapes;
 
-/// The open bottom edge of a box of [size] whose straight bottom would sit at `size.height - depth`: from the
-/// reading end to the reading start. [phase] (−1 … 1) slides the scoop a little (the breath).
-Path appCarveEdge(Size size, double depth, {required bool rtl, double phase = 0}) {
-  final w = size.width, d = depth, b = size.height - depth;
-  final sh = 0.035 * phase;
-  // f: 0 at the reading start, 1 at the reading end
-  double x(double f) => rtl ? w * (1 - f) : w * f;
-  final p = Path()..moveTo(x(1), b - d * 0.25);
-  p.cubicTo(x(0.80 + sh), b - d * 0.45, x(0.66 + sh), b + d * 0.10, x(0.50 + sh), b + d * 0.55);
-  p.cubicTo(x(0.36 + sh), b + d * 0.95, x(0.16 + sh), b + d, x(0.06), b + d * 0.55);
-  p.quadraticBezierTo(x(0.02), b + d * 0.35, x(0), b + d * 0.10);
-  return p;
+// ─────────────────────────────────────────────────────────────────────────────
+// THE FIELD
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// The field's gradient over a window of [size]: the brand light at the reading start, top, spreading as a wide
+/// ellipse into the ink and the deep green (the sidebar's own fill, laid over the whole window).
+Gradient appFieldGradient(BuildContext context, Size size) {
+  final k = context.colors.kit;
+  final center = AlignmentDirectional.topStart.resolve(Directionality.of(context));
+  return RadialGradient(
+    center: center,
+    radius: 1,
+    colors: [k.primary, k.ink, k.deep],
+    stops: const [0, .45, 1],
+    transform: _FieldEllipse(center),
+  );
 }
 
-/// The whole carved box (the top edge straight, the bottom [appCarveEdge]).
-Path appCarvePath(Size size, double depth, {required bool rtl, double phase = 0}) {
-  final edge = appCarveEdge(size, depth, rtl: rtl, phase: phase);
-  final w = size.width, b = size.height - depth;
-  final endX = rtl ? 0.0 : w, startX = rtl ? w : 0.0;
+/// Stretches the field's circle into an ellipse that reaches across the window and down most of its height.
+class _FieldEllipse extends GradientTransform {
+  const _FieldEllipse(this.center);
+
+  final Alignment center;
+
+  @override
+  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
+    final s = bounds.shortestSide;
+    if (s <= 0) return null;
+    final c = center.withinRect(bounds);
+    final sx = 1.1 * bounds.width / s, sy = 0.95 * bounds.height / s;
+    return Matrix4.identity()
+      ..translateByDouble(c.dx, c.dy, 0, 1)
+      ..scaleByDouble(sx, sy, 1, 1)
+      ..translateByDouble(-c.dx, -c.dy, 0, 1);
+  }
+}
+
+/// The window the field is laid over: every [AppFieldPaint] under it paints its piece of the same gradient.
+class AppFieldScope extends StatefulWidget {
+  const AppFieldScope({super.key, required this.child});
+
+  final Widget child;
+
+  static GlobalKey? keyOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_FieldScopeData>()?.box;
+
+  @override
+  State<AppFieldScope> createState() => _AppFieldScopeState();
+}
+
+class _AppFieldScopeState extends State<AppFieldScope> {
+  final _box = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) => _FieldScopeData(box: _box, child: KeyedSubtree(key: _box, child: widget.child));
+}
+
+class _FieldScopeData extends InheritedWidget {
+  const _FieldScopeData({required this.box, required super.child});
+
+  final GlobalKey box;
+
+  @override
+  bool updateShouldNotify(_FieldScopeData oldWidget) => oldWidget.box != box;
+}
+
+/// Paints its piece of the field (the whole field is the [AppFieldScope]'s window; without a scope, its own box) under
+/// [child]. Place it where it does not scroll: the piece is worked out from where the box sits in the window.
+class AppFieldPaint extends SingleChildRenderObjectWidget {
+  const AppFieldPaint({super.key, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderFieldPaint(AppFieldScope.keyOf(context), context);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderFieldPaint renderObject) => renderObject
+    ..scope = AppFieldScope.keyOf(context)
+    ..host = context;
+}
+
+class _RenderFieldPaint extends RenderProxyBox {
+  _RenderFieldPaint(this.scope, this.host);
+
+  GlobalKey? scope;
+  BuildContext host;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final origin = scope?.currentContext?.findRenderObject();
+    var field = offset & size;
+    if (origin is RenderBox && origin.hasSize && origin != this) {
+      try {
+        final at = localToGlobal(Offset.zero, ancestor: origin);
+        field = Rect.fromLTWH(offset.dx - at.dx, offset.dy - at.dy, origin.size.width, origin.size.height);
+      } catch (_) {
+        // not under the scope's box after all: its own box
+      }
+    }
+    final dir = Directionality.maybeOf(host) ?? TextDirection.ltr;
+    context.canvas.drawRect(
+      offset & size,
+      Paint()..shader = appFieldGradient(host, field.size).createShader(field, textDirection: dir),
+    );
+    super.paint(context, offset);
+  }
+}
+
+/// The canvas's two rounded bottom corners where it meets a green bar under it (the phone bar): a strip [radius]
+/// high whose two corners are the field.
+class AppFieldEars extends StatelessWidget {
+  const AppFieldEars({super.key, this.radius = AppHeroMetrics.carveJoinNav});
+
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: SizedBox(
+          height: radius,
+          child: ClipPath(clipper: _EarsClipper(radius), child: const AppFieldPaint(child: SizedBox.expand())),
+        ),
+      );
+}
+
+class _EarsClipper extends CustomClipper<Path> {
+  const _EarsClipper(this.r);
+
+  final double r;
+
+  @override
+  Path getClip(Size size) {
+    final w = size.width;
+    return Path()
+      ..moveTo(0, 0)
+      ..arcToPoint(Offset(r, r), radius: Radius.circular(r), clockwise: false)
+      ..lineTo(0, r)
+      ..close()
+      ..moveTo(w, 0)
+      ..arcToPoint(Offset(w - r, r), radius: Radius.circular(r))
+      ..lineTo(w, r)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(_EarsClipper old) => old.r != r;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// THE CARVE
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// The carve's open bottom edge on a box of [size]: from the reading end (high, `size.height - join - depth`) in one
+/// long smooth S down to the reading start (low, `size.height - join`), both ends flat. [join] > 0 leaves room for
+/// the rounded corner at the start ([appCarvePath] draws it); [phase] (−1 … 1) slides the S a little (the breath).
+Path appCarveEdge(Size size, double depth, {required bool rtl, double join = 0, double phase = 0}) {
+  final w = size.width, low = size.height - join, high = low - depth;
+  // f: 0 at the reading start, 1 at the reading end
+  double x(double f) => rtl ? w * (1 - f) : w * f;
+  final sh = 0.04 * phase;
+  final startF = w <= 0 ? 0.0 : join / w;
   return Path()
-    ..moveTo(startX, 0)
-    ..lineTo(endX, 0)
-    ..lineTo(endX, b - depth * 0.25)
-    ..extendWithPath(edge, Offset.zero)
-    ..lineTo(startX, 0)
+    ..moveTo(x(1), high)
+    ..cubicTo(x(0.66 + sh), high, x(0.42 + sh), low, x(math.max(startF, 0.12 + sh / 2)), low)
+    ..lineTo(x(startF), low);
+}
+
+/// The whole carved piece: the top edge straight, the bottom [appCarveEdge], and with [join] > 0 a rounded corner
+/// at the reading start that turns the edge down into the start side (where the sidebar meets the canvas).
+Path appCarvePath(Size size, double depth, {required bool rtl, double join = 0, double phase = 0}) {
+  final w = size.width, h = size.height, low = h - join;
+  double x(double f) => rtl ? w * (1 - f) : w * f;
+  final p = Path()
+    ..moveTo(x(0), 0)
+    ..lineTo(x(1), 0)
+    ..lineTo(x(1), low - depth)
+    ..extendWithPath(appCarveEdge(size, depth, rtl: rtl, join: join, phase: phase), Offset.zero);
+  if (join > 0) p.arcToPoint(Offset(x(0), h), radius: Radius.circular(join), clockwise: rtl);
+  return p
+    ..lineTo(x(0), 0)
     ..close();
 }
 
 /// Clips to [appCarvePath].
 class AppCarveClipper extends CustomClipper<Path> {
-  const AppCarveClipper({required this.depth, required this.rtl, this.phase = 0});
+  const AppCarveClipper({required this.depth, required this.rtl, this.join = 0, this.phase = 0});
 
-  final double depth;
+  final double depth, join, phase;
   final bool rtl;
-  final double phase;
 
   @override
-  Path getClip(Size size) => appCarvePath(size, depth, rtl: rtl, phase: phase);
+  Path getClip(Size size) => appCarvePath(size, depth, rtl: rtl, join: join, phase: phase);
 
   @override
-  bool shouldReclip(AppCarveClipper old) => old.depth != depth || old.rtl != rtl || old.phase != phase;
+  bool shouldReclip(AppCarveClipper old) =>
+      old.depth != depth || old.rtl != rtl || old.join != join || old.phase != phase;
 }
 
-/// The gold line along the carve's tail and crest, and the small light that travels on it.
+/// The gold line along the middle of the S, the small light that travels on it, and (folded) the bar's shadow.
 class _CarveAccent extends CustomPainter {
   _CarveAccent({
     required this.depth,
+    required this.join,
     required this.rtl,
     required this.phase,
     required this.ink,
@@ -80,54 +242,57 @@ class _CarveAccent extends CustomPainter {
     this.shadowElevation = 0,
   });
 
-  final double depth;
+  final double depth, join, phase, opacity, travel, shadowElevation;
   final bool rtl;
-  final double phase;
   final Color ink;
-  final double opacity;
-
-  /// 0 … 1: where the light is along the line.
-  final double travel;
-
-  /// The folded bar's drop shadow (null = none).
   final Color? shadow;
-  final double shadowElevation;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (shadow != null && shadowElevation > 0) {
-      canvas.drawShadow(appCarvePath(size, depth, rtl: rtl, phase: phase), shadow!, shadowElevation, false);
+      // a soft shade under the edge only (a path shadow would also fall along the sides, onto the sidebar)
+      canvas.drawPath(
+        appCarveEdge(size, depth, rtl: rtl, join: join, phase: phase).shift(Offset(0, shadowElevation / 2)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = shadowElevation
+          ..color = shadow!.withValues(alpha: 0.18)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, shadowElevation),
+      );
     }
     if (opacity <= 0) return;
-    final edge = appCarveEdge(size, depth, rtl: rtl, phase: phase);
-    final m = edge.computeMetrics().firstOrNull;
-    if (m == null) return;
-    // the line: the tail and the crest (the first 55 % from the reading end), fading at both ends
-    final from = m.length * 0.04, to = m.length * 0.58;
-    final line = m.extractPath(from, to);
+    final m = appCarveEdge(size, depth, rtl: rtl, join: join, phase: phase).computeMetrics().firstOrNull;
+    if (m == null || m.length <= 0) return;
+    final from = m.length * 0.08, to = m.length * 0.78;
     final a = m.getTangentForOffset(from)!.position, z = m.getTangentForOffset(to)!.position;
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = AppBorder.line - AppBorder.hairline / 2
-      ..shader = LinearGradient(colors: [
-        ink.withValues(alpha: 0),
-        ink.withValues(alpha: 0.9 * opacity),
-        ink.withValues(alpha: 0.9 * opacity),
-        ink.withValues(alpha: 0),
-      ], stops: const [0, .25, .7, 1]).createShader(Rect.fromPoints(a, z));
-    canvas.drawPath(line, stroke);
-    // the travelling light
-    final at = m.getTangentForOffset(from + (to - from) * (0.1 + 0.8 * travel))!.position;
-    canvas.drawCircle(at, depth * 0.32, Paint()
-      ..color = ink.withValues(alpha: 0.35 * opacity)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, depth * 0.22));
-    canvas.drawCircle(at, AppBorder.line, Paint()..color = ink.withValues(alpha: opacity));
+    canvas.drawPath(
+      m.extractPath(from, to),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = AppBorder.strong
+        ..shader = LinearGradient(colors: [
+          ink.withValues(alpha: 0),
+          ink.withValues(alpha: 0.85 * opacity),
+          ink.withValues(alpha: 0.85 * opacity),
+          ink.withValues(alpha: 0),
+        ], stops: const [0, .3, .7, 1]).createShader(Rect.fromPoints(a, z)),
+    );
+    final at = m.getTangentForOffset(from + (to - from) * (0.15 + 0.7 * travel))!.position;
+    final glow = math.max(AppSpace.sm, depth * 0.3);
+    canvas.drawCircle(
+        at,
+        glow,
+        Paint()
+          ..color = ink.withValues(alpha: 0.3 * opacity)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, glow * 0.7));
+    canvas.drawCircle(at, AppBorder.line - AppBorder.hairline, Paint()..color = ink.withValues(alpha: opacity));
   }
 
   @override
   bool shouldRepaint(_CarveAccent old) =>
       old.depth != depth ||
+      old.join != join ||
       old.rtl != rtl ||
       old.phase != phase ||
       old.ink != ink ||
@@ -136,6 +301,10 @@ class _CarveAccent extends CustomPainter {
       old.shadow != shadow ||
       old.shadowElevation != shadowElevation;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// THE FOLDING HEAD
+// ─────────────────────────────────────────────────────────────────────────────
 
 /// The folding head (see the file header).
 class AppFoldHead extends StatefulWidget {
@@ -148,21 +317,25 @@ class AppFoldHead extends StatefulWidget {
     this.maxWidth = double.infinity,
     this.set,
     this.bottomGap = AppSpace.xl,
+    this.joinStart = false,
   });
 
   /// The bar's row (title + actions, in the on-hero inks; chrome buttons draw as glass). [fold] goes 0 (open) → 1
   /// (folded into the bar).
   final Widget Function(BuildContext context, double fold) toolbar;
 
-  /// The hero's content on the container ([AppHero] with `surface: false`).
+  /// The hero's content ([AppHero] with `surface: false`): the head paints the field under it.
   final Widget hero;
   final Widget body;
   final Future<void> Function()? onRefresh;
 
-  /// The content's width cap (the container itself always spans the page).
+  /// The content's width cap (the head itself always spans the page).
   final double maxWidth;
   final KitSet? set;
   final double bottomGap;
+
+  /// A sidebar stands at the reading start: the edge turns down into it with a rounded corner.
+  final bool joinStart;
 
   /// True from 700 px (the hero's own wide step).
   static bool wideOf(BuildContext context) => MediaQuery.sizeOf(context).width >= 700;
@@ -193,6 +366,8 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
     if (mounted && h != _headH) setState(() => _headH = h);
   }
 
+  double get _off => _scroll.hasClients ? math.max(0.0, _scroll.offset) : 0.0;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -203,8 +378,12 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
     final barH = top + (wide ? AppDashSize.topBarWide : AppDashSize.topBarPhone);
     final depth = wide ? AppHeroMetrics.carveWide : AppHeroMetrics.carvePhone;
     final barDepth = wide ? AppHeroMetrics.carveBarWide : AppHeroMetrics.carveBarPhone;
+    final join = widget.joinStart ? AppHeroMetrics.carveJoin : 0.0;
+    final barJoin = widget.joinStart ? AppHeroMetrics.carveJoinBar : 0.0;
     final overlap = wide ? AppHeroMetrics.carveOverlapWide : AppHeroMetrics.carveOverlapPhone;
     final ink = c.kit.warmOnDark;
+    // the folded bar's box: the toolbar row, then its carve and its corner under it
+    final barBox = barH + barDepth + barJoin;
 
     Widget capped(Widget child) => Align(
           alignment: Alignment.topCenter,
@@ -212,112 +391,125 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
         );
     double phase() => _breath.value * 2 - 1;
 
-    // the open container: the bar's room, the hero, the carve — one surface
-    final container = _SizeReport(
-      onHeight: _measured,
-      child: AnimatedBuilder(
-        animation: _breath,
-        builder: (context, child) => CustomPaint(
-          foregroundPainter: _CarveAccent(
-            depth: depth,
-            rtl: rtl,
-            phase: phase(),
-            ink: ink,
-            opacity: 1,
-            travel: _breath.value,
-          ),
-          child: ClipPath(clipper: AppCarveClipper(depth: depth, rtl: rtl, phase: phase()), child: child),
-        ),
-        child: AppHeroSurface(
-          set: s,
-          child: Padding(
-            padding: EdgeInsets.only(top: barH, bottom: depth * 0.8),
-            // the hero's content drifts up a little slower than the page and fades before it slides under the bar
-            child: AnimatedBuilder(
-              animation: _scroll,
-              builder: (context, child) {
-                final off = _scroll.hasClients ? math.max(0.0, _scroll.offset) : 0.0;
-                // gone before its first line reaches the bar's title
-                final fade = (1 - off / math.max(1.0, (barH - top) * 2.2)).clamp(0.0, 1.0);
-                return Opacity(
-                  opacity: fade,
-                  child: Transform.translate(offset: Offset(0, off * 0.35), child: child),
-                );
-              },
-              child: capped(widget.hero),
+    // the head's height now, and how far its carve has turned into the bar's (0 open … 1 bar)
+    // the scroll where the first card reaches the folded bar; the head shrinks a little faster than the page so the
+    // cards slide off its carve exactly then (and from there on pass under the bar)
+    final ride = overlap + join;
+    final reach = math.max(1.0, _headH - ride - barBox);
+    ({double h, double depth, double join, double k}) geometry() {
+      final full = _headH == 0 ? barBox + depth + join : _headH;
+      final rate = _headH == 0 ? 1.0 : (_headH - barBox) / reach;
+      final h = math.max(barBox, full - _off * rate);
+      final k = ((h - barBox) / math.max(1.0, depth * 2)).clamp(0.0, 1.0);
+      return (h: h, depth: lerpDouble(barDepth, depth, k)!, join: lerpDouble(barJoin, join, k)!, k: k);
+    }
+
+    // 1. the field piece behind everything: it does not scroll, it shrinks (the canvas rises over it)
+    final backdrop = AnimatedBuilder(
+      animation: Listenable.merge([_scroll, _breath]),
+      builder: (context, _) {
+        final g = geometry();
+        return SizedBox(
+          height: g.h,
+          child: CustomPaint(
+            foregroundPainter: _CarveAccent(
+              depth: g.depth,
+              join: g.join,
+              rtl: rtl,
+              phase: phase(),
+              ink: ink,
+              opacity: 1,
+              travel: _breath.value,
+            ),
+            child: ClipPath(
+              clipper: AppCarveClipper(depth: g.depth, join: g.join, rtl: rtl, phase: phase()),
+              child: AppFieldPaint(
+                child: Opacity(
+                  opacity: g.k,
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minHeight: math.max(_headH, g.h),
+                    maxHeight: math.max(_headH, g.h),
+                    child: AppDriftShapes(set: s, compact: !wide),
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
 
+    // 2. the page: the hero's content over the field (it drifts up slower and fades before it meets the bar), then
+    // the body riding over the carve
+    // (clipped to the head's shape as it is now: nothing of it ever shows on the canvas)
+    final hero = _SizeReport(
+      onHeight: _measured,
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_scroll, _breath]),
+        builder: (context, child) {
+          final off = _off;
+          final g = geometry();
+          final fade = (1 - off / math.max(1.0, (barH - top) * 1.5)).clamp(0.0, 1.0);
+          return ClipPath(
+            clipper: _ScrolledCarve(depth: g.depth, join: g.join, rtl: rtl, phase: phase(), height: g.h, scrolled: off),
+            child: Opacity(opacity: fade, child: Transform.translate(offset: Offset(0, off * 0.35), child: child)),
+          );
+        },
+        child: Padding(padding: EdgeInsets.only(top: barH, bottom: AppSpace.md), child: capped(widget.hero)),
+      ),
+    );
     Widget scroll = CustomScrollView(
       controller: _scroll,
       physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       slivers: [
-        SliverToBoxAdapter(child: AppHeroOverlap(overlap: overlap, hero: container, body: capped(widget.body))),
+        SliverToBoxAdapter(child: AppHeroOverlap(overlap: ride, hero: hero, body: capped(widget.body))),
         SliverToBoxAdapter(child: SizedBox(height: widget.bottomGap)),
       ],
     );
     if (widget.onRefresh != null) scroll = AppRefresh(onRefresh: widget.onRefresh!, edgeOffset: barH, child: scroll);
 
+    // 3. the bar over the page: once the cards reach it, its own piece of the field covers them; the toolbar row
     final bar = AnimatedBuilder(
       animation: Listenable.merge([_scroll, _breath]),
       builder: (context, _) {
-        final off = _scroll.hasClients ? math.max(0.0, _scroll.offset) : 0.0;
-        // folded once the first cards reach the bar
-        final span = math.max(1.0, _headH - barH - overlap - depth * 0.4);
-        final t = _headH == 0 ? 0.0 : Curves.easeInOut.transform((off / span).clamp(0.0, 1.0));
-        // the bar's own surface, line and shadow come in over the second half (the container still shows before)
-        final u = ((t - 0.4) / 0.6).clamp(0.0, 1.0);
+        final off = _off;
+        final fold = _headH == 0 ? 0.0 : Curves.easeInOut.transform((off / reach).clamp(0.0, 1.0));
+        // the bar's own piece covers the cards once they pass under it (the head is the bar's shape by then)
+        final u = _headH > 0 && off >= reach ? 1.0 : 0.0;
         return SizedBox(
-          height: barH + barDepth,
+          height: barBox,
           child: Stack(clipBehavior: Clip.none, children: [
-            if (u > 0 && _headH > 0)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    // the shadow under the folded bar, then the container's own paint at the same place
-                    painter: _CarveAccent(
-                      depth: barDepth,
-                      rtl: rtl,
-                      phase: phase(),
-                      ink: ink,
-                      opacity: 0,
-                      travel: 0,
-                      shadow: c.shadowTone,
-                      shadowElevation: AppSpace.xs * u,
-                    ),
-                    child: ClipPath(
-                      clipper: AppCarveClipper(depth: barDepth, rtl: rtl, phase: phase()),
-                      child: Opacity(
-                        opacity: u,
-                        child: OverflowBox(
-                          alignment: Alignment.topCenter,
-                          minHeight: _headH,
-                          maxHeight: _headH,
-                          child: Transform.translate(
-                            // the slice of the container under the bar; past its end, its last slice
-                            offset: Offset(0, -math.min(off, math.max(0.0, _headH - barH - barDepth - depth))),
-                            child: AppHeroSurface(set: s, shapes: false, child: const SizedBox.expand()),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             if (u > 0)
               Positioned.fill(
                 child: IgnorePointer(
                   child: CustomPaint(
                     painter: _CarveAccent(
                       depth: barDepth,
+                      join: barJoin,
+                      rtl: rtl,
+                      phase: phase(),
+                      ink: ink,
+                      opacity: 0,
+                      travel: 0,
+                      shadow: c.shadowTone,
+                      shadowElevation: AppSpace.sm,
+                    ),
+                    foregroundPainter: _CarveAccent(
+                      depth: barDepth,
+                      join: barJoin,
                       rtl: rtl,
                       phase: phase(),
                       ink: ink,
                       opacity: u,
                       travel: _breath.value,
+                    ),
+                    child: Opacity(
+                      opacity: u,
+                      child: ClipPath(
+                        clipper: AppCarveClipper(depth: barDepth, join: barJoin, rtl: rtl, phase: phase()),
+                        child: const AppFieldPaint(child: SizedBox.expand()),
+                      ),
                     ),
                   ),
                 ),
@@ -330,7 +522,7 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
               child: ChromeBar(
                 child: DefaultTextStyle.merge(
                   style: TextStyle(color: c.onHero),
-                  child: IconTheme.merge(data: IconThemeData(color: c.onHero), child: widget.toolbar(context, t)),
+                  child: IconTheme.merge(data: IconThemeData(color: c.onHero), child: widget.toolbar(context, fold)),
                 ),
               ),
             ),
@@ -340,10 +532,39 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
     );
 
     return Stack(children: [
+      Positioned(top: 0, left: 0, right: 0, child: IgnorePointer(child: backdrop)),
       Positioned.fill(child: scroll),
       Positioned(top: 0, left: 0, right: 0, child: bar),
     ]);
   }
+}
+
+/// [appCarvePath] of a head [height] high, in the coordinates of a box scrolled up by [scrolled].
+class _ScrolledCarve extends CustomClipper<Path> {
+  const _ScrolledCarve({
+    required this.depth,
+    required this.join,
+    required this.rtl,
+    required this.phase,
+    required this.height,
+    required this.scrolled,
+  });
+
+  final double depth, join, phase, height, scrolled;
+  final bool rtl;
+
+  @override
+  Path getClip(Size size) =>
+      appCarvePath(Size(size.width, height), depth, rtl: rtl, join: join, phase: phase).shift(Offset(0, scrolled));
+
+  @override
+  bool shouldReclip(_ScrolledCarve old) =>
+      old.depth != depth ||
+      old.join != join ||
+      old.rtl != rtl ||
+      old.phase != phase ||
+      old.height != height ||
+      old.scrolled != scrolled;
 }
 
 /// The bar's title: [open] while the head is open; as it folds, [open] lifts away and [folded] rises in its place.
@@ -363,7 +584,7 @@ class AppFoldTitle extends StatelessWidget {
     final style = AppType.section(context).copyWith(color: c.onHero, height: 1.25);
     final f = folded;
     final swap = f == null ? 0.0 : Curves.easeInOut.transform(((fold - 0.45) / 0.45).clamp(0.0, 1.0));
-    final lift = AppSpace.md;
+    const lift = AppSpace.md;
     Widget line(String text, double opacity, double dy) => Opacity(
           opacity: opacity,
           child: Transform.translate(

@@ -10,6 +10,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/core/home/me_home.dart';
 import 'package:flutter_education_app/design/app_fold_head.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeIconButton;
 import 'package:flutter_education_app/features/home/student/home_hero.dart';
@@ -63,12 +64,66 @@ List<MeLiveRoom> _live() => [
 
 Widget _icon(IconData i, [int badge = 0]) => ChromeIconButton(icon: i, label: 'x', badge: badge, onTap: () {});
 
-Widget _page() {
+// the shell around the page: a sidebar at the start (wide) or the phone bar under it, both the same green field
+Widget _page() => Builder(builder: (context) {
+      final phone = MediaQuery.sizeOf(context).width < 700;
+      final c = context.colors;
+      Widget navIcon(IconData i, String label, {bool on = false}) => Expanded(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(i, color: on ? c.onHero : c.onHeroMuted),
+              Text(label, style: AppType.meta(context).copyWith(color: on ? c.onHero : c.onHeroMuted)),
+            ]),
+          );
+      if (phone) {
+        return AppFieldScope(
+          child: Column(children: [
+            Expanded(child: Stack(children: [Positioned.fill(child: _head(joinStart: false)), const Positioned(left: 0, right: 0, bottom: 0, child: AppFieldEars())])),
+            AppFieldPaint(
+              child: SizedBox(
+                height: 72,
+                child: Row(children: [
+                  navIcon(Icons.home_rounded, 'الرئيسية', on: true),
+                  navIcon(Icons.menu_book_rounded, 'دوراتي'),
+                  navIcon(Icons.calendar_month_rounded, 'جدولي'),
+                  navIcon(Icons.sports_esports_rounded, 'العب'),
+                  navIcon(Icons.person_rounded, 'حسابي'),
+                ]),
+              ),
+            ),
+          ]),
+        );
+      }
+      return AppFieldScope(
+        child: Row(children: [
+          AppFieldPaint(
+            child: SizedBox(
+              width: 248,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.md),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('NextBrain', style: AppType.section(context).copyWith(color: c.onHero)),
+                  const SizedBox(height: AppSpace.lg),
+                  for (final t in ['الرئيسية', 'كورساتي', 'جدولي', 'المتجر', 'الألعاب', 'حسابي'])
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+                      child: Text(t, style: AppType.label(context).copyWith(color: c.onHero)),
+                    ),
+                ]),
+              ),
+            ),
+          ),
+          Expanded(child: _head(joinStart: true)),
+        ]),
+      );
+    });
+
+Widget _head({required bool joinStart}) {
   final h = _home();
   final name = _ar ? 'فيصل' : 'Faisal';
   return AppAreaScope(
     area: AppArea.home,
     child: AppFoldHead(
+      joinStart: joinStart,
       maxWidth: 1440,
       bottomGap: 900,
       hero: StudentHomeHero(

@@ -75,6 +75,7 @@ import '../utils/widget/app_navigator.dart' show AppNavigator;
 import '../utils/widget/app_network_image.dart';
 import '../utils/widget/base_page.dart';
 import 'app_focus_mode.dart' show AppFocusMode, AppFocusToggle;
+import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppFieldEars;
 import 'app_area.dart';
 import 'app_contrast.dart' show ensureContrast;
 import 'app_gradients.dart' show AppBrandLayer, BrandInk;
@@ -302,40 +303,6 @@ class _CountPill extends StatelessWidget {
         style: AppType.overline(context).copyWith(color: ink, height: 1.1, letterSpacing: 0, fontWeight: FontWeight.w600),
       ),
     );
-  }
-}
-
-/// The sidebar / rail fill (KIT_SPEC §6.2): a radial light of the brand primary at the top-start corner, through the
-/// ink, to the deep, stretched down the panel like the reference's 140 % × 70 % ellipse.
-/// TODO(rd/kit step 7): AppBrandLayer.sidebar returns this gradient; read it from there once it lands.
-RadialGradient _sideFill(BuildContext context) {
-  final k = context.colors.kit;
-  final center = AlignmentDirectional.topStart.resolve(Directionality.of(context));
-  return RadialGradient(
-    center: center,
-    radius: 1.4,
-    colors: [k.primary, k.ink, k.deep],
-    stops: const [0, .45, 1],
-    transform: _TallEllipse(center),
-  );
-}
-
-/// Stretches a radial gradient down a tall box: the light reaches 70 % of the height, as in the reference.
-class _TallEllipse extends GradientTransform {
-  const _TallEllipse(this.center);
-
-  final Alignment center;
-
-  @override
-  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
-    final side = bounds.shortestSide;
-    if (side <= 0) return null;
-    final sy = (0.7 * bounds.height) / (1.4 * side);
-    if (sy <= 1) return null;
-    final o = center.withinRect(bounds);
-    return Matrix4.translationValues(o.dx, o.dy, 0)
-      ..multiply(Matrix4.diagonal3Values(1, sy, 1))
-      ..multiply(Matrix4.translationValues(-o.dx, -o.dy, 0));
   }
 }
 
@@ -849,7 +816,8 @@ class WideShell extends StatelessWidget {
     final barShown = showTopBar &&
         !(ShellScope.maybeOf(context)?.activeCanPop ?? false) &&
         (focus || !dashboardItems[current].foldHead);
-    return BasePage(
+    return AppFieldScope(
+      child: BasePage(
       child: Row(
         children: [
           _FocusFold(
@@ -893,6 +861,7 @@ class WideShell extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }
@@ -911,10 +880,11 @@ class _SidePanel extends StatelessWidget {
     final c = context.colors;
     return SizedBox(
       width: width,
-      child: DecoratedBox(
+      // D-1900: the sidebar is its piece of the window's green field (one gradient with the head and the phone bar)
+      child: AppFieldPaint(
         key: const ValueKey('app.shell.side'),
+        child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: _sideFill(context),
           // dark mode: a hairline of the ink so the deep panel still has an edge on the dark canvas
           border: c.isDark ? BorderDirectional(end: BorderSide(color: c.heroDivider, width: AppBorder.hairline)) : null,
         ),
@@ -934,6 +904,7 @@ class _SidePanel extends StatelessWidget {
             ),
           ]),
         ),
+      ),
       ),
     );
   }
@@ -2012,7 +1983,8 @@ class RailShell extends StatelessWidget {
     final barShown = showTopBar &&
         !(ShellScope.maybeOf(context)?.activeCanPop ?? false) &&
         (focus || !dashboardItems[current].foldHead);
-    return BasePage(
+    return AppFieldScope(
+      child: BasePage(
       child: Row(
         children: [
           _FocusFold(
@@ -2049,6 +2021,7 @@ class RailShell extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }
@@ -2164,14 +2137,24 @@ class MobileShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final current = currentIndex.clamp(0, dashboardItems.length - 1);
     final tabs = body ?? LazyTabStack(index: current, items: dashboardItems);
-    return BasePage(
-      bottomNavigationBar:
-          _BottomNav(onSelect: onTap, index: current, dashboardItems: dashboardItems, onLongPress: onCustomize),
-      // one Column always, so the keyed tab stack keeps its place when the strip comes and goes
-      child: Column(children: [
-        if (top != null) SafeArea(bottom: false, child: top!),
-        Expanded(child: MediaQuery.removePadding(context: context, removeTop: top != null, child: tabs)),
-      ]),
+    // D-1900: a tab with a folding head joins the phone bar to it — the bar is the same green field, and the canvas
+    // meets it with rounded corners
+    final field = dashboardItems[current].foldHead;
+    return AppFieldScope(
+      child: BasePage(
+        bottomNavigationBar: _BottomNav(
+            onSelect: onTap, index: current, dashboardItems: dashboardItems, onLongPress: onCustomize, field: field),
+        // one Column always, so the keyed tab stack keeps its place when the strip comes and goes
+        child: Column(children: [
+          if (top != null) SafeArea(bottom: false, child: top!),
+          Expanded(
+            child: Stack(children: [
+              Positioned.fill(child: MediaQuery.removePadding(context: context, removeTop: top != null, child: tabs)),
+              if (field) const Positioned(left: 0, right: 0, bottom: 0, child: AppFieldEars()),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 }
@@ -2228,7 +2211,11 @@ class _BottomNav extends StatelessWidget {
   final List<DashboardItem> dashboardItems;
   final VoidCallback? onLongPress;
 
-  const _BottomNav({required this.index, required this.onSelect, required this.dashboardItems, this.onLongPress});
+  const _BottomNav(
+      {required this.index, required this.onSelect, required this.dashboardItems, this.onLongPress, this.field = false});
+
+  /// The bar is the window's green field (a tab with a folding head, D-1900): glass blob, on-hero inks.
+  final bool field;
 
   /// The bar's padding around its row: the blob fills the row exactly.
   static const EdgeInsets _pad = EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.xs, AppSpace.xs, AppSpace.sm);
@@ -2240,12 +2227,16 @@ class _BottomNav extends StatelessWidget {
     final active = slots.indexWhere((sl) => sl.members.contains(index));
     final area = active < 0 ? null : dashboardItems[index].area;
     final set = area == null ? AppAreaScope.of(context) : c.kit.area(area);
-    return DecoratedBox(
+    final blob = field ? c.heroGlass : set.tint;
+    final ink = field ? c.onHero : set.ink;
+    Widget bar = DecoratedBox(
       key: const ValueKey('app.shell.bottom'),
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
-      ),
+      decoration: field
+          ? const BoxDecoration()
+          : BoxDecoration(
+              color: c.cardBg,
+              border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
+            ),
       child: SafeArea(
         top: false,
         child: SizedBox(
@@ -2257,7 +2248,7 @@ class _BottomNav extends StatelessWidget {
             inset: _pad,
             gap: AppSpace.xxs,
             radius: BorderRadius.circular(AppRadius.nav),
-            color: active < 0 ? set.tint.withValues(alpha: 0) : set.tint,
+            color: active < 0 ? blob.withValues(alpha: 0) : blob,
             child: Padding(
               padding: _pad,
               child: Row(
@@ -2274,13 +2265,13 @@ class _BottomNav extends StatelessWidget {
                               index: index,
                               onSelect: onSelect,
                               onLongPress: onLongPress,
-                              ink: set.ink)
+                              ink: ink)
                           : _BottomTab(
                               item: dashboardItems[sl.members.single],
                               active: sl.members.single == index,
                               onTap: () => onSelect(sl.members.single),
                               onLongPress: onLongPress,
-                              ink: set.ink),
+                              ink: ink),
                     ),
                 ],
               ),
@@ -2289,6 +2280,8 @@ class _BottomNav extends StatelessWidget {
         ),
       ),
     );
+    if (field) bar = AppFieldPaint(child: ChromeBar(child: bar));
+    return bar;
   }
 }
 
@@ -2509,6 +2502,7 @@ class _BottomTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final onField = ChromeBar.of(context);
     return Semantics(
       button: true,
       selected: active,
@@ -2531,7 +2525,7 @@ class _BottomTab extends StatelessWidget {
                     selected: active,
                     box: AppIconSize.lg,
                     fallback: Icon(active ? item.selectedIcon : item.icon,
-                        size: AppIconSize.lg, color: active ? ink : c.textMedium),
+                        size: AppIconSize.lg, color: active ? ink : (onField ? c.onHeroMuted : c.textMedium)),
                   ),
                   if (n > 0)
                     PositionedDirectional(
@@ -2546,7 +2540,8 @@ class _BottomTab extends StatelessWidget {
                 item.label.tr,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: BottomNavMetrics.labelStyle(context, active: active),
+                style: BottomNavMetrics.labelStyle(context, active: active)
+                    .copyWith(color: onField ? (active ? c.onHero : c.onHeroMuted) : null),
               ),
             ],
           ),
