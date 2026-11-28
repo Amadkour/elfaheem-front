@@ -20,7 +20,7 @@ import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitSet
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import 'app_area.dart';
-import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppCarveClipper, AppCarveAccent;
+import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppCarveClipper, AppCarveAccent, appBarDepth, appBarJoin, appEdgeSweep;
 import 'app_shell_nav.dart' show ShellScope;
 import 'app_contrast.dart' show passesContrast;
 import 'app_motion_kit.dart';
@@ -102,12 +102,16 @@ class AppCarvedHead extends StatelessWidget {
 
   /// How deep the S reaches.
   static double depthOf(BuildContext context, {bool? wide}) =>
-      (wide ?? _wideOf(context)) ? AppHeroMetrics.carveHeroWide : AppHeroMetrics.carveHeroPhone;
+      appEdgeSweep
+          ? appBarDepth(wide: wide ?? _wideOf(context))
+          : (wide ?? _wideOf(context)) ? AppHeroMetrics.carveHeroWide : AppHeroMetrics.carveHeroPhone;
 
   /// The corner into the sidebar: only while the shell draws one beside the page.
   static double joinOf(BuildContext context) {
     final shell = ShellScope.maybeOf(context);
-    return shell != null && shell.sideChrome > 0 && !shell.fullScreen ? AppHeroMetrics.carveJoin : 0.0;
+    return shell != null && shell.sideChrome > 0 && !shell.fullScreen
+        ? (appEdgeSweep ? appBarJoin : AppHeroMetrics.carveJoin)
+        : 0.0;
   }
 
   /// The room the carve takes off the head's bottom.

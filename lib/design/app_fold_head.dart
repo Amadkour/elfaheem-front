@@ -607,11 +607,15 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final top = MediaQuery.paddingOf(context).top;
     final barH = top + (wide ? AppDashSize.topBarWide : AppDashSize.topBarPhone);
-    final depth = wide ? AppHeroMetrics.carveWide : AppHeroMetrics.carvePhone;
     final barDepth = appBarDepth(wide: wide);
-    final join = widget.joinStart ? AppHeroMetrics.carveJoin : 0.0;
     final barJoin = widget.joinStart ? appBarJoin : 0.0;
-    final overlap = wide ? AppHeroMetrics.carveOverlapWide : AppHeroMetrics.carveOverlapPhone;
+    // D-1900 v6 (the owner): with a sweep the open head keeps the bar's own edge, full width with only its soft
+    // inward curve at the bottom (no deep arch, no wide corner that read as margins at both sides)
+    final depth = appEdgeSweep ? barDepth : (wide ? AppHeroMetrics.carveWide : AppHeroMetrics.carvePhone);
+    final join = appEdgeSweep ? barJoin : (widget.joinStart ? AppHeroMetrics.carveJoin : 0.0);
+    final overlap = appEdgeSweep
+        ? barDepth
+        : (wide ? AppHeroMetrics.carveOverlapWide : AppHeroMetrics.carveOverlapPhone);
     final ink = c.kit.warmOnDark;
     // the folded bar's box: the toolbar row, then its carve and its corner under it
     final barBox = barH + barDepth + barJoin;
