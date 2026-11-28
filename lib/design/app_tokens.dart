@@ -342,6 +342,11 @@ abstract final class AppHeroMetrics {
   /// sidebar's wavy edge reaches into the page beside it.
   static const double wavePeriod = 300;
   static const double waveSide = 14;
+
+  /// The one-sweep edges (A1 / A3): the bar's deeper edge, the phone bar's, and the sidebar edge's widest reach.
+  static const double sweepBarWide = 24;
+  static const double sweepBarPhone = 18;
+  static const double sweepSide = 16;
 }
 
 /// Border widths.

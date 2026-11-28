@@ -78,7 +78,8 @@ import '../utils/widget/app_network_image.dart';
 import '../utils/widget/base_page.dart';
 import 'app_focus_mode.dart' show AppFocusMode, AppFocusToggle;
 import 'app_fold_head.dart'
-    show AppFieldScope, AppFieldPaint, AppFieldWave, AppCarveClipper, AppCarveAccent, AppSideWave;
+    show AppFieldScope, AppFieldPaint, AppFieldWave, AppCarveClipper, AppCarveAccent, AppSideWave, appBarDepth, appBarJoin,
+        appEdgeSweep;
 import 'app_area.dart';
 import 'app_contrast.dart' show ensureContrast;
 import 'app_gradients.dart' show AppBrandLayer, BrandInk;
@@ -936,13 +937,22 @@ class _FieldFrameState extends State<_FieldFrame> {
                 ),
               ),
               // the sidebar's wavy edge, one line with the bar's waves from the corner down (the owner's sketch)
-              const PositionedDirectional(
-                top: AppHeroMetrics.carveBarWide + AppHeroMetrics.carveJoinBar,
-                bottom: 0,
-                start: 0,
-                width: AppHeroMetrics.waveSide,
-                child: AppSideWave(),
-              ),
+              if (appEdgeSweep)
+                PositionedDirectional(
+                  top: 0,
+                  bottom: 0,
+                  start: 0,
+                  width: AppHeroMetrics.sweepSide + AppHeroMetrics.carveJoinBar,
+                  child: AppSideWave(barDepth: appBarDepth(wide: true)),
+                )
+              else
+                PositionedDirectional(
+                  top: appBarDepth(wide: true) + appBarJoin,
+                  bottom: 0,
+                  start: 0,
+                  width: AppHeroMetrics.waveSide,
+                  child: const AppSideWave(),
+                ),
             ]),
           );
     final row = Row(children: [widget.side, Expanded(child: page)]);
@@ -962,8 +972,8 @@ class _BarCarve extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    const depth = AppHeroMetrics.carveBarWide, join = AppHeroMetrics.carveJoinBar;
-    const d = depth;
+    final depth = appBarDepth(wide: true), join = appBarJoin;
+    final d = depth;
     return SizedBox(
       height: depth + join,
       child: CustomPaint(

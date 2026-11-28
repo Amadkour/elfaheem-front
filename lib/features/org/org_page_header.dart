@@ -63,7 +63,7 @@ import 'package:flutter_education_app/config/app_config.dart' show AppConfig, tr
 import 'package:flutter_education_app/design/app_focus_mode.dart' show AppFocusExitButton, AppFocusMode, AppFocusToggle;
 import 'package:flutter_education_app/design/shell_pins.dart' show ShellPinButton;
 import 'package:flutter_education_app/design/app_header.dart' show AppHeader, AppHeaderCollapse;
-import 'package:flutter_education_app/design/app_fold_head.dart' show AppFieldPaint;
+import 'package:flutter_education_app/design/app_fold_head.dart' show AppFieldPaint, appBarDepth, appBarJoin;
 import 'package:flutter_education_app/design/app_hero.dart' show AppCarvedHead;
 import 'package:flutter_education_app/design/app_keyboard.dart' show AppCommandPaletteScope;
 import 'package:flutter_education_app/design/app_shell.dart' show NotificationIcon;
@@ -578,8 +578,8 @@ class OrgPageHeader extends StatelessWidget {
           // the gold line and, beside the sidebar, the rounded corner into it; the tools draw on the bar (ChromeBar)
           final c = context.colors;
           final theme = Theme.of(context);
-          final depth = wide ? AppHeroMetrics.carveBarWide : AppHeroMetrics.carveBarPhone;
-          final join = AppCarvedHead.joinOf(context) > 0 ? AppHeroMetrics.carveJoinBar : 0.0;
+          final depth = appBarDepth(wide: wide);
+          final join = AppCarvedHead.joinOf(context) > 0 ? appBarJoin : 0.0;
           return RepaintBoundary(
             child: Semantics(
               container: true,

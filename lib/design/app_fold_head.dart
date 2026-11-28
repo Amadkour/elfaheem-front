@@ -234,7 +234,7 @@ Path _waveEdge(Size size, bool rtl) {
   final p = Path()..moveTo(x(0), 0);
   for (var i = 1; i <= count; i++) {
     final f = i / count;
-    p.lineTo(x(f), h * appWaveAt(f, n));
+    p.lineTo(x(f), h * appEdgeAt(f, n));
   }
   return p;
 }
@@ -243,26 +243,48 @@ Path _waveEdge(Size size, bool rtl) {
 /// start part is the field, its inner edge waving down from the top bar's corner (0 there, so the two edges are one
 /// line) to the bottom.
 class AppSideWave extends StatelessWidget {
-  const AppSideWave({super.key});
+  const AppSideWave({super.key, this.barDepth = 0});
+
+  /// With a sweep: where the bar's edge meets the side (the strip then starts at the page's top and rounds into it).
+  final double barDepth;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
         child: ClipPath(
-          clipper: _SideWaveClipper(Directionality.of(context) == TextDirection.rtl),
+          clipper: _SideWaveClipper(Directionality.of(context) == TextDirection.rtl, barDepth),
           child: const AppFieldPaint(child: SizedBox.expand()),
         ),
       );
 }
 
 class _SideWaveClipper extends CustomClipper<Path> {
-  const _SideWaveClipper(this.rtl);
+  const _SideWaveClipper(this.rtl, this.barDepth);
 
   final bool rtl;
+  final double barDepth;
 
   @override
   Path getClip(Size size) {
     final a = size.width, h = size.height;
     double x(double d) => rtl ? a - d : d;
+    if (appEdgeSweep) {
+      // the side's edge from the bar's edge down, a fillet of the bar's corner radius joining the two
+      const r = AppHeroMetrics.carveJoinBar;
+      final top = barDepth, span = math.max(1.0, h - top);
+      final p = Path()
+        ..moveTo(x(0), 0)
+        ..lineTo(x(a), 0)
+        ..lineTo(x(a), top);
+      for (var y = top; y <= h; y += _waveStep) {
+        final d = y - top;
+        final fillet = d < r ? r - math.sqrt(r * r - (r - d) * (r - d)) : 0.0;
+        final reach = math.min(a, a * _sideSweepAt(d / span) + fillet);
+        p.lineTo(x(reach), y);
+      }
+      return p
+        ..lineTo(x(0), h)
+        ..close();
+    }
     final m = appWaveCount(h);
     final count = math.max(2, (h / _waveStep).ceil());
     final p = Path()..moveTo(x(0), 0);
@@ -276,7 +298,7 @@ class _SideWaveClipper extends CustomClipper<Path> {
   }
 
   @override
-  bool shouldReclip(_SideWaveClipper old) => old.rtl != rtl;
+  bool shouldReclip(_SideWaveClipper old) => old.rtl != rtl || old.barDepth != barDepth;
 }
 
 class _WaveClipper extends CustomClipper<Path> {
@@ -331,6 +353,39 @@ class _WaveLine extends CustomPainter {
 // THE CARVE
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// The frame edge's shape (D-1900 v4, the owner's trial of A1 / A3): [waves] the repeated waves, [cornerSweep]
+/// (A1) deepest at the corner by the sidebar and thinning towards the far edge, [swell] (A3) thick at both ends and
+/// thin in the middle, so the page under it looks gently swollen.
+enum AppEdgeStyle { waves, cornerSweep, swell }
+
+/// The edge shape every carve, bar and sidebar edge draws.
+AppEdgeStyle appEdgeStyle = AppEdgeStyle.cornerSweep;
+
+/// True for the one-sweep shapes (no repeat, no corner arc: the sidebar's edge meets the bar's on a fillet).
+bool get appEdgeSweep => appEdgeStyle != AppEdgeStyle.waves;
+
+/// The bar's edge depth where it sits.
+double appBarDepth({required bool wide}) => appEdgeSweep
+    ? (wide ? AppHeroMetrics.sweepBarWide : AppHeroMetrics.sweepBarPhone)
+    : (wide ? AppHeroMetrics.carveBarWide : AppHeroMetrics.carveBarPhone);
+
+/// The corner arc between the bar's edge and the sidebar (none with a sweep: the side edge's fillet makes it).
+double get appBarJoin => appEdgeSweep ? 0 : AppHeroMetrics.carveJoinBar;
+
+/// The edge's height at [f] along a top edge (0 at the reading start, where the green reaches lowest; 1 = as high as
+/// [depth] allows).
+double appEdgeAt(double f, double n, [double phase = 0]) => switch (appEdgeStyle) {
+      AppEdgeStyle.waves => appWaveAt(f, n, phase),
+      AppEdgeStyle.cornerSweep => 1 - (1 - f) * (1 - f),
+      AppEdgeStyle.swell => math.sin(math.pi * (f + 0.04 * phase * math.sin(math.pi * f))),
+    };
+
+/// The sidebar edge's reach at [t] (0 at the top, 1 at the bottom) as a share of its widest, for the sweeps.
+double _sideSweepAt(double t) => switch (appEdgeStyle) {
+      AppEdgeStyle.swell => 0.25 + 0.75 * (1 - math.sin(math.pi * t)),
+      _ => 0.18 + 0.82 * (1 - t) * (1 - t),
+    };
+
 /// How many waves an edge [length] px long carries (D-1900 v3): one every [AppHeroMetrics.wavePeriod] px, in halves,
 /// at least one.
 double appWaveCount(double length) => math.max(1, (length / AppHeroMetrics.wavePeriod * 2).round() / 2);
@@ -359,7 +414,7 @@ Path appCarveEdge(Size size, double depth, {required bool rtl, double join = 0, 
   final p = Path();
   for (var i = count; i >= 0; i--) {
     final f = i / count;
-    final px = x(join + span * f), py = low - depth * appWaveAt(f, n, phase);
+    final px = x(join + span * f), py = low - depth * appEdgeAt(f, n, phase);
     if (i == count) {
       p.moveTo(px, py);
     } else {
@@ -377,7 +432,7 @@ Path appCarvePath(Size size, double depth, {required bool rtl, double join = 0, 
   final p = Path()
     ..moveTo(x(0), 0)
     ..lineTo(x(1), 0)
-    ..lineTo(x(1), low - depth * appWaveAt(1, appWaveCount(math.max(0.0, w - join)), phase))
+    ..lineTo(x(1), low - depth * appEdgeAt(1, appWaveCount(math.max(0.0, w - join)), phase))
     ..extendWithPath(appCarveEdge(size, depth, rtl: rtl, join: join, phase: phase), Offset.zero);
   if (join > 0) p.arcToPoint(Offset(x(0), h), radius: Radius.circular(join), clockwise: rtl);
   return p
@@ -432,7 +487,7 @@ class AppCarveAccent extends CustomPainter {
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, shadowElevation),
       );
     }
-    if (opacity <= 0) return;
+    if (opacity <= 0 || appEdgeSweep) return;
     final m = appCarveEdge(size, depth, rtl: rtl, join: join, phase: phase).computeMetrics().firstOrNull;
     if (m == null || m.length <= 0) return;
     final from = m.length * 0.08, to = m.length * 0.78;
@@ -549,9 +604,9 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
     final top = MediaQuery.paddingOf(context).top;
     final barH = top + (wide ? AppDashSize.topBarWide : AppDashSize.topBarPhone);
     final depth = wide ? AppHeroMetrics.carveWide : AppHeroMetrics.carvePhone;
-    final barDepth = wide ? AppHeroMetrics.carveBarWide : AppHeroMetrics.carveBarPhone;
+    final barDepth = appBarDepth(wide: wide);
     final join = widget.joinStart ? AppHeroMetrics.carveJoin : 0.0;
-    final barJoin = widget.joinStart ? AppHeroMetrics.carveJoinBar : 0.0;
+    final barJoin = widget.joinStart ? appBarJoin : 0.0;
     final overlap = wide ? AppHeroMetrics.carveOverlapWide : AppHeroMetrics.carveOverlapPhone;
     final ink = c.kit.warmOnDark;
     // the folded bar's box: the toolbar row, then its carve and its corner under it

@@ -31,7 +31,7 @@ import 'package:flutter_education_app/core/display/app_fonts.dart';
 
 import 'app_back_button.dart';
 import 'chrome_button.dart' show ChromeBar, ChromeCard, ChromeIconButton;
-import 'app_fold_head.dart' show AppFieldPaint, AppCarveClipper, AppCarveAccent;
+import 'app_fold_head.dart' show AppFieldPaint, AppCarveClipper, AppCarveAccent, appBarDepth, appBarJoin;
 import 'app_focus_mode.dart';
 import 'app_responsive.dart';
 import 'app_shell_nav.dart' show ShellChrome, ShellScope;
@@ -351,9 +351,9 @@ class _HeadCarve extends StatelessWidget {
   Widget build(BuildContext context) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final shell = ShellScope.maybeOf(context);
-    final join = shell != null && shell.sideChrome > 0 && !shell.fullScreen ? AppHeroMetrics.carveJoinBar : 0.0;
+    final join = shell != null && shell.sideChrome > 0 && !shell.fullScreen ? appBarJoin : 0.0;
     // the waves always (the owner's sketch, D-1900 v3); [fold] only lights the gold line
-    const depth = AppHeroMetrics.carveBarWide;
+    final depth = appBarDepth(wide: true);
     return IgnorePointer(
       child: Transform.translate(
         // laid just under the band (the box sits at the band's bottom, then moves down by its own height)
@@ -488,10 +488,10 @@ class _PhoneWave extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    const depth = AppHeroMetrics.carveBarPhone;
+    final depth = appBarDepth(wide: false);
     return IgnorePointer(
       child: Transform.translate(
-        offset: const Offset(0, depth),
+        offset: Offset(0, depth),
         child: SizedBox(
           height: depth,
           child: CustomPaint(
