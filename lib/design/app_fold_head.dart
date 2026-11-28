@@ -374,7 +374,7 @@ double appBarDepth({required bool wide}) => appEdgeSweep
     : (wide ? AppHeroMetrics.carveBarWide : AppHeroMetrics.carveBarPhone);
 
 /// The corner arc between the bar's edge and the sidebar (none with a sweep: the side edge's fillet makes it).
-double get appBarJoin => appEdgeSweep ? 0 : AppHeroMetrics.carveJoinBar;
+double get appBarJoin => AppHeroMetrics.carveJoinBar;
 
 /// The edge's height at [f] along a top edge (0 at the reading start, where the green reaches lowest; 1 = as high as
 /// [depth] allows).

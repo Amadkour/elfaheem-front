@@ -936,16 +936,8 @@ class _FieldFrameState extends State<_FieldFrame> {
                   ),
                 ),
               ),
-              // the sidebar's wavy edge, one line with the bar's waves from the corner down (the owner's sketch)
-              if (appEdgeSweep)
-                PositionedDirectional(
-                  top: 0,
-                  bottom: 0,
-                  start: 0,
-                  width: AppHeroMetrics.sweepSide + AppHeroMetrics.carveJoinBar,
-                  child: AppSideWave(barDepth: appBarDepth(wide: true)),
-                )
-              else
+              // the owner (D-1900 v5): the sidebar's edge is straight; only the top bar is carved
+              if (!appEdgeSweep)
                 PositionedDirectional(
                   top: appBarDepth(wide: true) + appBarJoin,
                   bottom: 0,
@@ -2347,7 +2339,8 @@ class MobileShell extends StatelessWidget {
           Expanded(
             child: Stack(children: [
               Positioned.fill(child: MediaQuery.removePadding(context: context, removeTop: top != null, child: tabs)),
-              if (field) const Positioned(left: 0, right: 0, bottom: 0, child: AppFieldWave()),
+              // the owner (D-1900 v5): the phone bar's top edge is straight; only the top bar is carved
+              if (field && !appEdgeSweep) const Positioned(left: 0, right: 0, bottom: 0, child: AppFieldWave()),
             ]),
           ),
         ]),
