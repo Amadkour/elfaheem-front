@@ -102,18 +102,12 @@ void main() {
     }
   });
 
-  testWidgets('phone bar: the blob takes the open tab\'s area tint, else the shell set\'s', (tester) async {
+  testWidgets('phone bar: the green field\'s glass blob on every tab (D-1900)', (tester) async {
     await size(tester, const Size(390, 844));
     await tester.pumpWidget(host(MobileShell(currentIndex: 1, onTap: (_) {}, dashboardItems: tabs(5, area: AppArea.games))));
     await tester.pump();
-    final kit = tester.element(find.byType(MobileShell)).colors.kit;
-    expect(blobPaint(tester).color, kit.area(AppArea.games).tint);
-    await tester.pumpWidget(host(AppAreaScope.role(
-        role: AppRoleAccent.teacher,
-        budget: false,
-        child: MobileShell(currentIndex: 0, onTap: (_) {}, dashboardItems: tabs(5, area: AppArea.games)))));
-    await tester.pump();
-    expect(blobPaint(tester).color, kit.role(AppRoleAccent.teacher).tint, reason: 'no area on tab 0: the role set');
+    final c = tester.element(find.byType(MobileShell)).colors;
+    expect(blobPaint(tester).color, c.heroGlass);
   });
 
   testWidgets('sidebar (1400) and rail (800): the open tab\'s bar is on the window\'s start edge', (tester) async {
@@ -137,7 +131,10 @@ void main() {
           expect(bar.left, closeTo(0, 0.5), reason: 'English: the left edge at $w');
           expect(side.left, closeTo(0, 0.5));
         }
-        expect(side.height, 900, reason: 'flush, full height');
+        // D-1900: the full-width top bar runs over it; the side fills the rest of the height
+        final top = tester.getRect(find.byKey(const ValueKey('app.shell.top')));
+        expect(side.top, closeTo(top.bottom, 0.5), reason: 'under the full-width bar');
+        expect(side.bottom, 900, reason: 'flush to the bottom');
         expect(side.width, w >= 1000 ? 260 : 72);
       }
     }

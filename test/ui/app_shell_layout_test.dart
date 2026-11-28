@@ -161,7 +161,9 @@ void main() {
         reason: 'sidebar tab "$label" must be reachable',
       );
     }
-    final home = tester.getSemantics(find.bySemanticsLabel(RegExp('^home')).first);
+    // the sidebar's tab (the full-width bar's title, also "home", comes first in the tree, D-1900)
+    final home = tester.getSemantics(
+        find.descendant(of: find.byKey(const ValueKey('app.shell.side')), matching: find.bySemanticsLabel(RegExp('^home'))).first);
     expect(home, containsSemantics(isButton: true, isSelected: true, isFocusable: true, hasTapAction: true));
     final bell = tester.getSemantics(find.bySemanticsLabel(RegExp('^notifications, 4')));
     expect(bell, containsSemantics(isButton: true, hasTapAction: true), reason: 'the bell is a labelled button with its count');

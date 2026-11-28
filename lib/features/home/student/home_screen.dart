@@ -273,7 +273,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: StudentHomeHero(
                   name: guest ? 'guest_name'.tr : _firstOr(user?.name, 'sir'.tr),
                   guest: guest,
-                  surface: false,
+                  // the phone's folding head paints the field itself; a wide window's hero is the shell's (D-1900)
+                  surface: !phone,
                   home: home,
                   line: studentHeroLine(live: svc.liveNow, featured: featured, guest: guest),
                   daySummary: guest
@@ -348,10 +349,21 @@ class _HomeScreenState extends State<HomeScreen> {
               );
               // D-1900: the top bar and the hero are one container that folds into the bar on scroll
               final kicker = guest ? 'sa_greet_guest'.tr : studentGreetingKicker(_firstOr(user?.name, 'sir'.tr));
+              // a wide window: the shell's full-width bar folds over the hero as the page scrolls (D-1900)
+              if (!phone) {
+                return AppRefresh(
+                  onRefresh: _refresh,
+                  child: CustomScrollView(
+                    physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                    slivers: [
+                      SliverToBoxAdapter(child: AppHeroOverlap(hero: hero, body: body)),
+                      const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
+                    ],
+                  ),
+                );
+              }
               return AppFoldHead(
                 maxWidth: kHomeWideMax,
-                // a sidebar at the reading start: the head turns down into it (one green frame, D-1900)
-                joinStart: !phone,
                 onRefresh: _refresh,
                 hero: hero,
                 body: body,

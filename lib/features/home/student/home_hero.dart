@@ -12,6 +12,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_fold_head.dart' show AppFieldPaint;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_time.dart';
@@ -63,8 +64,7 @@ class StudentHomeTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return ColoredBox(
-      color: c.kit.topBar,
+    return AppFieldPaint(
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppDashSize.topBarPhone),
         child: Padding(

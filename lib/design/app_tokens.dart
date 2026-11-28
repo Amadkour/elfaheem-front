@@ -330,6 +330,13 @@ abstract final class AppHeroMetrics {
   static const double carveJoin = 36;
   static const double carveJoinBar = 22;
   static const double carveJoinNav = 24;
+
+  /// Every other hero's carve (smaller heads than the home's), from 700 px / below it.
+  static const double carveHeroWide = 52;
+  static const double carveHeroPhone = 32;
+
+  /// The phone bar's wave (the head's S turned around).
+  static const double carveNav = 26;
 }
 
 /// Border widths.

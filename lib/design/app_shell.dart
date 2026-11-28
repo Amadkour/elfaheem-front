@@ -58,6 +58,8 @@
 // test/ui/redesign/app_shell_redesign_test.dart.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -75,7 +77,7 @@ import '../utils/widget/app_navigator.dart' show AppNavigator;
 import '../utils/widget/app_network_image.dart';
 import '../utils/widget/base_page.dart';
 import 'app_focus_mode.dart' show AppFocusMode, AppFocusToggle;
-import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppFieldEars;
+import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppFieldWave, AppCarveClipper, AppCarveAccent;
 import 'app_area.dart';
 import 'app_contrast.dart' show ensureContrast;
 import 'app_gradients.dart' show AppBrandLayer, BrandInk;
@@ -139,14 +141,10 @@ class DashboardItem {
     this.mobileGroup,
     this.hint,
     this.area,
-    this.foldHead = false,
   });
 
   final IconData icon, selectedIcon;
 
-  /// The page draws the top bar itself on its hero (AppFoldHead, D-1900): a wide shell shows no bar of its own for
-  /// this tab (focus mode keeps its slim bar).
-  final bool foldHead;
   final String label;
 
   /// The student area whose tint the phone bar's blob and this tab's selected icon take (KIT_SPEC §6); null = the
@@ -813,57 +811,213 @@ class WideShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = context.watch<MyAuthProvider>().currentUser;
     final current = currentIndex.clamp(0, dashboardItems.length - 1);
-    final barShown = showTopBar &&
-        !(ShellScope.maybeOf(context)?.activeCanPop ?? false) &&
-        (focus || !dashboardItems[current].foldHead);
+    final barShown = showTopBar && !(ShellScope.maybeOf(context)?.activeCanPop ?? false);
+    // D-1900: the top bar spans the whole window over the sidebar (one green frame with it); focus mode keeps its
+    // slim bar over the page
+    final wideBar = barShown && !focus;
+    Widget bar({required Widget lead}) => _TopBar(
+          title: dashboardItems[current].label.tr,
+          crumb: current == 0 ? null : dashboardItems[0].label.tr,
+          unread: unreadCount,
+          onRefresh: dashboardItems[current].onRefresh,
+          helpPageId: isShellPinTab(dashboardItems[current].tabId)
+              ? null
+              : shellHelpPageId(context, dashboardItems[current].label, current == 0),
+          user: user,
+          lead: lead,
+        );
     return AppFieldScope(
       child: BasePage(
-      child: Row(
-        children: [
-          _FocusFold(
-            focus: focus,
-            child: ValueListenableBuilder<bool>(
-              valueListenable: appSidebarCollapsed,
-              builder: (context, collapsed, _) => collapsed
+        child: ValueListenableBuilder<bool>(
+          valueListenable: appSidebarCollapsed,
+          builder: (context, collapsed, _) => _FieldFrame(
+            pageKey: current,
+            bar: wideBar
+                ? bar(
+                    lead: _BarLead(
+                        width: collapsed ? _ShellMetrics.railW : Breakpoints.sidebarW, rail: collapsed, role: user?.role))
+                : null,
+            side: _FocusFold(
+              focus: focus,
+              child: collapsed
                   ? _RailColumn(
                       items: dashboardItems, current: current, onTap: onTap, user: barShown ? null : user, foldable: true,
-                      pinnedFrom: pinnedFrom, onCustomize: onCustomize)
+                      pinnedFrom: pinnedFrom, onCustomize: onCustomize, head: !wideBar)
                   : _Sidebar(
                       items: dashboardItems, current: current, onTap: onTap, user: user,
-                      pinnedFrom: pinnedFrom ?? dashboardItems.length, onCustomize: onCustomize),
+                      pinnedFrom: pinnedFrom ?? dashboardItems.length, onCustomize: onCustomize, head: !wideBar),
             ),
-          ),
-          Expanded(
-            child: Column(
-              children: [
-                if (barShown)
-                  _TopBar(
-                    title: dashboardItems[current].label.tr,
-                    crumb: current == 0 ? null : dashboardItems[0].label.tr,
-                    unread: unreadCount,
-                    onRefresh: dashboardItems[current].onRefresh,
-                    helpPageId: isShellPinTab(dashboardItems[current].tabId)
-                        ? null
-                        : shellHelpPageId(context, dashboardItems[current].label, current == 0),
-                    focus: focus,
-                    user: user,
-                  ),
-                // the top bar already sits under the status bar: the pages below must not pad for it again
-                Expanded(
-                  child: MediaQuery.removePadding(
-                    context: context,
-                    removeTop: barShown,
-                    child: body ?? LazyTabStack(index: current, items: dashboardItems),
-                  ),
+            page: Column(children: [
+              if (barShown && focus)
+                _TopBar(
+                  title: dashboardItems[current].label.tr,
+                  crumb: current == 0 ? null : dashboardItems[0].label.tr,
+                  unread: unreadCount,
+                  onRefresh: dashboardItems[current].onRefresh,
+                  helpPageId: isShellPinTab(dashboardItems[current].tabId)
+                      ? null
+                      : shellHelpPageId(context, dashboardItems[current].label, current == 0),
+                  focus: true,
+                  user: user,
                 ),
-              ],
-            ),
+              // the top bar already sits under the status bar: the pages below must not pad for it again
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: barShown,
+                  child: body ?? LazyTabStack(index: current, items: dashboardItems),
+                ),
+              ),
+            ]),
           ),
-        ],
+        ),
       ),
-    ),
     );
   }
+}
+
+/// The wide shells' frame (D-1900): the full-width top bar, then the sidebar beside the page. The bar's carve hangs
+/// over the page's top: at the top of a page only its rounded corner by the sidebar shows (over a hero it is green on
+/// green), and as the page scrolls the S edge, the gold line and the soft shade grow in.
+class _FieldFrame extends StatefulWidget {
+  const _FieldFrame({required this.bar, required this.side, required this.page, required this.pageKey});
+
+  final Widget? bar;
+  final Widget side, page;
+
+  /// The open tab: a new one starts unscrolled.
+  final Object pageKey;
+
+  @override
+  State<_FieldFrame> createState() => _FieldFrameState();
+}
+
+class _FieldFrameState extends State<_FieldFrame> {
+  final _pixels = ValueNotifier<double>(0);
+
+  @override
+  void didUpdateWidget(_FieldFrame old) {
+    super.didUpdateWidget(old);
+    if (old.pageKey != widget.pageKey) _pixels.value = 0;
+  }
+
+  @override
+  void dispose() {
+    _pixels.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth == 0 && n.metrics.axis == Axis.vertical) _pixels.value = math.max(0, n.metrics.pixels);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = widget.bar;
+    final page = bar == null
+        ? widget.page
+        : NotificationListener<ScrollNotification>(
+            onNotification: _onScroll,
+            child: Stack(children: [
+              Positioned.fill(child: widget.page),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _pixels,
+                    builder: (context, px, _) => _BarCarve(
+                      fold: ((px - AppDashSize.topBarWide / 2) / AppDashSize.topBarWide).clamp(0.0, 1.0),
+                    ),
+                  ),
+                ),
+              ),
+            ]),
+          );
+    final row = Row(children: [widget.side, Expanded(child: page)]);
+    if (bar == null) return row;
+    return Column(children: [bar, Expanded(child: row)]);
+  }
+}
+
+/// The bar's carve over the page's top edge: the rounded corner by the sidebar always, the S edge, gold line and shade
+/// as [fold] grows.
+class _BarCarve extends StatelessWidget {
+  const _BarCarve({required this.fold});
+
+  final double fold;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    const depth = AppHeroMetrics.carveBarWide, join = AppHeroMetrics.carveJoinBar;
+    final d = depth * fold;
+    return SizedBox(
+      height: depth + join,
+      child: CustomPaint(
+        painter: fold > 0
+            ? AppCarveAccent(
+                depth: d,
+                join: join,
+                rtl: rtl,
+                phase: 0,
+                ink: c.kit.warmOnDark,
+                opacity: 0,
+                travel: 0,
+                shadow: c.shadowTone,
+                shadowElevation: AppSpace.sm * fold,
+              )
+            : null,
+        foregroundPainter: fold > 0
+            ? AppCarveAccent(
+                depth: d, join: join, rtl: rtl, phase: 0, ink: c.kit.warmOnDark, opacity: fold, travel: 0.5)
+            : null,
+        child: ClipPath(
+          clipper: _BarCarveClip(depth: d, join: join, rtl: rtl, full: depth + join),
+          child: const AppFieldPaint(child: SizedBox.expand()),
+        ),
+      ),
+    );
+  }
+}
+
+/// The carve laid in the top [full] px of the page: the straight top at 0, the edge [depth] deep, the corner [join].
+class _BarCarveClip extends CustomClipper<Path> {
+  const _BarCarveClip({required this.depth, required this.join, required this.rtl, required this.full});
+
+  final double depth, join, full;
+  final bool rtl;
+
+  @override
+  Path getClip(Size size) => AppCarveClipper(depth: depth, join: join, rtl: rtl)
+      .getClip(Size(size.width, depth + join))
+      .shift(Offset.zero);
+
+  @override
+  bool shouldReclip(_BarCarveClip old) => old.depth != depth || old.join != join || old.rtl != rtl;
+}
+
+/// The bar's start over the sidebar (D-1900): the app's mark and name (the rail: the mark), the width of the side.
+class _BarLead extends StatelessWidget {
+  const _BarLead({required this.width, this.rail = false, this.role});
+
+  final double width;
+  final bool rail;
+  final String? role;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: width,
+        child: rail
+            ? const Center(child: _AppMark())
+            : Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                child: _SideHead(role: role),
+              ),
+      );
 }
 
 /// The sidebar / rail surface (KIT_SPEC §6.2): flush to the window's start edge, full height, the radial brand fill
@@ -993,6 +1147,7 @@ class _Sidebar extends StatelessWidget {
     required this.user,
     required this.pinnedFrom,
     this.onCustomize,
+    this.head = true,
   });
 
   final List<DashboardItem> items;
@@ -1001,6 +1156,9 @@ class _Sidebar extends StatelessWidget {
   final UserModel? user;
   final int pinnedFrom;
   final VoidCallback? onCustomize;
+
+  /// False: the full-width top bar carries the app's mark and name (D-1900).
+  final bool head;
 
   @override
   Widget build(BuildContext context) {
@@ -1012,10 +1170,13 @@ class _Sidebar extends StatelessWidget {
       width: Breakpoints.sidebarW,
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.ml, AppSpace.sm, AppSpace.sm),
-            child: _SideHead(role: user?.role),
-          ),
+          if (head)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.ml, AppSpace.sm, AppSpace.sm),
+              child: _SideHead(role: user?.role),
+            )
+          else
+            const SizedBox(height: AppSpace.sm),
           Expanded(
             child: Semantics(
               container: true,
@@ -1581,7 +1742,11 @@ class _TopBar extends StatelessWidget {
     this.helpPageId,
     this.focus = false,
     this.user,
+    this.lead,
   });
+
+  /// Over the sidebar (the bar spans the window, D-1900): the app's mark and name; null = none.
+  final Widget? lead;
 
   @override
   Widget build(BuildContext context) {
@@ -1618,10 +1783,10 @@ class _TopBar extends StatelessWidget {
           label: '${'breadcrumb_path'.tr}: $crumb / $title',
           excludeSemantics: true,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.home_outlined, size: AppIconSize.xs, color: c.textMedium),
+            Icon(Icons.home_outlined, size: AppIconSize.xs, color: c.onHeroMuted),
             const SizedBox(width: AppSpace.xxs),
             Flexible(
-              child: Text(crumb!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+              child: Text(crumb!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
             ),
           ]),
         ),
@@ -1631,7 +1796,7 @@ class _TopBar extends StatelessWidget {
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppType.pageTitle(context).copyWith(color: c.textDark, height: 1.25),
+          style: AppType.pageTitle(context).copyWith(color: c.onHero, height: 1.25),
         ),
       ),
     ]);
@@ -1639,16 +1804,17 @@ class _TopBar extends StatelessWidget {
       container: true,
       explicitChildNodes: true,
       label: 'shell_top_bar'.tr,
-      child: ChromeGhost(
+      // D-1900: the window's green field, the tools as glass
+      child: ChromeBar(
+        child: AppFieldPaint(
         child: Container(
           key: const ValueKey('app.shell.top'),
           constraints: BoxConstraints(minHeight: AppDashSize.topBarWide + top),
-          padding: EdgeInsetsDirectional.only(start: AppSpace.lg, end: AppSpace.lg, top: top),
-          decoration: BoxDecoration(
-            color: c.background.withValues(alpha: .94),
-            border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
-          ),
+          padding: EdgeInsetsDirectional.only(start: lead == null ? AppSpace.lg : 0, end: AppSpace.lg, top: top),
           child: Row(children: [
+            // the side's width on a wide window; a squeezed one gives it its share
+            if (lead != null) Flexible(child: lead!),
+            Expanded(child: Row(children: [
             Expanded(flex: 3, child: heading),
             if (palette != null) ...[
               const SizedBox(width: AppSpace.md),
@@ -1656,7 +1822,7 @@ class _TopBar extends StatelessWidget {
                 flex: 2,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: _ShellMetrics.search),
-                  child: _TopSearch(onTap: palette),
+                  child: _TopSearch(onTap: palette, glass: true),
                 ),
               ),
             ],
@@ -1679,7 +1845,9 @@ class _TopBar extends StatelessWidget {
                 ]),
               ),
             ),
+            ])),
           ]),
+        ),
         ),
       ),
     );
@@ -1809,6 +1977,7 @@ class _RailColumn extends StatelessWidget {
     required this.onTap,
     this.user,
     this.foldable = false,
+    this.head = true,
     this.pinnedFrom,
     this.onCustomize,
   });
@@ -1817,6 +1986,9 @@ class _RailColumn extends StatelessWidget {
   final int current;
   final ValueChanged<int> onTap;
   final UserModel? user;
+  /// False: the full-width top bar carries the app's mark (D-1900).
+  final bool head;
+
   final bool foldable;
   final int? pinnedFrom;
   final VoidCallback? onCustomize;
@@ -1829,7 +2001,7 @@ class _RailColumn extends StatelessWidget {
         children: [
           SizedBox(
             height: AppDashSize.topBarWide,
-            child: Center(child: foldable ? const _FoldButton() : const _AppMark()),
+            child: Center(child: foldable ? const _FoldButton() : (head ? const _AppMark() : null)),
           ),
           Expanded(
             child: Semantics(
@@ -1980,48 +2152,55 @@ class RailShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = context.watch<MyAuthProvider>().currentUser;
     final current = currentIndex.clamp(0, dashboardItems.length - 1);
-    final barShown = showTopBar &&
-        !(ShellScope.maybeOf(context)?.activeCanPop ?? false) &&
-        (focus || !dashboardItems[current].foldHead);
+    final barShown = showTopBar && !(ShellScope.maybeOf(context)?.activeCanPop ?? false);
+    // D-1900: the top bar spans the whole window over the rail (one green frame with it)
+    final wideBar = barShown && !focus;
     return AppFieldScope(
       child: BasePage(
-      child: Row(
-        children: [
-          _FocusFold(
+        child: _FieldFrame(
+          pageKey: current,
+          bar: wideBar
+              ? _TopBar(
+                  title: dashboardItems[current].label.tr,
+                  crumb: current == 0 ? null : dashboardItems[0].label.tr,
+                  unread: unreadCount,
+                  onRefresh: dashboardItems[current].onRefresh,
+                  helpPageId: isShellPinTab(dashboardItems[current].tabId)
+                      ? null
+                      : shellHelpPageId(context, dashboardItems[current].label, current == 0),
+                  user: user,
+                  lead: const _BarLead(width: _ShellMetrics.railW, rail: true),
+                )
+              : null,
+          side: _FocusFold(
             focus: focus,
             child: _RailColumn(
                 items: dashboardItems, current: current, onTap: onTap, user: barShown ? null : user,
-                pinnedFrom: pinnedFrom, onCustomize: onCustomize),
+                pinnedFrom: pinnedFrom, onCustomize: onCustomize, head: !wideBar),
           ),
-          Expanded(
-            child: Column(
-              children: [
-                if (barShown)
-                  _TopBar(
-                    title: dashboardItems[current].label.tr,
-                    crumb: current == 0 ? null : dashboardItems[0].label.tr,
-                    unread: unreadCount,
-                    onRefresh: dashboardItems[current].onRefresh,
-                    helpPageId: isShellPinTab(dashboardItems[current].tabId)
-                        ? null
-                        : shellHelpPageId(context, dashboardItems[current].label, current == 0),
-                    focus: focus,
-                    user: user,
-                  ),
-                // the top bar already sits under the status bar: the pages below must not pad for it again
-                Expanded(
-                  child: MediaQuery.removePadding(
-                    context: context,
-                    removeTop: barShown,
-                    child: body ?? LazyTabStack(index: current, items: dashboardItems),
-                  ),
-                ),
-              ],
+          page: Column(children: [
+            if (barShown && focus)
+              _TopBar(
+                title: dashboardItems[current].label.tr,
+                crumb: current == 0 ? null : dashboardItems[0].label.tr,
+                unread: unreadCount,
+                onRefresh: dashboardItems[current].onRefresh,
+                helpPageId: isShellPinTab(dashboardItems[current].tabId)
+                    ? null
+                    : shellHelpPageId(context, dashboardItems[current].label, current == 0),
+                focus: true,
+                user: user,
+              ),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: barShown,
+                child: body ?? LazyTabStack(index: current, items: dashboardItems),
+              ),
             ),
-          ),
-        ],
+          ]),
+        ),
       ),
-    ),
     );
   }
 }
@@ -2137,9 +2316,8 @@ class MobileShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final current = currentIndex.clamp(0, dashboardItems.length - 1);
     final tabs = body ?? LazyTabStack(index: current, items: dashboardItems);
-    // D-1900: a tab with a folding head joins the phone bar to it — the bar is the same green field, and the canvas
-    // meets it with rounded corners
-    final field = dashboardItems[current].foldHead;
+    // D-1900: the phone bar is the window's green field, and the canvas meets it on the head's S turned around
+    const field = true;
     return AppFieldScope(
       child: BasePage(
         bottomNavigationBar: _BottomNav(
@@ -2150,7 +2328,7 @@ class MobileShell extends StatelessWidget {
           Expanded(
             child: Stack(children: [
               Positioned.fill(child: MediaQuery.removePadding(context: context, removeTop: top != null, child: tabs)),
-              if (field) const Positioned(left: 0, right: 0, bottom: 0, child: AppFieldEars()),
+              if (field) const Positioned(left: 0, right: 0, bottom: 0, child: AppFieldWave()),
             ]),
           ),
         ]),

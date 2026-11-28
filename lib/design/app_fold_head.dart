@@ -104,19 +104,42 @@ class AppFieldPaint extends SingleChildRenderObjectWidget {
   const AppFieldPaint({super.key, super.child});
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderFieldPaint(AppFieldScope.keyOf(context), context);
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderFieldPaint(AppFieldScope.keyOf(context), context, Scrollable.maybeOf(context)?.position);
 
   @override
   void updateRenderObject(BuildContext context, _RenderFieldPaint renderObject) => renderObject
     ..scope = AppFieldScope.keyOf(context)
-    ..host = context;
+    ..host = context
+    ..scroll = Scrollable.maybeOf(context)?.position;
 }
 
 class _RenderFieldPaint extends RenderProxyBox {
-  _RenderFieldPaint(this.scope, this.host);
+  _RenderFieldPaint(this.scope, this.host, this._scroll);
 
   GlobalKey? scope;
   BuildContext host;
+
+  // inside a scroll view the piece moves under the content: repaint on every scroll (the field stays put)
+  ScrollPosition? _scroll;
+  set scroll(ScrollPosition? v) {
+    if (v == _scroll) return;
+    if (attached) _scroll?.removeListener(markNeedsPaint);
+    _scroll = v;
+    if (attached) _scroll?.addListener(markNeedsPaint);
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _scroll?.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _scroll?.removeListener(markNeedsPaint);
+    super.detach();
+  }
 
   @override
   void paint(PaintingContext context, Offset offset) {
@@ -178,6 +201,85 @@ class _EarsClipper extends CustomClipper<Path> {
   bool shouldReclip(_EarsClipper old) => old.r != r;
 }
 
+/// The phone bar's wave (D-1900): a strip [height] high over the bar whose lower part is the field under one long S
+/// (low at the reading start, high at the reading end — the head's S turned around), with the head's gold line on it.
+class AppFieldWave extends StatelessWidget {
+  const AppFieldWave({super.key, this.height = AppHeroMetrics.carveNav});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final ink = context.colors.kit.warmOnDark;
+    return IgnorePointer(
+      child: SizedBox(
+        height: height,
+        child: CustomPaint(
+          foregroundPainter: _WaveLine(rtl: rtl, ink: ink),
+          child: ClipPath(clipper: _WaveClipper(rtl), child: const AppFieldPaint(child: SizedBox.expand())),
+        ),
+      ),
+    );
+  }
+}
+
+Path _waveEdge(Size size, bool rtl) {
+  final w = size.width, h = size.height;
+  double x(double f) => rtl ? w * (1 - f) : w * f;
+  return Path()
+    ..moveTo(x(0), h)
+    ..cubicTo(x(0.34), h, x(0.58), 0, x(1), 0);
+}
+
+class _WaveClipper extends CustomClipper<Path> {
+  const _WaveClipper(this.rtl);
+
+  final bool rtl;
+
+  @override
+  Path getClip(Size size) {
+    final x1 = rtl ? 0.0 : size.width;
+    return _waveEdge(size, rtl)
+      ..lineTo(x1, size.height)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(_WaveClipper old) => old.rtl != rtl;
+}
+
+class _WaveLine extends CustomPainter {
+  _WaveLine({required this.rtl, required this.ink});
+
+  final bool rtl;
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final m = _waveEdge(size, rtl).computeMetrics().firstOrNull;
+    if (m == null || m.length <= 0) return;
+    final from = m.length * 0.2, to = m.length * 0.9;
+    final a = m.getTangentForOffset(from)!.position, z = m.getTangentForOffset(to)!.position;
+    canvas.drawPath(
+      m.extractPath(from, to),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = AppBorder.strong
+        ..shader = LinearGradient(colors: [
+          ink.withValues(alpha: 0),
+          ink.withValues(alpha: 0.85),
+          ink.withValues(alpha: 0.85),
+          ink.withValues(alpha: 0),
+        ], stops: const [0, .3, .7, 1]).createShader(Rect.fromPoints(a, z)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_WaveLine old) => old.rtl != rtl || old.ink != ink;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // THE CARVE
 // ─────────────────────────────────────────────────────────────────────────────
@@ -229,8 +331,8 @@ class AppCarveClipper extends CustomClipper<Path> {
 }
 
 /// The gold line along the middle of the S, the small light that travels on it, and (folded) the bar's shadow.
-class _CarveAccent extends CustomPainter {
-  _CarveAccent({
+class AppCarveAccent extends CustomPainter {
+  AppCarveAccent({
     required this.depth,
     required this.join,
     required this.rtl,
@@ -290,7 +392,7 @@ class _CarveAccent extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CarveAccent old) =>
+  bool shouldRepaint(AppCarveAccent old) =>
       old.depth != depth ||
       old.join != join ||
       old.rtl != rtl ||
@@ -412,7 +514,7 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
         return SizedBox(
           height: g.h,
           child: CustomPaint(
-            foregroundPainter: _CarveAccent(
+            foregroundPainter: AppCarveAccent(
               depth: g.depth,
               join: g.join,
               rtl: rtl,
@@ -484,7 +586,7 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
               Positioned.fill(
                 child: IgnorePointer(
                   child: CustomPaint(
-                    painter: _CarveAccent(
+                    painter: AppCarveAccent(
                       depth: barDepth,
                       join: barJoin,
                       rtl: rtl,
@@ -495,7 +597,7 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
                       shadow: c.shadowTone,
                       shadowElevation: AppSpace.sm,
                     ),
-                    foregroundPainter: _CarveAccent(
+                    foregroundPainter: AppCarveAccent(
                       depth: barDepth,
                       join: barJoin,
                       rtl: rtl,

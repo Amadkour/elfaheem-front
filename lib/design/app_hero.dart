@@ -20,6 +20,8 @@ import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitSet
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import 'app_area.dart';
+import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppCarveClipper, AppCarveAccent;
+import 'app_shell_nav.dart' show ShellScope;
 import 'app_contrast.dart' show passesContrast;
 import 'app_motion_kit.dart';
 import 'app_responsive.dart' show Breakpoints;
@@ -59,10 +61,17 @@ class AppHeroSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = set ?? AppAreaScope.of(context);
+    // D-1900: a full-bleed hero inside the shell is the window's green field (one piece with the bar and the sidebar);
+    // a rounded hero card keeps its own gradient
+    final field = borderRadius == BorderRadius.zero && AppFieldScope.keyOf(context) != null;
     return ClipRRect(
       borderRadius: borderRadius,
       child: Stack(children: [
-        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: gradientOf(context, s)))),
+        Positioned.fill(
+          child: field
+              ? const AppFieldPaint(child: SizedBox.expand())
+              : DecoratedBox(decoration: BoxDecoration(gradient: gradientOf(context, s))),
+        ),
         if (shapes) Positioned.fill(child: AppDriftShapes(set: s, scroll: scroll, compact: !_wideOf(context))),
         child,
       ]),
@@ -246,7 +255,11 @@ class AppHero extends StatelessWidget {
     final wide = _wideOf(context);
     final playful = AppAreaScope.playful(context);
     final ride = overlap ? context.dependOnInheritedWidgetOfExactType<_OverlapInfo>()?.overlap : null;
-    final bottomPad = ride != null ? AppHeroMetrics.padBottom(ride) : (wide ? AppSpace.lg : AppSpace.md);
+    // D-1900: the carved S edge (and, beside a sidebar, the rounded corner into it) under the content
+    final carve = surface ? (wide ? AppHeroMetrics.carveHeroWide : AppHeroMetrics.carveHeroPhone) : 0.0;
+    final shell = ShellScope.maybeOf(context);
+    final join = surface && shell != null && shell.sideChrome > 0 && !shell.fullScreen ? AppHeroMetrics.carveJoin : 0.0;
+    final bottomPad = (ride != null ? AppHeroMetrics.padBottom(ride) : (wide ? AppSpace.lg : AppSpace.md)) + carve + join;
     final pad = EdgeInsetsDirectional.fromSTEB(
       wide ? AppSpace.lg : AppSpace.md,
       wide ? AppHeroMetrics.padTopWide : AppHeroMetrics.padTopPhone,
@@ -337,7 +350,24 @@ class AppHero extends StatelessWidget {
     }
 
     final content = Padding(padding: pad, child: DefaultTextStyle.merge(style: TextStyle(color: c.onHero), child: body));
-    Widget hero = surface ? AppHeroSurface(set: s, scroll: scroll, child: content) : content;
+    Widget hero = content;
+    if (surface) {
+      final rtl = Directionality.of(context) == TextDirection.rtl;
+      // inside the shell the surface is the window's green field (AppHeroSurface)
+      final painted = AppHeroSurface(set: s, scroll: scroll, child: content);
+      hero = CustomPaint(
+        foregroundPainter: AppCarveAccent(
+          depth: carve,
+          join: join,
+          rtl: rtl,
+          phase: 0,
+          ink: c.kit.warmOnDark,
+          opacity: 1,
+          travel: 0.5,
+        ),
+        child: ClipPath(clipper: AppCarveClipper(depth: carve, join: join, rtl: rtl), child: painted),
+      );
+    }
     if (wipe) hero = AppWipe(group: 'hero', child: hero);
     return hero;
   }
