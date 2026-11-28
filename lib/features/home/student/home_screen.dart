@@ -43,6 +43,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/home/me_home.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_fold_head.dart';
 import 'package:flutter_education_app/design/boot_splash.dart' show SplashState;
 import 'package:flutter_education_app/design/calendar_entry.dart' show ChatEntryIcon;
 import 'package:flutter_education_app/design/context_switcher.dart';
@@ -272,6 +273,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: StudentHomeHero(
                   name: guest ? 'guest_name'.tr : _firstOr(user?.name, 'sir'.tr),
                   guest: guest,
+                  surface: false,
                   home: home,
                   line: studentHeroLine(live: svc.liveNow, featured: featured, guest: guest),
                   daySummary: guest
@@ -344,10 +346,41 @@ class _HomeScreenState extends State<HomeScreen> {
                   ]),
                 ),
               );
-              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (phone) StudentHomeTopBar(actions: phoneIcons(user)),
-                AppHeroOverlap(hero: hero, body: body),
-              ]);
+              // D-1900: the top bar and the hero are one container that folds into the bar on scroll
+              final kicker = guest ? 'sa_greet_guest'.tr : studentGreetingKicker(_firstOr(user?.name, 'sir'.tr));
+              return AppFoldHead(
+                maxWidth: kHomeWideMax,
+                onRefresh: _refresh,
+                hero: hero,
+                body: body,
+                toolbar: (context, fold) => phone
+                    ? Padding(
+                        padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.xs),
+                        child: Row(children: [
+                          ExcludeSemantics(
+                            child: Image.asset('assets/images/logo_mark.png', width: AppIconSize.xl, height: AppIconSize.xl),
+                          ),
+                          const SizedBox(width: AppSpace.sm),
+                          Expanded(child: AppFoldTitle(open: 'sa_home_top_title'.tr, folded: kicker, fold: fold)),
+                          Flexible(
+                            flex: 3,
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              reverse: true,
+                              child: Row(mainAxisSize: MainAxisSize.min, children: phoneIcons(user)),
+                            ),
+                          ),
+                        ]),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                        child: Row(children: [
+                          Expanded(flex: 3, child: AppFoldTitle(open: 'home'.tr, folded: kicker, fold: fold)),
+                          const SizedBox(width: AppSpace.md),
+                          Expanded(flex: 7, child: ShellHeroTools(onRefresh: _refresh, helpPageId: 'home.student')),
+                        ]),
+                      ),
+              );
             },
           ),
         );
@@ -360,35 +393,36 @@ class _HomeScreenState extends State<HomeScreen> {
       key: const ValueKey('student_home'),
       useWebCard: true,
       maxWith: homeCardWidth(area.maxWidth),
-      child: SafeArea(
-        child: AppRefresh(
-          onRefresh: _refresh,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: kHomeWideMax),
-              child: CustomScrollView(
-                physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: ListenableBuilder(
-                      listenable: Listenable.merge([homeTabs, AppModeController.instance]),
-                      builder: (context, _) => AppModeController.instance.isOrg
+      child: ListenableBuilder(
+        listenable: Listenable.merge([homeTabs, AppModeController.instance]),
+        builder: (context, _) => !AppModeController.instance.isOrg
+            // the personal home: its own folding head reaches under the status bar (D-1900)
+            ? SafeArea(top: false, child: personal(context))
+            : SafeArea(
+                child: AppRefresh(
+                  onRefresh: _refresh,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: kHomeWideMax),
+                      child: CustomScrollView(
+                        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                        slivers: [
                           // Organization mode keeps its greeting row and the organization's home (not redesigned)
-                          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          SliverToBoxAdapter(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                               header,
                               HomeNarrowOnly(child: Padding(padding: const EdgeInsets.only(bottom: AppSpace.md), child: search())),
                               const SizedBox(height: AppSpace.xs),
                               deferredOrgMemberHome(showPickerInHero: false),
-                            ])
-                          : personal(context),
+                            ]),
+                          ),
+                          const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
+                        ],
+                      ),
                     ),
                   ),
-                  const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
-                ],
+                ),
               ),
-            ),
-          ),
-        ),
       ),
     ),
     ),

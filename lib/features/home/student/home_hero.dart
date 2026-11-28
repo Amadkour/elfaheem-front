@@ -113,10 +113,14 @@ class StudentHomeHero extends StatelessWidget {
     this.now,
     this.guest = false,
     this.onTab,
+    this.surface = true,
   });
 
   final String name;
   final StudentHeroLine line;
+
+  /// False: the content only, on AppFoldHead's container (D-1900).
+  final bool surface;
   final MeHome? home;
 
   /// The day in one line (wide only).
@@ -176,6 +180,7 @@ class StudentHomeHero extends StatelessWidget {
       squiggle: line.squiggle,
       subtitle: daySummary,
       stats: stats,
+      surface: surface,
       trailing: next == null
           ? null
           : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

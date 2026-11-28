@@ -129,6 +129,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         // badges (GET /me/attention): Home = my to-dos, Profile = complaint replies — a guest has no account
         attentionKeys: GuestState.active ? const [] : const [AttentionTabs.home],
         area: AppArea.home,
+        // the home draws its top bar on its folding hero (D-1900)
+        foldHead: true,
       ),
       DashboardItem(
         CupertinoIcons.book,

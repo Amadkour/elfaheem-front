@@ -309,6 +309,21 @@ abstract final class AppHeroMetrics {
 
   /// The hero's bottom padding: the overlap plus [AppSpace.md].
   static double padBottom(double overlap) => overlap + AppSpace.md;
+
+  /// AppFoldHead (D-1900): how deep the carved edge of the open head reaches, from 700 px / below it.
+  static const double carveWide = 84;
+  static const double carvePhone = 52;
+
+  /// The same edge on the folded bar.
+  static const double carveBarWide = 20;
+  static const double carveBarPhone = 16;
+
+  /// How far the body rides up over a carved head (the first cards sit on the carve).
+  static const double carveOverlapWide = 58;
+  static const double carveOverlapPhone = 44;
+
+  /// One slow breath of the carve (a decorative loop: parked under Reduce motion).
+  static const Duration carveBreath = Duration(seconds: 12);
 }
 
 /// Border widths.

@@ -157,6 +157,7 @@ class AppHero extends StatelessWidget {
     this.overlap = true,
     this.wipe = true,
     this.scroll,
+    this.surface = true,
   });
 
   final String title;
@@ -202,6 +203,9 @@ class AppHero extends StatelessWidget {
 
   /// For the shapes' parallax.
   final ScrollController? scroll;
+
+  /// False: the content only, on a surface someone else paints (AppFoldHead's one container, D-1900).
+  final bool surface;
 
   /// The leading box: 56 on phones, 72 from 700 px.
   static double leadingSize(bool wide) => wide ? AppDashSize.avatar : AppDashSize.avatarSm;
@@ -332,11 +336,8 @@ class AppHero extends StatelessWidget {
       ]);
     }
 
-    Widget hero = AppHeroSurface(
-      set: s,
-      scroll: scroll,
-      child: Padding(padding: pad, child: DefaultTextStyle.merge(style: TextStyle(color: c.onHero), child: body)),
-    );
+    final content = Padding(padding: pad, child: DefaultTextStyle.merge(style: TextStyle(color: c.onHero), child: body));
+    Widget hero = surface ? AppHeroSurface(set: s, scroll: scroll, child: content) : content;
     if (wipe) hero = AppWipe(group: 'hero', child: hero);
     return hero;
   }

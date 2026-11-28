@@ -138,9 +138,14 @@ class DashboardItem {
     this.mobileGroup,
     this.hint,
     this.area,
+    this.foldHead = false,
   });
 
   final IconData icon, selectedIcon;
+
+  /// The page draws the top bar itself on its hero (AppFoldHead, D-1900): a wide shell shows no bar of its own for
+  /// this tab (focus mode keeps its slim bar).
+  final bool foldHead;
   final String label;
 
   /// The student area whose tint the phone bar's blob and this tab's selected icon take (KIT_SPEC §6); null = the
@@ -841,7 +846,9 @@ class WideShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = context.watch<MyAuthProvider>().currentUser;
     final current = currentIndex.clamp(0, dashboardItems.length - 1);
-    final barShown = showTopBar && !(ShellScope.maybeOf(context)?.activeCanPop ?? false);
+    final barShown = showTopBar &&
+        !(ShellScope.maybeOf(context)?.activeCanPop ?? false) &&
+        (focus || !dashboardItems[current].foldHead);
     return BasePage(
       child: Row(
         children: [
@@ -1708,12 +1715,61 @@ class _TopBar extends StatelessWidget {
   }
 }
 
+/// The wide shell top bar's search and tools for a page that draws the bar on its own hero (AppFoldHead, D-1900):
+/// the glass search pill (when the screen has a palette), refresh, the global tools, help, focus mode and the
+/// avatar — the same set the shell's own bar carries, as glass. [search] false: the tools only.
+class ShellHeroTools extends StatelessWidget {
+  const ShellHeroTools({super.key, this.onRefresh, this.helpPageId, this.unread = 0, this.search = true});
+
+  final Future<void> Function()? onRefresh;
+  final String? helpPageId;
+  final int unread;
+  final bool search;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = search ? AppCommandPaletteScope.openerOf(context) : null;
+    final user = context.watch<MyAuthProvider>().currentUser;
+    return Row(children: [
+      if (palette != null)
+        Flexible(
+          flex: 2,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _ShellMetrics.search),
+            child: _TopSearch(onTap: palette, glass: true),
+          ),
+        ),
+      const SizedBox(width: AppSpace.sm),
+      Expanded(
+        flex: 4,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerEnd,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (onRefresh != null) _ChromeRefresh(onRefresh: onRefresh!),
+            _GlobalTools(unread: unread),
+            if (helpPageId != null) HelpInfoButton(pageId: helpPageId!),
+            const AppFocusToggle(),
+            if (user != null) ...[
+              const SizedBox(width: AppSpace.xxs),
+              _AvatarButton(user: user, size: _ShellMetrics.control),
+            ],
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
 /// The top bar's search (`.k-search`): a 42 px pill on the card colour with the kit's line, the hint and a `Ctrl K` key
 /// cap, opening the screen's palette. Its target is 48 high.
 class _TopSearch extends StatelessWidget {
-  const _TopSearch({required this.onTap});
+  const _TopSearch({required this.onTap, this.glass = false});
 
   final VoidCallback onTap;
+
+  /// On a hero (ShellHeroTools): the glass pill in the on-hero inks.
+  final bool glass;
 
   @override
   Widget build(BuildContext context) {
@@ -1729,8 +1785,8 @@ class _TopSearch extends StatelessWidget {
         height: AppTouch.min,
         child: Center(
           child: Material(
-            color: c.cardBg,
-            shape: StadiumBorder(side: BorderSide(color: k.line, width: AppBorder.strong)),
+            color: glass ? c.heroGlass : c.cardBg,
+            shape: StadiumBorder(side: BorderSide(color: glass ? c.heroGlassBorder : k.line, width: AppBorder.strong)),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               key: const ValueKey('app.shell.search'),
@@ -1741,23 +1797,26 @@ class _TopSearch extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsetsDirectional.only(start: AppSpace.sm, end: AppSpace.xs),
                   child: Row(children: [
-                    Icon(Icons.search_rounded, size: AppIconSize.md, color: c.textMedium),
+                    Icon(Icons.search_rounded, size: AppIconSize.md, color: glass ? c.onHeroMuted : c.textMedium),
                     const SizedBox(width: AppSpace.xs),
                     Expanded(
-                      child: Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textMedium)),
+                      child: Text(hint,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.label(context).copyWith(color: glass ? c.onHeroMuted : c.textMedium)),
                     ),
                     const SizedBox(width: AppSpace.xs),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs - AppSpace.xxs / 2),
                       decoration: BoxDecoration(
-                        color: c.background,
+                        color: glass ? c.heroGlass : c.background,
                         borderRadius: AppRadius.chipAll,
-                        border: Border.all(color: k.line, width: AppBorder.hairline),
+                        border: Border.all(color: glass ? c.heroGlassBorder : k.line, width: AppBorder.hairline),
                       ),
                       child: Text('Ctrl K',
                           maxLines: 1,
                           textDirection: TextDirection.ltr,
-                          style: AppType.overline(context).copyWith(color: c.textMedium, letterSpacing: 0)),
+                          style: AppType.overline(context).copyWith(color: glass ? c.onHeroMuted : c.textMedium, letterSpacing: 0)),
                     ),
                   ]),
                 ),
@@ -1950,7 +2009,9 @@ class RailShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = context.watch<MyAuthProvider>().currentUser;
     final current = currentIndex.clamp(0, dashboardItems.length - 1);
-    final barShown = showTopBar && !(ShellScope.maybeOf(context)?.activeCanPop ?? false);
+    final barShown = showTopBar &&
+        !(ShellScope.maybeOf(context)?.activeCanPop ?? false) &&
+        (focus || !dashboardItems[current].foldHead);
     return BasePage(
       child: Row(
         children: [
