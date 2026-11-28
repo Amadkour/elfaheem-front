@@ -224,12 +224,59 @@ class AppFieldWave extends StatelessWidget {
   }
 }
 
+/// The phone bar's top edge: the top bar's waves turned upside down (the green reaches highest where the top's
+/// reaches lowest).
 Path _waveEdge(Size size, bool rtl) {
   final w = size.width, h = size.height;
   double x(double f) => rtl ? w * (1 - f) : w * f;
-  return Path()
-    ..moveTo(x(0), h)
-    ..cubicTo(x(0.34), h, x(0.58), 0, x(1), 0);
+  final n = appWaveCount(w);
+  final count = math.max(2, (w / _waveStep).ceil());
+  final p = Path()..moveTo(x(0), 0);
+  for (var i = 1; i <= count; i++) {
+    final f = i / count;
+    p.lineTo(x(f), h * appWaveAt(f, n));
+  }
+  return p;
+}
+
+/// The sidebar's wavy edge over the page's start side (D-1900 v3): a strip [AppHeroMetrics.waveSide] wide whose
+/// start part is the field, its inner edge waving down from the top bar's corner (0 there, so the two edges are one
+/// line) to the bottom.
+class AppSideWave extends StatelessWidget {
+  const AppSideWave({super.key});
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: ClipPath(
+          clipper: _SideWaveClipper(Directionality.of(context) == TextDirection.rtl),
+          child: const AppFieldPaint(child: SizedBox.expand()),
+        ),
+      );
+}
+
+class _SideWaveClipper extends CustomClipper<Path> {
+  const _SideWaveClipper(this.rtl);
+
+  final bool rtl;
+
+  @override
+  Path getClip(Size size) {
+    final a = size.width, h = size.height;
+    double x(double d) => rtl ? a - d : d;
+    final m = appWaveCount(h);
+    final count = math.max(2, (h / _waveStep).ceil());
+    final p = Path()..moveTo(x(0), 0);
+    for (var i = 1; i <= count; i++) {
+      final t = i / count;
+      p.lineTo(x(a * appWaveAt(t, m)), h * t);
+    }
+    return p
+      ..lineTo(x(0), h)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(_SideWaveClipper old) => old.rtl != rtl;
 }
 
 class _WaveClipper extends CustomClipper<Path> {
@@ -284,19 +331,42 @@ class _WaveLine extends CustomPainter {
 // THE CARVE
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// The carve's open bottom edge on a box of [size]: from the reading end (high, `size.height - join - depth`) in one
-/// long smooth S down to the reading start (low, `size.height - join`), both ends flat. [join] > 0 leaves room for
-/// the rounded corner at the start ([appCarvePath] draws it); [phase] (−1 … 1) slides the S a little (the breath).
+/// How many waves an edge [length] px long carries (D-1900 v3): one every [AppHeroMetrics.wavePeriod] px, in halves,
+/// at least one.
+double appWaveCount(double length) => math.max(1, (length / AppHeroMetrics.wavePeriod * 2).round() / 2);
+
+/// The wave's height at [f] (0 … 1 along an edge carrying [n] waves): 0 at the edge's start, 1 on a crest. [phase]
+/// (−1 … 1) slides the crests a little while both ends stay put (the breath).
+double appWaveAt(double f, double n, [double phase = 0]) {
+  final g = f + 0.06 * phase * math.sin(math.pi * f);
+  return 0.5 - 0.5 * math.cos(2 * math.pi * n * g);
+}
+
+/// One point every few px along a wave.
+const double _waveStep = 4;
+
+/// The carve's open bottom edge on a box of [size] (D-1900 v3, the owner's sketch): gentle waves, one every
+/// [AppHeroMetrics.wavePeriod] px, from the reading end to the reading start, between `size.height - join` (the
+/// lowest, where the edge meets the start side) and [depth] above it. [join] > 0 leaves room for the rounded corner
+/// at the start ([appCarvePath] draws it); [phase] (−1 … 1) slides the crests a little (the breath).
 Path appCarveEdge(Size size, double depth, {required bool rtl, double join = 0, double phase = 0}) {
-  final w = size.width, low = size.height - join, high = low - depth;
-  // f: 0 at the reading start, 1 at the reading end
-  double x(double f) => rtl ? w * (1 - f) : w * f;
-  final sh = 0.04 * phase;
-  final startF = w <= 0 ? 0.0 : join / w;
-  return Path()
-    ..moveTo(x(1), high)
-    ..cubicTo(x(0.66 + sh), high, x(0.42 + sh), low, x(math.max(startF, 0.12 + sh / 2)), low)
-    ..lineTo(x(startF), low);
+  final w = size.width, low = size.height - join;
+  final span = math.max(0.0, w - join);
+  // d: the distance from the reading start
+  double x(double d) => rtl ? w - d : d;
+  final n = appWaveCount(span);
+  final count = math.max(2, (span / _waveStep).ceil());
+  final p = Path();
+  for (var i = count; i >= 0; i--) {
+    final f = i / count;
+    final px = x(join + span * f), py = low - depth * appWaveAt(f, n, phase);
+    if (i == count) {
+      p.moveTo(px, py);
+    } else {
+      p.lineTo(px, py);
+    }
+  }
+  return p;
 }
 
 /// The whole carved piece: the top edge straight, the bottom [appCarveEdge], and with [join] > 0 a rounded corner
@@ -307,7 +377,7 @@ Path appCarvePath(Size size, double depth, {required bool rtl, double join = 0, 
   final p = Path()
     ..moveTo(x(0), 0)
     ..lineTo(x(1), 0)
-    ..lineTo(x(1), low - depth)
+    ..lineTo(x(1), low - depth * appWaveAt(1, appWaveCount(math.max(0.0, w - join)), phase))
     ..extendWithPath(appCarveEdge(size, depth, rtl: rtl, join: join, phase: phase), Offset.zero);
   if (join > 0) p.arcToPoint(Offset(x(0), h), radius: Radius.circular(join), clockwise: rtl);
   return p

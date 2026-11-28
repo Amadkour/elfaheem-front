@@ -315,8 +315,8 @@ abstract final class AppHeroMetrics {
   static const double carvePhone = 44;
 
   /// The same edge on the folded bar.
-  static const double carveBarWide = 20;
-  static const double carveBarPhone = 16;
+  static const double carveBarWide = 16;
+  static const double carveBarPhone = 14;
 
   /// How far the body rides up over a carved head (the first cards sit on the carve).
   static const double carveOverlapWide = 58;
@@ -337,6 +337,11 @@ abstract final class AppHeroMetrics {
 
   /// The phone bar's wave (the head's S turned around).
   static const double carveNav = 26;
+
+  /// The frame's waves (D-1900 v3, the owner's sketch): one crest every [wavePeriod] px along an edge, and how far the
+  /// sidebar's wavy edge reaches into the page beside it.
+  static const double wavePeriod = 300;
+  static const double waveSide = 14;
 }
 
 /// Border widths.

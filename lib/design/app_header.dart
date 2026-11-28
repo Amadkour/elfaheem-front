@@ -352,7 +352,8 @@ class _HeadCarve extends StatelessWidget {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final shell = ShellScope.maybeOf(context);
     final join = shell != null && shell.sideChrome > 0 && !shell.fullScreen ? AppHeroMetrics.carveJoinBar : 0.0;
-    final depth = AppHeroMetrics.carveBarWide * fold;
+    // the waves always (the owner's sketch, D-1900 v3); [fold] only lights the gold line
+    const depth = AppHeroMetrics.carveBarWide;
     return IgnorePointer(
       child: Transform.translate(
         // laid just under the band (the box sits at the band's bottom, then moves down by its own height)
@@ -360,15 +361,13 @@ class _HeadCarve extends StatelessWidget {
         child: SizedBox(
           height: depth + join,
           child: CustomPaint(
-            foregroundPainter: fold <= 0
-                ? null
-                : AppCarveAccent(
+            foregroundPainter: AppCarveAccent(
                     depth: depth,
                     join: join,
                     rtl: rtl,
                     phase: 0,
                     ink: context.colors.kit.warmOnDark,
-                    opacity: fold,
+                    opacity: 0.6 + 0.4 * fold,
                     travel: 0.5,
                   ),
             child: ClipPath(
@@ -466,10 +465,51 @@ extension on AppHeader {
       child: Material(
         color: c.background,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          bar,
+          if (color == null && tabs == null)
+            // the owner's sketch (D-1900 v3): the bar's waves hang under it, over the page's top
+            Stack(clipBehavior: Clip.none, children: [
+              bar,
+              const Positioned(left: 0, right: 0, bottom: 0, child: _PhoneWave()),
+            ])
+          else
+            bar,
           if (color != null) AppHeaderStrip(color: color),
           if (tabs != null) _HeaderTabs(child: tabs),
         ]),
+      ),
+    );
+  }
+}
+
+/// The phone bar's waves under it (D-1900 v3): the field under the waves, their gold line, laid just below the bar.
+class _PhoneWave extends StatelessWidget {
+  const _PhoneWave();
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    const depth = AppHeroMetrics.carveBarPhone;
+    return IgnorePointer(
+      child: Transform.translate(
+        offset: const Offset(0, depth),
+        child: SizedBox(
+          height: depth,
+          child: CustomPaint(
+            foregroundPainter: AppCarveAccent(
+              depth: depth,
+              join: 0,
+              rtl: rtl,
+              phase: 0,
+              ink: context.colors.kit.warmOnDark,
+              opacity: 1,
+              travel: 0.5,
+            ),
+            child: ClipPath(
+              clipper: AppCarveClipper(depth: depth, rtl: rtl),
+              child: const AppFieldPaint(child: SizedBox.expand()),
+            ),
+          ),
+        ),
       ),
     );
   }

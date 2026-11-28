@@ -77,7 +77,8 @@ import '../utils/widget/app_navigator.dart' show AppNavigator;
 import '../utils/widget/app_network_image.dart';
 import '../utils/widget/base_page.dart';
 import 'app_focus_mode.dart' show AppFocusMode, AppFocusToggle;
-import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppFieldWave, AppCarveClipper, AppCarveAccent;
+import 'app_fold_head.dart'
+    show AppFieldScope, AppFieldPaint, AppFieldWave, AppCarveClipper, AppCarveAccent, AppSideWave;
 import 'app_area.dart';
 import 'app_contrast.dart' show ensureContrast;
 import 'app_gradients.dart' show AppBrandLayer, BrandInk;
@@ -934,6 +935,14 @@ class _FieldFrameState extends State<_FieldFrame> {
                   ),
                 ),
               ),
+              // the sidebar's wavy edge, one line with the bar's waves from the corner down (the owner's sketch)
+              const PositionedDirectional(
+                top: AppHeroMetrics.carveBarWide + AppHeroMetrics.carveJoinBar,
+                bottom: 0,
+                start: 0,
+                width: AppHeroMetrics.waveSide,
+                child: AppSideWave(),
+              ),
             ]),
           );
     final row = Row(children: [widget.side, Expanded(child: page)]);
@@ -942,8 +951,8 @@ class _FieldFrameState extends State<_FieldFrame> {
   }
 }
 
-/// The bar's carve over the page's top edge: the rounded corner by the sidebar always, the S edge, gold line and shade
-/// as [fold] grows.
+/// The bar's carve over the page's top edge: the waves, their gold line and the corner by the sidebar always (the
+/// owner's sketch, D-1900 v3), the soft shade under them as [fold] grows.
 class _BarCarve extends StatelessWidget {
   const _BarCarve({required this.fold});
 
@@ -954,7 +963,7 @@ class _BarCarve extends StatelessWidget {
     final c = context.colors;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     const depth = AppHeroMetrics.carveBarWide, join = AppHeroMetrics.carveJoinBar;
-    final d = depth * fold;
+    const d = depth;
     return SizedBox(
       height: depth + join,
       child: CustomPaint(
@@ -971,10 +980,8 @@ class _BarCarve extends StatelessWidget {
                 shadowElevation: AppSpace.sm * fold,
               )
             : null,
-        foregroundPainter: fold > 0
-            ? AppCarveAccent(
-                depth: d, join: join, rtl: rtl, phase: 0, ink: c.kit.warmOnDark, opacity: fold, travel: 0.5)
-            : null,
+        foregroundPainter:
+            AppCarveAccent(depth: d, join: join, rtl: rtl, phase: 0, ink: c.kit.warmOnDark, opacity: 1, travel: 0.5),
         child: ClipPath(
           clipper: _BarCarveClip(depth: d, join: join, rtl: rtl, full: depth + join),
           child: const AppFieldPaint(child: SizedBox.expand()),
@@ -1806,10 +1813,12 @@ class _TopBar extends StatelessWidget {
       label: 'shell_top_bar'.tr,
       // D-1900: the window's green field, the tools as glass
       child: ChromeBar(
+        large: true,
         child: AppFieldPaint(
         child: Container(
           key: const ValueKey('app.shell.top'),
-          constraints: BoxConstraints(minHeight: AppDashSize.topBarWide + top),
+          // the owner asked for bigger tools on the bar (D-1900 v3)
+          constraints: BoxConstraints(minHeight: AppDashSize.topBarWide + AppSpace.sm + top),
           padding: EdgeInsetsDirectional.only(start: lead == null ? AppSpace.lg : 0, end: AppSpace.lg, top: top),
           child: Row(children: [
             // the side's width on a wide window; a squeezed one gives it its share
@@ -1840,7 +1849,7 @@ class _TopBar extends StatelessWidget {
                   const AppFocusToggle(),
                   if (user != null) ...[
                     const SizedBox(width: AppSpace.xxs),
-                    _AvatarButton(user: user!, size: _ShellMetrics.control),
+                    _AvatarButton(user: user!, size: AppTouch.min),
                   ],
                 ]),
               ),
