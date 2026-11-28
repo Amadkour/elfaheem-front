@@ -86,7 +86,7 @@ class AppHeroSurface extends StatelessWidget {
 ///
 ///   AppCarvedHead(child: AppHeroSurface(child: Padding(padding: EdgeInsets.only(bottom: gap + AppCarvedHead.roomOf(context)), ...)))
 class AppCarvedHead extends StatelessWidget {
-  const AppCarvedHead({super.key, required this.child, this.wide, this.join});
+  const AppCarvedHead({super.key, required this.child, this.wide, this.join, this.depth, this.joinSize});
 
   final Widget child;
 
@@ -95,6 +95,10 @@ class AppCarvedHead extends StatelessWidget {
 
   /// Default: the rounded corner into the sidebar while a sidebar is beside the page ([joinOf]).
   final bool? join;
+
+  /// A bar-like head's own depth / corner (the org page head: [AppHeroMetrics.carveBarWide] and
+  /// [AppHeroMetrics.carveJoinBar]); default: the hero's ([depthOf], [joinOf]).
+  final double? depth, joinSize;
 
   /// How deep the S reaches.
   static double depthOf(BuildContext context, {bool? wide}) =>
@@ -113,8 +117,8 @@ class AppCarvedHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final depth = depthOf(context, wide: wide);
-    final j = (join ?? true) ? joinOf(context) : 0.0;
+    final depth = this.depth ?? depthOf(context, wide: wide);
+    final j = (join ?? true) && joinOf(context) > 0 ? (joinSize ?? joinOf(context)) : 0.0;
     return CustomPaint(
       foregroundPainter: AppCarveAccent(
         depth: depth,
