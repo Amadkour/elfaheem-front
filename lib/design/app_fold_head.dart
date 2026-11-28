@@ -237,7 +237,8 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
               animation: _scroll,
               builder: (context, child) {
                 final off = _scroll.hasClients ? math.max(0.0, _scroll.offset) : 0.0;
-                final fade = (1 - off / math.max(1.0, (_headH - barH) * 0.35)).clamp(0.0, 1.0);
+                // gone before its first line reaches the bar's title
+                final fade = (1 - off / math.max(1.0, (barH - top) * 2.2)).clamp(0.0, 1.0);
                 return Opacity(
                   opacity: fade,
                   child: Transform.translate(offset: Offset(0, off * 0.35), child: child),
