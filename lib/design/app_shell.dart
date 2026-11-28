@@ -1838,24 +1838,17 @@ class _TopBar extends StatelessWidget {
               ),
             ],
             const SizedBox(width: AppSpace.sm),
-            // the buttons stand at the end; only a squeezed shell scales them down
-            Expanded(
-              flex: 4,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerEnd,
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (onRefresh != null) _ChromeRefresh(onRefresh: onRefresh!),
-                  _GlobalTools(unread: unread),
-                  if (helpPageId != null) HelpInfoButton(pageId: helpPageId!),
-                  const AppFocusToggle(),
-                  if (user != null) ...[
-                    const SizedBox(width: AppSpace.xxs),
-                    _AvatarButton(user: user!, size: AppTouch.min),
-                  ],
-                ]),
-              ),
-            ),
+            // the buttons keep their full size (the owner, D-1900 v7): the title and the search give way instead
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              if (onRefresh != null) _ChromeRefresh(onRefresh: onRefresh!),
+              _GlobalTools(unread: unread),
+              if (helpPageId != null) HelpInfoButton(pageId: helpPageId!),
+              const AppFocusToggle(),
+              if (user != null) ...[
+                const SizedBox(width: AppSpace.xxs),
+                _AvatarButton(user: user!, size: AppTouch.min),
+              ],
+            ]),
             ])),
           ]),
         ),

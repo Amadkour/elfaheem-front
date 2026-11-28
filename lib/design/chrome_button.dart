@@ -205,7 +205,7 @@ class _ChromePlateState extends State<ChromePlate> {
                   // a button with nothing to do looks it on purpose: the ink at the disabled emphasis, never a faint
                   // look-alike of an enabled one (a busy button's spinner keeps its own ink)
                   child: IconTheme.merge(
-                    data: IconThemeData(color: widget.onTap == null ? k.ink.withValues(alpha: 0.38) : k.ink, size: large ? AppIconSize.lg : AppIconSize.md),
+                    data: IconThemeData(color: widget.onTap == null ? k.ink.withValues(alpha: 0.38) : k.ink, size: large ? AppIconSize.lg + AppSpace.xxs : AppIconSize.md),
                     child: Center(child: widget.child),
                   ),
                 ),

@@ -356,7 +356,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: CustomScrollView(
                     physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                     slivers: [
-                      SliverToBoxAdapter(child: AppHeroOverlap(hero: hero, body: body)),
+                      SliverToBoxAdapter(
+                        child: AppHeroOverlap(
+                          hero: hero,
+                          body: Align(
+                            alignment: Alignment.topCenter,
+                            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: kHomeWideMax), child: body),
+                          ),
+                        ),
+                      ),
                       const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
                     ],
                   ),
@@ -405,7 +413,9 @@ class _HomeScreenState extends State<HomeScreen> {
       child: LayoutBuilder(
       builder: (context, area) => BasePage(
       key: const ValueKey('student_home'),
-      useWebCard: true,
+      // the personal home runs edge to edge: its green head meets both sides of the page (the owner, D-1900 v7);
+      // its body keeps the home's width inside. Organization mode keeps the card.
+      useWebCard: AppModeController.instance.isOrg,
       maxWith: homeCardWidth(area.maxWidth),
       child: ListenableBuilder(
         listenable: Listenable.merge([homeTabs, AppModeController.instance]),

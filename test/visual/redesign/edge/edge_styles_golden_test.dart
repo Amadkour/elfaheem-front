@@ -171,7 +171,7 @@ void main() {
     testWidgets('edge $tag', (tester) async {
       appEdgeStyle = style;
       AppConfig.lang = 'ar';
-      for (final size in const [Size(1360, 900), Size(390, 844)]) {
+      for (final size in const [Size(1360, 900), Size(1700, 1000), Size(390, 844)]) {
         for (final (state, y) in [('open', 0.0), ('scrolled', 420.0)]) {
           tester.view.devicePixelRatio = 1;
           tester.view.physicalSize = size;
