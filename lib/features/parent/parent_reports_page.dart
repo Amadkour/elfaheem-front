@@ -285,10 +285,11 @@ class _ChildHero extends StatelessWidget {
         onPressed: () => showParentScoreSheet(context, score),
       ),
     ]);
-    return AppHeroSurface(
+    // D-1900: the field with the carved S bottom, like AppHero
+    return AppCarvedHead(wide: wide, child: AppHeroSurface(
       child: Padding(
         padding: EdgeInsetsDirectional.fromSTEB(
-            wide ? AppSpace.lg : AppSpace.md, wide ? AppSpace.lg : AppSpace.md, wide ? AppSpace.lg : AppSpace.md, AppHeroMetrics.overlapPhone + AppSpace.md),
+            wide ? AppSpace.lg : AppSpace.md, wide ? AppSpace.lg : AppSpace.md, wide ? AppSpace.lg : AppSpace.md, AppHeroMetrics.overlapPhone + AppSpace.md + AppCarvedHead.roomOf(context, wide: wide)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(child: text),
@@ -316,7 +317,7 @@ class _ChildHero extends StatelessWidget {
           controls,
         ]),
       ),
-    );
+    ));
   }
 }
 

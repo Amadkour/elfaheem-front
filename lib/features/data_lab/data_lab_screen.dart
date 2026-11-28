@@ -49,7 +49,7 @@ import 'package:flutter_education_app/features/data_lab/data_lab_requests.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_style_sheet.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_widgets.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppBackButton, AppGradients, showAppSideSheet, AppHeroSurface, AppHeroStat, AppWidthBox, AppWidth, AppBlock, AppBlockTone, AppBlockColors,
+    show AppBackButton, AppGradients, showAppSideSheet, AppCarvedHead, AppHeroSurface, AppHeroStat, AppWidthBox, AppWidth, AppBlock, AppBlockTone, AppBlockColors,
         AppButton, AppElevation, AppType, AppSpace, AppRadius, AppTouch, AppIconSize, AppBorder,
         AppMotion, appFieldDecoration, appFieldTextStyle, appInk;
 import 'package:flutter_education_app/features/exams/marks/marks_links.dart' show markTemplatePicker;
@@ -307,9 +307,10 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
       if (p.lockedCount > 0) _HeroFigure(value: '${p.lockedCount}', label: _tr('dl_locked_cols', 'locked')),
     ];
     final extra = [for (final w in stats) if (w is! DlStatChip) w]; // the hidden-columns chip opens a sheet: kept
-    return AppHeroSurface(
+    // D-1900: the field with the carved S bottom, like AppHero
+    return AppCarvedHead(child: AppHeroSurface(
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.md),
+        padding: EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.md + AppCarvedHead.roomOf(context)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             const AppBackButton(onHero: true),
@@ -341,7 +342,7 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
           ],
         ]),
       ),
-    );
+    ));
   }
 
   // ── slim strip shown while the toolbar is hidden ─────────────────────────

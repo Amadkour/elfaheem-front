@@ -106,13 +106,14 @@ class T2bAccountHero extends StatelessWidget {
       ),
       if (wide && (edit != null || share != null)) ...[const SizedBox(width: AppSpace.md), buttons],
     ]);
-    return AppHeroSurface(
+    // D-1900: the field with the carved S bottom, like AppHero
+    return AppCarvedHead(wide: wide, child: AppHeroSurface(
       child: Padding(
         padding: EdgeInsetsDirectional.fromSTEB(
           wide ? AppSpace.lg : AppSpace.md,
           wide ? AppHeroMetrics.padTopWide : AppHeroMetrics.padTopPhone + AppSpace.xs,
           wide ? AppSpace.lg : AppSpace.md,
-          AppHeroMetrics.padBottom(ride),
+          AppHeroMetrics.padBottom(ride) + AppCarvedHead.roomOf(context, wide: wide),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           head,
@@ -129,7 +130,7 @@ class T2bAccountHero extends StatelessWidget {
           ],
         ]),
       ),
-    );
+    ));
   }
 }
 

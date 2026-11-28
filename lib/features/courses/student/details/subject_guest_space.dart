@@ -238,7 +238,8 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
             const SizedBox(width: AppSpace.xxl),
             Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.md), child: bookBlock),
           ]);
-    return AppHeroSurface(
+    // D-1900: the field with the carved S bottom, like AppHero
+    return AppCarvedHead(wide: !phone, child: AppHeroSurface(
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -246,7 +247,7 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
             phone ? AppSpace.md : AppSpace.lg,
             AppSpace.xs,
             phone ? AppSpace.md : AppSpace.lg,
-            (phone ? AppHeroMetrics.overlapStudentPhone : AppHeroMetrics.overlapWide) + AppSpace.md,
+            (phone ? AppHeroMetrics.overlapStudentPhone : AppHeroMetrics.overlapWide) + AppSpace.md + AppCarvedHead.roomOf(context, wide: !phone),
           ),
           child: Center(
             child: ConstrainedBox(
@@ -256,7 +257,7 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   Widget _info(BuildContext context, {required bool phone}) {

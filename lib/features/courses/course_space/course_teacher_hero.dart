@@ -130,13 +130,16 @@ class CourseTeacherHero extends StatelessWidget {
         final w = box.maxWidth.isFinite ? box.maxWidth : MediaQuery.sizeOf(context).width;
         final wide = w >= wideAt;
         final top = wide ? 0.0 : MediaQuery.paddingOf(context).top;
-        return AppHeroSurface(
+        final hero = AppHeroSurface(
           borderRadius: wide ? BorderRadius.circular(AppRadius.block) : BorderRadius.zero,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(AppSpace.md, top + AppSpace.xs, AppSpace.md, AppSpace.lg),
+            padding: EdgeInsets.fromLTRB(
+                AppSpace.md, top + AppSpace.xs, AppSpace.md, AppSpace.lg + (wide ? 0 : AppCarvedHead.roomOf(context, wide: false))),
             child: wide ? _wide(context, w - AppSpace.md * 2) : _narrow(context, w - AppSpace.md * 2),
           ),
         );
+        // D-1900: the full-bleed phone band gets the carved S bottom (the wide card keeps its radius)
+        return wide ? hero : AppCarvedHead(wide: false, child: hero);
       });
 
   // ── pieces ────────────────────────────────────────────────────────────────

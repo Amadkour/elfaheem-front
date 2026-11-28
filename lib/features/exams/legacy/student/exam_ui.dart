@@ -9,7 +9,7 @@ import 'package:flutter_education_app/design/app_tokens.dart' show AppRadius, Ap
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_gradients.dart';
 import 'package:flutter_education_app/design/app_back_button.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppEmpty, AppBlockTone, AppAreaScope, AppHeroSurface, AppButton, AppButtonSize;
+import 'package:flutter_education_app/design/app_kit.dart' show AppEmpty, AppBlockTone, AppAreaScope, AppCarvedHead, AppHeroSurface, AppButton, AppButtonSize;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
@@ -148,13 +148,15 @@ class ExamHero extends StatelessWidget {
   Widget build(BuildContext context) {
     // under a student area (redesign S-C) the hero is the kit's: the area gradient with its drifting shapes
     if (colors == null && AppAreaScope.playful(context)) {
-      return AppHeroSurface(
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppRadius.hero)),
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.lg),
-            child: child,
+      // D-1900: the field with the carved S bottom, like AppHero
+      return AppCarvedHead(
+        child: AppHeroSurface(
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.lg + AppCarvedHead.roomOf(context)),
+              child: child,
+            ),
           ),
         ),
       );

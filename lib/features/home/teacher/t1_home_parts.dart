@@ -43,9 +43,12 @@ class T1HomeHero extends StatelessWidget {
         // the page's wide role: the hero's text and the body share one column, the band itself is full-bleed
         final inner = AppWidth.wide.inside(box.maxWidth);
         final side = ((box.maxWidth - inner) / 2).clamp(gutter, double.infinity).toDouble();
-        final hero = AppHeroSurface(
+        // D-1900: the field with the carved S bottom, like AppHero
+        final hero = AppCarvedHead(
+          wide: wide,
+          child: AppHeroSurface(
           child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(side, wide ? AppHeroMetrics.padTopWide : AppHeroMetrics.padTopPhone, side, AppHeroMetrics.padBottom(ride)),
+            padding: EdgeInsetsDirectional.fromSTEB(side, wide ? AppHeroMetrics.padTopWide : AppHeroMetrics.padTopPhone, side, AppHeroMetrics.padBottom(ride) + AppCarvedHead.roomOf(context, wide: wide)),
             child: DefaultTextStyle.merge(
               style: TextStyle(color: context.colors.onHero),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -63,7 +66,7 @@ class T1HomeHero extends StatelessWidget {
               ]),
             ),
           ),
-        );
+        ));
         return AppHeroOverlap(hero: hero, body: Padding(padding: EdgeInsets.symmetric(horizontal: side), child: body));
       });
 }
