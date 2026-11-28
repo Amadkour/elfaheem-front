@@ -83,7 +83,8 @@ void main() {
           final tab = tester.getRect(find.text('tab$open'));
           final b = blob(tester);
           expect((b.center.dx - tab.center.dx).abs(), lessThan(1), reason: '$n tabs, open $open, rtl $rtl');
-          expect(b.height, closeTo(50, 0.5), reason: 'the row is 50 high');
+          // the row makes room for the open tab's icon pill (D-1900 v4)
+          expect(b.height, closeTo(BottomNavMetrics.rowFor(tester.element(find.byType(MobileShell))), 0.5));
         }
       }
       // 8 tabs fold into five slots: tab 6 is in "More", the last slot
@@ -102,12 +103,16 @@ void main() {
     }
   });
 
-  testWidgets('phone bar: the green field\'s glass blob on every tab (D-1900)', (tester) async {
+  testWidgets('phone bar: on the green field the open tab wears an icon pill, no slot blob (D-1900 v4)', (tester) async {
     await size(tester, const Size(390, 844));
     await tester.pumpWidget(host(MobileShell(currentIndex: 1, onTap: (_) {}, dashboardItems: tabs(5, area: AppArea.games))));
     await tester.pump();
-    final c = tester.element(find.byType(MobileShell)).colors;
-    expect(blobPaint(tester).color, c.heroGlass);
+    expect(blobPaint(tester).color?.a ?? 0, 0);
+    final pills = tester.widgetList<AnimatedContainer>(find.byType(AnimatedContainer)).where((w) {
+      final d = w.decoration;
+      return d is BoxDecoration && (d.color?.a ?? 0) > 0;
+    });
+    expect(pills.length, 1, reason: 'only the open tab');
   });
 
   testWidgets('sidebar (1400) and rail (800): the open tab\'s bar is on the window\'s start edge', (tester) async {

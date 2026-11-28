@@ -347,6 +347,13 @@ abstract final class AppHeroMetrics {
   static const double sweepBarWide = 24;
   static const double sweepBarPhone = 18;
   static const double sweepSide = 16;
+
+  /// The phone bar's soft dip over its top with a sweep (A3: high at both ends, lowest in the middle).
+  static const double sweepNav = 16;
+
+  /// The open tab's pill around its icon on the green phone bar.
+  static const double navPillW = 56;
+  static const double navPillH = 30;
 }
 
 /// Border widths.

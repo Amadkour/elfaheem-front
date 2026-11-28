@@ -2445,7 +2445,7 @@ class _BottomNav extends StatelessWidget {
             inset: _pad,
             gap: AppSpace.xxs,
             radius: BorderRadius.circular(AppRadius.nav),
-            color: active < 0 ? blob.withValues(alpha: 0) : blob,
+            color: active < 0 || field ? blob.withValues(alpha: 0) : blob,
             child: Padding(
               padding: _pad,
               child: Row(
@@ -2717,17 +2717,41 @@ class _BottomTab extends StatelessWidget {
                 item: item,
                 builder: (context, n) => Stack(clipBehavior: Clip.none, children: [
                   // a tab with a colour box keeps its box as the icon (D-1170)
-                  _ColorOr(
-                    item: item,
-                    selected: active,
-                    box: AppIconSize.lg,
-                    fallback: Icon(active ? item.selectedIcon : item.icon,
-                        size: AppIconSize.lg, color: active ? ink : (onField ? c.onHeroMuted : c.textMedium)),
-                  ),
+                  if (onField)
+                    // the green bar (D-1900 v4): the open tab's icon sits in a soft light pill, the others bare
+                    AnimatedContainer(
+                      duration: AppMotion.of(context).base,
+                      curve: AppMotion.curve,
+                      width: AppHeroMetrics.navPillW,
+                      height: AppHeroMetrics.navPillH,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: active ? c.onHero.withValues(alpha: 0.18) : c.onHero.withValues(alpha: 0),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                        border: Border.all(
+                            color: active ? c.heroGlassBorder : c.heroGlassBorder.withValues(alpha: 0),
+                            width: AppBorder.hairline),
+                      ),
+                      child: _ColorOr(
+                        item: item,
+                        selected: active,
+                        box: AppIconSize.lg,
+                        fallback: Icon(active ? item.selectedIcon : item.icon,
+                            size: AppIconSize.lg, color: active ? c.onHero : c.onHeroMuted),
+                      ),
+                    )
+                  else
+                    _ColorOr(
+                      item: item,
+                      selected: active,
+                      box: AppIconSize.lg,
+                      fallback: Icon(active ? item.selectedIcon : item.icon,
+                          size: AppIconSize.lg, color: active ? ink : c.textMedium),
+                    ),
                   if (n > 0)
                     PositionedDirectional(
                       top: -AppSpace.xxs,
-                      end: -AppSpace.sm,
+                      end: onField ? AppSpace.xxs : -AppSpace.sm,
                       child: _CountPill(n, tone: item.badgeTone, size: _ShellMetrics.countNav),
                     ),
                 ]),
@@ -2737,8 +2761,9 @@ class _BottomTab extends StatelessWidget {
                 item.label.tr,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: BottomNavMetrics.labelStyle(context, active: active)
-                    .copyWith(color: onField ? (active ? c.onHero : c.onHeroMuted) : null),
+                style: BottomNavMetrics.labelStyle(context, active: active).copyWith(
+                    color: onField ? (active ? c.onHero : c.onHeroMuted) : null,
+                    fontWeight: onField && active ? FontWeight.w700 : null),
               ),
             ],
           ),
@@ -2773,7 +2798,7 @@ class BottomNavMetrics {
   /// The tabs' row: 50 (KIT_SPEC §6.1), taller only when a large text scale needs it.
   static double rowFor(BuildContext context) {
     final label = MediaQuery.textScalerOf(context).scale(_labelSize) * _labelLine;
-    final need = AppSpace.xxs + AppIconSize.lg + AppSpace.xxs + label + AppSpace.xxs;
+    final need = AppSpace.xxs + AppHeroMetrics.navPillH + AppSpace.xxs + label + AppSpace.xxs;
     return need > _ShellMetrics.navRow ? need : _ShellMetrics.navRow;
   }
 

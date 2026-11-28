@@ -204,9 +204,10 @@ class _EarsClipper extends CustomClipper<Path> {
 /// The phone bar's wave (D-1900): a strip [height] high over the bar whose lower part is the field under one long S
 /// (low at the reading start, high at the reading end — the head's S turned around), with the head's gold line on it.
 class AppFieldWave extends StatelessWidget {
-  const AppFieldWave({super.key, this.height = AppHeroMetrics.carveNav});
+  const AppFieldWave({super.key, this.height});
 
-  final double height;
+  /// Default: [AppHeroMetrics.sweepNav] with a sweep, else [AppHeroMetrics.carveNav].
+  final double? height;
 
   @override
   Widget build(BuildContext context) {
@@ -214,9 +215,9 @@ class AppFieldWave extends StatelessWidget {
     final ink = context.colors.kit.warmOnDark;
     return IgnorePointer(
       child: SizedBox(
-        height: height,
+        height: height ?? (appEdgeSweep ? AppHeroMetrics.sweepNav : AppHeroMetrics.carveNav),
         child: CustomPaint(
-          foregroundPainter: _WaveLine(rtl: rtl, ink: ink),
+          foregroundPainter: appEdgeSweep ? null : _WaveLine(rtl: rtl, ink: ink),
           child: ClipPath(clipper: _WaveClipper(rtl), child: const AppFieldPaint(child: SizedBox.expand())),
         ),
       ),
@@ -234,7 +235,9 @@ Path _waveEdge(Size size, bool rtl) {
   final p = Path()..moveTo(x(0), 0);
   for (var i = 1; i <= count; i++) {
     final f = i / count;
-    p.lineTo(x(f), h * appEdgeAt(f, n));
+    // A3's dip with flat ends on the phone bar (the bar's corners stay square, no spikes)
+    final a = appEdgeStyle == AppEdgeStyle.swell ? 0.5 - 0.5 * math.cos(2 * math.pi * f) : appEdgeAt(f, n);
+    p.lineTo(x(f), h * a);
   }
   return p;
 }
@@ -308,9 +311,10 @@ class _WaveClipper extends CustomClipper<Path> {
 
   @override
   Path getClip(Size size) {
-    final x1 = rtl ? 0.0 : size.width;
+    final x1 = rtl ? 0.0 : size.width, x0 = size.width - x1;
     return _waveEdge(size, rtl)
       ..lineTo(x1, size.height)
+      ..lineTo(x0, size.height)
       ..close();
   }
 
@@ -359,7 +363,7 @@ class _WaveLine extends CustomPainter {
 enum AppEdgeStyle { waves, cornerSweep, swell }
 
 /// The edge shape every carve, bar and sidebar edge draws.
-AppEdgeStyle appEdgeStyle = AppEdgeStyle.cornerSweep;
+AppEdgeStyle appEdgeStyle = AppEdgeStyle.swell;
 
 /// True for the one-sweep shapes (no repeat, no corner arc: the sidebar's edge meets the bar's on a fillet).
 bool get appEdgeSweep => appEdgeStyle != AppEdgeStyle.waves;
