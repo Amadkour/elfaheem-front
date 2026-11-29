@@ -1,90 +1,90 @@
 {
- "input_bg": "#F5F8F5",
- "input_bg_dark": "#2A2D2E",
- "card_shadow_color": "#14261F",
+ "input_bg": "#F4F8F8",
+ "input_bg_dark": "#16292E",
+ "card_shadow_color": "#0D2328",
  "card_shadow_color_dark": "#000000",
- "charcoal": "#26332D",
- "charcoal_light": "#46544D",
- "charcoal_dark": "#151F1A",
+ "charcoal": "#1B3439",
+ "charcoal_light": "#4F6468",
+ "charcoal_dark": "#0D2328",
  "success": "#43B85A",
  "danger": "#E0245E",
  "warning": "#F2A93B",
  "purple": "#7C6CE0",
- "accent2": "#D46A4C",
- "background": "#F1F4F0",
+ "accent2": "#E07020",
+ "background": "#F4F8F8",
  "surface_card": "#FFFFFF",
  "card_bg": "#FFFFFF",
- "text_field_background": "#F5F8F5",
- "divider": "#E4EBE5",
- "text_dark": "#14201A",
- "text_medium": "#46544D",
- "text_light": "#617068",
- "text_action": "#0F7B5F",
- "second_text": "#617068",
- "dark_background": "#121414",
- "dark_surface": "#181A1B",
- "dark_card": "#1E2021",
- "dark_input": "#2A2D2E",
- "dark_divider": "#34383A",
- "dark_text_primary": "#F2F7F4",
- "dark_text_muted": "#A7B5AD",
- "dark_text_light": "#8A9B94",
- "primary": "#0F7B5F",
- "primary_dark": "#0A5642",
- "primary_light": "#34A883",
- "light_primary": "#0F0F7B5F",
- "accent": "#FBE2D3",
- "primary_tint": "#0F0F7B5F",
- "primary_tint_dark": "#330F7B5F",
- "primary_shadow_color": "#4C0F7B5F",
- "primary_shadow_color_dark": "#260F7B5F",
+ "text_field_background": "#F4F8F8",
+ "divider": "#DCE9EB",
+ "text_dark": "#0D2328",
+ "text_medium": "#4F6468",
+ "text_light": "#667A7E",
+ "text_action": "#0E5E6B",
+ "second_text": "#667A7E",
+ "dark_background": "#071417",
+ "dark_surface": "#0B1B1F",
+ "dark_card": "#0F2125",
+ "dark_input": "#16292E",
+ "dark_divider": "#22383D",
+ "dark_text_primary": "#EEF5F6",
+ "dark_text_muted": "#A3B6BA",
+ "dark_text_light": "#86999D",
+ "primary": "#0E5E6B",
+ "primary_dark": "#0A4652",
+ "primary_light": "#5FB3C0",
+ "light_primary": "#0F0E5E6B",
+ "accent": "#FF8A2B",
+ "primary_tint": "#0F0E5E6B",
+ "primary_tint_dark": "#330E5E6B",
+ "primary_shadow_color": "#4C0E5E6B",
+ "primary_shadow_color_dark": "#260E5E6B",
  "gradient_primary": [
-  "#0A5642",
-  "#0F7B5F"
+  "#052A33",
+  "#0E5E6B"
  ],
  "primary_slider_gradient": [
-  "#0F7B5F",
-  "#34A883"
+  "#0E5E6B",
+  "#5FB3C0"
  ],
  "gradient_accent": [
-  "#D46A4C",
-  "#E39E8B"
+  "#FF8A2B",
+  "#FFC489"
  ],
  "gradient_accent2": [
-  "#0F7B5F",
-  "#D46A4C"
+  "#0E5E6B",
+  "#FF8A2B"
  ],
  "gradient_slider": [
-  "#0F7B5F",
-  "#0F7B5F",
-  "#0A5642"
+  "#0E5E6B",
+  "#0E5E6B",
+  "#0A4652"
  ],
  "gradient_light_slide_bar": [
-  "#0F7B5F",
-  "#0A5642",
-  "#0F7B5F"
+  "#0E5E6B",
+  "#0A4652",
+  "#0E5E6B"
  ],
  "gradient_dark_slide_bar": [
-  "#0F7B5F",
-  "#0A5642",
-  "#0F7B5F"
+  "#0E5E6B",
+  "#0A4652",
+  "#0E5E6B"
  ],
  "gradient_background": [
-  "#F1F4F0",
-  "#0F7B5F",
-  "#F1F4F0"
+  "#F4F8F8",
+  "#0E5E6B",
+  "#F4F8F8"
  ],
  "gradient_dark_background": [
-  "#121414",
-  "#181A1B"
+  "#071417",
+  "#0F2125"
  ],
  "gradient_disable": [
-  "#4F151F1A",
-  "#4F46544D"
+  "#4F0D2328",
+  "#4F4F6468"
  ],
  "gradient_gold_charcoal": [
-  "#0F7B5F",
-  "#26332D"
+  "#0E5E6B",
+  "#1B3439"
  ],
  "gradient_success": [
   "#34C270",
@@ -99,10 +99,11 @@
   "#B39DFF"
  ],
  "gradient_teal": [
-  "#26332D",
-  "#46544D"
+  "#1B3439",
+  "#4F6468"
  ],
  "platform": "web",
  "is_active": true,
- "updated_at": "2026-11-13T21:31:12.637699+00:00"
+ "updated_at": "2026-11-13T21:31:12.637699+00:00",
+ "secondary": "#0A4652"
 }

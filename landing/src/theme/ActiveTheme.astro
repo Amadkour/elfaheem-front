@@ -18,7 +18,7 @@ const baked = themeCss(colors as Record<string, unknown>);
 const url = `${import.meta.env.PUBLIC_LANDING_API_BASE ?? ''}/api/api/v1/theme/web`;
 // the comment lines are dropped from the inlined copy (whole-line comments only: no code is touched)
 const lines = runtime.split(String.fromCharCode(10)).filter((l: string) => !l.trim().startsWith('//'));
-const boot = `${lines.join(String.fromCharCode(10))}\nthemeBoot(${JSON.stringify(url)}, 'landing_theme_v1');`;
+const boot = `${lines.join(String.fromCharCode(10))}\nthemeBoot(${JSON.stringify(url)}, 'landing_theme_v2');`;
 ---
 
 <meta name="theme-color" content={baked.light} media="(prefers-color-scheme: light)" />

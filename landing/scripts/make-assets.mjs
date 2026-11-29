@@ -13,6 +13,9 @@ await mkdir(pub, { recursive: true });
 await mkdir(assets, { recursive: true });
 
 const png = { compressionLevel: 9, palette: true, quality: 90 };
+// --og-only rewrites public/og.png alone and leaves the logo and favicon files as they are.
+const ogOnly = process.argv.includes('--og-only');
+if (!ogOnly) {
 await sharp(`${src}/logo_mark.png`).resize({ width: 270 }).png(png).toFile(`${assets}/logo_mark.png`);
 await sharp(`${src}/logo.png`).resize(512, 512, { fit: 'contain', background: '#ffffff00' }).png(png).toFile(`${pub}/logo-512.png`);
 
@@ -27,10 +30,11 @@ head.writeUInt16LE(0, 0); head.writeUInt16LE(1, 2); head.writeUInt16LE(1, 4);
 head[6] = 48; head[7] = 48; head.writeUInt16LE(1, 10); head.writeUInt16LE(32, 12);
 head.writeUInt32LE(ico48.length, 14); head.writeUInt32LE(22, 18);
 await writeFile(`${pub}/favicon.ico`, Buffer.concat([head, ico48]));
+}
 
 // Open Graph card 1200x630: brand gradient + logo.
 const bg = Buffer.from(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a5642"/><stop offset="1" stop-color="#0f7b5f"/></linearGradient></defs><rect width="1200" height="630" fill="url(#g)"/><circle cx="1050" cy="90" r="220" fill="#34a883" opacity=".25"/><rect x="0" y="600" width="1200" height="30" fill="#c98a3d"/></svg>`,
+  `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#052a33"/><stop offset="1" stop-color="#0e5e6b"/></linearGradient></defs><rect width="1200" height="630" fill="url(#g)"/><circle cx="1050" cy="90" r="220" fill="#5fb3c0" opacity=".22"/><rect x="0" y="600" width="1200" height="30" fill="#ff8a2b"/></svg>`,
 );
 const card = await sharp(`${src}/logo_mark.png`).resize({ width: 520 }).png().toBuffer();
 const plate = await sharp({ create: { width: 640, height: 400, channels: 4, background: '#ffffff' } })
