@@ -2343,6 +2343,72 @@ class MobileShell extends StatelessWidget {
   }
 }
 
+/// The phone bar's outline on the green field (the owner's trial, temporary): [flat] a straight top edge, [dome] the
+/// top edge rising in one arc to the middle, [dip] the top edge sinking to the middle (the top bar's A3 swell
+/// mirrored), [floating] a stadium inset from the screen's sides and bottom with a soft shadow.
+enum AppNavShape { flat, dome, dip, floating }
+
+/// The phone bar's outline in use (a trial switch until the owner picks one).
+AppNavShape appNavShape = AppNavShape.flat;
+
+/// The dome / dip bar's outline: the top edge sampled every [_step] px along one half sine of [rise], closed down
+/// both sides and across the bottom (both bottom corners), so the outline has no spikes.
+class _NavArcClipper extends CustomClipper<Path> {
+  const _NavArcClipper({required this.dome, required this.rise});
+
+  final bool dome;
+  final double rise;
+
+  static const double _step = 2;
+
+  double _y(double f) {
+    final a = math.sin(math.pi * f);
+    return dome ? rise * (1 - a) : rise * a;
+  }
+
+  @override
+  Path getClip(Size size) {
+    final w = size.width, h = size.height;
+    final n = math.max(2, (w / _step).ceil());
+    final p = Path()
+      ..moveTo(0, h)
+      ..lineTo(0, _y(0));
+    for (var i = 1; i <= n; i++) {
+      final f = i / n;
+      p.lineTo(w * f, _y(f));
+    }
+    return p
+      ..lineTo(w, h)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(_NavArcClipper oldClipper) => oldClipper.dome != dome || oldClipper.rise != rise;
+}
+
+/// A soft shadow cast up from the arc's edge onto the canvas.
+class _NavArcShadow extends CustomPainter {
+  _NavArcShadow(this.clip, this.color);
+
+  final _NavArcClipper clip;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.translate(0, -AppSpace.xxs);
+    canvas.drawPath(
+        clip.getClip(size),
+        Paint()
+          ..color = color
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, AppSpace.xs));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_NavArcShadow oldDelegate) => oldDelegate.color != color || oldDelegate.clip.shouldReclip(clip);
+}
+
 /// One slot of the phone bar (D-1340): one tab ([group] null, [members] = its index) or a group of tabs.
 @immutable
 class ShellNavSlot {
@@ -2404,6 +2470,9 @@ class _BottomNav extends StatelessWidget {
   /// The bar's padding around its row: the blob fills the row exactly.
   static const EdgeInsets _pad = EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.xs, AppSpace.xs, AppSpace.sm);
 
+  /// The floating bar's padding: wider at the ends, so the end tabs' pills clear the stadium's round ends.
+  static const EdgeInsets _floatPad = EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs);
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -2413,59 +2482,97 @@ class _BottomNav extends StatelessWidget {
     final set = area == null ? AppAreaScope.of(context) : c.kit.area(area);
     final blob = field ? c.heroGlass : set.tint;
     final ink = field ? c.onHero : set.ink;
-    Widget bar = DecoratedBox(
-      key: const ValueKey('app.shell.bottom'),
-      decoration: field
-          ? const BoxDecoration()
-          : BoxDecoration(
-              color: c.cardBg,
-              border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
-            ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: _pad.vertical + BottomNavMetrics.rowFor(context),
-          child: AppMorphPill(
-            key: const ValueKey('app.shell.blob'),
-            count: slots.length,
-            index: active < 0 ? 0 : active,
-            inset: _pad,
-            gap: AppSpace.xxs,
-            radius: BorderRadius.circular(AppRadius.nav),
-            color: active < 0 || field ? blob.withValues(alpha: 0) : blob,
-            child: Padding(
-              padding: _pad,
-              child: Row(
-                spacing: AppSpace.xxs,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final sl in slots)
-                    Expanded(
-                      child: sl.isGroup
-                          ? _GroupSlot(
-                              group: sl.group!,
-                              items: dashboardItems,
-                              members: sl.members,
-                              index: index,
-                              onSelect: onSelect,
-                              onLongPress: onLongPress,
-                              ink: ink)
-                          : _BottomTab(
-                              item: dashboardItems[sl.members.single],
-                              active: sl.members.single == index,
-                              onTap: () => onSelect(sl.members.single),
-                              onLongPress: onLongPress,
-                              ink: ink),
-                    ),
-                ],
-              ),
-            ),
+    final shape = field ? appNavShape : AppNavShape.flat;
+    final pad = shape == AppNavShape.floating ? _floatPad : _pad;
+    final row = SizedBox(
+      height: pad.vertical + BottomNavMetrics.rowFor(context),
+      child: AppMorphPill(
+        key: const ValueKey('app.shell.blob'),
+        count: slots.length,
+        index: active < 0 ? 0 : active,
+        inset: pad,
+        gap: AppSpace.xxs,
+        radius: BorderRadius.circular(AppRadius.nav),
+        color: active < 0 || field ? blob.withValues(alpha: 0) : blob,
+        child: Padding(
+          padding: pad,
+          child: Row(
+            spacing: AppSpace.xxs,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final sl in slots)
+                Expanded(
+                  child: sl.isGroup
+                      ? _GroupSlot(
+                          group: sl.group!,
+                          items: dashboardItems,
+                          members: sl.members,
+                          index: index,
+                          onSelect: onSelect,
+                          onLongPress: onLongPress,
+                          ink: ink)
+                      : _BottomTab(
+                          item: dashboardItems[sl.members.single],
+                          active: sl.members.single == index,
+                          onTap: () => onSelect(sl.members.single),
+                          onLongPress: onLongPress,
+                          ink: ink),
+                ),
+            ],
           ),
         ),
       ),
     );
-    if (field) bar = AppFieldPaint(child: ChromeBar(child: bar));
-    return bar;
+    switch (shape) {
+      case AppNavShape.flat:
+        Widget bar = DecoratedBox(
+          key: const ValueKey('app.shell.bottom'),
+          decoration: field
+              ? const BoxDecoration()
+              : BoxDecoration(
+                  color: c.cardBg,
+                  border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
+                ),
+          child: SafeArea(top: false, child: row),
+        );
+        if (field) bar = AppFieldPaint(child: ChromeBar(child: bar));
+        return bar;
+      case AppNavShape.dome:
+      case AppNavShape.dip:
+        // the arc's room is part of the bar's height: the page ends above the arc's highest point, never under it
+        const rise = AppHeroMetrics.navArc;
+        final clip = _NavArcClipper(dome: shape == AppNavShape.dome, rise: rise);
+        return ChromeBar(
+          child: Stack(key: const ValueKey('app.shell.bottom'), children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _NavArcShadow(clip, c.shadowTone.withValues(alpha: c.isDark ? 0.40 : 0.16)),
+                  child: ClipPath(clipper: clip, child: const AppFieldPaint(child: SizedBox.expand())),
+                ),
+              ),
+            ),
+            Padding(padding: const EdgeInsets.only(top: rise), child: SafeArea(top: false, child: row)),
+          ]),
+        );
+      case AppNavShape.floating:
+        // a stadium inset from the sides and the bottom (over the safe area), lifted by an overlay shadow
+        final bottom = MediaQuery.paddingOf(context).bottom;
+        const outline = StadiumBorder();
+        return ChromeBar(
+          child: Padding(
+            key: const ValueKey('app.shell.bottom'),
+            padding: EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.xs, AppSpace.sm, bottom + AppSpace.sm),
+            child: DecoratedBox(
+              decoration: ShapeDecoration(shape: outline, shadows: AppElevation.of(context, 3)),
+              child: ClipPath(
+                clipper: const ShapeBorderClipper(shape: outline),
+                child: AppFieldPaint(child: MediaQuery.removePadding(context: context, removeBottom: true, child: row)),
+              ),
+            ),
+          ),
+        );
+    }
   }
 }
 
