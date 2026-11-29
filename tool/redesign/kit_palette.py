@@ -19,9 +19,15 @@ import sys
 WHITE = "#FFFFFF"
 AA = 4.5
 
-# ── seeds (assets/images/logo.png) ──────────────────────────────────────────
-GREEN = "#186848"
-GOLD = "#C08838"
+# ── seeds: the owner's palette "P1 Petrol + orange" (D-1910, 2026-11-29; the logo is redrawn in these two) ──
+GREEN = "#0E5E6B"   # the primary (petrol); the name is kept from the green seed so the derivations read the same
+GOLD = "#FF8A2B"    # the warm accent (orange)
+# the roles the owner set by hand (D-1910); everything else is derived from the two seeds
+FIXED_BRAND = {"ink": "#0A4652", "deep": "#052A33", "partner": "#0A4652", "page": "#F4F8F8", "text": "#0D2328",
+               "muted": "#4F6468", "primary_ink_dark": "#5FB3C0"}
+KICKER_SEED = "#FFB870"   # the kicker and squiggle on a hero; lifted only as far as AA on every stop needs
+# dark mode: the field / hero stops (135 deg) and the dark surfaces
+HERO_DARK = ("#0B4B56", "#083A43", "#042228")
 
 # ── shared functional colours (DESIGN_SYSTEM 1.4) ───────────────────────────
 ACCENTS = {"sun": "#FFC53D", "mint": "#19C29B", "grape": "#7A4DF0", "pink": "#FF5FA2", "lime": "#9BD728",
@@ -36,16 +42,19 @@ SUBJECT_GIVEN = {"math": ("#FFEAE4", "#A8381C"), "physics": ("#EAE3FD", "#4A28B8
                  "bio": ("#DEF3F1", "#126B63"), "english": ("#D7F4FC", "#06678A"), "arabic": ("#D9E8E8", "#0F6E6D"),
                  "qudurat": ("#FFF2DB", "#7A5200"), "code": ("#DAEAF5", "#135F9A"), "quran": ("#DBEFE6", "#11633F"),
                  "islamic": ("#F3EADB", "#7A4F10")}
-LIVE, ERROR, LOCK = "#F2545B", "#C2410C", "#C9D6E6"
-LIVE_GIVEN = ("#FFE3E0", "#B23A2E")
+# live: this product's orange live card (D-1910; the shared coral was #F2545B)
+LIVE, ERROR, LOCK = "#E8641A", "#C2410C", "#C9D6E6"
+LIVE_GIVEN = None
 QURAN_DEEP = "#0F6E6D"
-ROLE_SHARED = {"teacher": ("#5F3DC4", "#8B6CF0"), "parent": ("#0B8FB8", "#2FB5A8")}
+# parent: blue (D-1910; its teal #0B8FB8 read as the petrol brand)
+ROLE_SHARED = {"teacher": ("#5F3DC4", "#8B6CF0"), "parent": ("#2F6FD0", "#3DA5FF")}
 
-# dark surfaces stay the theme's neutral grey (D-650)
-DARK_BG, DARK_CARD, DARK_TEXT = "#121414", "#1E2021", "#F5EFE6"
+# dark surfaces: a petrol night (D-1910; the neutral grey of D-650 before)
+DARK_BG, DARK_CARD, DARK_TEXT = "#071417", "#0F2125", "#EAF3F4"
 
 # the heroes that carry the gold kicker; every other hero draws its kicker in the on-hero ink
-GOLD_KICKER_HEROES = (("areas", "home"), ("areas", "me"), ("roles", "admin"), ("roles", "teacher"))
+# (D-1910: the teacher's purple start is 4.3:1 under the orange kicker, so its kicker is the on-hero ink)
+GOLD_KICKER_HEROES = (("areas", "home"), ("areas", "me"), ("roles", "admin"))
 
 FIXED = []   # (what, given ink, used ink): design inks the script had to darken
 
@@ -137,36 +146,38 @@ def triple(color, given=None, what=""):
 # ── brand roles ─────────────────────────────────────────────────────────────
 def brand():
     gh, gl, gs = hls(GREEN)
-    ink = from_hls(gh, 0.153, 0.62)        # deep green: text on light, hero base (the reference's navy)
-    deep = from_hls(gh, 0.09, 0.66)        # darkest green: hero end, player chrome
-    partner = from_hls(gh - 4 / 360, 0.41, 0.55)   # a lighter, fresher green: gradients, focus ring
-    hot = darken_until(GOLD, [WHITE])      # deep gold: white reads on it
+    ink = FIXED_BRAND["ink"]               # text on light, hero middle stop, the phone top bar
+    deep = FIXED_BRAND["deep"]             # darkest petrol: hero end, player chrome
+    partner = FIXED_BRAND["partner"]       # gradients, focus ring
+    hot = darken_until(GOLD, [WHITE])      # deep orange: white reads on it
     b = {"ink": ink, "deep": deep, "primary": GREEN, "partner": partner, "warm": GOLD, "hot": hot}
     for k in ("primary", "partner", "warm", "hot"):
         t = triple(b[k])
         b[k + "_tint"], b[k + "_ink"] = t["tint"], t["ink"]
         b[k + "_tint_dark"], b[k + "_ink_dark"] = t["tint_dark"], t["ink_dark"]
-    b["page"] = mix(GREEN, WHITE, 0.955)
-    b["text"] = from_hls(gh, 0.115, 0.45)
-    b["muted"] = darken_until(from_hls(gh, 0.36, 0.12), [b["page"], b["primary_tint"]])
+    b["primary_ink_dark"] = FIXED_BRAND["primary_ink_dark"]   # the lighter petrol of rings and marks on a dark card
+    b["page"] = FIXED_BRAND["page"]
+    b["text"] = FIXED_BRAND["text"]
+    b["muted"] = FIXED_BRAND["muted"]
     b["line"] = mix(GREEN, WHITE, 0.86)
     b["well"] = mix(GREEN, WHITE, 0.975)
     b["track"] = mix(GREEN, WHITE, 0.90)
     b["field_edge"] = mix(GREEN, WHITE, 0.78)
     b["top_bar"] = ink
-    # the gold kicker line / squiggle on a hero: 4.5 (small text) on every stop of the green heroes that carry it,
-    # the ink, the deep and the logo green the admin hero starts on, and that hero's middle stop (D-1810 fix round)
-    admin_mid = hero_mid_of(GREEN, ink, False)
-    b["warm_on_dark"] = lighten_until(GOLD, [ink, deep, GREEN, admin_mid], AA)
-    # the ONE forward button: gold with the deep ink (white is 3.1:1 on the logo gold)
+    # the warm kicker line / squiggle on a hero: 4.5 (small text) on every stop of the brand heroes that carry it,
+    # light and dark
+    b["warm_on_dark"] = lighten_until(KICKER_SEED, [GREEN, ink, deep, *HERO_DARK], AA)
+    # the ONE forward button: orange with the deep petrol ink
     b["hot_a"], b["hot_b"], b["hot_fg"] = mix(GOLD, WHITE, 0.22), GOLD, deep
+    # dark mode: the field and the brand heroes (KitColors.field)
+    b["hero_dark_a"], b["hero_dark_mid"], b["deep_dark"] = HERO_DARK
     return b
 
 
 def mint_for(b):
-    """Mint sits 10 degrees from the brand green: move it to 174 (teal) so success / Quran do not read as brand."""
-    h, l, s = hls(ACCENTS["mint"])
-    return from_hls(174 / 360, l, s)
+    """The shared mint (D-1910: the hue-174 move made for the green brand now sat beside the petrol; the shared value
+    is 25 degrees from it and reads apart)."""
+    return ACCENTS["mint"]
 
 
 def hero_mid(hero_a, br, yellow):
@@ -206,7 +217,7 @@ def build():
     acc["mint"] = mint_for(br)
     A = acc
     G = dict(ACCENT_GIVEN)
-    G["mint"] = None          # this product's mint is moved: its tint and ink are derived
+
     accents = {k: triple(v, G[k], f"accent {k}") for k, v in acc.items()}
     P, PT, W, H = br["primary"], br["partner"], br["warm"], br["hot"]
     areas = {
@@ -224,12 +235,16 @@ def build():
     }
     # learn's button IS the hot button
     areas["learn"]["btn_a"], areas["learn"]["btn_b"] = br["hot_a"], br["hot_b"]
+    # the brand heroes run the field's own stops: primary -> ink -> deep (D-1910)
+    for n in ("home", "me"):
+        areas[n]["hero_mid"], areas[n]["ink_dark"] = br["ink"], br["primary_ink_dark"]
     roles = {
         "teacher": accent_set(*ROLE_SHARED["teacher"], br),
         "parent": accent_set(*ROLE_SHARED["parent"], br),
         "admin": accent_set(P, W, br),   # starts on the logo green, not the partner: the gold kicker reads on it
         "super": accent_set(H, W, br, yellow=True),
     }
+    roles["admin"]["hero_mid"], roles["admin"]["ink_dark"] = br["ink"], br["primary_ink_dark"]
     subjects = {}
     for k, c in SUBJECTS.items():
         t = triple(c, SUBJECT_GIVEN.get(k), f"subject {k}")
@@ -285,6 +300,12 @@ def checks(k):
         a = k[grp][n]
         for stop, v in (("hero_a", a["hero_a"]), ("hero_mid", a["hero_mid"]), ("end (deep)", br["deep"])):
             rows.append((f"{grp[:-1]} {n} hero: gold kicker on {stop}", br["warm_on_dark"], v, AA))
+    for i, v in enumerate((br["hero_dark_a"], br["hero_dark_mid"], br["deep_dark"])):
+        rows += [(f"dark hero stop {i}: white", WHITE, v, AA), (f"dark hero stop {i}: kicker", br["warm_on_dark"], v, AA)]
+    rows += [("text on dark card", DARK_TEXT, DARK_CARD, 7.0), ("text on page (body 7:1)", br["text"], br["page"], 7.0),
+             ("primary_ink_dark on dark card (rings)", br["primary_ink_dark"], DARK_CARD, AA),
+             ("primary ink on white (petrol button text)", br["primary_ink"], WHITE, AA),
+             ("white on primary (button)", WHITE, br["primary"], AA)]
     for n in ("primary", "partner", "warm", "hot"):
         rows += [(f"{n}_ink on white", br[n + "_ink"], WHITE, AA), (f"{n}_ink on {n}_tint", br[n + "_ink"], br[n + "_tint"], AA),
                  (f"{n}_ink_dark on {n}_tint_dark", br[n + "_ink_dark"], br[n + "_tint_dark"], AA)]

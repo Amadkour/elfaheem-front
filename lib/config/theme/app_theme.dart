@@ -32,59 +32,59 @@ class AppTheme {
   AppTheme._();
 
   // ── Brand palette (DEFAULT theme: kit_default) ─────────────────────────
-  static const Color primary         = Color(0xFF186848);   // deep emerald: the primary action, success / correct
-  static const Color primaryDark     = Color(0xFF0F3F2C);
-  static const Color primaryLight    = Color(0xFF2FA26C);
-  static const Color lightPrimary    = Color(0x0F186848);   // primary @ 6 % (D-728: was 12 %)
+  static const Color primary         = Color(0xFF0E5E6B);   // petrol (D-1910): the primary action
+  static const Color primaryDark     = Color(0xFF0A4652);
+  static const Color primaryLight    = Color(0xFF0A4652);
+  static const Color lightPrimary    = Color(0x0F0E5E6B);   // primary @ 6 % (D-728: was 12 %)
 
-  static const Color charcoal        = Color(0xFF102B20);   // warm charcoal: ink, the shadow tone
-  static const Color charcoalLight   = Color(0xFF51675E);
-  static const Color charcoalDark    = Color(0xFF08261A);
+  static const Color charcoal        = Color(0xFF0D2328);   // petrol charcoal: ink, the shadow tone
+  static const Color charcoalLight   = Color(0xFF4F6468);
+  static const Color charcoalDark    = Color(0xFF052A33);
 
-  static const Color accent          = Color(0xFFF6EEE3);   // block warm tint (accent1, kit warm_tint): learning / progress blocks
-  static const Color accent2         = Color(0xFFC08838);   // the logo gold (kit warm): streaks, achievements, top marks; text via context.colors.accent2 (D-740 ink)
-  static const Color accent3         = Color(0xFFDFEAE5);   // block green tint (kit primary_tint; the `sky` tone, D-630): schedule / information blocks
+  static const Color accent          = Color(0xFFFFEFE1);   // block warm tint (accent1, kit warm_tint): learning / progress blocks
+  static const Color accent2         = Color(0xFFFF8A2B);   // the logo orange (kit warm): streaks, achievements, top marks; text via context.colors.accent2 (D-740 ink)
+  static const Color accent3         = Color(0xFFDDE8EA);   // block petrol tint (kit primary_tint; the `sky` tone, D-630): schedule / information blocks
   static const Color success         = Color(0xFF12805C);
   static const Color danger          = Color(0xFFE0245E);   // raspberry red (D-861): apart from the gold accent2
   static const Color warning         = Color(0xFFB7791F);   // 2.9 – 3.6:1: icons and fills, never small text
-  static const Color secondText      = Color(0xFF576C64);   // light mode; 4.5:1+ on every light surface and block
-  static const Color darkSecondText  = Color(0xFFA99C8A);   // dark mode; 4.5:1+ on every dark surface (WCAG AA)
+  static const Color secondText      = Color(0xFF566A6E);   // light mode; 4.5:1+ on every light surface and block
+  static const Color darkSecondText  = Color(0xFF93AAAE);   // dark mode; 4.5:1+ on every dark surface (WCAG AA)
   static const Color purple          = Color(0xFF6F58C9);
 
   // ── Tints & shadow base colours ───────────────────────────────────────────
-  static const Color primaryTint            = Color(0x0F186848);   // 6 % (D-728: 12 % was too heavy behind components)
-  static const Color primaryTintDark        = Color(0x33186848);   // 20 %
-  static const Color primaryShadowColor     = Color(0x4D186848);   // light mode, 30 %
-  static const Color primaryShadowColorDark = Color(0x26186848);   // dark mode, 15 %
-  static const Color cardShadowColor        = Color(0xFF08261A);   // light mode: the warm charcoal shadow tone
+  static const Color primaryTint            = Color(0x0F0E5E6B);   // 6 % (D-728: 12 % was too heavy behind components)
+  static const Color primaryTintDark        = Color(0x330E5E6B);   // 20 %
+  static const Color primaryShadowColor     = Color(0x4D0E5E6B);   // light mode, 30 %
+  static const Color primaryShadowColorDark = Color(0x260E5E6B);   // dark mode, 15 %
+  static const Color cardShadowColor        = Color(0xFF052A33);   // light mode: the deep petrol shadow tone
   static const Color cardShadowColorDark    = Color(0xFF000000);   // dark mode
 
   // ── Light surfaces ────────────────────────────────────────────────────────
-  static const Color background           = Color(0xFFF5F8F7);   // canvas: kit page (D-1810), white cards lift off it
+  static const Color background           = Color(0xFFF4F8F8);   // canvas: kit page (D-1810), white cards lift off it
   static const Color surfaceCard          = Color(0xFFFFFFFF);   // the card: pure white
   static const Color cardBg               = Color(0xFFFFFFFF);
-  static const Color textFieldBackground  = Color(0xFFF9FBFA);
-  static const Color inputBg              = Color(0xFFF9FBFA);
-  static const Color divider              = Color(0xFFDFEAE5);   // kit line
+  static const Color textFieldBackground  = Color(0xFFF9FBFB);
+  static const Color inputBg              = Color(0xFFF9FBFB);
+  static const Color divider              = Color(0xFFDDE8EA);   // kit line
 
   // ── Light text ────────────────────────────────────────────────────────────
-  static const Color textDark     = Color(0xFF102B20);   // 15.4:1 on canvas
-  static const Color textMedium   = Color(0xFF51675E);
-  static const Color textLight    = Color(0xFF576C64);   // 4.5:1+ on canvas / paper / input / peach / sage (WCAG AA)
-  static const Color textAction   = Color(0xFF186848);
+  static const Color textDark     = Color(0xFF0D2328);   // 15.2:1 on canvas
+  static const Color textMedium   = Color(0xFF4F6468);
+  static const Color textLight    = Color(0xFF566A6E);   // 4.5:1+ on canvas / paper / input / peach / sage (WCAG AA)
+  static const Color textAction   = Color(0xFF0E5E6B);
 
-  // ── Dark surfaces (D-650: neutral grey, the brown read muddy) ─────────────
-  static const Color darkBackground  = Color(0xFF121414);
-  static const Color darkSurface     = Color(0xFF181A1B);
-  static const Color darkCard        = Color(0xFF1E2021);
-  static const Color darkInput       = Color(0xFF2A2D2E);   // raised card, input
-  static const Color inputBgDark     = Color(0xFF2A2D2E);
-  static const Color darkDivider     = Color(0xFF34383A);
+  // ── Dark surfaces (D-1910: a petrol night; D-650's neutral grey before) ────
+  static const Color darkBackground  = Color(0xFF071417);
+  static const Color darkSurface     = Color(0xFF0B1B1E);
+  static const Color darkCard        = Color(0xFF0F2125);
+  static const Color darkInput       = Color(0xFF172C31);   // raised card, input
+  static const Color inputBgDark     = Color(0xFF172C31);
+  static const Color darkDivider     = Color(0xFF22393E);
 
   // ── Dark text ─────────────────────────────────────────────────────────────
-  static const Color darkTextPrimary  = Color(0xFFF5EFE6);
-  static const Color darkTextMuted    = Color(0xFFCBBFAE);
-  static const Color darkTextLight    = Color(0xFFA99C8A);   // 4.5:1+ on every dark surface (WCAG AA)
+  static const Color darkTextPrimary  = Color(0xFFEAF3F4);
+  static const Color darkTextMuted    = Color(0xFFB9CBCE);
+  static const Color darkTextLight    = Color(0xFF93AAAE);   // 4.5:1+ on every dark surface (WCAG AA)
 
   // ── Radii (D-612: by hierarchy) ───────────────────────────────────────────
   static const double radiusSmall   = 10;   // chip
@@ -126,7 +126,7 @@ class AppTheme {
     colors: [charcoal, charcoalLight, charcoal],
   );
   static const LinearGradient accentGradient = LinearGradient(
-    colors: [accent2, Color(0xFFCEA264)],   // warm → the kit's hot_a (KIT_SPEC 2.3; was terracotta, D-864)
+    colors: [accent2, Color(0xFFFFA45A)],   // warm → the kit's hot_a (KIT_SPEC 2.3; was terracotta, D-864)
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
