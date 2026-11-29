@@ -1,7 +1,7 @@
-// Review renders of the phone bar's outline trials (AppNavShape: flat / dome / dip / floating): the student's real
-// shell around the home page at 390x844, Arabic, light and dark. Not a CI suite.
+// Review renders of the floating phone bar (MobileShell): the student's real shell around the home page at 390x844,
+// Arabic, light and dark, with the bar shown and halfway out (a finger mid-scroll). Not a CI suite.
 //
-//   flutter test test/visual/redesign/edge/nav_shapes_golden_test.dart --update-goldens
+//   flutter test test/visual/redesign/edge/nav_floating_golden_test.dart --update-goldens
 @Tags(['visual'])
 library;
 
@@ -164,12 +164,10 @@ void main() {
   });
   tearDown(() {
     ViewAsState.instance.stop();
-    appNavShape = AppNavShape.flat;
   });
 
-  for (final shape in AppNavShape.values) {
-    testWidgets('nav ${shape.name}', (tester) async {
-      appNavShape = shape;
+  {
+    testWidgets('nav floating, shown and mid-hide', (tester) async {
       AppConfig.lang = 'ar';
       const size = Size(390, 844);
       for (final dark in const [false, true]) {
@@ -222,8 +220,18 @@ void main() {
         for (var i = 0; i < 6; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
-        await expectLater(
-            find.byKey(shot), matchesGoldenFile('goldens/nav_${shape.name}_390_${dark ? 'dark' : 'light'}.png'));
+        final tone = dark ? 'dark' : 'light';
+        await expectLater(find.byKey(shot), matchesGoldenFile('goldens/nav_floating_390_${tone}_shown.png'));
+        // a finger mid-scroll: the bar halfway out, following it
+        final bar = tester.getSize(find.byKey(const ValueKey('app.shell.bottom'))).height;
+        final g = await tester.startGesture(const Offset(195, 600));
+        await g.moveBy(const Offset(0, -20));
+        await tester.pump();
+        await g.moveBy(Offset(0, -bar / 2));
+        await tester.pump();
+        await expectLater(find.byKey(shot), matchesGoldenFile('goldens/nav_floating_390_${tone}_mid.png'));
+        await g.up();
+        await tester.pumpAndSettle();
         ViewAsState.instance.stop();
       }
       await tester.pumpWidget(const SizedBox());
