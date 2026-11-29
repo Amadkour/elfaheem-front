@@ -27,7 +27,7 @@ void main() {
     final b = kKitPaletteDefaults.brand;
     expect(AppTheme.primary, b.primary);
     expect(AppTheme.primaryDark, b.ink);
-    expect(AppTheme.primaryLight, b.partner);
+    expect(AppTheme.primaryLight, b.primaryInkDark); // D-1910 QA: the light petrol (partner is darker than the primary)
     expect(AppTheme.background, b.page);
     expect(AppTheme.accent, b.warmTint);
     expect(AppTheme.accent2, b.warm);

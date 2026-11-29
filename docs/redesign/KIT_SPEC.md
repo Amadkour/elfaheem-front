@@ -479,7 +479,7 @@ Subject keys: `subjectKeyFor(String? serverSubject)` in new `lib/design/app_subj
 |---|---|---|---|---|
 | `primary` | `primary_hex` | `#0B6B4F` | `#186848` | `primary` |
 | `primaryDark` | `primary_dark_hex` | `#064733` | `#0F3F2C` | `ink` |
-| `primaryLight` | `primary_light_hex` | `#3E9C78` | `#2FA26C` | `partner` |
+| `primaryLight` | `primary_light_hex` | `#3E9C78` | `#2FA26C` | `primary_ink_dark` (D-1910 QA; was `partner`) |
 | `background` | `background_hex` | `#F1F4F0` | `#F5F8F7` | `page` |
 | `accent` | `accent1_hex` | `#FBE2D3` | `#F6EEE3` | `warm_tint` |
 | `accent2` | `accent2_hex` | `#D46A4C` | `#C08838` | `warm` |
