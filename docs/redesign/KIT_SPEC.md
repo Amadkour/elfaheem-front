@@ -73,21 +73,21 @@ D-1910 (2026-11-29) replaced the green + gold seeds with the owner's **petrol `#
 
 | Key | Value |
 |---|---|
-| `primary_tint_dark` / `primary_ink_dark` | `#0F2C32` / `#5FB3C0` |
+| `primary_tint_dark` / `primary_ink_dark` | `#0F2D32` / `#5FB3C0` |
 | `partner_tint_dark` / `partner_ink_dark` | `#0E282D` / `#71949B` |
-| `warm_tint_dark` / `warm_ink_dark` | `#3A3426` / `#FF8A2B` |
-| `hot_tint_dark` / `hot_ink_dark` | `#2C2C24` / `#C48654` |
+| `warm_tint_dark` / `warm_ink_dark` | `#422E1E` / `#FF8A2B` |
+| `hot_tint_dark` / `hot_ink_dark` | `#34271C` / `#C38552` |
 
 #### Accents (`kit.accents.<name>`)
 
 | Accent | `c` | `tint` | `ink` | `tint_dark` | `ink_dark` | hue |
 |---|---|---|---|---|---|---|
-| sun | `#FFC53D` | `#FFF4CC` | `#7A5200` | `#3A3F29` | `#FFC53D` | 42 |
-| mint | `#19C29B` | `#D9F7EE` | `#0C6B55` | `#113E3A` | `#19C29B` | 166 |
-| grape | `#7A4DF0` | `#ECE5FF` | `#4A28B8` | `#22294A` | `#A181F4` | 257 |
-| pink | `#FF5FA2` | `#FFE3EF` | `#A81E5E` | `#3A2C3C` | `#FF5FA2` | 335 |
-| lime | `#9BD728` | `#EEF9D2` | `#4C6B05` | `#284226` | `#9BD728` | 81 |
-| sky | `#3DA5FF` | `#E0F0FF` | `#0F5CA8` | `#17394C` | `#3DA5FF` | 208 |
+| sun | `#FFC53D` | `#FFF4CC` | `#7A5200` | `#483C20` | `#FFC53D` | 42 |
+| mint | `#19C29B` | `#D9F7EE` | `#0C6B55` | `#113E34` | `#19C29B` | 166 |
+| grape | `#7A4DF0` | `#ECE5FF` | `#4A28B8` | `#2D224A` | `#9E7DF4` | 257 |
+| pink | `#FF5FA2` | `#FFE3EF` | `#A81E5E` | `#482031` | `#FF5FA2` | 335 |
+| lime | `#9BD728` | `#EEF9D2` | `#4C6B05` | `#394325` | `#9BD728` | 81 |
+| sky | `#3DA5FF` | `#E0F0FF` | `#0F5CA8` | `#17334C` | `#3DA5FF` | 208 |
 
 #### Status (`kit.status.*`)
 
@@ -97,17 +97,17 @@ D-1910 (2026-11-29) replaced the green + gold seeds with the owner's **petrol `#
 | `live_fill` | `#C74E14` |
 | `live_tint` | `#F7E6DE` |
 | `live_ink` | `#B14612` |
-| `live_tint_dark` | `#302922` |
-| `live_ink_dark` | `#D67B4F` |
+| `live_tint_dark` | `#37241B` |
+| `live_ink_dark` | `#D6794C` |
 | `ok` | `#19C29B` |
 | `ok_tint` | `#D9F7EE` |
 | `ok_ink` | `#0C6B55` |
-| `ok_tint_dark` | `#113E3A` |
+| `ok_tint_dark` | `#113E34` |
 | `ok_ink_dark` | `#19C29B` |
 | `warn` | `#FFC53D` |
 | `warn_tint` | `#FFF4CC` |
 | `warn_ink` | `#7A5200` |
-| `warn_tint_dark` | `#3A3F29` |
+| `warn_tint_dark` | `#483C20` |
 | `warn_ink_dark` | `#FFC53D` |
 | `lock` | `#C9D6E6` |
 | `lock_ink` | `#5F6C7E` |
@@ -116,49 +116,49 @@ D-1910 (2026-11-29) replaced the green + gold seeds with the owner's **petrol `#
 | `error` | `#C2410C` |
 | `error_ink` | `#B73D0B` |
 | `error_tint` | `#F6E4DD` |
-| `error_tint_dark` | `#2F2720` |
-| `error_ink_dark` | `#D47852` |
+| `error_tint_dark` | `#362119` |
+| `error_ink_dark` | `#D37650` |
 
 #### Areas (`kit.areas.<area>`), hero end stop = `kit.brand.deep`
 
 | | `a` | `b` | `hero_a` | `hero_mid` | `tint` | `ink` | `btn_a` | `btn_b` | `btn_fg` | `tint_dark` | `ink_dark` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| home | `#0E5E6B` | `#0A4652` | `#0E5E6B` | `#0A4652` | `#DDE8EA` | `#0E5E6B` | `#0E5E6B` | `#0A4652` | `#FFFFFF` | `#0F2C32` | `#5FB3C0` |
-| learn | `#FF8A2B` | `#B1601E` | `#FF8A2B` | `#855020` | `#FFEFE1` | `#A4591C` | `#FFA45A` | `#FF8A2B` | `#052A33` | `#3A3426` | `#FF8A2B` |
-| exam | `#7A4DF0` | `#0E5E6B` | `#7A4DF0` | `#4F45AF` | `#ECE5FF` | `#4A28B8` | `#7A4DF0` | `#0E5E6B` | `#FFFFFF` | `#22294A` | `#A181F4` |
-| games | `#7A4DF0` | `#FF5FA2` | `#7A4DF0` | `#4F45AF` | `#ECE5FF` | `#4A28B8` | `#7A4DF0` | `#C3497C` | `#FFFFFF` | `#22294A` | `#A181F4` |
-| store | `#FFC53D` | `#FF8A2B` | `#FFC53D` | `#6D5C23` | `#FFF4CC` | `#7A5200` | `#FFC53D` | `#FF8A2B` | `#052A33` | `#3A3F29` | `#FFC53D` |
-| quran | `#19C29B` | `#0F6E6D` | `#19C29B` | `#0D6357` | `#DFF6F1` | `#107B62` | `#118469` | `#0F6E6D` | `#FFFFFF` | `#113E3A` | `#19C29B` |
-| nahw | `#9BD728` | `#19C29B` | `#9BD728` | `#396027` | `#EEF9D2` | `#4C6B05` | `#9BD728` | `#19C29B` | `#052A33` | `#284226` | `#9BD728` |
-| sched | `#3DA5FF` | `#19C29B` | `#3DA5FF` | `#1E5C87` | `#E0F0FF` | `#0F5CA8` | `#2D79BB` | `#118469` | `#FFFFFF` | `#17394C` | `#3DA5FF` |
-| chat | `#FF5FA2` | `#FF8A2B` | `#FF5FA2` | `#764061` | `#FFE3EF` | `#A81E5E` | `#C3497C` | `#B1601E` | `#FFFFFF` | `#3A2C3C` | `#FF5FA2` |
-| money | `#FFC53D` | `#19C29B` | `#FFC53D` | `#6D5C23` | `#FFF4CC` | `#7A5200` | `#FFC53D` | `#19C29B` | `#052A33` | `#3A3F29` | `#FFC53D` |
-| me | `#0E5E6B` | `#7A4DF0` | `#0E5E6B` | `#0A4652` | `#DDE8EA` | `#0E5E6B` | `#0E5E6B` | `#7A4DF0` | `#FFFFFF` | `#0F2C32` | `#5FB3C0` |
+| home | `#0E5E6B` | `#0A4652` | `#0E5E6B` | `#0A4652` | `#DDE8EA` | `#0E5E6B` | `#0E5E6B` | `#0A4652` | `#FFFFFF` | `#0F2D32` | `#5FB3C0` |
+| learn | `#FF8A2B` | `#B1601E` | `#FF8A2B` | `#855020` | `#FFEFE1` | `#A4591C` | `#FFA45A` | `#FF8A2B` | `#052A33` | `#422E1E` | `#FF8A2B` |
+| exam | `#7A4DF0` | `#0E5E6B` | `#7A4DF0` | `#4F45AF` | `#ECE5FF` | `#4A28B8` | `#7A4DF0` | `#0E5E6B` | `#FFFFFF` | `#2D224A` | `#9E7DF4` |
+| games | `#7A4DF0` | `#FF5FA2` | `#7A4DF0` | `#4F45AF` | `#ECE5FF` | `#4A28B8` | `#7A4DF0` | `#C3497C` | `#FFFFFF` | `#2D224A` | `#9E7DF4` |
+| store | `#FFC53D` | `#FF8A2B` | `#FFC53D` | `#6D5C23` | `#FFF4CC` | `#7A5200` | `#FFC53D` | `#FF8A2B` | `#052A33` | `#483C20` | `#FFC53D` |
+| quran | `#19C29B` | `#0F6E6D` | `#19C29B` | `#0D6357` | `#DFF6F1` | `#107B62` | `#118469` | `#0F6E6D` | `#FFFFFF` | `#113E34` | `#19C29B` |
+| nahw | `#9BD728` | `#19C29B` | `#9BD728` | `#396027` | `#EEF9D2` | `#4C6B05` | `#9BD728` | `#19C29B` | `#052A33` | `#394325` | `#9BD728` |
+| sched | `#3DA5FF` | `#19C29B` | `#3DA5FF` | `#1E5C87` | `#E0F0FF` | `#0F5CA8` | `#2D79BB` | `#118469` | `#FFFFFF` | `#17334C` | `#3DA5FF` |
+| chat | `#FF5FA2` | `#FF8A2B` | `#FF5FA2` | `#764061` | `#FFE3EF` | `#A81E5E` | `#C3497C` | `#B1601E` | `#FFFFFF` | `#482031` | `#FF5FA2` |
+| money | `#FFC53D` | `#19C29B` | `#FFC53D` | `#6D5C23` | `#FFF4CC` | `#7A5200` | `#FFC53D` | `#19C29B` | `#052A33` | `#483C20` | `#FFC53D` |
+| me | `#0E5E6B` | `#7A4DF0` | `#0E5E6B` | `#0A4652` | `#DDE8EA` | `#0E5E6B` | `#0E5E6B` | `#7A4DF0` | `#FFFFFF` | `#0F2D32` | `#5FB3C0` |
 
 #### Role accents (`kit.roles.<role>`)
 
 | | `a` | `b` | `hero_a` | `hero_mid` | `tint` | `ink` | `btn_a` | `btn_b` | `btn_fg` | `tint_dark` | `ink_dark` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| teacher | `#5F3DC4` | `#8B6CF0` | `#5F3DC4` | `#4640A2` | `#E9E4F7` | `#5F3DC4` | `#5F3DC4` | `#7C61D7` | `#FFFFFF` | `#1D2642` | `#9983D9` |
-| parent | `#2F6FD0` | `#3DA5FF` | `#2F6FD0` | `#205998` | `#E2EBF8` | `#2B66BF` | `#2F6FD0` | `#2D79BB` | `#FFFFFF` | `#152F44` | `#6997DD` |
-| admin | `#0E5E6B` | `#FF8A2B` | `#0E5E6B` | `#0A4652` | `#DDE8EA` | `#0E5E6B` | `#0E5E6B` | `#B1601E` | `#FFFFFF` | `#0F2C32` | `#5FB3C0` |
-| super | `#B1601E` | `#FF8A2B` | `#B1601E` | `#855020` | `#F4E9E0` | `#9F561B` | `#B1601E` | `#B1601E` | `#FFFFFF` | `#2C2C24` | `#C48654` |
+| teacher | `#5F3DC4` | `#8B6CF0` | `#5F3DC4` | `#4640A2` | `#E9E4F7` | `#5F3DC4` | `#5F3DC4` | `#7C61D7` | `#FFFFFF` | `#261D42` | `#947DD7` |
+| parent | `#2F6FD0` | `#3DA5FF` | `#2F6FD0` | `#205998` | `#E2EBF8` | `#2B66BF` | `#2F6FD0` | `#2D79BB` | `#FFFFFF` | `#152844` | `#6192DB` |
+| admin | `#0E5E6B` | `#FF8A2B` | `#0E5E6B` | `#0A4652` | `#DDE8EA` | `#0E5E6B` | `#0E5E6B` | `#B1601E` | `#FFFFFF` | `#0F2D32` | `#5FB3C0` |
+| super | `#B1601E` | `#FF8A2B` | `#B1601E` | `#855020` | `#F4E9E0` | `#9F561B` | `#B1601E` | `#B1601E` | `#FFFFFF` | `#34271C` | `#C38552` |
 
 #### Subjects (`kit.subjects.<key>`)
 
 | Subject | `c` | `tint` | `ink` | `fg` | `tint_dark` | `ink_dark` |
 |---|---|---|---|---|---|---|
-| math | `#FF7A59` | `#FFEAE4` | `#A8381C` | `#052A33` | `#3A312E` | `#FF7A59` |
-| physics | `#7A4DF0` | `#EAE3FD` | `#4A28B8` | `#FFFFFF` | `#22294A` | `#A181F4` |
-| chem | `#19C29B` | `#DAF5EF` | `#0C6B55` | `#052A33` | `#113E3A` | `#19C29B` |
-| bio | `#2FB5A8` | `#DEF3F1` | `#126B63` | `#052A33` | `#153C3D` | `#2FB5A8` |
-| english | `#07B8EE` | `#D7F4FC` | `#06678A` | `#052A33` | `#0E3C49` | `#07B8EE` |
-| arabic | `#0F6E6D` | `#D9E8E8` | `#0F6E6D` | `#FFFFFF` | `#0F2F32` | `#5E9E9D` |
-| qudurat | `#FFB020` | `#FFF2DB` | `#7A5200` | `#052A33` | `#3A3B24` | `#FFB020` |
-| code | `#1979C1` | `#DAEAF5` | `#135F9A` | `#FFFFFF` | `#113141` | `#579DD2` |
-| quran | `#1D9A63` | `#DBEFE6` | `#11633F` | `#FFFFFF` | `#123730` | `#46AC7F` |
-| islamic | `#B7791F` | `#F3EADB` | `#7A4F10` | `#FFFFFF` | `#2D3124` | `#C38E43` |
-| other | `#64748B` | `#E9ECEF` | `#5B6A7F` | `#FFFFFF` | `#1E3037` | `#8B97A8` |
+| math | `#FF7A59` | `#FFEAE4` | `#A8381C` | `#052A33` | `#482820` | `#FF7A59` |
+| physics | `#7A4DF0` | `#EAE3FD` | `#4A28B8` | `#FFFFFF` | `#2D224A` | `#9E7DF4` |
+| chem | `#19C29B` | `#DAF5EF` | `#0C6B55` | `#052A33` | `#113E34` | `#19C29B` |
+| bio | `#2FB5A8` | `#DEF3F1` | `#126B63` | `#052A33` | `#153D39` | `#2FB5A8` |
+| english | `#07B8EE` | `#D7F4FC` | `#06678A` | `#052A33` | `#0E3B49` | `#07B8EE` |
+| arabic | `#0F6E6D` | `#D9E8E8` | `#0F6E6D` | `#FFFFFF` | `#0F3232` | `#63A1A0` |
+| qudurat | `#FFB020` | `#FFF2DB` | `#7A5200` | `#052A33` | `#41351E` | `#FFB020` |
+| code | `#1979C1` | `#DAEAF5` | `#135F9A` | `#FFFFFF` | `#112C41` | `#5099D0` |
+| quran | `#1D9A63` | `#DBEFE6` | `#11633F` | `#FFFFFF` | `#123727` | `#46AC7F` |
+| islamic | `#B7791F` | `#F3EADB` | `#7A4F10` | `#FFFFFF` | `#372D1E` | `#C28D41` |
+| other | `#64748B` | `#E9ECEF` | `#5B6A7F` | `#FFFFFF` | `#1E2837` | `#8591A3` |
 
 #### Contrast (WCAG 2.1 ratio; floor 4.5 unless noted)
 
@@ -206,43 +206,43 @@ D-1910 (2026-11-29) replaced the green + gold seeds with the owner's **petrol `#
 | white on primary (button) | `#FFFFFF` | `#0E5E6B` | 7.42 | 4.5 | ok |
 | primary_ink on white | `#0E5E6B` | `#FFFFFF` | 7.42 | 4.5 | ok |
 | primary_ink on primary_tint | `#0E5E6B` | `#DDE8EA` | 5.93 | 4.5 | ok |
-| primary_ink_dark on primary_tint_dark | `#5FB3C0` | `#0F2C32` | 6.10 | 4.5 | ok |
+| primary_ink_dark on primary_tint_dark | `#5FB3C0` | `#0F2D32` | 6.10 | 4.5 | ok |
 | partner_ink on white | `#0A4652` | `#FFFFFF` | 10.44 | 4.5 | ok |
 | partner_ink on partner_tint | `#0A4652` | `#DDE5E7` | 8.17 | 4.5 | ok |
 | partner_ink_dark on partner_tint_dark | `#71949B` | `#0E282D` | 4.71 | 4.5 | ok |
 | warm_ink on white | `#A4591C` | `#FFFFFF` | 5.22 | 4.5 | ok |
 | warm_ink on warm_tint | `#A4591C` | `#FFEFE1` | 4.64 | 4.5 | ok |
-| warm_ink_dark on warm_tint_dark | `#FF8A2B` | `#3A3426` | 5.25 | 4.5 | ok |
+| warm_ink_dark on warm_tint_dark | `#FF8A2B` | `#422E1E` | 5.25 | 4.5 | ok |
 | hot_ink on white | `#9F561B` | `#FFFFFF` | 5.50 | 4.5 | ok |
 | hot_ink on hot_tint | `#9F561B` | `#F4E9E0` | 4.60 | 4.5 | ok |
-| hot_ink_dark on hot_tint_dark | `#C48654` | `#2C2C24` | 4.61 | 4.5 | ok |
+| hot_ink_dark on hot_tint_dark | `#C38552` | `#34271C` | 4.61 | 4.5 | ok |
 | live_ink on white | `#B14612` | `#FFFFFF` | 5.47 | 4.5 | ok |
 | live_ink on live_tint | `#B14612` | `#F7E6DE` | 4.65 | 4.5 | ok |
-| live_ink_dark on live_tint_dark | `#D67B4F` | `#302922` | 4.64 | 4.5 | ok |
+| live_ink_dark on live_tint_dark | `#D6794C` | `#37241B` | 4.64 | 4.5 | ok |
 | ok_ink on white | `#0C6B55` | `#FFFFFF` | 6.46 | 4.5 | ok |
 | ok_ink on ok_tint | `#0C6B55` | `#D9F7EE` | 5.69 | 4.5 | ok |
-| ok_ink_dark on ok_tint_dark | `#19C29B` | `#113E3A` | 5.20 | 4.5 | ok |
+| ok_ink_dark on ok_tint_dark | `#19C29B` | `#113E34` | 5.20 | 4.5 | ok |
 | warn_ink on white | `#7A5200` | `#FFFFFF` | 6.92 | 4.5 | ok |
 | warn_ink on warn_tint | `#7A5200` | `#FFF4CC` | 6.28 | 4.5 | ok |
-| warn_ink_dark on warn_tint_dark | `#FFC53D` | `#3A3F29` | 6.92 | 4.5 | ok |
+| warn_ink_dark on warn_tint_dark | `#FFC53D` | `#483C20` | 6.92 | 4.5 | ok |
 | sun ink on white | `#7A5200` | `#FFFFFF` | 6.92 | 4.5 | ok |
 | sun ink on tint | `#7A5200` | `#FFF4CC` | 6.28 | 4.5 | ok |
-| sun ink_dark on tint_dark | `#FFC53D` | `#3A3F29` | 6.92 | 4.5 | ok |
+| sun ink_dark on tint_dark | `#FFC53D` | `#483C20` | 6.92 | 4.5 | ok |
 | mint ink on white | `#0C6B55` | `#FFFFFF` | 6.46 | 4.5 | ok |
 | mint ink on tint | `#0C6B55` | `#D9F7EE` | 5.69 | 4.5 | ok |
-| mint ink_dark on tint_dark | `#19C29B` | `#113E3A` | 5.20 | 4.5 | ok |
+| mint ink_dark on tint_dark | `#19C29B` | `#113E34` | 5.20 | 4.5 | ok |
 | grape ink on white | `#4A28B8` | `#FFFFFF` | 9.18 | 4.5 | ok |
 | grape ink on tint | `#4A28B8` | `#ECE5FF` | 7.53 | 4.5 | ok |
-| grape ink_dark on tint_dark | `#A181F4` | `#22294A` | 4.69 | 4.5 | ok |
+| grape ink_dark on tint_dark | `#9E7DF4` | `#2D224A` | 4.69 | 4.5 | ok |
 | pink ink on white | `#A81E5E` | `#FFFFFF` | 6.97 | 4.5 | ok |
 | pink ink on tint | `#A81E5E` | `#FFE3EF` | 5.80 | 4.5 | ok |
-| pink ink_dark on tint_dark | `#FF5FA2` | `#3A2C3C` | 4.62 | 4.5 | ok |
+| pink ink_dark on tint_dark | `#FF5FA2` | `#482031` | 4.62 | 4.5 | ok |
 | lime ink on white | `#4C6B05` | `#FFFFFF` | 6.15 | 4.5 | ok |
 | lime ink on tint | `#4C6B05` | `#EEF9D2` | 5.60 | 4.5 | ok |
-| lime ink_dark on tint_dark | `#9BD728` | `#284226` | 6.40 | 4.5 | ok |
+| lime ink_dark on tint_dark | `#9BD728` | `#394325` | 6.40 | 4.5 | ok |
 | sky ink on white | `#0F5CA8` | `#FFFFFF` | 6.74 | 4.5 | ok |
 | sky ink on tint | `#0F5CA8` | `#E0F0FF` | 5.80 | 4.5 | ok |
-| sky ink_dark on tint_dark | `#3DA5FF` | `#17394C` | 4.65 | 4.5 | ok |
+| sky ink_dark on tint_dark | `#3DA5FF` | `#17334C` | 4.65 | 4.5 | ok |
 | area home: white on hero_mid | `#FFFFFF` | `#0A4652` | 10.44 | 4.5 | ok |
 | area home: btn_fg on btn_a | `#FFFFFF` | `#0E5E6B` | 7.42 | 4.5 | ok |
 | area home: btn_fg on btn_b | `#FFFFFF` | `#0A4652` | 10.44 | 4.5 | ok |
@@ -306,47 +306,47 @@ D-1910 (2026-11-29) replaced the green + gold seeds with the owner's **petrol `#
 | subject math: ink on tint | `#A8381C` | `#FFEAE4` | 5.59 | 4.5 | ok |
 | subject math: ink on white | `#A8381C` | `#FFFFFF` | 6.47 | 4.5 | ok |
 | subject math: fg on colour (cover label, large) | `#052A33` | `#FF7A59` | 5.90 | 3.0 | ok |
-| subject math: ink_dark on tint_dark | `#FF7A59` | `#3A312E` | 4.93 | 4.5 | ok |
+| subject math: ink_dark on tint_dark | `#FF7A59` | `#482820` | 4.93 | 4.5 | ok |
 | subject physics: ink on tint | `#4A28B8` | `#EAE3FD` | 7.39 | 4.5 | ok |
 | subject physics: ink on white | `#4A28B8` | `#FFFFFF` | 9.18 | 4.5 | ok |
 | subject physics: fg on colour (cover label, large) | `#FFFFFF` | `#7A4DF0` | 5.06 | 3.0 | ok |
-| subject physics: ink_dark on tint_dark | `#A181F4` | `#22294A` | 4.69 | 4.5 | ok |
+| subject physics: ink_dark on tint_dark | `#9E7DF4` | `#2D224A` | 4.69 | 4.5 | ok |
 | subject chem: ink on tint | `#0C6B55` | `#DAF5EF` | 5.63 | 4.5 | ok |
 | subject chem: ink on white | `#0C6B55` | `#FFFFFF` | 6.46 | 4.5 | ok |
 | subject chem: fg on colour (cover label, large) | `#052A33` | `#19C29B` | 6.66 | 3.0 | ok |
-| subject chem: ink_dark on tint_dark | `#19C29B` | `#113E3A` | 5.20 | 4.5 | ok |
+| subject chem: ink_dark on tint_dark | `#19C29B` | `#113E34` | 5.20 | 4.5 | ok |
 | subject bio: ink on tint | `#126B63` | `#DEF3F1` | 5.50 | 4.5 | ok |
 | subject bio: ink on white | `#126B63` | `#FFFFFF` | 6.35 | 4.5 | ok |
 | subject bio: fg on colour (cover label, large) | `#052A33` | `#2FB5A8` | 5.99 | 3.0 | ok |
-| subject bio: ink_dark on tint_dark | `#2FB5A8` | `#153C3D` | 4.75 | 4.5 | ok |
+| subject bio: ink_dark on tint_dark | `#2FB5A8` | `#153D39` | 4.75 | 4.5 | ok |
 | subject english: ink on tint | `#06678A` | `#D7F4FC` | 5.50 | 4.5 | ok |
 | subject english: ink on white | `#06678A` | `#FFFFFF` | 6.34 | 4.5 | ok |
 | subject english: fg on colour (cover label, large) | `#052A33` | `#07B8EE` | 6.57 | 3.0 | ok |
-| subject english: ink_dark on tint_dark | `#07B8EE` | `#0E3C49` | 5.17 | 4.5 | ok |
+| subject english: ink_dark on tint_dark | `#07B8EE` | `#0E3B49` | 5.17 | 4.5 | ok |
 | subject arabic: ink on tint | `#0F6E6D` | `#D9E8E8` | 4.80 | 4.5 | ok |
 | subject arabic: ink on white | `#0F6E6D` | `#FFFFFF` | 6.05 | 4.5 | ok |
 | subject arabic: fg on colour (cover label, large) | `#FFFFFF` | `#0F6E6D` | 6.05 | 3.0 | ok |
-| subject arabic: ink_dark on tint_dark | `#5E9E9D` | `#0F2F32` | 4.65 | 4.5 | ok |
+| subject arabic: ink_dark on tint_dark | `#63A1A0` | `#0F3232` | 4.65 | 4.5 | ok |
 | subject qudurat: ink on tint | `#7A5200` | `#FFF2DB` | 6.25 | 4.5 | ok |
 | subject qudurat: ink on white | `#7A5200` | `#FFFFFF` | 6.92 | 4.5 | ok |
 | subject qudurat: fg on colour (cover label, large) | `#052A33` | `#FFB020` | 8.29 | 3.0 | ok |
-| subject qudurat: ink_dark on tint_dark | `#FFB020` | `#3A3B24` | 6.27 | 4.5 | ok |
+| subject qudurat: ink_dark on tint_dark | `#FFB020` | `#41351E` | 6.27 | 4.5 | ok |
 | subject code: ink on tint | `#135F9A` | `#DAEAF5` | 5.45 | 4.5 | ok |
 | subject code: ink on white | `#135F9A` | `#FFFFFF` | 6.71 | 4.5 | ok |
 | subject code: fg on colour (cover label, large) | `#FFFFFF` | `#1979C1` | 4.62 | 3.0 | ok |
-| subject code: ink_dark on tint_dark | `#579DD2` | `#113141` | 4.65 | 4.5 | ok |
+| subject code: ink_dark on tint_dark | `#5099D0` | `#112C41` | 4.65 | 4.5 | ok |
 | subject quran: ink on tint | `#11633F` | `#DBEFE6` | 6.08 | 4.5 | ok |
 | subject quran: ink on white | `#11633F` | `#FFFFFF` | 7.29 | 4.5 | ok |
 | subject quran: fg on colour (cover label, large) | `#FFFFFF` | `#1D9A63` | 3.59 | 3.0 | ok |
-| subject quran: ink_dark on tint_dark | `#46AC7F` | `#123730` | 4.62 | 4.5 | ok |
+| subject quran: ink_dark on tint_dark | `#46AC7F` | `#123727` | 4.62 | 4.5 | ok |
 | subject islamic: ink on tint | `#7A4F10` | `#F3EADB` | 5.96 | 4.5 | ok |
 | subject islamic: ink on white | `#7A4F10` | `#FFFFFF` | 7.11 | 4.5 | ok |
 | subject islamic: fg on colour (cover label, large) | `#FFFFFF` | `#B7791F` | 3.64 | 3.0 | ok |
-| subject islamic: ink_dark on tint_dark | `#C38E43` | `#2D3124` | 4.61 | 4.5 | ok |
+| subject islamic: ink_dark on tint_dark | `#C28D41` | `#372D1E` | 4.61 | 4.5 | ok |
 | subject other: ink on tint | `#5B6A7F` | `#E9ECEF` | 4.64 | 4.5 | ok |
 | subject other: ink on white | `#5B6A7F` | `#FFFFFF` | 5.51 | 4.5 | ok |
 | subject other: fg on colour (cover label, large) | `#FFFFFF` | `#64748B` | 4.76 | 3.0 | ok |
-| subject other: ink_dark on tint_dark | `#8B97A8` | `#1E3037` | 4.62 | 4.5 | ok |
+| subject other: ink_dark on tint_dark | `#8591A3` | `#1E2837` | 4.62 | 4.5 | ok |
 
 Hues: brand green 188, partner 190, mint (shared value) 166, mint (this product) 166, lime 81, gold 27, sun 42.
 

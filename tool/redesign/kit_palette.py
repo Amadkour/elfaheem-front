@@ -124,7 +124,14 @@ def tint_of(color):
 
 
 def tint_dark(color):
-    return mix(DARK_CARD, color, 0.18)
+    """18 % of the colour over the dark card, then turned back to the colour's own hue (D-1910): a warm colour mixed
+    straight into the petrol night read as olive mud (orange gave #3A3426). Lightness of the mix kept; saturation at
+    most 42 % of the colour's own (or the mix's, when that is higher)."""
+    m = mix(DARK_CARD, color, 0.18)
+    h, _, s = hls(color)
+    _, lm, sm = hls(m)
+    r, g, b = colorsys.hls_to_rgb(h, lm, max(sm, min(s, 0.9) * 0.42))
+    return hx((r * 255, g * 255, b * 255))
 
 
 def triple(color, given=None, what=""):
