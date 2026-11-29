@@ -251,8 +251,11 @@ abstract final class _ShellMetrics {
   /// The web top bar's round buttons, its avatar and its search pill (`.k-ib`, `.k-search`).
   static const double control = 42;
 
-  /// The search pill's widest.
-  static const double search = 300;
+  /// The search pill's widest, and its narrowest (the owner, D-1900 v8: never squeezed under 150).
+  static const double search = 300, searchMin = 150;
+
+  /// The search pill's width in a bar row [room] wide: a quarter of it, between [searchMin] and [search].
+  static double searchIn(double room) => (room * 0.25).clamp(searchMin, search);
 
   /// The open tab's bar on the window edge: its width, its inset from the tile's top and bottom, its inner radius.
   static const double edgeBar = 4, edgeBarInset = 10, edgeBarRadius = 2;
@@ -1825,17 +1828,11 @@ class _TopBar extends StatelessWidget {
           child: Row(children: [
             // the side's width on a wide window; a squeezed one gives it its share
             if (lead != null) Flexible(child: lead!),
-            Expanded(child: Row(children: [
-            Expanded(flex: 3, child: heading),
+            Expanded(child: LayoutBuilder(builder: (context, box) => Row(children: [
+            Expanded(child: heading),
             if (palette != null) ...[
               const SizedBox(width: AppSpace.md),
-              Flexible(
-                flex: 2,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: _ShellMetrics.search),
-                  child: _TopSearch(onTap: palette, glass: true),
-                ),
-              ),
+              SizedBox(width: _ShellMetrics.searchIn(box.maxWidth), child: _TopSearch(onTap: palette, glass: true)),
             ],
             const SizedBox(width: AppSpace.sm),
             // the buttons keep their full size (the owner, D-1900 v7): the title and the search give way instead
@@ -1849,7 +1846,7 @@ class _TopBar extends StatelessWidget {
                 _AvatarButton(user: user!, size: AppTouch.min),
               ],
             ]),
-            ])),
+            ]))),
           ]),
         ),
         ),
@@ -1873,18 +1870,13 @@ class ShellHeroTools extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = search ? AppCommandPaletteScope.openerOf(context) : null;
     final user = context.watch<MyAuthProvider>().currentUser;
-    return Row(children: [
+    // the search keeps at least [_ShellMetrics.searchMin]; the buttons keep their full size (D-1900 v8) and only a
+    // very squeezed row scales them down
+    return LayoutBuilder(builder: (context, box) => Row(children: [
       if (palette != null)
-        Flexible(
-          flex: 2,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _ShellMetrics.search),
-            child: _TopSearch(onTap: palette, glass: true),
-          ),
-        ),
+        SizedBox(width: _ShellMetrics.searchIn(box.maxWidth), child: _TopSearch(onTap: palette, glass: true)),
       const SizedBox(width: AppSpace.sm),
       Expanded(
-        flex: 4,
         child: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: AlignmentDirectional.centerEnd,
@@ -1900,7 +1892,7 @@ class ShellHeroTools extends StatelessWidget {
           ]),
         ),
       ),
-    ]);
+    ]));
   }
 }
 
