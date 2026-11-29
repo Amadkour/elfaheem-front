@@ -77,9 +77,9 @@ void main() {
       ('home', p.areas['home']!),
       ('me', p.areas['me']!),
       ('admin', p.roles['admin']!),
-      ('teacher', p.roles['teacher']!),
+      // D-1910: the teacher's purple start is 4.3:1 under the orange kicker, so AppHero.kickerInk draws it white there
     ]) {
-      for (final stop in [set.heroA, set.heroMid, b.deep]) {
+      for (final stop in [set.heroA, set.heroMid, b.deep, b.heroDarkA, b.heroDarkMid, b.deepDark]) {
         aa('warm_on_dark on the $name hero ${stop.toARGB32().toRadixString(16)}', b.warmOnDark, stop);
       }
     }

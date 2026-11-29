@@ -311,8 +311,7 @@ class _CountPill extends StatelessWidget {
 
 /// The colours the sidebar's fill runs through (its three stops): what its inks are measured on.
 List<Color> shellSideSurfaces(BuildContext context) {
-  final k = context.colors.kit;
-  return [k.primary, k.ink, k.deep];
+  return context.colors.kit.field;
 }
 
 /// The tab bodies of a shell: an IndexedStack whose children stay placeholders until their tab is first shown

@@ -6074,3 +6074,29 @@ The kit of `docs/redesign/KIT_SPEC.md` is built in `lib/design/` and `lib/config
 - **Motion:** `AppPop` runs its keyframes on linear time with eased segments (the spec's overshooting cubic on top of
   overshooting keyframes reached the end state at a third of the run).
 - **Gallery** `/kit_gallery` behind `admin.kit_gallery`; a colour-literal gate for `lib/design/**`.
+
+## D-1910 — NextBrain palette: petrol + orange · 2026-11-29 · accepted
+
+The owner chose the palette "P1 Petrol + orange" in place of the green + gold of D-1810 / D-1811 (the logo is redrawn in
+the same colours). It is data, at the source: `tool/redesign/kit_palette.py` (seeds `#0E5E6B` / `#FF8A2B` and the
+hand-set roles) → `kit_palette.json` → `kit_palette_defaults.dart`, `AppTheme`, and the back's `theme_kit_defaults.py`
+and `kit_default` preset; widgets keep reading `context.colors.kit`. Values and contrast: `docs/redesign/BRANDS.md`,
+KIT_SPEC.md §1.2 (`--check`: 0 pairs under the floor).
+
+- **Dark mode is a petrol night** (page `#071417`, card `#0F2125`, cool text `#EAF3F4`) instead of D-650's neutral
+  grey, and the field / brand heroes have their own dark stops: three new optional `kit.brand` keys `hero_dark_a`,
+  `hero_dark_mid`, `deep_dark` (`KitColors.field`; a server map without them keeps its own light stops).
+- **A ring or mark that would vanish on the dark card** (under 3:1) draws in the set's dark ink instead
+  (`KitSet.mark`, `primaryTone`): the petrol ring is `#5FB3C0` in dark mode.
+- **Kicker and squiggle:** `warm_on_dark` is derived from the owner's `#FFB870`, lifted to `#FFBD7A` so it reaches 4.5:1
+  on the `#0E5E6B` stop; the squiggle now takes the hero's kicker ink (it was the sun accent). The teacher's purple
+  hero (4.3:1) draws both in the on-hero ink.
+- **Live** is this product's orange `#E8641A` (the coral was shared); the live card's action text is the primary ink.
+- **Parent role** moves to blue `#2F6FD0` / `#3DA5FF`, and the mint goes back to the shared `#19C29B` (the hue-174 move
+  of P5 now sat beside the petrol).
+- **Status inks** (`_semantic`) are also checked on their own 14 % tint over the card, and dark mode's lifted primary
+  role keeps 5.5:1 (a success chip and a warning banner's button fell just under AA with the new surfaces).
+- **Server:** back migration `0191` rewrites the `kit_default` preset row, the platform rows, `theme.overrides` and
+  `theme.kit` only where they still hold 0135's green default (idempotent, reversible); a palette a super admin
+  edited stays as it is. Export headers / bands are petrol `#0E5E6B` / `#E6F1F3`.
+

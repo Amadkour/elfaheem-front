@@ -160,7 +160,7 @@ class _OrgRoleEditorState extends State<OrgRoleEditor> {
   late final _en = TextEditingController(text: '${widget.role?['name_en'] ?? ''}');
   late final _desc = TextEditingController(text: '${widget.role?['description'] ?? ''}');
   late Map<String, Set<String>> _perms = permsFromJson(widget.role?['permissions']);
-  late String _color = '${widget.role?['color'] ?? '#0F7B5F'}';
+  late String _color = '${widget.role?['color'] ?? '#0E5E6B'}';
   Map<String, dynamic>? _catalog;
   bool _busy = false;
 
@@ -266,7 +266,7 @@ class _OrgRoleEditorState extends State<OrgRoleEditor> {
             Field(controller: _en, label: t('الاسم بالإنجليزية', 'English name — e.g. Admission officer'), ltr: true, enabled: _editable),
             Field(controller: _desc, label: t('متى نستخدم هذا الدور؟', 'When is this role used?'), maxLines: 2, enabled: _editable),
             Wrap(spacing: AppSpace.sm, children: [
-              for (final h in const ['#0F7B5F', '#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#0891B2', '#475569'])
+              for (final h in const ['#0E5E6B', '#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#0891B2', '#475569'])
                 GestureDetector(
                   onTap: _editable ? () => setState(() => _color = h) : null,
                   child: Container(

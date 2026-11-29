@@ -364,8 +364,9 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   final Map<int, Color> _semanticCache = {};
 
   Color _semantic(Color raw, double min) {
-    final surfaces = [background, surface, cardBg];
-    final key = Object.hash(raw, min, surfaces[0], surfaces[1], surfaces[2]);
+    // and the tone's own tint over the card (a status chip: D-1910 found success at 4.31:1 on its tint)
+    final surfaces = [background, surface, cardBg, Color.alphaBlend(raw.withValues(alpha: isDark ? 0.24 : 0.14), cardBg)];
+    final key = Object.hash(raw, min, surfaces[0], surfaces[1], surfaces[2], surfaces[3]);
     return _semanticCache[key] ??= ensureContrast(raw, surfaces, min: min);
   }
 
@@ -1014,7 +1015,9 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
     // tab): the raw primary is about 2:1 on the dark surfaces, so its lightness is moved until it reaches WCAG AA
     // (4.5:1) on all of them, hue kept. A primary that already passes (the light theme) is unchanged. Fills keep
     // the raw primary (white ink on it).
-    final pText = ensureContrast(p, [bg, card, surface, input]);
+    // dark: a margin over AA (5.5), so the lifted primary still reads on a tinted banner over the card (D-1910: the
+    // petrol lifted to just 4.5 fell to 4.47 on a warning banner)
+    final pText = ensureContrast(p, [bg, card, surface, input], min: dark ? 5.5 : kWcagAaText);
     // D-741: a field well's resting edge and a small control's outline (see [fieldEdge] / [controlEdge])
     final fieldEdge = Color.lerp(divider, faint, dark ? 0.25 : 0.3)!;
     final controlEdge = ensureContrast(Color.lerp(divider, faint, 0.45)!, [card, bg], min: 3);

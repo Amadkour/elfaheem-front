@@ -288,7 +288,8 @@ class AppHero extends StatelessWidget {
     return passesContrast(c.kit.warmOnDark, set.heroStops) ? c.kit.warmOnDark : c.onHero;
   }
 
-  Widget _title(BuildContext context, TextStyle style) {
+  /// [squiggleInk]: the kicker's ink (D-1910: the line under the key word is the hero's warm kicker colour).
+  Widget _title(BuildContext context, TextStyle style, Color squiggleInk) {
     final word = squiggle?.trim();
     final at = word == null || word.isEmpty ? -1 : title.indexOf(word);
     final text = at < 0
@@ -299,7 +300,7 @@ class AppHero extends StatelessWidget {
               WidgetSpan(
                 alignment: PlaceholderAlignment.baseline,
                 baseline: TextBaseline.alphabetic,
-                child: AppSquiggle(child: Text(word!, style: style)),
+                child: AppSquiggle(color: squiggleInk, child: Text(word!, style: style)),
               ),
               if (at + word.length < title.length) TextSpan(text: title.substring(at + word.length)),
             ]),
@@ -337,7 +338,7 @@ class AppHero extends StatelessWidget {
             style: AppType.kicker(context).copyWith(color: kickerInk(context, s))),
         const SizedBox(height: AppSpace.xxs),
       ],
-      _title(context, titleStyle),
+      _title(context, titleStyle, kickerInk(context, s)),
       if (sub != null && sub.isNotEmpty) ...[
         const SizedBox(height: AppSpace.xs),
         Text(sub,
