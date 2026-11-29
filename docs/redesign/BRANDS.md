@@ -24,7 +24,7 @@ by `tool/redesign/kit_palette.py` (`--check`: 0 under the floor). Mapping onto t
 | on-hero | `#FFFFFF` / `#E3F0F1` | 4.5:1 or more on every hero stop |
 | dark page / card / text | `#071417` / `#0F2125` / `#EAF3F4` | the petrol night (D-650's neutral grey before) |
 | `primary_ink_dark` | `#5FB3C0` (6.9:1 on the dark card) | rings, bars and brand marks on a dark card: a petrol under 3:1 there gives way to it (`KitSet.mark`) |
-| `status.live` | `#E8641A` (`live_fill` `#C25316`) | the live card (white text, the action pill's text in the primary ink) |
+| `status.live` | `#C94F14` (`live_fill` `#C74E14`) | the live card (white text, the action pill's text in the primary ink) |
 | role `parent` | `#2F6FD0` / `#3DA5FF` | blue: its old teal read as the petrol brand |
 
 These are copied into `lib/config/theme/kit_palette_defaults.dart`, `AppTheme` (`app_theme.dart`) and the back's

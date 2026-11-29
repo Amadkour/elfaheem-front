@@ -43,7 +43,7 @@ SUBJECT_GIVEN = {"math": ("#FFEAE4", "#A8381C"), "physics": ("#EAE3FD", "#4A28B8
                  "qudurat": ("#FFF2DB", "#7A5200"), "code": ("#DAEAF5", "#135F9A"), "quran": ("#DBEFE6", "#11633F"),
                  "islamic": ("#F3EADB", "#7A4F10")}
 # live: this product's orange live card (D-1910; the shared coral was #F2545B)
-LIVE, ERROR, LOCK = "#E8641A", "#C2410C", "#C9D6E6"
+LIVE, ERROR, LOCK = "#C94F14", "#C2410C", "#C9D6E6"
 LIVE_GIVEN = None
 QURAN_DEEP = "#0F6E6D"
 # parent: blue (D-1910; its teal #0B8FB8 read as the petrol brand)

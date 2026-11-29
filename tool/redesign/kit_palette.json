@@ -84,12 +84,12 @@
     }
   },
   "status": {
-    "live": "#E8641A",
-    "live_fill": "#C25316",
-    "live_tint": "#FCE9DF",
-    "live_ink": "#AF4B14",
-    "live_tint_dark": "#362D23",
-    "live_ink_dark": "#EB7735",
+    "live": "#C94F14",
+    "live_fill": "#C74E14",
+    "live_tint": "#F7E6DE",
+    "live_ink": "#B14612",
+    "live_tint_dark": "#302922",
+    "live_ink_dark": "#D67B4F",
     "ok": "#19C29B",
     "ok_tint": "#D9F7EE",
     "ok_ink": "#0C6B55",
