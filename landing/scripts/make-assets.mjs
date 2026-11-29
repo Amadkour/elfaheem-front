@@ -36,10 +36,7 @@ await writeFile(`${pub}/favicon.ico`, Buffer.concat([head, ico48]));
 const bg = Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#052a33"/><stop offset="1" stop-color="#0e5e6b"/></linearGradient></defs><rect width="1200" height="630" fill="url(#g)"/><circle cx="1050" cy="90" r="220" fill="#5fb3c0" opacity=".22"/><rect x="0" y="600" width="1200" height="30" fill="#ff8a2b"/></svg>`,
 );
-const card = await sharp(`${src}/logo_mark.png`).resize({ width: 520, height: 340, fit: 'inside' }).png().toBuffer();
-const plate = await sharp({ create: { width: 640, height: 400, channels: 4, background: '#ffffff' } })
-  .composite([{ input: card, gravity: 'center' }])
-  .png()
-  .toBuffer();
-await sharp(bg).composite([{ input: plate, gravity: 'center' }]).png({ compressionLevel: 9, palette: true }).toFile(`${pub}/og.png`);
+// the on-dark mark straight on the petrol (no paper plate)
+const card = await sharp(`${src}/logo_mark_on_dark.png`).resize({ width: 420, height: 380, fit: 'inside' }).png().toBuffer();
+await sharp(bg).composite([{ input: card, gravity: 'center' }]).png({ compressionLevel: 9, palette: true }).toFile(`${pub}/og.png`);
 console.log('assets written');
