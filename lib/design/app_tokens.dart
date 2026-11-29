@@ -318,6 +318,9 @@ abstract final class AppHeroMetrics {
   static const double carveBarWide = 16;
   static const double carveBarPhone = 14;
 
+  /// The subject page's closed book (SubjectBook) is half the page wide, never wider than this (the web).
+  static const double bookMaxWide = 400;
+
   /// How far the body rides up over a carved head (the first cards sit on the carve).
   static const double carveOverlapWide = 58;
   static const double carveOverlapPhone = 44;

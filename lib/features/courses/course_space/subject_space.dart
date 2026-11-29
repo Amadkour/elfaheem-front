@@ -4,9 +4,10 @@
 // no provider: the student's course screen (`course_detail_screen.dart`) fills it. A teacher and a visitor who is
 // not enrolled keep `CourseSpace`.
 //
-//   hero    the learn area's band (drifting shapes): the spiral book in the subject's colour (tap → the spread with
-//           the facts and the path; a phone opens it in a sheet), "مشترك" + the grade, the title, "معلمك", the
-//           mode pill, the lessons and rating chips
+//   hero    the learn area's band (drifting shapes): the spiral book in the subject's colour, half the page wide (at
+//           most AppHeroMetrics.bookMaxWide; tap → it opens in place into the spread with the facts and the path,
+//           tap again or "أغلق الكتاب" → it closes), "مشترك" + the grade, the title, "معلمك", the mode pill, the
+//           lessons and rating chips; a phone stacks the book over the text
 //   body    phone: one column — the live card (or the next class), the extra cards, "مسارك في المادة", the teacher,
 //           the tools, "المزيد"; from 1000 px two columns: the live card and the path at the start, the teacher, the
 //           tools and "المزيد" at the end
@@ -17,6 +18,8 @@
 // Motion (DESIGN_SYSTEM §1.3, subject page): M12 on the book, M1 on the cards and steps, M8 on the join button, M9
 // on taps; the hero's M6 wipe is off (the page's hero move is M1).
 library;
+
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -168,29 +171,7 @@ class _SubjectSpaceState extends State<SubjectSpace> {
 
   List<String> get _toc => [for (final s in w.steps.take(4)) s.title];
 
-  void _tapBook(bool phone) {
-    if (!phone) {
-      setState(() => _open = !_open);
-      return;
-    }
-    showAppSheet<void>(
-      context,
-      (ctx) => AppAreaScope(
-        area: AppArea.learn,
-        child: AppSheetContent(
-          title: w.title,
-          children: [
-            Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: _book(open: true, size: kSubjectBookSheet),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  void _tapBook() => setState(() => _open = !_open);
 
   Widget _book({required bool open, required Size size}) => SubjectBook(
         title: w.title,
@@ -227,7 +208,7 @@ class _SubjectSpaceState extends State<SubjectSpace> {
           Widget view = CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
             slivers: [
-              SliverToBoxAdapter(child: AppHeroOverlap(hero: _hero(context, phone: phone), body: body)),
+              SliverToBoxAdapter(child: AppHeroOverlap(hero: _hero(context, phone: phone, width: width), body: body)),
               const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
             ],
           );
@@ -238,7 +219,7 @@ class _SubjectSpaceState extends State<SubjectSpace> {
 
   // ── hero ───────────────────────────────────────────────────────────────────
 
-  Widget _hero(BuildContext context, {required bool phone}) {
+  Widget _hero(BuildContext context, {required bool phone, required double width}) {
     final c = context.colors;
     final menu = [
       for (final a in w.menu)
@@ -266,32 +247,31 @@ class _SubjectSpaceState extends State<SubjectSpace> {
         ),
     ]);
     final info = _info(context, phone: phone);
-    final bookSize = phone ? kSubjectBookPhone : kSubjectBookWide;
-    final book = Semantics(
-      button: true,
-      label: 'sb_subj_tap_book_hint'.tr,
-      child: GestureDetector(
-        onTap: () => _tapBook(phone),
-        child: AppWobble(child: _book(open: _open && !phone, size: bookSize)),
-      ),
+    // the closed book is half the page wide (at most AppHeroMetrics.bookMaxWide); open, its two pages share the
+    // row (phone) or the room beside the text (wide)
+    final inner = math.min(width - 2 * (phone ? AppSpace.md : AppSpace.lg), AppWidth.content.max);
+    final closed = subjectBookClosed(width);
+    final page = subjectBookPage(closed, phone ? inner : inner - AppSpace.md - AppSpace.xxl - kSubjectBookInfoMin);
+    final book = SubjectBookStage(
+      open: _open,
+      onToggle: _tapBook,
+      closed: closed,
+      page: page,
+      book: (open, size) => _book(open: open, size: size),
     );
     final Widget content = phone
-        ? Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.xs), child: book),
-              const SizedBox(width: AppSpace.lg),
-              Expanded(child: info),
+              Center(child: book),
+              const SizedBox(height: AppSpace.md),
+              info,
             ],
           )
         : Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Column(mainAxisSize: MainAxisSize.min, children: [
-                Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.md), child: book),
-                const SizedBox(height: AppSpace.md),
-                if (!_open) const SubjectBookHint(),
-              ]),
+              Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.md), child: book),
               const SizedBox(width: AppSpace.xxl),
               Expanded(child: info),
             ],

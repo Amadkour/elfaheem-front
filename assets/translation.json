@@ -25425,6 +25425,7 @@
   "sb_subj_kicker": {"en": "Subject", "ar": "المادة"},
   "sb_subj_open": {"en": "Open", "ar": "افتحه"},
   "sb_subj_tap_book": {"en": "Tap the book", "ar": "اضغط على الكتاب"},
+  "sb_subj_close_book": {"en": "Close the book", "ar": "أغلق الكتاب"},
   "sb_subj_tap_book_hint": {"en": "Tap the book to see the details", "ar": "اضغط على الكتاب لمعرفة التفاصيل"},
   "sb_subj_mode_remote": {"en": "Remote", "ar": "عن بعد"},
   "sb_subj_mode_inperson": {"en": "In person", "ar": "حضوري"},

@@ -4,6 +4,8 @@
 // avatar, the live and next-class cards, one step of "مسارك في المادة" and the tool rows. Plain values only.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
@@ -15,12 +17,28 @@ import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart' show CourseSpaceAction;
 
 // ═════════════════════════════════════════════════════════════════════════════
-// Sizes (the reference's book: 290 × 400 from 700 px, 100 × 138 in a phone hero, 160 × 220 opened in a sheet)
+// Sizes (the reference's book: 290 × 400; on the page it is half the page wide, at most AppHeroMetrics.bookMaxWide)
 // ═════════════════════════════════════════════════════════════════════════════
 
 const Size kSubjectBookWide = Size(290, 400);
 const Size kSubjectBookPhone = Size(100, 138);
 const Size kSubjectBookSheet = Size(160, 220);
+
+/// The book's shape: width over height (290 × 400).
+const double kSubjectBookAspect = 290 / 400;
+
+/// The hero's text beside a wide open book keeps at least this width.
+const double kSubjectBookInfoMin = 320;
+
+/// A book [width] wide, in the book's shape.
+Size subjectBookSize(double width) => Size(width, width / kSubjectBookAspect);
+
+/// The closed book on a page [pageWidth] wide: half of it, never wider than [AppHeroMetrics.bookMaxWide].
+Size subjectBookClosed(double pageWidth) => subjectBookSize(math.min(pageWidth / 2, AppHeroMetrics.bookMaxWide));
+
+/// One page of the open spread: the closed size, smaller when two pages would not fit in [room].
+Size subjectBookPage(Size closed, double room) =>
+    subjectBookSize(math.max(kSubjectBookPhone.width, math.min(closed.width, room / 2)));
 
 /// The coil's rings, the ribbon's width, the spread's gap.
 const double _kCoilRing = 10;
@@ -197,16 +215,19 @@ class SubjectBook extends StatelessWidget {
 
   bool get _small => size.width < kSubjectBookSheet.width;
 
+  /// The open pages' padding: tight on a small page, a step roomier on a phone's page, full from the wide size.
+  double get _pagePad => _small ? AppSpace.xs : (size.width < kSubjectBookWide.width ? AppSpace.sm : AppSpace.lg);
+
   @override
   Widget build(BuildContext context) {
     final motion = AppMotion.of(context);
     final spread = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox.fromSize(size: size, child: _InsidePage(facts: facts, note: note, small: _small)),
+        SizedBox.fromSize(size: size, child: _InsidePage(facts: facts, note: note, small: _small, pad: _pagePad)),
         SizedBox.fromSize(
           size: size,
-          child: _CoverBack(progress: progress, label: progressLabel, toc: toc, small: _small),
+          child: _CoverBack(progress: progress, label: progressLabel, toc: toc, small: _small, pad: _pagePad),
         ),
       ],
     );
@@ -395,16 +416,16 @@ class _Coil extends StatelessWidget {
 
 /// The ruled inside page: the facts (2 × 2) and the schedule note.
 class _InsidePage extends StatelessWidget {
-  const _InsidePage({required this.facts, required this.note, required this.small});
+  const _InsidePage({required this.facts, required this.note, required this.small, required this.pad});
 
   final List<SubjectFact> facts;
   final String? note;
   final bool small;
+  final double pad;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final pad = small ? AppSpace.xs : AppSpace.lg;
     return Container(
       padding: EdgeInsets.all(pad),
       decoration: BoxDecoration(
@@ -484,18 +505,18 @@ class _FactTile extends StatelessWidget {
 
 /// The cover's back: the progress ring and the first lessons.
 class _CoverBack extends StatelessWidget {
-  const _CoverBack({required this.progress, required this.label, required this.toc, required this.small});
+  const _CoverBack({required this.progress, required this.label, required this.toc, required this.small, required this.pad});
 
   final double? progress;
   final String? label;
   final List<String> toc;
   final bool small;
+  final double pad;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final set = AppAreaScope.of(context);
-    final pad = small ? AppSpace.xs : AppSpace.lg;
     return Container(
       padding: EdgeInsets.all(pad),
       decoration: BoxDecoration(
@@ -550,14 +571,67 @@ class _CoverBack extends StatelessWidget {
   }
 }
 
-/// The glass pill under a wide book: a hand and "اضغط على الكتاب".
+/// The book where it sits on the hero, opening in place: a tap on it (or on the pill under it) turns the closed
+/// cover into the spread (the facts, the note, the progress and the first lessons) in the same spot, and back.
+/// [book] draws the book open or closed at a size; [closed] and [page] are the closed book's and one open page's.
+/// Under Reduce motion the change is instant (AppMotion).
+class SubjectBookStage extends StatelessWidget {
+  const SubjectBookStage({
+    super.key,
+    required this.open,
+    required this.onToggle,
+    required this.closed,
+    required this.page,
+    required this.book,
+  });
+
+  final bool open;
+  final VoidCallback onToggle;
+  final Size closed, page;
+  final Widget Function(bool open, Size size) book;
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = AppMotion.of(context);
+    // a cover narrower than the reference is drawn at the reference size and scaled down: every line stays
+    final cover = closed.width < kSubjectBookWide.width ? kSubjectBookWide : closed;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Semantics(
+        button: true,
+        expanded: open,
+        label: (open ? 'sb_subj_close_book' : 'sb_subj_tap_book_hint').tr,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onToggle,
+          child: AppWobble(
+            // the box grows from the cover to the spread (two pages) and the book scales with it
+            child: AnimatedContainer(
+              duration: motion.slow,
+              curve: AppEase.out,
+              width: open ? page.width * 2 : closed.width,
+              height: open ? page.height : closed.height,
+              child: FittedBox(child: book(open, open ? page : cover)),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: AppSpace.xs),
+      FittedBox(fit: BoxFit.scaleDown, child: SubjectBookHint(open: open, onTap: onToggle)),
+    ]);
+  }
+}
+
+/// The glass pill under the book: a hand and "اضغط على الكتاب", or, once [open], a cross and "أغلق الكتاب".
 class SubjectBookHint extends StatelessWidget {
-  const SubjectBookHint({super.key});
+  const SubjectBookHint({super.key, this.open = false, this.onTap});
+
+  final bool open;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return AppPop(
+    final pill = AppPop(
       delay: const Duration(milliseconds: 600),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
@@ -567,10 +641,23 @@ class SubjectBookHint extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.pill),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.touch_app_outlined, size: AppIconSize.sm, color: c.onHero),
+          Icon(open ? Icons.close_rounded : Icons.touch_app_outlined, size: AppIconSize.sm, color: c.onHero),
           const SizedBox(width: AppSpace.xxs),
-          Text('sb_subj_tap_book'.tr, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
+          Text((open ? 'sb_subj_close_book' : 'sb_subj_tap_book').tr,
+              style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
         ]),
+      ),
+    );
+    if (onTap == null) return pill;
+    // the pill stays small; its tap area is a full touch target (the book above carries the label)
+    return ExcludeSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppTouch.min),
+          child: Center(widthFactor: 1, child: pill),
+        ),
       ),
     );
   }
