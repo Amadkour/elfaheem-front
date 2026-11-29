@@ -699,7 +699,8 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
       physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       slivers: [
         SliverToBoxAdapter(child: AppHeroOverlap(overlap: ride, hero: hero, body: capped(widget.body))),
-        SliverToBoxAdapter(child: SizedBox(height: widget.bottomGap)),
+        // + the bottom padding: the phone shell's floating bar overlays the page, so the last card scrolls clear of it
+        SliverToBoxAdapter(child: SizedBox(height: widget.bottomGap + MediaQuery.paddingOf(context).bottom)),
       ],
     );
     if (widget.onRefresh != null) scroll = AppRefresh(onRefresh: widget.onRefresh!, edgeOffset: barH, child: scroll);

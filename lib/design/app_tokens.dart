@@ -354,9 +354,6 @@ abstract final class AppHeroMetrics {
   /// The phone bar's soft dip over its top with a sweep (A3: high at both ends, lowest in the middle).
   static const double sweepNav = 16;
 
-  /// How far the phone bar's dome / dip arc rises or sinks over its middle (`AppNavShape`).
-  static const double navArc = 16;
-
   /// The open tab's pill around its icon on the green phone bar.
   static const double navPillW = 56;
   static const double navPillH = 30;

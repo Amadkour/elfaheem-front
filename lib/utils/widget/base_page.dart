@@ -21,7 +21,12 @@ class BasePage extends StatelessWidget {
     this.maxWith,
     this.width,
     this.enableFooterWidget = true,
+    this.extendBody = false,
   });
+
+  /// The body runs under the [bottomNavigationBar] (Scaffold.extendBody): the phone shell's floating bar overlays the
+  /// page, which reads the bar's room as its MediaQuery bottom padding, so the bar can hide without the page resizing.
+  final bool extendBody;
 
   /// The card's max width in pixels — older pages; new code names a [width] role instead.
   final double? maxWith;
@@ -106,6 +111,7 @@ class BasePage extends StatelessWidget {
       backgroundColor:bg,
       floatingActionButton: _buildFab(), // was: floatingActionButton
       bottomNavigationBar: bottomNavigationBar,
+      extendBody: extendBody,
       body: Directionality(
         textDirection: Helpers.pageDirection,
         child: DecoratedBox(
@@ -145,6 +151,19 @@ class BasePage extends StatelessWidget {
       );
     }
 
-    return SafeArea(child: w);
+    // under the phone shell's floating bar the page runs to the bottom edge: the bar's room stays in MediaQuery for the
+    // page's scrollables to pad their ends with, instead of a safe area that would stop the page above the bar
+    return SafeArea(bottom: !PageUnderFloatingBar.of(context), child: w);
   }
+}
+/// Marks pages drawn under the phone shell's floating bar (MobileShell): the bar overlays them and slides away with
+/// the scroll, so a [BasePage] here keeps no bottom safe area. The bar's room is the MediaQuery bottom padding, which
+/// the page's scrollables add to their ends so the last item scrolls clear of the shown bar.
+class PageUnderFloatingBar extends InheritedWidget {
+  const PageUnderFloatingBar({super.key, required super.child});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<PageUnderFloatingBar>() != null;
+
+  @override
+  bool updateShouldNotify(PageUnderFloatingBar oldWidget) => false;
 }

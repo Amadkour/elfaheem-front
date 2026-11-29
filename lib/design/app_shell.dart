@@ -78,7 +78,7 @@ import '../utils/widget/app_network_image.dart';
 import '../utils/widget/base_page.dart';
 import 'app_focus_mode.dart' show AppFocusMode, AppFocusToggle;
 import 'app_fold_head.dart'
-    show AppFieldScope, AppFieldPaint, AppFieldWave, AppCarveClipper, AppCarveAccent, AppSideWave, appBarDepth, appBarJoin,
+    show AppFieldScope, AppFieldPaint, AppCarveClipper, AppCarveAccent, AppSideWave, appBarDepth, appBarJoin,
         appEdgeSweep;
 import 'app_area.dart';
 import 'app_contrast.dart' show ensureContrast;
@@ -2290,10 +2290,10 @@ class _RailTile extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MOBILE LAYOUT (< Breakpoints.mobile) — paper bottom bar
+// MOBILE LAYOUT (< Breakpoints.mobile) — the floating bar, scroll-linked
 // ─────────────────────────────────────────────────────────────────────────────
 
-class MobileShell extends StatelessWidget {
+class MobileShell extends StatefulWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
   final List<DashboardItem> dashboardItems;
@@ -2318,95 +2318,151 @@ class MobileShell extends StatelessWidget {
   });
 
   @override
+  State<MobileShell> createState() => _MobileShellState();
+}
+
+/// The floating bar follows the page's scroll like YouTube's: scrolling down slides it out by the scroll's own
+/// distance, any scroll up brings it back the same way, and when the scroll ends it settles fully shown or fully
+/// hidden, whichever is nearer (instant under Reduce motion). It is always shown at the page's top, on a page too short
+/// to scroll, on a tab change, when the keyboard closes and while a screen reader is on. Only the tab's outermost
+/// vertical scrollable drives it (horizontal lists and scrollables nested in another vertical one are ignored). The
+/// bar overlays the page (BasePage.extendBody; the tab's BasePages keep no bottom safe area, PageUnderFloatingBar),
+/// which reads the bar's room as its MediaQuery bottom padding to pad its scroll's end, so
+/// hiding it never resizes the page.
+class _MobileShellState extends State<MobileShell> with SingleTickerProviderStateMixin {
+  /// 0: the bar fully shown, 1: fully below the screen's edge.
+  late final AnimationController _hide = AnimationController(vsync: this);
+
+  /// Per notification context: true when that scrollable sits inside another vertical scrollable of the tab.
+  final Expando<bool> _nested = Expando<bool>();
+
+  bool _keyboard = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (_keyboard && !keyboard) _reveal();
+    _keyboard = keyboard;
+    if (MediaQuery.accessibleNavigationOf(context)) _reveal();
+  }
+
+  @override
+  void didUpdateWidget(MobileShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentIndex != widget.currentIndex) _reveal();
+  }
+
+  @override
+  void dispose() {
+    _hide.dispose();
+    super.dispose();
+  }
+
+  void _reveal() {
+    _hide.stop();
+    _hide.value = 0;
+  }
+
+  /// Settle on the nearer end.
+  void _snap() {
+    final target = _hide.value < 0.5 ? 0.0 : 1.0;
+    if (_hide.value == target) return;
+    final motion = AppMotion.of(context);
+    if (motion.off) {
+      _hide.value = target;
+    } else {
+      _hide.animateTo(target, duration: motion.fast, curve: AppMotion.curve);
+    }
+  }
+
+  bool _isNested(ScrollNotification n) {
+    final ctx = n.context;
+    if (ctx == null) return n.depth > 0;
+    final known = _nested[ctx];
+    if (known != null) return known;
+    var own = false, nested = false;
+    ctx.visitAncestorElements((e) {
+      if (identical(e, context)) return false;
+      if (e is StatefulElement && e.state is ScrollableState) {
+        if (!own) {
+          own = true; // the scrollable that sent it
+        } else if ((e.state as ScrollableState).widget.axis == Axis.vertical) {
+          nested = true;
+          return false;
+        }
+      }
+      return true;
+    });
+    return _nested[ctx] = nested;
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    final m = n.metrics;
+    if (m.axis != Axis.vertical || _isNested(n)) return false;
+    if (MediaQuery.accessibleNavigationOf(context)) return false;
+    final up = m.axisDirection == AxisDirection.up; // a reversed list: its top is the far end
+    final atTop = up ? m.pixels >= m.maxScrollExtent : m.pixels <= m.minScrollExtent;
+    if (m.maxScrollExtent <= m.minScrollExtent || atTop) {
+      _reveal();
+      return false;
+    }
+    if (n is ScrollUpdateNotification) {
+      final d = n.scrollDelta ?? 0;
+      if (d == 0 || m.outOfRange) return false; // the bounce past the end moves nothing
+      _hide.stop();
+      final travel = BottomNavMetrics.heightFor(context);
+      _hide.value = (_hide.value + (up ? -d : d) / travel).clamp(0.0, 1.0);
+    } else if (n is ScrollEndNotification) {
+      _snap();
+    }
+    return false;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final current = currentIndex.clamp(0, dashboardItems.length - 1);
-    final tabs = body ?? LazyTabStack(index: current, items: dashboardItems);
-    // D-1900: the phone bar is the window's green field, and the canvas meets it on the head's S turned around
-    const field = true;
-    return AppFieldScope(
+    final items = widget.dashboardItems;
+    final current = widget.currentIndex.clamp(0, items.length - 1);
+    final tabs = widget.body ?? LazyTabStack(index: current, items: items);
+    final top = widget.top;
+    // the bar and the page run to the screen's bottom edge (BasePage's safe area would stop them over the home
+    // indicator, where the hidden bar would still show): the bar keeps the indicator's inset as its own bottom gap
+    final safe = MediaQuery.paddingOf(context).bottom;
+    final bar = _BottomNav(
+        onSelect: widget.onTap, index: current, dashboardItems: items, onLongPress: widget.onCustomize, safeBottom: safe);
+    final page = AppFieldScope(
       child: BasePage(
-        bottomNavigationBar: _BottomNav(
-            onSelect: onTap, index: current, dashboardItems: dashboardItems, onLongPress: onCustomize, field: field),
-        // one Column always, so the keyed tab stack keeps its place when the strip comes and goes
-        child: Column(children: [
-          if (top != null) SafeArea(bottom: false, child: top!),
-          Expanded(
-            child: Stack(children: [
-              Positioned.fill(child: MediaQuery.removePadding(context: context, removeTop: top != null, child: tabs)),
-              // the owner (D-1900 v5): the phone bar's top edge is straight; only the top bar is carved
-              if (field && !appEdgeSweep) const Positioned(left: 0, right: 0, bottom: 0, child: AppFieldWave()),
-            ]),
+        extendBody: true,
+        bottomNavigationBar: AnimatedBuilder(
+          animation: _hide,
+          child: bar,
+          builder: (context, child) => FractionalTranslation(
+            translation: Offset(0, _hide.value),
+            child: Visibility(
+              visible: _hide.value < 1,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
+              child: child!,
+            ),
           ),
-        ]),
+        ),
+        // one Column always, so the keyed tab stack keeps its place when the strip comes and goes
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: Column(children: [
+            if (top != null) SafeArea(bottom: false, child: top),
+            Expanded(
+              child: Builder(
+                  builder: (context) => PageUnderFloatingBar(
+                      child: MediaQuery.removePadding(context: context, removeTop: top != null, child: tabs))),
+            ),
+          ]),
+        ),
       ),
     );
+    return MediaQuery.removePadding(context: context, removeBottom: true, child: page);
   }
-}
-
-/// The phone bar's outline on the green field (the owner's trial, temporary): [flat] a straight top edge, [dome] the
-/// top edge rising in one arc to the middle, [dip] the top edge sinking to the middle (the top bar's A3 swell
-/// mirrored), [floating] a stadium inset from the screen's sides and bottom with a soft shadow.
-enum AppNavShape { flat, dome, dip, floating }
-
-/// The phone bar's outline in use (a trial switch until the owner picks one).
-AppNavShape appNavShape = AppNavShape.flat;
-
-/// The dome / dip bar's outline: the top edge sampled every [_step] px along one half sine of [rise], closed down
-/// both sides and across the bottom (both bottom corners), so the outline has no spikes.
-class _NavArcClipper extends CustomClipper<Path> {
-  const _NavArcClipper({required this.dome, required this.rise});
-
-  final bool dome;
-  final double rise;
-
-  static const double _step = 2;
-
-  double _y(double f) {
-    final a = math.sin(math.pi * f);
-    return dome ? rise * (1 - a) : rise * a;
-  }
-
-  @override
-  Path getClip(Size size) {
-    final w = size.width, h = size.height;
-    final n = math.max(2, (w / _step).ceil());
-    final p = Path()
-      ..moveTo(0, h)
-      ..lineTo(0, _y(0));
-    for (var i = 1; i <= n; i++) {
-      final f = i / n;
-      p.lineTo(w * f, _y(f));
-    }
-    return p
-      ..lineTo(w, h)
-      ..close();
-  }
-
-  @override
-  bool shouldReclip(_NavArcClipper oldClipper) => oldClipper.dome != dome || oldClipper.rise != rise;
-}
-
-/// A soft shadow cast up from the arc's edge onto the canvas.
-class _NavArcShadow extends CustomPainter {
-  _NavArcShadow(this.clip, this.color);
-
-  final _NavArcClipper clip;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.translate(0, -AppSpace.xxs);
-    canvas.drawPath(
-        clip.getClip(size),
-        Paint()
-          ..color = color
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, AppSpace.xs));
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_NavArcShadow oldDelegate) => oldDelegate.color != color || oldDelegate.clip.shouldReclip(clip);
 }
 
 /// One slot of the phone bar (D-1340): one tab ([group] null, [members] = its index) or a group of tabs.
@@ -2452,9 +2508,10 @@ List<ShellNavSlot> shellNavSlots(List<DashboardItem> items, {int max = BottomNav
   ];
 }
 
-/// The phone bar (KIT_SPEC §6.1): paper with one hairline on top; no shadow, no blur — the bar is a surface the page
-/// scrolls under. ONE blob (M13 [AppMorphPill]) slides under the open slot in the tint of the open tab's area (a group
-/// slot: its open member's), else the shell set's tint. At most five slots (D-1340).
+/// The phone bar (the owner's pick, D-1900 v8): a stadium of the window's green field floating a small gap above the
+/// screen's bottom edge (or the home indicator) and in from its sides, with a soft shadow. ONE glass blob (M13
+/// [AppMorphPill]) slides under the open slot; the open tab carries its own pill. At most five slots (D-1340).
+/// [MobileShell] slides it out and back with the page's scroll.
 class _BottomNav extends StatelessWidget {
   final int index;
   final ValueChanged<int> onSelect;
@@ -2462,28 +2519,26 @@ class _BottomNav extends StatelessWidget {
   final VoidCallback? onLongPress;
 
   const _BottomNav(
-      {required this.index, required this.onSelect, required this.dashboardItems, this.onLongPress, this.field = false});
+      {required this.index, required this.onSelect, required this.dashboardItems, this.onLongPress, this.safeBottom = 0});
 
-  /// The bar is the window's green field (a tab with a folding head, D-1900): glass blob, on-hero inks.
-  final bool field;
+  /// The home indicator's inset under the bar (MobileShell lifts the safe area off the page and hands it here).
+  final double safeBottom;
 
-  /// The bar's padding around its row: the blob fills the row exactly.
-  static const EdgeInsets _pad = EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.xs, AppSpace.xs, AppSpace.sm);
+  /// The stadium's padding around its row: wider at the ends, so the end tabs' pills clear the round ends.
+  static const EdgeInsets pad = EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs);
 
-  /// The floating bar's padding: wider at the ends, so the end tabs' pills clear the stadium's round ends.
-  static const EdgeInsets _floatPad = EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs);
+  /// The gap between the stadium and the screen's sides.
+  static const double side = AppSpace.xs;
+
+  /// The gap under the stadium: the home indicator's inset when there is one, else [side].
+  static double bottomGap(double safeBottom) => math.max(safeBottom, side);
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final slots = shellNavSlots(dashboardItems);
     final active = slots.indexWhere((sl) => sl.members.contains(index));
-    final area = active < 0 ? null : dashboardItems[index].area;
-    final set = area == null ? AppAreaScope.of(context) : c.kit.area(area);
-    final blob = field ? c.heroGlass : set.tint;
-    final ink = field ? c.onHero : set.ink;
-    final shape = field ? appNavShape : AppNavShape.flat;
-    final pad = shape == AppNavShape.floating ? _floatPad : _pad;
+    final ink = c.onHero;
     final row = SizedBox(
       height: pad.vertical + BottomNavMetrics.rowFor(context),
       child: AppMorphPill(
@@ -2493,7 +2548,7 @@ class _BottomNav extends StatelessWidget {
         inset: pad,
         gap: AppSpace.xxs,
         radius: BorderRadius.circular(AppRadius.nav),
-        color: active < 0 || field ? blob.withValues(alpha: 0) : blob,
+        color: c.heroGlass.withValues(alpha: 0),
         child: Padding(
           padding: pad,
           child: Row(
@@ -2523,56 +2578,20 @@ class _BottomNav extends StatelessWidget {
         ),
       ),
     );
-    switch (shape) {
-      case AppNavShape.flat:
-        Widget bar = DecoratedBox(
-          key: const ValueKey('app.shell.bottom'),
-          decoration: field
-              ? const BoxDecoration()
-              : BoxDecoration(
-                  color: c.cardBg,
-                  border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
-                ),
-          child: SafeArea(top: false, child: row),
-        );
-        if (field) bar = AppFieldPaint(child: ChromeBar(child: bar));
-        return bar;
-      case AppNavShape.dome:
-      case AppNavShape.dip:
-        // the arc's room is part of the bar's height: the page ends above the arc's highest point, never under it
-        const rise = AppHeroMetrics.navArc;
-        final clip = _NavArcClipper(dome: shape == AppNavShape.dome, rise: rise);
-        return ChromeBar(
-          child: Stack(key: const ValueKey('app.shell.bottom'), children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _NavArcShadow(clip, c.shadowTone.withValues(alpha: c.isDark ? 0.40 : 0.16)),
-                  child: ClipPath(clipper: clip, child: const AppFieldPaint(child: SizedBox.expand())),
-                ),
-              ),
-            ),
-            Padding(padding: const EdgeInsets.only(top: rise), child: SafeArea(top: false, child: row)),
-          ]),
-        );
-      case AppNavShape.floating:
-        // a stadium inset from the sides and the bottom (over the safe area), lifted by an overlay shadow
-        final bottom = MediaQuery.paddingOf(context).bottom;
-        const outline = StadiumBorder();
-        return ChromeBar(
-          child: Padding(
-            key: const ValueKey('app.shell.bottom'),
-            padding: EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.xs, AppSpace.sm, bottom + AppSpace.sm),
-            child: DecoratedBox(
-              decoration: ShapeDecoration(shape: outline, shadows: AppElevation.of(context, 3)),
-              child: ClipPath(
-                clipper: const ShapeBorderClipper(shape: outline),
-                child: AppFieldPaint(child: MediaQuery.removePadding(context: context, removeBottom: true, child: row)),
-              ),
-            ),
+    const outline = StadiumBorder();
+    return ChromeBar(
+      child: Padding(
+        key: const ValueKey('app.shell.bottom'),
+        padding: EdgeInsets.fromLTRB(side, 0, side, bottomGap(safeBottom)),
+        child: DecoratedBox(
+          decoration: ShapeDecoration(shape: outline, shadows: AppElevation.of(context, 2)),
+          child: ClipPath(
+            clipper: const ShapeBorderClipper(shape: outline),
+            child: AppFieldPaint(child: MediaQuery.removePadding(context: context, removeBottom: true, child: row)),
           ),
-        );
-    }
+        ),
+      ),
+    );
   }
 }
 
@@ -2896,9 +2915,10 @@ class BottomNavMetrics {
     return need > _ShellMetrics.navRow ? need : _ShellMetrics.navRow;
   }
 
-  /// 8 + the row (50) + 12, plus the home-indicator inset.
+  /// The floating bar's box: the stadium (its padding + the row) and the gap under it (the home-indicator inset, or 8).
+  /// MobileShell's page reads it as its bottom padding, and the bar slides this far to hide.
   static double heightFor(BuildContext context) =>
-      AppSpace.xs + rowFor(context) + AppSpace.sm + MediaQuery.paddingOf(context).bottom;
+      _BottomNav.pad.vertical + rowFor(context) + _BottomNav.bottomGap(MediaQuery.paddingOf(context).bottom);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

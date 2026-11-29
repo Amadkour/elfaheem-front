@@ -191,37 +191,39 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('phone bar shapes (flat / dome / dip / floating) x the harness: no overflow, every tab tappable',
+  testWidgets('floating phone bar x the harness: no overflow, every tab tappable, the page reads its room',
       (tester) async {
-    addTearDown(() => appNavShape = AppNavShape.flat);
     Widget wrap(Widget w) => MultiProvider(providers: [
           ChangeNotifierProvider(create: (_) => MyAuthProvider(storage: storage)),
           ChangeNotifierProvider(create: (_) => LangProvider(storage: storage)),
         ], child: w);
-    for (final shape in AppNavShape.values) {
-      appNavShape = shape;
-      await expectNoLayoutErrors(
-          tester, () => wrap(MobileShell(currentIndex: 1, onTap: (_) {}, dashboardItems: tabs(5, area: AppArea.learn))),
-          scaffold: false);
-      await size(tester, const Size(390, 844));
-      for (final rtl in const [true, false]) {
-        AppConfig.lang = rtl ? 'ar' : 'en';
-        final taps = <int>[];
-        await tester.pumpWidget(const SizedBox());
-        await tester.pumpWidget(host(MobileShell(currentIndex: 0, onTap: taps.add, dashboardItems: tabs(5)), rtl: rtl));
-        await tester.pump();
-        final bar = tester.getRect(find.byKey(const ValueKey('app.shell.bottom')));
-        final pill = blob(tester);
-        expect(bar.contains(pill.topLeft) && bar.contains(pill.bottomRight), isTrue, reason: '$shape: pill in the bar');
-        for (var i = 0; i < 5; i++) {
-          final r = tester.getRect(find.text('tab$i'));
-          expect(r.top >= bar.top && r.bottom <= bar.bottom, isTrue, reason: '$shape: label $i inside the bar');
-          await tester.tap(find.text('tab$i'));
-        }
-        expect(taps, [0, 1, 2, 3, 4], reason: '$shape rtl=$rtl');
-        // the page ends where the bar's box starts: nothing hides under it
-        expect(tester.getRect(find.text('page 0')).bottom <= bar.top, isTrue);
+    await expectNoLayoutErrors(
+        tester, () => wrap(MobileShell(currentIndex: 1, onTap: (_) {}, dashboardItems: tabs(5, area: AppArea.learn))),
+        scaffold: false);
+    await size(tester, const Size(390, 844));
+    for (final rtl in const [true, false]) {
+      AppConfig.lang = rtl ? 'ar' : 'en';
+      final taps = <int>[];
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(host(MobileShell(currentIndex: 0, onTap: taps.add, dashboardItems: tabs(5)), rtl: rtl));
+      await tester.pump();
+      final bar = tester.getRect(find.byKey(const ValueKey('app.shell.bottom')));
+      final pill = blob(tester);
+      expect(bar.contains(pill.topLeft) && bar.contains(pill.bottomRight), isTrue, reason: 'pill in the bar');
+      // a small inset from the sides and the bottom
+      expect(bar.left, 0);
+      expect(bar.bottom, 844);
+      expect(tester.getRect(find.byKey(const ValueKey('app.shell.blob'))).left, greaterThan(0));
+      for (var i = 0; i < 5; i++) {
+        final r = tester.getRect(find.text('tab$i'));
+        expect(r.top >= bar.top && r.bottom <= bar.bottom, isTrue, reason: 'label $i inside the bar');
+        await tester.tap(find.text('tab$i'));
       }
+      expect(taps, [0, 1, 2, 3, 4], reason: 'rtl=$rtl');
+      // the bar overlays the page, which reads the bar's box as its bottom padding (the last item scrolls clear of it)
+      final page = tester.element(find.text('page 0'));
+      expect(MediaQuery.paddingOf(page).bottom, closeTo(bar.height, 0.5));
+      expect(tester.getSize(find.byType(LazyTabStack)).height, closeTo(844, 0.5), reason: 'the page runs under the bar');
     }
     await tester.pumpWidget(const SizedBox());
   });
