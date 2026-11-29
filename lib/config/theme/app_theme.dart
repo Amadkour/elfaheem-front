@@ -34,7 +34,7 @@ class AppTheme {
   // ── Brand palette (DEFAULT theme: kit_default) ─────────────────────────
   static const Color primary         = Color(0xFF0E5E6B);   // petrol (D-1910): the primary action
   static const Color primaryDark     = Color(0xFF0A4652);
-  static const Color primaryLight    = Color(0xFF0A4652);
+  static const Color primaryLight    = Color(0xFF5FB3C0);   // light petrol (kit primary_ink_dark): the dark-mode ink, gradient lifts
   static const Color lightPrimary    = Color(0x0F0E5E6B);   // primary @ 6 % (D-728: was 12 %)
 
   static const Color charcoal        = Color(0xFF0D2328);   // petrol charcoal: ink, the shadow tone

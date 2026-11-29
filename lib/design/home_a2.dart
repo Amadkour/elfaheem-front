@@ -160,7 +160,7 @@ class _CardHead extends StatelessWidget {
     final c = context.colors;
     return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       if (icon != null) ...[
-        Icon(icon, size: AppIconSize.md, color: c.primary),
+        Icon(icon, size: AppIconSize.md, color: appInk(context, c.primary)), // dark: petrol on the dark card was 2:1
         const SizedBox(width: AppSpace.xs),
       ],
       Expanded(
