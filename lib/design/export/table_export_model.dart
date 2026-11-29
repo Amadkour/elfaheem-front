@@ -565,7 +565,7 @@ String coreProps(AppTableExport e) {
 }
 
 /// Default brand colour (the schedule export's green) and the neutral palette.
-const exportBrandHex = '0F7B5F', exportInkHex = '1F2933', exportMutedHex = '6B7280', exportLineHex = 'D7DDE3', exportZebraHex = 'F6F8FA';
+const exportBrandHex = '0E5E6B', exportInkHex = '1F2933', exportMutedHex = '6B7280', exportLineHex = 'D7DDE3', exportZebraHex = 'F6F8FA';
 
 /// Mixes [hex] with white: 0 → white, 1 → the colour.
 String tintHex(String hex, double amount) {

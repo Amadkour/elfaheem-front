@@ -102,7 +102,7 @@ Uint8List? printableImage(Uint8List? b) {
 
 class ExamPaperSheet extends StatefulWidget {
   const ExamPaperSheet(
-      {super.key, required this.view, this.course = '', this.orgName = '', this.logoUrl, this.accentHex = '0F7B5F', this.versionsApi, this.setupApi, this.designApi, this.layoutApi});
+      {super.key, required this.view, this.course = '', this.orgName = '', this.logoUrl, this.accentHex = '0E5E6B', this.versionsApi, this.setupApi, this.designApi, this.layoutApi});
   final ExamView view;
   final ExamVersionsApi? versionsApi;
   final ExamSetupApi? setupApi;
@@ -719,7 +719,7 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
 
 /// A design's card with a small drawn preview (plain values; under the layout harness).
 class PaperTemplateCard extends StatelessWidget {
-  const PaperTemplateCard({super.key, required this.template, required this.selected, required this.onTap, this.accentHex = '0F7B5F', this.subtitle});
+  const PaperTemplateCard({super.key, required this.template, required this.selected, required this.onTap, this.accentHex = '0E5E6B', this.subtitle});
   final PaperTemplate template;
   final bool selected;
   final VoidCallback onTap;
