@@ -198,7 +198,7 @@ class _SlideView extends StatelessWidget {
                           child: slide.icon == null
                               ? Padding(
                                   padding: EdgeInsets.all(disc * 0.22),
-                                  child: Image.asset('assets/images/logo_mark.png',
+                                  child: Image.asset('assets/images/logo_mark_on_dark.png',
                                       errorBuilder: (_, _, _) => Icon(Icons.videocam_rounded, size: AppIconSize.hero, color: c.onHero)),
                                 )
                               : Icon(slide.icon, size: AppIconSize.hero, color: c.onHero),

@@ -125,7 +125,7 @@ Widget _home(bool phone) {
               toolbar: (context, fold) => Padding(
                 padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.xs),
                 child: Row(children: [
-                  Image.asset('assets/images/logo_mark.png', width: AppIconSize.xl, height: AppIconSize.xl),
+                  Image.asset('assets/images/logo_mark_on_dark.png', width: AppIconSize.xl, height: AppIconSize.xl),
                   const SizedBox(width: AppSpace.sm),
                   Expanded(child: AppFoldTitle(open: 'الرئيسية', folded: studentGreetingKicker(name, _now), fold: fold)),
                   _icon(Icons.chat_bubble_outline_rounded, 2),

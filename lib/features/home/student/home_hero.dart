@@ -71,7 +71,7 @@ class StudentHomeTopBar extends StatelessWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.xxs, AppSpace.xs, AppSpace.xxs),
           child: Row(children: [
             ExcludeSemantics(
-              child: Image.asset('assets/images/logo_mark.png', width: AppIconSize.xl, height: AppIconSize.xl),
+              child: Image.asset('assets/images/logo_mark_on_dark.png', width: AppIconSize.xl, height: AppIconSize.xl),
             ),
             const SizedBox(width: AppSpace.sm),
             Expanded(
