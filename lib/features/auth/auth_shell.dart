@@ -321,7 +321,7 @@ class AuthHeroText extends StatelessWidget {
               WidgetSpan(
                 alignment: PlaceholderAlignment.baseline,
                 baseline: TextBaseline.alphabetic,
-                child: AppSquiggle(child: Text(word!, style: style)),
+                child: AppSquiggle(color: c.kit.warmOnDark, child: Text(word!, style: style)), // the kicker's ink (D-1910)
               ),
               if (at + word.length < title.length) TextSpan(text: title.substring(at + word.length)),
             ]),

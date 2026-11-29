@@ -9,7 +9,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent, KitSet;
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitSet;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import '../app_area.dart';
@@ -61,7 +61,6 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final sun = c.kit.accent(AppAccent.sun).color;
     final scroll = widget.scroll;
     final listen = scroll == null ? controller : Listenable.merge([controller, scroll]);
     return IgnorePointer(
@@ -114,7 +113,8 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.all(Radius.circular(compact ? _sq2c : _sq2)),
-                          border: Border.all(color: sun.withValues(alpha: .40), width: 3),
+                          // the on-hero ink like the plus (D-1910): the yellow sun at 40 % over petrol read as olive
+                          border: Border.all(color: c.onHero.withValues(alpha: .16), width: 3),
                         ),
                       ),
                     ),

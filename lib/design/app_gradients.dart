@@ -40,7 +40,7 @@
 // from here ([AppBrandLayer.statWash], [AppBrandLayer.highlightEdge]):
 //   ✓ a stat card (AppStatCard) wears its tone's tint (emerald · peach · sky · gold) at its top start, fading into
 //     the card by 75 % — a wash, so the card's normal ink stays on it
-//   ✓ the ONE main card of a screen (AppCard(highlight: true), e.g. Needs attention) gets a thin primary → gold edge
+//   ✓ the ONE main card of a screen (AppCard(highlight: true), e.g. Needs attention) gets a thin primary edge that fades into the line
 //   ✗ still never a wash behind a list, a form, a table or a settings row, and never two highlighted cards on a screen
 library;
 
@@ -639,7 +639,8 @@ abstract final class AppBrandLayer {
     return LinearGradient(
       begin: AlignmentDirectional.topStart,
       end: AlignmentDirectional.bottomEnd,
-      colors: [c.primary, c.accent2, c.divider],
+      // petrol fading into the line (D-1910): petrol → orange met in a muddy brown at the middle of the edge
+      colors: [c.primary, Color.lerp(c.primary, c.divider, 0.5)!, c.divider],
       stops: const [0, 0.6, 1],
     );
   }
