@@ -1835,17 +1835,26 @@ class _TopBar extends StatelessWidget {
               SizedBox(width: _ShellMetrics.searchIn(box.maxWidth), child: _TopSearch(onTap: palette, glass: true)),
             ],
             const SizedBox(width: AppSpace.sm),
-            // the buttons keep their full size (the owner, D-1900 v7): the title and the search give way instead
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              if (onRefresh != null) _ChromeRefresh(onRefresh: onRefresh!),
-              _GlobalTools(unread: unread),
-              if (helpPageId != null) HelpInfoButton(pageId: helpPageId!),
-              const AppFocusToggle(),
-              if (user != null) ...[
-                const SizedBox(width: AppSpace.xxs),
-                _AvatarButton(user: user!, size: AppTouch.min),
-              ],
-            ]),
+            // the buttons keep their full size (the owner, D-1900 v7): the title and the search give way first; only a
+            // row too narrow for them at all (a squeezed window) scales them down
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxWidth: math.max(0.0, box.maxWidth - (palette != null ? _ShellMetrics.searchIn(box.maxWidth) : 0) - AppTouch.primary * 2)),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (onRefresh != null) _ChromeRefresh(onRefresh: onRefresh!),
+                  _GlobalTools(unread: unread),
+                  if (helpPageId != null) HelpInfoButton(pageId: helpPageId!),
+                  const AppFocusToggle(),
+                  if (user != null) ...[
+                    const SizedBox(width: AppSpace.xxs),
+                    _AvatarButton(user: user!, size: AppTouch.min),
+                  ],
+                ]),
+              ),
+            ),
             ]))),
           ]),
         ),
