@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 0 194 166" fill="none" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+  <!-- NextBrain 1y-a "Hidden y": on-dark variant (white + orange); the infinity crossing reads as a y; its orange stroke drops below the baseline with a soft curl -->
+  <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="260" height="170">
+    <rect width="260" height="170" fill="#fff"/>
+    <path d="M110.6,75.7 L129.4,96.3" stroke="#000" stroke-width="30" stroke-linecap="butt"/>
+  </mask>
+  <g style="stroke:var(--b,#FF8A2B)">
+    <path d="M148,54 V12"/>
+    <path mask="url(#m)" d="M53,154 C66,154 73.6,137 85.7,123.7 L140.87,63.08 A34,34 0 1 1 140.87,108.92"/>
+  </g>
+  <path style="stroke:var(--a,#FFFFFF)" stroke-linecap="butt" d="M40,132 V86 A34,34 0 0 1 99.13,63.08 L140.87,108.92"/>
+  <circle style="fill:var(--a,#FFFFFF)" cx="40" cy="132" r="9"/>
+</svg>

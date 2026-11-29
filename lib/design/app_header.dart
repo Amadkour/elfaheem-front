@@ -532,14 +532,12 @@ class _PhoneMark extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsetsDirectional.only(start: AppSpace.xs, end: AppSpace.xxs),
         child: ExcludeSemantics(
-          // the green mark on a paper plate: it would sink into the dark bar
-          child: Container(
+          // the white + orange mark: the bar is a hero surface
+          child: SizedBox(
             width: AppIconSize.xl,
             height: AppIconSize.xl,
-            padding: const EdgeInsets.all(AppSpace.xxs),
-            decoration: BoxDecoration(color: context.colors.cardBg, borderRadius: AppRadius.chipAll),
             child: Image.asset(
-              'assets/images/logo_mark.png',
+              'assets/images/logo_mark_on_dark.png',
               fit: BoxFit.contain,
               errorBuilder: (context, _, _) =>
                   Icon(Icons.school_rounded, color: context.colors.onHero, size: AppIconSize.lg),

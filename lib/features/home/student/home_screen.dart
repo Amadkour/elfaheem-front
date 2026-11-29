@@ -380,7 +380,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.xs),
                         child: Row(children: [
                           ExcludeSemantics(
-                            child: Image.asset('assets/images/logo_mark.png', width: AppIconSize.xl, height: AppIconSize.xl),
+                            child: Image.asset('assets/images/logo_mark_on_dark.png', width: AppIconSize.xl, height: AppIconSize.xl),
                           ),
                           const SizedBox(width: AppSpace.sm),
                           Expanded(child: AppFoldTitle(open: 'sa_home_top_title'.tr, folded: kicker, fold: fold)),
