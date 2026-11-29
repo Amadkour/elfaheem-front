@@ -45,7 +45,7 @@ Gradient appFieldGradient(BuildContext context, Size size) {
   return RadialGradient(
     center: center,
     radius: 1,
-    colors: [k.primary, k.ink, k.deep],
+    colors: k.field,
     stops: const [0, .45, 1],
     transform: _FieldEllipse(center),
   );

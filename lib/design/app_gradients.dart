@@ -326,7 +326,7 @@ class BrandLayer {
     final key = Object.hashAll([
       c.primary, c.primaryDark, c.primaryLight, c.accent, c.accent2Base, c.onHero, c.heroInk, c.heroInkMuted,
       c.heroInkFaint, c.blockForest, c.textDark, c.isDark, c.heroGlass, c.cardBg, c.shadowTone,
-      c.kit.primary, c.kit.ink, c.kit.deep,
+      ...c.kit.field,
     ]);
     final hit = _cache[key];
     if (hit != null) return hit;
@@ -364,7 +364,7 @@ class BrandLayer {
     final sidebar = [s0, s0, sideEnd];
     // the inks are checked on the old panel colour AND on the light end of the redesign's radial (KIT_SPEC §6.2: kit
     // primary at the reading-start top corner), so the on-hero set reads everywhere on it
-    final surfaces = [s0, c.kit.primary];
+    final surfaces = [s0, c.kit.field.first];
     final spots = [s0];
     final glassOver = [for (final s in surfaces) Color.alphaBlend(glass, s)];
     final hoverOver = [for (final s in surfaces) Color.alphaBlend(hover, s)];
@@ -418,7 +418,7 @@ class BrandLayer {
 
     return BrandLayer._(
       sidebar: sidebar,
-      sideRadial: [c.kit.primary, c.kit.ink, c.kit.deep],
+      sideRadial: c.kit.field,
       sideSurfaces: surfaces,
       sideSpots: spots,
       sideInk: ensureContrast(ink, [...surfaces, ...glassOver]),

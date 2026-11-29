@@ -146,13 +146,13 @@ class AppLiveBanner extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
                 child: Row(mainAxisSize: wide ? MainAxisSize.min : MainAxisSize.max, mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(Icons.play_arrow_rounded, size: AppIconSize.md, color: kit.live.ink),
+                  Icon(Icons.play_arrow_rounded, size: AppIconSize.md, color: kit.primaryTone.ink),
                   const SizedBox(width: AppSpace.xs),
                   Flexible(
                     child: Text(actionLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppType.bodyStrong(context).copyWith(color: kit.live.ink)),
+                        style: AppType.bodyStrong(context).copyWith(color: kit.primaryTone.ink)),
                   ),
                 ]),
               ),
