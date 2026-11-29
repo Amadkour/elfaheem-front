@@ -223,7 +223,7 @@ flutter_launcher_icons:
   # Main fallback image
   image_path: "assets/icon/icon.png"
   min_sdk_android: 21
-  adaptive_icon_background: "#0C1511"
+  adaptive_icon_background: "assets/icon/adaptive_icon_background.png"  # petrol gradient #0E5E6B -> #052A33
   adaptive_icon_foreground: "assets/icon/adaptive_icon_foreground.png"
 
   # Explicitly set the paths for web and desktop platforms to stop the fallback error
@@ -247,11 +247,11 @@ flutter_launcher_icons:
 # Run: dart run flutter_native_splash:create
 # ─────────────────────────────────────────────────────────────────────────────
 flutter_native_splash:
-  color: "#FBF7EC"          # brand cream  (light)
-  color_dark: "#0F7B5F"     # brand emerald (dark)
+  color: "#F4F8F8"          # mist (light): the colour mark; = splashCream in lib/design/boot_splash.dart
+  color_dark: "#071417"     # night (dark): the white + orange mark; = splashNight
 
   image: assets/images/splash.png
-  image_dark: assets/images/splash.png
+  image_dark: assets/images/splash_dark.png
 
   android_gravity: center
   ios_content_mode: center
@@ -259,12 +259,13 @@ flutter_native_splash:
   fullscreen: true
 
   # Android 12+ specific configuration (required for newer Android versions)
+  # the mark on a deep-petrol disc (like the app icon), white + orange in both modes
   android_12:
     image: assets/images/splash_android12.png
-    icon_background_color: "#FBF7EC"
-    icon_background_color_dark: "#0F7B5F"
-    color: "#FBF7EC"
-    color_dark: "#0F7B5F"
+    icon_background_color: "#052A33"
+    icon_background_color_dark: "#052A33"
+    color: "#F4F8F8"
+    color_dark: "#071417"
   web: true
 dev_dependencies:
   flutter_test:
