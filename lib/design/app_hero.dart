@@ -24,6 +24,7 @@ import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppCarveClipper, 
 import 'app_shell_nav.dart' show ShellScope;
 import 'app_contrast.dart' show passesContrast;
 import 'app_motion_kit.dart';
+import 'app_page_bleed.dart' show appBleedCarve;
 import 'app_responsive.dart' show Breakpoints;
 import 'app_tokens.dart';
 
@@ -133,7 +134,9 @@ class AppCarvedHead extends StatelessWidget {
         opacity: 1,
         travel: 0.5,
       ),
-      child: ClipPath(clipper: AppCarveClipper(depth: depth, join: j, rtl: rtl), child: child),
+      // on a wide card page the head runs edge to edge: the room paints the gutters beside it (D-1900 v8)
+      child: appBleedCarve(context, depth: depth, join: j, rtl: rtl, child: child) ??
+          ClipPath(clipper: AppCarveClipper(depth: depth, join: j, rtl: rtl), child: child),
     );
   }
 }

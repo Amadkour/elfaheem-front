@@ -3,6 +3,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_blocks.dart';
 import 'package:flutter_education_app/design/app_canvas.dart';
+import 'package:flutter_education_app/design/app_page_bleed.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 
 import '../helpers.dart';
@@ -131,9 +132,13 @@ class BasePage extends StatelessWidget {
                 : AppWidth.content.inside(box.maxWidth, max: maxWith);
             // The body runs the whole height: a margin here stopped the scrolling content 12 px short of the window's
             // edge, cut off by an invisible line (D-560).
-            return Align(
-              alignment: AlignmentDirectional.topCenter,
-              child: SizedBox(width: cardWidth, height: double.infinity, child: w),
+            // A carved green head in the card runs edge to edge: the room paints the field beside it (D-1900 v8).
+            return AppPageBleedRoom(
+              cardWidth: cardWidth,
+              child: Align(
+                alignment: AlignmentDirectional.topCenter,
+                child: SizedBox(width: cardWidth, height: double.infinity, child: w),
+              ),
             );
           }),
         ),
