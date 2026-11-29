@@ -98,11 +98,11 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
                       ),
                     ),
                   ),
-                  PositionedDirectional(
-                    // compact: above the text like the reference phone (the spec's bottom 18 crossed the title)
-                    top: (compact ? -40.0 : -54.0) + so * .18,
-                    start: compact ? null : w * .44,
-                    end: compact ? w * .30 : null,
+                  // D-1910 QA: a title is never crossed. A phone keeps only the circle in its corner; on a wide hero the
+                  // squircle and the plus sit in the end-side band (the circle's side), away from the start-aligned text.
+                  if (!compact) PositionedDirectional(
+                    top: -54.0 + so * .18,
+                    end: w * .22,
                     width: s2,
                     height: s2,
                     child: Transform(
@@ -119,9 +119,9 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
                       ),
                     ),
                   ),
-                  PositionedDirectional(
-                    top: (compact ? 14.0 : 22.0) + so * .26,
-                    end: w * (compact ? .44 : .52),
+                  if (!compact) PositionedDirectional(
+                    top: 22.0 + so * .26,
+                    end: w * .34,
                     width: s3,
                     height: s3,
                     child: Transform.rotate(
