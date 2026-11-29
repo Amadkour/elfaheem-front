@@ -247,7 +247,7 @@ class WebReleaseStrip extends StatelessWidget {
                       key: const ValueKey('web_release.reload'),
                       onPressed: onReload,
                       style: FilledButton.styleFrom(
-                        backgroundColor: c.primary,
+                        backgroundColor: c.primaryFill,
                         foregroundColor: c.onHero,
                         minimumSize: const Size(48, 36),
                         tapTargetSize: MaterialTapTargetSize.padded,

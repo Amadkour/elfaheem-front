@@ -1266,7 +1266,7 @@ class _OrgComplaintThreadScreenState extends State<OrgComplaintThreadScreen> {
                         ),
                         const SizedBox(width: AppSpace.xs),
                         IconButton.filled(tooltip: t('إرسال', 'Send'), 
-                          style: IconButton.styleFrom(backgroundColor: _internal ? c.warning : c.primary),
+                          style: IconButton.styleFrom(backgroundColor: _internal ? c.warning : c.primaryFill),
                           onPressed: _sending ? null : _send,
                           icon: _sending
                               ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.onHero))

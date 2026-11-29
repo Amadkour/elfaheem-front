@@ -405,10 +405,10 @@ class _DocFormState extends State<_DocForm> {
                   width: AppTouch.min,
                   height: AppTouch.min,
                   decoration: BoxDecoration(
-                    color: _icon == e.key ? c.primary.withValues(alpha: 0.12) : c.inputBg,
+                    color: _icon == e.key ? c.primaryFill.withValues(alpha: 0.12) : c.inputBg,
                     borderRadius: AppRadius.cardAll,
                     border: Border.all(
-                      color: _icon == e.key ? c.primary : c.divider,
+                      color: _icon == e.key ? c.primaryFill : c.divider,
                       width: _icon == e.key ? AppBorder.focus : AppBorder.hairline,
                     ),
                   ),

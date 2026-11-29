@@ -199,7 +199,7 @@ class _ProgressBar extends StatelessWidget {
               child: FractionallySizedBox(
                 widthFactor: v,
                 heightFactor: 1,
-                child: DecoratedBox(decoration: BoxDecoration(color: ink.accentInk(c.primary), borderRadius: radius)),
+                child: DecoratedBox(decoration: BoxDecoration(color: ink.accentInk(c.primaryFill), borderRadius: radius)),
               ),
             ),
           ),

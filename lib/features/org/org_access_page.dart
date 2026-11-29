@@ -120,7 +120,7 @@ class _RolesTabState extends State<_RolesTab> {
       floatingActionButton: s.can('roles', 'insert')
           ? FloatingActionButton.extended(
               heroTag: 'role_new',
-              backgroundColor: c.primary,
+              backgroundColor: c.primaryFill,
               onPressed: () => _open(),
               icon: Icon(Icons.add_rounded, color: c.onHero),
               label: Text(t('دور جديد', 'New role'), style: TextStyle(fontFamily: AppFonts.family, color: c.onHero)),
@@ -273,7 +273,7 @@ class _OrgRoleEditorState extends State<OrgRoleEditor> {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: hexColor(h, c.primary),
+                      color: hexColor(h, c.primaryFill),
                       shape: BoxShape.circle,
                       border: Border.all(color: _color == h ? c.textDark : Colors.transparent, width: 2.5),
                     ),
@@ -533,7 +533,7 @@ class _OrgPersonAccessState extends State<OrgPersonAccess> {
                         : Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
                             for (final a in asMapList(d['assignments']))
                               InputChip(
-                                avatar: CircleAvatar(backgroundColor: hexColor(a['color'], c.primary), radius: 6),
+                                avatar: CircleAvatar(backgroundColor: hexColor(a['color'], c.primaryFill), radius: 6),
                                 label: Text('${orgRoleTitle(a)} · ${_deptName(a['dept_id'])}',
                                     style: TextStyle(fontFamily: AppFonts.family)),
                                 onDeleted: canEdit && a['inherited'] != true
@@ -644,7 +644,7 @@ class OrgActivityPage extends StatelessWidget {
         floatingActionButton: s.can('audit', 'export')
             ? FloatingActionButton.small(
                 heroTag: 'audit_x',
-                backgroundColor: context.colors.primary,
+                backgroundColor: context.colors.primaryFill,
                 onPressed: () => downloadExcel(context, 'audit/export'),
                 child: Icon(Icons.file_download_rounded, color: context.colors.onHero),
               )

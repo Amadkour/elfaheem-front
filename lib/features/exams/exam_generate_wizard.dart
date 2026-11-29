@@ -82,7 +82,7 @@ class GenStepHeader extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: AppMotion.of(context).base,
                   height: 4,
-                  decoration: BoxDecoration(color: k <= i ? c.primary : c.textLight.withValues(alpha: .25), borderRadius: BorderRadius.circular(2)),
+                  decoration: BoxDecoration(color: k <= i ? c.primaryFill : c.textLight.withValues(alpha: .25), borderRadius: BorderRadius.circular(2)),
                 ),
               ),
             ],
@@ -429,7 +429,7 @@ class GenQuestionsStep extends StatelessWidget {
       const SizedBox(height: AppSpace.xs),
       Container(
         padding: const EdgeInsets.all(AppSpace.sm),
-        decoration: BoxDecoration(color: (tooMany ? c.danger : c.primary).withValues(alpha: .08), borderRadius: BorderRadius.circular(AppRadius.chip)),
+        decoration: BoxDecoration(color: (tooMany ? c.danger : c.primaryFill).withValues(alpha: .08), borderRadius: BorderRadius.circular(AppRadius.chip)),
         child: Text(
           tooMany
               ? genV2CodeText('too_many_questions', '')

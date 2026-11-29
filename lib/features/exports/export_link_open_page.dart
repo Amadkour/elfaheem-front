@@ -243,7 +243,7 @@ class ExportLinkOpenView extends StatelessWidget {
           ),
           Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: c.primary, minimumSize: const Size(AppTouch.min * 2, AppTouch.min)),
+              style: FilledButton.styleFrom(backgroundColor: c.primaryFill, minimumSize: const Size(AppTouch.min * 2, AppTouch.min)),
               onPressed: saving ? null : onDownloadAgain,
               icon: const Icon(Icons.file_download_rounded),
               label: Text(tx('exs_open_again', 'Download again', 'تنزيل مرة أخرى'), style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
@@ -308,7 +308,7 @@ class ExportLinkOpenView extends StatelessWidget {
           Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             if (retry && onRetry != null)
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: c.primary, minimumSize: const Size(AppTouch.min * 2, AppTouch.min)),
+                style: FilledButton.styleFrom(backgroundColor: c.primaryFill, minimumSize: const Size(AppTouch.min * 2, AppTouch.min)),
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh_rounded),
                 label: Text(tx('exs_retry', 'Try again', 'أعد المحاولة'), style: AppType.bodyStrong(context).copyWith(color: c.onHero)),

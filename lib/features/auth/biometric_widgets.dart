@@ -111,7 +111,7 @@ class BiometricGlyph extends StatelessWidget {
       width: size,
       height: size,
       // the solid primary: the fingerprint IS the sign-in action here (no gradient, no glow — D-612)
-      decoration: BoxDecoration(shape: BoxShape.circle, color: c.primary),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: c.primaryFill),
       child: Icon(biometricIcon(kind), color: c.onHero, size: size * 0.52),
     );
     if (!halo) return disc;

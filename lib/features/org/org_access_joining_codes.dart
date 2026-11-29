@@ -268,7 +268,7 @@ class _OrgCodesTabState extends State<_OrgCodesTab> with AutomaticKeepAliveClien
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'org_join_code_new',
-        backgroundColor: c.primary,
+        backgroundColor: c.primaryFill,
         onPressed: () => _edit(),
         icon: Icon(Icons.add_rounded, color: c.onHero),
         label: Text(t('كود جديد', 'New code'), style: TextStyle(fontFamily: AppFonts.family, color: c.onHero)),

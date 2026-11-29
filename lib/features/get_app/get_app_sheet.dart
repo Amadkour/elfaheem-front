@@ -385,7 +385,7 @@ class _Step extends StatelessWidget {
             width: 28,
             height: 28,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle),
             child: Text('$n',
                 style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.onHero)),
           ),
@@ -424,7 +424,7 @@ class _Primary extends StatelessWidget {
       icon: Icon(icon, size: 20),
       label: Text(label, style: TextStyle(fontFamily: AppFonts.family, fontWeight: FontWeight.w700)),
       style: FilledButton.styleFrom(
-        backgroundColor: c.primary,
+        backgroundColor: c.primaryFill,
         foregroundColor: c.onHero,
         minimumSize: const Size.fromHeight(AppTouch.min),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card)),

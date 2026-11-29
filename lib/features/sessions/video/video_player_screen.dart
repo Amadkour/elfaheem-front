@@ -1919,7 +1919,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                 ),
                 padding: const EdgeInsets.all(AppSpace.md),
                 child: Container(
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: c.primary),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: c.primaryFill),
                   child: const Icon(Icons.headphones_rounded, size: AppIconSize.hero, color: VodInk.textHigh),
                 ),
               ),
@@ -2233,7 +2233,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               // solid emerald, a faint ink rim so it holds on a bright frame; a soft drop, never a coloured glow
-              color: c.primary,
+              color: c.primaryFill,
               border: Border.all(color: VodInk.ink(0.22), width: AppBorder.hairline),
               boxShadow: [
                 BoxShadow(color: VodInk.shade(0.35), blurRadius: AppSpace.lg, offset: const Offset(0, AppSpace.xs)),
@@ -2831,7 +2831,7 @@ class _VariantTile extends StatelessWidget {
                   color: surface,
                   borderRadius: AppRadius.cardAll,
                   border: Border.all(
-                    color: selected ? c.primary : c.divider,
+                    color: selected ? c.primaryFill : c.divider,
                     width: selected ? AppBorder.strong : AppBorder.hairline,
                   ),
                 ),
@@ -3147,7 +3147,7 @@ class _ControlChip extends StatelessWidget {
               height: AppSpace.xl + AppSpace.xxs,
               padding: const EdgeInsetsDirectional.only(start: AppSpace.sm - 2, end: AppSpace.sm),
               decoration: BoxDecoration(
-                color: active ? c.primary : VodInk.ink(0.10),
+                color: active ? c.primaryFill : VodInk.ink(0.10),
                 borderRadius: BorderRadius.circular(AppRadius.pill),
                 border: Border.all(color: active ? VodInk.ink(0.24) : VodInk.ink(0.16), width: AppBorder.hairline),
               ),
@@ -3252,7 +3252,7 @@ class _SpeedSheet extends StatelessWidget {
                     constraints: const BoxConstraints(minWidth: 80, minHeight: AppTouch.min),
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
                     decoration: BoxDecoration(
-                      color: sel ? c.primary : c.inputBg,
+                      color: sel ? c.primaryFill : c.inputBg,
                       borderRadius: AppRadius.controlAll,
                       border: Border.all(color: sel ? c.primary : c.divider, width: AppBorder.hairline),
                     ),

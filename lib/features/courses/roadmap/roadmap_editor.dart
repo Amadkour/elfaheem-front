@@ -227,7 +227,7 @@ class _RoadmapEditorFormState extends State<RoadmapEditorForm> {
     final ink = appInkOnFill(context, c.primary);
     return Container(
       padding: const EdgeInsets.all(AppSpace.md),
-      decoration: BoxDecoration(color: c.primary, borderRadius: AppRadius.cardAll),
+      decoration: BoxDecoration(color: c.primaryFill, borderRadius: AppRadius.cardAll),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.fact_check_outlined, size: AppIconSize.lg, color: ink),
         AppSpace.gapXs,

@@ -96,7 +96,7 @@ class CourseTeacherCover extends StatelessWidget {
               gradient: LinearGradient(
                 begin: AlignmentDirectional.topStart,
                 end: AlignmentDirectional.bottomEnd,
-                colors: [c.primaryLight, c.primary, c.accent],
+                colors: [c.primaryLight, c.primaryFill, c.accent],
               ),
             ),
             child: Center(child: Icon(icon, size: AppIconSize.xl, color: c.onHero)),
@@ -395,7 +395,7 @@ class _Avatar extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: c.primary,
+        color: c.primaryFill,
         image: url == null || url.isEmpty ? null : DecorationImage(image: NetworkImage(url), fit: BoxFit.cover),
       ),
       child: url == null || url.isEmpty

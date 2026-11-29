@@ -39,7 +39,7 @@ class AdvCategoryCard extends StatelessWidget {
       leading: Container(
         width: AppTouch.min - AppSpace.xs,
         height: AppTouch.min - AppSpace.xs,
-        decoration: BoxDecoration(color: (x.sensitive ? c.warning : c.primary).withValues(alpha: 0.12), borderRadius: AppRadius.chipAll),
+        decoration: BoxDecoration(color: (x.sensitive ? c.warning : c.primaryFill).withValues(alpha: 0.12), borderRadius: AppRadius.chipAll),
         child: Icon(x.sensitive ? Icons.lock_outline_rounded : Icons.label_outline_rounded, size: AppIconSize.md, color: appInk(context, x.sensitive ? c.warning : c.primary)),
       ),
       trailing: !x.active ? AppBadgePill(t('متوقف', 'Off'), color: c.textMedium, icon: Icons.pause_rounded) : null,

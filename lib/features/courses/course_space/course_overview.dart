@@ -335,7 +335,7 @@ class CourseNextCard extends StatelessWidget {
             children: [
               Text(
                 live ? _t('مباشر الآن', 'Live now') : _t('التالي لك', 'Next for you'),
-                style: AppType.overline(context).copyWith(color: live ? c.danger : c.textLight),
+                style: AppType.overline(context).copyWith(color: live ? c.live : c.textLight),
               ),
               const SizedBox(height: AppSpace.xxs),
               Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
@@ -1376,7 +1376,7 @@ class CoursePathCard extends StatelessWidget {
                   if (i > 0) Icon(Icons.arrow_forward_rounded, size: AppIconSize.sm, color: c.textLight),
                   ActionChip(
                     avatar: CircleAvatar(
-                      backgroundColor: c.primary,
+                      backgroundColor: c.primaryFill,
                       child: Text('${i + 1}', style: AppType.meta(context).copyWith(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.w700)),
                     ),
                     label: Text(s.name(ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),

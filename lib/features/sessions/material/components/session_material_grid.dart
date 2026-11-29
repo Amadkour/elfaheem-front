@@ -113,7 +113,7 @@ class SessionMaterialGrid extends StatelessWidget {
       case SessionMaterialType.recorded:
         return c.primaryLight; // indigo – archive feel
       case SessionMaterialType.recording:
-        return c.danger; // vivid red – live/active
+        return c.live; // live/active: the live orange (D-1910 QA)
     }
   }
 

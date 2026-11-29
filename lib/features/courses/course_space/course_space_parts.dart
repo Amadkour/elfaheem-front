@@ -1248,7 +1248,7 @@ class _TabPill extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (tab.live) ...[_LiveDot(color: c.danger), const SizedBox(width: AppSpace.xxs)],
+                    if (tab.live) ...[_LiveDot(color: c.live), const SizedBox(width: AppSpace.xxs)],
                     Icon(tab.icon, size: 18, color: iconColor),
                     // the count beside the icon, so the label below keeps the whole segment
                     if (count != null) ...[const SizedBox(width: AppSpace.xxs), Flexible(child: count)],
@@ -1263,7 +1263,7 @@ class _TabPill extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (tab.live) ...[_LiveDot(color: c.danger), const SizedBox(width: 6)],
+              if (tab.live) ...[_LiveDot(color: c.live), const SizedBox(width: 6)],
               Icon(tab.icon, size: 18, color: iconColor),
               const SizedBox(width: AppSpace.xs),
               Flexible(child: label),
@@ -1282,7 +1282,7 @@ class _TabPill extends StatelessWidget {
           curve: AppEase.out,
           padding: stacked ? CourseSpaceTabBar._stackPad : CourseSpaceTabBar._rowPad,
           decoration: pill
-              ? BoxDecoration(color: active ? c.primary : null, borderRadius: BorderRadius.circular(AppRadius.pill))
+              ? BoxDecoration(color: active ? c.primaryFill : null, borderRadius: BorderRadius.circular(AppRadius.pill))
               : null,
           foregroundDecoration: pill
               ? null
@@ -1457,7 +1457,7 @@ class CourseSpotlightCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                if (live) ...[_LiveDot(color: c.danger), const SizedBox(width: AppSpace.xs)],
+                if (live) ...[_LiveDot(color: c.live), const SizedBox(width: AppSpace.xs)],
                 Flexible(
                   child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
                 ),

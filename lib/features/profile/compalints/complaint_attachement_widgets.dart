@@ -303,7 +303,7 @@ class _PdfFace extends StatelessWidget {
           gradient: LinearGradient(
             begin: AlignmentDirectional.topStart,
             end: AlignmentDirectional.bottomEnd,
-            colors: [c.primary.withValues(alpha: 0.16), c.primary.withValues(alpha: 0.06)],
+            colors: [c.primaryFill.withValues(alpha: 0.16), c.primaryFill.withValues(alpha: 0.06)],
           ),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -312,7 +312,7 @@ class _PdfFace extends StatelessWidget {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: c.primary,
+              color: c.primaryFill,
               borderRadius: BorderRadius.circular(9),
               boxShadow: [BoxShadow(color: c.accent.withValues(alpha: 0.35), blurRadius: 8, offset: const Offset(0, 3))],
             ),
@@ -398,7 +398,7 @@ void _showPdfSheet(BuildContext context, {required String? name, required String
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: c.primary,
+                color: c.primaryFill,
                 borderRadius: BorderRadius.circular(13),
                 boxShadow: [BoxShadow(color: c.accent.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))],
               ),
@@ -428,7 +428,7 @@ void _showPdfSheet(BuildContext context, {required String? name, required String
                 _openExternally(context, url);
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: c.primary,
+                backgroundColor: c.primaryFill,
                 foregroundColor: context.colors.onHero,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

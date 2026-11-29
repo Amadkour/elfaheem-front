@@ -407,7 +407,7 @@ class _OrgCommandPalettePanelState extends State<OrgCommandPalettePanel> {
             Container(
               width: 52,
               height: 52,
-              decoration: BoxDecoration(color: c.primary.withValues(alpha: c.isDark ? 0.18 : 0.08), shape: BoxShape.circle),
+              decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: c.isDark ? 0.18 : 0.08), shape: BoxShape.circle),
               child: Icon(icon, size: 26, color: appInk(context, c.primary)),
             ),
             const SizedBox(height: AppSpace.sm),
@@ -547,7 +547,7 @@ class _PersonAvatar extends StatelessWidget {
       width: 36,
       height: 36,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: c.primary.withValues(alpha: c.isDark ? 0.24 : 0.12), shape: BoxShape.circle),
+      decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: c.isDark ? 0.24 : 0.12), shape: BoxShape.circle),
       child: Text(letter, style: appText(15, w: FontWeight.w600, c: appInk(context, c.primary))),
     );
     final u = url;

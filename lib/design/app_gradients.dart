@@ -324,7 +324,7 @@ class BrandLayer {
   /// The layer for [c]'s palette and mode (cached per palette).
   static BrandLayer of(ThemeConfigProvider c) {
     final key = Object.hashAll([
-      c.primary, c.primaryDark, c.primaryLight, c.accent, c.accent2Base, c.onHero, c.heroInk, c.heroInkMuted,
+      c.primaryFill, c.primaryDark, c.primaryLight, c.accent, c.accent2Base, c.onHero, c.heroInk, c.heroInkMuted,
       c.heroInkFaint, c.blockForest, c.textDark, c.isDark, c.heroGlass, c.cardBg, c.shadowTone,
       ...c.kit.field,
     ]);
@@ -375,10 +375,10 @@ class BrandLayer {
     // ── primary button (D-650 r3): solid primary (the on-hero ink at 4.5:1 with a small margin) held to 60 % — or to
     // just past the label, AppBrandFill — then the blend to cream. Dark mode starts from primary_light and ends on a
     // cream eased a little toward it ──
-    final bStart = under(dark ? c.primaryLight : c.primary, _buttonMin);
+    final bStart = under(dark ? c.primaryLight : c.primaryFill, _buttonMin);
     // D-863: the end is a lift of the same green (primary_light in light mode, a step back toward primary in dark),
     // never accent1: one confident green, the label's ink still placed on the first two stops only
-    final bEnd = dark ? Color.lerp(bStart, c.primary, 0.45)! : Color.lerp(bStart, c.primaryLight, 0.55)!;
+    final bEnd = dark ? Color.lerp(bStart, c.primaryFill, 0.45)! : Color.lerp(bStart, c.primaryLight, 0.55)!;
     final button = [bStart, bStart, bEnd];
     final buttonHover = [for (final s in button) c.heroEnd(s, 0.08)];
     final buttonPressed = [for (final s in button) c.heroEnd(s, 0.18)];
@@ -398,7 +398,7 @@ class BrandLayer {
     final fStart = c.blockForest;
     var fEnd = fStart;
     for (var t = dark ? 0.32 : 0.75; t > 0; t -= 0.02) {
-      final e = Color.lerp(fStart, c.primary, t)!;
+      final e = Color.lerp(fStart, c.primaryFill, t)!;
       if (contrastRatio(c.heroInk, e) >= 7 && contrastRatio(ink, e) >= 7) {
         fEnd = e;
         break;
@@ -446,7 +446,7 @@ class BrandLayer {
       dark: dark,
       textDark: c.textDark,
       textMedium: c.textMedium,
-      primary: c.primary,
+      primary: c.primaryFill,
       primaryDark: c.primaryDark,
       cream: cream,
     );
@@ -596,14 +596,14 @@ abstract final class AppBrandLayer {
   /// there). Each stop is moved until EVERY point of the gradient keeps 3:1 (non-text) on every surface.
   static List<Color> iconStops(BuildContext context, List<Color> surfaces) {
     final c = context.colors;
-    final key = Object.hashAll([c.primary, c.primaryLight, c.accent2Base, c.accent, ...surfaces]);
+    final key = Object.hashAll([c.primaryFill, c.primaryLight, c.accent2Base, c.accent, ...surfaces]);
     final hit = _iconCache[key];
     if (hit != null) return hit;
     if (_iconCache.length > 64) _iconCache.clear();
     const midL = 0.179; // the luminance where black and white give the same ratio
     final avg = surfaces.map(relativeLuminance).reduce((a, b) => a + b) / surfaces.length;
     final onDark = avg < midL;
-    final from = onDark ? c.primaryLight : c.primary;
+    final from = onDark ? c.primaryLight : c.primaryFill;
     final to = onDark ? c.accent : Color.lerp(c.accent, c.accent2Base, 0.5)!;
     var stops = <Color>[];
     for (var min = 3.0; min <= 4.5; min += 0.25) {
@@ -640,7 +640,7 @@ abstract final class AppBrandLayer {
       begin: AlignmentDirectional.topStart,
       end: AlignmentDirectional.bottomEnd,
       // petrol fading into the line (D-1910): petrol → orange met in a muddy brown at the middle of the edge
-      colors: [c.primary, Color.lerp(c.primary, c.divider, 0.5)!, c.divider],
+      colors: [c.primaryFill, Color.lerp(c.primaryFill, c.divider, 0.5)!, c.divider],
       stops: const [0, 0.6, 1],
     );
   }

@@ -228,7 +228,7 @@ class _T1LiveCardState extends State<T1LiveCard> with SingleTickerProviderStateM
         gradient: LinearGradient(
           begin: AlignmentDirectional.topEnd,
           end: AlignmentDirectional.bottomStart,
-          colors: [c.danger, Color.lerp(c.danger, c.heroShade, .35)!],
+          colors: [c.liveBase, Color.lerp(c.liveBase, c.heroShade, .35)!],
         ),
         borderRadius: BorderRadius.circular(AppRadius.card),
       ),
@@ -273,7 +273,7 @@ class _T1LiveCardState extends State<T1LiveCard> with SingleTickerProviderStateM
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
                     child: Center(
                       widthFactor: 1,
-                      child: Text('t1_hm_join_now'.tr, style: AppType.label(context).copyWith(color: ensureInk(c.danger, c.onHero), fontWeight: FontWeight.w700)),
+                      child: Text('t1_hm_join_now'.tr, style: AppType.label(context).copyWith(color: ensureInk(c.liveBase, c.onHero), fontWeight: FontWeight.w700)),
                     ),
                   ),
                 ),
@@ -406,7 +406,7 @@ class T1FirstSteps extends StatelessWidget {
                       width: AppSpace.xxl,
                       height: AppSpace.xl,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: appTintOn(context, c.primary), borderRadius: BorderRadius.circular(AppRadius.control)),
+                      decoration: BoxDecoration(color: appTintOn(context, c.primaryFill), borderRadius: BorderRadius.circular(AppRadius.control)),
                       child: Text(appDigits('${i + 1}'), style: AppType.label(context).copyWith(color: appInk(context, c.primary), fontWeight: FontWeight.w700)),
                     ),
                     const SizedBox(height: AppSpace.xs),

@@ -226,7 +226,7 @@ class _RailRow extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: done || current ? c.primary : null,
+        color: done || current ? c.primaryFill : null,
         border: done || current ? null : Border.all(color: c.divider, width: AppBorder.strong),
       ),
       child: done

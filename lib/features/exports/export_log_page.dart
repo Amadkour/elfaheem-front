@@ -401,7 +401,7 @@ class ExportLogFilters extends StatelessWidget {
             Expanded(
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: c.primary,
+                  backgroundColor: c.primaryFill,
                   minimumSize: const Size(AppTouch.min, AppTouch.min),
                   shape: RoundedRectangleBorder(borderRadius: AppRadius.chipAll),
                 ),

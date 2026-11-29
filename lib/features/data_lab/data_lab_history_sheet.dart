@@ -116,7 +116,7 @@ class _HistorySheetState extends State<_HistorySheet> {
                     Container(
                       width: 64,
                       height: 64,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: c.primary.withValues(alpha: 0.08)),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: c.primaryFill.withValues(alpha: 0.08)),
                       child: Icon(Icons.history_toggle_off_rounded, size: 30, color: c.primary),
                     ),
                     const SizedBox(height: AppSpace.sm),

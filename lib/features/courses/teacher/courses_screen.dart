@@ -379,7 +379,7 @@ class _FloatingAddBtn extends StatelessWidget {
     key: const ValueKey("add_course_float"),
     tooltip: 'add_new_course'.tr,
     onPressed: () => _openNewCourse(context),
-    backgroundColor: context.colors.primary,
+    backgroundColor: context.colors.primaryFill,
     foregroundColor: context.colors.onHero,
     elevation: 2,
     child: const Icon(Icons.add_rounded, size: AppIconSize.lg),

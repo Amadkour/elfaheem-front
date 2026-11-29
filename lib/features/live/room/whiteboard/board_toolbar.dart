@@ -1071,7 +1071,7 @@ class BoardFormatTile extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.fromLTRB(AppSpace.xs, 10, AppSpace.xs, 10),
           decoration: BoxDecoration(
-            color: selected ? c.primary.withValues(alpha: dark ? 0.16 : 0.07) : (dark ? LivePalette.glass : c.cardBg),
+            color: selected ? c.primaryFill.withValues(alpha: dark ? 0.16 : 0.07) : (dark ? LivePalette.glass : c.cardBg),
             borderRadius: BorderRadius.circular(AppRadius.card),
             border: Border.all(color: ring, width: selected ? 2 : 1),
           ),

@@ -1387,7 +1387,7 @@ class ProgressBar extends StatelessWidget {
               margin: EdgeInsetsDirectional.only(end: i < totalSteps - 1 ? AppSpace.xxs : 0),
               height: AppSpace.xxs + 2,
               decoration: BoxDecoration(
-                color: done ? c.primary : c.divider,
+                color: done ? c.primaryFill : c.divider,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
             ),
@@ -1466,7 +1466,7 @@ class RolePicker extends StatelessWidget {
                         color: isSelected ? Color.alphaBlend(c.primaryTint, c.cardBg) : c.cardBg,
                         borderRadius: AppRadius.cardAll,
                         border: Border.all(
-                          color: isSelected ? c.primary : c.divider,
+                          color: isSelected ? c.primaryFill : c.divider,
                           width: isSelected ? AppBorder.focus : AppBorder.hairline,
                         ),
                       ),
@@ -1483,7 +1483,7 @@ class RolePicker extends StatelessWidget {
                                   width: AppTouch.min - AppSpace.xxs,
                                   height: AppTouch.min - AppSpace.xxs,
                                   decoration: BoxDecoration(
-                                    color: isSelected ? c.primary : c.inputBg,
+                                    color: isSelected ? c.primaryFill : c.inputBg,
                                     borderRadius: AppRadius.controlAll,
                                   ),
                                   child: Icon(
@@ -1625,7 +1625,7 @@ class LangRow extends StatelessWidget {
                 color: isActive ? context.colors.primaryTint : context.colors.inputBg,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isActive ? context.colors.primary : context.colors.divider,
+                  color: isActive ? context.colors.primaryFill : context.colors.divider,
                   width: 1.5,
                 ),
               ),

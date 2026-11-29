@@ -327,7 +327,24 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   // BRAND  (same in both modes)
   // ══════════════════════════════════════════════════════════════════════
 
-  Color get primary => _model?.primary ?? AppTheme.primary;
+  /// The primary as a FILL (D-1910 QA): the raw brand colour in both modes, for a solid surface that carries the
+  /// on-hero ink (a filled button, a badge, a hero stop) and for every colour derived from the brand.
+  Color get primaryFill => _model?.primary ?? AppTheme.primary;
+
+  /// The primary as INK (text, icons, outlines, rings, dots): the raw primary in light mode; in dark mode its
+  /// lightness lifted (hue kept) to 5.5:1 on the dark page, surface, card and input well, the light petrol
+  /// (#5FB3C0-ish) the Material scheme's primary already is. The raw petrol was 2:1 there, so every `c.primary` icon
+  /// and label all but vanished. A fill that carries white ink reads [primaryFill].
+  Color get primary => isDark ? _primaryInkDark() : primaryFill;
+
+  static final Map<int, Color> _primaryInkCache = {};
+  Color _primaryInkDark() {
+    final raw = primaryFill;
+    final surfaces = [background, surface, cardBg, inputBg].map((x) => x.withValues(alpha: 1)).toList();
+    final key = Object.hash(raw, surfaces[0], surfaces[1], surfaces[2], surfaces[3]);
+    if (_primaryInkCache.length > 16) _primaryInkCache.clear();
+    return _primaryInkCache[key] ??= ensureContrast(raw, surfaces, min: 5.5);
+  }
 
   Color get primaryDark => _model?.primaryDark ?? AppTheme.primaryDark;
 
@@ -357,6 +374,11 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   /// the lifted dark-mode ink would be too light for white text. Text and icons use [success] / [danger] / ….
   Color get successBase => _model?.success ?? AppTheme.success;
   Color get dangerBase => _model?.danger ?? AppTheme.danger;
+
+  /// Live (D-1910 QA): everything live (go live, a live card, a "live now" tag or dot) is the kit's live orange, never
+  /// the danger raspberry. [liveBase] is the fill white reads on; [live] the ink at AA on this mode's surfaces.
+  Color get liveBase => kitPalette.status.liveFill;
+  Color get live => _semantic(liveBase, kWcagAaText);
   Color get warningBase => _model?.warning ?? AppTheme.warning;
   Color get purpleBase => _model?.purple ?? AppTheme.purple;
   Color get accent2Base => _model?.accent2 ?? AppTheme.accent2;
@@ -399,7 +421,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   /// as a near-white card (a translucent wash let the canvas through and stayed mint) and the selection reads from its
   /// border, check mark and ink; dark mode keeps the translucent strength the old hand-written fills had. Small marks
   /// (icon wells, badges) take [primaryTint].
-  Color get primaryWash => isDark ? primary.withValues(alpha: 0.12) : Color.alphaBlend(primary.withValues(alpha: 0.05), cardBg);
+  Color get primaryWash => isDark ? primaryFill.withValues(alpha: 0.12) : Color.alphaBlend(primaryFill.withValues(alpha: 0.05), cardBg);
 
   Color get blueTint => charcoal.withValues(alpha: isDark ? 0.20 : 0.12);
 
@@ -502,7 +524,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   /// Emerald: done / correct / the primary subject (a tint of the primary). Light mode sits at 0.94 lightness
   /// (D-728: 0.9 read as a heavy mint slab).
   Color get blockEmerald {
-    final p = HSLColor.fromColor(primary);
+    final p = HSLColor.fromColor(primaryFill);
     final light = blockSurface(p.withSaturation(p.saturation.clamp(0.0, 0.42)).withLightness(0.94).toColor(), _lightInk);
     return isDark ? darkBlock(light) : light;
   }
@@ -513,12 +535,12 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   /// [AppCanvas.raised]) to the paper with a breath of it; dark mode from a deep primary tone (about #26503F) to a deeper one.
   /// Every ink of the block ([blockInk], [blockIdentityMuted], [blockIdentityFaint]) reads at AA on both stops.
   (Color, Color) get blockIdentityStops =>
-      _identityCache[(primary, _lightInk, textDark, isDark, accent, onHero, _model?.cardBg)] ??= _deriveIdentity();
+      _identityCache[(primaryFill, _lightInk, textDark, isDark, accent, onHero, _model?.cardBg)] ??= _deriveIdentity();
 
   final Map<(Color, Color, Color, bool, Color, Color, Color?), (Color, Color)> _identityCache = {};
 
   (Color, Color) _deriveIdentity() {
-    final p = HSLColor.fromColor(primary.withValues(alpha: 1));
+    final p = HSLColor.fromColor(primaryFill.withValues(alpha: 1));
     final grey = p.saturation < 0.08; // a grey primary has no hue to show
     if (isDark) {
       var a = HSLColor.fromAHSL(1, p.hue, grey ? p.saturation : 0.36, 0.24);
@@ -688,7 +710,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
     if (hit != null) return hit;
     final ink = onHero;
     Color safe(Color c) => ensureContrast(c, [ink], min: _kBrandInk);
-    final mid = safe(primary);
+    final mid = safe(primaryFill);
     // light: up to 55 % of the way to primary_light; dark: a shorter lift (a bright edge glares on a dark page)
     final lift = _model?.primaryGradientStart != null
         ? safe(_model!.primaryGradientStart!)
@@ -785,7 +807,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   LinearGradient get surfaceGlow => LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [primary.withValues(alpha: isDark ? 0.10 : 0.05), primary.withValues(alpha: 0)],
+    colors: [primaryFill.withValues(alpha: isDark ? 0.10 : 0.05), primaryFill.withValues(alpha: 0)],
   );
 
   /// The soft coloured shadow under a gradient button (smaller than [primaryShadow], which suits heroes).
@@ -814,7 +836,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [
-      primary.withValues(alpha:0.3),
+      primaryFill.withValues(alpha:0.3),
       accent.withValues(alpha:0.3)
     ],
   );
@@ -1138,7 +1160,8 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
         // the button's own Material (the nearest one above this builder): its colour says whether this is a brand
         // fill, its shape clips the gradient (a FilledButton does not clip its Material by default)
         final m = context.findAncestorWidgetOfExactType<Material>();
-        if (m == null || m.color != p) return child ?? const SizedBox.shrink();
+        // a screen's `backgroundColor: c.primary` is the lifted ink in dark mode (D-1910 QA): still the brand fill
+        if (m == null || (m.color != p && m.color != pText)) return child ?? const SizedBox.shrink();
         final shape = m.shape;
         final button = context.findAncestorWidgetOfExactType<FilledButton>();
         final tonal = button != null &&

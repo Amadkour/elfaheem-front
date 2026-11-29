@@ -409,7 +409,7 @@ class _DayHead extends StatelessWidget {
             width: 30,
             height: 30,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: isToday ? c.primary : Colors.transparent, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: isToday ? c.primaryFill : Colors.transparent, shape: BoxShape.circle),
             child: Text('${day.day}', style: appText(15, w: FontWeight.w600, c: isToday ? context.colors.onHero : c.textDark)),
           ),
         ]),
@@ -488,7 +488,7 @@ class _DayColumnState extends State<_DayColumn> {
               height: (candidates.first!.duration.inMinutes / 60 * hh).clamp(16, 24 * hh),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: c.primary.withValues(alpha: 0.12),
+                  color: c.primaryFill.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: c.primary, width: 1.5),
                 ),
@@ -706,7 +706,7 @@ class _MonthCell extends StatelessWidget {
                   width: 24,
                   height: 24,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: today ? c.primary : Colors.transparent, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: today ? c.primaryFill : Colors.transparent, shape: BoxShape.circle),
                   child: Text('${day.day}',
                       style: appText(12, w: FontWeight.w600, c: today ? context.colors.onHero : (inMonth ? c.textDark : c.textLight))),
                 ),

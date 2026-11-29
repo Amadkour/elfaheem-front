@@ -509,7 +509,7 @@ Future<String?> askGovNote(BuildContext context,
             const SizedBox(height: AppSpace.sm),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: danger ? c.danger : c.primary,
+                backgroundColor: danger ? c.danger : c.primaryFill,
                 minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
               ),

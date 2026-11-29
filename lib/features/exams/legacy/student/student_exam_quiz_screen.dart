@@ -242,7 +242,7 @@ class _StudentExamQuizScreenState extends State<StudentExamQuizScreen>
                               width: 42,
                               height: 42,
                               decoration: BoxDecoration(
-                                color: c.primary.withValues(alpha: 0.10),
+                                color: c.primaryFill.withValues(alpha: 0.10),
                                 borderRadius: BorderRadius.circular(AppRadius.control),
                               ),
                               child: Icon(Icons.grid_view_rounded,
@@ -500,11 +500,11 @@ class _CounterBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [context.colors.primaryDark, c.primary]),
+        gradient: LinearGradient(colors: [context.colors.primaryDark, c.primaryFill]),
         borderRadius: BorderRadius.circular(AppRadius.control),
         boxShadow: [
           BoxShadow(
-            color: c.primary.withValues(alpha: .3),
+            color: c.primaryFill.withValues(alpha: .3),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -542,7 +542,7 @@ class _QuestionCard extends StatelessWidget {
                 padding:
                 const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: 5),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [context.colors.primaryDark, c.primary]),
+                  gradient: LinearGradient(colors: [context.colors.primaryDark, c.primaryFill]),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -654,13 +654,13 @@ class _OptionTile extends StatelessWidget {
           color: selected ? c.primaryWash : c.cardBg,
           borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(
-            color: selected ? c.primary : c.divider.withValues(alpha: .7),
+            color: selected ? c.primaryFill : c.divider.withValues(alpha: .7),
             width: selected ? 2 : 1,
           ),
           boxShadow: selected
               ? [
             BoxShadow(
-              color: c.primary.withValues(alpha: .16),
+              color: c.primaryFill.withValues(alpha: .16),
               blurRadius: 14,
               offset: const Offset(0, 5),
             ),
@@ -681,7 +681,7 @@ class _OptionTile extends StatelessWidget {
               height: 38,
               decoration: BoxDecoration(
                 gradient: selected
-                    ? LinearGradient(colors: [context.colors.primaryDark, c.primary])
+                    ? LinearGradient(colors: [context.colors.primaryDark, c.primaryFill])
                     : null,
                 color: selected ? null : c.divider.withValues(alpha: .45),
                 borderRadius: BorderRadius.circular(AppRadius.chip),
@@ -792,10 +792,10 @@ class _NavBtn extends StatelessWidget {
         width: 52,
         height: 52,
         decoration: BoxDecoration(
-          color: enabled ? c.primary.withValues(alpha: .10) : c.divider.withValues(alpha: .35),
+          color: enabled ? c.primaryFill.withValues(alpha: .10) : c.divider.withValues(alpha: .35),
           borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(
-            color: enabled ? c.primary.withValues(alpha: .3) : c.divider,
+            color: enabled ? c.primaryFill.withValues(alpha: .3) : c.divider,
           ),
         ),
         child: Icon(
@@ -877,7 +877,7 @@ class _QuestionGridSheet extends StatelessWidget {
                       duration: const Duration(milliseconds: 200),
                       decoration: BoxDecoration(
                         gradient: isCurrent
-                            ? LinearGradient(colors: [context.colors.primaryDark, c.primary])
+                            ? LinearGradient(colors: [context.colors.primaryDark, c.primaryFill])
                             : null,
                         color: isCurrent
                             ? null
@@ -896,7 +896,7 @@ class _QuestionGridSheet extends StatelessWidget {
                         boxShadow: isCurrent
                             ? [
                           BoxShadow(
-                            color: c.primary.withValues(alpha: .3),
+                            color: c.primaryFill.withValues(alpha: .3),
                             blurRadius: 10,
                           ),
                         ]

@@ -161,7 +161,7 @@ class _StyleSheetState extends State<_StyleSheet> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: 7),
-              decoration: BoxDecoration(color: it.$1 == value ? c.primary : Colors.transparent, borderRadius: BorderRadius.circular(AppRadius.chip)),
+              decoration: BoxDecoration(color: it.$1 == value ? c.primaryFill : Colors.transparent, borderRadius: BorderRadius.circular(AppRadius.chip)),
               child: IconTheme(
                 data: IconThemeData(size: 18, color: it.$1 == value ? c.onHero : c.textMedium),
                 child: DefaultTextStyle.merge(style: TextStyle(color: it.$1 == value ? c.onHero : c.textDark), child: it.$2),

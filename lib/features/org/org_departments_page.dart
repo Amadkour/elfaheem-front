@@ -509,7 +509,7 @@ Future<bool> showDepartmentWizard(BuildContext context, {Map<String, dynamic>? e
                     padding: const EdgeInsets.all(AppSpace.xs),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(AppRadius.control),
-                      color: icon == e.key ? hexColor(color, c.primary).withValues(alpha: 0.18) : c.inputBg,
+                      color: icon == e.key ? hexColor(color, c.primaryFill).withValues(alpha: 0.18) : c.inputBg,
                       border: Border.all(color: icon == e.key ? hexColor(color, c.primary) : c.divider),
                     ),
                     child: Icon(e.value, size: AppIconSize.md, color: icon == e.key ? hexColor(color, c.primary) : c.textMedium),
@@ -525,7 +525,7 @@ Future<bool> showDepartmentWizard(BuildContext context, {Map<String, dynamic>? e
                     width: 30,
                     height: 30,
                     decoration: BoxDecoration(
-                      color: hexColor(h, c.primary),
+                      color: hexColor(h, c.primaryFill),
                       shape: BoxShape.circle,
                       border: Border.all(color: color == h ? c.textDark : Colors.transparent, width: 2.5),
                     ),
@@ -884,7 +884,7 @@ class _TeamBodyState extends State<_TeamBody> {
       floatingActionButton: s.can('team', 'insert', widget.deptId)
           ? FloatingActionButton.extended(
               heroTag: 'team_add',
-              backgroundColor: c.primary,
+              backgroundColor: c.primaryFill,
               onPressed: _add,
               icon: Icon(Icons.person_add_alt_1_rounded, color: c.onHero),
               label: Text(t('إضافة', 'Add'), style: TextStyle(fontFamily: AppFonts.family, color: c.onHero)),

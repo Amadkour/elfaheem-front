@@ -227,7 +227,7 @@ class _WsPinnedTabState extends State<WsPinnedTab> {
               Container(
                 width: AppIconSize.hero,
                 height: AppIconSize.hero,
-                decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), shape: BoxShape.circle),
+                decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), shape: BoxShape.circle),
                 child: Icon(wsPinIcon(p), size: AppIconSize.md, color: appInk(context, c.primary)),
               ),
               AppSpace.gapSm,

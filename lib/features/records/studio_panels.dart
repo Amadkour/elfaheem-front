@@ -144,7 +144,7 @@ class _Pick extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? c.primary.withValues(alpha: c.isDark ? 0.3 : 0.1) : c.inputBg,
+            color: selected ? c.primaryFill.withValues(alpha: c.isDark ? 0.3 : 0.1) : c.inputBg,
             borderRadius: AppRadius.chipAll,
             border: Border.all(color: selected ? (c.isDark ? c.textMedium : c.primary) : c.divider, width: selected ? AppBorder.strong : AppBorder.hairline),
           ),

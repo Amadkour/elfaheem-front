@@ -264,7 +264,7 @@ class _Intro extends StatelessWidget {
         Container(
           width: 44,
           height: 44,
-          decoration: BoxDecoration(color: c.primary.withValues(alpha: .12), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: .12), borderRadius: BorderRadius.circular(12)),
           child: Icon(Icons.map_rounded, color: c.primary, size: 22),
         ),
         const SizedBox(width: 12),
@@ -309,7 +309,7 @@ class _RoadmapItemTile extends StatelessWidget {
               height: 22,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: owned ? c.success : c.primary.withValues(alpha: .12),
+                color: owned ? c.success : c.primaryFill.withValues(alpha: .12),
                 border: Border.all(color: owned ? c.success : c.primary, width: 1.5),
               ),
               child: Icon(owned ? Icons.check_rounded : Icons.circle,

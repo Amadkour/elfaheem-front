@@ -737,7 +737,7 @@ class _ResultRow extends StatelessWidget {
                     Container(
                       width: AppTouch.min - AppSpace.sm,
                       height: AppTouch.min - AppSpace.sm,
-                      decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.chip)),
+                      decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.chip)),
                       child: Icon(icon, size: AppIconSize.md, color: c.primary),
                     ),
                     AppSpace.gapSm,

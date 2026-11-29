@@ -211,7 +211,7 @@ class TimetableFilterBar extends StatelessWidget {
                   child: Container(
                     constraints: const BoxConstraints(maxWidth: 150),
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-                    decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.chip)),
+                    decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.chip)),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

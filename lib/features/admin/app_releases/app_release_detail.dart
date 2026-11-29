@@ -390,7 +390,7 @@ class _Header extends StatelessWidget {
           ? FilledButton(
               key: ValueKey('release.action.$key'),
               onPressed: onPressed,
-              style: FilledButton.styleFrom(backgroundColor: color ?? c.primary, foregroundColor: c.onHero, minimumSize: const Size(48, AppTouch.min)),
+              style: FilledButton.styleFrom(backgroundColor: color ?? c.primaryFill, foregroundColor: c.onHero, minimumSize: const Size(48, AppTouch.min)),
               child: child)
           : OutlinedButton(
               key: ValueKey('release.action.$key'),

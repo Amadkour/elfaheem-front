@@ -670,7 +670,7 @@ class _DistributionBar extends StatelessWidget {
                     builder: (context, v) => FractionallySizedBox(
                       widthFactor: v.clamp(0.0, 1.0),
                       child: DecoratedBox(
-                        decoration: BoxDecoration(color: c.primary, borderRadius: radius),
+                        decoration: BoxDecoration(color: c.primaryFill, borderRadius: radius),
                         child: const SizedBox(height: _bar),
                       ),
                     ),

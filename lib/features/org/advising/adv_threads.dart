@@ -60,7 +60,7 @@ class AdvThreadCard extends StatelessWidget {
             ExcludeSemantics(
               child: CircleAvatar(
                 radius: 20,
-                backgroundColor: (x.kind == 'complaint' ? c.warning : c.primary).withValues(alpha: c.isDark ? 0.22 : 0.12),
+                backgroundColor: (x.kind == 'complaint' ? c.warning : c.primaryFill).withValues(alpha: c.isDark ? 0.22 : 0.12),
                 child: Icon(x.kind == 'complaint' ? Icons.report_outlined : Icons.forum_outlined, size: AppIconSize.md, color: appInk(context, x.kind == 'complaint' ? c.warning : c.primary)),
               ),
             ),

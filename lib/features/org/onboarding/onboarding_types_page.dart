@@ -788,7 +788,7 @@ class OnbChoiceCard extends StatelessWidget {
                 Container(
                   width: box,
                   height: box,
-                  decoration: BoxDecoration(color: appTintOn(context, c.primary), borderRadius: AppRadius.chipAll),
+                  decoration: BoxDecoration(color: appTintOn(context, c.primaryFill), borderRadius: AppRadius.chipAll),
                   child: Icon(icon, size: dense ? AppIconSize.sm : AppIconSize.md, color: c.primary),
                 ),
                 AppSpace.gapSm,

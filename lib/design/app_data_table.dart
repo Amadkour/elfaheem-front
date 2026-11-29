@@ -1411,7 +1411,7 @@ class _RowShellState extends State<_RowShell> {
               width: AppSpace.xxs,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: c.isDark ? c.primaryLight : c.primary,
+                  color: c.isDark ? c.primaryLight : c.primaryFill,
                   borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(AppSpace.xxs))
                       .resolve(Directionality.of(context)),
                 ),

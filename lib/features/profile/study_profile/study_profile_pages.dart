@@ -380,7 +380,7 @@ class StudyPromptCard extends StatelessWidget {
           Container(
             width: AppTouch.min,
             height: AppTouch.min,
-            decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), borderRadius: AppRadius.controlAll),
+            decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: AppRadius.controlAll),
             child: Icon(Icons.school_rounded, color: c.primary, size: AppIconSize.md),
           ),
           AppSpace.gapSm,

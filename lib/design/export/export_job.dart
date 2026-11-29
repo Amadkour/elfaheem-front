@@ -179,7 +179,7 @@ class ExportProgressDialog extends StatelessWidget {
               valueListenable: job.progress,
               builder: (_, v, _) => ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadius.chip),
-                child: LinearProgressIndicator(value: v, minHeight: 6, color: c.primary, backgroundColor: c.primary.withValues(alpha: .12)),
+                child: LinearProgressIndicator(value: v, minHeight: 6, color: c.primary, backgroundColor: c.primaryFill.withValues(alpha: .12)),
               ),
             ),
             const SizedBox(height: AppSpace.sm),

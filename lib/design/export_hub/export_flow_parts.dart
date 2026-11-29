@@ -88,7 +88,7 @@ class ExportFlowStepper extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: AppMotion.of(context).base,
                   height: 4,
-                  decoration: BoxDecoration(color: i <= current ? c.primary : c.divider, borderRadius: BorderRadius.circular(2)),
+                  decoration: BoxDecoration(color: i <= current ? c.primaryFill : c.divider, borderRadius: BorderRadius.circular(2)),
                 ),
               ),
             ],
@@ -123,7 +123,7 @@ class ExportFlowStepper extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: i == current ? c.primary : (i < current ? c.primaryTint : Colors.transparent),
+                      color: i == current ? c.primaryFill : (i < current ? c.primaryTint : Colors.transparent),
                       border: Border.all(color: i <= reached ? c.primary : c.divider, width: 1.5),
                     ),
                     child: i < current

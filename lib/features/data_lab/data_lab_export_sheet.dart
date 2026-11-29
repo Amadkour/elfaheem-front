@@ -214,7 +214,7 @@ class _ExportSheetState extends State<_ExportSheet> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: 8),
                     decoration: BoxDecoration(
-                      color: c.primary.withValues(alpha: 0.10),
+                      color: c.primaryFill.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(AppRadius.control),
                       border: Border.all(color: c.primary.withValues(alpha: 0.35)),
                     ),

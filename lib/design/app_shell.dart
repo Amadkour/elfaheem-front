@@ -1501,7 +1501,7 @@ class UserChipButton extends StatelessWidget {
       height: inner,
       // on paper the initial sits on the brand fill, its cream end past the letter (D-650 r2)
       decoration: ringed ? AppBrandLayer.buttonFill(context, content: AppIconSize.md, shape: BoxShape.circle) : BoxDecoration(
-        color: k != null ? k.activeFill : onBar ? c.heroGlass : (ringed ? null : c.primary),
+        color: k != null ? k.activeFill : onBar ? c.heroGlass : (ringed ? null : c.primaryFill),
         shape: BoxShape.circle,
         border: k != null
             ? Border.all(color: k.glassBorder, width: AppBorder.hairline)

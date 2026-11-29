@@ -604,7 +604,7 @@ class CourseSessionNode extends StatelessWidget {
         ),
       );
     }
-    if (state == CourseSessionState.live) node = _Halo(color: c.danger, child: node);
+    if (state == CourseSessionState.live) node = _Halo(color: c.live, child: node);
     return SizedBox(width: _nodeSize, height: _nodeSize, child: node);
   }
 
@@ -709,14 +709,14 @@ class CourseSessionKindTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final (IconData icon, Color base, String label) = switch (kind) {
-      CourseSessionKind.live => (Icons.sensors_rounded, c.danger, _t('مباشر', 'Live')),
+      CourseSessionKind.live => (Icons.sensors_rounded, c.live, _t('مباشر', 'Live')),
       CourseSessionKind.section => (Icons.science_rounded, c.purple, _t('سكشن', 'Section')),
       CourseSessionKind.recorded => (Icons.play_arrow_rounded, c.primary, _t('فيديو', 'Video')),
     };
     final quiet = state == CourseSessionState.done || state == CourseSessionState.locked;
     final live = state == CourseSessionState.live;
-    final fill = live ? c.dangerBase : (quiet ? c.inputBg : appTintOn(context, base, surface: on));
-    final ink = live ? appInkOnFill(context, c.dangerBase) : (quiet ? c.textLight : appInkOn(context, base, fill));
+    final fill = live ? c.liveBase : (quiet ? c.inputBg : appTintOn(context, base, surface: on));
+    final ink = live ? appInkOnFill(context, c.liveBase) : (quiet ? c.textLight : appInkOn(context, base, fill));
     return Semantics(
       label: label,
       child: ExcludeSemantics(
@@ -825,12 +825,12 @@ class CourseSessionTile extends StatelessWidget {
   Widget _numberedChips(BuildContext context, Color surface) {
     final c = context.colors;
     final kind = switch (data.kind) {
-      CourseSessionKind.live => _Chip(label: _t('مباشر', 'Live'), tone: c.danger, on: surface),
+      CourseSessionKind.live => _Chip(label: _t('مباشر', 'Live'), tone: c.live, on: surface),
       CourseSessionKind.section => _Chip(label: _t('سكشن', 'Section'), tone: c.purple, on: surface),
       CourseSessionKind.recorded => _Chip(label: _t('مسجّل', 'Recorded'), tone: c.primary, on: surface),
     };
     final state = switch (data.state) {
-      CourseSessionState.live => _Chip(label: _t('مباشر الآن', 'Live now'), tone: c.danger, on: surface, live: true),
+      CourseSessionState.live => _Chip(label: _t('مباشر الآن', 'Live now'), tone: c.live, on: surface, live: true),
       CourseSessionState.next => _Chip(label: _t('التالية', 'Up next'), tone: c.primary, on: surface),
       CourseSessionState.done => _Chip(label: _t('انتهت', 'Done'), tone: c.success, on: surface),
       _ => null,
@@ -852,12 +852,12 @@ class CourseSessionTile extends StatelessWidget {
         : next
         ? sky.surface
         : (done || locked ? c.background : c.cardBg);
-    final Color? tone = live ? c.danger : (next ? c.primary : null);
+    final Color? tone = live ? c.live : (next ? c.primary : null);
     final titleColor = locked ? c.textLight : (done ? c.textMedium : c.textDark);
     final metaColor = locked ? c.textLight : ensureContrast(c.textMedium, [surface]);
 
     final chip = switch (s) {
-      CourseSessionState.live => _Chip(label: _t('مباشر الآن', 'Live now'), tone: c.danger, on: surface, live: true),
+      CourseSessionState.live => _Chip(label: _t('مباشر الآن', 'Live now'), tone: c.live, on: surface, live: true),
       CourseSessionState.next => _Chip(label: _t('التالي', 'Up next'), on: surface),
       _ => null,
     };
@@ -1039,7 +1039,7 @@ class _NumberBadge extends StatelessWidget {
     final c = context.colors;
     final base = switch (state) {
       CourseSessionState.done => c.success,
-      CourseSessionState.live => c.danger,
+      CourseSessionState.live => c.live,
       CourseSessionState.next => c.primary,
       _ => null,
     };

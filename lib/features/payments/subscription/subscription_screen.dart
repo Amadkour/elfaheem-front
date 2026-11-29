@@ -444,10 +444,10 @@ class _PlanCard extends StatelessWidget {
           duration: motion.fast,
           curve: AppEase.out,
           decoration: BoxDecoration(
-            color: selected ? appTintOn(context, c.primary, surface: c.cardBg) : c.cardBg,
+            color: selected ? appTintOn(context, c.primaryFill, surface: c.cardBg) : c.cardBg,
             borderRadius: AppRadius.cardAll,
             border: Border.all(
-              color: selected ? c.primary : c.divider,
+              color: selected ? c.primaryFill : c.divider,
               width: selected ? AppBorder.focus : AppBorder.hairline,
             ),
           ),

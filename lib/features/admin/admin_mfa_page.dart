@@ -196,7 +196,7 @@ class MfaSetupView extends StatelessWidget {
     return Row(children: [
       CircleAvatar(
           radius: 13,
-          backgroundColor: c.primary,
+          backgroundColor: c.primaryFill,
           child: Text('$n', style: AppType.meta(context).copyWith(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.w600))),
       const SizedBox(width: AppSpace.sm),
       Expanded(child: Text(title, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),

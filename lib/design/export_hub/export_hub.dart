@@ -323,7 +323,7 @@ class _ExportHubSheetState extends State<ExportHubSheet> {
           Container(
             width: 42,
             height: 42,
-            decoration: BoxDecoration(color: c.primary.withValues(alpha: .1), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: .1), borderRadius: BorderRadius.circular(12)),
             child: Icon(Icons.design_services_rounded, color: c.primary, size: 22),
           ),
           const SizedBox(width: 12),
@@ -473,7 +473,7 @@ class _ExportHubSheetState extends State<ExportHubSheet> {
       child: Row(children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(color: c.primary.withValues(alpha: .1), borderRadius: BorderRadius.circular(8)),
+          decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: .1), borderRadius: BorderRadius.circular(8)),
           child: Text(lang == 'ar' ? 'ع' : 'EN', style: appText(11.5, w: FontWeight.w800, c: c.primary)),
         ),
         const SizedBox(width: 10),

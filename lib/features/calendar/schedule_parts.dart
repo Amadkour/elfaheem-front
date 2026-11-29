@@ -474,7 +474,7 @@ class CalMonthPicker extends StatelessWidget {
                   height: cell - (roomy ? AppSpace.sm : AppSpace.xs - 2),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: isSel ? c.primary : (paused ? calTint(c, c.warning, 0.14) : null),
+                    color: isSel ? c.primaryFill : (paused ? calTint(c, c.warning, 0.14) : null),
                     shape: BoxShape.circle,
                     border: isToday && !isSel ? Border.all(color: c.primary, width: AppBorder.strong) : null,
                   ),
@@ -572,7 +572,7 @@ class CalWeekStrip extends StatelessWidget {
                   margin: const EdgeInsets.symmetric(horizontal: AppSpace.xxs / 2),
                   padding: const EdgeInsets.symmetric(vertical: AppSpace.xs - 2),
                   decoration: BoxDecoration(
-                    color: d == selected ? c.primary : c.primary.withValues(alpha: 0),
+                    color: d == selected ? c.primaryFill : c.primaryFill.withValues(alpha: 0),
                     borderRadius: AppRadius.controlAll,
                   ),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1125,7 +1125,7 @@ List<Widget> calTagsOf(BuildContext context, CalEvent e, {required bool live, re
     if (e.cancelled) CalTag(t('أُلغيت', 'Cancelled'), c.danger, icon: Icons.event_busy_rounded),
     if (e.ended) CalTag(t('انتهى', 'Ended'), c.textMedium, icon: Icons.task_alt_rounded),
     if (e.recurring) CalTag('cal_recur_tag'.tr, c.textMedium, icon: Icons.repeat_rounded),
-    if (live) CalTag(t('مباشر الآن', 'Live now'), c.danger, icon: Icons.sensors_rounded, solid: true),
+    if (live) CalTag(t('مباشر الآن', 'Live now'), c.live, icon: Icons.sensors_rounded, solid: true),
     if (!e.cancelled && ch != null && ch.online) CalTag(t('أونلاين هذه المرة', 'Online this time'), c.primary, icon: Icons.videocam_rounded),
     if (!e.cancelled && ch != null && ch.substitute) CalTag(t('مدرس بديل', 'Substitute'), c.warning, icon: Icons.person_pin_rounded),
     if (!e.cancelled && ch != null && ch.mode == 'offline') CalTag(t('حضورياً هذه المرة', 'In person this time'), c.success, icon: Icons.meeting_room_rounded),
@@ -1243,7 +1243,7 @@ class CalAgendaTile extends StatelessWidget {
                 if (live) const CalLiveDot(),
                 ...tags,
                 if (when != null && !past)
-                  Text(when, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: live ? appInk(context, c.danger) : c.textLight)),
+                  Text(when, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: live ? appInk(context, c.live) : c.textLight)),
               ]),
             ],
             if (pendingInvite || answerChange) ...[
@@ -1289,7 +1289,7 @@ class CalAgendaTile extends StatelessWidget {
         color: c.cardBg,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: BorderSide(color: live ? c.danger : c.divider, width: live ? AppBorder.strong : AppBorder.hairline),
+          side: BorderSide(color: live ? c.live : c.divider, width: live ? AppBorder.strong : AppBorder.hairline),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -1530,7 +1530,7 @@ class CalUpNextCard extends StatelessWidget {
         if (live) ...[const CalLiveDot(), const SizedBox(width: AppSpace.xs - 2)],
         Expanded(
           child: Text(live ? t('مباشر الآن', 'Live now') : t('التالي', 'Up next'),
-              style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: live ? appInk(context, c.danger) : bc.muted)),
+              style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: live ? appInk(context, c.live) : bc.muted)),
         ),
         const SizedBox(width: AppSpace.xs),
         Flexible(child: Text(when, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: bc.ink))),
@@ -1623,7 +1623,7 @@ class AppCountBadgePill extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minWidth: AppSpace.lg),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs - 1, vertical: AppSpace.xxs / 2),
-      decoration: BoxDecoration(color: calTint(c, c.primary, 0.12), borderRadius: BorderRadius.circular(AppRadius.pill)),
+      decoration: BoxDecoration(color: calTint(c, c.primaryFill, 0.12), borderRadius: BorderRadius.circular(AppRadius.pill)),
       child: Text(count > 99 ? '99+' : '$count',
           textAlign: TextAlign.center,
           style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: appInk(context, c.primary), fontFeatures: const [FontFeature.tabularFigures()])),

@@ -796,7 +796,7 @@ class VerifyStepTracker extends StatelessWidget {
             height: AppTouch.min - AppSpace.sm,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: done ? c.success : (active ? c.primary : Colors.transparent),
+              color: done ? c.success : (active ? c.primaryFill : Colors.transparent),
               border: Border.all(color: color, width: AppBorder.focus),
             ),
             child: Icon(

@@ -39,6 +39,9 @@ enum AppButtonVariant {
   tonal,
   ghost,
   danger,
+
+  /// Go live / join a live class (D-1910 QA): the kit's live orange, white label.
+  live,
   @Deprecated('Use AppButtonVariant.hot')
   accent,
   hot,
@@ -240,6 +243,29 @@ class AppButton extends StatefulWidget {
             tooltip: tooltip,
             dangerOutline: dangerOutline);
 
+  /// Go live / join a live class: the live orange fill (D-1910 QA), scales like danger.
+  const AppButton.live({
+    Key? key,
+    required String label,
+    required VoidCallback? onPressed,
+    IconData? icon,
+    IconData? trailingIcon,
+    AppButtonSize size = AppButtonSize.md,
+    bool busy = false,
+    bool expand = false,
+    String? tooltip,
+  }) : this(
+            key: key,
+            label: label,
+            onPressed: onPressed,
+            icon: icon,
+            trailingIcon: trailingIcon,
+            variant: AppButtonVariant.live,
+            size: size,
+            busy: busy,
+            expand: expand,
+            tooltip: tooltip);
+
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
@@ -275,7 +301,8 @@ class _AppButtonState extends State<AppButton> {
     final set = AppAreaScope.of(context);
     final v = _variant;
     final outlineDanger = v == AppButtonVariant.danger && widget.dangerOutline;
-    final filled = (v == AppButtonVariant.primary || v == AppButtonVariant.danger || v == AppButtonVariant.hot) &&
+    final filled = (v == AppButtonVariant.primary || v == AppButtonVariant.danger || v == AppButtonVariant.live ||
+            v == AppButtonVariant.hot) &&
         !outlineDanger;
     final h = _heightOf(widget.size);
     final sm = widget.size == AppButtonSize.sm;
@@ -288,6 +315,7 @@ class _AppButtonState extends State<AppButton> {
     Color ink = switch (v) {
       AppButtonVariant.primary => set.btnFg,
       AppButtonVariant.danger => outlineDanger ? error.ink : c.onHero,
+      AppButtonVariant.live => c.onHero,
       AppButtonVariant.secondary || AppButtonVariant.tonal || AppButtonVariant.ghost => set.ink,
       _ => kit.hotFg,
     };
@@ -312,6 +340,12 @@ class _AppButtonState extends State<AppButton> {
                   ? Color.lerp(c.dangerBase, c.textDark, 0.1)
                   : c.dangerBase;
         }
+      case AppButtonVariant.live:
+        fill = down
+            ? Color.lerp(c.liveBase, c.textDark, 0.22)
+            : hover
+                ? Color.lerp(c.liveBase, c.textDark, 0.1)
+                : c.liveBase;
       case AppButtonVariant.secondary:
         fill = down ? Color.lerp(c.cardBg, set.tint, 0.6) : lit ? Color.lerp(c.cardBg, set.tint, 0.3) : c.cardBg;
         border = Border.all(color: lit ? Color.lerp(kit.line, set.ink, 0.3)! : kit.line, width: AppBorder.strong);

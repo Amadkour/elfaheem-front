@@ -279,7 +279,7 @@ class AdvSelectMark extends StatelessWidget {
       height: 40,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? c.primary : c.inputBg,
+        color: selected ? c.primaryFill : c.inputBg,
         border: Border.all(color: selected ? c.primary : c.textLight, width: AppBorder.focus),
       ),
       child: selected ? Icon(Icons.check_rounded, size: AppIconSize.md, color: Theme.of(context).colorScheme.onPrimary) : null,

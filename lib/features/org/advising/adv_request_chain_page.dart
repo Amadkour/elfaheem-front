@@ -245,7 +245,7 @@ class _StepRow extends StatelessWidget {
             width: 30,
             height: 30,
             alignment: Alignment.center,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: c.primary.withValues(alpha: 0.12)),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: c.primaryFill.withValues(alpha: 0.12)),
             child: Text('${index + 1}', style: AppType.meta(context).copyWith(color: appInk(context, c.primary), fontWeight: FontWeight.w700)),
           ),
           const SizedBox(width: AppSpace.sm),

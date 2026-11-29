@@ -43,7 +43,7 @@ class SessionTrackTabs extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: AppSpace.xl + AppSpace.xs),
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
               decoration: BoxDecoration(
-                color: on ? c.primary : c.inputBg.withValues(alpha: 0),
+                color: on ? c.primaryFill : c.inputBg.withValues(alpha: 0),
                 borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [

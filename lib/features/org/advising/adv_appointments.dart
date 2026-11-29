@@ -143,7 +143,7 @@ class AdvBookingForm extends StatelessWidget {
         const SizedBox(height: AppSpace.md),
         Container(
           padding: const EdgeInsets.all(AppSpace.sm),
-          decoration: BoxDecoration(color: c.primary.withValues(alpha: c.isDark ? 0.16 : 0.06), borderRadius: AppRadius.chipAll, border: Border.all(color: c.primary.withValues(alpha: 0.3))),
+          decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: c.isDark ? 0.16 : 0.06), borderRadius: AppRadius.chipAll, border: Border.all(color: c.primary.withValues(alpha: 0.3))),
           child: Row(children: [
             ExcludeSemantics(child: Icon(mode == null ? Icons.event_rounded : advModeIcon(mode), color: appInk(context, c.primary))),
             const SizedBox(width: AppSpace.sm),

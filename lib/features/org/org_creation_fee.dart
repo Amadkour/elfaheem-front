@@ -264,7 +264,7 @@ class OrgCreationFeePanelState extends State<OrgCreationFeePanel> {
         Row(children: [
           Container(
             padding: const EdgeInsets.all(AppSpace.sm),
-            decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(AppRadius.control)),
+            decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(AppRadius.control)),
             child: Icon(Icons.receipt_long_rounded, color: c.primary),
           ),
           const SizedBox(width: AppSpace.sm),

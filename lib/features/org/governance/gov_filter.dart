@@ -680,7 +680,7 @@ class _FilterButton extends StatelessWidget {
               const SizedBox(width: AppSpace.xs),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1),
-                decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(AppRadius.chip)),
+                decoration: BoxDecoration(color: c.primaryFill, borderRadius: BorderRadius.circular(AppRadius.chip)),
                 child: Text('$count', style: AppType.overline(context).copyWith(color: c.onHero)),
               ),
             ],

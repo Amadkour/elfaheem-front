@@ -47,7 +47,7 @@ class IssueStepper extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: active ? c.primary : (done ? c.primary.withValues(alpha: 0.12) : c.cardBg),
+            color: active ? c.primaryFill : (done ? c.primary.withValues(alpha: 0.12) : c.cardBg),
             border: Border.all(color: col, width: AppBorder.strong),
           ),
           child: done
@@ -201,7 +201,7 @@ class IssueChoiceCard extends StatelessWidget {
               Container(
                 width: 44,
                 height: 44,
-                decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.10), borderRadius: AppRadius.chipAll),
+                decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.10), borderRadius: AppRadius.chipAll),
                 child: Icon(icon, color: c.primary),
               ),
               const SizedBox(width: AppSpace.sm),
@@ -1221,7 +1221,7 @@ class IssueBatchTile extends StatelessWidget {
             Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.10), borderRadius: AppRadius.chipAll),
+              decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.10), borderRadius: AppRadius.chipAll),
               child: Icon(batch.isCourse ? Icons.school_rounded : Icons.workspace_premium_rounded, color: c.primary, size: AppIconSize.md),
             ),
             const SizedBox(width: AppSpace.sm),

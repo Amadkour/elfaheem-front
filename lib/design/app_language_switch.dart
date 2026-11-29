@@ -129,7 +129,7 @@ class AppLanguageSegmented extends StatelessWidget {
                   width: segment,
                   height: track - _inset * 2,
                   decoration: BoxDecoration(
-                    color: c.primary,
+                    color: c.primaryFill,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                     boxShadow: AppElevation.of(context, 1),
                   ),

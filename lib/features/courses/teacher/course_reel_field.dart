@@ -258,7 +258,7 @@ class CourseReelField extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: c.primary.withValues(alpha: 0.1),
+                  color: c.primaryFill.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(Icons.smart_display_rounded, size: 19, color: c.primary),
@@ -371,7 +371,7 @@ class CourseReelField extends StatelessWidget {
         color: c.primaryWash,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: dashed ? c.primary.withValues(alpha: 0.4) : c.divider,
+          color: dashed ? c.primaryFill.withValues(alpha: 0.4) : c.divider,
           width: dashed ? 1.4 : 0.8,
         ),
       ),

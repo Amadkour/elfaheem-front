@@ -164,7 +164,7 @@ class _ItemCard extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: AppIconSize.xl, minHeight: AppIconSize.xl),
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-            decoration: BoxDecoration(color: c.primary.withValues(alpha: .1), borderRadius: AppRadius.cardAll),
+            decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: .1), borderRadius: AppRadius.cardAll),
             child: Text('${item.number}', style: appText(14, w: FontWeight.w800, c: appInk(context, c.primary))),
           ),
           const SizedBox(width: AppSpace.sm),

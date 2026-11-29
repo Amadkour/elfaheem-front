@@ -92,7 +92,7 @@ class _TimetableBoardState extends State<TimetableBoard> {
               padding: const EdgeInsets.symmetric(vertical: AppSpace.xs, horizontal: AppSpace.xxs),
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: AppSpace.xs, horizontal: AppSpace.xs),
-                decoration: d == widget.today ? BoxDecoration(color: c.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.chip)) : null,
+                decoration: d == widget.today ? BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.chip)) : null,
                 child: Text(
                   widget.dayLabel(d),
                   textAlign: TextAlign.center,

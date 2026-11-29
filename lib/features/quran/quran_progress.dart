@@ -430,7 +430,7 @@ class _SurahRow extends StatelessWidget {
               width: AppTouch.min * 0.75,
               height: AppTouch.min * 0.75,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: done ? c.primary : c.inputBg, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: done ? c.primaryFill : c.inputBg, shape: BoxShape.circle),
               child: Text('${surah.number}', style: AppType.label(context).copyWith(color: done ? c.onHero : c.textDark)),
             ),
             const SizedBox(width: AppSpace.sm),

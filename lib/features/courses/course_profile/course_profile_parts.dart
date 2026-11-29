@@ -503,7 +503,7 @@ class _SessionCard extends StatelessWidget {
     final tone = s.track == 'lecture' ? c.primary : c.purple;
     final canAttend = (s.track == 'lecture' ? p.caps.attendLecture : p.caps.attendSection);
     final status = <Widget>[
-      if (s.liveNow && p.caps.live) AppTag(t('مباشر الآن', 'Live now'), c.danger, icon: Icons.sensors_rounded),
+      if (s.liveNow && p.caps.live) AppTag(t('مباشر الآن', 'Live now'), c.live, icon: Icons.sensors_rounded),
       if (s.groupNo != null) AppTag(t('مجموعة ${s.groupNo}', 'Group ${s.groupNo}'), c.textMedium),
       if (s.done == true) AppTag(t('مكتملة', 'Done'), c.success, icon: Icons.check_circle_rounded),
       if (s.attended == true) AppTag(t('حضرت', 'Attended'), c.success, icon: Icons.how_to_reg_rounded),

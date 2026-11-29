@@ -150,7 +150,7 @@ class StudentAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: appTintOn(context, c.primary)),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: appTintOn(context, c.primaryFill)),
       child: Text(letter, style: appText(size * 0.4, w: FontWeight.w700, c: appToneInk(context, AppTone.brand))),
     );
     final url = user.imageUrl;

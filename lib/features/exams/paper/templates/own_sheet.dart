@@ -436,7 +436,7 @@ class OwnSheetIntro extends StatelessWidget {
                 child: Container(
                   width: 72,
                   height: 72,
-                  decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), shape: BoxShape.circle),
                   child: Icon(Icons.document_scanner_outlined, size: 36, color: c.primary),
                 ),
               ),
@@ -498,7 +498,7 @@ class _Step extends StatelessWidget {
           width: 36,
           height: 36,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.10), borderRadius: AppRadius.chipAll),
+          decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.10), borderRadius: AppRadius.chipAll),
           child: Icon(icon, size: 20, color: c.primary),
         ),
         const SizedBox(width: AppSpace.sm),

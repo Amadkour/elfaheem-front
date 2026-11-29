@@ -1111,7 +1111,7 @@ class ServiceCard extends StatelessWidget {
                 Container(
                   width: AppTouch.min - AppSpace.xs,
                   height: AppTouch.min - AppSpace.xs,
-                  decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.chip)),
+                  decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.chip)),
                   child: Icon(service.icon, size: AppIconSize.lg, color: c.primary),
                 ),
                 AppSpace.gapSm,

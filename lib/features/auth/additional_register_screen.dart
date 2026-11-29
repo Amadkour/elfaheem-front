@@ -342,7 +342,7 @@ class _DocumentsSection extends StatelessWidget {
               width: 3,
               height: 20,
               decoration: BoxDecoration(
-                color: c.primary,
+                color: c.primaryFill,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
             ),
@@ -486,7 +486,7 @@ class _RequirementRow extends StatelessWidget {
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: (fulfilled ? statusColor : c.primary).withValues(
+                    color: (fulfilled ? statusColor : c.primaryFill).withValues(
                       alpha: 0.1,
                     ),
                     borderRadius: AppRadius.controlAll,
@@ -663,7 +663,7 @@ class _UploadButton extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: fulfilled ? c.primaryTint : c.primary,
+              color: fulfilled ? c.primaryTint : c.primaryFill,
               borderRadius: AppRadius.chipAll,
             ),
             child: Icon(
@@ -971,7 +971,7 @@ class _CustomDocEntryRow extends StatelessWidget {
               child: Container(
                 height: 42,
                 decoration: BoxDecoration(
-                  color: entry.title.trim().isNotEmpty ? c.primary : c.divider,
+                  color: entry.title.trim().isNotEmpty ? c.primaryFill : c.divider,
                   borderRadius: AppRadius.chipAll,
                 ),
                 child: Center(
@@ -1075,7 +1075,7 @@ class _AddAnotherButton extends StatelessWidget {
           color: c.primaryTint,
           borderRadius: AppRadius.controlAll,
           border: Border.all(
-            color: c.primary.withValues(alpha: 0.3),
+            color: c.primaryFill.withValues(alpha: 0.3),
             width: 1.5,
             style: BorderStyle.solid,
           ),
@@ -1087,7 +1087,7 @@ class _AddAnotherButton extends StatelessWidget {
               width: 28,
               height: 28,
               decoration: BoxDecoration(
-                color: c.primary.withValues(alpha: 0.15),
+                color: c.primaryFill.withValues(alpha: 0.15),
                 shape: BoxShape.circle,
               ),
               child: Icon(Icons.add_rounded, size: 16, color: c.primary),

@@ -322,7 +322,7 @@ class _SelfCard extends StatelessWidget {
           gradient: LinearGradient(
             begin: AlignmentDirectional.topStart,
             end: AlignmentDirectional.bottomEnd,
-            colors: [c.primary.withValues(alpha: 0.45), set.heroEnd], // petrol glass (D-1910): grape over the field read mauve
+            colors: [c.primaryFill.withValues(alpha: 0.45), set.heroEnd], // petrol glass (D-1910): grape over the field read mauve
           ),
           border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
         ),

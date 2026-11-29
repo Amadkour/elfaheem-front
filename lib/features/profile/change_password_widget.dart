@@ -273,7 +273,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           width: AppTouch.min,
           height: AppTouch.min,
           decoration: BoxDecoration(
-            color: appTintOn(context, c.primary),
+            color: appTintOn(context, c.primaryFill),
             borderRadius: BorderRadius.circular(AppRadius.control),
           ),
           child: Icon(Icons.lock_rounded,

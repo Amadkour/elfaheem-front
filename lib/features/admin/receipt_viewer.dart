@@ -196,7 +196,7 @@ class _PdfDialog extends StatelessWidget {
                           ),
                         ),
                         style: FilledButton.styleFrom(
-                          backgroundColor: context.colors.primary,
+                          backgroundColor: context.colors.primaryFill,
                           foregroundColor: context.colors.onHero,
                           minimumSize: const Size.fromHeight(48),
                           shape: RoundedRectangleBorder(
@@ -362,7 +362,7 @@ class _ImageDialog extends StatelessWidget {
                                     ),
                                   ),
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: context.colors.primary,
+                                    backgroundColor: context.colors.primaryFill,
                                     foregroundColor: context.colors.onHero,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(AppRadius.control),

@@ -311,7 +311,7 @@ class _HadithMatnMarkerState extends State<HadithMatnMarker> {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: lo != null && hi != null && i >= lo && i <= hi ? c.primary.withValues(alpha: 0.2) : null,
+                  color: lo != null && hi != null && i >= lo && i <= hi ? c.primaryFill.withValues(alpha: 0.2) : null,
                   borderRadius: BorderRadius.circular(AppRadius.chip),
                 ),
                 child: Text(widget.words[i], style: quranTextStyle(15, color: c.textDark)),

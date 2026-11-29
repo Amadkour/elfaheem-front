@@ -100,7 +100,7 @@ class _ShareLinkDialogState extends State<_ShareLinkDialog> {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: c.primary.withValues(alpha: 0.12),
+                    color: c.primaryFill.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(Icons.ios_share_rounded, size: 19, color: c.primary),
@@ -152,7 +152,7 @@ class _ShareLinkDialogState extends State<_ShareLinkDialog> {
                 child: FilledButton.icon(
                   onPressed: _copy,
                   style: FilledButton.styleFrom(
-                    backgroundColor: _copied ? c.success : c.primary,
+                    backgroundColor: _copied ? c.success : c.primaryFill,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),

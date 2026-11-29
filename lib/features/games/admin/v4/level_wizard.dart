@@ -417,7 +417,7 @@ class LevelStepper extends StatelessWidget {
           Expanded(
             child: Container(
               height: AppSpace.xs,
-              decoration: BoxDecoration(color: i <= step ? c.primary : c.divider, borderRadius: BorderRadius.circular(AppRadius.pill)),
+              decoration: BoxDecoration(color: i <= step ? c.primaryFill : c.divider, borderRadius: BorderRadius.circular(AppRadius.pill)),
             ),
           ),
         ],

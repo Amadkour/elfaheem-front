@@ -703,7 +703,7 @@ class StatusPreviewCard extends StatelessWidget {
       key: const ValueKey('students.status.preview'),
       padding: const EdgeInsets.all(AppSpace.sm),
       decoration: BoxDecoration(
-        color: appTintOn(context, c.primary),
+        color: appTintOn(context, c.primaryFill),
         borderRadius: AppRadius.cardAll,
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

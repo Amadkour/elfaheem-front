@@ -656,7 +656,7 @@ class QualityCard extends StatelessWidget {
                 Expanded(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadius.chip),
-                    child: LinearProgressIndicator(value: n / maxLoad, minHeight: 8, color: c.primary, backgroundColor: c.primary.withValues(alpha: 0.12)),
+                    child: LinearProgressIndicator(value: n / maxLoad, minHeight: 8, color: c.primary, backgroundColor: c.primaryFill.withValues(alpha: 0.12)),
                   ),
                 ),
                 const SizedBox(width: AppSpace.xs),

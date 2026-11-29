@@ -201,7 +201,7 @@ class _RequestsSheetState extends State<_RequestsSheet> {
                   width: double.infinity,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: c.primary,
+                      backgroundColor: c.primaryFill,
                       minimumSize: const Size.fromHeight(50),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card)),
                     ),
@@ -270,7 +270,7 @@ class _RequestsSheetState extends State<_RequestsSheet> {
             width: 26,
             height: 26,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle),
             child: Text('${i + 1}', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: context.colors.onHero)),
           ),
           const SizedBox(width: AppSpace.xs),

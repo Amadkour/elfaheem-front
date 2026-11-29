@@ -101,7 +101,7 @@ class OrgDeptCoursesList extends StatelessWidget {
                       Container(
                         width: 40,
                         height: 40,
-                        decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.10), borderRadius: AppRadius.chipAll),
+                        decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.10), borderRadius: AppRadius.chipAll),
                         child: Icon(Icons.menu_book_rounded, size: 20, color: appInk(context, c.primary)),
                       ),
                       const SizedBox(width: AppSpace.sm),

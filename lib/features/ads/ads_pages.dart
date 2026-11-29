@@ -200,7 +200,7 @@ class _AdPageMarks extends StatelessWidget {
             width: i == page ? _bar : _dot,
             height: _dot,
             decoration: BoxDecoration(
-              color: i == page ? c.primary : c.textLight.withValues(alpha: 0.35),
+              color: i == page ? c.primaryFill : c.textLight.withValues(alpha: 0.35),
               borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
           ),

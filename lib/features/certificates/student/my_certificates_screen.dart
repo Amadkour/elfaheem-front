@@ -284,7 +284,7 @@ class _ProgressLine extends StatelessWidget {
               child: FractionallySizedBox(
                 widthFactor: v,
                 heightFactor: 1,
-                child: DecoratedBox(decoration: BoxDecoration(color: c.primary, borderRadius: radius)),
+                child: DecoratedBox(decoration: BoxDecoration(color: c.primaryFill, borderRadius: radius)),
               ),
             ),
           ),

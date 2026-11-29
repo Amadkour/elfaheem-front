@@ -712,7 +712,7 @@ class AdvRunCard extends StatelessWidget {
           child: Container(
             width: AppTouch.min,
             height: AppTouch.min,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: c.primary.withValues(alpha: 0.12)),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: c.primaryFill.withValues(alpha: 0.12)),
             child: Icon(Icons.radar_rounded, color: appInk(context, c.primary), size: AppIconSize.lg),
           ),
         ),

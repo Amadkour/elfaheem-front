@@ -922,7 +922,7 @@ class _RequestCard extends StatelessWidget {
                 TextButton.icon(
                   onPressed: onApprove,
                   style: TextButton.styleFrom(
-                      backgroundColor: c.primary.withValues(alpha: 0.12),
+                      backgroundColor: c.primaryFill.withValues(alpha: 0.12),
                       foregroundColor: appInk(context, c.primary),
                       minimumSize: const Size(AppTouch.min, AppTouch.min),
                       padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),

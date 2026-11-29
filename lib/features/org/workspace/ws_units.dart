@@ -643,7 +643,7 @@ class WsSectionCard extends StatelessWidget {
           Container(
             width: AppTouch.min - AppSpace.xxs,
             height: AppTouch.min - AppSpace.xxs,
-            decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), borderRadius: AppRadius.controlAll),
+            decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: AppRadius.controlAll),
             child: Icon(icon, color: appInk(context, c.primary), size: AppIconSize.lg),
           ),
           AppSpace.gapSm,

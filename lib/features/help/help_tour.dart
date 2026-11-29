@@ -247,7 +247,7 @@ class HelpTourProgress extends StatelessWidget {
                   curve: AppEase.out,
                   height: AppSpace.xxs,
                   decoration: BoxDecoration(
-                    color: n <= index ? c.primary : c.divider,
+                    color: n <= index ? c.primaryFill : c.divider,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                 ),

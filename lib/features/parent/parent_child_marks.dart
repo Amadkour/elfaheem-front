@@ -74,7 +74,7 @@ class _CourseMarks extends StatelessWidget {
             Container(
               width: 30,
               height: 30,
-              decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
               child: Icon(Icons.menu_book_rounded, size: 16, color: c.primary),
             ),
             const SizedBox(width: 8),

@@ -191,7 +191,7 @@ class _RunStrip extends StatelessWidget {
         const SizedBox(height: AppSpace.xs),
         ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.pill),
-          child: LinearProgressIndicator(value: run.fraction, minHeight: 6, color: c.primary, backgroundColor: c.primary.withValues(alpha: .12)),
+          child: LinearProgressIndicator(value: run.fraction, minHeight: 6, color: c.primary, backgroundColor: c.primaryFill.withValues(alpha: .12)),
         ),
       ],
       for (final e in run.errors.take(3)) ...[

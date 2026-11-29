@@ -206,7 +206,7 @@ Future<bool> confirm(
             style: FilledButton.styleFrom(
               minimumSize: const Size(AppSpace.xxxl * 2, AppTouch.min),
               shape: RoundedRectangleBorder(borderRadius: AppRadius.controlAll),
-              backgroundColor: danger ? c.danger : c.primary,
+              backgroundColor: danger ? c.danger : c.primaryFill,
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(confirmLabel ?? 'confirm'.tr,

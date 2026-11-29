@@ -239,7 +239,7 @@ class OrgPrimaryButton extends StatelessWidget {
       key: ValueKey('org.page.${action.id}'),
       onPressed: action.onTap,
       style: FilledButton.styleFrom(
-        backgroundColor: bar ? c.cardBg : c.primary,
+        backgroundColor: bar ? c.cardBg : c.primaryFill,
         foregroundColor: bar ? c.primary : c.onHero,
         minimumSize: const Size(0, AppTouch.min),
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
@@ -266,7 +266,7 @@ class OrgFab extends StatelessWidget {
     // overlays draw on top; it floats, so it keeps the one soft warm shadow
     final r = BorderRadius.circular(AppRadius.card);
     return DecoratedBox(
-      decoration: BoxDecoration(borderRadius: r, color: c.primary, boxShadow: c.primaryButtonShadow),
+      decoration: BoxDecoration(borderRadius: r, color: c.primaryFill, boxShadow: c.primaryButtonShadow),
       child: FloatingActionButton.extended(
         key: ValueKey('org.page.${action.id}'),
         heroTag: 'org.page.${action.id}',

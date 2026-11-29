@@ -262,7 +262,7 @@ class _RagLibraryScreenState extends State<RagLibraryScreen> {
       ]),
       floatingActionButton: lib?.manager == true
           ? FloatingActionButton.extended(
-              backgroundColor: c.primary,
+              backgroundColor: c.primaryFill,
               onPressed: _upload,
               foregroundColor: c.onHero,
               shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(AppRadius.card))),

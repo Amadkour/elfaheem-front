@@ -502,7 +502,7 @@ class _PreJoinJoinButtonState extends State<PreJoinJoinButton> {
       focusNode: _focus,
       autofocus: widget.autofocus,
       style: ButtonStyle(
-        backgroundColor: WidgetStatePropertyAll(well ? c.inputBg : c.primary),
+        backgroundColor: WidgetStatePropertyAll(well ? c.inputBg : c.primaryFill),
         foregroundColor: WidgetStatePropertyAll(ink),
         overlayColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.pressed)
             ? c.primaryDark.withValues(alpha: 0.5)
@@ -772,7 +772,7 @@ class _CameraOff extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: c.primary.withValues(alpha: 0.22),
+                color: c.primaryFill.withValues(alpha: 0.22),
                 border: Border.all(color: c.primary.withValues(alpha: 0.45), width: AppBorder.strong),
               ),
               child: starting
