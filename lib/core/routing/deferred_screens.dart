@@ -470,3 +470,18 @@ Widget deferredOnbApplicantPage({required int caseId, int orgId = 0}) => Deferre
 /// `/org/<o>/onboarding/<caseId>` (D-1200): the staff review page of one case.
 Widget deferredOnbCasePage({required int orgId, required int caseId}) => DeferredPage(
     id: 'onboard_review', load: onboarding_review.loadLibrary, builder: (_) => onboarding_review.OnbReviewPage(orgId: orgId, caseId: caseId));
+
+/// Starts downloading every role home's part (web) so the one the sign-in lands on is ready when the reply comes
+/// (D-1923): called when Sign in is pressed. Errors are dropped; opening the home retries its own load.
+void warmRoleHomes() {
+  if (!kIsWeb) return;
+  for (final (id, load) in [
+    ('admin_dashboard', admin_dashboard.loadLibrary),
+    ('teacher_dashboard', teacher_dashboard.loadLibrary),
+    ('parent_dashboard', parent_dashboard.loadLibrary),
+    ('org_dashboard', org_dashboard.loadLibrary),
+    ('org_member_dashboard', org_member_dashboard.loadLibrary),
+  ]) {
+    loadDeferred(id, load).catchError((Object _) {});
+  }
+}

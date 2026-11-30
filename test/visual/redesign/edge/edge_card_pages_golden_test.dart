@@ -15,6 +15,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/entities/entities_api.dart';
 import 'package:flutter_education_app/design/app_area.dart';
+import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_shell.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/courses/student/my_courses/my_courses_provider.dart';
@@ -23,6 +24,8 @@ import 'package:flutter_education_app/features/courses/teacher/courses_screen.da
 import 'package:flutter_education_app/features/courses/teacher/teacher_courses_provider.dart';
 import 'package:flutter_education_app/features/exams/legacy/teacher/teacher_exam_hub_screen.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_home_provider.dart';
+import 'package:flutter_education_app/features/quran/quran_models.dart';
+import 'package:flutter_education_app/features/quran/quran_tab.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +54,16 @@ final _enrolled = [
 ];
 
 final _pages = <String, Widget Function()>{
+  'quran': () => AppAreaScope(
+        area: AppArea.quran,
+        child: BasePage(
+          width: AppWidth.wide,
+          appBar: ScreenAppBar(title: 'sd_quran_title'.tr, showBack: false, actions: [
+            AppIconButton(tooltip: 'x', icon: Icons.auto_graph_rounded, onPressed: () {}),
+          ]),
+          child: QuranBrowseView(filters: QuranFilters.empty, onFilters: (_) {}, items: const [], onRefresh: () async {}),
+        ),
+      ),
   'teacher_courses': () => MultiProvider(
         providers: [
           ChangeNotifierProvider(create: (_) => TeacherCoursesProvider(followMode: false)..refresh()),

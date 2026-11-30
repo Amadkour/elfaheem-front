@@ -47,3 +47,6 @@ Statuses: todo / doing / done / verified. On a resume, continue from the first l
 - Field, heroes, dark cards and buttons are flat.
 - Area heroes sit on their own colour at 6:1.
 - Glass thins to keep AA.
+
+- 2026-11-30 D-1921..1923 (owner round after prod): white band on tab pages fixed, kid code moved to register, login
+  tidied, faster sign-in. Front only, no migration. On feature/redesign + test; production push waits for the owner.

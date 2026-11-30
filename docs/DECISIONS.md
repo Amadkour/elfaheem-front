@@ -6110,3 +6110,17 @@ Buttons and the forward button are flat too.
 `heroGlass` thins until the on-hero ink keeps AA over the flat field.
 A stored kit without `hero_flat` heroes on its own primary (server `merge_kit`, app parser).
 Back migration 0192 moves the untouched 0191 default.
+
+## D-1921 — a tab page's leftover header strip is part of the field (2026-11-30)
+On a wide shell the bar holds a tab page's title, so the page's own header kept only its buttons, drawn as a canvas
+strip: a white band between the petrol bar and the page's hero (the Quran tab, any tab page with actions). The strip
+now paints the bar's field with the carve under it (`AppHeader._foldedIntoShell`, tabs unchanged).
+
+## D-1922 — the parent's code moved from sign-in to the join page (2026-11-30)
+Owner: the child's first sign-in with the parent's code (KidCodeEntryTile) sits at the top of the register form, not
+on the login card. The login card's extras (guest, verify a certificate, institutions apply) share one quiet link face
+under a hairline instead of mixed chips.
+
+## D-1923 — sign-in reaches home sooner (2026-11-30)
+`completeSession` no longer awaits the push-token registration (web FCM getToken took seconds), and pressing Sign in
+starts downloading the role homes' web parts (`warmRoleHomes`) while the login request is on the wire.

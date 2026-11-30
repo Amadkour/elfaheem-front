@@ -479,7 +479,8 @@ class MyAuthProvider extends BaseProvider {
       await BiometricAuth.instance
           .refreshProfile(userId: _currentUser!.id, name: _currentUser!.name, imageUrl: _currentUser!.imageUrl);
     }
-    await NotificationService.instance.registerWithBackend(_api);
+    // the push token never blocks the way home: on the web FCM getToken can take seconds (D-1923); it catches its own errors
+    unawaited(NotificationService.instance.registerWithBackend(_api));
     notifyListeners();
     // a sign-in (password, Google, MFA): the country layer of the disable list is this account's (D-1341)
     unawaited(ThemeConfigProvider.accountChanged());

@@ -591,16 +591,37 @@ extension on AppHeader {
     final c = context.colors;
     final tabs = bottom;
     if (tabs == null && actions.isEmpty && leading == null) return const SizedBox.shrink();
+    // only a page's own buttons are left (the shell's bar holds its title): the strip is a piece of the bar's field
+    // with the carve hanging under it, so a hero below runs on from the bar with no canvas band between (D-1921)
+    if (tabs == null) {
+      return Material(
+        type: MaterialType.transparency,
+        child: Stack(clipBehavior: Clip.none, children: [
+          AppFieldPaint(
+            child: IconTheme.merge(
+              data: IconThemeData(color: c.onHero),
+              // the shell bar's carve hangs over the page's top: the buttons sit under it
+              child: Padding(
+                padding: EdgeInsets.only(top: appBarDepth(wide: true)),
+                child: Row(children: [
+                ?leading,
+                const Expanded(child: SizedBox(height: AppTouch.min)),
+                ...actions,
+                const SizedBox(width: AppSpace.xs),
+                ]),
+              ),
+            ),
+          ),
+          const Positioned(left: 0, right: 0, bottom: 0, child: _HeadCarve(fold: 0)),
+        ]),
+      );
+    }
     return Material(
       color: c.background,
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           ?leading,
-          Expanded(
-            child: tabs == null
-                ? const SizedBox(height: AppTouch.min)
-                : SizedBox(height: tabs.preferredSize.height, child: _HeaderTabs(child: tabs)),
-          ),
+          Expanded(child: SizedBox(height: tabs.preferredSize.height, child: _HeaderTabs(child: tabs))),
           ...actions,
           const SizedBox(width: AppSpace.xs),
         ]),
