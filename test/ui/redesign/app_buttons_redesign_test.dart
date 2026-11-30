@@ -60,7 +60,7 @@ void main() {
         .map((a) => a.decoration)
         .whereType<BoxDecoration>()
         .firstWhere((d) => d.gradient != null);
-    expect((d.gradient! as LinearGradient).colors, [set.btnA, set.btnB]);
+    expect((d.gradient! as LinearGradient).colors, [set.btnA, set.btnA]); // D-1920: flat
   });
 
   testWidgets('the sm hit area is at least 48', (tester) async {

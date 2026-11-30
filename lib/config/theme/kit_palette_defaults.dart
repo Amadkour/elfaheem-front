@@ -38,6 +38,7 @@ const KitPalette kKitPaletteDefaults = KitPalette(
     track: Color(0xFFE7EFF0),
     fieldEdge: Color(0xFFCADCDE),
     topBar: Color(0xFF0A4652),
+    heroFlat: Color(0xFF13707E),
     warmOnDark: Color(0xFFFFBD7A),
     hotA: Color(0xFFFFA45A),
     hotB: Color(0xFFFF8A2B),

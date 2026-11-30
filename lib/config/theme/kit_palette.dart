@@ -6,6 +6,8 @@
 import 'package:flutter/painting.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
+import '../../design/app_contrast.dart' show ensureContrast;
+
 /// "#AARRGGBB", the shape the theme cache writes.
 String kitHex(Color c) => '#${c.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase()}';
 
@@ -166,6 +168,7 @@ class KitBrand {
     required this.track,
     required this.fieldEdge,
     required this.topBar,
+    required this.heroFlat,
     required this.warmOnDark,
     required this.hotA,
     required this.hotB,
@@ -217,6 +220,8 @@ class KitBrand {
         track: _leaf(j, 'track', fb.track),
         fieldEdge: _leaf(j, 'field_edge', fb.fieldEdge),
         topBar: _leaf(j, 'top_bar', fb.topBar),
+        // a palette saved before D-1920 has no flat hero colour: its heroes draw its own primary
+        heroFlat: kitParse(j['hero_flat']) ?? (j.containsKey('primary') ? _leaf(j, 'primary', fb.primary) : fb.heroFlat),
         warmOnDark: _leaf(j, 'warm_on_dark', fb.warmOnDark),
         hotA: _leaf(j, 'hot_a', fb.hotA),
         hotB: _leaf(j, 'hot_b', fb.hotB),
@@ -233,7 +238,7 @@ class KitBrand {
         partnerTintDark: partnerTintDark, partnerInkDark: partnerInkDark, warmTint: warmTint, warmInk: warmInk,
         warmTintDark: warmTintDark, warmInkDark: warmInkDark, hotTint: hotTint, hotInk: hotInk,
         hotTintDark: hotTintDark, hotInkDark: hotInkDark, page: page, text: text, muted: muted, line: line,
-        well: well, track: track, fieldEdge: fieldEdge, topBar: topBar, warmOnDark: warmOnDark, hotA: hotA,
+        well: well, track: track, fieldEdge: fieldEdge, topBar: topBar, heroFlat: heroFlat, warmOnDark: warmOnDark, hotA: hotA,
         hotB: hotB, hotFg: hotFg, heroDarkA: heroDarkA, heroDarkMid: heroDarkMid, deepDark: deepDark,
       );
 
@@ -267,6 +272,9 @@ class KitBrand {
   final Color track;
   final Color fieldEdge;
   final Color topBar;
+
+  /// The ONE colour of the window's field and the brand heroes (D-1920: flat, no gradient).
+  final Color heroFlat;
   final Color warmOnDark;
   final Color hotA;
   final Color hotB;
@@ -308,6 +316,7 @@ class KitBrand {
         'track': kitHex(track),
         'field_edge': kitHex(fieldEdge),
         'top_bar': kitHex(topBar),
+        'hero_flat': kitHex(heroFlat),
         'warm_on_dark': kitHex(warmOnDark),
         'hot_a': kitHex(hotA),
         'hot_b': kitHex(hotB),
@@ -556,10 +565,10 @@ class KitSet {
   KitTone get tone => KitTone(mark, tint, ink);
 
   /// RadialGradient stops 0 · 0.45 · 1.
-  List<Color> get heroStops => [heroA, heroMid, heroEnd];
+  List<Color> get heroStops => [heroA, heroMid, heroA];
 
   /// 120°: btnA -> btnB.
-  LinearGradient get button => LinearGradient(begin: _from120, end: _to120, colors: [btnA, btnB]);
+  LinearGradient get button => LinearGradient(begin: _from120, end: _to120, colors: [btnA, btnA]);
 
   @override
   bool operator ==(Object other) =>
@@ -609,9 +618,13 @@ class KitColors {
   Color get hotB => _b.hotB;
   Color get hotFg => _b.hotFg;
 
-  /// The window's field and the brand heroes (radial stops 0 · .45 · 1): primary → ink → deep, and in dark mode the
-  /// palette's own dark stops (D-1910).
-  List<Color> get field => dark ? [_b.heroDarkA, _b.heroDarkMid, _b.deepDark] : [_b.primary, _b.ink, _b.deep];
+  /// The window's field and the brand heroes: ONE flat colour (D-1920, the owner chose flat over the gradient),
+  /// [KitBrand.heroFlat] in light mode and the palette's dark start in dark mode. Three equal stops so every
+  /// radial / linear caller keeps working.
+  List<Color> get field {
+    final f = dark ? _b.heroDarkA : _b.heroFlat;
+    return [f, f, f];
+  }
 
   /// The end stop of every hero in this mode.
   Color get heroEnd => dark ? _b.deepDark : _b.deep;
@@ -642,7 +655,7 @@ class KitColors {
       dark ? KitTone(_b.hot, _b.hotTintDark, _b.hotInkDark) : KitTone(_b.hot, _b.hotTint, _b.hotInk);
 
   /// The forward button: hotA -> hotB at 120°.
-  LinearGradient get hotButton => LinearGradient(begin: _from120, end: _to120, colors: [_b.hotA, _b.hotB]);
+  LinearGradient get hotButton => LinearGradient(begin: _from120, end: _to120, colors: [_b.hotB, _b.hotB]);
 
   // surfaces of the new widgets
   Color get well => dark && surfaces != null ? surfaces!.inputBg : _b.well;
@@ -656,14 +669,16 @@ class KitColors {
     return dark ? KitTone(t.c, t.tintDark, t.inkDark) : KitTone(t.c, t.tint, t.ink);
   }
 
-  /// A set that starts on the brand primary is a brand hero: in dark mode it runs the dark field stops.
+  /// A set that starts on the brand primary is a brand hero: it draws the field's flat colour. Every other hero is
+  /// flat on its own start colour, darkened only until white reads on it at 6:1 (D-1920: no hero gradient; the old
+  /// middle stop leaned toward the petrol ink and turned the orange / yellow heroes brown).
   KitSet _set(KitAccentSet s) {
-    final brandHero = dark && s.heroA == _b.primary;
+    final flat = s.heroA == _b.primary ? field.first : ensureContrast(s.heroA, const [Color(0xFFFFFFFF)], min: 6.0);
     return KitSet(
       a: s.a,
       b: s.b,
-      heroA: brandHero ? _b.heroDarkA : s.heroA,
-      heroMid: brandHero ? _b.heroDarkMid : s.heroMid,
+      heroA: flat,
+      heroMid: flat,
       heroEnd: heroEnd,
       tint: dark ? s.tintDark : s.tint,
       ink: dark ? s.inkDark : s.ink,

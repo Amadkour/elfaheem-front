@@ -638,7 +638,16 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   Color get onHeroFaint => onHero.withValues(alpha: _hc ? 0.75 : 0.45);
 
   /// A glass chip / button / logo well over a hero.
-  Color get heroGlass => onHero.withValues(alpha: 0.16);
+  /// D-1920: thinned only as far as the on-hero ink needs to keep AA on the glass over the flat field (the flat
+  /// petrol is lighter than the old gradient's start).
+  Color get heroGlass {
+    final field = kit.field.first;
+    var a = 0.16;
+    while (a > 0.06 && contrastRatio(onHero, Color.alphaBlend(onHero.withValues(alpha: a), field)) < 4.5) {
+      a -= 0.02;
+    }
+    return onHero.withValues(alpha: a);
+  }
 
   /// The hairline of a glass chip.
   Color get heroGlassBorder => onHero.withValues(alpha: _hc ? 0.45 : 0.24);
@@ -777,13 +786,9 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   /// it had on the flat primary) deepening toward the end. Pair it with [heroGlow] (a warm accent2 light in the
   /// top-end corner) as an inner layer behind the content — see AppHero.
   LinearGradient get heroGradient {
-    final s = brandStops(dark: isDark);
-    return LinearGradient(
-      begin: AlignmentDirectional.topStart,
-      end: AlignmentDirectional.bottomEnd,
-      colors: [s[1], Color.lerp(s[1], s[2], 0.55)!, heroEnd(s[2], isDark ? 0.18 : 0.10)],
-      stops: const [0, 0.5, 1],
-    );
+    // D-1920: flat, the field's one colour (the owner chose flat over the gradient)
+    final f = kit.field.first;
+    return LinearGradient(colors: [f, f]);
   }
 
   /// A faint light for the top-end corner of a hero gradient: the family's lift stop (D-622: the old accent2 glow
@@ -791,7 +796,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   RadialGradient get heroGlow {
     final stops = heroGradient.colors;
     final light = brandStops(dark: isDark).first;
-    var a = 0.22;
+    var a = 0.0; // D-1920: flat heroes, no corner light
     while (a > 0 && stops.any((s) => contrastRatio(onHero, Color.alphaBlend(light.withValues(alpha: a), s)) < _kBrandInk)) {
       a -= 0.02;
     }

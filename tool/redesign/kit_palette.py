@@ -24,7 +24,8 @@ GREEN = "#0E5E6B"   # the primary (petrol); the name is kept from the green seed
 GOLD = "#FF8A2B"    # the warm accent (orange)
 # the roles the owner set by hand (D-1910); everything else is derived from the two seeds
 FIXED_BRAND = {"ink": "#0A4652", "deep": "#052A33", "partner": "#0A4652", "page": "#F4F8F8", "text": "#0D2328",
-               "muted": "#4F6468", "primary_ink_dark": "#5FB3C0"}
+               "muted": "#4F6468", "primary_ink_dark": "#5FB3C0",
+               "hero_flat": "#13707E"}   # D-1920: the field and the brand heroes are flat (owner, 2026-11-30)
 KICKER_SEED = "#FFB870"   # the kicker and squiggle on a hero; lifted only as far as AA on every stop needs
 # dark mode: the field / hero stops (135 deg) and the dark surfaces
 HERO_DARK = ("#0B4B56", "#083A43", "#042228")
@@ -171,6 +172,7 @@ def brand():
     b["track"] = mix(GREEN, WHITE, 0.90)
     b["field_edge"] = mix(GREEN, WHITE, 0.78)
     b["top_bar"] = ink
+    b["hero_flat"] = FIXED_BRAND["hero_flat"]
     # the warm kicker line / squiggle on a hero: 4.5 (small text) on every stop of the brand heroes that carry it,
     # light and dark
     b["warm_on_dark"] = lighten_until(KICKER_SEED, [GREEN, ink, deep, *HERO_DARK], AA)
@@ -294,6 +296,7 @@ def checks(k):
             ("ink (navy role) on white", br["ink"], WHITE, AA),
             ("white on primary", WHITE, br["primary"], AA), ("white on ink", WHITE, br["ink"], AA),
             ("white on deep", WHITE, br["deep"], AA), ("white on hot", WHITE, br["hot"], AA),
+            ("white on hero_flat", WHITE, br["hero_flat"], AA),
             ("hot_fg on hot_a", br["hot_fg"], br["hot_a"], AA), ("hot_fg on hot_b", br["hot_fg"], br["hot_b"], AA),
             ("warm_on_dark on ink (kicker on a hero)", br["warm_on_dark"], br["ink"], AA),
             ("warm_on_dark on primary", br["warm_on_dark"], br["primary"], AA),

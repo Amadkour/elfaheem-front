@@ -355,7 +355,6 @@ class BrandLayer {
     // ── sidebar (D-650 r3): the green held solid to 60 %, then the blend to a deeper shade. The green is
     // AppCanvas.sidebarColour (D-949: the page canvas is tinted from the same colour): darkened until every on-hero
     // ink reads on it. Content further down picks its own ink from the colour under it (AppBrandLayer.inkOver) ──
-    final glass = c.heroGlass;
     final hover = ink.withValues(alpha: 0.08);
     final userGlass = ink.withValues(alpha: 0.10);
     final s0 = AppCanvas.sidebarColour(c, dark: dark);
@@ -366,6 +365,12 @@ class BrandLayer {
     // primary at the reading-start top corner), so the on-hero set reads everywhere on it
     final surfaces = [s0, c.kit.field.first];
     final spots = [s0];
+    // the open item's glass: the on-hero glass, thinned only as far as the on-hero ink needs to keep AA on it over every
+    // panel colour (D-1920: the flat field is lighter than the old gradient's start)
+    var glass = c.heroGlass;
+    while (glass.a > 0.04 && surfaces.any((s) => contrastRatio(ink, Color.alphaBlend(glass, s)) < 4.5)) {
+      glass = glass.withValues(alpha: glass.a - 0.02);
+    }
     final glassOver = [for (final s in surfaces) Color.alphaBlend(glass, s)];
     final hoverOver = [for (final s in surfaces) Color.alphaBlend(hover, s)];
     final userOver = [for (final s in surfaces) Color.alphaBlend(userGlass, s)];

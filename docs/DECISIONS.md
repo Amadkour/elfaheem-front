@@ -6100,3 +6100,13 @@ KIT_SPEC.md §1.2 (`--check`: 0 pairs under the floor).
   `theme.kit` only where they still hold 0135's green default (idempotent, reversible); a palette a super admin
   edited stays as it is. Export headers / bands are petrol `#0E5E6B` / `#E6F1F3`.
 
+
+## D-1920 — Flat heroes, no gradient (2026-11-30)
+
+The owner compared the home with the gradient against three solid petrols and chose the brighter one, #13707E.
+The window's field, the brand heroes and dark cards draw ONE colour, `kit.brand.hero_flat` (new key). In dark mode they use the palette's dark start.
+Every other area or role hero is flat on its own start colour, darkened only until white reads at 6:1.
+Buttons and the forward button are flat too.
+`heroGlass` thins until the on-hero ink keeps AA over the flat field.
+A stored kit without `hero_flat` heroes on its own primary (server `merge_kit`, app parser).
+Back migration 0192 moves the untouched 0191 default.
