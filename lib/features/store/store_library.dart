@@ -9,6 +9,7 @@
 //                     Reloads when an order is paid (StoreLibraryBus). Offline (D-1351): the list comes from the
 //                     device (ReadCache) and a kept copy opens as usual; a download says it needs a connection.
 //   StoreLibraryView  the page's body with plain values (test/ui/store_layout_test.dart)
+//   openStoreLibraryItem  the ONE open-an-owned-item path (the page, the home and course shelves, D-1925)
 library;
 
 import 'package:flutter/material.dart';
@@ -98,43 +99,23 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
     }
   }
 
-  /// A kept PDF opens at once; everything else asks for a fresh short link first.
-  Future<void> _open(StoreLibraryItem it) async {
-    if (_vault.available && it.isPdf && _kept.contains(it.itemId)) return _read(it);
-    await _download(it);
-  }
+  /// A kept PDF opens at once; everything else asks for a fresh short link first ([openStoreLibraryItem]).
+  Future<void> _open(StoreLibraryItem it) => _run(it, fresh: false);
 
-  Future<void> _download(StoreLibraryItem it) async {
-    if (_progress.containsKey(it.itemId) || offlineBlocked()) return;
+  Future<void> _download(StoreLibraryItem it) => _run(it, fresh: true);
+
+  Future<void> _run(StoreLibraryItem it, {required bool fresh}) async {
+    if (_progress.containsKey(it.itemId)) return;
     setState(() => _progress[it.itemId] = 0);
     try {
-      final d = await _api.download(it.itemId);
-      final url = d.absolute();
-      if (!_vault.available || !it.isPdf) {
-        await openExternalLink(url.toString(), failText: t('تعذّر فتح الرابط', 'The link could not be opened'));
-        return;
-      }
-      await _vault.save(it.itemId, url, sha256: d.sha256.isNotEmpty ? d.sha256 : it.sha256, onProgress: (p) {
+      await openStoreLibraryItem(context, it, api: _api, fresh: fresh, onProgress: (p) {
         if (mounted) setState(() => _progress[it.itemId] = p);
+      }, onKept: () {
+        if (mounted) setState(() => _kept = {..._kept, it.itemId});
       });
-      if (!mounted) return;
-      setState(() => _kept = {..._kept, it.itemId});
-      await _read(it);
-    } catch (e) {
-      showAppNotice(
-          '$e' == 'store_file_corrupt' ? storeCodeText('store_file_corrupt')! : storeErrorText(e),
-          error: true);
     } finally {
       if (mounted) setState(() => _progress.remove(it.itemId));
     }
-  }
-
-  Future<void> _read(StoreLibraryItem it) async {
-    if (!mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      settings: RouteSettings(name: '/store/library/${it.itemId}'),
-      builder: (_) => StoreReaderPage(itemId: it.itemId, title: it.title, load: () => _vault.read(it.itemId)),
-    ));
   }
 
   Future<void> _removeCopy(StoreLibraryItem it) async {
@@ -170,6 +151,43 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
         ),
       )),
     ));
+  }
+}
+
+/// The ONE way to open an item of My Library (D-1925), for the library page and the book shelves alike (the home,
+/// the course page). A kept PDF opens in the reader with no request (unless [fresh]); otherwise a fresh short link:
+/// on phone / desktop a PDF is fetched into the [StoreVault] ([onProgress] 0..1, [onKept] once it is kept) and read
+/// in [StoreReaderPage]; anything else (EPUB, the web) opens by its link. Failures show a notice, never throw.
+/// A new reader slots in here, so every caller gets it.
+Future<void> openStoreLibraryItem(
+  BuildContext context,
+  StoreLibraryItem it, {
+  StoreApi? api,
+  bool fresh = false,
+  ValueChanged<double>? onProgress,
+  VoidCallback? onKept,
+}) async {
+  final vault = StoreVault.instance;
+  final nav = Navigator.of(context);
+  Future<void> read() => nav.push(MaterialPageRoute<void>(
+        settings: RouteSettings(name: '/store/library/${it.itemId}'),
+        builder: (_) => StoreReaderPage(itemId: it.itemId, title: it.title, load: () => vault.read(it.itemId)),
+      ));
+  if (!fresh && vault.available && it.isPdf && await vault.has(it.itemId)) return read();
+  if (offlineBlocked()) return;
+  try {
+    final d = await (api ?? StoreApi()).download(it.itemId);
+    final url = d.absolute();
+    if (!vault.available || !it.isPdf) {
+      await openExternalLink(url.toString(), failText: t('تعذّر فتح الرابط', 'The link could not be opened'));
+      return;
+    }
+    await vault.save(it.itemId, url, sha256: d.sha256.isNotEmpty ? d.sha256 : it.sha256, onProgress: onProgress);
+    onKept?.call();
+    if (!nav.mounted) return;
+    await read();
+  } catch (e) {
+    showAppNotice('$e' == 'store_file_corrupt' ? storeCodeText('store_file_corrupt')! : storeErrorText(e), error: true);
   }
 }
 
