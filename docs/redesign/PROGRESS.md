@@ -50,3 +50,5 @@ Statuses: todo / doing / done / verified. On a resume, continue from the first l
 
 - 2026-11-30 D-1921..1923 (owner round after prod): white band on tab pages fixed, kid code moved to register, login
   tidied, faster sign-in. Front only, no migration. On feature/redesign + test; production push waits for the owner.
+- 2026-11-30 D-1928 (owner round): inward phone bar, coloured advanced rows, org account subscription on the course
+  page, profile cards' semantics tap. Owner said "ارفع على الحقيقي": production merge + deploy in this round.

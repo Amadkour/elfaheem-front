@@ -66,7 +66,7 @@ import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice
 import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent;
 import 'package:flutter_education_app/features/courses/course_profile/course_page_models.dart' show CoursePage;
 import 'package:flutter_education_app/features/quran/quran_api.dart' show QuranApi, quranOff;
-import 'package:flutter_education_app/core/course_access.dart' show EnrollBarMode, enrollBarMode;
+import 'package:flutter_education_app/core/course_access.dart' show EnrollBarMode, enrollBarMode, kOrgSubscriptionRequired;
 import 'package:flutter_education_app/features/booking/booking_api.dart';
 import 'package:flutter_education_app/features/booking/booking_flow_controller.dart' show BkFlowController;
 import 'package:flutter_education_app/features/booking/booking_flow_page.dart' show openBookFlow;
@@ -95,7 +95,13 @@ Future<void> _openEnrollment(BuildContext context, CourseModel course) async {
     return;
   }
   if (offlineBlocked()) return; // enrolment and checkout are never queued on the device (D-1351)
-  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => EnrollmentScreen(course: course)));
+  // the student's organization asks for an ACCOUNT subscription (D-1928): its page, never this course's checkout,
+  // which the server would refuse with the same reason
+  if (course.access?.reason == kOrgSubscriptionRequired) {
+    await Navigator.of(context).pushNamed('/subscription');
+  } else {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => EnrollmentScreen(course: course)));
+  }
   if (context.mounted) {
     await context.read<CourseDetailProvider>().refresh();
   }
@@ -915,7 +921,11 @@ class _CoursePageState extends State<_CoursePage> {
       primary = 'bk_book_cta'.tr;
       onPrimary = () => _openBooking(c, title);
     } else if (mine == null && canEnroll) {
-      primary = mode == EnrollBarMode.renew ? 'course_renew_btn'.tr : 'bk_join_course'.tr;
+      primary = mode == EnrollBarMode.renew
+          ? 'course_renew_btn'.tr
+          : c.access?.reason == kOrgSubscriptionRequired
+              ? 'course_org_sub_btn'.tr
+              : 'bk_join_course'.tr;
       onPrimary = () => _openEnrollment(context, c);
     }
 

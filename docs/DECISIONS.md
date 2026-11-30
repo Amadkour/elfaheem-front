@@ -6159,3 +6159,10 @@ the reader (`StoreBookPages`). The web now reads a PDF in the same reader: the s
 memory (`storeFetchBytes`, SHA-256 checked) and nothing is kept; EPUB and other files still open by their link.
 Book geometry is in proportions of the page width (`AppBookMetrics`), not spacing tokens. The entry point stays
 `StoreReaderPage(itemId:, title:, load:, rtl:)`.
+## D-1928 — inward phone bar, coloured advanced rows, the organization's account subscription on the course page (2026-11-30)
+- The phone bar's top edge dips inward (ends at the top, the middle [arc] lower), not a hump (owner).
+- "إعدادات متقدمة" rows wear accents like the rows above them (study sky, talk grape, time sun, media pink, files mint).
+- A course whose organization asks its students for an ACCOUNT subscription (access reason `org_subscription_required`)
+  showed "Join the course", whose checkout the server refuses for the same reason, so the course never opened. The
+  button is now "Subscribe to your account" and opens `/subscription` (which names the organization's rule); the
+  reason text says so. The profile's four shortcut cards also carry their tap on the semantics node.

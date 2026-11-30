@@ -2525,7 +2525,7 @@ class _BottomNav extends StatelessWidget {
   /// The stadium's padding around its row: wider at the ends, so the end tabs' pills clear the round ends.
   static const EdgeInsets pad = EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs);
 
-  /// The owner (D-1924): the bar is docked across the bottom, its top edge an arc that rises [arc] at the middle.
+  /// The owner (D-1924, D-1928): the bar is docked across the bottom, its top edge an arc that dips [arc] inward at the middle.
   static const double arc = AppSpace.md;
 
   /// The room under the row: the home indicator's inset (painted by the bar itself).
@@ -2594,13 +2594,13 @@ class _BottomNav extends StatelessWidget {
   }
 }
 
-/// The phone bar's outline (D-1924): straight sides and bottom, the top an arc from [_BottomNav.arc] down at the ends
-/// up to the box's top at the middle.
+/// The phone bar's outline (D-1924, inward D-1928): straight sides and bottom, the top an arc that dips inward, from
+/// the box's top at the ends down [_BottomNav.arc] at the middle.
 Path _arcPath(Size size) {
   const a = _BottomNav.arc;
   return Path()
-    ..moveTo(0, a)
-    ..quadraticBezierTo(size.width / 2, -a, size.width, a)
+    ..moveTo(0, 0)
+    ..quadraticBezierTo(size.width / 2, a * 2, size.width, 0)
     ..lineTo(size.width, size.height)
     ..lineTo(0, size.height)
     ..close();
