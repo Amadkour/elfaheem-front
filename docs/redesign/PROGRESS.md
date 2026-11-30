@@ -40,3 +40,10 @@ Statuses: todo / doing / done / verified. On a resume, continue from the first l
 - D-1910: palette petrol #0E5E6B + orange #FF8A2B (kit generator tool/redesign/kit_palette.py), live #C94F14, parent blue, dark primary ink light petrol + primaryFill; new logo nb∞y (assets, icons, splash, web, landing, og card); backend kit defaults + exports + migration 0191 (rd-back).
 - Test env: front d673d5ef, back f1c74ee8; the test DB theme was moved from the 0191 draft to the final values by hand (test only).
 - Owed: production merge + deploy on the owner's explicit OK (runs 0191 and deploys the landing); store listings + Firebase console icon (owner).
+
+### D-1920: flat heroes (2026-11-30)
+- Owner chose option 3 (solid #13707E) over the gradient.
+- Status: done, on the test env (front 8cc3591d, back c1f5b7d6, migration 0192); production waits for the owner.
+- Field, heroes, dark cards and buttons are flat.
+- Area heroes sit on their own colour at 6:1.
+- Glass thins to keep AA.
