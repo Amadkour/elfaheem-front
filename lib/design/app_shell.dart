@@ -2527,8 +2527,11 @@ class _BottomNav extends StatelessWidget {
   /// The gap between the stadium and the screen's sides.
   static const double side = AppSpace.xs;
 
-  /// The gap under the stadium: the home indicator's inset when there is one, else [side].
-  static double bottomGap(double safeBottom) => math.max(safeBottom, side);
+  /// The owner (D-1924): the bar is docked across the bottom, its top edge an arc that rises [arc] at the middle.
+  static const double arc = AppSpace.md;
+
+  /// The room under the row: the home indicator's inset (painted by the bar itself).
+  static double bottomGap(double safeBottom) => safeBottom;
 
   @override
   Widget build(BuildContext context) {
@@ -2575,21 +2578,57 @@ class _BottomNav extends StatelessWidget {
         ),
       ),
     );
-    const outline = StadiumBorder();
     return ChromeBar(
-      child: Padding(
+      child: CustomPaint(
         key: const ValueKey('app.shell.bottom'),
-        padding: EdgeInsets.fromLTRB(side, 0, side, bottomGap(safeBottom)),
-        child: DecoratedBox(
-          decoration: ShapeDecoration(shape: outline, shadows: AppElevation.of(context, 2)),
-          child: ClipPath(
-            clipper: const ShapeBorderClipper(shape: outline),
-            child: AppFieldPaint(child: MediaQuery.removePadding(context: context, removeBottom: true, child: row)),
+        painter: _ArcShadow(color: c.shadowTone),
+        child: ClipPath(
+          clipper: const _ArcClip(),
+          child: AppFieldPaint(
+            child: Padding(
+              padding: EdgeInsets.only(top: arc, bottom: bottomGap(safeBottom)),
+              child: MediaQuery.removePadding(context: context, removeBottom: true, child: row),
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// The phone bar's outline (D-1924): straight sides and bottom, the top an arc from [_BottomNav.arc] down at the ends
+/// up to the box's top at the middle.
+Path _arcPath(Size size) {
+  const a = _BottomNav.arc;
+  return Path()
+    ..moveTo(0, a)
+    ..quadraticBezierTo(size.width / 2, -a, size.width, a)
+    ..lineTo(size.width, size.height)
+    ..lineTo(0, size.height)
+    ..close();
+}
+
+class _ArcClip extends CustomClipper<Path> {
+  const _ArcClip();
+
+  @override
+  Path getClip(Size size) => _arcPath(size);
+
+  @override
+  bool shouldReclip(_ArcClip old) => false;
+}
+
+/// The soft shade above the arc.
+class _ArcShadow extends CustomPainter {
+  const _ArcShadow({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawShadow(_arcPath(size), color, AppSpace.xs, false);
+
+  @override
+  bool shouldRepaint(_ArcShadow old) => old.color != color;
 }
 
 /// A group's slot on the phone bar (D-1340): the group's icon and label, active while one of its members is the open
@@ -2915,7 +2954,7 @@ class BottomNavMetrics {
   /// The floating bar's box: the stadium (its padding + the row) and the gap under it (the home-indicator inset, or 8).
   /// MobileShell's page reads it as its bottom padding, and the bar slides this far to hide.
   static double heightFor(BuildContext context) =>
-      _BottomNav.pad.vertical + rowFor(context) + _BottomNav.bottomGap(MediaQuery.paddingOf(context).bottom);
+      _BottomNav.arc + _BottomNav.pad.vertical + rowFor(context) + _BottomNav.bottomGap(MediaQuery.paddingOf(context).bottom);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
