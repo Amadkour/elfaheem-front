@@ -957,6 +957,23 @@ class _HingePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // the board catches the light from above, away from the spine
+    final all = Offset.zero & size;
+    canvas.drawRect(
+      all,
+      Paint()
+        ..shader = LinearGradient(
+          begin: hingeLeft ? Alignment.topRight : Alignment.topLeft,
+          end: hingeLeft ? Alignment.bottomLeft : Alignment.bottomRight,
+          colors: [
+            style.shine.withValues(alpha: 0.14),
+            style.shine.withValues(alpha: 0.0),
+            style.ink.withValues(alpha: 0.0),
+            style.ink.withValues(alpha: 0.18),
+          ],
+          stops: const [0, 0.35, 0.6, 1],
+        ).createShader(all),
+    );
     final w = size.width * 0.07;
     final rect = hingeLeft ? Rect.fromLTWH(0, 0, w, size.height) : Rect.fromLTWH(size.width - w, 0, w, size.height);
     canvas.drawRect(

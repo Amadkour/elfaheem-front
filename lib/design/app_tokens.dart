@@ -159,7 +159,7 @@ abstract final class AppBookMetrics {
   static const double lift = 0.10;
 
   /// The 3D hinge's perspective.
-  static const double perspective = 0.0011;
+  static const double perspective = 0.0008;
 
   /// A spread (two pages) needs the window this many times as wide as one page at full height; under it the book
   /// shows one page (a phone, a tablet held upright).

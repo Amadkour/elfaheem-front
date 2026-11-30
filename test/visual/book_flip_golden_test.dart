@@ -130,6 +130,7 @@ void main() {
       await _shot(tester, '${tag}_closed', size, (c) => c.debugPose(cover: 0), initial: 0);
       await _shot(tester, '${tag}_cover_half', size, (c) => c.debugPose(cover: 0.42), initial: 0);
       await _shot(tester, '${tag}_spread', size, (c) => c.debugPose());
+      await _shot(tester, '${tag}_first', size, (c) => c.debugPose(), initial: 1);
       await _shot(tester, '${tag}_curl40', size, (c) => c.debugPose(turn: 0.4));
       await _shot(tester, '${tag}_curl15', size, (c) => c.debugPose(turn: 0.15));
       await _shot(tester, '${tag}_back70', size, (c) => c.debugPose(turn: 0.7, forward: false));

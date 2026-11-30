@@ -6124,3 +6124,17 @@ under a hairline instead of mixed chips.
 ## D-1923 — sign-in reaches home sooner (2026-11-30)
 `completeSession` no longer awaits the push-token registration (web FCM getToken took seconds), and pressing Sign in
 starts downloading the role homes' web parts (`warmRoleHomes`) while the login request is on the wire.
+
+## D-1926 — a bought book opens like a real book (2026-11-30)
+Owner: the store reader opens "exactly like a real book". `BookFlipView` (lib/design/book/, plain values: a page count
+and a builder per page) draws a closed hard cover that opens on a 3D hinge, then turns pages with a curl we draw
+ourselves (no package): the fold is the bisector of corner → finger (`BookCurl`), the flap is reflected with its back
+page showing, the page beneath takes a shadow along the fold, the flap a crease and a highlight; gutter shadow, paper
+tone and the paper block's thickness on the outer edges. Spread on wide windows (`AppBookMetrics.spreadAspect`), one
+page on phones; drag a corner, tap the outer edges, arrow / Page keys; an Arabic book turns right to left
+(`storeBookRtl`: from its titles, else the app language); double tap zooms a page. Reduce motion: no hinge or curl,
+a drag slides and a tap turns at once. pdfrx renders pages to images at screen size and keeps only the pages around
+the reader (`StoreBookPages`). The web now reads a PDF in the same reader: the single-use link is fetched into
+memory (`storeFetchBytes`, SHA-256 checked) and nothing is kept; EPUB and other files still open by their link.
+Book geometry is in proportions of the page width (`AppBookMetrics`), not spacing tokens. The entry point stays
+`StoreReaderPage(itemId:, title:, load:, rtl:)`.
