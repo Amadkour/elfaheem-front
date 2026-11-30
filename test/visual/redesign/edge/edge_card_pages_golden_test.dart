@@ -105,7 +105,7 @@ void main() {
       ShellBadge.countOf = (_, _) => 0;
       AppConfig.lang = 'ar';
       debugDisableShadows = false;
-      for (final size in const [Size(1700, 1000), Size(1100, 900)]) {
+      for (final size in const [Size(1700, 1000), Size(1100, 900), Size(930, 700)]) {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = size;
         final items = [

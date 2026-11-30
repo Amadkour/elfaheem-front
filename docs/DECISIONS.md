@@ -6124,3 +6124,12 @@ under a hairline instead of mixed chips.
 ## D-1923 — sign-in reaches home sooner (2026-11-30)
 `completeSession` no longer awaits the push-token registration (web FCM getToken took seconds), and pressing Sign in
 starts downloading the role homes' web parts (`warmRoleHomes`) while the login request is on the wire.
+
+## D-1924 — the phone bar is an arch docked at the bottom (2026-11-30)
+Owner: not a floating stadium. The bar spans the screen's width at its bottom edge (the home indicator inset painted
+inside it) and its top edge is one arc rising `_BottomNav.arc` at the middle, with a soft shade above it.
+
+## D-1927 — the top bar's tools never shrink while the bar has room (2026-11-30)
+The bar row gave its lead (the logo / side's width) a loose Flexible, which held half the row back, so on a ~900 px
+window the tools were scaled down with empty bar beside them. The lead is now capped at a third and takes only what it
+needs. `onHeroMuted` rises from 0.90 while it reads under 4.5:1 on the hovered field (the flat petrol of D-1920).

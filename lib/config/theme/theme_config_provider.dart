@@ -632,7 +632,15 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
 
   /// Secondary text over a hero (the old `Colors.white70`).
   // 0.90: at 0.72 a subtitle on a hero stop that just passes AA fell to about 3:1 (the a11y guideline test found it)
-  Color get onHeroMuted => onHero.withValues(alpha: _hc ? 0.96 : 0.9);
+  // D-1927: and it rises (to full ink at most) while it would read under 4.5:1 on the field under a hover's divider
+  Color get onHeroMuted {
+    final under = Color.alphaBlend(heroDivider, kit.field.first);
+    var a = _hc ? 0.96 : 0.9;
+    while (a < 1 && contrastRatio(Color.alphaBlend(onHero.withValues(alpha: a), under), under) < 4.5) {
+      a = math.min(1.0, a + 0.02);
+    }
+    return onHero.withValues(alpha: a);
+  }
 
   /// Unselected icons / labels over the sidebar (the old `white.withValues(alpha: .42)`).
   Color get onHeroFaint => onHero.withValues(alpha: _hc ? 0.75 : 0.45);

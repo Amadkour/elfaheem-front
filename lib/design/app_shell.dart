@@ -1822,9 +1822,10 @@ class _TopBar extends StatelessWidget {
           // the owner asked for bigger tools on the bar (D-1900 v3)
           constraints: BoxConstraints(minHeight: AppDashSize.topBarWide + AppSpace.sm + top),
           padding: EdgeInsetsDirectional.only(start: lead == null ? AppSpace.lg : 0, end: AppSpace.lg, top: top),
-          child: Row(children: [
-            // the side's width on a wide window; a squeezed one gives it its share
-            if (lead != null) Flexible(child: lead!),
+          // the side's width on a wide window; a squeezed one caps it at a third, and the rest goes to the title,
+          // the search and the tools (a loose Flexible held half the row back, so the tools shrank, D-1927)
+          child: LayoutBuilder(builder: (context, row) => Row(children: [
+            if (lead != null) ConstrainedBox(constraints: BoxConstraints(maxWidth: row.maxWidth / 3), child: lead!),
             Expanded(child: LayoutBuilder(builder: (context, box) => Row(children: [
             Expanded(child: heading),
             if (palette != null) ...[
@@ -1853,7 +1854,7 @@ class _TopBar extends StatelessWidget {
               ),
             ),
             ]))),
-          ]),
+          ])),
         ),
         ),
       ),
@@ -2523,9 +2524,6 @@ class _BottomNav extends StatelessWidget {
 
   /// The stadium's padding around its row: wider at the ends, so the end tabs' pills clear the round ends.
   static const EdgeInsets pad = EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs);
-
-  /// The gap between the stadium and the screen's sides.
-  static const double side = AppSpace.xs;
 
   /// The owner (D-1924): the bar is docked across the bottom, its top edge an arc that rises [arc] at the middle.
   static const double arc = AppSpace.md;
