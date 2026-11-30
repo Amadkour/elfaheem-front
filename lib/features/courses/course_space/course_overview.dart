@@ -84,6 +84,7 @@ class CourseOverview extends StatefulWidget {
     required this.sessions,
     this.actions = const CourseOverviewActions(),
     this.now,
+    this.shelf,
     this.padding = const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.md),
   });
 
@@ -94,6 +95,10 @@ class CourseOverview extends StatefulWidget {
 
   /// "Now" (tests pin it); null → DateTime.now().
   final DateTime? now;
+
+  /// The course's book shelf (D-1925: the owner loads it, e.g. `CourseBookShelf`), full width under the rules; a
+  /// widget that has nothing to show draws `SizedBox.shrink()` and only leaves a gap.
+  final Widget? shelf;
   final EdgeInsetsGeometry padding;
 
   /// From this width: two columns.
@@ -150,7 +155,7 @@ class _CourseOverviewState extends State<CourseOverview> {
           if (!wide) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [appts, gap, week, gap, exams, gap, rules, for (final w in small) ...[gap, w]],
+              children: [appts, gap, week, gap, exams, gap, rules, ?widget.shelf, for (final w in small) ...[gap, w]],
             );
           }
           // the small cards two per row (a lone last one keeps half the width)
@@ -178,6 +183,7 @@ class _CourseOverviewState extends State<CourseOverview> {
               ),
               gap,
               rules,
+              ?widget.shelf,
               for (final r in rows) ...[gap, r],
             ],
           );

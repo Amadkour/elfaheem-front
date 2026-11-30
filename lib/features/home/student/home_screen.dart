@@ -22,6 +22,8 @@
 //                 next course, a slow light sweep (HomeJourneyCard, D-120 / D-309) → the whole path (JourneyPage,
 //                 drawn from the same block); no journey yet + the server's `journey_hint` → "Plan your learning
 //                 path" · Pick your interests (HomeJourneyInvite)
+//     my library  the newest books I own (≤ 8, /me/home's `library`) on a shelf (StoreBookShelf, D-1925) · All my
+//                 library → StoreLibraryPage; hidden when empty or with the store switched off
 //     inbox       ONE slim entry (InboxEntry: "3 to do · 2 unread · 1 overdue", the actionable count = to-dos +
 //                 unread notifications) → the inbox page on To do; beside Today on a wide window
 //     feeds       ads · organizations · other courses · categories · best teachers (HomeProvider's marketing call,
@@ -59,6 +61,9 @@ import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter_education_app/features/org/org_member_today.dart' show orgTodayEpoch;
 import 'package:flutter_education_app/features/calendar/calendar_models.dart' show CalEvent;
 import 'package:flutter_education_app/features/courses/home_course_list.dart';
+import 'package:flutter_education_app/features/store/store_api.dart' show storeOff;
+import 'package:flutter_education_app/features/store/store_library.dart' show StoreLibraryPage;
+import 'package:flutter_education_app/features/store/store_shelf.dart';
 import 'package:flutter_education_app/features/messaging/inbox/unified_inbox.dart' show InboxEntry, InboxItem, InboxScreen, inboxEntryCounts, inboxEntryShown;
 import 'package:flutter_education_app/features/courses/roadmap/journey_page.dart';
 import 'package:flutter_education_app/features/courses/roadmap/recommendations.dart' show showInterestsSheet;
@@ -793,6 +798,20 @@ class _Sections extends StatelessWidget {
             onUse: () => AppNavigator.openModule('rewards', targetId: champ.couponId),
           );
 
+    // my library (D-1925): the newest books I own on a shelf, from /me/home's `library` block (no request of its own)
+    final books = storeOff() ? const <StoreShelfBook>[] : homeLibraryBooks(home.library);
+    final shelf = books.isEmpty
+        ? null
+        : HomeSideCard(
+            key: const ValueKey('home.library'),
+            title: 'sd_h_library'.tr,
+            icon: Icons.local_library_rounded,
+            actionLabel: 'store_shelf_all'.tr,
+            onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                settings: const RouteSettings(name: '/store/library'), builder: (_) => const StoreLibraryPage())),
+            child: StoreBookShelf(books: books, onOpen: (b) => openStoreShelfBook(context, b)),
+          );
+
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       HomeA2Layout(
         greeting: null,
@@ -825,6 +844,7 @@ class _Sections extends StatelessWidget {
               featureKey: kStudyProfileFeatureKey,
               child: StudyPromptCard(onOpen: body.onCompleteStudy!, onDismiss: body.onDismissStudy!),
             ),
+          ?shelf,
           if (home.onboarding.isNotEmpty && !homeApplicationNeedsAction(home.onboarding))
             HomeApplicationCard(items: home.onboarding, onOpen: body.onOpenApplication),
         ],

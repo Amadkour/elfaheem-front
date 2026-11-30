@@ -993,6 +993,7 @@
   "GET /api/v1/sessions/{session_id:int}/studio/drafts",
   "GET /api/v1/store/checkout/pay",
   "GET /api/v1/store/checkout/return",
+  "GET /api/v1/store/courses/{course_id:int}/items",
   "GET /api/v1/store/dl/{token}",
   "GET /api/v1/store/items",
   "GET /api/v1/store/items/{item_id:int}",

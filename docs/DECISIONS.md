@@ -6133,3 +6133,16 @@ inside it) and its top edge is one arc rising `_BottomNav.arc` at the middle, wi
 The bar row gave its lead (the logo / side's width) a loose Flexible, which held half the row back, so on a ~900 px
 window the tools were scaled down with empty bar beside them. The lead is now capped at a third and takes only what it
 needs. `onHeroMuted` rises from 0.90 while it reads under 4.5:1 on the hovered field (the flat petrol of D-1920).
+## D-1925 — book shelves: My library on the student home, the teacher's books on the course page (2026-11-30)
+The store's bought items show as real books standing on a shelf (`lib/features/store/store_shelf.dart`): a cover
+with its spine on the reading start (Arabic books bind on the right), a crease and a gloss, one plank, sideways
+scroll; a hover / press / focus lifts the book and turns it on its spine (instant under Reduce motion).
+- Student home: `/me/home` carries `library` (my newest owned items, at most 8; [] with `student_tab_store` off), so
+  the home stays ONE call; "All my library" opens `StoreLibraryPage`. Hidden when empty or the store is off.
+- Course page: there is no course ↔ item link, so the shelf is "the teacher's books for this course" — the course
+  teacher's PUBLISHED items, the course's subject first (new `GET /api/v1/store/courses/{id}/items`, optional auth,
+  the browse's country rule and card, ≤ 12). Enrolled students and staff see it on the Overview (`CourseOverview.shelf`,
+  loaded by `CourseBookShelf` in the hub), visitors on About. Owned books carry a check and open in the reader;
+  others open `StoreItemPage`.
+- Opening an owned item has ONE path now, `openStoreLibraryItem` (store_library.dart), used by My Library and both
+  shelves, so a new reader slots in there once.

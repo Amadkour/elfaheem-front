@@ -365,6 +365,10 @@ class MeHome {
     return null;
   }
 
+  /// Students: my newest owned store items for the home's book shelf (D-1925), raw
+  /// (`StoreLibraryItem.fromHome`, features/store/store_models.dart); empty when none or from an older server.
+  List<Map<String, dynamic>> get library => meHomeMapList(raw['library']);
+
   /// My open admission cases (D-1210): `onboarding[]`, max 3; empty when none or from an older server.
   final List<MeOnboardingItem> onboarding;
 
