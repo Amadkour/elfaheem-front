@@ -1,6 +1,5 @@
 // The book reader's widget (D-1926): the curl's geometry, no overflow at any size / language, and the ways a page
 // turns (keys follow the book's direction, the edges, the controller, Reduce motion turns at once).
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
