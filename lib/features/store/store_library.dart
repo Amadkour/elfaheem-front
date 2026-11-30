@@ -5,11 +5,14 @@
 //                       • phone / desktop: the file is fetched through it and kept AES-CTR encrypted (StoreVault,
 //                         the offline-video scheme), then read in StoreReaderPage under ScreenSecurity; a kept copy
 //                         opens with no request. A file the reader cannot draw (EPUB) opens by its link.
-//                       • web: the link opens in the browser (nothing is kept).
+//                       • web: a PDF is fetched through it into memory only and read in the same reader
+//                         (store_fetch.dart, D-1926; nothing is kept); any other file opens by its link.
 //                     Reloads when an order is paid (StoreLibraryBus). Offline (D-1351): the list comes from the
 //                     device (ReadCache) and a kept copy opens as usual; a download says it needs a connection.
 //   StoreLibraryView  the page's body with plain values (test/ui/store_layout_test.dart)
 library;
+
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
@@ -20,6 +23,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/store/store_api.dart';
 import 'package:flutter_education_app/features/store/store_checkout.dart';
+import 'package:flutter_education_app/features/store/store_fetch.dart';
 import 'package:flutter_education_app/features/store/store_models.dart';
 import 'package:flutter_education_app/features/store/store_reader.dart';
 import 'package:flutter_education_app/features/store/store_vault.dart';
@@ -110,7 +114,17 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
     try {
       final d = await _api.download(it.itemId);
       final url = d.absolute();
-      if (!_vault.available || !it.isPdf) {
+      if (!_vault.available && it.isPdf) {
+        // the web: into memory only, straight into the reader; the bytes go when it closes
+        final bytes = await storeFetchBytes(url, sha256: d.sha256.isNotEmpty ? d.sha256 : it.sha256, onProgress: (p) {
+          if (mounted) setState(() => _progress[it.itemId] = p);
+        });
+        if (!mounted) return;
+        setState(() => _progress.remove(it.itemId));
+        await _read(it, load: () async => bytes);
+        return;
+      }
+      if (!it.isPdf) {
         await openExternalLink(url.toString(), failText: t('تعذّر فتح الرابط', 'The link could not be opened'));
         return;
       }
@@ -129,11 +143,16 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
     }
   }
 
-  Future<void> _read(StoreLibraryItem it) async {
+  Future<void> _read(StoreLibraryItem it, {Future<Uint8List> Function()? load}) async {
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
       settings: RouteSettings(name: '/store/library/${it.itemId}'),
-      builder: (_) => StoreReaderPage(itemId: it.itemId, title: it.title, load: () => _vault.read(it.itemId)),
+      builder: (_) => StoreReaderPage(
+        itemId: it.itemId,
+        title: it.title,
+        load: load ?? () => _vault.read(it.itemId),
+        rtl: storeBookRtl(it.titleAr, it.titleEn),
+      ),
     ));
   }
 
@@ -225,7 +244,7 @@ class StoreLibraryView extends StatelessWidget {
   /// Downloads in progress (0..1).
   final Map<int, double> progress;
 
-  /// False on the web: "Open" opens the link.
+  /// False on the web: nothing is kept; a PDF is read from memory, anything else opens by its link.
   final bool keepsFiles;
   final bool loading;
   final String? error;
@@ -299,8 +318,8 @@ class _ItemRow extends StatelessWidget {
       if (view.keepsFiles && kept) t('محفوظ على الجهاز', 'On this device'),
     ].join(' · ');
     final last = item.lastDownloadAt;
-    final readable = view.keepsFiles && item.isPdf;
-    final label = readable && kept
+    final readable = item.isPdf;
+    final label = readable && (kept || !view.keepsFiles)
         ? t('اقرأ', 'Read')
         : readable
             ? t('نزّل واقرأ', 'Download & read')
@@ -346,7 +365,7 @@ class _ItemRow extends StatelessWidget {
             busy: p != null,
             onPressed: p != null ? null : () => view.onOpen?.call(item),
           ),
-          if (readable && kept) ...[
+          if (readable && kept && view.keepsFiles) ...[
             AppButton.ghost(
               label: t('نزّل من جديد', 'Download again'),
               icon: Icons.download_rounded,
