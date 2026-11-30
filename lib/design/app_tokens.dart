@@ -139,6 +139,33 @@ class AppMotion {
   bool get off => _off;
 }
 
+/// The book reader (D-1926): proportions of one page's width, so a phone page and a desktop spread look like the
+/// same book, and the two motions. A drag follows the finger; Reduce motion turns the curl into a plain slide.
+abstract final class AppBookMetrics {
+  /// One page turn (tap, key, or the rest of a released drag) and the hard cover's hinge.
+  static const Duration turn = Duration(milliseconds: 560);
+  static const Duration cover = Duration(milliseconds: 820);
+
+  /// The paper block's visible thickness at most, beside the outer edge of the pages.
+  static const double edge = 0.024;
+
+  /// How far the board of a hard cover reaches past the paper.
+  static const double overhang = 0.02;
+
+  /// The gutter's shadow, from the spine into the page.
+  static const double gutter = 0.14;
+
+  /// How high a turning corner lifts at mid-turn, of the page height.
+  static const double lift = 0.10;
+
+  /// The 3D hinge's perspective.
+  static const double perspective = 0.0008;
+
+  /// A spread (two pages) needs the window this many times as wide as one page at full height; under it the book
+  /// shows one page (a phone, a tablet held upright).
+  static const double spreadAspect = 1.6;
+}
+
 /// Touch targets.
 abstract final class AppTouch {
   static const double min = 48;
