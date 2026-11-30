@@ -14,10 +14,11 @@
 library;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter_education_app/design/app_tokens.dart' show AppWidth;
+import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace, AppWidth;
 import 'package:flutter_education_app/design/app_states.dart' show AppNeedsConnection;
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart' show offlineBlocked;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/store/store_shelf.dart' show CourseBookShelf;
 import 'package:flutter_education_app/features/games/breaks/play_now_card.dart';
 import 'package:flutter_education_app/features/games/breaks/study_tracker.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -644,6 +645,9 @@ class _CoursePageState extends State<_CoursePage> {
             const AboutTab(),
             // the teaching team (assistants) of an enrolled student's course, from the profile
             if (c.isEnrolled && courseId != null) CourseTeamBlock(hub: _hub),
+            // a visitor meets the teacher's books here (an enrolled student has them on the overview, D-1925)
+            if ((!c.isEnrolled || archived) && courseId != null)
+              CourseBookShelf(courseId: courseId, padding: const EdgeInsets.only(top: AppSpace.md)),
           ],
         ),
       ),

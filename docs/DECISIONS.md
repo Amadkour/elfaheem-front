@@ -6124,3 +6124,17 @@ under a hairline instead of mixed chips.
 ## D-1923 — sign-in reaches home sooner (2026-11-30)
 `completeSession` no longer awaits the push-token registration (web FCM getToken took seconds), and pressing Sign in
 starts downloading the role homes' web parts (`warmRoleHomes`) while the login request is on the wire.
+
+## D-1925 — book shelves: My library on the student home, the teacher's books on the course page (2026-11-30)
+The store's bought items show as real books standing on a shelf (`lib/features/store/store_shelf.dart`): a cover
+with its spine on the reading start (Arabic books bind on the right), a crease and a gloss, one plank, sideways
+scroll; a hover / press / focus lifts the book and turns it on its spine (instant under Reduce motion).
+- Student home: `/me/home` carries `library` (my newest owned items, at most 8; [] with `student_tab_store` off), so
+  the home stays ONE call; "All my library" opens `StoreLibraryPage`. Hidden when empty or the store is off.
+- Course page: there is no course ↔ item link, so the shelf is "the teacher's books for this course" — the course
+  teacher's PUBLISHED items, the course's subject first (new `GET /api/v1/store/courses/{id}/items`, optional auth,
+  the browse's country rule and card, ≤ 12). Enrolled students and staff see it on the Overview (`CourseOverview.shelf`,
+  loaded by `CourseBookShelf` in the hub), visitors on About. Owned books carry a check and open in the reader;
+  others open `StoreItemPage`.
+- Opening an owned item has ONE path now, `openStoreLibraryItem` (store_library.dart), used by My Library and both
+  shelves, so a new reader slots in there once.

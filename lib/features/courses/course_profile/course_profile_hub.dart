@@ -44,6 +44,7 @@ import 'package:flutter_education_app/features/rag/rag_chat_screen.dart' show Ra
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_announcements.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_models.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_parts.dart';
+import 'package:flutter_education_app/features/store/store_shelf.dart' show CourseBookShelf;
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_screen.dart' show CourseProfileScreen, cpErrorMessage;
 
 /// Tab ids the profile adds to the course page.
@@ -651,7 +652,15 @@ CourseSpaceTab courseOverviewTab({
           onAction: hub.load,
         );
       }
-      return CourseOverview(page: page, staff: staff, sessions: courseApptRows(p), actions: actions(p), padding: EdgeInsets.zero);
+      return CourseOverview(
+        page: page,
+        staff: staff,
+        sessions: courseApptRows(p),
+        actions: actions(p),
+        // the teacher's books for this course (D-1925): loaded here, nothing drawn until there is one
+        shelf: CourseBookShelf(courseId: hub.courseId, padding: const EdgeInsets.only(top: AppSpace.md)),
+        padding: EdgeInsets.zero,
+      );
     },
   ),
 );
