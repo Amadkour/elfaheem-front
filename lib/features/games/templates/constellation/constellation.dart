@@ -139,7 +139,11 @@ class ConstellationViewState extends State<ConstellationView> {
     }
     _item = s.items.length;
     _round = null;
-    if (!s.finished) s.finish('done');
+    // after this frame: the last set ends inside the game's update, never finish the round from there
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !s.finished) s.finish('done');
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
     _refresh();
   }
 
@@ -211,7 +215,7 @@ class ConstellationViewState extends State<ConstellationView> {
     final actions = <Widget>[
       if (_hasAudio) ...[
         StageListenButton(surface: sf, onPressed: _play),
-        StageReciterSwitch(surface: sf, loader: widget.reciters, currentKey: s.reciter?['key'] as String?),
+        StageReciterSwitch(surface: sf, loader: widget.reciters, currentKey: s.reciter?['key'] as String?, session: s),
       ],
     ];
     final promptText = Text(

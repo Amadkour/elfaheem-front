@@ -6,10 +6,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/games/bases/stage_kit.dart' show StageReciterSwitch, StageSurface;
+import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/deferred_hold.dart';
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
 import 'package:flutter_education_app/features/games/core/game_guard.dart';
+import 'package:flutter_education_app/features/games/core/game_items.dart' show GameItem, ItemType;
 import 'package:flutter_education_app/features/games/core/game_session.dart';
+import 'package:flutter_education_app/features/games/templates/car_race/car_race.dart' show CarRaceTemplate;
 import 'package:flutter_education_app/features/games/shell/game_shell.dart';
 import 'package:flutter_education_app/features/games/templates/robot_coding/robot_coding.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -264,6 +268,62 @@ void main() {
       s.resume();
       await robot.spin(tester, 1000);
       expect(s.finished, isTrue);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('fix 14: the reciter list holds the round', () {
+    Future<GameReciterList> reciters() async => const GameReciterList(
+          items: [GameReciter(key: 'alafasy', nameAr: 'العفاسي', nameEn: 'Alafasy'), GameReciter(key: 'husary', nameAr: 'الحصري', nameEn: 'Husary')],
+          effective: 'alafasy',
+        );
+
+    Future<void> pumpSwitch(WidgetTester tester, GameSession s) => tester.pumpWidget(layoutHost(Builder(
+          builder: (context) => Center(child: StageReciterSwitch(surface: StageSurface(AgeTheme.of(context), context), loader: reciters, session: s)),
+        )));
+
+    testWidgets('paused while the list is open, running again after the pick', (tester) async {
+      final s = GameSession(items: const [])..start();
+      addTearDown(s.dispose);
+      await pumpSwitch(tester, s);
+      await tester.tap(find.byIcon(Icons.record_voice_over_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('Husary'), findsOneWidget);
+      expect(s.pausedBy(GamePauseReason.user), isTrue);
+      await tester.tap(find.text('Husary'));
+      await tester.pumpAndSettle();
+      expect(s.paused, isFalse);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the own pause of the person is kept', (tester) async {
+      final s = GameSession(items: const [])..start();
+      addTearDown(s.dispose);
+      s.pause();
+      await pumpSwitch(tester, s);
+      await tester.tap(find.byIcon(Icons.record_voice_over_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Husary'));
+      await tester.pumpAndSettle();
+      expect(s.pausedBy(GamePauseReason.user), isTrue);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('fix 16: the round ends after the frame', () {
+    testWidgets('Car Race with nothing to play finishes after its first frame, never inside it', (tester) async {
+      final s = GameSession(items: [
+        GameItem(n: 0, type: ItemType.selectAll, body: const {
+          'options': ['a', 'b'],
+          'answers': [0],
+        }),
+      ])..start();
+      addTearDown(s.dispose);
+      await tester.pumpWidget(layoutHost(const CarRaceTemplate(silent: true).build(s)));
+      expect(tester.takeException(), isNull);
+      await tester.pump();
+      expect(s.finished, isTrue);
+      expect(s.endedBy, 'done');
       await tester.pumpWidget(const SizedBox());
     });
   });

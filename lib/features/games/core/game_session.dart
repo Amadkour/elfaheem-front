@@ -327,6 +327,18 @@ class GameSession extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Holds the round while [body] runs (a sheet over the game: the reciter list), unless the person's own pause holds
+  /// it already; lifted when [body] ends, also when it throws.
+  Future<T> heldDuring<T>(Future<T> Function() body) async {
+    final mine = !pausedBy(GamePauseReason.user);
+    if (mine) pause(GamePauseReason.user);
+    try {
+      return await body();
+    } finally {
+      if (mine) resume(GamePauseReason.user);
+    }
+  }
+
   /// Lifts [by]; the round runs again when no other reason holds it.
   void resume([GamePauseReason by = GamePauseReason.user]) {
     if (_disposed || !_pauses.remove(by) || _pauses.isNotEmpty || !paused) return;

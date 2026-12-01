@@ -557,7 +557,11 @@ class CarRaceViewState extends State<CarRaceView> {
     }
     _item = s.items.length;
     _gates = const [];
-    if (!s.finished) s.finish('done');
+    // after this frame: the last fork resolves inside the game's update, never finish the round from there
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !s.finished) s.finish('done');
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
     _refresh();
   }
 
@@ -662,6 +666,11 @@ class CarRaceViewState extends State<CarRaceView> {
       return;
     }
     if (!mounted) return;
+    // the round waits while the list is open and until the new voice is set
+    await s.heldDuring(() => _pickReciter(list));
+  }
+
+  Future<void> _pickReciter(GameReciterList list) async {
     final key = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,

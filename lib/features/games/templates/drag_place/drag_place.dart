@@ -392,7 +392,7 @@ class _DragPlaceGameState extends State<DragPlaceGame> {
           AppSpace.gapSm,
           Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
             StageListenButton(surface: sf, onPressed: _play),
-            StageReciterSwitch(surface: sf, loader: widget.reciters, currentKey: s.reciter?['key'] as String?),
+            StageReciterSwitch(surface: sf, loader: widget.reciters, currentKey: s.reciter?['key'] as String?, session: s),
           ]),
         ],
       ]),

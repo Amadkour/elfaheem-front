@@ -139,7 +139,7 @@ class _MapAdventureGameState extends State<MapAdventureGame> {
         AppSpace.gapSm,
         Align(
           alignment: AlignmentDirectional.centerEnd,
-          child: StageReciterSwitch(surface: sf, loader: widget.reciters, currentKey: widget.session.reciter?['key'] as String?),
+          child: StageReciterSwitch(surface: sf, loader: widget.reciters, currentKey: widget.session.reciter?['key'] as String?, session: widget.session),
         ),
       ],
     ]);
