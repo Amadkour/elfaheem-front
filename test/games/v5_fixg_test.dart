@@ -11,11 +11,13 @@ import 'package:flutter_education_app/features/games/core/game_audio.dart';
 import 'package:flutter_education_app/features/games/core/game_guard.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/shell/game_shell.dart';
+import 'package:flutter_education_app/features/games/templates/robot_coding/robot_coding.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ui/layout_harness.dart';
 import 'v4_audio_test.dart' show FakeSfx, FakeVoice, NoCache;
+import 'v4_robot_coding_test.dart' as robot;
 
 /// A voice that can hold its place (the real one can).
 class PausingVoice extends FakeVoice implements PausableVoice {
@@ -221,6 +223,48 @@ void main() {
       expect(find.text('failed'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       expect(s.pausedBy(GamePauseReason.loading), isFalse, reason: 'a loader that went away holds nothing');
+    });
+  });
+
+  group('fix 12: Robot Coding stands still while paused', () {
+    testWidgets('the run animation and the auto-advance wait for the round', (tester) async {
+      robot.phone(tester);
+      final s = GameSession(items: [robot.item(0), robot.item(1)], templateKey: 'robot_coding')..start();
+      addTearDown(s.dispose);
+      await tester.pumpWidget(layoutHost(RobotCodingView(session: s, silent: true, advanceMs: 500), scaffold: false));
+      await robot.spin(tester, 600);
+      for (final c in ['F', 'F', 'R', 'F', 'F']) {
+        await tester.tap(find.byKey(ValueKey('cmd-$c')));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.tap(find.byKey(const ValueKey('run')));
+      await tester.pump(const Duration(milliseconds: 300));
+      s.pause();
+      await robot.spin(tester, 4000);
+      expect(s.trace, isEmpty, reason: 'the robot waits while the round is paused');
+      s.resume();
+      await robot.spin(tester, 4000);
+      expect(s.trace, hasLength(1));
+      final view = tester.state<RobotCodingViewState>(find.byType(RobotCodingView));
+      expect(view.itemIndex, 1, reason: 'the auto-advance ran');
+
+      // the second item: solved, then paused before the advance
+      for (final c in ['F', 'F', 'R', 'F', 'F']) {
+        await tester.tap(find.byKey(ValueKey('cmd-$c')));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.tap(find.byKey(const ValueKey('run')));
+      for (var i = 0; i < 100 && s.trace.length < 2; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(s.trace, hasLength(2));
+      s.pause();
+      await robot.spin(tester, 2000);
+      expect(s.finished, isFalse, reason: 'no advance while paused');
+      s.resume();
+      await robot.spin(tester, 1000);
+      expect(s.finished, isTrue);
+      await tester.pumpWidget(const SizedBox());
     });
   });
 }
