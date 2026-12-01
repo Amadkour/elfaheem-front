@@ -36,7 +36,7 @@ void main() {
   testWidgets('subject page: the book opens in place (every size, no sheet)', (t) async {
     await expectNoLayoutErrors(
       t,
-      () => demoSubjectSpace(),
+      () => demoSubjectSpace(bookAuto: false),
       act: (t) async {
         await t.tap(bookLabelled('sb_subj_tap_book_hint'));
         await t.pump(const Duration(milliseconds: 400));
@@ -49,7 +49,7 @@ void main() {
   testWidgets('subject page: the open book closes again', (t) async {
     await expectNoLayoutErrors(
       t,
-      () => demoSubjectSpace(),
+      () => demoSubjectSpace(bookAuto: false),
       act: (t) async {
         await t.tap(bookLabelled('sb_subj_tap_book_hint'));
         await t.pump(const Duration(milliseconds: 400));

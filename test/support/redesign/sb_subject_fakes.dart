@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent;
+import 'package:flutter_education_app/features/courses/course_space/course_bookmark_api.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_space.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
@@ -42,8 +43,53 @@ List<SubjectStep> demoSubjectSteps({bool live = true, int extra = 0}) {
   ];
 }
 
-/// The subject page with the live class on (or the next class on Tuesday).
-Widget demoSubjectSpace({bool live = true}) => SubjectSpace(
+/// The bookmark of course 41 in each state (V5 B2): nothing done yet, lesson 1 done with the live class next, the
+/// whole course done with its certificate.
+CourseBookmark demoBookmark(CourseBookmarkState state) => CourseBookmark(
+      courseId: 41,
+      state: state,
+      progress: switch (state) { CourseBookmarkState.start => 0, CourseBookmarkState.resume => .25, CourseBookmarkState.review => 1 },
+      done: switch (state) { CourseBookmarkState.start => 0, CourseBookmarkState.resume => 6, CourseBookmarkState.review => 24 },
+      total: 24,
+      last: state == CourseBookmarkState.start
+          ? null
+          : CourseBookmarkStep(
+              sessionId: state == CourseBookmarkState.review ? 12 : 7,
+              materialId: 3,
+              kind: 'material',
+              title: state == CourseBookmarkState.review ? sbT('اختبار الوحدة', 'Unit test') : sbT('الدوال: المجال والمدى', 'Functions: domain and range'),
+              at: DateTime.utc(2026, 11, 29, 17, 30),
+            ),
+      next: state == CourseBookmarkState.review
+          ? null
+          : CourseBookmarkStep(
+              sessionId: state == CourseBookmarkState.start ? 7 : 8,
+              kind: 'session',
+              title: state == CourseBookmarkState.start ? sbT('الدوال: المجال والمدى', 'Functions: domain and range') : sbT('الدوال الأسية', 'Exponential functions'),
+            ),
+      streakDays: state == CourseBookmarkState.start ? 0 : 5,
+      lastActivityAt: state == CourseBookmarkState.start ? null : DateTime.utc(2026, 11, 30, 18),
+      certificateId: state == CourseBookmarkState.review ? 9 : null,
+    );
+
+/// The subject page with the live class on (or the next class on Tuesday). [bookmark] gives the book its bookmark
+/// and picture pages; [bookAuto] false keeps the book closed until it is tapped.
+Widget demoSubjectSpace({
+  bool live = true,
+  bool bookAuto = true,
+  CourseBookmarkState? bookmark,
+  ImageProvider? image,
+  void Function(int sessionId, int? materialId)? onBookStep,
+  void Function(int certificateId)? onCertificate,
+}) =>
+    SubjectSpace(
+      bookAuto: bookAuto,
+      courseId: bookmark == null ? null : 41,
+      imageUrl: bookmark == null ? null : '',
+      image: image,
+      bookmarkLoader: bookmark == null ? null : (_) async => demoBookmark(bookmark),
+      onBookStep: onBookStep,
+      onCertificate: onCertificate ?? (bookmark == null ? null : (_) {}),
       title: sbT('الرياضيات', 'Mathematics'),
       subject: 'math',
       grade: sbT('الصف الثاني الثانوي', 'Grade 11'),

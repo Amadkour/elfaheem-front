@@ -4,9 +4,13 @@
 // avatar, the live and next-class cards, one step of "مسارك في المادة" and the tool rows. Plain values only.
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RendererBinding;
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -14,7 +18,9 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_bookmark_api.dart' show kCourseBookFeature;
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart' show CourseSpaceAction;
+import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Sizes (the reference's book: 290 × 400; on the page it is half the page wide, at most AppHeroMetrics.bookMaxWide)
@@ -44,6 +50,19 @@ Size subjectBookPage(Size closed, double room) =>
 const double _kCoilRing = 10;
 const double _kRibbon = 14;
 const double _kAvatarRing = 3;
+
+/// The bookmark page's ribbon (wider than the cover's: it carries the swallow tail).
+const double _kBookmarkRibbon = 22;
+
+/// A mouse must rest on the book this long before it opens (a pointer that only crosses it opens nothing).
+const Duration kSubjectBookHoverIntent = Duration(milliseconds: 150);
+
+/// On a touch screen the book must stay whole on screen this long before it opens (a fling past it opens nothing).
+const Duration kSubjectBookViewIntent = Duration(milliseconds: 300);
+
+/// Touch: the book opens once it is whole on screen and closes when less than this share of it is left (so a
+/// small scroll while reading the open pages does not shut it).
+const double kSubjectBookLeaveShare = .5;
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Plain values
@@ -102,6 +121,46 @@ class SubjectTool {
   final AppAccent? accent;
   final String? featureKey;
 }
+
+/// Where the student is in the course, for the book's bookmark page (V5 B2).
+enum SubjectBookmarkState { start, resume, review }
+
+/// The bookmark page of the open book: the last thing done, the next step and its one button. Plain values; the
+/// subject page fills it from `GET /courses/{id}/bookmark`.
+class SubjectBookmark {
+  const SubjectBookmark({
+    required this.state,
+    this.lastTitle,
+    this.lastAt,
+    this.nextTitle,
+    this.onContinue,
+    this.streakDays = 0,
+    this.lastActivityAt,
+    this.onCertificate,
+  });
+
+  final SubjectBookmarkState state;
+
+  /// The last lesson or activity finished, and when (UTC).
+  final String? lastTitle;
+  final DateTime? lastAt;
+
+  /// The next step's title.
+  final String? nextTitle;
+
+  /// "ابدأ من هنا" / "كمّل" / "مراجعة": opens the step. Null hides the button.
+  final VoidCallback? onContinue;
+  final int streakDays;
+  final DateTime? lastActivityAt;
+
+  /// The course's certificate (state review, issued). Null hides the button.
+  final VoidCallback? onCertificate;
+}
+
+/// "٣ أيام متتالية", "يوم واحد".
+String sbStreak(int n) => appDigits(countText(n,
+    ar1: 'يوم متتالٍ', ar2: 'يومان متتاليان', arFew: '{n} أيام متتالية', arMany: '{n} يومًا متتاليًا',
+    en1: '1 day in a row', en: '{n} days in a row'));
 
 String sbDigits(Object n) => appDigits('$n');
 
@@ -201,7 +260,20 @@ class SubjectBook extends StatelessWidget {
     this.size = kSubjectBookWide,
     this.showOpenChip = true,
     this.face,
+    this.imageUrl,
+    this.image,
+    this.bookmark,
   });
+
+  /// The course's picture: with it (even empty: the subject's plate stands in) the cover's back is the picture
+  /// page — picture, title, progress ring. Null keeps the first lessons there.
+  final String? imageUrl;
+
+  /// A picture already in hand; wins over [imageUrl].
+  final ImageProvider? image;
+
+  /// Set: the inside page is the bookmark page (kill switch `course.book`), else the facts.
+  final SubjectBookmark? bookmark;
 
   /// Set: only that face, at [size] (the stage draws the three and turns the cover).
   final SubjectBookFace? face;
@@ -225,14 +297,34 @@ class SubjectBook extends StatelessWidget {
   /// The open pages' padding: tight on a small page, a step roomier on a phone's page, full from the wide size.
   double get _pagePad => _small ? AppSpace.xs : (size.width < kSubjectBookWide.width ? AppSpace.sm : AppSpace.lg);
 
+  Widget _inside() {
+    final mark = bookmark;
+    if (mark == null || AppConfig.disableList.contains(kCourseBookFeature)) {
+      return _InsidePage(facts: facts, note: note, small: _small, pad: _pagePad);
+    }
+    return ParentComponent(featureKey: kCourseBookFeature, child: _BookmarkPage(mark: mark, small: _small, pad: _pagePad));
+  }
+
+  Widget _back() => image == null && imageUrl == null
+      ? _CoverBack(progress: progress, label: progressLabel, toc: toc, small: _small, pad: _pagePad)
+      : _PictureBack(
+          title: title,
+          subject: subject,
+          imageUrl: imageUrl,
+          image: image,
+          progress: progress,
+          label: progressLabel,
+          small: _small,
+          pad: _pagePad,
+        );
+
   @override
   Widget build(BuildContext context) {
     switch (face) {
       case SubjectBookFace.inside:
-        return SizedBox.fromSize(size: size, child: _InsidePage(facts: facts, note: note, small: _small, pad: _pagePad));
+        return SizedBox.fromSize(size: size, child: _inside());
       case SubjectBookFace.back:
-        return SizedBox.fromSize(
-            size: size, child: _CoverBack(progress: progress, label: progressLabel, toc: toc, small: _small, pad: _pagePad));
+        return SizedBox.fromSize(size: size, child: _back());
       case SubjectBookFace.cover:
         return SizedBox.fromSize(
           size: size,
@@ -245,11 +337,8 @@ class SubjectBook extends StatelessWidget {
     final spread = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox.fromSize(size: size, child: _InsidePage(facts: facts, note: note, small: _small, pad: _pagePad)),
-        SizedBox.fromSize(
-          size: size,
-          child: _CoverBack(progress: progress, label: progressLabel, toc: toc, small: _small, pad: _pagePad),
-        ),
+        SizedBox.fromSize(size: size, child: _inside()),
+        SizedBox.fromSize(size: size, child: _back()),
       ],
     );
     final cover = SizedBox.fromSize(
@@ -592,12 +681,374 @@ class _CoverBack extends StatelessWidget {
   }
 }
 
-/// The book where it sits on the hero, opening like a real one (the owner, D-1929): a tap turns the cover on its spine
-/// in 3D. The inside page shows where the book lies, and the cover's back lands flat on the other side of the spine,
+/// The page's size on screen over the size it is drawn at (the stage draws a face at the reference size and scales it
+/// down on a small book). A button on a page divides its touch size by it, so it is still a full target under a
+/// finger.
+class SubjectBookScale extends InheritedWidget {
+  const SubjectBookScale({super.key, required this.scale, required super.child});
+
+  final double scale;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SubjectBookScale>()?.scale ?? 1;
+
+  @override
+  bool updateShouldNotify(SubjectBookScale old) => old.scale != scale;
+}
+
+/// The course's picture on a page: the picture over the subject's plate (which stays when there is no picture, or
+/// it fails to load).
+class _BookPicture extends StatelessWidget {
+  const _BookPicture({required this.subject, this.imageUrl, this.image});
+
+  final String? subject, imageUrl;
+  final ImageProvider? image;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final s = subjectColors(context, subject);
+    final plate = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [Color.lerp(s.tone.color, c.onHero, .28)!, s.tone.color],
+        ),
+      ),
+      child: Center(child: Icon(Icons.auto_stories_rounded, size: AppIconSize.hero, color: s.fg)),
+    );
+    final url = imageUrl ?? '';
+    final provider = image ?? (url.startsWith('http') ? NetworkImage(url) : null);
+    if (provider == null) return plate;
+    return Stack(fit: StackFit.expand, children: [
+      plate,
+      Image(
+        image: provider,
+        fit: BoxFit.cover,
+        excludeFromSemantics: true,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        frameBuilder: (context, child, frame, sync) => sync
+            ? child
+            : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: AppMotion.of(context).slow, child: child),
+      ),
+    ]);
+  }
+}
+
+/// The cover's back as the picture page (V5 B2): the course's picture, its title and the progress ring.
+class _PictureBack extends StatelessWidget {
+  const _PictureBack({
+    required this.title,
+    required this.subject,
+    required this.imageUrl,
+    required this.image,
+    required this.progress,
+    required this.label,
+    required this.small,
+    required this.pad,
+  });
+
+  final String title;
+  final String? subject, imageUrl, label;
+  final ImageProvider? image;
+  final double? progress;
+  final bool small;
+  final double pad;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    return Container(
+      padding: EdgeInsets.all(pad),
+      decoration: BoxDecoration(
+        color: set.tint,
+        borderRadius: const BorderRadiusDirectional.horizontal(
+          start: Radius.circular(AppRadius.tile),
+          end: Radius.circular(AppSpace.xxs),
+        ),
+        boxShadow: AppShadow.card(context),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              child: _BookPicture(subject: subject, imageUrl: imageUrl, image: image),
+            ),
+          ),
+          SizedBox(height: small ? AppSpace.xxs : AppSpace.sm),
+          Row(children: [
+            if (progress != null) ...[
+              AppProgressRing(value: progress!, size: small ? AppDashSize.ringSm : AppDashSize.disc),
+              const SizedBox(width: AppSpace.xs),
+            ],
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, maxLines: small ? 1 : 2, overflow: TextOverflow.ellipsis,
+                      style: (small ? AppType.label(context) : AppType.section(context))
+                          .copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                  if (!small && label != null)
+                    Text(label!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+/// The bookmark page (V5 B2), where the facts were: a ribbon, the last thing done and its date, the next step with
+/// its one button ("ابدأ من هنا" / "كمّل" / "مراجعة", and the certificate once it is issued), the streak and the
+/// last day of activity.
+class _BookmarkPage extends StatelessWidget {
+  const _BookmarkPage({required this.mark, required this.small, required this.pad});
+
+  final SubjectBookmark mark;
+  final bool small;
+  final double pad;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final warm = c.kit.warmTone;
+    final touch = AppTouch.min / SubjectBookScale.of(context);
+    final start = mark.state == SubjectBookmarkState.start;
+    final review = mark.state == SubjectBookmarkState.review;
+    final kicker = AppType.label(context).copyWith(color: warm.ink, fontWeight: FontWeight.w600);
+    final title = (small ? AppType.label(context) : AppType.section(context))
+        .copyWith(color: c.textDark, fontWeight: FontWeight.w600);
+    final last = mark.lastTitle ?? '';
+    final next = mark.nextTitle ?? '';
+    final action = (start ? 'v5_book_start' : review ? 'v5_book_review' : 'v5_book_continue').tr;
+    final ribbon = small ? _kBookmarkRibbon / 2 : _kBookmarkRibbon;
+    final texts = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text((start ? 'v5_book_start_note' : review ? 'v5_book_done_all' : 'v5_book_last_done').tr, style: kicker),
+        if (last.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Text(last, maxLines: 2, overflow: TextOverflow.ellipsis, style: title),
+          if (mark.lastAt != null) Text(AppTime.date(mark.lastAt!), style: AppType.meta(context)),
+        ],
+        if (next.isNotEmpty) ...[
+          SizedBox(height: small ? AppSpace.xs : AppSpace.md),
+          Text('v5_book_next'.tr, style: kicker),
+          const SizedBox(height: AppSpace.xxs),
+          Text(next, maxLines: 2, overflow: TextOverflow.ellipsis, style: title),
+        ],
+      ],
+    );
+    final foot = <(IconData, String)>[
+      if (mark.streakDays > 0) (Icons.local_fire_department_rounded, sbStreak(mark.streakDays)),
+      if (mark.lastActivityAt != null)
+        (Icons.event_available_rounded, sbFill('v5_book_last_activity', {'date': AppTime.date(mark.lastActivityAt!)})),
+    ];
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: warm.tint,
+        borderRadius: const BorderRadiusDirectional.horizontal(
+          start: Radius.circular(AppSpace.xxs),
+          end: Radius.circular(AppRadius.tile),
+        ),
+        boxShadow: AppShadow.card(context),
+      ),
+      child: Stack(children: [
+        PositionedDirectional(
+          end: pad,
+          top: 0,
+          child: ExcludeSemantics(
+            child: ClipPath(
+              clipper: const _SwallowTail(),
+              child: Container(
+                width: ribbon,
+                height: small ? AppSpace.lg : AppSpace.xxl + AppSpace.xs,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [c.kit.warmOnDark, c.kit.warm],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.all(pad),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // a fixed-shape page: large text scales the lines down instead of spilling out
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(end: ribbon + AppSpace.xs),
+                  child: LayoutBuilder(
+                    builder: (context, box) => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.topStart,
+                      child: SizedBox(width: box.maxWidth, child: texts),
+                    ),
+                  ),
+                ),
+              ),
+              if (mark.onContinue != null || mark.onCertificate != null) ...[
+                const SizedBox(height: AppSpace.xs),
+                Row(children: [
+                  if (mark.onContinue != null)
+                    Expanded(
+                      child: _BookButton(
+                        key: const ValueKey('book_continue'),
+                        label: action,
+                        hint: next.isEmpty ? action : sbFill('v5_book_step_hint', {'action': action, 'title': next}),
+                        icon: review ? Icons.replay_rounded : Icons.arrow_forward_rounded,
+                        onTap: mark.onContinue!,
+                        minHeight: touch,
+                      ),
+                    ),
+                  if (mark.onContinue != null && mark.onCertificate != null) const SizedBox(width: AppSpace.xs),
+                  if (mark.onCertificate != null)
+                    Expanded(
+                      child: _BookButton(
+                        key: const ValueKey('book_certificate'),
+                        label: 'v5_book_certificate'.tr,
+                        icon: Icons.workspace_premium_rounded,
+                        onTap: mark.onCertificate!,
+                        minHeight: touch,
+                        filled: false,
+                      ),
+                    ),
+                ]),
+              ],
+              if (foot.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.xs),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final (icon, text) in foot)
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(icon, size: AppIconSize.sm, color: warm.ink),
+                          const SizedBox(width: AppSpace.xxs),
+                          Text(text, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
+                        ]),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A ribbon's end: a V cut into the bottom.
+class _SwallowTail extends CustomClipper<Path> {
+  const _SwallowTail();
+
+  @override
+  Path getClip(Size size) => Path()
+    ..lineTo(size.width, 0)
+    ..lineTo(size.width, size.height)
+    ..lineTo(size.width / 2, size.height - size.width / 2)
+    ..lineTo(0, size.height)
+    ..close();
+
+  @override
+  bool shouldReclip(_SwallowTail old) => false;
+}
+
+/// A button on a page of the book: the area's button colours ([filled]) or an outline, at least [minHeight] tall
+/// (the page's touch size, see [SubjectBookScale]).
+class _BookButton extends StatelessWidget {
+  const _BookButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    required this.minHeight,
+    this.hint,
+    this.icon,
+    this.filled = true,
+  });
+
+  final String label;
+  final String? hint;
+  final IconData? icon;
+  final VoidCallback onTap;
+  final double minHeight;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final fg = filled ? set.btnFg : set.ink;
+    final radius = BorderRadius.circular(AppRadius.pill);
+    return Semantics(
+      button: true,
+      label: hint ?? label,
+      excludeSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: filled ? set.button : null,
+            color: filled ? null : c.cardBg,
+            border: filled ? null : Border.all(color: set.ink, width: AppBorder.strong),
+            borderRadius: radius,
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: minHeight),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (icon != null) ...[Icon(icon, size: AppIconSize.md, color: fg), const SizedBox(width: AppSpace.xxs)],
+                      Text(label, style: AppType.section(context).copyWith(color: fg, fontWeight: FontWeight.w600)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The book where it sits on the hero, opening like a real one (the owner, D-1929): the cover turns on its spine in
+/// 3D. The inside page shows where the book lies, and the cover's back lands flat on the other side of the spine,
 /// over whatever is there (the stage keeps the closed book's size, so nothing around it moves). The spine is the
 /// book's start edge, so the cover swings toward the page's start (Arabic: the book on the left opens to the right).
-/// A tap on the book or on the pill under it closes it again. Under Reduce motion the turn is instant.
-/// [book] draws one face at a size; [closed] is the book's size.
+/// Under Reduce motion the turn is instant.
+///
+/// What opens it: a tap ([onToggle]; [open] is "held open by a tap"), and with [auto] (V5 B2) the book itself —
+///   * a mouse resting on it for [kSubjectBookHoverIntent] opens it, leaving the open spread closes it; a click
+///     while it is open under the mouse pins it open, a click on a pinned book closes it;
+///   * on a phone or tablet with no mouse, the book opens once it has been whole on screen for
+///     [kSubjectBookViewIntent] (read from the enclosing Scrollable) and closes when less than
+///     [kSubjectBookLeaveShare] of it is left; a tap closes it, and it stays closed until it has left the screen.
+/// The pill under it always says what a tap does. [book] draws one face at a size; [closed] is the book's size.
 class SubjectBookStage extends StatefulWidget {
   const SubjectBookStage({
     super.key,
@@ -605,12 +1056,17 @@ class SubjectBookStage extends StatefulWidget {
     required this.onToggle,
     required this.closed,
     required this.book,
+    this.auto = false,
   });
 
+  /// Held open by a tap.
   final bool open;
   final VoidCallback onToggle;
   final Size closed;
   final Widget Function(SubjectBookFace face, Size size) book;
+
+  /// The book also opens by itself: under a resting mouse, or while whole on a touch screen.
+  final bool auto;
 
   @override
   State<SubjectBookStage> createState() => _SubjectBookStageState();
@@ -618,26 +1074,214 @@ class SubjectBookStage extends StatefulWidget {
 
 class _SubjectBookStageState extends State<SubjectBookStage> with SingleTickerProviderStateMixin {
   late final AnimationController _turn = AnimationController(vsync: this, value: widget.open ? 1 : 0);
+  final GlobalKey _bookKey = GlobalKey();
+
+  /// A mouse rests on the open spread · the book is whole on a touch screen · closed by hand while one of the two
+  /// still holds (it may open by itself again only after the mouse / the book has left).
+  bool _hover = false, _inView = false, _snooze = false;
+
+  /// What is drawn: open or closed.
+  late bool _shown = widget.open;
+  bool _watching = false;
+  Timer? _hoverTimer, _viewTimer;
+  ScrollableState? _scrollable;
+  ScrollPosition? _position;
+
+  bool get _wanted => widget.open || (widget.auto && !_snooze && (_hover || _inView));
+
+  /// A phone or tablet with no mouse plugged in: there the book follows the scroll.
+  static bool get _touchFirst =>
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.fuchsia) &&
+      !RendererBinding.instance.mouseTracker.mouseIsConnected;
+
+  @override
+  void initState() {
+    super.initState();
+    RendererBinding.instance.mouseTracker.addListener(_onScroll);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scrollable = widget.auto ? Scrollable.maybeOf(context) : null;
+    final position = scrollable?.position;
+    _scrollable = scrollable;
+    if (!identical(position, _position)) {
+      _position?.removeListener(_onScroll);
+      _position = position;
+      position?.addListener(_onScroll);
+    }
+    if (widget.auto) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkView());
+    }
+  }
 
   @override
   void didUpdateWidget(SubjectBookStage old) {
     super.didUpdateWidget(old);
-    if (old.open == widget.open) return;
-    // a real cover takes a moment to turn: twice the slow step; nothing under Reduce motion
-    _turn.animateTo(widget.open ? 1 : 0, duration: AppMotion.of(context).slow * 2, curve: Curves.easeInOutCubic);
+    _apply(rebuild: false);
   }
 
   @override
   void dispose() {
+    _hoverTimer?.cancel();
+    _viewTimer?.cancel();
+    _position?.removeListener(_onScroll);
+    RendererBinding.instance.mouseTracker.removeListener(_onScroll);
+    _unwatch();
     _turn.dispose();
     super.dispose();
+  }
+
+  /// Turns the cover to where it should be. A real cover takes a moment: twice the slow step; nothing under
+  /// Reduce motion.
+  void _apply({bool rebuild = true}) {
+    final want = _wanted;
+    if (want == _shown) return;
+    if (rebuild) {
+      setState(() => _shown = want);
+    } else {
+      _shown = want;
+    }
+    _turn.animateTo(want ? 1 : 0, duration: AppMotion.of(context).slow * 2, curve: Curves.easeInOutCubic);
+  }
+
+  // ── a tap ──────────────────────────────────────────────────────────────────
+
+  void _tap() {
+    // closed: open it and hold it open; open under the mouse only: hold it open
+    if (!widget.auto || !_shown || (!widget.open && _hover && !_snooze)) {
+      widget.onToggle();
+      return;
+    }
+    _close();
+  }
+
+  void _close() {
+    if (widget.auto) _snooze = _hover || _inView || (_hoverTimer?.isActive ?? false);
+    if (widget.open) {
+      widget.onToggle();
+    } else {
+      _apply();
+    }
+  }
+
+  // ── a mouse ────────────────────────────────────────────────────────────────
+
+  void _enter(PointerEnterEvent e) {
+    if (e.kind == PointerDeviceKind.touch || _hover) return;
+    _hoverTimer?.cancel();
+    _hoverTimer = Timer(kSubjectBookHoverIntent, () {
+      if (!mounted) return;
+      _hover = true;
+      _watch();
+      _apply();
+    });
+  }
+
+  void _exit(PointerExitEvent e) {
+    // open under the mouse: the spread decides (the cover's back lies outside the book's own box)
+    if (_hover) {
+      _onPointer(e);
+    } else {
+      _leave();
+    }
+  }
+
+  /// The open spread on screen: two books wide, the second one beside the spine.
+  Rect? _spread() {
+    final box = _bookKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    final b = box.localToGlobal(Offset.zero) & box.size;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final two = rtl
+        ? Rect.fromLTRB(b.left, b.top, b.right + b.width, b.bottom)
+        : Rect.fromLTRB(b.left - b.width, b.top, b.right, b.bottom);
+    return two.inflate(AppSpace.xs);
+  }
+
+  void _watch() {
+    if (_watching) return;
+    _watching = true;
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+  }
+
+  void _unwatch() {
+    if (!_watching) return;
+    _watching = false;
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+  }
+
+  void _onPointer(PointerEvent e) {
+    if (!mounted || e.kind == PointerDeviceKind.touch) return;
+    final spread = _spread();
+    if (e is PointerRemovedEvent || spread == null || !spread.contains(e.position)) _leave();
+  }
+
+  void _leave() {
+    _hoverTimer?.cancel();
+    _unwatch();
+    _hover = false;
+    if (!_inView) _snooze = false;
+    _apply();
+  }
+
+  // ── a touch screen: the scroll ─────────────────────────────────────────────
+
+  void _onScroll() {
+    if (!widget.auto) return;
+    // a position may report from inside layout: look once the frame is done
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkView());
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  /// How much of the book the enclosing Scrollable shows: 0 (none) to 1 (whole).
+  double _seenShare() {
+    final scrollable = _scrollable;
+    if (scrollable == null || !scrollable.mounted) return 0;
+    final book = _bookKey.currentContext?.findRenderObject();
+    final port = scrollable.context.findRenderObject();
+    if (book is! RenderBox || port is! RenderBox || !book.attached || !port.attached || !book.hasSize || !port.hasSize) {
+      return 0;
+    }
+    final b = book.localToGlobal(Offset.zero) & book.size;
+    if (b.isEmpty) return 0;
+    final seen = b.intersect(port.localToGlobal(Offset.zero) & port.size);
+    if (seen.width <= 0 || seen.height <= 0) return 0;
+    return (seen.width * seen.height) / (b.width * b.height);
+  }
+
+  void _checkView() {
+    if (!mounted || !widget.auto) return;
+    final share = _touchFirst ? _seenShare() : 0.0;
+    if (share >= .999) {
+      if (_inView || (_viewTimer?.isActive ?? false)) return;
+      _viewTimer = Timer(kSubjectBookViewIntent, () {
+        // still whole on screen, still no mouse
+        if (!mounted || !_touchFirst || _seenShare() < .999) return;
+        _inView = true;
+        _apply();
+      });
+      return;
+    }
+    _viewTimer?.cancel();
+    if (share < kSubjectBookLeaveShare && (_inView || _snooze)) {
+      _inView = false;
+      if (!_hover) _snooze = false;
+      _apply();
+    }
   }
 
   /// A face drawn at the reference size and scaled to the book (every line keeps its place on a small book).
   Widget _face(SubjectBookFace f) {
     final size = widget.closed;
     final ref = size.width < kSubjectBookWide.width ? kSubjectBookWide : size;
-    return SizedBox.fromSize(size: size, child: FittedBox(child: widget.book(f, ref)));
+    return SizedBox.fromSize(
+      size: size,
+      child: FittedBox(child: SubjectBookScale(scale: size.width / ref.width, child: widget.book(f, ref))),
+    );
   }
 
   @override
@@ -655,57 +1299,62 @@ class _SubjectBookStageState extends State<SubjectBookStage> with SingleTickerPr
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Semantics(
         button: true,
-        expanded: widget.open,
-        label: (widget.open ? 'sb_subj_close_book' : 'sb_subj_tap_book_hint').tr,
+        expanded: _shown,
+        label: (_shown ? 'sb_subj_close_book' : 'sb_subj_tap_book_hint').tr,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: widget.onToggle,
-          child: AppWobble(
-            child: SizedBox.fromSize(
-              size: size,
-              child: AnimatedBuilder(
-                animation: _turn,
-                builder: (context, _) {
-                  final t = _turn.value;
-                  final a = t * math.pi;
-                  final firstHalf = a <= math.pi / 2;
-                  // the cover (then its back) on the spine, a touch of perspective, a shade while it stands up
-                  final leaf = Transform(
-                    alignment: firstHalf ? hinge : away,
-                    transform: Matrix4.identity()
-                      ..setEntry(3, 2, 0.0011)
-                      ..rotateY(firstHalf ? side * a : side * (a - math.pi)),
-                    child: Stack(children: [
-                      firstHalf ? cover : back,
-                      Positioned.fill(
-                        child: IgnorePointer(child: ColoredBox(color: shade.withValues(alpha: .28 * math.sin(a)))),
+          onTap: _tap,
+          child: MouseRegion(
+            onEnter: widget.auto ? _enter : null,
+            onExit: widget.auto ? _exit : null,
+            child: AppWobble(
+              child: SizedBox.fromSize(
+                key: _bookKey,
+                size: size,
+                child: AnimatedBuilder(
+                  animation: _turn,
+                  builder: (context, _) {
+                    final t = _turn.value;
+                    final a = t * math.pi;
+                    final firstHalf = a <= math.pi / 2;
+                    // the cover (then its back) on the spine, a touch of perspective, a shade while it stands up
+                    final leaf = Transform(
+                      alignment: firstHalf ? hinge : away,
+                      transform: Matrix4.identity()
+                        ..setEntry(3, 2, 0.0011)
+                        ..rotateY(firstHalf ? side * a : side * (a - math.pi)),
+                      child: Stack(children: [
+                        firstHalf ? cover : back,
+                        Positioned.fill(
+                          child: IgnorePointer(child: ColoredBox(color: shade.withValues(alpha: .28 * math.sin(a)))),
+                        ),
+                      ]),
+                    );
+                    return Stack(clipBehavior: Clip.none, children: [
+                      // the first page under the cover; the cover's shadow on it fades as the cover leaves
+                      if (t > 0) Positioned.fill(child: inside),
+                      if (t > 0 && t < 1)
+                        Positioned.fill(
+                          child: IgnorePointer(child: ColoredBox(color: shade.withValues(alpha: .22 * (1 - t)))),
+                        ),
+                      // past the half, the leaf is the cover's back, beside the spine
+                      Positioned(
+                        top: 0,
+                        bottom: 0,
+                        left: firstHalf ? 0 : (rtl ? size.width : -size.width),
+                        width: size.width,
+                        child: leaf,
                       ),
-                    ]),
-                  );
-                  return Stack(clipBehavior: Clip.none, children: [
-                    // the first page under the cover; the cover's shadow on it fades as the cover leaves
-                    if (t > 0) Positioned.fill(child: inside),
-                    if (t > 0 && t < 1)
-                      Positioned.fill(
-                        child: IgnorePointer(child: ColoredBox(color: shade.withValues(alpha: .22 * (1 - t)))),
-                      ),
-                    // past the half, the leaf is the cover's back, beside the spine
-                    Positioned(
-                      top: 0,
-                      bottom: 0,
-                      left: firstHalf ? 0 : (rtl ? size.width : -size.width),
-                      width: size.width,
-                      child: leaf,
-                    ),
-                  ]);
-                },
+                    ]);
+                  },
+                ),
               ),
             ),
           ),
         ),
       ),
       const SizedBox(height: AppSpace.xs),
-      FittedBox(fit: BoxFit.scaleDown, child: SubjectBookHint(open: widget.open, onTap: widget.onToggle)),
+      FittedBox(fit: BoxFit.scaleDown, child: SubjectBookHint(open: _shown, onTap: _shown ? _close : _tap)),
     ]);
   }
 }
