@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal, appMotionOff;
@@ -195,7 +196,7 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
 
   void _pour(int k) {
     if (_locked || _done || _wrongMix || _picked.contains(k)) return;
-    HapticFeedback.selectionClick();
+    GameFeedback.instance.vibrate(GameHaptic.select);
     stageTick(silent: widget.silent);
     setState(() {
       _picked.add(k);
@@ -218,7 +219,7 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
 
   void _empty() {
     if (_locked || _wrongMix || _picked.isEmpty) return;
-    HapticFeedback.selectionClick();
+    GameFeedback.instance.vibrate(GameHaptic.select);
     setState(() => _picked.clear());
   }
 
@@ -227,7 +228,7 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
     final keys = _answerKeys;
     for (final k in _order()) {
       if (keys.contains(_key(k)) && !_picked.contains(k)) {
-        HapticFeedback.selectionClick();
+        GameFeedback.instance.vibrate(GameHaptic.select);
         setState(() {
           _hintTok = k;
           _hinted = true;
@@ -250,7 +251,7 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
       s.answer(_i, List<int>.of(_picked), hint: _hinted);
     }
     if (_mixRight) {
-      HapticFeedback.mediumImpact();
+      GameFeedback.instance.vibrate(GameHaptic.medium);
       final fx = '${item.body['fx']}';
       setState(() {
         _locked = true;
@@ -261,7 +262,7 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
       });
       _later(widget.advanceMs, _advance);
     } else {
-      HapticFeedback.heavyImpact();
+      GameFeedback.instance.vibrate(GameHaptic.heavy, calm: s.calm);
       setState(() {
         _wrongMix = true;
         _fx = 'fail';
@@ -291,7 +292,7 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
       s.answer(_i, k, hint: _hinted);
     }
     final right = item.body['answer'] == k;
-    HapticFeedback.mediumImpact();
+    GameFeedback.instance.vibrate(GameHaptic.medium);
     setState(() {
       if (right) {
         _locked = true;

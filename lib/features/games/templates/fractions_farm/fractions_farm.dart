@@ -15,6 +15,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
@@ -177,7 +178,7 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
 
   void _toggle(int k) {
     if (_locked || _done || s.finished) return;
-    HapticFeedback.selectionClick();
+    GameFeedback.instance.vibrate(GameHaptic.select);
     _tick();
     setState(() {
       if (!_picked.remove(k)) _picked.add(k);
@@ -189,7 +190,7 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
 
   void _step(bool numerator, int by) {
     if (_locked || _done || s.finished) return;
-    HapticFeedback.selectionClick();
+    GameFeedback.instance.vibrate(GameHaptic.select);
     _tick();
     setState(() {
       if (numerator) {
@@ -230,7 +231,7 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
     final want = tk.answer;
     final reveal = <int>{};
     if (!right && !tk.isOp) reveal.addAll([for (var k = 0; k < tk.d && k < tk.n; k++) k]);
-    HapticFeedback.mediumImpact();
+    GameFeedback.instance.vibrate(GameHaptic.medium);
     setState(() {
       _locked = true;
       _results[_i] = right ? 1 : 2;

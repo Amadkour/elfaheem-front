@@ -18,23 +18,36 @@
 //   GameFinishView       the end: stars filling in one by one, the score, the points earned, new badges, the save
 //                        state, Play again / Back (keys `learn.result.*`, as the learn kit's result); Games v3: a
 //                        second burst and the "Rank 4 today" line of a ranked round
+//
+// v5 G1 (review findings 3, 5, 10; G0-6):
+//   - GameSessionShell pauses through the kit sheet of game_pause.dart (Resume / Start again / End the round, the
+//     Sound and Vibration switches). Only Resume lifts the pause: ending the round never resumes it first. Esc or P
+//     opens it, and so does the app leaving the front (the person comes back to "Paused", not to a running game);
+//   - both shells guard the back button while a round is in play: "Leave the round?" (PopScope);
+//   - a classic game is sacred by its category (quran, tajweed, hadith) OR by its content: a `sacred: true` flag or
+//     a Quran / Hadith source anywhere in its config ([gameConfigSacred]).
 library;
 
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_education_app/config/app_config.dart' show translate;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/core/game_fx.dart';
+import 'package:flutter_education_app/features/games/core/game_input.dart' show gameTypingNow;
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart' show MechanicKind;
 import 'package:flutter_education_app/features/games/shell/game_motion.dart';
+import 'package:flutter_education_app/features/games/shell/game_pause.dart';
 import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 import 'package:flutter_education_app/features/learn_kit/learn_kit.dart';
 
+export 'package:flutter_education_app/features/games/shell/game_pause.dart';
 export 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -71,9 +84,25 @@ AppBlockColors gameThemeColors(BuildContext context, String? key) => AppBlockCol
 //  Controller + scope
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// True when a classic game's [config] holds sacred text: a `sacred: true` flag, or a Quran / Hadith source
+/// (`source_kind`), on the config itself or on any of its questions / items.
+bool gameConfigSacred(Object? config, [int depth = 0]) {
+  if (config is Map) {
+    if (config['sacred'] == true) return true;
+    final kind = config['source_kind'] ?? config['sourceKind'];
+    if (kind == 'quran' || kind == 'hadith') return true;
+    return depth < 3 && config.values.any((v) => gameConfigSacred(v, depth + 1));
+  }
+  if (config is List) return depth < 3 && config.any((v) => gameConfigSacred(v, depth + 1));
+  return false;
+}
+
+/// The categories whose games are always sacred.
+const Set<String> kSacredGameCategories = {'quran', 'tajweed', 'hadith'};
+
 /// One round's running state as the header draws it.
 class GameShellController extends ChangeNotifier {
-  GameShellController({this.total = 0, this.category = '', this.silent = false});
+  GameShellController({this.total = 0, this.category = '', this.silent = false, this.sacredContent = false});
 
   /// Steps in the round (questions, pairs, items, words).
   int total;
@@ -82,14 +111,17 @@ class GameShellController extends ChangeNotifier {
   /// Right answers in a row (a wrong one resets it). From [kGameComboFrom] the header shows the combo chip.
   int streak = 0;
 
-  /// The game's category: `quran` / `tajweed` are [sacred].
+  /// The game's category: those of [kSacredGameCategories] are [sacred].
   final String category;
+
+  /// The game's own content is sacred whatever its category ([gameConfigSacred]).
+  final bool sacredContent;
 
   /// No sound (the editor's preview).
   final bool silent;
 
   /// A quran / tajweed game: nothing is drawn over the text, no tile shakes, no `wrong` sound (§1, §11).
-  bool get sacred => category == 'quran' || category == 'tajweed';
+  bool get sacred => sacredContent || kSacredGameCategories.contains(category);
 
   /// The ranked round's trace (CONTRACT §3): `{i, a, ms}` in the order things happened, content indices only.
   final List<Map<String, Object>> trace = [];
@@ -175,11 +207,27 @@ class GameShell extends StatefulWidget {
 }
 
 class _GameShellState extends State<GameShell> {
+  bool _asking = false;
+
   @override
   void initState() {
     super.initState();
     GameFeedback.instance.load();
     GameFeedback.instance.attach();
+  }
+
+  /// A round in play (something answered, not everything): the back button asks first. Never in the editor's preview.
+  bool get _inPlay {
+    final c = widget.controller;
+    return !c.silent && c.done > 0 && (c.total <= 0 || c.done < c.total);
+  }
+
+  Future<void> _askLeave() async {
+    if (_asking) return;
+    _asking = true;
+    final leave = await confirmLeaveRound(context);
+    _asking = false;
+    if (leave && mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -192,6 +240,15 @@ class _GameShellState extends State<GameShell> {
   Widget build(BuildContext context) {
     return GameShellScope(
       controller: widget.controller,
+      child: ListenableBuilder(
+        listenable: widget.controller,
+        builder: (context, child) => PopScope(
+          canPop: !_inPlay,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _askLeave();
+          },
+          child: child!,
+        ),
       // the web's sounds wait for a first touch (the autoplay rule)
       child: Listener(
         behavior: HitTestBehavior.translucent,
@@ -218,6 +275,7 @@ class _GameShellState extends State<GameShell> {
         const SizedBox(height: AppSpace.md),
         widget.child,
       ]),
+      ),
       ),
     );
   }
@@ -334,7 +392,7 @@ class _MuteButton extends StatelessWidget {
       valueListenable: GameFeedback.instance.muted,
       builder: (context, muted, _) => IconButton(
         key: const ValueKey('games.shell.mute'),
-        tooltip: muted ? t('تشغيل الصوت والاهتزاز', 'Turn sound and vibration on') : t('كتم الصوت والاهتزاز', 'Mute sound and vibration'),
+        tooltip: muted ? t('تشغيل الصوت', 'Turn sound on') : t('كتم الصوت', 'Mute sound'),
         icon: Icon(muted ? Icons.volume_off_rounded : Icons.volume_up_rounded),
         color: color,
         onPressed: () => GameFeedback.instance.setMuted(!muted),
@@ -695,7 +753,11 @@ class GameSessionShell extends StatefulWidget {
     this.onScene,
     this.fxUnder = false,
     this.overlay = false,
+    this.guardBack = true,
   });
+
+  /// The back button asks "Leave the round?" while the round is in play. False for an embedded preview.
+  final bool guardBack;
 
   /// The height of the bar: a template whose scene fills the frame ([overlay]) keeps its own header below it.
   static const double barHeight = AppTouch.min + AppSpace.xs * 2;
@@ -725,12 +787,15 @@ class GameSessionShell extends StatefulWidget {
   State<GameSessionShell> createState() => _GameSessionShellState();
 }
 
-class _GameSessionShellState extends State<GameSessionShell> with SingleTickerProviderStateMixin {
+class _GameSessionShellState extends State<GameSessionShell> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final GameFxController _fx = GameFxController();
   late final GameFxSession _bind;
   late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
   bool _retry = false;
   int _hintsUsed = 0;
+  bool _sheetOpen = false;
+  bool _asking = false;
+  ModalRoute<dynamic>? _route;
 
   GameSession get s => widget.session;
   bool get _calm => s.calm || s.sacred;
@@ -741,6 +806,32 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
     _bind = GameFxSession(s, _fx);
     _fx.addListener(_onFx);
     s.addListener(_onSession);
+    WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
+  /// The round is being played: started and not over.
+  bool get _inPlay => s.started && !s.finished;
+
+  /// The app left the front: the person comes back to the pause sheet, never to a game that ran on without them.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && mounted && !s.finished && (_route?.isCurrent ?? true)) _pause();
+  }
+
+  /// Esc or P pauses (not while typing, not under another route).
+  bool _onKey(KeyEvent e) {
+    if (e is! KeyDownEvent || !mounted || s.finished || _sheetOpen || _asking) return false;
+    if (e.logicalKey != LogicalKeyboardKey.escape && e.physicalKey != PhysicalKeyboardKey.keyP) return false;
+    if (!(_route?.isCurrent ?? true) || gameTypingNow()) return false;
+    _pause();
+    return true;
   }
 
   void _onFx() {
@@ -774,6 +865,8 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    WidgetsBinding.instance.removeObserver(this);
     s.removeListener(_onSession);
     _fx.removeListener(_onFx);
     _bind.dispose();
@@ -784,21 +877,43 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
 
   String _clock(int sec) => '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')}';
 
+  /// Opens the pause sheet over a held round. Only Resume (or closing the sheet) lets the round go on: ending it
+  /// finishes the paused session as it stands, and Start again hands over to the page.
   Future<void> _pause() async {
-    s.pause();
-    final quit = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: Text(t('إيقاف مؤقت', 'Paused')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('إنهاء', 'Quit'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('متابعة', 'Resume'))),
-        ],
-      ),
-    );
-    s.resume();
-    if (quit == true) s.finish('quit');
+    if (_sheetOpen || _asking || s.finished) return;
+    _sheetOpen = true;
+    final session = s;
+    session.pause();
+    final choice = await showGamePauseSheet(context, canRestart: session.onRestart != null);
+    _sheetOpen = false;
+    switch (choice) {
+      case GamePauseChoice.quit:
+        session.finish('quit');
+      case GamePauseChoice.restart:
+        final again = session.onRestart;
+        if (again != null) {
+          again();
+        } else {
+          session.resume();
+        }
+      case GamePauseChoice.resume:
+        session.resume();
+    }
+  }
+
+  /// The back button during a round: hold it, ask, and leave only on a yes.
+  Future<void> _askLeave() async {
+    if (_asking || _sheetOpen) return;
+    _asking = true;
+    final session = s;
+    session.pause();
+    final leave = await confirmLeaveRound(context);
+    _asking = false;
+    if (leave && mounted) {
+      Navigator.of(context).pop();
+    } else {
+      session.resume();
+    }
   }
 
   @override
@@ -855,7 +970,11 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
             },
             icon: Badge(isLabelVisible: _hintsUsed > 0, label: Text('$_hintsUsed'), child: const Icon(Icons.lightbulb_outline_rounded)),
           ),
-        IconButton(tooltip: t('إيقاف مؤقت', 'Pause'), onPressed: s.finished ? null : _pause, icon: const Icon(Icons.pause_rounded)),
+        IconButton(
+            key: const ValueKey('games.shell.pause'),
+            tooltip: translate('v5_game_pause'),
+            onPressed: s.finished ? null : _pause,
+            icon: const Icon(Icons.pause_rounded)),
       ]),
     );
     final on = widget.onScene;
@@ -878,6 +997,16 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
             ),
           );
     final game = GameFxLayer(controller: _fx, calm: _calm, under: widget.fxUnder, child: widget.child);
+    return PopScope(
+      canPop: !(widget.guardBack && _inPlay),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _askLeave();
+      },
+      child: _frame(bar, retry, game),
+    );
+  }
+
+  Widget _frame(Widget bar, Widget? retry, Widget game) {
     if (widget.overlay) {
       return Stack(children: [
         Positioned.fill(child: game),

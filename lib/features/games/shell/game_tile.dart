@@ -9,6 +9,9 @@
 //   locked    a finished tile that is no longer in play (quiz options not picked): muted ink
 //   hint      the right answer the person did not pick: the card colour with the success edge and an outline check
 //
+// v5 G1 (G0-13): in a CALM round (sacred text) a wrong tile is never red and never shakes: it takes the amber
+// "try again" tone with a retry mark. `calm` is read from the shell around the tile when it is not passed.
+//
 // [hover]: a dragged piece is over it (the primary edge, strong). States are colour + icon + one move, never colour
 // alone; colours tween over `tap`. 48 px high at least; the Semantics label carries the state's word.
 library;
@@ -21,6 +24,7 @@ import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/games/shell/game_motion.dart';
+import 'package:flutter_education_app/features/games/shell/game_shell.dart' show GameShellScope;
 import 'package:flutter_education_app/features/learn_kit/learn_kit.dart';
 
 enum GameTileState { idle, selected, correct, wrong, locked, hint }
@@ -35,7 +39,7 @@ GameTileState gameTileStateOf(LearnMark m) => switch (m) {
     };
 
 /// The colours of a state: (fill, edge, ink, glyph).
-({Color fill, Color edge, Color ink, IconData? glyph}) gameTileStyle(BuildContext context, GameTileState s, {bool hover = false}) {
+({Color fill, Color edge, Color ink, IconData? glyph}) gameTileStyle(BuildContext context, GameTileState s, {bool hover = false, bool calm = false}) {
   final c = context.colors;
   final r = switch (s) {
     GameTileState.correct => () {
@@ -43,8 +47,10 @@ GameTileState gameTileStateOf(LearnMark m) => switch (m) {
         return (fill: tint, edge: c.success, ink: appInkOn(context, c.success, tint), glyph: Icons.check_circle_rounded as IconData?);
       }(),
     GameTileState.wrong => () {
-        final tint = appTintOn(context, c.danger);
-        return (fill: tint, edge: c.danger, ink: appInkOn(context, c.danger, tint), glyph: Icons.cancel_rounded as IconData?);
+        // calm: amber and a retry mark, never red and a cross
+        final tone = calm ? appToneColor(context, AppTone.gold) : c.danger;
+        final tint = appTintOn(context, tone);
+        return (fill: tint, edge: tone, ink: appInkOn(context, tone, tint), glyph: (calm ? Icons.refresh_rounded : Icons.cancel_rounded) as IconData?);
       }(),
     GameTileState.hint => (fill: c.cardBg, edge: c.success, ink: c.textDark, glyph: Icons.check_circle_outline_rounded as IconData?),
     GameTileState.selected => (fill: c.primaryWash, edge: c.primary, ink: c.textDark, glyph: null),
@@ -54,8 +60,9 @@ GameTileState gameTileStateOf(LearnMark m) => switch (m) {
   return hover ? (fill: r.fill, edge: c.primary, ink: r.ink, glyph: r.glyph) : r;
 }
 
-String gameTileWord(GameTileState s) {
+String gameTileWord(GameTileState s, {bool calm = false}) {
   final ar = AppConfig.lang == 'ar';
+  if (calm && s == GameTileState.wrong) return ar ? 'حاول مرة أخرى' : 'try again';
   return switch (s) {
     GameTileState.correct => ar ? 'صحيح' : 'correct',
     GameTileState.wrong => ar ? 'خطأ' : 'wrong',
@@ -79,7 +86,11 @@ class GameTile extends StatelessWidget {
     this.semanticsHint,
     this.trailing,
     this.actions,
+    this.calm,
   });
+
+  /// A calm round (sacred text): a wrong tile is amber, never red, and never shakes. Null = the shell's `sacred`.
+  final bool? calm;
 
   final String label;
   final GameTileState state;
@@ -109,8 +120,9 @@ class GameTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final m = GameMotion.of(context);
-    final s = gameTileStyle(context, state, hover: hover);
-    final word = gameTileWord(state);
+    final calm = this.calm ?? GameShellScope.maybeOf(context)?.sacred ?? false;
+    final s = gameTileStyle(context, state, hover: hover, calm: calm);
+    final word = gameTileWord(state, calm: calm);
     final letter = index == null ? null : learnOptionLetter(index!);
     final strong = state != GameTileState.idle && state != GameTileState.locked || hover;
     final glyph = s.glyph;
@@ -160,7 +172,7 @@ class GameTile extends StatelessWidget {
         ),
       ),
     );
-    tile = GameShake(trigger: shake, enabled: shakeEnabled, child: GamePulse(trigger: pulse, child: tile));
+    tile = GameShake(trigger: shake, enabled: shakeEnabled && !calm, child: GamePulse(trigger: pulse, child: tile));
     return Semantics(
       button: onTap != null,
       selected: state == GameTileState.selected,

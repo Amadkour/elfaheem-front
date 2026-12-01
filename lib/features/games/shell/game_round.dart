@@ -40,7 +40,11 @@ class GameRound extends StatefulWidget {
 
 class _GameRoundState extends State<GameRound> {
   late final GameShellController _shell =
-      GameShellController(total: widget.spec.steps(widget.config), category: widget.category, silent: !widget.showMute);
+      GameShellController(
+          total: widget.spec.steps(widget.config),
+          category: widget.category,
+          silent: !widget.showMute,
+          sacredContent: gameConfigSacred(widget.config));
 
   void _finished(int score, int max) {
     widget.onTrace?.call(List.of(_shell.trace));

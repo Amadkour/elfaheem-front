@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal, appMotionOff;
@@ -211,7 +212,7 @@ class _DragPlaceGameState extends State<DragPlaceGame> {
     if (_locked || _done || _hintTok >= 0) return;
     final k = _nextPiece;
     if (k < 0) return;
-    HapticFeedback.selectionClick();
+    GameFeedback.instance.vibrate(GameHaptic.select);
     setState(() => _hintTok = k);
   }
 
@@ -236,7 +237,7 @@ class _DragPlaceGameState extends State<DragPlaceGame> {
         if (_hintTok == k) _hintTok = -1;
         if (_placed.length == _n) _locked = true;
       });
-      HapticFeedback.mediumImpact();
+      GameFeedback.instance.vibrate(GameHaptic.medium);
       if (_locked) _later(widget.advanceMs, _advance);
     } else {
       setState(() {
@@ -244,7 +245,7 @@ class _DragPlaceGameState extends State<DragPlaceGame> {
         _wrongTok = k;
         _shake++;
       });
-      HapticFeedback.heavyImpact();
+      GameFeedback.instance.vibrate(GameHaptic.heavy, calm: _calm);
       if (_calm) _play();
       _wrongTimer?.cancel();
       _wrongTimer = Timer(Duration(milliseconds: appMotionOff(context) ? 150 : 720), () {

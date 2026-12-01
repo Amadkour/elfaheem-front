@@ -231,14 +231,14 @@ class _IrabHunterGameState extends State<IrabHunterGame> {
     if (_locked || _done || _hintTok >= 0) return;
     final w = _pending >= 0 ? _pending : [for (final k in item.show) if (!_placed.containsKey(k)) k].firstOrNull ?? -1;
     if (w < 0) return;
-    HapticFeedback.selectionClick();
+    GameFeedback.instance.vibrate(GameHaptic.select);
     setState(() => _hintTok = w);
   }
 
   void _react(bool good) {
     GameFeedback.instance.answer(good, streak: good ? ++_streak : (_streak = 0), sacred: false, silent: widget.silent);
     _mood = good ? GameMood.happy : GameMood.sad;
-    good ? HapticFeedback.mediumImpact() : HapticFeedback.heavyImpact();
+    GameFeedback.instance.vibrate(good ? GameHaptic.medium : GameHaptic.heavy, calm: s.calm);
   }
 
   void _drop(int tok, int bucket) {
