@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/games/templates/platform_jumper/p
 import 'package:flutter_education_app/features/games/templates/robot_coding/robot_coding.dart';
 import 'package:flutter_education_app/features/games/templates/space_rocket/space_rocket.dart';
 import 'package:flutter_education_app/features/games/templates/science_lab/science_lab.dart';
+import 'package:flutter_education_app/features/games/templates/soldier/soldier.dart';
 import 'package:flutter_education_app/features/games/templates/verse_builder/verse_builder.dart';
 import 'package:flutter_education_app/features/games/templates/word_fishing/word_fishing.dart';
 import 'package:flutter_education_app/features/games/templates/word_train/word_train.dart';
@@ -40,6 +41,7 @@ final List<GameTemplate> kReadyTemplates = [
   const PlatformJumperTemplate(),
   const RobotCodingTemplate(),
   const GhostDuelTemplate(),
+  const SoldierTemplate(),
 ];
 
 /// Registers every ready template (idempotent).

@@ -1851,6 +1851,70 @@
     "en": "Move down",
     "ar": "تحرك للأسفل"
   },
+  "v5_game_soldier_label": {
+    "en": "Soldier: walk the cadet and paint the right word",
+    "ar": "الجندي: حرّك المجنّد ولوّن الكلمة الصحيحة"
+  },
+  "v5_game_soldier_round": {
+    "en": "Round",
+    "ar": "الجولة"
+  },
+  "v5_game_soldier_level": {
+    "en": "Level",
+    "ar": "المستوى"
+  },
+  "v5_game_soldier_boss": {
+    "en": "BOSS",
+    "ar": "الزعيم"
+  },
+  "v5_game_soldier_boss_hint": {
+    "en": "Several words are right: paint them all",
+    "ar": "أكثر من كلمة صحيحة: لوّنها كلها"
+  },
+  "v5_game_soldier_time_up": {
+    "en": "Time is up",
+    "ar": "انتهى الوقت"
+  },
+  "v5_game_soldier_lives": {
+    "en": "Hearts",
+    "ar": "القلوب"
+  },
+  "v5_game_soldier_points": {
+    "en": "Points",
+    "ar": "النقاط"
+  },
+  "v5_game_soldier_accuracy": {
+    "en": "Accuracy",
+    "ar": "الدقة"
+  },
+  "v5_game_soldier_best_combo": {
+    "en": "Best streak",
+    "ar": "أفضل سلسلة"
+  },
+  "v5_game_soldier_won": {
+    "en": "Well done, cadet!",
+    "ar": "أحسنت يا بطل!"
+  },
+  "v5_game_soldier_lost": {
+    "en": "Good try! Train again",
+    "ar": "محاولة جيدة! تدرّب مرة أخرى"
+  },
+  "v5_game_soldier_keys": {
+    "en": "Arrows or WASD to walk · mouse to aim · Space or click to paint",
+    "ar": "الأسهم أو WASD للمشي · الفأرة للتصويب · المسافة أو النقر للتلوين"
+  },
+  "v5_game_soldier_fire": {
+    "en": "Paint",
+    "ar": "لوّن"
+  },
+  "v5_game_soldier_true": {
+    "en": "True",
+    "ar": "صح"
+  },
+  "v5_game_soldier_false": {
+    "en": "False",
+    "ar": "خطأ"
+  },
   "quran": {
     "en": "Quran",
     "ar": "القرآن"
