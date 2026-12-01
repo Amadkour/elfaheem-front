@@ -8,7 +8,7 @@ Each task runs in a sub-worktree _wt/v5-{f,b}-<task> on branch v5/<task>; the le
 | P0 plan | done | | |
 | M1 schema 0194–0199 | running | | |
 | C1–C3 colours (+0193) | running | | |
-| G0 game review | running | | |
+| G0 game review | done | | 18 findings in docs/v5/GAME_REVIEW.md; G0-5, G0-13, G0-18 sent to G1; rest = task G11 (wave 2) |
 | G1 shared game module | running | | |
 | E1 remove play break | running | | |
 
