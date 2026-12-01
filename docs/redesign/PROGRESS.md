@@ -52,3 +52,5 @@ Statuses: todo / doing / done / verified. On a resume, continue from the first l
   tidied, faster sign-in. Front only, no migration. On feature/redesign + test; production push waits for the owner.
 - 2026-11-30 D-1928 (owner round): inward phone bar, coloured advanced rows, org account subscription on the course
   page, profile cards' semantics tap. Owner said "ارفع على الحقيقي": production merge + deploy in this round.
+- 2026-12-01 D-1929 (owner round): login warm-up removed, course cards open the course, 3D book turn on the left,
+  rated courses open again (live bug). Owner asked for production in the round before; this round deploys to test first.

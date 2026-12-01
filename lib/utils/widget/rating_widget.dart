@@ -47,7 +47,8 @@ enum RateType {
 
 class RateResponse {
   final int id;
-  final int studentId;
+  /// Null on a public course page: the server hides who rated (privacy, D-1929).
+  final int? studentId;
   final int sourceId;
   final RateType type;
   final int value;
@@ -56,7 +57,7 @@ class RateResponse {
 
   const RateResponse({
     required this.id,
-    required this.studentId,
+    this.studentId,
     required this.sourceId,
     required this.type,
     required this.value,
@@ -65,14 +66,22 @@ class RateResponse {
   });
 
   factory RateResponse.fromJson(Map<String, dynamic> j) => RateResponse(
-    id: j['id'] as int,
-    studentId: j['student_id'] as int,
-    sourceId: j['source_id'] as int,
-    type: RateType.values.firstWhere((e) => e.value == j['type']),
-    value: j['value'] as int,
+    id: (j['id'] as num?)?.toInt() ?? 0,
+    studentId: (j['student_id'] as num?)?.toInt(),
+    sourceId: (j['source_id'] as num?)?.toInt() ?? 0,
+    type: RateType.values.firstWhere((e) => e.value == j['type'], orElse: () => RateType.values.first),
+    value: (j['value'] as num?)?.toInt() ?? 0,
     review: j['review'] as String?,
-    createdAt: (j['created_at'] as String).toLocalSaTime,
+    createdAt: j['created_at'] is String ? (j['created_at'] as String).toLocalSaTime : DateTime.now(),
   );
+}
+
+RateResponse? _tryRate(Map<String, dynamic> j) {
+  try {
+    return RateResponse.fromJson(j);
+  } catch (_) {
+    return null;
+  }
 }
 
 class RatingSummary {
@@ -87,9 +96,11 @@ class RatingSummary {
   });
 
   factory RatingSummary.fromJson(Map<String, dynamic> j) => RatingSummary(
-    ratings: (j['ratings'] as List)
-        .map((e) => RateResponse.fromJson(e as Map<String, dynamic>))
-        .toList(),
+    // one rating the app cannot read never takes the course page down with it (D-1929)
+    ratings: [
+      for (final e in (j['ratings'] as List? ?? const []))
+        if (e is Map<String, dynamic>) ?_tryRate(e),
+    ],
     total: (j['total'] as num?)?.toInt() ?? 0,
     average: (j['average'] as num?)?.toDouble() ?? 0,
   );

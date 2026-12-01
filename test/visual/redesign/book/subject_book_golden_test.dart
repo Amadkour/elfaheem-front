@@ -36,6 +36,15 @@ void main() {
     await kitRender(t, 'book_guest_closed', () => demoGuestSpace(), storage: storage, modes: const [false], grow: false);
   });
 
+  testWidgets('enrolled: mid-turn', (t) async {
+    await kitRender(t, 'book_subject_mid', () => demoSubjectSpace(), storage: storage, modes: const [false], grow: false,
+        act: (t) async {
+      await _open(t);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+    });
+  });
+
   testWidgets('guest: open', (t) async {
     await kitRender(t, 'book_guest_open', () => demoGuestSpace(), storage: storage, modes: const [false], grow: false,
         act: _open);

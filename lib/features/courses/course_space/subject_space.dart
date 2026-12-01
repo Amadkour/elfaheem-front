@@ -173,7 +173,7 @@ class _SubjectSpaceState extends State<SubjectSpace> {
 
   void _tapBook() => setState(() => _open = !_open);
 
-  Widget _book({required bool open, required Size size}) => SubjectBook(
+  Widget _book({required SubjectBookFace face, required Size size}) => SubjectBook(
         title: w.title,
         subject: w.subject,
         grade: w.grade,
@@ -183,7 +183,7 @@ class _SubjectSpaceState extends State<SubjectSpace> {
         progress: _progress,
         progressLabel: w.total > 0 ? _pathCount : null,
         toc: _toc,
-        open: open,
+        face: face,
         size: size,
         showOpenChip: size.width >= kSubjectBookWide.width,
       );
@@ -250,20 +250,20 @@ class _SubjectSpaceState extends State<SubjectSpace> {
     // the closed book is half the page wide (at most AppHeroMetrics.bookMaxWide); open, its two pages share the
     // row (phone) or the room beside the text (wide)
     final inner = math.min(width - 2 * (phone ? AppSpace.md : AppSpace.lg), AppWidth.content.max);
-    final closed = subjectBookClosed(width);
-    final page = subjectBookPage(closed, phone ? inner : inner - AppSpace.md - AppSpace.xxl - kSubjectBookInfoMin);
+    // the closed book is at most half the row, so the open spread (two pages) fits it
+    final closed = subjectBookSize(math.min(subjectBookClosed(width).width, inner / 2));
     final book = SubjectBookStage(
       open: _open,
       onToggle: _tapBook,
       closed: closed,
-      page: page,
-      book: (open, size) => _book(open: open, size: size),
+      book: (face, size) => _book(face: face, size: size),
     );
     final Widget content = phone
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(child: book),
+              // the book on the end side (left in Arabic): it opens toward the start over the free room (D-1929)
+              Align(alignment: AlignmentDirectional.centerEnd, child: book),
               const SizedBox(height: AppSpace.md),
               info,
             ],
@@ -271,9 +271,10 @@ class _SubjectSpaceState extends State<SubjectSpace> {
         : Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.md), child: book),
-              const SizedBox(width: AppSpace.xxl),
+              // the text first, the book on the end side (left in Arabic): its cover opens over the text (D-1929)
               Expanded(child: info),
+              const SizedBox(width: AppSpace.xxl),
+              Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.md), child: book),
             ],
           );
     // D-1900: the field with the carved S bottom, like AppHero

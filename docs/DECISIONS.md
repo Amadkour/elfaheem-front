@@ -6166,3 +6166,12 @@ Book geometry is in proportions of the page width (`AppBookMetrics`), not spacin
   showed "Join the course", whose checkout the server refuses for the same reason, so the course never opened. The
   button is now "Subscribe to your account" and opens `/subscription` (which names the organization's rule); the
   reason text says so. The profile's four shortcut cards also carry their tap on the semantics node.
+## D-1929 — faster sign-in, a course card opens the course, the course book turns like a real one, ratings never break a course (2026-12-01)
+- D-1923's warm-up (every role home's web part downloaded on "Sign in") is removed: on a phone the ~40 parts queued the
+  sign-in request and parsed on the main thread, so the login took ~5 s and the home answered taps late.
+- My courses: a card opens the course page at once, never the summary sheet / side panel (owner).
+- The course page's book sits on the end side (left in Arabic). A tap turns its cover on the spine in 3D
+  (`SubjectBookStage`, faces from `SubjectBook(face:)`): the inside page is revealed where the book lies and the
+  cover's back lands beside the spine, over the text if need be; the stage keeps the closed size so nothing moves.
+- A public course hides who rated (`student_id` null); `RateResponse` read it as int and every rated course failed
+  to open ("تعذر فتح الدورة"). The id is nullable now and one unreadable rating is skipped.

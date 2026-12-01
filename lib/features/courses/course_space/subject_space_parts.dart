@@ -179,6 +179,9 @@ String sbInitial(String name) {
 // The spiral book
 // ═════════════════════════════════════════════════════════════════════════════
 
+/// One face of the book, for the stage that turns the cover on its spine (D-1929).
+enum SubjectBookFace { cover, inside, back }
+
 /// The subject's book: a cover in the subject's colour with a gold ribbon and a coil on the spine (the start edge).
 /// [open] shows the spread: the inside page (the facts and the schedule note) at the spine, the cover's back (the
 /// progress ring and the first lessons) beside it.
@@ -197,7 +200,11 @@ class SubjectBook extends StatelessWidget {
     this.open = false,
     this.size = kSubjectBookWide,
     this.showOpenChip = true,
+    this.face,
   });
+
+  /// Set: only that face, at [size] (the stage draws the three and turns the cover).
+  final SubjectBookFace? face;
 
   final String title;
 
@@ -220,6 +227,20 @@ class SubjectBook extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    switch (face) {
+      case SubjectBookFace.inside:
+        return SizedBox.fromSize(size: size, child: _InsidePage(facts: facts, note: note, small: _small, pad: _pagePad));
+      case SubjectBookFace.back:
+        return SizedBox.fromSize(
+            size: size, child: _CoverBack(progress: progress, label: progressLabel, toc: toc, small: _small, pad: _pagePad));
+      case SubjectBookFace.cover:
+        return SizedBox.fromSize(
+          size: size,
+          child: _Cover(title: title, subject: subject, grade: grade, teacher: teacher, small: _small, showOpenChip: showOpenChip),
+        );
+      case null:
+        break;
+    }
     final motion = AppMotion.of(context);
     final spread = Row(
       mainAxisSize: MainAxisSize.min,
@@ -571,52 +592,120 @@ class _CoverBack extends StatelessWidget {
   }
 }
 
-/// The book where it sits on the hero, opening in place: a tap on it (or on the pill under it) turns the closed
-/// cover into the spread (the facts, the note, the progress and the first lessons) in the same spot, and back.
-/// [book] draws the book open or closed at a size; [closed] and [page] are the closed book's and one open page's.
-/// Under Reduce motion the change is instant (AppMotion).
-class SubjectBookStage extends StatelessWidget {
+/// The book where it sits on the hero, opening like a real one (the owner, D-1929): a tap turns the cover on its spine
+/// in 3D. The inside page shows where the book lies, and the cover's back lands flat on the other side of the spine,
+/// over whatever is there (the stage keeps the closed book's size, so nothing around it moves). The spine is the
+/// book's start edge, so the cover swings toward the page's start (Arabic: the book on the left opens to the right).
+/// A tap on the book or on the pill under it closes it again. Under Reduce motion the turn is instant.
+/// [book] draws one face at a size; [closed] is the book's size.
+class SubjectBookStage extends StatefulWidget {
   const SubjectBookStage({
     super.key,
     required this.open,
     required this.onToggle,
     required this.closed,
-    required this.page,
     required this.book,
   });
 
   final bool open;
   final VoidCallback onToggle;
-  final Size closed, page;
-  final Widget Function(bool open, Size size) book;
+  final Size closed;
+  final Widget Function(SubjectBookFace face, Size size) book;
+
+  @override
+  State<SubjectBookStage> createState() => _SubjectBookStageState();
+}
+
+class _SubjectBookStageState extends State<SubjectBookStage> with SingleTickerProviderStateMixin {
+  late final AnimationController _turn = AnimationController(vsync: this, value: widget.open ? 1 : 0);
+
+  @override
+  void didUpdateWidget(SubjectBookStage old) {
+    super.didUpdateWidget(old);
+    if (old.open == widget.open) return;
+    // a real cover takes a moment to turn: twice the slow step; nothing under Reduce motion
+    _turn.animateTo(widget.open ? 1 : 0, duration: AppMotion.of(context).slow * 2, curve: Curves.easeInOutCubic);
+  }
+
+  @override
+  void dispose() {
+    _turn.dispose();
+    super.dispose();
+  }
+
+  /// A face drawn at the reference size and scaled to the book (every line keeps its place on a small book).
+  Widget _face(SubjectBookFace f) {
+    final size = widget.closed;
+    final ref = size.width < kSubjectBookWide.width ? kSubjectBookWide : size;
+    return SizedBox.fromSize(size: size, child: FittedBox(child: widget.book(f, ref)));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final motion = AppMotion.of(context);
-    // a cover narrower than the reference is drawn at the reference size and scaled down: every line stays
-    final cover = closed.width < kSubjectBookWide.width ? kSubjectBookWide : closed;
+    final size = widget.closed;
+    final shade = context.colors.heroShade;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    // the spine is the book's start edge (right in Arabic): the cover turns there
+    final hinge = rtl ? Alignment.centerRight : Alignment.centerLeft;
+    final away = rtl ? Alignment.centerLeft : Alignment.centerRight;
+    final side = rtl ? 1.0 : -1.0;
+    final cover = _face(SubjectBookFace.cover);
+    final back = _face(SubjectBookFace.back);
+    final inside = _face(SubjectBookFace.inside);
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Semantics(
         button: true,
-        expanded: open,
-        label: (open ? 'sb_subj_close_book' : 'sb_subj_tap_book_hint').tr,
+        expanded: widget.open,
+        label: (widget.open ? 'sb_subj_close_book' : 'sb_subj_tap_book_hint').tr,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: onToggle,
+          onTap: widget.onToggle,
           child: AppWobble(
-            // the box grows from the cover to the spread (two pages) and the book scales with it
-            child: AnimatedContainer(
-              duration: motion.slow,
-              curve: AppEase.out,
-              width: open ? page.width * 2 : closed.width,
-              height: open ? page.height : closed.height,
-              child: FittedBox(child: book(open, open ? page : cover)),
+            child: SizedBox.fromSize(
+              size: size,
+              child: AnimatedBuilder(
+                animation: _turn,
+                builder: (context, _) {
+                  final t = _turn.value;
+                  final a = t * math.pi;
+                  final firstHalf = a <= math.pi / 2;
+                  // the cover (then its back) on the spine, a touch of perspective, a shade while it stands up
+                  final leaf = Transform(
+                    alignment: firstHalf ? hinge : away,
+                    transform: Matrix4.identity()
+                      ..setEntry(3, 2, 0.0011)
+                      ..rotateY(firstHalf ? side * a : side * (a - math.pi)),
+                    child: Stack(children: [
+                      firstHalf ? cover : back,
+                      Positioned.fill(
+                        child: IgnorePointer(child: ColoredBox(color: shade.withValues(alpha: .28 * math.sin(a)))),
+                      ),
+                    ]),
+                  );
+                  return Stack(clipBehavior: Clip.none, children: [
+                    // the first page under the cover; the cover's shadow on it fades as the cover leaves
+                    if (t > 0) Positioned.fill(child: inside),
+                    if (t > 0 && t < 1)
+                      Positioned.fill(
+                        child: IgnorePointer(child: ColoredBox(color: shade.withValues(alpha: .22 * (1 - t)))),
+                      ),
+                    // past the half, the leaf is the cover's back, beside the spine
+                    Positioned(
+                      top: 0,
+                      bottom: 0,
+                      left: firstHalf ? 0 : (rtl ? size.width : -size.width),
+                      width: size.width,
+                      child: leaf,
+                    ),
+                  ]);
+                },
+              ),
             ),
           ),
         ),
       ),
       const SizedBox(height: AppSpace.xs),
-      FittedBox(fit: BoxFit.scaleDown, child: SubjectBookHint(open: open, onTap: onToggle)),
+      FittedBox(fit: BoxFit.scaleDown, child: SubjectBookHint(open: widget.open, onTap: widget.onToggle)),
     ]);
   }
 }

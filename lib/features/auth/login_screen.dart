@@ -13,7 +13,6 @@ import '../../design/app_notice.dart';
 import '../../utils/helpers.dart';
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'auth_provider.dart';
-import '../../core/routing/deferred_screens.dart' show warmRoleHomes;
 import 'auth_shell.dart';
 import 'auth_widgets.dart';
 import 'biometric.dart';
@@ -109,7 +108,6 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
     final authProvider = context.read<MyAuthProvider>();
-    warmRoleHomes(); // the home's web part downloads while the sign-in is on the wire (D-1923)
     final success = await authProvider.login(
       gmail: _identifier,
       password: _passwordController.text,

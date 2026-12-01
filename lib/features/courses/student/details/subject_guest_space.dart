@@ -116,7 +116,7 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
 
   SubjectGuestSpace get w => widget;
 
-  Widget _book({required bool open, required Size size, bool chip = true}) => SubjectBook(
+  Widget _book({required SubjectBookFace face, required Size size, bool chip = true}) => SubjectBook(
         title: w.title,
         subject: w.subject,
         grade: w.grade,
@@ -124,7 +124,7 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
         facts: w.facts,
         note: w.bookNote,
         toc: [for (final s in w.steps.take(4)) s.title],
-        open: open,
+        face: face,
         size: size,
         showOpenChip: chip,
       );
@@ -194,19 +194,19 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
     // the closed book is half the page wide (at most AppHeroMetrics.bookMaxWide); it opens in place, its two
     // pages sharing the row (phone) or the room beside the text (wide)
     final inner = math.min(width - 2 * (phone ? AppSpace.md : AppSpace.lg), AppWidth.content.max);
-    final closed = subjectBookClosed(width);
-    final page = subjectBookPage(closed, phone ? inner : inner - AppSpace.md - AppSpace.xxl - kSubjectBookInfoMin);
+    // the closed book is at most half the row, so the open spread (two pages) fits it
+    final closed = subjectBookSize(math.min(subjectBookClosed(width).width, inner / 2));
     final bookBlock = SubjectBookStage(
       open: _open,
       onToggle: _tapBook,
       closed: closed,
-      page: page,
-      book: (open, size) => _book(open: open, size: size),
+      book: (face, size) => _book(face: face, size: size),
     );
     final info = _info(context, phone: phone);
     final content = phone
         ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Center(child: bookBlock),
+            // the book on the end side (left in Arabic): it opens toward the start over the free room (D-1929)
+            Align(alignment: AlignmentDirectional.centerEnd, child: bookBlock),
             const SizedBox(height: AppSpace.lg),
             info,
           ])
