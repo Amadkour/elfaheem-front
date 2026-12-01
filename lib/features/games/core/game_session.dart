@@ -3,11 +3,18 @@
 //   GameSettings   the merged template settings of a draw, with the sacred override and the growing_tree rule
 //   GameSession    owns the items, settings, trace, score, lives, timer, calm mode, pause and finish(); a template only
 //                  draws the game and reports `s.answer(i, a)`. A ChangeNotifier: templates listen to it.
+//
+// v5 G1: a pause has a REASON ([GamePauseReason]) and the round runs only when no reason is left, so the person's own
+// pause survives the app coming back from the background. While paused, the countdown's timer is cancelled (the part
+// of a second already spent is kept) and `elapsedMs` stands still. The session watches the app lifecycle by itself
+// once it starts: the app in the background, a hidden browser tab or a window that lost focus pauses the round with
+// [GamePauseReason.background] and coming back lifts it. `onRestart` is what the pause sheet's Restart calls.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 
 import 'game_grade.dart';
 import 'duel.dart';
@@ -87,8 +94,14 @@ class GameSettings {
   }
 }
 
+/// Why a round stands still. The round runs again when every reason is lifted.
+///   user        the pause sheet is open (the pause button, Esc / P, or the back guard's question)
+///   background  the app is not in front (set and lifted by the session itself)
+///   guard       the template crashed and the guard's "try again" view is shown
+enum GamePauseReason { user, background, guard }
+
 /// One round in progress. Create it from a draw ([GameSession.fromDraw]) or from parts (tests, preview).
-class GameSession extends ChangeNotifier {
+class GameSession extends ChangeNotifier with WidgetsBindingObserver {
   GameSession({
     required this.items,
     this.settings = const GameSettings(),
@@ -113,7 +126,10 @@ class GameSession extends ChangeNotifier {
     if (raw is! List || raw.isEmpty) return null;
     final items = parseGameItems(raw);
     if (items.length != raw.length) return null;
-    final sacred = draw['sacred'] == true;
+    // sacred when the draw says so OR any item is Quran / Hadith: every consumer (calm look, no buzzer, no red, no
+    // time bonus) reads this one flag
+    final sacred =
+        draw['sacred'] == true || items.any((i) => i.sacred || i.sourceKind == 'quran' || i.sourceKind == 'hadith');
     final template = (draw['template'] ?? '') as String;
     return GameSession(
       items: items,
@@ -147,6 +163,10 @@ class GameSession extends ChangeNotifier {
   /// Called once, when the round ends (also when the timer or the lives end it, or the player quits).
   GameFinishedCallback? onFinished;
 
+  /// Starts the level again from a fresh draw (the play page sets it). Null = the pause sheet offers no Restart.
+  /// The owner disposes this session: nothing may be called on it afterwards.
+  VoidCallback? onRestart;
+
   final int Function() _now;
   final GradeState _state;
   final List<Map<String, dynamic>> _trace = [];
@@ -156,6 +176,13 @@ class GameSession extends ChangeNotifier {
   int _startedAt = -1;
   int _pausedTotal = 0;
   int _pausedAt = -1;
+  final Set<GamePauseReason> _pauses = {};
+
+  /// Milliseconds of the current countdown second already spent when the round was paused.
+  int _tickCarry = 0;
+  int _tickAt = 0;
+  bool _watching = false;
+  bool _disposed = false;
   int _lastMs = 0;
   bool _finished = false;
   String _ended = 'done';
@@ -173,6 +200,15 @@ class GameSession extends ChangeNotifier {
   bool get hasTimer => settings.timerS > 0;
   bool get calm => settings.calm;
   bool get paused => _pausedAt >= 0;
+
+  /// True once the clock started.
+  bool get started => _startedAt >= 0;
+
+  /// True while [by] holds the round.
+  bool pausedBy(GamePauseReason by) => _pauses.contains(by);
+
+  /// True while the round is being played: started, not paused, not over. A game loop moves only then.
+  bool get running => _startedAt >= 0 && !_finished && !paused;
   bool get finished => _finished;
 
   /// The graded result, set by [finish]; null before, and null when the round had no counted answer.
@@ -194,8 +230,59 @@ class GameSession extends ChangeNotifier {
   void start() {
     if (_startedAt >= 0 || _finished) return;
     _startedAt = _now();
-    if (hasTimer) _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+    _watch();
+    _armTimer();
     notifyListeners();
+  }
+
+  /// The countdown: one [tick] a second, the first one after what is left of the second a pause interrupted.
+  void _armTimer() {
+    _timer?.cancel();
+    _timer = null;
+    if (!hasTimer || _finished || paused) return;
+    _tickAt = _now() - _tickCarry;
+    void every() {
+      _tickAt = _now();
+      tick();
+    }
+
+    final first = (1000 - _tickCarry).clamp(1, 1000);
+    _tickCarry = 0;
+    _timer = Timer(Duration(milliseconds: first), () {
+      if (_finished || paused || _disposed) return;
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) => every());
+      every();
+    });
+  }
+
+  void _watch() {
+    if (_watching) return;
+    try {
+      WidgetsBinding.instance.addObserver(this);
+      _watching = true;
+      final now = WidgetsBinding.instance.lifecycleState;
+      if (now != null && now != AppLifecycleState.resumed) pause(GamePauseReason.background);
+    } catch (_) {
+      // no binding (a plain unit test): nothing to watch
+    }
+  }
+
+  void _unwatch() {
+    if (!_watching) return;
+    _watching = false;
+    try {
+      WidgetsBinding.instance.removeObserver(this);
+    } catch (_) {}
+  }
+
+  /// The app left the front (background, a hidden tab, a window without focus) or came back.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      resume(GamePauseReason.background);
+    } else {
+      pause(GamePauseReason.background);
+    }
   }
 
   /// One second of the countdown; ends the round with `timer` at zero. The internal timer calls it; tests may too.
@@ -209,16 +296,26 @@ class GameSession extends ChangeNotifier {
     }
   }
 
-  void pause() {
-    if (_finished || paused || _startedAt < 0) return;
+  /// Holds the round for [by]: the countdown and [elapsedMs] stop, [answer] records nothing. Safe to call again.
+  void pause([GamePauseReason by = GamePauseReason.user]) {
+    if (_disposed || _finished || _startedAt < 0) return;
+    _pauses.add(by);
+    if (_pausedAt >= 0) return;
     _pausedAt = _now();
+    if (_timer != null) {
+      _tickCarry = (_pausedAt - _tickAt).clamp(0, 999);
+      _timer!.cancel();
+      _timer = null;
+    }
     notifyListeners();
   }
 
-  void resume() {
-    if (!paused) return;
+  /// Lifts [by]; the round runs again when no other reason holds it.
+  void resume([GamePauseReason by = GamePauseReason.user]) {
+    if (_disposed || !_pauses.remove(by) || _pauses.isNotEmpty || !paused) return;
     _pausedTotal += _now() - _pausedAt;
     _pausedAt = -1;
+    if (!_finished) _armTimer();
     notifyListeners();
   }
 
@@ -255,6 +352,7 @@ class GameSession extends ChangeNotifier {
     _finished = true;
     _timer?.cancel();
     _timer = null;
+    _unwatch();
     _ended = by;
     if (by != 'done') _trace.add({'i': -1, 'a': by, 'ms': elapsedMs});
     try {
@@ -282,8 +380,10 @@ class GameSession extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _timer?.cancel();
     _timer = null;
+    _unwatch();
     super.dispose();
   }
 }

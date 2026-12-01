@@ -437,7 +437,8 @@ void main() {
       f.mediaBusy = () => false;
     });
 
-    test('muted: no sound, no vibration, no player made', () async {
+    // v5 G1: the mute is the sound; the vibration has its own switch (`hapticsOn`)
+    test('muted: no sound, no player made; vibration off: no vibration', () async {
       final f = GameFeedback.instance;
       await f.setMuted(true);
       f.attach();
@@ -445,6 +446,11 @@ void main() {
       f.answer(false);
       expect(player.made, isFalse);
       expect(player.played, isEmpty);
+      expect(buzzes, [GameSound.correct, GameSound.wrong]);
+      buzzes.clear();
+      await f.setHaptics(false);
+      f.play(GameSound.correct);
+      f.answer(false);
       expect(buzzes, isEmpty);
       f.detach();
     });
@@ -467,11 +473,12 @@ void main() {
       shell.dispose();
     });
 
-    test('quran / tajweed: the wrong answer vibrates but makes no sound', () {
+    // v5 G1 (G0-13): a calm round neither hears nor feels a wrong answer
+    test('quran / tajweed: the wrong answer makes no sound and no vibration', () {
       final shell = GameShellController(total: 2, category: 'quran');
       shell.report(correct: false);
       expect(player.played, isEmpty);
-      expect(buzzes, [GameSound.wrong]);
+      expect(buzzes, isEmpty);
       shell.report(correct: true);
       expect(player.played, [GameSound.correct]);
       shell.dispose();

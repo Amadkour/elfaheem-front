@@ -263,7 +263,7 @@ class _StageTileState extends State<StageTile> {
           onTap: widget.onTap == null
               ? null
               : () {
-                  HapticFeedback.selectionClick();
+                  GameFeedback.instance.vibrate(GameHaptic.select);
                   widget.onTap!();
                 },
           child: Padding(padding: EdgeInsets.only(bottom: e), child: tile),
@@ -337,7 +337,7 @@ class StageListenButton extends StatelessWidget {
         label: t('استمع', 'Listen'),
         child: GestureDetector(
           onTap: () {
-            HapticFeedback.selectionClick();
+            GameFeedback.instance.vibrate(GameHaptic.select);
             onPressed();
           },
           child: AnimatedContainer(
@@ -436,7 +436,7 @@ class _StageReciterSwitchState extends State<StageReciterSwitch> {
       _name = AppConfig.lang == 'ar' ? r.nameAr : r.nameEn;
     });
     widget.onChanged?.call(picked);
-    HapticFeedback.selectionClick();
+    GameFeedback.instance.vibrate(GameHaptic.select);
   }
 
   @override

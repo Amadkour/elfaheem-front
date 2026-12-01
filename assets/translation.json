@@ -1775,6 +1775,82 @@
     "en": "Games",
     "ar": "الألعاب"
   },
+  "v5_game_paused": {
+    "en": "Paused",
+    "ar": "إيقاف مؤقت"
+  },
+  "v5_game_pause": {
+    "en": "Pause",
+    "ar": "إيقاف مؤقت"
+  },
+  "v5_game_resume": {
+    "en": "Resume",
+    "ar": "متابعة"
+  },
+  "v5_game_restart": {
+    "en": "Start again",
+    "ar": "ابدأ من جديد"
+  },
+  "v5_game_quit": {
+    "en": "End the round",
+    "ar": "إنهاء الجولة"
+  },
+  "v5_game_sound": {
+    "en": "Sound",
+    "ar": "الصوت"
+  },
+  "v5_game_haptics": {
+    "en": "Vibration",
+    "ar": "الاهتزاز"
+  },
+  "v5_game_leave_q": {
+    "en": "Leave the round? Your progress in it will be lost.",
+    "ar": "هل تريد مغادرة الجولة؟ سيضيع تقدمك فيها."
+  },
+  "v5_game_leave": {
+    "en": "Leave",
+    "ar": "مغادرة"
+  },
+  "v5_game_crash_title": {
+    "en": "Something went wrong",
+    "ar": "حدث خطأ ما"
+  },
+  "v5_game_crash_body": {
+    "en": "The game stopped. You can try again or go back.",
+    "ar": "توقفت اللعبة. يمكنك المحاولة مرة أخرى أو الرجوع."
+  },
+  "v5_game_try_again": {
+    "en": "Try again",
+    "ar": "حاول مرة أخرى"
+  },
+  "v5_game_stick": {
+    "en": "Movement stick",
+    "ar": "عصا الحركة"
+  },
+  "v5_game_stick_hint": {
+    "en": "Drag to move. You can also use the arrow keys.",
+    "ar": "اسحب للتحرك. يمكنك أيضاً استخدام مفاتيح الأسهم."
+  },
+  "v5_game_fire": {
+    "en": "Fire",
+    "ar": "إطلاق"
+  },
+  "v5_game_move_left": {
+    "en": "Move left",
+    "ar": "تحرك يساراً"
+  },
+  "v5_game_move_right": {
+    "en": "Move right",
+    "ar": "تحرك يميناً"
+  },
+  "v5_game_move_up": {
+    "en": "Move up",
+    "ar": "تحرك للأعلى"
+  },
+  "v5_game_move_down": {
+    "en": "Move down",
+    "ar": "تحرك للأسفل"
+  },
   "quran": {
     "en": "Quran",
     "ar": "القرآن"

@@ -6,7 +6,11 @@
 //   - nothing loads at app start: the first shell that opens with sound on creates the players and preloads the 7
 //     short sounds (on the web it waits for the first touch, the browser's autoplay rule); `champion` loads when it
 //     is first played (the winner sheet). The players are released when the last shell closes;
-//   - the mute toggle (`games.muted`, on the device) mutes sound AND vibration; muted = no player is ever created;
+//   - two switches on the device (v5 G1): `games.muted` is the SOUND (muted = no player is ever created) and
+//     `games.haptics` is the VIBRATION. A device that was muted before the second switch existed keeps its
+//     vibration off until the person turns it on. EVERY vibration of the games goes through [GameFeedback.vibrate]
+//     (never `HapticFeedback` directly), so the switch always wins;
+//   - a calm round (sacred text) never gets the `wrong` buzz: no sound and no vibration for it;
 //   - the kill switch `games.sounds` off = vibration only;
 //   - iOS: the `ambient` session (follows the silent switch, mixes with other audio); Android: usage `game` with no
 //     audio-focus request (music keeps playing). Reduce motion does not mute;
@@ -26,6 +30,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/live/live_room_host.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// A vibration of the games, by strength. Played by [GameFeedback.vibrate].
+enum GameHaptic { select, light, medium, heavy }
 
 /// The set (PLAN §11).
 enum GameSound { tap, correct, wrong, combo, snap, flip, finish, champion }
@@ -104,13 +111,14 @@ class AudioGameSoundPlayer implements GameSoundPlayer {
   }
 }
 
-/// The games' sound and vibration, and the per-device mute (SharedPreferences `games.muted`).
+/// The games' sound and vibration, and the two per-device switches (SharedPreferences `games.muted`, `games.haptics`).
 class GameFeedback {
   GameFeedback._();
 
   static final GameFeedback instance = GameFeedback._();
 
   static const String _key = 'games.muted';
+  static const String _hapticsKey = 'games.haptics';
 
   /// The short sounds preloaded when a shell opens (`champion` loads when first played).
   static const List<GameSound> preloaded = [
@@ -126,8 +134,11 @@ class GameFeedback {
   /// How close two `tap` sounds may be.
   static const Duration tapGap = Duration(milliseconds: 60);
 
-  /// True = no sound and no vibration. Read from the device once, the first time a shell opens.
+  /// True = no sound. Read from the device once, the first time a shell opens.
   final ValueNotifier<bool> muted = ValueNotifier<bool>(false);
+
+  /// False = no vibration at all. Read with [muted].
+  final ValueNotifier<bool> hapticsOn = ValueNotifier<bool>(true);
   bool _loaded = false;
 
   /// Makes the player (null = no sound here). The default makes the real one in the app and none under a test
@@ -139,8 +150,11 @@ class GameFeedback {
   /// True while something else owns the sound (a live room).
   bool Function() mediaBusy = () => LiveRoomHost.isOpen;
 
-  /// The vibration (tests replace it).
-  void Function(GameSound sound) haptic = _haptic;
+  /// The vibration of a sound (tests replace it). Called only while [hapticsOn].
+  late void Function(GameSound sound) haptic = _haptic;
+
+  /// The device's vibration (tests replace it). Called only while [hapticsOn].
+  void Function(GameHaptic kind) vibrator = _vibrate;
 
   /// The clock of the tap rate limit (tests replace it).
   DateTime Function() now = DateTime.now;
@@ -158,9 +172,11 @@ class GameFeedback {
     _lastTap = null;
     _loaded = false;
     muted.value = false;
+    hapticsOn.value = true;
     playerFactory = _defaultPlayer;
     mediaBusy = () => LiveRoomHost.isOpen;
     haptic = _haptic;
+    vibrator = _vibrate;
     now = DateTime.now;
   }
 
@@ -170,6 +186,25 @@ class GameFeedback {
     try {
       final p = await SharedPreferences.getInstance();
       muted.value = p.getBool(_key) ?? false;
+      // before v5 the mute also stopped the vibration: a muted device stays still until its owner says otherwise
+      hapticsOn.value = p.getBool(_hapticsKey) ?? !muted.value;
+    } catch (_) {}
+  }
+
+  Future<void> setHaptics(bool on) async {
+    hapticsOn.value = on;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setBool(_hapticsKey, on);
+    } catch (_) {}
+  }
+
+  /// One vibration, when the vibration switch is on. [calm] (a sacred round): never the heavy "wrong" buzz.
+  /// Every game calls this instead of `HapticFeedback`.
+  void vibrate(GameHaptic kind, {bool calm = false}) {
+    if (!hapticsOn.value || (calm && kind == GameHaptic.heavy)) return;
+    try {
+      vibrator(kind);
     } catch (_) {}
   }
 
@@ -228,11 +263,14 @@ class GameFeedback {
   /// Plays [sound] with its vibration. [sacred] (a quran / tajweed game): never the `wrong` sound. [silent] (the
   /// editor's preview): vibration only.
   void play(GameSound sound, {bool sacred = false, bool silent = false}) {
-    if (muted.value) return;
-    try {
-      haptic(sound);
-    } catch (_) {}
-    if (silent || gameSoundsOff() || (sacred && sound == GameSound.wrong)) return;
+    // a calm round never hears or feels a wrong answer
+    if (sacred && sound == GameSound.wrong) return;
+    if (hapticsOn.value) {
+      try {
+        haptic(sound);
+      } catch (_) {}
+    }
+    if (muted.value || silent || gameSoundsOff()) return;
     try {
       if (mediaBusy()) return;
     } catch (_) {}
@@ -271,15 +309,28 @@ class GameFeedback {
   /// The old cue (one answer, no streak).
   void cue(bool correct) => answer(correct);
 
-  static void _haptic(GameSound s) {
+  void _haptic(GameSound s) {
     switch (s) {
       case GameSound.correct:
       case GameSound.combo:
-        HapticFeedback.selectionClick();
+        vibrator(GameHaptic.select);
       case GameSound.wrong:
-        HapticFeedback.lightImpact();
+        vibrator(GameHaptic.light);
       default:
         break;
+    }
+  }
+
+  static void _vibrate(GameHaptic kind) {
+    switch (kind) {
+      case GameHaptic.select:
+        HapticFeedback.selectionClick();
+      case GameHaptic.light:
+        HapticFeedback.lightImpact();
+      case GameHaptic.medium:
+        HapticFeedback.mediumImpact();
+      case GameHaptic.heavy:
+        HapticFeedback.heavyImpact();
     }
   }
 

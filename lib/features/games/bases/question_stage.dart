@@ -20,6 +20,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal, appMotionOff;
@@ -226,7 +227,7 @@ class _QuestionStageState extends State<QuestionStage> {
   }
 
   void _ring(bool right) {
-    HapticFeedback.mediumImpact();
+    GameFeedback.instance.vibrate(GameHaptic.medium);
     if (right) {
       widget.onRight?.call(item);
     } else {
@@ -260,7 +261,7 @@ class _QuestionStageState extends State<QuestionStage> {
           _hinted = true;
       }
     });
-    HapticFeedback.selectionClick();
+    GameFeedback.instance.vibrate(GameHaptic.select);
   }
 
   void _onChoose(int k) {

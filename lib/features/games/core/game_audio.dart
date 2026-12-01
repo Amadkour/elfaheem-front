@@ -23,6 +23,14 @@
 //   - `switchReciter(key)` re-resolves the playlist through `GET /games/quran/audio`, saves the choice
 //     (`PUT /me/games/profile {reciter_key}`) and replays the current ayah. The score and the trace never change;
 //   - every failure is swallowed: sound never fails a round.
+//
+// v5 G1 (review finding 15), the API only (the Quran path draws the controls):
+//   - SPEED: `setRecitationSpeed(0.75 | 1 | 1.25)` ([GameAudio.recitationSpeeds]; any other value snaps to the
+//     nearest). It applies to the ayah being played and to every later one, and is kept for the app's run. The
+//     pitch is the platform's (ExoPlayer, AVPlayer and the browser keep it). A voice that cannot change its rate
+//     (it is not a [RatedVoice]) simply plays at 1.
+//   - REPEAT: `playRecitation(..., repeat: n)` or `setRecitationRepeat(n)` plays EACH ayah n times (1..
+//     [GameAudio.maxRepeat]) before the next; `currentRepeat` says which pass is playing (0-based).
 library;
 
 import 'dart:async';
@@ -119,7 +127,13 @@ abstract class AudioVoice {
   Future<void> dispose();
 }
 
-class AudioplayersVoice implements AudioVoice {
+/// A voice that can play slower or faster (the real one can; a test fake need not).
+abstract class RatedVoice {
+  /// 1 = normal.
+  Future<void> setRate(double rate);
+}
+
+class AudioplayersVoice implements AudioVoice, RatedVoice {
   AudioplayersVoice() : _p = AudioPlayer() {
     unawaited(_init());
   }
@@ -155,6 +169,8 @@ class AudioplayersVoice implements AudioVoice {
     await _p.resume();
   }
 
+  @override
+  Future<void> setRate(double rate) => _p.setPlaybackRate(rate);
   @override
   Future<void> setVolume(double volume) => _p.setVolume(volume.clamp(0.0, 1.0));
   @override
@@ -297,6 +313,44 @@ class GameAudio {
   QuranAudioFetch fetchAudio = _apiFetch;
   ReciterSave saveReciter = _apiSave;
 
+  /// The recitation speeds a learner can pick.
+  static const List<double> recitationSpeeds = [0.75, 1.0, 1.25];
+
+  /// The most times one ayah is repeated.
+  static const int maxRepeat = 10;
+
+  /// The speed of the recitation (one of [recitationSpeeds]).
+  final ValueNotifier<double> recitationSpeed = ValueNotifier<double>(1.0);
+
+  /// How many times each ayah plays before the next (1 = once).
+  final ValueNotifier<int> recitationRepeat = ValueNotifier<int>(1);
+
+  /// The pass of the current ayah that is playing (0 = the first).
+  int get currentRepeat => _pass;
+  int _pass = 0;
+
+  /// The nearest allowed speed to [v].
+  static double snapSpeed(double v) =>
+      recitationSpeeds.reduce((a, b) => (v - a).abs() <= (v - b).abs() ? a : b);
+
+  /// Sets the speed, now and for what plays next.
+  Future<void> setRecitationSpeed(double speed) async {
+    final v = snapSpeed(speed);
+    if (v == recitationSpeed.value) return;
+    recitationSpeed.value = v;
+    await _applyRate(_voice);
+  }
+
+  /// Sets how many times each ayah plays (clamped to 1..[maxRepeat]); the ayah being played takes it too.
+  void setRecitationRepeat(int times) => recitationRepeat.value = times.clamp(1, maxRepeat);
+
+  Future<void> _applyRate(AudioVoice? voice) async {
+    if (voice is! RatedVoice) return;
+    try {
+      await (voice as RatedVoice).setRate(recitationSpeed.value);
+    } catch (_) {}
+  }
+
   /// True while a recitation plays (a screen can dim its controls).
   final ValueNotifier<bool> recitationActive = ValueNotifier<bool>(false);
 
@@ -335,6 +389,9 @@ class GameAudio {
     reciterKey = null;
     _playlist = const [];
     _index = 0;
+    _pass = 0;
+    recitationSpeed.value = 1.0;
+    recitationRepeat.value = 1;
   }
 
   /// Wraps the SFX seam: every SFX is silent while a recitation plays. Safe to call again.
@@ -409,9 +466,14 @@ class GameAudio {
   List<RecitationSegment> get playlist => List.unmodifiable(_playlist);
 
   /// Starts [segments] in order from [from] (returns when the first is set up, not when the list ends). [reciter]
-  /// names the voice asked (kept for `switchReciter`).
-  Future<void> playRecitation(List<RecitationSegment> segments, {int from = 0, String? reciter}) async {
+  /// names the voice asked (kept for `switchReciter`). [repeat] and [speed] set [recitationRepeat] and
+  /// [recitationSpeed] first when given.
+  Future<void> playRecitation(List<RecitationSegment> segments,
+      {int from = 0, String? reciter, int? repeat, double? speed}) async {
     attach();
+    if (repeat != null) setRecitationRepeat(repeat);
+    if (speed != null) recitationSpeed.value = snapSpeed(speed);
+    _pass = 0;
     _gen++;
     await _haltVoice();
     if (segments.isEmpty) return;
@@ -438,7 +500,13 @@ class GameAudio {
         // a lost file: the next ayah, never a stuck round
       }
       if (gen != _gen) return;
-      _index++;
+      // the same ayah again until its passes are done
+      if (_pass + 1 < recitationRepeat.value) {
+        _pass++;
+      } else {
+        _pass = 0;
+        _index++;
+      }
     }
     if (gen == _gen) {
       _index = _playlist.isEmpty ? 0 : _playlist.length - 1;
@@ -478,7 +546,8 @@ class GameAudio {
           end();
         } else if (left < 300) {
           _endTimer?.cancel();
-          _endTimer = Timer(Duration(milliseconds: left), () {
+          // `left` is in the file's time: at 1.25x it passes sooner
+          _endTimer = Timer(Duration(milliseconds: (left / recitationSpeed.value).round()), () {
             voice.stop().catchError((Object _) {});
             end();
           });
@@ -487,6 +556,7 @@ class GameAudio {
     }
     try {
       await voice.play(ref, startMs: s.startMs);
+      await _applyRate(voice);
     } catch (_) {
       end();
     }
