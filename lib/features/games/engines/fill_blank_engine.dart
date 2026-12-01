@@ -60,9 +60,10 @@ class FillBlankEngine extends StatefulWidget {
   }
 
   /// Whether [given] fills [item]'s blank: a picked option is the answer exactly (the server keeps the answer among
-  /// the options as written); a typed answer is compared after the Arabic normalization.
+  /// the options as written); a typed answer is compared after the Arabic normalization, with the harakat kept when
+  /// the answer has them (review G0-7: the case ending is what such an item tests).
   static bool isRight(FillBlankItem item, String given) =>
-      item.options.isNotEmpty ? given.trim() == item.answer : gameSameAnswer(given, item.answer);
+      item.options.isNotEmpty ? given.trim() == item.answer : gameSameTyped(given, item.answer);
 
   /// [text] with its blank drawn as a line, or as [filled] once answered. A text with no blank stays as written (the
   /// server never stores one; the editor's live preview then shows the mistake rather than a made-up blank, D-1672).
@@ -112,7 +113,8 @@ class _FillBlankEngineState extends State<FillBlankEngine> {
     final shell = GameShellScope.maybeOf(context);
     // a picked option as written in the config, a typed answer as typed (CONTRACT §3; the server trims)
     shell?.record(_i, option != null ? given.trim() : given);
-    final fly = option != null && !GameMotion.of(context).off && _blankKey.currentContext != null;
+    // a sacred text never shows a wrong word inside it, not even in flight (review G0-10)
+    final fly = option != null && !GameMotion.of(context).off && _blankKey.currentContext != null && (right || !(shell?.sacred ?? false));
     setState(() {
       _given = given.trim();
       _seq++;
@@ -168,9 +170,13 @@ class _FillBlankEngineState extends State<FillBlankEngine> {
         blankKey: _blankKey,
         caption: prompt.isEmpty ? t('أكمل الفراغ', 'Fill in the blank') : prompt,
         text: item.text,
-        // the blank holds what was given, in its colour; the right answer is the green option and the explanation
-        filled: given == null || _flying ? null : given,
-        state: given == null || _flying ? GameTileState.idle : (right ? GameTileState.correct : GameTileState.wrong),
+        // the blank holds what was given, in its colour; the right answer is the green option and the explanation.
+        // A sacred text (an ayah, a hadith) never holds a wrong word: after a wrong pick its blank shows the right
+        // answer in the hint colour, and the wrong pick stays on its own option tile (review G0-10)
+        filled: given == null || _flying ? null : (right || !sacred ? given : item.answer),
+        state: given == null || _flying
+            ? GameTileState.idle
+            : (right ? GameTileState.correct : (sacred ? GameTileState.hint : GameTileState.wrong)),
       ),
       const SizedBox(height: AppSpace.sm),
       if (item.options.isNotEmpty)
@@ -253,11 +259,11 @@ class FillBlankSentence extends StatelessWidget {
     final style = AppType.section(context);
     final dir = contentDirection(text) ?? Directionality.of(context);
     final tone = switch (state) {
-      GameTileState.correct => c.success,
+      GameTileState.correct || GameTileState.hint => c.success,
       GameTileState.wrong => c.danger,
       _ => c.primary,
     };
-    final checked = state == GameTileState.correct || state == GameTileState.wrong;
+    final checked = state == GameTileState.correct || state == GameTileState.wrong || state == GameTileState.hint;
     final Widget body;
     if (at < 0) {
       body = Text(text, textDirection: dir, style: style);

@@ -78,26 +78,46 @@ class LabFlask extends StatefulWidget {
   final double height;
 
   @override
-  State<LabFlask> createState() => _LabFlaskState();
+  State<LabFlask> createState() => LabFlaskState();
 }
 
-class _LabFlaskState extends State<LabFlask> with TickerProviderStateMixin {
+class LabFlaskState extends State<LabFlask> with TickerProviderStateMixin {
   late final AnimationController _react = AnimationController(vsync: this, duration: kLabReactionTime);
   late final AnimationController _wave = AnimationController(vsync: this, duration: const Duration(seconds: 3));
   int _seen = 0;
 
   @override
+  void initState() {
+    super.initState();
+    _react.addStatusListener((_) => _syncWave());
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    syncMotionLoop(context, _wave, rest: 0.0);
     _sync();
+    _syncWave();
   }
 
   @override
   void didUpdateWidget(LabFlask old) {
     super.didUpdateWidget(old);
     _sync();
+    _syncWave();
   }
+
+  /// The liquid waves only while there is liquid or a reaction plays (review G0-12): an empty flask stands still.
+  void _syncWave() {
+    if (!mounted) return;
+    if (widget.level > 0 || _react.isAnimating) {
+      syncMotionLoop(context, _wave, rest: 0.0);
+    } else if (_wave.isAnimating) {
+      _wave.stop();
+    }
+  }
+
+  /// Tests read it.
+  bool get waving => _wave.isAnimating;
 
   void _sync() {
     if (widget.fx == null) {

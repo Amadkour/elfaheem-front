@@ -153,6 +153,10 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
   int _i = 0, _n = 0, _d = 1, _hint = -1;
   int _popIndex = -1, _popSeq = 0;
   bool _locked = false, _done = false, _hinted = false;
+
+  /// An operation item: a stepper was touched, so Check answers something the learner set (review G0-15: at 0/1 one
+  /// stray tap used to spend the item).
+  bool _stepped = false;
   FarmPhase _phase = FarmPhase.play;
   GameMood _mood = GameMood.idle;
   String _note = '';
@@ -193,6 +197,7 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
     GameFeedback.instance.vibrate(GameHaptic.select);
     _tick();
     setState(() {
+      _stepped = true;
       if (numerator) {
         _n = (_n + by).clamp(0, 99);
       } else {
@@ -219,7 +224,7 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
     });
   }
 
-  bool get _canCheck => !_locked && !_done && (task.isOp || _picked.isNotEmpty);
+  bool get _canCheck => !_locked && !_done && (task.isOp ? _stepped : _picked.isNotEmpty);
 
   void _check() {
     if (!_canCheck) return;
@@ -269,6 +274,7 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
       _note = '';
       _n = 0;
       _d = 1;
+      _stepped = false;
     });
   }
 
@@ -598,11 +604,17 @@ class _FarmBoardState extends State<FarmBoard> with TickerProviderStateMixin {
   FarmGeometry? _geo;
   late FarmColors _colors = FarmColors(widget.surface);
   bool _started = false;
+  final FarmPaintCache _paints = FarmPaintCache();
+  StageSurface? _surfaceSeen;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _colors = FarmColors(widget.surface);
+    // the same colours object while the surface stays, so the cached ground and plots stay valid
+    if (!identical(_surfaceSeen, widget.surface)) {
+      _surfaceSeen = widget.surface;
+      _colors = FarmColors(widget.surface);
+    }
     final off = appMotionOff(context);
     if (!_started) {
       _started = true;
@@ -615,8 +627,10 @@ class _FarmBoardState extends State<FarmBoard> with TickerProviderStateMixin {
     _syncLoop();
   }
 
+  /// The loop runs only while something sways or pulses: plants in the field, a hint, a wrong try's reveal.
   void _syncLoop() {
-    final needs = widget.scene.shape == 'field' || widget.scene.hint >= 0 || widget.scene.phase == FarmPhase.wrong;
+    final sc = widget.scene;
+    final needs = (sc.shape == 'field' && sc.picked.isNotEmpty) || sc.hint >= 0 || sc.phase == FarmPhase.wrong;
     if (needs) {
       syncMotionLoop(context, _loop);
     } else {
@@ -656,8 +670,12 @@ class _FarmBoardState extends State<FarmBoard> with TickerProviderStateMixin {
     _harvest.dispose();
     _shake.dispose();
     _loop.dispose();
+    _paints.dispose();
     super.dispose();
   }
+
+  /// Tests read it.
+  bool get looping => _loop.isAnimating;
 
   FarmGeometry _geometry(Size size, bool rtl) {
     final g = _geo;
@@ -679,6 +697,8 @@ class _FarmBoardState extends State<FarmBoard> with TickerProviderStateMixin {
         motion: () => FarmMotion(cut: _cut.value, pop: _pop.value, popIndex: widget.popIndex, harvest: _harvest.value, loop: _loop.value),
         onSlice: widget.onSlice,
         labelOf: (k, on) => farmPartLabel(sc.shape, k, sc.d, on),
+        ground: false,
+        cache: _paints,
         repaint: _all,
       );
       return AnimatedBuilder(
@@ -694,7 +714,10 @@ class _FarmBoardState extends State<FarmBoard> with TickerProviderStateMixin {
             final k = geo.hit(d.localPosition);
             if (k != null) widget.onSlice(k);
           },
-          child: RepaintBoundary(child: CustomPaint(size: size, painter: painter)),
+          child: Stack(children: [
+            RepaintBoundary(child: CustomPaint(size: size, painter: FarmGroundPainter(shape: sc.shape, geo: geo, colors: _colors))),
+            RepaintBoundary(child: CustomPaint(size: size, painter: painter)),
+          ]),
         ),
       );
     });

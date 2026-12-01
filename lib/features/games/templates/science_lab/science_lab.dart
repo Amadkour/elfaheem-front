@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -58,6 +59,9 @@ String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
 Widget _defaultPicture(BuildContext context, String url, double size) => AppNetworkImage(url: url, width: size, height: size, fit: BoxFit.cover);
 
+/// After this many wrong mixes of one combine item the lab shows the right set and moves on (review G0-9).
+const int kLabMaxMisses = 3;
+
 class ScienceLabGame extends StatefulWidget {
   const ScienceLabGame({super.key, required this.session, this.silent = false, this.advanceMs = 2600, this.imageBuilder});
   final GameSession session;
@@ -82,6 +86,10 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
   int _sel = -1, _hintTok = -1, _shake = 0, _nonce = 0;
   String? _fx;
   bool _wrongMix = false;
+
+  /// Wrong mixes of this item; at [kLabMaxMisses] the right set is shown ([_shown]) and the round goes on.
+  int _misses = 0;
+  bool _shown = false;
 
   // per mcq item
   final Map<int, StageTileState> _st = {};
@@ -183,6 +191,8 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
       _sel = _hintTok = -1;
       _fx = null;
       _wrongMix = false;
+      _misses = 0;
+      _shown = false;
       _st.clear();
       _bump.clear();
       _shakeOpt.clear();
@@ -263,6 +273,7 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
       _later(widget.advanceMs, _advance);
     } else {
       GameFeedback.instance.vibrate(GameHaptic.heavy, calm: s.calm);
+      _misses++;
       setState(() {
         _wrongMix = true;
         _fx = 'fail';
@@ -272,15 +283,36 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
       });
       _wrongTimer?.cancel();
       _wrongTimer = Timer(Duration(milliseconds: appMotionOff(context) ? 200 : 1300), () {
-        if (mounted) {
-          setState(() {
-            _wrongMix = false;
-            _fx = null;
-            _picked.clear();
-          });
+        if (!mounted) return;
+        if (_misses >= kLabMaxMisses) {
+          _showRightSet();
+          return;
         }
+        setState(() {
+          _wrongMix = false;
+          _fx = null;
+          _picked.clear();
+        });
       });
     }
+  }
+
+  /// The third wrong mix: the right jars go into the flask and light up, the result line says this was the mix, and
+  /// the round moves on (the item already scored 0 with its first try). Hints off or not, nobody is stuck.
+  void _showRightSet() {
+    final keys = _answerKeys.toSet();
+    setState(() {
+      _wrongMix = false;
+      _fx = null;
+      _picked
+        ..clear()
+        ..addAll([for (final k in _order()) if (keys.contains(_key(k))) k]);
+      _shown = true;
+      _locked = true;
+      _hintTok = -1;
+      _setMood(GameMood.idle);
+    });
+    _later(widget.advanceMs, _advance);
   }
 
   // ── mcq ──
@@ -433,7 +465,7 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
     final pic = widget.imageBuilder ?? _defaultPicture;
     final result = GameText.from(item.body['result']).of(AppConfig.lang);
     final tray = [
-      for (final k in _order()) DragToken(id: k, text: _label(k), image: _image(k), used: _picked.contains(k), hint: k == _hintTok || k == _sel),
+      for (final k in _order()) DragToken(id: k, text: _label(k), image: _image(k), used: _picked.contains(k), hint: k == _hintTok || k == _sel || (_shown && _picked.contains(k))),
     ];
     final flask = DragSlotData(
       id: 0,
@@ -458,7 +490,16 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
       slotBuilder: (context, slot, hover) => LayoutBuilder(builder: (context, box) {
         final h = (box.maxWidth * (wide ? .42 : .46)).clamp(140.0, wide ? 250.0 : 176.0);
         return Semantics(
-          label: _t('الدورق: ${_picked.length} مكونات', 'Flask: ${_picked.length} ingredients'),
+          label: _t('الدورق: ', 'Flask: ') +
+              countText(_picked.length,
+                  ar0: 'فارغ',
+                  en0: 'empty',
+                  ar1: 'مكوّن واحد',
+                  ar2: 'مكوّنان',
+                  arFew: '{n} مكوّنات',
+                  arMany: '{n} مكوّنًا',
+                  en1: '1 ingredient',
+                  en: '{n} ingredients'),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Center(
               child: LabFlask(
@@ -517,9 +558,16 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
               padding: const EdgeInsets.all(AppSpace.md),
               decoration: BoxDecoration(color: sf.tint(sf.right, .2), borderRadius: BorderRadius.circular(sf.radius), border: Border.all(color: sf.right.withValues(alpha: .6))),
               child: Row(children: [
-                Icon(Icons.auto_awesome_rounded, color: sf.right, size: AppIconSize.lg),
+                Icon(_shown ? Icons.lightbulb_rounded : Icons.auto_awesome_rounded, color: sf.right, size: AppIconSize.lg),
                 AppSpace.gapSm,
-                Expanded(child: Text(result.isEmpty ? _t('تفاعل رائع!', 'What a reaction!') : result, style: appText(17, w: FontWeight.w700, c: sf.ink, h: 1.4))),
+                Expanded(
+                  child: Text(
+                    _shown
+                        ? _t('هذا هو المزيج الصحيح. لننتقل إلى التالي', 'This is the right mix. On to the next one')
+                        : (result.isEmpty ? _t('تفاعل رائع!', 'What a reaction!') : result),
+                    style: appText(17, w: FontWeight.w700, c: sf.ink, h: 1.4),
+                  ),
+                ),
               ]),
             )
           : (_wrongMix

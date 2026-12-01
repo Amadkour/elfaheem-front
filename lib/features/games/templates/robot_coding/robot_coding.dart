@@ -12,12 +12,14 @@
 // the palette read in the UI direction. Sacred text is refused (`sacredAllowed` false).
 //
 //   RobotSpec / RobotTok / planRobotRun   plain values and the pure plan (frames from the simulator)
-//   RobotBoardPainter                     soft-3D grid: slab, tiles, crates, glowing goal, the robot
+//   RobotBasePainter / RobotBoardPainter  soft-3D grid: the still slab and tiles behind a RepaintBoundary, then the
+//                                         goal, the robot and the crates (rows recorded once, RobotBoardCache)
 //   RobotCodingView                       the page (tests drive it by keys: cmd-F, run, step, reset, next, tok-i)
 library;
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -173,44 +175,89 @@ RobotPose robotPoseAt(List<RobotFrame> frames, double t) {
 //  The board painter
 // ─────────────────────────────────────────────────────────────────────────────
 
-class RobotBoardPainter extends CustomPainter {
-  RobotBoardPainter({required this.spec, required this.theme, required this.frames, required this.move, required this.pulse, required this.reached, required this.still})
-      : super(repaint: Listenable.merge([move, pulse]));
+/// What a screen reader hears for the board (review G0-3): the size, where the robot stands and which way it faces,
+/// the goal and the crates. Columns and rows count from 1, from the top-left as drawn.
+String robotBoardLabel(RobotSpec sp, RobotPose? pose) {
+  final x = (pose?.x ?? sp.sx.toDouble()).round() + 1, y = (pose?.y ?? sp.sy.toDouble()).round() + 1;
+  final turns = ((pose?.turns ?? sp.sdir.toDouble()).round() % 4 + 4) % 4;
+  final face = switch (turns) {
+    0 => t('للأعلى', 'up'),
+    1 => t('لليمين', 'right'),
+    2 => t('للأسفل', 'down'),
+    _ => t('لليسار', 'left'),
+  };
+  final crates = <String>[
+    for (var cy = 0; cy < sp.h; cy++)
+      for (var cx = 0; cx < sp.w; cx++)
+        if (sp.wall(cx, cy)) '${cx + 1}-${cy + 1}',
+  ];
+  final grid = t('شبكة الروبوت ${sp.w} في ${sp.h}.', 'Robot grid ${sp.w} by ${sp.h}.');
+  final robot = t('الروبوت في العمود $x، الصف $y، يتجه $face.', 'The robot is at column $x, row $y, facing $face.');
+  final goal = t('الهدف في العمود ${sp.gx + 1}، الصف ${sp.gy + 1}.', 'The goal is at column ${sp.gx + 1}, row ${sp.gy + 1}.');
+  final box = crates.isEmpty
+      ? t('لا صناديق.', 'No crates.')
+      : t('صناديق في (عمود-صف): ${crates.join('، ')}.', 'Crates at (column-row): ${crates.join(', ')}.');
+  return '$grid $robot $goal $box';
+}
+
+/// What the board painters keep between frames: the crates of each row recorded once per size, spec and theme
+/// (review G0-2: a frame draws pictures, it builds no Path or Paint of its own).
+class RobotBoardCache {
+  Size? _size;
+  RobotSpec? _spec;
+  AgeTheme? _theme;
+  final Map<int, ui.Picture?> _rows = {};
+
+  /// The recorded crates of row [y] (null = the row has none).
+  ui.Picture? crates(int y, Size size, RobotSpec spec, AgeTheme theme, void Function(Canvas canvas, int y) record) {
+    if (size != _size || !identical(spec, _spec) || !identical(theme, _theme)) {
+      clear();
+      _size = size;
+      _spec = spec;
+      _theme = theme;
+    }
+    return _rows.putIfAbsent(y, () {
+      var any = false;
+      for (var x = 0; x < spec.w && !any; x++) {
+        any = spec.wall(x, y);
+      }
+      if (!any) return null;
+      final rec = ui.PictureRecorder();
+      record(Canvas(rec), y);
+      return rec.endRecording();
+    });
+  }
+
+  void clear() {
+    for (final p in _rows.values) {
+      p?.dispose();
+    }
+    _rows.clear();
+  }
+
+  void dispose() => clear();
+}
+
+/// The parts of the board that never move: the slab, its shadow, the tiles, the light and the start pad. Drawn
+/// behind a RepaintBoundary and repainted only when the grid or the theme changes.
+class RobotBasePainter extends CustomPainter {
+  RobotBasePainter({required this.spec, required this.theme});
 
   final RobotSpec spec;
   final AgeTheme theme;
-  final List<RobotFrame> frames;
-  final Animation<double> move, pulse;
 
-  /// The run ended on the goal: it flares.
-  final bool reached;
-
-  /// Reduce motion: no idle bob.
-  final bool still;
-
-  static final MaskFilter _soft = const MaskFilter.blur(BlurStyle.normal, 9);
+  static const MaskFilter _soft = MaskFilter.blur(BlurStyle.normal, 9);
   final Paint _p = Paint();
 
   GamePalette get pal => theme.palette;
-
-  /// The cell size and the top-left of the grid for a canvas of [size].
-  static (double cs, Offset origin) fit(Size size, int w, int h) {
-    final pad = math.min(size.width, size.height) * 0.05;
-    final cs = math.max(8.0, math.min((size.width - pad * 2) / w, (size.height - pad * 2 - 0) / (h + 0.55)));
-    final bw = cs * w, bh = cs * h;
-    return (cs, Offset((size.width - bw) / 2, (size.height - bh - cs * 0.3) / 2 + cs * 0.2));
-  }
-
   Color get _tileA => Color.lerp(pal.mid, pal.paper, theme.night ? 0.22 : 0.34)!;
   Color get _tileB => Color.lerp(pal.mid, pal.paper, theme.night ? 0.34 : 0.5)!;
-  Color get _wood => Color.lerp(pal.accent2, pal.ink, 0.34)!;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final (cs, o) = fit(size, spec.w, spec.h);
+    final (cs, o) = RobotBoardPainter.fit(size, spec.w, spec.h);
     final bw = cs * spec.w, bh = cs * spec.h, depth = cs * 0.22, rad = Radius.circular(cs * 0.2);
     final top = RRect.fromRectAndRadius(Rect.fromLTWH(o.dx, o.dy, bw, bh), rad);
-    final pose = robotPoseAt(frames, move.value * (frames.length - 1));
     final ol = theme.outline;
 
     // the slab: a soft shadow on the floor, then the thickness under the tiles
@@ -233,12 +280,75 @@ class RobotBoardPainter extends CustomPainter {
     canvas.drawRRect(top, _p..style = PaintingStyle.stroke..strokeWidth = 1.5 + 2.5 * ol..color = (theme.night ? pal.paper : pal.ink).withValues(alpha: 0.28 + 0.2 * ol));
     _p.style = PaintingStyle.fill;
 
-    Offset cell(num x, num y) => Offset(o.dx + (x + 0.5) * cs, o.dy + (y + 0.5) * cs);
-
     // start pad
-    final sc = cell(spec.sx, spec.sy);
+    final sc = Offset(o.dx + (spec.sx + 0.5) * cs, o.dy + (spec.sy + 0.5) * cs);
     canvas.drawCircle(sc, cs * 0.34, _p..style = PaintingStyle.stroke..strokeWidth = cs * 0.04..color = pal.accent2.withValues(alpha: 0.7));
     _p.style = PaintingStyle.fill;
+  }
+
+  @override
+  bool shouldRepaint(RobotBasePainter old) => old.spec != spec || old.theme != theme;
+}
+
+/// What moves: the glowing goal, the robot and the crates in front of and behind it (the crates are pictures from
+/// [cache]). Listens to the run ([move]) and the idle glow ([pulse]).
+class RobotBoardPainter extends CustomPainter {
+  RobotBoardPainter({required this.spec, required this.theme, required this.frames, required this.move, required this.pulse, required this.reached, required this.still, RobotBoardCache? cache})
+      : cache = cache ?? RobotBoardCache(),
+        super(repaint: Listenable.merge([move, pulse]));
+
+  final RobotSpec spec;
+  final AgeTheme theme;
+  final List<RobotFrame> frames;
+  final Animation<double> move, pulse;
+  final RobotBoardCache cache;
+
+  /// The run ended on the goal: it flares.
+  final bool reached;
+
+  /// Reduce motion: no idle bob.
+  final bool still;
+
+  final Paint _p = Paint();
+  final Paint _line = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+  final Paint _edge = Paint()..style = PaintingStyle.stroke;
+  final Paint _stroke = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeJoin = StrokeJoin.round;
+  final Path _chev = Path();
+
+  /// The goal's star at radius 1 (scaled on the canvas).
+  static final Path _star = () {
+    final star = Path();
+    for (var i = 0; i < 10; i++) {
+      final r = i.isEven ? 0.24 : 0.105;
+      final a = -math.pi / 2 + i * math.pi / 5;
+      final x = math.cos(a) * r, y = math.sin(a) * r;
+      i == 0 ? star.moveTo(x, y) : star.lineTo(x, y);
+    }
+    return star..close();
+  }();
+
+  GamePalette get pal => theme.palette;
+
+  /// The cell size and the top-left of the grid for a canvas of [size].
+  static (double cs, Offset origin) fit(Size size, int w, int h) {
+    final pad = math.min(size.width, size.height) * 0.05;
+    final cs = math.max(8.0, math.min((size.width - pad * 2) / w, (size.height - pad * 2 - 0) / (h + 0.55)));
+    final bw = cs * w, bh = cs * h;
+    return (cs, Offset((size.width - bw) / 2, (size.height - bh - cs * 0.3) / 2 + cs * 0.2));
+  }
+
+  Color get _wood => Color.lerp(pal.accent2, pal.ink, 0.34)!;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final (cs, o) = fit(size, spec.w, spec.h);
+    final pose = robotPoseAt(frames, move.value * (frames.length - 1));
+
+    Offset cell(num x, num y) => Offset(o.dx + (x + 0.5) * cs, o.dy + (y + 0.5) * cs);
 
     _goal(canvas, cell(spec.gx, spec.gy), cs);
 
@@ -246,9 +356,12 @@ class RobotBoardPainter extends CustomPainter {
     final robotRow = (pose.y + 0.5).floor();
     for (var y = 0; y < spec.h; y++) {
       if (y == robotRow + 1) _robot(canvas, cell(pose.x, pose.y), cs, pose);
-      for (var x = 0; x < spec.w; x++) {
-        if (spec.wall(x, y)) _crate(canvas, Rect.fromLTWH(o.dx + x * cs, o.dy + y * cs, cs, cs), cs);
-      }
+      final row = cache.crates(y, size, spec, theme, (c, yy) {
+        for (var x = 0; x < spec.w; x++) {
+          if (spec.wall(x, yy)) _crate(c, Rect.fromLTWH(o.dx + x * cs, o.dy + yy * cs, cs, cs), cs);
+        }
+      });
+      if (row != null) canvas.drawPicture(row);
     }
     if (robotRow + 1 >= spec.h || robotRow < 0) _robot(canvas, cell(pose.x, pose.y), cs, pose);
   }
@@ -260,16 +373,21 @@ class RobotBoardPainter extends CustomPainter {
     canvas.drawOval(Rect.fromLTWH(x0 - cs * 0.02, bottom - cs * 0.06, w + cs * 0.04, cs * 0.12), _p..color = pal.ink.withValues(alpha: 0.25));
     canvas.drawRRect(front, _p..color = Color.lerp(_wood, pal.ink, 0.22)!);
     canvas.drawRRect(topf, _p..color = Color.lerp(_wood, pal.paper, 0.3)!);
-    final line = Paint()..style = PaintingStyle.stroke..strokeWidth = math.max(1.2, cs * 0.035)..strokeCap = StrokeCap.round..color = pal.ink.withValues(alpha: 0.3);
+    _line
+      ..strokeWidth = math.max(1.2, cs * 0.035)
+      ..color = pal.ink.withValues(alpha: 0.3);
     final inner = topf.deflate(cs * 0.08).outerRect;
-    canvas.drawRRect(RRect.fromRectAndRadius(inner, Radius.circular(cs * 0.04)), line);
-    canvas.drawLine(inner.topLeft, inner.bottomRight, line);
-    canvas.drawLine(inner.topRight, inner.bottomLeft, line);
-    canvas.drawLine(Offset(x0 + w * 0.33, bottom - fh + cs * 0.03), Offset(x0 + w * 0.33, bottom - cs * 0.03), line);
-    canvas.drawLine(Offset(x0 + w * 0.67, bottom - fh + cs * 0.03), Offset(x0 + w * 0.67, bottom - cs * 0.03), line);
+    canvas.drawRRect(RRect.fromRectAndRadius(inner, Radius.circular(cs * 0.04)), _line);
+    canvas.drawLine(inner.topLeft, inner.bottomRight, _line);
+    canvas.drawLine(inner.topRight, inner.bottomLeft, _line);
+    canvas.drawLine(Offset(x0 + w * 0.33, bottom - fh + cs * 0.03), Offset(x0 + w * 0.33, bottom - cs * 0.03), _line);
+    canvas.drawLine(Offset(x0 + w * 0.67, bottom - fh + cs * 0.03), Offset(x0 + w * 0.67, bottom - cs * 0.03), _line);
     if (ol > 0.5) {
-      canvas.drawRRect(topf, Paint()..style = PaintingStyle.stroke..strokeWidth = cs * 0.04..color = pal.ink);
-      canvas.drawRRect(front, Paint()..style = PaintingStyle.stroke..strokeWidth = cs * 0.04..color = pal.ink);
+      _edge
+        ..strokeWidth = cs * 0.04
+        ..color = pal.ink;
+      canvas.drawRRect(topf, _edge);
+      canvas.drawRRect(front, _edge);
     }
   }
 
@@ -284,17 +402,16 @@ class RobotBoardPainter extends CustomPainter {
     canvas.drawCircle(c, cs * 0.36, _p..color = pal.paper.withValues(alpha: 0.85));
     canvas.drawCircle(c, cs * 0.36, _p..style = PaintingStyle.stroke..strokeWidth = cs * 0.05..color = pal.gold);
     _p.style = PaintingStyle.fill;
-    final star = Path();
-    for (var i = 0; i < 10; i++) {
-      final r = (i.isEven ? 0.24 : 0.105) * cs * (boost > 1 ? 1.12 : 1);
-      final a = -math.pi / 2 + i * math.pi / 5;
-      final p = c + Offset(math.cos(a) * r, math.sin(a) * r);
-      i == 0 ? star.moveTo(p.dx, p.dy) : star.lineTo(p.dx, p.dy);
-    }
-    star.close();
-    canvas.drawPath(star, _p..color = pal.gold);
-    canvas.drawPath(star, _p..style = PaintingStyle.stroke..strokeWidth = cs * 0.035..strokeJoin = StrokeJoin.round..color = Color.lerp(pal.gold, pal.ink, 0.55)!);
-    _p.style = PaintingStyle.fill;
+    final scale = cs * (boost > 1 ? 1.12 : 1);
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.scale(scale);
+    canvas.drawPath(_star, _p..color = pal.gold);
+    _stroke
+      ..strokeWidth = cs * 0.035 / scale
+      ..color = Color.lerp(pal.gold, pal.ink, 0.55)!;
+    canvas.drawPath(_star, _stroke);
+    canvas.restore();
   }
 
   void _robot(Canvas canvas, Offset c0, double cs, RobotPose pose) {
@@ -309,20 +426,23 @@ class RobotBoardPainter extends CustomPainter {
     // the way it faces: a soft chevron on the floor
     final tip = c0 + dir * (0.58 * u) + Offset(0, u * 0.06);
     final side = Offset(-dir.dy, dir.dx);
-    final chev = Path()
+    _chev
+      ..reset()
       ..moveTo(tip.dx, tip.dy)
       ..lineTo(tip.dx - dir.dx * u * 0.15 + side.dx * u * 0.13, tip.dy - dir.dy * u * 0.15 + side.dy * u * 0.13)
       ..lineTo(tip.dx - dir.dx * u * 0.15 - side.dx * u * 0.13, tip.dy - dir.dy * u * 0.15 - side.dy * u * 0.13)
       ..close();
-    canvas.drawPath(chev, _p..color = pal.accent.withValues(alpha: 0.8));
+    canvas.drawPath(_chev, _p..color = pal.accent.withValues(alpha: 0.8));
 
     // shadow
     canvas.drawOval(Rect.fromCenter(center: c0 + Offset(0, u * 0.3), width: u * (0.5 - pose.hop * 0.08), height: u * 0.15), _p..color = pal.ink.withValues(alpha: 0.28));
 
     c = c.translate(0, -lift);
-    final edge = Paint()..style = PaintingStyle.stroke..strokeWidth = u * 0.03 * ol..color = pal.ink;
+    _edge
+      ..strokeWidth = u * 0.03 * ol
+      ..color = pal.ink;
     // wheels
-    for (final s in [-1.0, 1.0]) {
+    for (var s = -1.0; s <= 1.0; s += 2) {
       final w = RRect.fromRectAndRadius(Rect.fromCenter(center: c + Offset(s * u * 0.2, u * 0.27), width: u * 0.2, height: u * 0.15), Radius.circular(u * 0.07));
       canvas.drawRRect(w, _p..color = Color.lerp(pal.ink, pal.paper, 0.12)!);
       canvas.drawCircle(w.center, u * 0.03, _p..color = pal.paper.withValues(alpha: 0.7));
@@ -332,43 +452,49 @@ class RobotBoardPainter extends CustomPainter {
     canvas.drawRRect(body, _p..color = pal.accent);
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(body.left + u * 0.04, body.top + u * 0.03, body.width - u * 0.08, u * 0.08), Radius.circular(u * 0.04)), _p..color = pal.paper.withValues(alpha: 0.28));
     canvas.drawCircle(body.center + Offset(0, u * 0.03), u * 0.055, _p..color = pal.gold);
-    if (ol > 0.5) canvas.drawRRect(body, edge);
+    if (ol > 0.5) canvas.drawRRect(body, _edge);
     // head
     final head = RRect.fromRectAndRadius(Rect.fromCenter(center: c + Offset(0, -u * 0.17), width: u * 0.54, height: u * 0.34), Radius.circular(u * 0.14));
     canvas.drawCircle(head.center + Offset(-u * 0.29, 0), u * 0.045, _p..color = pal.accent2);
     canvas.drawCircle(head.center + Offset(u * 0.29, 0), u * 0.045, _p..color = pal.accent2);
     canvas.drawRRect(head, _p..color = pal.paper);
-    if (ol > 0.5) canvas.drawRRect(head, edge);
+    if (ol > 0.5) canvas.drawRRect(head, _edge);
     // visor and eyes look the way it faces
     final visor = RRect.fromRectAndRadius(Rect.fromCenter(center: head.center + Offset(dir.dx * u * 0.04, dir.dy * u * 0.02), width: u * (0.4 - 0.08 * dir.dx.abs()), height: u * 0.19), Radius.circular(u * 0.09));
     canvas.drawRRect(visor, _p..color = Color.lerp(pal.ink, pal.accent, 0.12)!);
     final sep = u * (0.085 - 0.045 * dir.dx.abs());
     final look = Offset(dir.dx * u * 0.07, dir.dy * u * 0.035);
-    for (final s in [-1.0, 1.0]) {
+    for (var s = -1.0; s <= 1.0; s += 2) {
       final e = visor.center + look + Offset(s * sep, 0);
       canvas.drawCircle(e, u * 0.062, _p..color = pal.gold.withValues(alpha: 0.35));
       canvas.drawCircle(e, u * 0.04, _p..color = pal.gold);
     }
     // antenna
     final ant = head.center + Offset(u * 0.1, -u * 0.17);
-    canvas.drawLine(ant + Offset(0, u * 0.03), ant + Offset(u * 0.03, -u * 0.06), Paint()..strokeWidth = u * 0.03..strokeCap = StrokeCap.round..color = pal.ink.withValues(alpha: 0.8));
+    _line
+      ..strokeWidth = u * 0.03
+      ..color = pal.ink.withValues(alpha: 0.8);
+    canvas.drawLine(ant + Offset(0, u * 0.03), ant + Offset(u * 0.03, -u * 0.06), _line);
     final blink = 0.55 + 0.45 * math.sin(pulse.value * math.pi * 2);
     canvas.drawCircle(ant + Offset(u * 0.03, -u * 0.075), u * 0.05, _p..color = pal.accent2.withValues(alpha: 0.4 + 0.6 * blink));
 
     if (pose.bump > 0.1) {
       // a bump: little sparks at the crate
       final hit = c0 + dir * (0.52 * u);
-      final sp = Paint()..strokeWidth = u * 0.03..strokeCap = StrokeCap.round..color = pal.gold.withValues(alpha: pose.bump);
+      _line
+        ..strokeWidth = u * 0.03
+        ..color = pal.gold.withValues(alpha: pose.bump);
       for (var i = 0; i < 5; i++) {
         final r = a + (i - 2) * 0.5;
         final d = Offset(math.sin(r), -math.cos(r));
-        canvas.drawLine(hit + d * u * 0.08, hit + d * u * (0.08 + 0.12 * pose.bump), sp);
+        canvas.drawLine(hit + d * u * 0.08, hit + d * u * (0.08 + 0.12 * pose.bump), _line);
       }
     }
   }
 
   @override
-  bool shouldRepaint(RobotBoardPainter old) => old.frames != frames || old.theme != theme || old.reached != reached || old.spec != spec;
+  bool shouldRepaint(RobotBoardPainter old) =>
+      old.frames != frames || old.theme != theme || old.reached != reached || old.spec != spec || old.still != still;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -434,6 +560,7 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
   String? _msg;
   bool _msgGood = false, _reached = false, _canNext = false;
   Timer? _auto;
+  final RobotBoardCache _boardCache = RobotBoardCache();
 
   GameSession get s => widget.session;
 
@@ -461,6 +588,7 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
     _move.dispose();
     _pulse.dispose();
     _scroll.dispose();
+    _boardCache.dispose();
     super.dispose();
   }
 
@@ -591,7 +719,8 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
   }
 
   void _reorder(int from, int to) {
-    if (from == to) return;
+    // not while the robot rolls (it would throw the run away), not once the runs are spent (review G0-1)
+    if (from == to || !_editable) return;
     _toks.insert(to, _toks.removeAt(from));
     _tick(GameSound.snap);
     _edited();
@@ -736,12 +865,18 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
     final wide = MediaQuery.sizeOf(context).width >= 760;
     final reduce = appMotionOff(context);
     final board = Semantics(
-      label: t('شبكة الروبوت ${sp.w} في ${sp.h}', 'Robot grid ${sp.w} by ${sp.h}'),
+      key: const ValueKey('robot-board'),
+      label: robotBoardLabel(sp, _frames.isEmpty ? null : robotPoseAt(_frames, _move.value * (_frames.length - 1))),
       image: true,
-      child: CustomPaint(
-        painter: RobotBoardPainter(spec: sp, theme: theme, frames: _frames, move: _move, pulse: _pulse, reached: _reached, still: reduce),
-        child: const SizedBox.expand(),
-      ),
+      liveRegion: _phase == _Phase.done,
+      child: Stack(fit: StackFit.expand, children: [
+        RepaintBoundary(child: CustomPaint(painter: RobotBasePainter(spec: sp, theme: theme))),
+        RepaintBoundary(
+          child: CustomPaint(
+            painter: RobotBoardPainter(spec: sp, theme: theme, frames: _frames, move: _move, pulse: _pulse, reached: _reached, still: reduce, cache: _boardCache),
+          ),
+        ),
+      ]),
     );
     final boardArea = Stack(children: [
       Positioned.fill(child: board),
@@ -960,11 +1095,16 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
       child: Padding(
         padding: const EdgeInsets.all(AppBorder.line),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          GestureDetector(
-            key: ValueKey('loop-open-$i'),
-            onTap: () => _toggleActive(i),
-            behavior: HitTestBehavior.opaque,
-            child: SizedBox(width: _kBtnW, height: _kBtnH, child: Icon(Icons.repeat_rounded, size: 26, color: sf.ink)),
+          Semantics(
+            button: true,
+            selected: active,
+            label: active ? t('أغلق التكرار', 'Close the loop') : t('افتح التكرار لتضيف أوامر داخله', 'Open the loop to add blocks inside it'),
+            child: GestureDetector(
+              key: ValueKey('loop-open-$i'),
+              onTap: () => _toggleActive(i),
+              behavior: HitTestBehavior.opaque,
+              child: SizedBox(width: _kBtnW, height: _kBtnH, child: Icon(Icons.repeat_rounded, size: 26, color: sf.ink)),
+            ),
           ),
           GestureDetector(
             key: ValueKey('loop-n-$i'),
@@ -991,11 +1131,15 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
               child: Text(t('أضف أوامر', 'add blocks'), style: appText(12, w: FontWeight.w700, c: sf.ink.withValues(alpha: 0.6))),
             ),
-          GestureDetector(
-            key: ValueKey('loop-x-$i'),
-            onTap: () => _remove(i),
-            behavior: HitTestBehavior.opaque,
-            child: SizedBox(width: _kBtnWSm, height: _kBtnH, child: Icon(Icons.close_rounded, size: 18, color: sf.ink.withValues(alpha: 0.7))),
+          Semantics(
+            button: true,
+            label: t('احذف التكرار', 'Remove the loop'),
+            child: GestureDetector(
+              key: ValueKey('loop-x-$i'),
+              onTap: () => _remove(i),
+              behavior: HitTestBehavior.opaque,
+              child: SizedBox(width: _kBtnWSm, height: _kBtnH, child: Icon(Icons.close_rounded, size: 18, color: sf.ink.withValues(alpha: 0.7))),
+            ),
           ),
         ]),
       ),
@@ -1072,13 +1216,17 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
 
   void _reset() {
     _tick();
-    _toks.clear();
-    _active = 0;
     if (_runs >= kProgramRuns) {
-      // the three runs are spent: there is only "Next"
-      _resetRobot();
+      // the three runs are spent: the robot goes back to the start, the program stays and "Next" stays on (review
+      // G0-1: going back to `edit` here left no way forward)
+      _resetRobot(notify: false);
+      _phase = _Phase.done;
+      _canNext = true;
+      setState(() {});
       return;
     }
+    _toks.clear();
+    _active = 0;
     _canNext = false;
     _msg = null;
     _resetRobot();
