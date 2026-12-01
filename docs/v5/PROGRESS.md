@@ -32,7 +32,9 @@ Each task runs in a sub-worktree _wt/v5-{f,b}-<task> on branch v5/<task>; the le
 | G1b+G5+G11 games fixes | done | front 5067d614..bc38ea80; back same_typed | 424 games tests green; admin hub layout bug fixed |
 | G7 Quran path UI | done | front 5a27d1d3 (+ basmala header follow-up) | record 7.2.0 added (no downgrades); mic tested only with fakes |
 | G8 Nahw front | done | front 9800843a | strings via t(ar,en) |
-| E4/E5/B3/G9-G10 front | running | | |
+| E4/E5/B3/G9-G10 front | done | front d4c18571..0b68e615 | next lesson opens the lessons list (not the exact lesson) |
+| Final review (Fable, back + front) | done | | back: 1 high (nudge signals) + 12; front: 5 high + 17 |
+| Fix round: v5/fixb, v5/fixg, v5/fixt + review of e45 | running | | |
 
 ## Registry needs (for the R gate)
 - games.daily (G10), games.paths (G6), engage.nudges (E2), course.book + engage.share_reward (B1/E3), packages.review (T2)
