@@ -166,6 +166,25 @@ void main() {
       expect(w[1].multiAnswer([4, 0, 2, 0]), [0, 2, 4]);
     });
 
+    test('fix 5: an answer outside the options is not played; trimming to 8 never cuts the right option', () {
+      expect(shooterPlays(mcq(0, answer: 3, options: 3)), isFalse);
+      expect(shooterPlays(mcq(0, answer: -1)), isFalse);
+      expect(shooterPlays(mcq(0, answer: 2, options: 3)), isTrue);
+      final outside = GameItem(n: 0, type: ItemType.selectAll, body: {
+        'options': [{'text': 'a'}, {'text': 'b'}],
+        'answers': [5],
+      });
+      expect(shooterPlays(outside), isFalse);
+      final many = GameItem(n: 0, type: ItemType.mcq, body: {
+        'options': [for (var i = 0; i < 10; i++) {'text': 'o$i'}],
+        'answer': 9,
+        'show': [for (var i = 0; i < 10; i++) i],
+      });
+      final w = plan([many]).single;
+      expect(w.options, hasLength(kShooterMaxOptions));
+      expect(w.options.where((o) => o.correct).single.value, 9);
+    });
+
     test('every fifth wave is a boss; without a select_all left it is a question of three or more options', () {
       final w = plan([for (var i = 0; i < 10; i++) mcq(i)]);
       expect([for (final x in w) x.boss], [false, false, false, false, true, false, false, false, false, true]);
@@ -429,6 +448,19 @@ void main() {
       // a wrong capsule that leaves the screen costs nothing: the next wave comes with two lives
       await pumpUntil(tester, () => g.waveIndex == 1 && g.phase == ShooterPhase.play);
       expect(g.lives, 2);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('fix 5: a wave no live target can clear ends by itself, no life lost', (tester) async {
+      final s = GameSession(items: [mcq(0), mcq(1)], settings: const GameSettings(speed: 3));
+      final v = await open(tester, s);
+      final g = v.game;
+      // the right capsule is no longer live (it left the sky without a resolution)
+      g.targets.firstWhere((t) => t.correct).state = ShooterTargetState.gone;
+      await pumpUntil(tester, () => g.waveIndex == 1 && g.phase == ShooterPhase.play);
+      expect(g.waveIndex, 1);
+      expect(g.lives, 3);
+      expect(s.trace, isEmpty);
       await tester.pumpWidget(const SizedBox());
     });
 
