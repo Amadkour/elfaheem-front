@@ -488,7 +488,7 @@ class _GamePlayPageState extends State<GamePlayPage> {
       v4: _v4,
     );
     if (mounted) setState(() => _sub = sub);
-    GameFeedback.instance.play(GameSound.finish);
+    // the finish sound is the session shell's (GameFxKind.finish), which keeps a calm / sacred round quiet
     if (_fromPool) {
       final uid = _uid(), ids = _itemIds;
       if (uid != null && ids != null) _cache.markPlayed(uid, _game.id, ids);

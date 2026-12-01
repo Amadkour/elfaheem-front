@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/games/content/games_v4_api.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart';
 import 'package:flutter_education_app/features/games/game_play_page.dart';
 import 'package:flutter_education_app/features/games/games_models.dart';
+import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 import 'package:flutter_education_app/features/games/learner/result_sheet.dart';
 import 'package:flutter_education_app/features/games/templates/constellation/constellation.dart';
 import 'package:flutter_education_app/features/games/templates/register_all.dart';
@@ -25,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fake_api.dart';
 import '../ui/layout_harness.dart';
+import 'v4_audio_test.dart' show FakeSfx;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -202,6 +204,23 @@ void main() {
     expect(body['draw_id'], poolAnswer['draw_id']);
     expect(body['picked'], isNotEmpty);
     expect(fake!.calls.where((c) => c.key.startsWith('POST /api/v1/games/31/plays')), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('v5 fix 15: the page plays no finish sound of its own; a sacred round ends quietly', (tester) async {
+    final sfx = FakeSfx();
+    GameFeedback.instance
+      ..reset()
+      ..playerFactory = (() => sfx)
+      ..mediaBusy = (() => false);
+    addTearDown(GameFeedback.instance.reset);
+    await pumpPage(tester, draw);
+    final vb = find.byType(VerseBuilderGame);
+    final s = tester.widget<VerseBuilderGame>(vb).session;
+    expect(s.sacred, isTrue);
+    s.finish();
+    await settle(tester);
+    expect(sfx.played, isNot(contains(GameSound.finish)));
     await tester.pumpWidget(const SizedBox());
   });
 
