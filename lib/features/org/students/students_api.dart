@@ -39,6 +39,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import '../org_providers.dart' show orgBase;
 import '../org_v3.dart';
 import 'students_models.dart';
+import 'package:flutter_education_app/core/startup_gate.dart';
 
 class StudentsApi {
   StudentsApi(this.orgId, [ApiClient? api]) : _api = api ?? ApiClient();
@@ -151,7 +152,10 @@ class MyAsksApi {
   static const base = '$orgBase/me/asks';
 
   /// → `MyAsks.fromJson(r.map)`; empty lists while the switch is off.
-  Future<OrgCall> list({bool quiet = true}) => orgCall(() => _api.get(base), quiet: quiet);
+  Future<OrgCall> list({bool quiet = true}) async {
+    await StartupGate.ready; // the home first (D-1930)
+    return orgCall(() => _api.get(base), quiet: quiet);
+  }
 
   Future<OrgCall> get(int id, {bool quiet = true}) => orgCall(() => _api.get('$base/$id'), quiet: quiet);
 

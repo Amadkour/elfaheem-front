@@ -17,6 +17,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, asMapList, t;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show parseEngineUtc;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
+import 'package:flutter_education_app/core/startup_gate.dart';
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show IdentityFieldDef;
 
 export 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show IdentityFieldDef, kExamIdentifiersFeatureKey;
@@ -182,7 +183,10 @@ class IdentityApi {
   IdentityApi([ApiClient? api]) : _api = api ?? ApiClient();
   final ApiClient _api;
 
-  Future<EngineResult> pending() => engineCall(() => _api.get('/api/v1/me/identity-requests'));
+  Future<EngineResult> pending() async {
+    await StartupGate.ready; // the home first (D-1930)
+    return engineCall(() => _api.get('/api/v1/me/identity-requests'));
+  }
 
   /// The typed value as is (the server normalises it, so Arabic-Indic digits are fine).
   Future<EngineResult> submit(int id, String value) => engineCall(() => _api.post('/api/v1/me/identity-requests/$id', body: {'value': value.trim()}));

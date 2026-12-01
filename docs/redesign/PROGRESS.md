@@ -54,3 +54,4 @@ Statuses: todo / doing / done / verified. On a resume, continue from the first l
   page, profile cards' semantics tap. Owner said "ارفع على الحقيقي": production merge + deploy in this round.
 - 2026-12-01 D-1929 (owner round): login warm-up removed, course cards open the course, 3D book turn on the left,
   rated courses open again (live bug). Owner asked for production in the round before; this round deploys to test first.
+- 2026-12-01 D-1930: home-first gate + one home for org students; owner asked for production.

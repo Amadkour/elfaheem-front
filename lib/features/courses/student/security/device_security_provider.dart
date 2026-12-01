@@ -7,6 +7,7 @@ library;
 import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/base_provider.dart';
+import 'package:flutter_education_app/core/startup_gate.dart';
 
 class DeviceSecurityProvider extends BaseProvider {
   DeviceSecurityProvider({ApiClient? api}) : _api = api ?? ApiClient();
@@ -21,6 +22,7 @@ class DeviceSecurityProvider extends BaseProvider {
   /// Call right after login / on app start / when a request returns DEVICE_MISMATCH.
   /// Returns true when THIS device may view content.
   Future<bool> check() async {
+    await StartupGate.ready; // the home first (D-1930)
     final r = await run(() => _api.get('/api/v1/devices/status', auth: true));
     if (r is Map<String, dynamic>) {
       allowed = r['allowed'] == true;

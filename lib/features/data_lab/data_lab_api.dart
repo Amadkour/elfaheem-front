@@ -13,6 +13,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_models.dart';
+import 'package:flutter_education_app/core/startup_gate.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_saver_io.dart' if (dart.library.html) 'package:flutter_education_app/features/data_lab/data_lab_saver_web.dart' as saver;
 
 /// The message a teacher sends a student (WhatsApp / SMS / …) with his login details.
@@ -201,8 +202,10 @@ class DataLabApi {
     return (total: (m['total'] as num?)?.toInt() ?? 0, items: dlList(m['items']).map(DlAuditEntry.fromJson).toList());
   }
 
-  Future<List<DlPendingRequest>> myPendingRequests() async =>
-      dlList(dlMap(await _api.get('$_b/me/pending-requests'))['items']).map(DlPendingRequest.fromJson).toList();
+  Future<List<DlPendingRequest>> myPendingRequests() async {
+    await StartupGate.ready; // the home first (D-1930)
+    return dlList(dlMap(await _api.get('$_b/me/pending-requests'))['items']).map(DlPendingRequest.fromJson).toList();
+  }
 
   Future<void> answerRequest(int id, String value) => _api.post('$_b/me/requests/$id/answer', body: {'value': value});
 
@@ -217,6 +220,7 @@ class DataLabApi {
   static const _setup = '/api/v1/auth/account-setup';
 
   Future<dynamic> _setupCall(Future<dynamic> Function(String base) call) async {
+    await StartupGate.ready; // the home first (D-1930)
     try {
       return await call(_setup);
     } on ApiException catch (e) {
