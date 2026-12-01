@@ -21,6 +21,7 @@ library;
 import 'package:flutter_education_app/core/entities/entity_models.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/base_provider.dart';
+import 'package:flutter_education_app/core/startup_gate.dart';
 
 // ── NotifGroup ────────────────────────────────────────────────────────────────
 
@@ -203,6 +204,7 @@ class NotificationsProvider extends BaseProvider {
   }
 
   Future<void> _loadPage({bool unreadOnly = false}) async {
+    await StartupGate.ready; // the home first (D-1930)
     dynamic result = await run(() => _api.get(
       '/api/v1/notifications',
       queryParams: {

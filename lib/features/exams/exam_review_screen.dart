@@ -71,7 +71,7 @@ class EvidenceText extends StatelessWidget {
     return SelectableText.rich(
         TextSpan(style: appText(14, c: c.textDark, h: 1.5), children: [
           for (final (s, hi) in highlightRuns(text, spans))
-            TextSpan(text: s, style: hi ? TextStyle(backgroundColor: c.primary.withValues(alpha: .16), fontWeight: FontWeight.w700) : null),
+            TextSpan(text: s, style: hi ? TextStyle(backgroundColor: c.primaryFill.withValues(alpha: .16), fontWeight: FontWeight.w700) : null),
         ]),
         textDirection: dir,
         textAlign: align);

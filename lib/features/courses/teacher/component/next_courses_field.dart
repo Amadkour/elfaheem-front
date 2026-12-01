@@ -77,7 +77,7 @@ class NextCoursesField extends StatelessWidget {
               color: Colors.transparent,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: context.colors.primary.withValues(alpha: 0.4),
+                color: context.colors.primaryFill.withValues(alpha: 0.4),
                 width: 1.2,
                 style: BorderStyle.solid,
               ),

@@ -239,7 +239,7 @@ class _SpeedChip extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppRadius.pill),
-                color: on ? c.primary : c.primaryTint,
+                color: on ? c.primaryFill : c.primaryTint,
                 border: Border.all(color: c.primary.withValues(alpha: on ? 1 : 0.3)),
               ),
               child: Text(
@@ -313,7 +313,7 @@ class _PlayButton extends StatelessWidget {
             child: Container(
               width: 38,
               height: 38,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: c.primary),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: c.primaryFill),
               alignment: Alignment.center,
               child: busy
                   ? SizedBox(
@@ -405,7 +405,7 @@ class _ProgressLine extends StatelessWidget {
                       height: 14,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: c.primary,
+                        color: c.primaryFill,
                         border: Border.all(color: c.cardBg, width: 2),
                       ),
                     ),

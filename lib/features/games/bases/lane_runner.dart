@@ -7,12 +7,25 @@
 //                    shows a gate (`showGate`), hears the lane the player drove through (`onChosen`) and answers
 //                    (`resolve`). Calm (sacred text): the gate WAITS in front of the car and the lane is chosen by a tap
 //                    on it (no time pressure, no speed lines, no shake); a wrong lane is a quiet retry (`retry: true`).
-//   LaneRunnerView   the widget: FlameHost + swipe (steer), tap (go to that lane) and tilt (setting `tilt`)
+//   LaneRunnerView   the widget: GameInputSurface + FlameHost(session:) and tilt (setting `tilt`)
+//
+// v5 G2 (the shared module of G1, docs/v5/GAME_MODULE.md):
+//   - GuardedFlame: the frame code is `step` / `paint`; the engine stops with the round (`FlameHost(session:)`) and the
+//     game also holds still while `active` is false, so nothing moves or answers behind the pause sheet;
+//   - GameInput: arrows and A / D steer (held = repeat), Space / Enter / Up drive through in a calm round, a finger or
+//     a pressed mouse drags the car continuously (it leans into the move and settles in the nearest lane), a tap picks
+//     the lane under the finger AT THE TAP'S DEPTH (the lanes are narrower far away), the tilt is filtered and mapped
+//     to a lane with a dead band;
+//   - the car follows its lane on a critically damped spring (no step, no overshoot);
+//   - the signs keep a readable size while the gate is still far: they hang over the road, tied to their lanes, and
+//     settle on the gate as it arrives;
+//   - the bought vehicle and trail are drawn (bases/runner_art.dart); a calm round keeps the default look;
+//   - every colour comes from the GamePalette, right / wrong from the theme tokens the view hands over.
 //
 // Everything that costs is cached once per size: the sky, hills, road, scenery and car are recorded Pictures, the sign
-// words are laid-out TextPainters per gate, the paints and paths are reused; a frame allocates no objects of its own
-// (only the particles of game_fx, at most 80). The game never touches a platform object (headless tests drive
-// `onGameResize` / `update` / `render` directly).
+// words are laid-out TextPainters per gate, the paints, paths and sign colours are reused; a frame allocates no Paint,
+// Path or Picture of its own (only the particles of game_fx, at most 80). The game never touches a platform object
+// (headless tests drive `onGameResize` / `update` / `render` directly).
 library;
 
 import 'dart:async';
@@ -25,7 +38,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show appText;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
+import 'package:flutter_education_app/features/games/bases/runner_art.dart';
 import 'package:flutter_education_app/features/games/core/flame_host.dart';
+import 'package:flutter_education_app/features/games/core/game_input.dart';
+import 'package:flutter_education_app/features/games/core/game_session.dart';
+import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 import 'package:flutter_education_app/features/games/core/game_character.dart';
 import 'package:flutter_education_app/features/games/core/game_fx.dart';
 import 'package:flutter_education_app/features/games/bases/stage_kit.dart' show quranTextStyle;
@@ -35,8 +52,16 @@ bool textIsRtl(String s) => s.runes.any((r) => r >= 0x0590 && r <= 0x08FF);
 
 /// One fork of the road: [labels] has one entry per lane (2..4), left to right on the screen.
 class RunnerGate {
-  const RunnerGate({required this.labels, this.quran = false});
+  const RunnerGate({required this.labels, this.quran = false, this.badges = false, this.wait = false});
+
+  /// The gate waits in front of the car for a tap (or Enter) even in a round that is not calm: its answers are long
+  /// and take time to read.
+  final bool wait;
   final List<String> labels;
+
+  /// The labels are lane marks (1, 2, 3) of answers written elsewhere on the screen: every sign wears its lane's
+  /// colour ([runnerLaneColor]).
+  final bool badges;
 
   /// The labels are words of the Quran or a Hadith: drawn in the Quran role (`quranTextStyle`).
   final bool quran;
@@ -51,12 +76,57 @@ enum RunnerPhase { idle, approach, hold, commit, judging, pass, retry }
 /// How a lane sign is drawn.
 enum _Sign { plain, hint, good, bad, dim }
 
-class LaneRunnerGame extends FlameGame {
-  LaneRunnerGame({required this.theme, this.speed = 3, this.equipped = const {}, this.lanes = 3, this.skin = RunnerSkin.road})
-      : calm = theme.calm,
-        _carLane = (lanes - 1) ~/ 2;
+/// The colour of lane [i] where the answers are written beside the road and the signs only carry a mark.
+Color runnerLaneColor(GamePalette p, int i) => switch (i % 4) {
+      0 => p.accent,
+      1 => p.gold,
+      2 => Color.lerp(p.accent2, p.ink, 0.55)!,
+      _ => Color.lerp(p.accent, p.paper, 0.45)!,
+    };
+
+class LaneRunnerGame extends FlameGame with GuardedFlame {
+  LaneRunnerGame({
+    required this.theme,
+    this.speed = 3,
+    Map<String, String?> equipped = const {},
+    this.lanes = 3,
+    this.skin = RunnerSkin.road,
+    this.input,
+    Color? good,
+    Color? bad,
+  })  : calm = theme.calm,
+        _equipped = equipped,
+        _carLane = (lanes - 1) ~/ 2 {
+    final p = theme.palette;
+    this.good = good ?? Color.lerp(p.near, p.accent, 0.35)!;
+    this.bad = bad ?? Color.lerp(p.accent2, p.ink, 0.2)!;
+  }
 
   final AgeTheme theme;
+
+  /// The player's input (the view sets it): polled in [step], its presses arrive through [onInputEvent].
+  GameInput? input;
+
+  /// False = the round is paused or over: nothing moves and no lane is chosen.
+  bool active = true;
+
+  /// The colours of a right and a wrong sign (the theme's success / danger tokens; from the palette when not given).
+  late Color good, bad;
+
+  /// The car moved to another lane (a light tick for the view).
+  ValueChanged<int>? onLaneChanged;
+
+  /// The lane the car is in or heading to (a widget that marks it listens here).
+  late final ValueNotifier<int> lane = ValueNotifier<int>(_carLane);
+
+  void _setLane(int v) {
+    _carLane = v;
+    lane.value = v;
+    onLaneChanged?.call(v);
+  }
+
+  /// True when the open gate waits for the player instead of arriving by itself.
+  bool get waits => calm || (_gate?.wait ?? false);
 
   /// `space`: a starfield, a planet per lane and a rocket with a flame instead of the road and the car (T46).
   final RunnerSkin skin;
@@ -64,7 +134,30 @@ class LaneRunnerGame extends FlameGame {
 
   /// 1..5 (`settings.speed`): how fast the gate comes.
   final int speed;
-  final Map<String, String?> equipped;
+  Map<String, String?> _equipped;
+
+  /// What the learner wears: the `vehicle` and `trail` slots are drawn, the rest dresses the driver.
+  Map<String, String?> get equipped => _equipped;
+  set equipped(Map<String, String?> v) {
+    if (_sameWear(v, _equipped)) return;
+    _equipped = v;
+    for (final c in _car.values) {
+      c.dispose();
+    }
+    _car.clear();
+  }
+
+  static bool _sameWear(Map<String, String?> a, Map<String, String?> b) {
+    if (a.length != b.length) return false;
+    for (final e in a.entries) {
+      if (b[e.key] != e.value) return false;
+    }
+    return true;
+  }
+
+  /// The vehicle and the trail on the road. A calm round keeps the default look (the wardrobe is not worn there).
+  RunnerVehicle get vehicle => calm ? RunnerVehicle.classic : runnerVehicleOf(_equipped['vehicle']);
+  RunnerTrail get trail => calm ? RunnerTrail.none : runnerTrailOf(_equipped['trail']);
 
   /// Lanes of the road until the first gate says otherwise.
   int lanes;
@@ -87,6 +180,9 @@ class LaneRunnerGame extends FlameGame {
   int _chosen = -1;
   int _carLane;
   double _carU = 0, _carVel = 0;
+  bool _dragging = false, _pointerDown = false;
+  double _goalU = 0, _pressMoved = 0, _holdT = 0, _tiltF = 0, _pop = 0, _ring = 0;
+  int _axisDir = 0, _tiltLane = -1;
   double _time = 0, _scroll = 0, _boost = 0, _shake = 0;
   GameMood _mood = GameMood.idle;
   double _moodLeft = 0;
@@ -101,8 +197,24 @@ class LaneRunnerGame extends FlameGame {
   int get laneCount => _gate?.lanes ?? lanes;
   double get gateProgress => _gateT;
 
+  /// Where the car is across the road right now: -1 the left edge … 1 the right edge.
+  double get carU => _carU;
+
+  /// How far the car leans into its move (radians, + = to the right).
+  double get carLean => (_carVel * 0.06).clamp(-0.2, 0.2);
+  bool get dragging => _dragging;
+
+  /// The distance travelled (tests: it stands still while the round is paused).
+  double get travelled => _scroll;
+
   // ---- geometry ----
   static const double _tCar = 0.9, _tHold = 0.74, _tStart = 0.12;
+
+  /// The signs are never drawn smaller than they are at this depth.
+  static const double _tRead = 0.6;
+
+  /// The depth the signs are drawn at: the gate's own once it is near enough to read.
+  double get _signT => math.max(_gateT, _tRead);
   double _w = 0, _h = 0, _hy = 0, _half = 0;
 
   double _yAt(double t) => _hy + t * (_h - _hy);
@@ -117,7 +229,9 @@ class LaneRunnerGame extends FlameGame {
   late final Paint _line = Paint()..style = PaintingStyle.stroke..strokeCap = StrokeCap.round;
   final Path _path = Path();
   final GameParticles _particles = GameParticles();
-  Color _asphalt = const Color(0xFF2A2A2E);
+  final RunnerTrailArt _trailArt = RunnerTrailArt();
+  late Color _asphalt = theme.palette.ink;
+  late Color _post = theme.palette.ink, _hang = theme.palette.ink;
 
   // ---- speed lines (fixed, no per-frame randomness) ----
   static const int _nLines = 18;
@@ -143,26 +257,126 @@ class LaneRunnerGame extends FlameGame {
 
   void moveTo(int lane) {
     final n = laneCount;
-    _carLane = lane.clamp(0, n - 1);
+    final next = lane.clamp(0, n - 1);
+    _dragging = false;
+    if (next == _carLane) return;
+    _setLane(next);
   }
 
-  /// The lane under screen x ([x] in the game's pixels), at the car's depth.
-  int laneAtX(double x) {
+  /// The lane under the point ([x], [y]) of the game's pixels. The road narrows with the distance, so the depth is
+  /// the tap's own: a tap on a sign or above the gate is read where the signs hang, a tap between the gate and the
+  /// car where it landed. Without [y] it is read at the car.
+  int laneAt(double x, [double? y]) {
     final n = laneCount;
-    final u = (x - _w / 2) / (_half * _tCar);
+    var t = _tCar;
+    if (y != null && _h > _hy) {
+      final far = _gate == null ? _tStart : (_space ? _gateT : _signT).clamp(_tStart, 1.0);
+      t = ((y - _hy) / (_h - _hy)).clamp(far, 1.0);
+    }
+    final u = (x - _w / 2) / (_half * t);
     return (((u + 1) / 2) * n).floor().clamp(0, n - 1);
   }
 
-  /// A tap at [x]: the car goes to that lane; in a calm round the tap also commits to it (the gate then comes).
-  void tapAt(double x) {
-    final lane = laneAtX(x);
-    moveTo(lane);
-    if (calm && _phase == RunnerPhase.hold) commit();
+  /// The lane under screen x at the car's depth.
+  int laneAtX(double x) => laneAt(x);
+
+  /// A tap: the car goes to the lane under it; in a calm round the tap also commits to it (the gate then comes).
+  void tapAt(double x, [double? y]) {
+    if (!active) return;
+    moveTo(laneAt(x, y));
+    if (waits && _phase == RunnerPhase.hold) commit();
+  }
+
+  /// A finger moved [dx] pixels sideways: the car follows it (not lane by lane) and aims at the nearest lane.
+  void dragBy(double dx) {
+    if (!active || dx == 0 || _half <= 0) return;
+    final n = laneCount;
+    if (!_dragging) {
+      _dragging = true;
+      _goalU = _carU;
+    }
+    final lim = 1 - 1 / n + 0.1;
+    _goalU = (_goalU + dx / (_half * _tCar)).clamp(-lim, lim);
+    final lane = (((_goalU + 1) / 2) * n).floor().clamp(0, n - 1);
+    if (lane != _carLane) _setLane(lane);
+  }
+
+  /// The finger left: the car settles in the lane it is nearest to.
+  void endDrag() => _dragging = false;
+
+  /// Tilt: [x] is the accelerometer's x (positive when the phone leans left). Filtered, then mapped to a lane with a
+  /// dead band, so a shaking hand does not flip between two lanes.
+  void tiltTo(double x) {
+    if (!active) return;
+    _tiltF += (x - _tiltF) * 0.22;
+    final n = laneCount;
+    final pos = ((-_tiltF / 4.2).clamp(-1.0, 1.0) + 1) / 2 * n;
+    var lane = _tiltLane < 0 ? _carLane : _tiltLane;
+    // leave the lane only when the tilt is clearly inside the next one
+    if (pos > lane + 1.18 || pos < lane - 0.18) lane = pos.floor().clamp(0, n - 1);
+    if (lane != _tiltLane) {
+      _tiltLane = lane;
+      moveTo(lane);
+    }
+  }
+
+  /// A discrete input (GameInput's listener): a press on the scene starts a tap or a drag, its release ends it;
+  /// Space / Enter / Up drive through the gate of a calm round.
+  void onInputEvent(GameInputEvent e) => guard(() {
+        final pointer = e.source == GameInputSource.mouse || e.source == GameInputSource.touch;
+        if (e.action == GameAction.fire && pointer) {
+          if (e.down) {
+            _pointerDown = true;
+            _pressMoved = 0;
+          } else {
+            final at = e.position;
+            final tap = _pointerDown && _pressMoved < _tapSlop && at != null;
+            _pointerDown = false;
+            endDrag();
+            if (tap) tapAt(at.dx, at.dy);
+          }
+          return;
+        }
+        if (!e.down || !active) return;
+        if (e.action == GameAction.confirm || e.action == GameAction.fire || e.action == GameAction.up) commit();
+      });
+
+  static const double _tapSlop = 10;
+
+  void _readInput(GameInput inp, double dt) {
+    final left = inp.take(GameAction.left), right = inp.take(GameAction.right);
+    for (var i = 0; i < left; i++) {
+      steer(-1);
+    }
+    for (var i = 0; i < right; i++) {
+      steer(1);
+    }
+    // a held key (or a stick) repeats after a short wait
+    final ax = inp.axis.dx;
+    final dir = ax > 0.5 ? 1 : (ax < -0.5 ? -1 : 0);
+    if (dir == 0) {
+      _holdT = 0;
+    } else if (dir != _axisDir) {
+      _holdT = 0;
+      if (left + right == 0) steer(dir);
+    } else {
+      _holdT += dt;
+      if (_holdT > 0.34) {
+        _holdT -= 0.16;
+        steer(dir);
+      }
+    }
+    _axisDir = dir;
+    final d = inp.takeDrag();
+    if (_pointerDown && d.dx != 0) {
+      _pressMoved += d.dx.abs();
+      if (_pressMoved >= _tapSlop) dragBy(d.dx);
+    }
   }
 
   /// Calm: drive through the lane the car is in. Does nothing unless the gate is waiting.
   void commit([int? lane]) {
-    if (_phase != RunnerPhase.hold) return;
+    if (!active || _phase != RunnerPhase.hold) return;
     if (lane != null) moveTo(lane);
     _phase = RunnerPhase.commit;
     _phaseTime = 0;
@@ -180,9 +394,16 @@ class LaneRunnerGame extends FlameGame {
     _chosen = -1;
     for (var i = 0; i < 4; i++) {
       _signs[i] = _Sign.plain;
-      _plates[i] = i < g.lanes ? _Plate(g.labels[i], theme.palette, quran: g.quran) : null;
+      // the old fork's words are laid-out painters: free them before the new ones
+      _plates[i]?.dispose();
+      _plates[i] = i < g.lanes
+          ? _Plate(g.labels[i], theme.palette, quran: g.quran, calm: calm, outline: theme.outline, good: good, bad: bad, lane: g.badges ? runnerLaneColor(theme.palette, i) : null)
+          : null;
     }
     _carLane = _carLane.clamp(0, g.lanes - 1);
+    lane.value = _carLane;
+    _dragging = false;
+    _tiltLane = -1;
   }
 
   /// Lights up the sign of [lane] (a hint).
@@ -199,6 +420,8 @@ class LaneRunnerGame extends FlameGame {
     if (correct) {
       _signs[_chosen.clamp(0, 3)] = _Sign.good;
       _boost = 1;
+      _pop = 1;
+      _ring = reduceMotion ? 0 : 1;
       _setMood(GameMood.happy, 1.4);
       if (!reduceMotion) _burst(GameFxKind.correct);
       _phase = RunnerPhase.pass;
@@ -238,38 +461,45 @@ class LaneRunnerGame extends FlameGame {
   // ---------------------------------------------------------------------------------------------- update
 
   @override
-  void update(double dt) {
-    super.update(dt);
-    if (_w == 0) return;
+  void step(double dt) {
+    if (_w == 0 || !active) return;
     if (dt > 0.1) dt = 0.1;
+    final inp = input;
+    if (inp != null) _readInput(inp, dt);
     _time += dt;
     _phaseTime += dt;
     final base = reduceMotion ? 0.35 : 1.0;
     _scroll += dt * (1.5 + 0.45 * speed) * (1 + _boost * 1.6) * (calm ? 0.55 : 1) * base;
     _boost = math.max(0, _boost - dt * 0.9);
     _shake = math.max(0, _shake - dt * 2.2);
+    _pop = math.max(0, _pop - dt * 2.4);
+    _ring = math.max(0, _ring - dt * 1.7);
     if (_moodLeft > 0) {
       _moodLeft -= dt;
       if (_moodLeft <= 0) _mood = GameMood.idle;
     }
 
-    // the car follows its lane with a critically damped spring
-    final goal = _laneU(_carLane, laneCount);
-    final k = 1 - math.exp(-11 * dt);
-    final prev = _carU;
-    _carU += (goal - _carU) * k;
-    _carVel = dt > 0 ? (_carU - prev) / dt : 0;
+    // the car follows its lane (or the finger) on a critically damped spring, solved exactly: smooth at any frame
+    // time, no overshoot, and its speed is the lean
+    final goal = _dragging ? _goalU : _laneU(_carLane, laneCount);
+    final w = _dragging ? 30.0 : (reduceMotion ? 22.0 : 14.0);
+    final off = _carU - goal;
+    final c1 = _carVel + w * off;
+    final decay = math.exp(-w * dt);
+    _carU = goal + (off + c1 * dt) * decay;
+    _carVel = (_carVel - c1 * w * dt) * decay;
 
     final g = _gate;
     if (g != null) {
       switch (_phase) {
         case RunnerPhase.approach:
           final d = math.max(2.0, 7.0 - 0.9 * speed);
-          _gateT += dt * ((calm ? _tHold : _tCar) - _tStart) / d;
-          if (calm && _gateT >= _tHold) {
+          final waits = calm || g.wait;
+          _gateT += dt * ((waits ? _tHold : _tCar) - _tStart) / d;
+          if (waits && _gateT >= _tHold) {
             _gateT = _tHold;
             _phase = RunnerPhase.hold;
-          } else if (!calm && _gateT >= _tCar) {
+          } else if (!waits && _gateT >= _tCar) {
             _gateT = _tCar;
             _choose(_carLane);
           }
@@ -320,6 +550,8 @@ class LaneRunnerGame extends FlameGame {
   void _buildCaches() {
     final p = theme.palette;
     _asphalt = Color.lerp(p.ink, p.near, theme.calm ? 0.45 : 0.3)!;
+    _post = Color.lerp(p.ink, p.paper, 0.15)!;
+    _hang = Color.lerp(p.ink, p.paper, 0.3)!;
     if (_space) {
       _sky?.dispose();
       _road?.dispose();
@@ -447,57 +679,34 @@ class LaneRunnerGame extends FlameGame {
     if (ring) ringHalf(true);
   }
 
+  /// The character as the driver (a 100 x 100 picture), in everything worn but the ride and the trail.
+  ui.Picture _driverPicture(GameMood mood) {
+    final eq = {..._equipped}..remove('vehicle')..remove('trail');
+    final cr = ui.PictureRecorder();
+    CharacterPainter(theme, eq, mood, const AlwaysStoppedAnimation<double>(0)).paint(Canvas(cr), const Size(100, 100));
+    return cr.endRecording();
+  }
+
   ui.Picture _rocketPicture(GameMood mood) {
     return _car.putIfAbsent(mood, () {
-      final p = theme.palette;
       final r = ui.PictureRecorder();
       final c = Canvas(r, const Rect.fromLTWH(0, 0, 80, 130));
-      final fin = Color.lerp(p.accent, p.ink, 0.15)!;
-      for (final s in [-1.0, 1.0]) {
-        final f = Path()
-          ..moveTo(40 + s * 20, 66)
-          ..lineTo(40 + s * 38, 102)
-          ..quadraticBezierTo(40 + s * 30, 98, 40 + s * 18, 96)
-          ..close();
-        c.drawPath(f, Paint()..color = fin);
-      }
-      final body = Path()
-        ..moveTo(40, 0)
-        ..quadraticBezierTo(68, 34, 61, 96)
-        ..lineTo(19, 96)
-        ..quadraticBezierTo(12, 34, 40, 0)
-        ..close();
-      c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(28, 94, 24, 9), const Radius.circular(3)), Paint()..color = Color.lerp(p.ink, p.paper, 0.2)!);
-      c.drawPath(
-          body,
-          Paint()
-            ..shader = ui.Gradient.linear(const Offset(16, 0), const Offset(64, 0), [p.paper, Color.lerp(p.paper, p.skyTop, 0.25)!, Color.lerp(p.paper, p.ink, 0.28)!], [0, 0.45, 1]));
-      c.save();
-      c.clipPath(body);
-      c.drawRect(const Rect.fromLTWH(0, 0, 80, 30), Paint()..color = p.accent);
-      c.drawRect(const Rect.fromLTWH(0, 74, 80, 7), Paint()..color = p.accent);
-      c.restore();
-      if (theme.outline > 0.4) {
-        c.drawPath(body, Paint()..style = PaintingStyle.stroke..strokeWidth = 2 * theme.outline..color = p.ink);
-      }
-      // the porthole; the driver looks out of it unless the round is calm
-      const wc = Offset(40, 52);
-      c.drawCircle(wc, 15, Paint()..color = Color.lerp(p.accent2, p.paper, 0.2)!);
-      c.drawCircle(wc, 11.5, Paint()..color = Color.lerp(_deep, p.skyTop, 0.35)!);
-      if (!theme.calm) {
-        final eq = {...equipped}..remove('vehicle')..remove('trail');
-        final cr = ui.PictureRecorder();
-        CharacterPainter(theme, eq, mood, const AlwaysStoppedAnimation<double>(0)).paint(Canvas(cr), const Size(100, 100));
-        final driver = cr.endRecording();
-        c.save();
-        c.clipPath(Path()..addOval(Rect.fromCircle(center: wc, radius: 11.5)));
-        c.translate(wc.dx - 0.2 * 100, wc.dy - 0.27 * 100);
-        c.scale(0.4);
-        c.drawPicture(driver);
-        c.restore();
-        driver.dispose();
-      }
-      c.drawCircle(wc.translate(-4, -5), 3.2, Paint()..color = p.paper.withValues(alpha: 0.5));
+      paintRunnerRocket(c, theme.palette, vehicle,
+          outline: theme.outline,
+          deep: _deep,
+          // the driver looks out of the porthole unless the round is calm
+          porthole: theme.calm
+              ? null
+              : (c, wc, radius) {
+                  final driver = _driverPicture(mood);
+                  c.save();
+                  c.clipPath(Path()..addOval(Rect.fromCircle(center: wc, radius: radius)));
+                  c.translate(wc.dx - 0.2 * 100, wc.dy - 0.27 * 100);
+                  c.scale(0.4);
+                  c.drawPicture(driver);
+                  c.restore();
+                  driver.dispose();
+                });
       return r.endRecording();
     });
   }
@@ -649,57 +858,11 @@ class LaneRunnerGame extends FlameGame {
 
   ui.Picture _carPicture(GameMood mood) {
     return _car.putIfAbsent(mood, () {
-      final p = theme.palette;
       final r = ui.PictureRecorder();
       final c = Canvas(r, const Rect.fromLTWH(0, 0, 100, 80));
-      // the driver first (behind the window), cropped to the cabin
-      final eq = {...equipped}..remove('vehicle')..remove('trail');
-      final cr = ui.PictureRecorder();
-      CharacterPainter(theme, eq, mood, const AlwaysStoppedAnimation<double>(0)).paint(Canvas(cr), const Size(100, 100));
-      final driver = cr.endRecording();
-      final body = Color.lerp(p.accent, p.ink, 0.05)!;
-      final dark = Color.lerp(p.accent, p.ink, 0.45)!;
-      // wheels
-      for (final x in [4.0, 78.0]) {
-        c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, 56, 18, 24), const Radius.circular(5)), Paint()..color = p.ink);
-      }
-      // cabin
-      final cabin = Path()
-        ..moveTo(22, 40)
-        ..lineTo(29, 8)
-        ..quadraticBezierTo(50, 2, 71, 8)
-        ..lineTo(78, 40)
-        ..close();
-      c.drawPath(cabin, Paint()..shader = ui.Gradient.linear(const Offset(0, 4), const Offset(0, 40), [Color.lerp(body, p.paper, 0.25)!, body]));
-      final win = Path()
-        ..moveTo(27, 36)
-        ..lineTo(33, 12)
-        ..quadraticBezierTo(50, 8, 67, 12)
-        ..lineTo(73, 36)
-        ..close();
-      c.save();
-      c.drawPath(win, Paint()..color = Color.lerp(p.skyTop, p.ink, 0.55)!);
-      c.clipPath(win);
-      c.translate(50 - 0.5 * 52, -2);
-      c.scale(0.52);
-      c.drawPicture(driver);
-      c.restore();
-      c.drawPath(win, Paint()..shader = ui.Gradient.linear(const Offset(27, 12), const Offset(73, 36), [p.paper.withValues(alpha: 0.22), p.paper.withValues(alpha: 0)]));
-      // the lower body
-      final lower = RRect.fromRectAndRadius(const Rect.fromLTWH(6, 36, 88, 38), const Radius.circular(12));
-      c.drawRRect(lower, Paint()..shader = ui.Gradient.linear(const Offset(0, 36), const Offset(0, 74), [Color.lerp(body, p.paper, 0.18)!, body, dark], [0, 0.45, 1]));
-      c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(10, 38, 80, 4), const Radius.circular(2)), Paint()..color = p.paper.withValues(alpha: 0.28));
-      // tail lights, plate, bumper
-      for (final x in [12.0, 70.0]) {
-        c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, 46, 18, 9), const Radius.circular(3.5)), Paint()..color = const Color(0xFFE23B3B));
-        c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x + 2, 47.5, 9, 2.5), const Radius.circular(1.2)), Paint()..color = p.paper.withValues(alpha: 0.55));
-      }
-      c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(36, 54, 28, 11), const Radius.circular(2.5)), Paint()..color = p.paper);
-      c.drawRect(const Rect.fromLTWH(36, 54, 28, 3), Paint()..color = p.accent2);
-      c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(10, 68, 80, 6), const Radius.circular(3)), Paint()..color = dark);
-      if (theme.outline > 0.4) {
-        c.drawRRect(lower, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6 * theme.outline..color = p.ink);
-      }
+      final driver = _driverPicture(mood);
+      paintRunnerCar(c, theme.palette, vehicle, outline: theme.outline, driver: driver);
+      driver.dispose();
       return r.endRecording();
     });
   }
@@ -707,8 +870,7 @@ class LaneRunnerGame extends FlameGame {
   // ---------------------------------------------------------------------------------------------- render
 
   @override
-  void render(Canvas canvas) {
-    super.render(canvas);
+  void paint(Canvas canvas) {
     if (_w == 0 || _sky == null) return;
     final p = theme.palette;
     final steer = _carU * theme.parallax;
@@ -737,8 +899,11 @@ class LaneRunnerGame extends FlameGame {
     canvas.drawPicture(_hillsNear!);
     canvas.restore();
     canvas.restore();
+    _drawBands(canvas, p, road: false);
     canvas.drawPicture(_road!);
+    _drawBands(canvas, p, road: true);
     _drawStripes(canvas, p);
+    _drawPosts(canvas, p);
     _drawScenery(canvas);
     if (speedLinesOn) _drawSpeedLines(canvas, p);
     final g = _gate;
@@ -788,7 +953,7 @@ class LaneRunnerGame extends FlameGame {
       final state = _signs[i];
       if (state == _Sign.good || state == _Sign.hint) {
         final pulse = state == _Sign.hint && !reduceMotion ? 0.12 * math.sin(_time * 5) : 0.0;
-        _fill.color = (state == _Sign.good ? const Color(0xFF63D6A0) : p.gold).withValues(alpha: (0.3 + pulse) * fade);
+        _fill.color = (state == _Sign.good ? good : p.gold).withValues(alpha: (0.3 + pulse) * fade);
         canvas.drawCircle(Offset(cx, cy), r * 1.2, _fill);
       }
       canvas.save();
@@ -805,7 +970,7 @@ class LaneRunnerGame extends FlameGame {
       canvas.save();
       canvas.translate(cx, cy);
       canvas.scale(r * 1.62 / 120);
-      plate.paint(canvas, state, fade, theme.calm, _time, theme.outline, p);
+      plate.paint(canvas, state, fade);
       canvas.restore();
     }
   }
@@ -822,7 +987,10 @@ class LaneRunnerGame extends FlameGame {
     final jolt = _shake > 0 ? math.sin(_shake * 38) * _shake * cw * 0.07 : 0.0;
     canvas.save();
     canvas.translate(x + jolt, y + bob);
-    canvas.rotate((_carVel * 0.04).clamp(-0.25, 0.25) + (_shake > 0 ? math.sin(_shake * 30) * _shake * 0.05 : 0));
+    canvas.rotate(carLean * 1.2 + (_shake > 0 ? math.sin(_shake * 30) * _shake * 0.05 : 0));
+    if (trail != RunnerTrail.none && !reduceMotion) {
+      _trailArt.paint(canvas, p, trail, _fill, width: cw * 1.5, length: math.max(cw * 0.9, _h - y), phase: _time, strength: 0.8 + 0.2 * _boost);
+    }
     canvas.scale(k);
     canvas.translate(-40, -102);
     // the flame: three nested teardrops that flicker with the clock (one reused path, no allocation)
@@ -843,6 +1011,56 @@ class LaneRunnerGame extends FlameGame {
     }
     canvas.drawPicture(_rocketPicture(_mood));
     canvas.restore();
+  }
+
+  /// The feeling of speed: every other stretch of the verge ([road] false, under the road) and of the asphalt
+  /// ([road] true) is a shade apart, and the stretches run towards the car.
+  void _drawBands(Canvas canvas, GamePalette p, {required bool road}) {
+    final scrollIdx = _scroll.floor();
+    final frac = _scroll - scrollIdx;
+    _fill.color = road ? p.paper.withValues(alpha: theme.calm ? 0.025 : 0.05) : p.ink.withValues(alpha: theme.calm ? 0.03 : 0.07);
+    for (var k = 15; k >= 0; k--) {
+      if (((k + scrollIdx) & 1) != 0) continue;
+      final d0 = math.max(0.77, 0.8 + k - frac), d1 = 1.8 + k - frac;
+      if (d1 <= d0) continue;
+      final t0 = 1 / d0, t1 = 1 / d1;
+      final y0 = _yAt(t0), y1 = _yAt(t1);
+      if (!road) {
+        canvas.drawRect(Rect.fromLTRB(0, y1, _w, math.min(y0, _h)), _fill);
+        continue;
+      }
+      _path
+        ..reset()
+        ..moveTo(_xAt(-0.94, t0), y0)
+        ..lineTo(_xAt(0.94, t0), y0)
+        ..lineTo(_xAt(0.94, t1), y1)
+        ..lineTo(_xAt(-0.94, t1), y1)
+        ..close();
+      canvas.drawPath(_path, _fill);
+    }
+  }
+
+  /// Reflector posts on both shoulders: the nearest layer of the roadside, so the fastest one.
+  void _drawPosts(Canvas canvas, GamePalette p) {
+    const gap = 1.6;
+    final scrollIdx = (_scroll / gap).floor();
+    final frac = _scroll / gap - scrollIdx;
+    final lit = theme.calm ? 0.55 : 0.95;
+    for (var k = 7; k >= 0; k--) {
+      final d = 0.95 + (k - frac) * gap;
+      if (d < 0.8) continue;
+      final t = 1 / d;
+      final y = _yAt(t), unit = _half * t;
+      for (final s in const [-1.0, 1.0]) {
+        final x = _xAt(s * 1.17, t);
+        _line
+          ..strokeWidth = math.max(1, unit * 0.022)
+          ..color = _post.withValues(alpha: (t * 3).clamp(0.0, 1.0));
+        canvas.drawLine(Offset(x, y), Offset(x, y - unit * 0.14), _line);
+        _fill.color = ((k + scrollIdx).isEven ? p.gold : p.paper).withValues(alpha: lit * (t * 3).clamp(0.0, 1.0));
+        canvas.drawCircle(Offset(x, y - unit * 0.15), math.max(1, unit * 0.028), _fill);
+      }
+    }
   }
 
   void _drawStripes(Canvas canvas, GamePalette p) {
@@ -948,44 +1166,54 @@ class LaneRunnerGame extends FlameGame {
         ..lineTo(_xAt(u1, _tCar + 0.1), _yAt(_tCar + 0.1))
         ..lineTo(_xAt(u0, _tCar + 0.1), _yAt(_tCar + 0.1))
         ..close();
-      _fill.color = p.paper.withValues(alpha: 0.09 * fade);
+      _fill.color = p.paper.withValues(alpha: 0.11 * fade);
       canvas.drawPath(_path, _fill);
     }
-    final plateH = unit * 0.5;
     final beamY = ground - unit * 0.96;
-    // posts and beam
+    // posts and beam, at the gate's own depth
     _line
       ..strokeWidth = math.max(2, unit * 0.05)
-      ..color = Color.lerp(p.ink, p.paper, 0.15)!.withValues(alpha: fade);
+      ..color = _post.withValues(alpha: fade);
     for (final s in const [-1.0, 1.0]) {
       canvas.drawLine(Offset(_xAt(s * 1.1, t), ground), Offset(_xAt(s * 1.1, t), beamY), _line);
     }
     canvas.drawLine(Offset(_xAt(-1.1, t), beamY), Offset(_xAt(1.1, t), beamY), _line);
-    // a sign above every lane
-    final laneW = 2 * unit / n;
-    final pw = laneW * 0.88;
-    final k = pw / 120;
+    // a sign above every lane. While the gate is far the signs hang nearer (readable), each tied to its lane on the
+    // gate; from [_tRead] on they sit on the beam.
+    final ts = _signT;
+    final far = ts > t + 0.001;
+    final su = _half * ts;
+    final signBeam = _yAt(ts) - su * 0.96;
+    final laneW = 2 * su / n;
+    final pw = laneW * 0.9;
+    final k = pw / _Plate.w;
+    final ph = _Plate.h * k;
+    final seen = ((t - _tStart) / 0.06).clamp(0.0, 1.0) * fade;
+    final cy = signBeam + ph * 0.5 + su * 0.07;
     for (var i = 0; i < n; i++) {
       final plate = _plates[i];
       if (plate == null) continue;
-      final cx = _xAt(_laneU(i, n), t);
-      final cy = beamY + plateH * 0.62;
-      var state = _signs[i];
-      // hang from the beam
+      final cx = _xAt(_laneU(i, n), ts);
+      final state = _signs[i];
       _line
-        ..strokeWidth = math.max(1, unit * 0.014)
-        ..color = Color.lerp(p.ink, p.paper, 0.3)!.withValues(alpha: fade);
-      canvas.drawLine(Offset(cx - pw * 0.3, beamY), Offset(cx - pw * 0.3, cy - plateH * 0.45), _line);
-      canvas.drawLine(Offset(cx + pw * 0.3, beamY), Offset(cx + pw * 0.3, cy - plateH * 0.45), _line);
+        ..strokeWidth = math.max(1, su * 0.014)
+        ..color = _hang.withValues(alpha: (far ? 0.75 : 1) * seen);
+      if (far) {
+        canvas.drawLine(Offset(cx, cy - ph * 0.5), Offset(_xAt(_laneU(i, n), t), beamY), _line);
+      } else {
+        canvas.drawLine(Offset(cx - pw * 0.3, signBeam), Offset(cx - pw * 0.3, cy - ph * 0.45), _line);
+        canvas.drawLine(Offset(cx + pw * 0.3, signBeam), Offset(cx + pw * 0.3, cy - ph * 0.45), _line);
+      }
+      final lift = i == _carLane && state == _Sign.plain && _phase != RunnerPhase.pass ? 1.05 : 1.0;
       canvas.save();
       canvas.translate(cx, cy);
-      canvas.scale(k);
-      plate.paint(canvas, state, fade, theme.calm, _time, theme.outline, p);
+      canvas.scale(k * lift * (state == _Sign.good ? 1 + 0.16 * _pop : 1));
+      plate.paint(canvas, state, seen);
       canvas.restore();
       if (state == _Sign.hint && !reduceMotion) {
         // a gentle pulse under the hinted sign
         _fill.color = p.gold.withValues(alpha: (0.12 + 0.1 * math.sin(_time * 5)) * fade);
-        canvas.drawOval(Rect.fromCenter(center: Offset(cx, ground), width: laneW * 0.8, height: unit * 0.16), _fill);
+        canvas.drawOval(Rect.fromCenter(center: Offset(_xAt(_laneU(i, n), t), ground), width: 2 * unit / n * 0.8, height: unit * 0.16), _fill);
       }
     }
   }
@@ -996,21 +1224,37 @@ class LaneRunnerGame extends FlameGame {
     final x = _xAt(_carU, t);
     final y = _yAt(t) + _half * 0.06;
     final laneW = 2 * _half * t / n;
-    final cw = math.min(laneW * 0.8, _half * 0.5);
+    final cw = math.min(laneW * 0.84, _half * 0.52);
     final k = cw / 100;
+    final pod = vehicle == RunnerVehicle.pod;
     // the shadow
     _fill.color = p.ink.withValues(alpha: 0.28);
     canvas.drawOval(Rect.fromCenter(center: Offset(x, y - cw * 0.03), width: cw * 1.05, height: cw * 0.2), _fill);
-    final bob = reduceMotion ? 0.0 : math.sin(_time * 14) * 0.6 * theme.bounce;
+    if (_ring > 0) {
+      // a right answer: a ring of light opens around the car
+      _line
+        ..strokeWidth = math.max(1.5, cw * 0.05 * _ring)
+        ..color = p.gold.withValues(alpha: 0.7 * _ring);
+      canvas.drawOval(Rect.fromCenter(center: Offset(x, y - cw * 0.3), width: cw * (1.2 + 1.6 * (1 - _ring)), height: cw * (0.7 + 0.9 * (1 - _ring))), _line);
+    }
+    if (trail != RunnerTrail.none && !reduceMotion) {
+      canvas.save();
+      canvas.translate(x, y - cw * 0.08);
+      _trailArt.paint(canvas, p, trail, _fill, width: cw, length: math.max(cw * 0.55, _h - y + cw * 0.3), phase: _time, strength: 0.8 + 0.2 * _boost);
+      canvas.restore();
+    }
+    final bob = reduceMotion ? 0.0 : math.sin(_time * (pod ? 3.2 : 14)) * (pod ? 2.0 : 0.6) * theme.bounce;
     final jolt = _shake > 0 ? math.sin(_shake * 38) * _shake * cw * 0.07 : 0.0;
     canvas.save();
     canvas.translate(x + jolt, y + bob);
-    canvas.rotate((_carVel * 0.045).clamp(-0.22, 0.22) + (_shake > 0 ? math.sin(_shake * 30) * _shake * 0.05 : 0));
+    // the car leans into its move
+    canvas.rotate(carLean + (_shake > 0 ? math.sin(_shake * 30) * _shake * 0.05 : 0));
     canvas.scale(k);
     canvas.translate(-50, -78);
-    if (_boost > 0.05 && !reduceMotion) {
+    if ((_boost > 0.05 || vehicle == RunnerVehicle.rocket) && !reduceMotion) {
       // exhaust glow
-      _fill.color = p.gold.withValues(alpha: 0.5 * _boost);
+      final glow = vehicle == RunnerVehicle.rocket ? math.max(_boost, 0.35 + 0.1 * math.sin(_time * 23)) : _boost;
+      _fill.color = p.gold.withValues(alpha: 0.5 * glow);
       canvas.drawOval(const Rect.fromLTWH(30, 70, 40, 14), _fill);
     }
     canvas.drawPicture(_carPicture(_mood));
@@ -1043,61 +1287,90 @@ class LaneRunnerGame extends FlameGame {
       c.dispose();
     }
     _car.clear();
+    for (var i = 0; i < _plates.length; i++) {
+      _plates[i]?.dispose();
+      _plates[i] = null;
+    }
     _sky = _hillsFar = _hillsNear = _road = _tree = _tree2 = null;
     super.onRemove();
   }
 }
 
-/// One sign: the plate and its word, laid out once (the Arabic text keeps its marks: a tall line height, no clipping).
+/// One sign: the plate and its word, laid out once (the Arabic text keeps its marks: a tall line, no clipping). A
+/// long answer wraps (up to three lines) at the largest of four sizes that fits before it is scaled down; the plate's
+/// colours for every state are worked out here, so a frame only draws.
 class _Plate {
-  _Plate(this.label, GamePalette p, {bool quran = false}) {
+  _Plate(this.label, GamePalette p,
+      {bool quran = false, bool calm = false, double outline = 0, required Color good, required Color bad, Color? lane}) {
     final rtl = textIsRtl(label);
-    _tp = TextPainter(
-      text: TextSpan(text: label, style: quran && rtl ? quranTextStyle(30, color: p.ink) : appText(34, w: FontWeight.w800, c: p.ink, h: 1.75)),
-      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
-      textAlign: TextAlign.center,
-      maxLines: 2,
-    )..layout(maxWidth: 400);
-    // the plate is 120 x 70 design units; the word is fitted into 100 x 54
-    _fit = math.min(1.0, math.min(100 / math.max(1, _tp.width), 54 / math.max(1, _tp.height)));
+    final sacred = quran && rtl;
+    TextPainter build(double size, double width) => TextPainter(
+          text: TextSpan(
+              text: label,
+              style: sacred ? quranTextStyle(size * 0.84, color: p.ink).copyWith(height: 1.7) : appText(size, w: FontWeight.w800, c: p.ink, h: rtl ? 1.5 : 1.2)),
+          textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+          textAlign: TextAlign.center,
+          maxLines: 3,
+        )..layout(maxWidth: width);
+    final words = label.split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    final longest = words.isEmpty ? label : words.reduce((a, b) => a.length >= b.length ? a : b);
+    TextPainter? fit;
+    for (final size in const [38.0, 31.0, 25.0, 20.0]) {
+      final tp = build(size, textW);
+      final word = TextPainter(text: TextSpan(text: longest, style: tp.text!.style), textDirection: tp.textDirection, maxLines: 1)..layout();
+      final ok = !tp.didExceedMaxLines && tp.height <= textH && word.width <= textW;
+      word.dispose();
+      if (ok) {
+        fit = tp;
+        break;
+      }
+      tp.dispose();
+    }
+    _tp = fit ?? build(20, textW * 1.7);
+    _fit = math.min(1.0, math.min(textW / math.max(1, _tp.width), textH / math.max(1, _tp.height)));
+    final badge = lane != null;
+    _stroke = badge ? 7 : (calm ? 2.5 : 3.5 + outline);
+    _fill = [p.paper, p.paper, Color.lerp(p.paper, good, 0.26)!, Color.lerp(p.paper, bad, 0.24)!, Color.lerp(p.paper, p.far, 0.5)!];
+    _edge = [lane ?? (calm ? Color.lerp(p.paper, p.accent, 0.5)! : p.accent), p.gold, good, bad, p.far];
+    _shadow = p.ink;
+    _lip = p.paper;
   }
+
+  /// The plate and the room for its word, in design units.
+  static const double w = 120, h = 76, textW = 104, textH = 62;
 
   final String label;
   late final TextPainter _tp;
-  late final double _fit;
-  final Paint _paint = Paint();
-  final RRect _rr = RRect.fromRectAndRadius(const Rect.fromLTWH(-60, -35, 120, 70), const Radius.circular(14));
 
-  void paint(Canvas c, _Sign state, double fade, bool calm, double time, double outline, GamePalette p) {
-    final fill = switch (state) {
-      _Sign.good => const Color(0xFFCDEFD9),
-      _Sign.bad => const Color(0xFFF6CFCF),
-      _Sign.dim => Color.lerp(p.paper, p.far, 0.5)!,
-      _ => p.paper,
-    };
-    final edge = switch (state) {
-      _Sign.good => const Color(0xFF2E9E6B),
-      _Sign.bad => const Color(0xFFD64545),
-      _Sign.hint => p.gold,
-      _Sign.dim => p.far,
-      _ => calm ? Color.lerp(p.paper, p.accent, 0.5)! : p.accent,
-    };
+  void dispose() => _tp.dispose();
+  late final double _fit, _stroke;
+  late final List<Color> _fill, _edge;
+  late final Color _shadow, _lip;
+  final Paint _paint = Paint();
+  static final RRect _rr = RRect.fromRectAndRadius(const Rect.fromLTWH(-w / 2, -h / 2, w, h), const Radius.circular(15));
+  static final RRect _rrShadow = _rr.shift(const Offset(0, 5));
+  static final RRect _rrLip = RRect.fromRectAndRadius(const Rect.fromLTWH(-w / 2 + 8, -h / 2 + 4, w - 16, 9), const Radius.circular(5));
+
+  void paint(Canvas c, _Sign state, double alpha) {
+    if (alpha <= 0) return;
+    final s = state.index;
     // a soft drop shadow, the plate, its edge, a lip of light at the top
-    _paint.color = p.ink.withValues(alpha: 0.2 * fade);
-    c.drawRRect(_rr.shift(const Offset(0, 5)), _paint);
     _paint
       ..style = PaintingStyle.fill
-      ..color = fill.withValues(alpha: (state == _Sign.dim ? 0.78 : 1) * fade);
+      ..color = _shadow.withValues(alpha: 0.22 * alpha);
+    c.drawRRect(_rrShadow, _paint);
+    _paint.color = _fill[s].withValues(alpha: (state == _Sign.dim ? 0.8 : 1) * alpha);
     c.drawRRect(_rr, _paint);
     _paint
       ..style = PaintingStyle.stroke
-      ..strokeWidth = calm ? 2.5 : 3.5 + outline
-      ..color = edge.withValues(alpha: fade);
+      ..strokeWidth = _stroke + (state == _Sign.good || state == _Sign.hint ? 1.5 : 0)
+      ..color = _edge[s].withValues(alpha: alpha);
     c.drawRRect(_rr, _paint);
     _paint
       ..style = PaintingStyle.fill
-      ..color = p.paper.withValues(alpha: 0.35 * fade);
-    c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-52, -31, 104, 9), const Radius.circular(5)), _paint);
+      ..color = _lip.withValues(alpha: 0.4 * alpha);
+    c.drawRRect(_rrLip, _paint);
+    if (alpha < 0.45) return;
     c.save();
     c.scale(_fit);
     _tp.paint(c, Offset(-_tp.width / 2, -_tp.height / 2));
@@ -1105,11 +1378,27 @@ class _Plate {
   }
 }
 
-/// The widget: the game inside a [FlameHost] with swipe, tap and tilt.
+/// The widget: the game inside a [FlameHost], fed by a [GameInputSurface] (keys, a tap, a continuous drag) and the
+/// tilt. With a [session] the engine and the input stop while the round is paused.
 class LaneRunnerView extends StatefulWidget {
-  const LaneRunnerView({super.key, required this.game, required this.semanticLabel, this.tilt = false, this.tiltEvents, this.laneLabels = const []});
+  const LaneRunnerView({
+    super.key,
+    required this.game,
+    required this.semanticLabel,
+    this.session,
+    this.silent = false,
+    this.tilt = false,
+    this.tiltEvents,
+    this.laneLabels = const [],
+  });
   final LaneRunnerGame game;
   final String semanticLabel;
+
+  /// The round: paused or over = the road stands still and no input is read.
+  final GameSession? session;
+
+  /// No vibration (tests).
+  final bool silent;
 
   /// The answer of each lane (the open gate): a screen reader gets one button per lane to drive through it.
   final List<String> laneLabels;
@@ -1126,51 +1415,78 @@ class LaneRunnerView extends StatefulWidget {
 
 class _LaneRunnerViewState extends State<LaneRunnerView> {
   StreamSubscription<({double x, double y})>? _tilt;
-  double _drag = 0;
-  int _lastTiltMs = 0;
+  late final GameInput _input = GameInput(calm: widget.game.calm);
 
   @override
   void initState() {
     super.initState();
+    _bind(widget.game);
+    widget.session?.addListener(_sync);
+    _sync();
     if (widget.tilt) {
-      _tilt = (widget.tiltEvents ?? tiltStream()).listen((e) {
-        final now = DateTime.now().millisecondsSinceEpoch;
-        // accelerometer x is positive when the phone leans left; a dead zone and a pause between steps
-        if (e.x.abs() > 2.6 && now - _lastTiltMs > 420) {
-          _lastTiltMs = now;
-          widget.game.steer(e.x > 0 ? -1 : 1);
-        }
-      });
+      // accelerometer x is positive when the phone leans left; the game filters it
+      _tilt = (widget.tiltEvents ?? tiltStream()).listen((e) => widget.game.tiltTo(e.x));
     }
+  }
+
+  void _bind(LaneRunnerGame g) {
+    g.input = _input;
+    g.onLaneChanged = _tick;
+    _input.addEventListener(g.onInputEvent);
+  }
+
+  void _unbind(LaneRunnerGame g) {
+    _input.removeEventListener(g.onInputEvent);
+    if (identical(g.input, _input)) g.input = null;
+    g.onLaneChanged = null;
+  }
+
+  void _sync() {
+    final s = widget.session;
+    widget.game.active = s == null || !(s.paused || s.finished);
+  }
+
+  void _tick(int lane) {
+    if (!widget.silent) GameFeedback.instance.vibrate(GameHaptic.select, calm: widget.game.calm);
+  }
+
+  @override
+  void didUpdateWidget(LaneRunnerView old) {
+    super.didUpdateWidget(old);
+    if (old.game != widget.game) {
+      _unbind(old.game);
+      _bind(widget.game);
+    }
+    if (old.session != widget.session) {
+      old.session?.removeListener(_sync);
+      widget.session?.addListener(_sync);
+    }
+    _sync();
   }
 
   @override
   void dispose() {
     _tilt?.cancel();
+    widget.session?.removeListener(_sync);
+    _unbind(widget.game);
+    _input.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: (d) => widget.game.tapAt(d.localPosition.dx),
-      onHorizontalDragStart: (_) => _drag = 0,
-      onHorizontalDragUpdate: (d) {
-        _drag += d.delta.dx;
-        if (_drag.abs() > 36) {
-          widget.game.steer(_drag > 0 ? 1 : -1);
-          _drag = 0;
-        }
-      },
+    return GameInputSurface(
+      input: _input,
+      session: widget.session,
       child: Stack(fit: StackFit.expand, children: [
         FlameHost(
           game: widget.game,
+          session: widget.session,
           semanticLabel: widget.semanticLabel,
           onReduceMotion: (v) => widget.game.reduceMotion = v,
         ),
         if (widget.laneLabels.isNotEmpty)
-          Row(children: [
+          Row(textDirection: TextDirection.ltr, children: [
             for (var i = 0; i < widget.laneLabels.length; i++)
               Expanded(
                 child: Semantics(

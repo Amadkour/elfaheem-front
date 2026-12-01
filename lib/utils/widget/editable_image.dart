@@ -85,7 +85,7 @@ class EditableImage extends StatelessWidget {
                 width: AppIconSize.xl,
                 height: AppIconSize.xl,
                 decoration: BoxDecoration(
-                  color: context.colors.primary,
+                  color: context.colors.primaryFill,
                   shape:isCircle? BoxShape.circle : BoxShape.rectangle,
                   borderRadius: isCircle ? null : BorderRadius.circular(AppRadius.chip),
                   border: Border.all(color: context.colors.cardBg, width: AppBorder.focus),

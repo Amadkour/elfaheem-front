@@ -170,7 +170,7 @@ class _SetupTab extends StatelessWidget {
                         dense: true,
                         leading: CircleAvatar(
                           radius: 16,
-                          backgroundColor: c.primary.withValues(alpha: 0.12),
+                          backgroundColor: c.primaryFill.withValues(alpha: 0.12),
                           child: Text(
                             '${x['order']}',
                             style: TextStyle(color: c.primary, fontWeight: FontWeight.w600),
@@ -586,7 +586,7 @@ Future<void> showAvailabilitySheet(BuildContext context, OrgScheduleProvider p, 
                               child: Container(
                                 height: 38,
                                 margin: const EdgeInsets.all(AppSpace.xxs),
-                                decoration: BoxDecoration(color: sel.contains('$d|${per['id']}') ? c.primary : c.inputBg, borderRadius: BorderRadius.circular(AppRadius.chip)),
+                                decoration: BoxDecoration(color: sel.contains('$d|${per['id']}') ? c.primaryFill : c.inputBg, borderRadius: BorderRadius.circular(AppRadius.chip)),
                                 child: sel.contains('$d|${per['id']}') ? Icon(Icons.check_rounded, color: c.onHero, size: AppIconSize.md) : null,
                               ),
                             ),
@@ -1499,7 +1499,7 @@ class _Cell extends StatelessWidget {
         width: 144,
         padding: const EdgeInsets.all(AppSpace.xs),
         decoration: BoxDecoration(
-          color: c.primary.withValues(alpha: 0.92),
+          color: c.primaryFill.withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(AppRadius.control),
           boxShadow: [BoxShadow(color: c.primary.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 4))],
         ),

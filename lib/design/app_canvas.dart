@@ -30,7 +30,7 @@ import 'app_contrast.dart';
 /// The page canvas (D-949).
 abstract final class AppCanvas {
   /// How much of the sidebar's hue lies over the paper (light), of the sidebar colour over the dark background (dark).
-  static const double lightTint = 0.09, darkTint = 0.16;
+  static const double darkTint = 0.16; // light mode is the page colour itself (D-1910 QA)
 
   /// A raised panel on the canvas ([raised]): a deeper share of the same hue over the paper (light), the sidebar
   /// colour over the dark card (dark).
@@ -52,7 +52,7 @@ abstract final class AppCanvas {
   /// open tab's glass; the cream (accent1) on that glass; the muted role line on the person box's glass.
   static Color sidebarColour(ThemeConfigProvider c, {required bool dark}) {
     final ink = c.onHero, cream = c.accent.withValues(alpha: 1), glass = c.heroGlass, muted = c.onHeroMuted;
-    final key = Object.hash(c.primary, ink, cream, glass, muted, dark);
+    final key = Object.hash(c.primaryFill, ink, cream, glass, muted, dark);
     final hit = _sideCache[key];
     if (hit != null) return hit;
     if (_sideCache.length > 8) _sideCache.clear();
@@ -64,7 +64,7 @@ abstract final class AppCanvas {
           contrastRatio(Color.alphaBlend(muted, u), u) >= sideMin;
     }
 
-    var s = dark ? _darken(c.primary, 0.8) : c.primary;
+    var s = dark ? _darken(c.primaryFill, 0.8) : c.primaryFill;
     for (var round = 0; round < 200 && !reads(s); round++) {
       s = _darken(s, 0.97);
     }
@@ -85,8 +85,11 @@ abstract final class AppCanvas {
 
   /// The canvas colour: [paper] with the sidebar's hue laid over it (light), [base] with the sidebar colour laid over
   /// it (dark: a deep tint of the same hue).
-  static Color tint(ThemeConfigProvider c, {required bool dark, required Color base, required Color paper}) =>
-      _mix(c, dark: dark, base: base, paper: paper, share: dark ? darkTint : lightTint);
+  /// Light mode (D-1910 QA): the theme's own page colour ([base], kit `page` #F4F8F8), untinted: the hue laid over the
+  /// paper gave an icy #EAF7F9 that was not the page the owner chose. Dark mode keeps the deep tint of the sidebar.
+  static Color tint(ThemeConfigProvider c, {required bool dark, required Color base, required Color paper}) => dark
+      ? _mix(c, dark: true, base: base, paper: paper, share: darkTint)
+      : Color(base.toARGB32());
 
   /// A panel raised off the canvas (a profile hero, a course header): the same hue, a deeper share. Opaque.
   static Color raised(ThemeConfigProvider c) {

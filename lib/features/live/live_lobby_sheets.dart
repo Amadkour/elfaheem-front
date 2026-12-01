@@ -1851,7 +1851,7 @@ class LobbyBanner extends StatelessWidget {
               tooltip: t('قبول', 'Admit'),
               onPressed: onAdmit,
               style: IconButton.styleFrom(
-                backgroundColor: c.primary,
+                backgroundColor: c.primaryFill,
                 foregroundColor: c.onHero,
                 shape: RoundedRectangleBorder(borderRadius: AppRadius.controlAll),
               ),

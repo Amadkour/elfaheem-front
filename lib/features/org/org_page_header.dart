@@ -62,13 +62,15 @@ import 'package:flutter_education_app/design/app_back_button.dart';
 import 'package:flutter_education_app/config/app_config.dart' show AppConfig, translate;
 import 'package:flutter_education_app/design/app_focus_mode.dart' show AppFocusExitButton, AppFocusMode, AppFocusToggle;
 import 'package:flutter_education_app/design/shell_pins.dart' show ShellPinButton;
-import 'package:flutter_education_app/design/app_header.dart' show AppHeader, AppHeaderCollapse, appBarCardMargin;
+import 'package:flutter_education_app/design/app_header.dart' show AppHeader, AppHeaderCollapse;
+import 'package:flutter_education_app/design/app_fold_head.dart' show AppFieldPaint, appBarDepth, appBarJoin;
+import 'package:flutter_education_app/design/app_hero.dart' show AppCarvedHead;
 import 'package:flutter_education_app/design/app_keyboard.dart' show AppCommandPaletteScope;
 import 'package:flutter_education_app/design/app_shell.dart' show NotificationIcon;
 import 'package:flutter_education_app/design/app_shell_nav.dart' show ShellScope;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/calendar_entry.dart' show CalendarEntryIcon, ChatEntryIcon;
-import 'package:flutter_education_app/design/chrome_button.dart' show ChromeCard, ChromeIconButton;
+import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar, ChromeIconButton;
 import 'package:flutter_education_app/design/context_switcher.dart' show ContextPill;
 import 'package:flutter_education_app/design/sync_status_chip.dart' show SyncStatusChip;
 import 'package:flutter_education_app/features/messaging/notification/notifications_provider.dart';
@@ -362,19 +364,9 @@ class _OrgPushedPageState extends State<OrgPushedPage> {
 //  Where the header and the page meet
 // ═════════════════════════════════════════════════════════════════════════════
 
-/// Under this, [OrgPageHeader] is laid by [OrgPageFrame], which paints the canvas behind it.
-class _OrgFrameScope extends InheritedWidget {
-  const _OrgFrameScope({required super.child});
-
-  static bool on(BuildContext context) => context.getInheritedWidgetOfExactType<_OrgFrameScope>() != null;
-
-  @override
-  bool updateShouldNotify(_OrgFrameScope oldWidget) => false;
-}
-
 /// A page of the organization dashboard: its [header] and its [body] (D-570, D-614).
 ///
-/// The editorial masthead sits on the canvas edge to edge, the page under it takes the page-width role [width] (or the
+/// The green head (D-1900) sits edge to edge, the page under it takes the page-width role [width] (or the
 /// older [maxWidth]) and the whole height that is left. Phones: the header above the page, the full width.
 class OrgPageFrame extends StatelessWidget {
   const OrgPageFrame({super.key, required this.header, required this.body, this.width = AppWidth.wide, this.maxWidth});
@@ -387,10 +379,8 @@ class OrgPageFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final window = MediaQuery.sizeOf(context);
-    if (window.width < AppWidth.phoneMax) {
-      return BasePage(child: Column(children: [header, Expanded(child: body)]));
-    }
-    final page = LayoutBuilder(builder: (context, box) {
+    final phone = window.width < AppWidth.phoneMax;
+    final page = phone ? body : LayoutBuilder(builder: (context, box) {
       final w = width != null ? width!.inside(box.maxWidth) : AppWidth.content.inside(box.maxWidth, max: maxWidth);
       return Align(alignment: Alignment.topCenter, child: SizedBox(width: w, height: box.maxHeight, child: body));
     });
@@ -398,14 +388,14 @@ class OrgPageFrame extends StatelessWidget {
       color: context.colors.background,
       // the header is above the page's Scaffold now: this is what reports the page's scrolling to its collapse
       child: ScrollNotificationObserver(
-        child: _OrgFrameScope(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top), child: header),
-            Expanded(
-              child: MediaQuery.removePadding(context: context, removeTop: true, child: BasePage(child: page)),
-            ),
-          ]),
-        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // D-1900: the status-bar strip above the head is the field too (the head paints its own, carved)
+          AppFieldPaint(child: SizedBox(height: MediaQuery.paddingOf(context).top)),
+          header,
+          Expanded(
+            child: MediaQuery.removePadding(context: context, removeTop: true, child: BasePage(child: page)),
+          ),
+        ]),
       ),
     );
   }
@@ -454,7 +444,6 @@ class OrgPageHeader extends StatelessWidget {
     final refresh = OrgPageRefresh.maybeOf(context);
     final session = _maybe<OrgSession>(context);
     final unread = _unread(context);
-    final onFrame = _OrgFrameScope.on(context);
     // the command palette (D-103): only under the shell's AppCommandPaletteScope, which is off with `org.search`
     final search = AppCommandPaletteScope.openerOf(context);
     return LayoutBuilder(builder: (context, box) {
@@ -585,15 +574,40 @@ class OrgPageHeader extends StatelessWidget {
               );
             },
           );
-          // the floating bar (D-648, was the editorial masthead of D-614)
+          // D-1900: the head is the window's green field (one piece with the sidebar), its bottom the carved S with
+          // the gold line and, beside the sidebar, the rounded corner into it; the tools draw on the bar (ChromeBar)
+          final c = context.colors;
+          final theme = Theme.of(context);
+          final depth = appBarDepth(wide: wide);
+          final join = AppCarvedHead.joinOf(context) > 0 ? appBarJoin : 0.0;
           return RepaintBoundary(
             child: Semantics(
               container: true,
               explicitChildNodes: true,
               child: Material(
-                color: onFrame ? Colors.transparent : context.colors.background,
-                // the floating bar (D-648): one white card inset by the gutter, Back inside it, no strip or rule
-                child: ChromeCard(margin: appBarCardMargin(box.maxWidth), child: content),
+                type: MaterialType.transparency,
+                child: AppCarvedHead(
+                  depth: depth,
+                  joinSize: join,
+                  child: AppFieldPaint(
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: depth + join),
+                      child: ChromeBar(
+                        child: Theme(
+                          data: theme.copyWith(
+                            iconTheme: theme.iconTheme.copyWith(color: c.onHero),
+                            iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: c.onHero)),
+                            textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: c.onHero)),
+                          ),
+                          child: IconTheme.merge(
+                            data: IconThemeData(color: c.onHero),
+                            child: DefaultTextStyle.merge(style: TextStyle(color: c.onHero), child: content),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           );
@@ -667,8 +681,10 @@ class _TitleBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final sub = subtitle;
     final hasSub = sub != null && sub.isNotEmpty;
-    final open = AppType.pageTitle(context);
-    final compact = AppType.section(context);
+    final c = context.colors;
+    final open = AppType.pageTitle(context).copyWith(color: c.onHero);
+    final compact = AppType.section(context).copyWith(color: c.onHero);
+    final meta = AppType.meta(context).copyWith(color: c.onHeroMuted);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Semantics(
         header: true,
@@ -683,11 +699,11 @@ class _TitleBlock extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (hasSub)
                 Flexible(
-                  child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                  child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: meta),
                 ),
               if (hasSub && updated != null)
                 // a narrow title column (a long primary beside it) can leave less room than the dot itself
-                Flexible(child: Text('  ·  ', maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: AppType.meta(context))),
+                Flexible(child: Text('  ·  ', maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: meta)),
               if (updated != null) Flexible(child: _UpdatedText(refresh: updated!)),
             ]),
           ),
@@ -712,7 +728,7 @@ class _UpdatedText extends StatelessWidget {
           key: const ValueKey('org.header.updated'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppType.meta(context),
+          style: AppType.meta(context).copyWith(color: ChromeBar.of(context) ? context.colors.onHeroMuted : null),
         ),
       );
 }
@@ -746,13 +762,16 @@ class _SearchBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final hint = t('ابحث في الصفحات والأقسام والأشخاص', 'Search pages, departments, people');
+    // on the green head (D-1900) the bar is glass with the on-hero ink
+    final bar = ChromeBar.of(context);
+    final ink = bar ? c.onHeroMuted : c.textMedium;
     return Semantics(
       button: true,
       label: hint,
       excludeSemantics: true,
       child: Material(
-        color: c.cardBg,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: c.divider)),
+        color: bar ? c.heroGlass : c.cardBg,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: bar ? c.heroGlassBorder : c.divider)),
         child: InkWell(
           key: const ValueKey('org.header.search'),
           borderRadius: AppRadius.cardAll,
@@ -762,10 +781,10 @@ class _SearchBar extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
               child: Row(children: [
-                Icon(Icons.search_rounded, size: AppIconSize.md, color: c.textMedium),
+                Icon(Icons.search_rounded, size: AppIconSize.md, color: ink),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
-                  child: Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w400)),
+                  child: Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: ink, fontWeight: FontWeight.w400)),
                 ),
               ]),
             ),
@@ -789,6 +808,7 @@ class _ChipButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final bar = ChromeBar.of(context);
     return Semantics(
       button: true,
       label: label,
@@ -798,8 +818,9 @@ class _ChipButton extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.xxs / 2),
           child: Material(
-            color: c.cardBg,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control), side: BorderSide(color: c.divider)),
+            color: bar ? c.heroGlass : c.cardBg,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.control), side: BorderSide(color: bar ? c.heroGlassBorder : c.divider)),
             child: InkWell(
               key: const ValueKey('org.header.search'),
               borderRadius: BorderRadius.circular(AppRadius.control),
@@ -809,10 +830,10 @@ class _ChipButton extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(icon, size: AppIconSize.md, color: c.textMedium),
+                    Icon(icon, size: AppIconSize.md, color: bar ? c.onHero : c.textMedium),
                     if (!compact) ...[
                       const SizedBox(width: AppSpace.xs),
-                      Text(label, style: AppType.row(context).copyWith(color: c.textMedium)),
+                      Text(label, style: AppType.row(context).copyWith(color: bar ? c.onHero : c.textMedium)),
                     ],
                   ]),
                 ),
@@ -837,6 +858,7 @@ class OrgHeaderButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final bar = ChromeBar.of(context);
     return Semantics(
       button: true,
       label: tooltip ?? label,
@@ -845,8 +867,8 @@ class OrgHeaderButton extends StatelessWidget {
         message: tooltip ?? label,
         excludeFromSemantics: true,
         child: Material(
-          color: c.cardBg,
-          shape: RoundedRectangleBorder(borderRadius: AppRadius.chipAll, side: BorderSide(color: c.divider)),
+          color: bar ? c.heroGlass : c.cardBg,
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.chipAll, side: BorderSide(color: bar ? c.heroGlassBorder : c.divider)),
           child: InkWell(
             borderRadius: AppRadius.chipAll,
             onTap: onTap,
@@ -855,9 +877,9 @@ class OrgHeaderButton extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, size: AppIconSize.md, color: c.textMedium),
+                  Icon(icon, size: AppIconSize.md, color: bar ? c.onHero : c.textMedium),
                   const SizedBox(width: AppSpace.xs),
-                  Text(label, style: AppType.row(context).copyWith(color: c.textDark)),
+                  Text(label, style: AppType.row(context).copyWith(color: bar ? c.onHero : c.textDark)),
                 ]),
               ),
             ),

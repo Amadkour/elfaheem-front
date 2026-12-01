@@ -773,7 +773,7 @@ class AskPreviewCard extends StatelessWidget {
     return Container(
       key: const ValueKey('students.ask.preview'),
       padding: const EdgeInsets.all(AppSpace.sm),
-      decoration: BoxDecoration(color: appTintOn(context, c.primary), borderRadius: AppRadius.cardAll),
+      decoration: BoxDecoration(color: appTintOn(context, c.primaryFill), borderRadius: AppRadius.cardAll),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(Icons.visibility_outlined, size: AppIconSize.md, color: appToneInk(context, AppTone.brand)),
         AppSpace.gapSm,

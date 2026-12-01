@@ -275,7 +275,7 @@ class _CodeBoxes extends StatelessWidget {
                       color: i < text.length ? c.cardBg : c.inputBg,
                       borderRadius: AppRadius.controlAll,
                       border: Border.all(
-                          color: enabled && i == text.length ? c.primary : c.divider,
+                          color: enabled && i == text.length ? c.primaryFill : c.divider,
                           width: enabled && i == text.length ? AppBorder.focus : AppBorder.hairline),
                     ),
                     child: Padding(

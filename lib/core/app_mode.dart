@@ -54,6 +54,17 @@ class AppModeController extends ChangeNotifier {
   bool _remembered = false;          // the person chose a mode before (on this device)
   bool _loading = false;
   bool loaded = false;
+
+  Completer<void> _settled = Completer<void>()..complete();
+
+  /// Completes once this user's side is final: at once for a remembered choice, after the first overview for a
+  /// first sign-in on this device (the server's `suggested_mode`). The home waits for it, so an organization
+  /// student's first home is the organization's, not the personal one followed by the organization's (D-1930).
+  Future<void> get settled => _settled.future;
+
+  void _settle() {
+    if (!_settled.isCompleted) _settled.complete();
+  }
   Map<String, dynamic> _overview = const {};
 
   /// The last refresh of the overview failed (offline / server error): the LAST KNOWN list is kept, and the screens
@@ -206,10 +217,13 @@ class AppModeController extends ChangeNotifier {
     _userId = userId;
     _overview = const {};
     loaded = false;
+    _settle(); // a caller still waiting on the previous user's side is let go
+    _settled = Completer<void>();
     _mode = AppMode.individual;
     _orgId = null;
     _remembered = false;
     if (userId == null) {
+      _settle();
       notifyListeners();
       return;
     }
@@ -220,6 +234,7 @@ class AppModeController extends ChangeNotifier {
       _mode = m == 'organization' ? AppMode.organization : AppMode.individual;
       _orgId = p.getInt(_orgKey);
     } catch (_) {}
+    if (_remembered) _settle();
     notifyListeners();
     await refresh();
   }
@@ -246,6 +261,7 @@ class AppModeController extends ChangeNotifier {
     } finally {
       _loading = false;
       loaded = true;
+      _settle();
       notifyListeners();
     }
   }

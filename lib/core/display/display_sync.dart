@@ -19,6 +19,7 @@ import 'package:flutter/foundation.dart';
 
 import '../api_client.dart';
 import 'display_settings.dart';
+import 'package:flutter_education_app/core/startup_gate.dart';
 
 enum DisplaySyncAction { none, applyRemote, pushLocal }
 
@@ -92,6 +93,7 @@ class DisplaySync {
   Future<void> pull() async {
     if (!_active) return;
     try {
+      await StartupGate.ready; // the home first (D-1930)
       final r = await ApiClient().get(path);
       final m = r is Map ? r : const {};
       final raw = m['prefs'];

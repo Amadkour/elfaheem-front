@@ -84,6 +84,7 @@ class CourseOverview extends StatefulWidget {
     required this.sessions,
     this.actions = const CourseOverviewActions(),
     this.now,
+    this.shelf,
     this.padding = const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.md),
   });
 
@@ -94,6 +95,10 @@ class CourseOverview extends StatefulWidget {
 
   /// "Now" (tests pin it); null → DateTime.now().
   final DateTime? now;
+
+  /// The course's book shelf (D-1925: the owner loads it, e.g. `CourseBookShelf`), full width under the rules; a
+  /// widget that has nothing to show draws `SizedBox.shrink()` and only leaves a gap.
+  final Widget? shelf;
   final EdgeInsetsGeometry padding;
 
   /// From this width: two columns.
@@ -150,7 +155,7 @@ class _CourseOverviewState extends State<CourseOverview> {
           if (!wide) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [appts, gap, week, gap, exams, gap, rules, for (final w in small) ...[gap, w]],
+              children: [appts, gap, week, gap, exams, gap, rules, ?widget.shelf, for (final w in small) ...[gap, w]],
             );
           }
           // the small cards two per row (a lone last one keeps half the width)
@@ -178,6 +183,7 @@ class _CourseOverviewState extends State<CourseOverview> {
               ),
               gap,
               rules,
+              ?widget.shelf,
               for (final r in rows) ...[gap, r],
             ],
           );
@@ -335,7 +341,7 @@ class CourseNextCard extends StatelessWidget {
             children: [
               Text(
                 live ? _t('مباشر الآن', 'Live now') : _t('التالي لك', 'Next for you'),
-                style: AppType.overline(context).copyWith(color: live ? c.danger : c.textLight),
+                style: AppType.overline(context).copyWith(color: live ? c.live : c.textLight),
               ),
               const SizedBox(height: AppSpace.xxs),
               Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
@@ -1376,7 +1382,7 @@ class CoursePathCard extends StatelessWidget {
                   if (i > 0) Icon(Icons.arrow_forward_rounded, size: AppIconSize.sm, color: c.textLight),
                   ActionChip(
                     avatar: CircleAvatar(
-                      backgroundColor: c.primary,
+                      backgroundColor: c.primaryFill,
                       child: Text('${i + 1}', style: AppType.meta(context).copyWith(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.w700)),
                     ),
                     label: Text(s.name(ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),

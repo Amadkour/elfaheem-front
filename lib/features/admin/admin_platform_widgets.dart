@@ -134,7 +134,7 @@ class PlatformSectionHeader extends StatelessWidget {
       child: Row(children: [
         Container(
           padding: const EdgeInsets.all(AppSpace.xs),
-          decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(AppRadius.control)),
+          decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(AppRadius.control)),
           child: Icon(icon, color: c.primary, size: 20),
         ),
         const SizedBox(width: AppSpace.sm),

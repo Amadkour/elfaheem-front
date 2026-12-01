@@ -32,6 +32,9 @@ class StorageService {
     return _instance!;
   }
 
+  /// The instance when [getInstance] already ran (synchronous readers: a per-user cache's owner check), else null.
+  static StorageService? get current => _instance;
+
   // ── User ──────────────────────────────────────────────────────────────────────
 
   /// Returns the persisted user JSON map, or null if no user is saved.

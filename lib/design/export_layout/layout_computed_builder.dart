@@ -750,7 +750,7 @@ class _Pill extends StatelessWidget {
     final c = context.colors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 2),
-      decoration: BoxDecoration(color: strong ? c.primary : c.lightPrimary, borderRadius: AppRadius.chipAll),
+      decoration: BoxDecoration(color: strong ? c.primaryFill : c.lightPrimary, borderRadius: AppRadius.chipAll),
       child: Text(text, style: appText(11.5, w: FontWeight.w800, c: strong ? c.onHero : c.primary)),
     );
   }

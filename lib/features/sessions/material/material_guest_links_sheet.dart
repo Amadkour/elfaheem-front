@@ -342,7 +342,7 @@ class _LinkRow extends StatelessWidget {
           Container(
             width: 36,
             height: 36,
-            decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), shape: BoxShape.circle),
+            decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), shape: BoxShape.circle),
             child: Icon(Icons.link_rounded, size: AppIconSize.md, color: appInk(context, c.primary)),
           ),
           const SizedBox(width: AppSpace.sm),

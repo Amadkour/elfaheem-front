@@ -59,6 +59,7 @@ import 'package:flutter_education_app/features/exams/identity/identity_request_g
 import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dart' deferred as exam_setup_wizard;
 import 'package:flutter_education_app/features/exams/exam_notice.dart' deferred as exam_notice;
 import 'package:flutter_education_app/features/exams/hub/result/parent_grades_link.dart' deferred as parent_grades_link;
+import 'package:flutter_education_app/features/teachers/teachers_links.dart' deferred as teachers_links;
 import '../../features/admin/app_releases/app_releases_page.dart' show AppReleasesPage, kAppReleasesFeatureKey;
 import 'package:flutter_education_app/core/home/me_home.dart' show MeHomeService;
 import 'package:flutter_education_app/features/games/champions/champions_models.dart' show ChampionScope, HomeChampion, championsOff;
@@ -518,8 +519,15 @@ class AppNavigator {
             settings: const RouteSettings(name: '/points'),
             builder: (_) => PointsWalletPage(openPlan: pointsModuleFor(module) == 'live_plan')));
         return;
+      case 'teacher_profile': // V5: my teacher card changed state → my teacher profile and packages
+      case 'teacher_review': // V5: a teacher card waits for review (admins) → the review queue
+      case 'package_review': // V5: super admin → the package queue on it; the package's teacher → that package
+        await _deferred('teachers_links', teachers_links.loadLibrary,
+            () => teachers_links.openTeachersModule(nav, module, targetId: targetId, role: ctx.read<MyAuthProvider>().currentUser?.role));
+        return;
       case 'profile': // the account tab (N10: '/profile' used to open the edit-account form)
       case 'my_courses':
+      case 'games': // V5 E4d: a come-back nudge (link {module: games}) → the student's Games tab
       // These are tabs inside the dashboards: pop to the root and ask the AppShell to switch (the shell then shows
       // that tab's root page, D-081).
         root.popUntil((r) => r.isFirst);
@@ -560,9 +568,16 @@ class AppNavigator {
             ))));
   }
 
+  /// The teachers / packages notification types (V5) are their own modules: the server's target names none for them.
+  static String? _teachersModule(Object? type) {
+    final t = '${type ?? ''}'.toLowerCase();
+    return const {'teacher_profile', 'teacher_review', 'package_review'}.contains(t) ? t : null;
+  }
+
   /// Notification list tap / push tap. Asks the server where the notification points (the answer also marks it
-  /// read). Returns false when the server could not be asked (a push then routes by its own data).
-  static Future<bool> openNotification(String notificationId) async {
+  /// read). Returns false when the server could not be asked (a push then routes by its own data). [type] and
+  /// [relatedId] (the list row's `related_type` / `related_id`) route what the server answers no module for.
+  static Future<bool> openNotification(String notificationId, {String? type, int? relatedId}) async {
     try {
       final r = await ApiClient().get('/api/v1/notifications/$notificationId/target');
       if (r is! Map) return false;
@@ -572,12 +587,15 @@ class AppNavigator {
         return true;
       }
       // the wallet / plan notifications (points_topup, live_plan*) when the server names no module
-      final module = r['module']?.toString() ?? link?.module ?? pointsModuleFor((r['type'] ?? r['related_type'])?.toString());
+      final module = r['module']?.toString() ??
+          link?.module ??
+          pointsModuleFor((r['type'] ?? r['related_type'])?.toString()) ??
+          _teachersModule(r['type'] ?? r['related_type'] ?? type);
       final courseId = int.tryParse('${r['course_id'] ?? ''}');
       final orgId = int.tryParse('${r['org_id'] ?? ''}') ?? link?.orgId;
       if (orgId != null && await _openOrgFirst(orgId, module == null && courseId == null)) return true;
       await openModule(module,
-          targetId: courseId ?? int.tryParse('${r['target_id'] ?? ''}') ?? link?.id,
+          targetId: courseId ?? int.tryParse('${r['target_id'] ?? ''}') ?? link?.id ?? (_teachersModule(type) != null ? relatedId : null),
           orgId: orgId,
           kind: (r['kind'] ?? r['related_type'])?.toString(),
           data: Map<String, dynamic>.from(r),
@@ -641,7 +659,10 @@ class AppNavigator {
     final nid = link?.notificationId;
     if (nid != null) {
       unawaited(ApiClient().put('/api/v1/notifications/$nid/read').then((_) {}, onError: (_) {}));
-      if (await openNotification(nid)) return;
+      if (await openNotification(nid, type: data['type']?.toString(),
+          relatedId: int.tryParse('${data['id'] ?? data['teacher_id'] ?? data['related_id'] ?? ''}'))) {
+        return;
+      }
     }
     // a join request for a room I host: {type: live_lobby, kind, id} (live-rooms-spec §4)
     if (data['type'] == 'live_lobby') {
@@ -652,10 +673,12 @@ class AppNavigator {
     final timetable = data['type'] == 'org_timetable';        // a draft timetable is ready (schedule_auto / autopilot)
     // the wallet and the plan push {type: points | live_plan | live_plan_expiring | live_plan_renewed | …} (spec §9, §15)
     final module = data['module']?.toString() ??
+        (data['type'] == 'engagement_nudge' ? 'games' : null) ?? // V5 E4d: a nudge push without its module
+        _teachersModule(data['type']) ??
         (profile ? 'course_profile' : (timetable ? 'org_timetable' : (data['type'] == 'exam_notice' ? 'exam_notice' : data['type'] == 'org_invitation' ? 'org_invitation' : data['type'] == 'org_onboarding' ? 'org_onboarding' : pointsModuleFor(data['type']?.toString()))));
     final govPush = (module ?? '').startsWith('org_');        // governance pushes carry {module, id}
     final rewardsPush = module == 'games_champions' || module == 'rewards'; // Games v3 pushes carry {module, id}
-    final target = int.tryParse('${data['target_id'] ?? data['course_id'] ?? (module == 'org_onboarding' ? data['case_id'] ?? data['related_id'] : null) ?? (profile || timetable || govPush || rewardsPush ? data['id'] : null) ?? (module == 'org_invitation' ? data['related_id'] : null) ?? ''}') ?? _examIdFromRef(data['exam_ref']);
+    final target = int.tryParse('${data['target_id'] ?? data['course_id'] ?? (module == 'org_onboarding' ? data['case_id'] ?? data['related_id'] : null) ?? (profile || timetable || govPush || rewardsPush ? data['id'] : null) ?? (module == 'org_invitation' ? data['related_id'] : null) ?? (module == 'package_review' ? data['id'] : null) ?? (module == 'teacher_review' ? data['teacher_id'] : null) ?? ''}') ?? _examIdFromRef(data['exam_ref']);
     final orgId = int.tryParse('${data['org_id'] ?? ''}');
     if (orgId != null && await _openOrgFirst(orgId, module == null && target == null)) return;
     if (module != null) {

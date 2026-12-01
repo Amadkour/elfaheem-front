@@ -301,7 +301,7 @@ class NotificationTile extends StatelessWidget {
               }));
             }
             // Opens the course profile (student or teacher version) / profile / etc. — resolved by the server.
-            unawaited(AppNavigator.openNotification(notif.id));
+            unawaited(AppNavigator.openNotification(notif.id, type: notif.relatedType, relatedId: notif.sourceId == 0 ? null : notif.sourceId));
           },
           child: Container(
             padding: const EdgeInsets.all(AppSpace.md),
@@ -347,7 +347,7 @@ class NotificationTile extends StatelessWidget {
                     child: Container(
                       width: AppSpace.xs,
                       height: AppSpace.xs,
-                      decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle),
+                      decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle),
                     ),
                   ),
                 ],

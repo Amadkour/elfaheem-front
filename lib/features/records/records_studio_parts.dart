@@ -1091,7 +1091,7 @@ class _SizeMeter extends StatelessWidget {
             curve: AppMotion.curve,
             height: 8,
             width: w * (next / top).clamp(0.02, 1.0),
-            decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(4)),
+            decoration: BoxDecoration(color: c.primaryFill, borderRadius: BorderRadius.circular(4)),
           ),
           AnimatedPositionedDirectional(
             duration: motion.base,
@@ -1240,7 +1240,7 @@ class StudioToolPanel extends StatelessWidget {
       case StudioTool.merge:
         Widget badge(String s, {bool on = true}) => CircleAvatar(
               radius: 12,
-              backgroundColor: on ? c.primary : c.inputBg,
+              backgroundColor: on ? c.primaryFill : c.inputBg,
               child: Text(s, style: _tabular(AppType.overline(context).copyWith(color: on ? c.onHero : c.textMedium, letterSpacing: 0))),
             );
         Widget row(RecordItem r, Widget lead, {bool picked = false, String? tag}) => AnimatedContainer(

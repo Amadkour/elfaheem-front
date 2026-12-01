@@ -574,7 +574,7 @@ class _StudentsPane extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 18,
-                backgroundColor: context.colors.primary.withValues(alpha: 0.12),
+                backgroundColor: context.colors.primaryFill.withValues(alpha: 0.12),
                 backgroundImage: (s.imageUrl != null && s.imageUrl!.isNotEmpty)
                     ? NetworkImage(s.imageUrl!)
                     : null,

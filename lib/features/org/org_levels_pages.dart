@@ -78,7 +78,7 @@ class PrereqRulesEditor extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: AppSpace.xs),
           padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.xxs, AppSpace.xs),
           decoration: BoxDecoration(
-            color: (rules[i].isValid ? c.primary : c.danger).withValues(alpha: 0.06),
+            color: (rules[i].isValid ? c.primaryFill : c.danger).withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(AppRadius.control),
           ),
           child: Row(children: [
@@ -513,7 +513,7 @@ class _LevelCard extends StatelessWidget {
             width: 40,
             height: 40,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.control)),
+            decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.control)),
             child: Text('${index + 1}', style: AppType.section(context).copyWith(color: c.primary)),
           ),
           const SizedBox(width: AppSpace.sm),

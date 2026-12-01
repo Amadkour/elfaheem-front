@@ -36,7 +36,7 @@ class GuestLinkCta extends StatelessWidget {
           Container(
             width: 40,
             height: 40,
-            decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.card)),
+            decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.card)),
             child: Icon(Icons.auto_awesome_rounded, color: ink, size: AppIconSize.md),
           ),
           const SizedBox(width: AppSpace.sm),

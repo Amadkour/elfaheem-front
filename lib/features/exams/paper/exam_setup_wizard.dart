@@ -757,7 +757,7 @@ class SetupProgress extends StatelessWidget {
                 duration: AppMotion.of(context).base,
                 height: 5,
                 decoration: BoxDecoration(
-                  color: i <= index ? c.primary : c.divider,
+                  color: i <= index ? c.primaryFill : c.divider,
                   borderRadius: BorderRadius.circular(5),
                 ),
               ),
@@ -803,7 +803,7 @@ class SetupChoiceTile extends StatelessWidget {
                 Container(
                   width: 44,
                   height: 44,
-                  decoration: BoxDecoration(color: (selected ? c.primary : c.textMedium).withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.chip)),
+                  decoration: BoxDecoration(color: (selected ? c.primaryFill : c.textMedium).withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.chip)),
                   child: Icon(icon, color: selected ? c.primary : c.textMedium, size: 22),
                 ),
                 const SizedBox(width: AppSpace.sm),
@@ -1208,7 +1208,7 @@ class OnlineComingNext extends StatelessWidget {
         Container(
           width: 72,
           height: 72,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: c.primary.withValues(alpha: 0.10)),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: c.primaryFill.withValues(alpha: 0.10)),
           child: Icon(Icons.rocket_launch_outlined, size: 34, color: c.primary),
         ),
         const SizedBox(height: AppSpace.md),

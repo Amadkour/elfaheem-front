@@ -4,6 +4,10 @@
 // The admin can add any document a teacher must submit (title in Arabic +
 // English, description, icon, required / optional, active), reorder them
 // (move up / down), flip "required" / "active" with one tap, edit and delete.
+// V5 (T5): each document also names the teacher specialties it is asked of
+// (`specialty_keys`, none = every specialty), the file kinds it takes
+// (`accept`: pdf | jpg | png | webp, none = all four) and its size limit
+// (`max_mb` 1 – 10, empty = 10). The specialty list is GET /teachers/specialties.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -14,6 +18,9 @@ import 'admin_common.dart';
 import 'admin_page.dart';
 import 'adm_kit.dart' show AdmPage;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show TeachersApi;
+import 'package:flutter_education_app/features/teachers/teachers_models.dart'
+    show TeacherSpecialty, kTeacherDocKinds, kTeacherDocPlatformMaxMb, teacherDocKindsLabel, teacherSubjectLabel;
 
 /// icon_name (stored in the DB) → icon. Use the same map in
 /// additional_register_screen so the teacher sees the icon the admin picked.
@@ -68,11 +75,35 @@ class _AdminRequiredDocumentsPageState extends State<AdminRequiredDocumentsPage>
   Object? _error;
   DateTime? _loadedAt;
   final Set<Object> _busyIds = {};
+  // V5: the specialties a document can be asked of (the form's chips; empty when they cannot be read)
+  List<TeacherSpecialty> _specialties = const [];
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadSpecialties();
+  }
+
+  Future<void> _loadSpecialties() async {
+    try {
+      final r = await TeachersApi().specialties();
+      if (mounted) setState(() => _specialties = r);
+    } catch (_) {
+      // the form then offers no specialty choice: a new document is asked of every specialty
+    }
+  }
+
+  /// "Quran, Fiqh · PDF · up to 5 MB" under a document's title.
+  String _rules(Map<String, dynamic> d) {
+    final keys = [for (final k in (d['specialty_keys'] is List ? d['specialty_keys'] as List : const [])) '$k'];
+    final accept = [for (final k in (d['accept'] is List ? d['accept'] as List : const [])) '$k'];
+    final mb = asInt(d['max_mb']);
+    return [
+      keys.isEmpty ? t('كل التخصصات', 'Every specialty') : keys.map(teacherSubjectLabel).join(t('، ', ', ')),
+      teacherDocKindsLabel(accept),
+      t('حتى ${mb <= 0 ? kTeacherDocPlatformMaxMb : mb} ميجابايت', 'up to ${mb <= 0 ? kTeacherDocPlatformMaxMb : mb} MB'),
+    ].join(' · ');
   }
 
   Future<void> _load({bool silent = false}) async {
@@ -141,7 +172,7 @@ class _AdminRequiredDocumentsPageState extends State<AdminRequiredDocumentsPage>
   }
 
   Future<void> _edit([Map<String, dynamic>? d]) async {
-    final body = await showAppSheet<Map<String, dynamic>>(context, (ctx) => _DocForm(doc: d));
+    final body = await showAppSheet<Map<String, dynamic>>(context, (ctx) => _DocForm(doc: d, specialties: _specialties));
     if (body == null) return;
     try {
       if (d == null) {
@@ -248,6 +279,7 @@ class _AdminRequiredDocumentsPageState extends State<AdminRequiredDocumentsPage>
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                           Text(_title(d), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
                           if (other.isNotEmpty) Text(other, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                          Text(_rules(d), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
                         ]),
                       ),
                     ]);
@@ -292,9 +324,10 @@ class _AdminRequiredDocumentsPageState extends State<AdminRequiredDocumentsPage>
 /// Owns its controllers, so they are disposed only after the sheet's closing
 /// animation (no "used after being disposed" errors).
 class _DocForm extends StatefulWidget {
-  const _DocForm({this.doc});
+  const _DocForm({this.doc, this.specialties = const []});
 
   final Map<String, dynamic>? doc;
+  final List<TeacherSpecialty> specialties;
 
   @override
   State<_DocForm> createState() => _DocFormState();
@@ -309,6 +342,10 @@ class _DocFormState extends State<_DocForm> {
   late bool _required;
   late bool _active;
   bool _tried = false;
+  // V5: none = every specialty / every kind; max_mb null = the platform's 10
+  late Set<String> _specialtyKeys;
+  late Set<String> _accept;
+  int? _maxMb;
 
   bool get _isNew => widget.doc == null;
 
@@ -323,6 +360,10 @@ class _DocFormState extends State<_DocForm> {
     _icon = asStr(d?['icon_name'], 'description');
     _required = d?['is_required'] ?? true;
     _active = d?['is_active'] ?? true;
+    _specialtyKeys = {for (final k in (d?['specialty_keys'] is List ? d!['specialty_keys'] as List : const [])) '$k'};
+    _accept = {for (final k in (d?['accept'] is List ? d!['accept'] as List : const [])) '$k'};
+    final mb = asInt(d?['max_mb']);
+    _maxMb = mb >= 1 && mb <= kTeacherDocPlatformMaxMb ? mb : null;
   }
 
   @override
@@ -354,6 +395,10 @@ class _DocFormState extends State<_DocForm> {
       'icon_name': _icon.isEmpty ? 'description' : _icon,
       'is_required': _required,
       'is_active': _active,
+      // the whole set each time (PUT changes only what is sent; an empty list = every specialty / every kind)
+      'specialty_keys': [for (final s in widget.specialties) if (_specialtyKeys.contains(s.key)) s.key, ..._specialtyKeys.where((k) => !widget.specialties.any((s) => s.key == k))],
+      'accept': [for (final k in kTeacherDocKinds) if (_accept.contains(k)) k],
+      'max_mb': _maxMb,
     });
   }
 
@@ -405,10 +450,10 @@ class _DocFormState extends State<_DocForm> {
                   width: AppTouch.min,
                   height: AppTouch.min,
                   decoration: BoxDecoration(
-                    color: _icon == e.key ? c.primary.withValues(alpha: 0.12) : c.inputBg,
+                    color: _icon == e.key ? c.primaryFill.withValues(alpha: 0.12) : c.inputBg,
                     borderRadius: AppRadius.cardAll,
                     border: Border.all(
-                      color: _icon == e.key ? c.primary : c.divider,
+                      color: _icon == e.key ? c.primaryFill : c.divider,
                       width: _icon == e.key ? AppBorder.focus : AppBorder.hairline,
                     ),
                   ),
@@ -416,6 +461,59 @@ class _DocFormState extends State<_DocForm> {
                 ),
               ),
           ],
+        ),
+        AppSpace.gapMd,
+        // V5: which specialties ask for it, the kinds it takes and its size limit
+        if (widget.specialties.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.xs, top: AppSpace.xxs),
+            child: Text(t('يُطلب من تخصص', 'Asked of the specialty'), style: AppType.label(context)),
+          ),
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            AppChoiceChip(
+              key: const ValueKey('doc.specialty.all'),
+              label: t('كل التخصصات', 'Every specialty'),
+              selected: _specialtyKeys.isEmpty,
+              onTap: () => setState(_specialtyKeys.clear),
+            ),
+            for (final sp in widget.specialties)
+              AppChoiceChip(
+                key: ValueKey('doc.specialty.${sp.key}'),
+                label: sp.name,
+                selected: _specialtyKeys.contains(sp.key),
+                onTap: () => setState(() => _specialtyKeys.contains(sp.key) ? _specialtyKeys.remove(sp.key) : _specialtyKeys.add(sp.key)),
+              ),
+          ]),
+          AppSpace.gapMd,
+        ],
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.xs, top: AppSpace.xxs),
+          child: Text(t('أنواع الملفات المقبولة', 'Accepted file kinds'), style: AppType.label(context)),
+        ),
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          AppChoiceChip(
+            key: const ValueKey('doc.accept.all'),
+            label: t('الكل', 'All'),
+            selected: _accept.isEmpty,
+            onTap: () => setState(_accept.clear),
+          ),
+          for (final k in kTeacherDocKinds)
+            AppChoiceChip(
+              key: ValueKey('doc.accept.$k'),
+              label: k.toUpperCase(),
+              selected: _accept.contains(k),
+              onTap: () => setState(() => _accept.contains(k) ? _accept.remove(k) : _accept.add(k)),
+            ),
+        ]),
+        AppSpace.gapMd,
+        AppNumberField(
+          key: const ValueKey('doc.max_mb'),
+          initialValue: _maxMb,
+          label: t('أقصى حجم بالميجابايت (1 – 10)', 'Largest size in MB (1 – 10)'),
+          hint: '$kTeacherDocPlatformMaxMb',
+          min: 1,
+          max: kTeacherDocPlatformMaxMb,
+          onChanged: (v) => _maxMb = v?.toInt().clamp(1, kTeacherDocPlatformMaxMb),
         ),
         AppSpace.gapMd,
         AppSwitchTile(

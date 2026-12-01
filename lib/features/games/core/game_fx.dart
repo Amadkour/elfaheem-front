@@ -142,7 +142,22 @@ class _FxPainter extends CustomPainter {
 
 /// Wraps [child] with the effects of [controller]. See the library header for what it does under Reduce motion and calm.
 class GameFxLayer extends StatefulWidget {
-  const GameFxLayer({super.key, required this.controller, required this.child, this.calm = false, this.under = false});
+  const GameFxLayer({
+    super.key,
+    required this.controller,
+    required this.child,
+    this.calm = false,
+    this.under = false,
+    this.enabled = true,
+    this.origin,
+  });
+
+  /// False: the layer draws and shakes nothing (a template with effects of its own: rocket_shooter, soldier). The
+  /// controller still fires, so the shell's sounds play.
+  final bool enabled;
+
+  /// Where an event without its own `at` starts, 0..1 of the layer (null = the centre).
+  final Offset? origin;
 
   /// True: the particles are drawn UNDER [child] (a card layout: confetti never covers text on an opaque card).
   final bool under;
@@ -198,9 +213,10 @@ class _GameFxLayerState extends State<GameFxLayer> with TickerProviderStateMixin
     final e = widget.controller.last;
     if (e == null || e.id == _seen || !mounted) return;
     _seen = e.id;
-    if (appMotionOff(context) || _size.isEmpty) return;
+    if (!widget.enabled || appMotionOff(context) || _size.isEmpty) return;
     final c = context.colors;
-    final origin = Offset((e.at?.dx ?? 0.5) * _size.width, (e.at?.dy ?? 0.5) * _size.height);
+    final at = e.at ?? widget.origin;
+    final origin = Offset((at?.dx ?? 0.5) * _size.width, (at?.dy ?? 0.5) * _size.height);
     if (e.kind == GameFxKind.wrong) {
       if (!widget.calm) _shake.forward(from: 0);
       return;

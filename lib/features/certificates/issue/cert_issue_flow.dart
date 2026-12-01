@@ -785,11 +785,13 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
         child: SafeArea(
           child: Column(children: [
             // the redesign's band (Tea2Certs issue): the page's name on the teacher's hero and the steps on it
-            AppHeroSurface(
+            // D-1900: the field with the carved S bottom, like AppHero
+            AppCarvedHead(
+              child: AppHeroSurface(
               child: LayoutBuilder(builder: (context, box) {
                 final side = AppSpace.gutter(box.maxWidth);
                 return Padding(
-                  padding: EdgeInsets.fromLTRB(side, AppSpace.sm, side, AppSpace.sm),
+                  padding: EdgeInsets.fromLTRB(side, AppSpace.sm, side, AppSpace.sm + AppCarvedHead.roomOf(context)),
                   child: Center(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(maxWidth: AppWidth.reading.inside(box.maxWidth)),
@@ -807,6 +809,7 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
                   ),
                 );
               }),
+            ),
             ),
             Expanded(child: _body(context)),
             // the Photos step's id is above 3: it needs the Next bar too; the button follows the photos as they arrive

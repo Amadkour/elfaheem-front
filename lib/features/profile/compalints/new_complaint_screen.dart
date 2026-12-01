@@ -913,7 +913,7 @@ class _ComplaintHistoryCard extends StatelessWidget {
                           width: 8,
                           height: 8,
                           decoration:
-                          BoxDecoration(color: c.primary, shape: BoxShape.circle),
+                          BoxDecoration(color: c.primaryFill, shape: BoxShape.circle),
                         ),
                       _StatusBadge(
                           label: _statusLabel(complaint.status), color: statusClr),
@@ -1383,7 +1383,7 @@ class _HistoryReplyBubble extends StatelessWidget {
           if (isAdmin) ...[
             CircleAvatar(
               radius: 15,
-              backgroundColor: c.primary.withValues(alpha: 0.15),
+              backgroundColor: c.primaryFill.withValues(alpha: 0.15),
               backgroundImage:
               reply.senderImage != null ? NetworkImage(reply.senderImage!) : null,
               child: reply.senderImage == null
@@ -1646,7 +1646,7 @@ class _ChoicePill extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: AppTouch.min),
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
           decoration: BoxDecoration(
-            color: selected ? c.primary : c.cardBg,
+            color: selected ? c.primaryFill : c.cardBg,
             borderRadius: radius,
             border: Border.all(color: selected ? c.primary : c.divider, width: AppBorder.hairline),
           ),

@@ -502,7 +502,7 @@ class _Letter extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: selected ? c.primary : c.inputBg,
+            color: selected ? c.primaryFill : c.inputBg,
             border: Border.all(color: selected ? c.primary : c.divider),
           ),
           child: Text(letter, style: appText(13, w: FontWeight.w800, c: selected ? c.onHero : c.textMedium)),

@@ -331,7 +331,7 @@ class CpHeader extends StatelessWidget {
 
     final (statusLabel, statusColor) = switch (cpStatus(p)) {
       'archived' => (t('مؤرشف', 'Archived'), c.warning),
-      'live' => (t('مباشر الآن', 'Live now'), c.danger),
+      'live' => (t('مباشر الآن', 'Live now'), c.live),
       'upcoming' => (t('لم يبدأ بعد', 'Starts soon'), c.accent),
       _ => (t('جارٍ', 'In progress'), c.success),
     };

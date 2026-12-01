@@ -6,7 +6,10 @@
 // finger, and the reveal: the finished set's drawing is drawn in gold, glows, then flies into "my sky" at the bottom.
 //
 // Input (raw pointer, one finger): drag from star to star, or tap them one by one. A star is reached when the finger lifts
-// on it or rests on it for 140 ms, so a finger passing over a wrong star on its way never costs a try.
+// on it, or rests on it: 140 ms for a finger put down on the star, but during a drag only once the finger has stood
+// still on it for 250 ms (review G0-4), so a slow child's finger passing over a wrong star on its way never costs a try.
+//
+// The game is `with GuardedFlame` (its frame code is `step` / `paint`) and the host stops it while the round is paused.
 //
 // 60 fps: every Paint, Path, Shader and TextPainter is made when the round is laid out; a frame allocates nothing but
 // short-lived Offsets. At most 24 sparks. Reduce motion: no twinkle, trail, sparks or shooting star; the reveal is short.
@@ -22,6 +25,7 @@ import 'package:flutter_education_app/design/app_kit.dart' show appText;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/bases/stage_kit.dart' show quranTextStyle, textDirectionOf;
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
+import 'package:flutter_education_app/features/games/core/flame_host.dart' show GuardedFlame;
 
 import 'constellation_art.dart';
 import 'constellation_round.dart';
@@ -41,7 +45,13 @@ class _Label {
   final RRect chip;
 }
 
-class ConstellationGame extends FlameGame {
+/// A finger put down on a star reaches it after resting this long (seconds).
+const double kStarDwellS = 0.14;
+
+/// During a drag a star is reached only after the finger stood still on it this long (seconds).
+const double kStarRestS = 0.25;
+
+class ConstellationGame extends FlameGame with GuardedFlame {
   ConstellationGame({required this.theme, this.skyBase = 0}) : night = NightSky.of(theme);
 
   final AgeTheme theme;
@@ -92,6 +102,10 @@ class ConstellationGame extends FlameGame {
   int _anchor = -1, _dwellStar = -1, _hintStar = -1;
   double _dwellT = 0, _hintT = 0;
   bool _dwellFired = false, _moved = false;
+
+  /// How long the finger has stood still (within 4 px of [_stillAt]).
+  double _stillT = 0;
+  Offset? _stillAt;
   final List<double> _trailX = List.filled(14, 0), _trailY = List.filled(14, 0);
   int _trailN = 0;
   Offset? _downAt;
@@ -330,6 +344,8 @@ class ConstellationGame extends FlameGame {
     if (!_can) return;
     _finger = p;
     _downAt = p;
+    _stillAt = p;
+    _stillT = 0;
     _moved = false;
     _trailN = 0;
     _pushTrail(p);
@@ -345,6 +361,10 @@ class ConstellationGame extends FlameGame {
     if (_finger == null) return;
     _finger = p;
     if (!_moved && _downAt != null && (p - _downAt!).distance > 8) _moved = true;
+    if (_stillAt == null || (p - _stillAt!).distance > 4) {
+      _stillAt = p;
+      _stillT = 0;
+    }
     _pushTrail(p);
   }
 
@@ -488,8 +508,7 @@ class ConstellationGame extends FlameGame {
   // ------------------------------------------------------------------------------------------------ update
 
   @override
-  void update(double dt) {
-    super.update(dt);
+  void step(double dt) {
     if (dt > 0.1) dt = 0.1;
     _time += dt;
     final r = round;
@@ -513,9 +532,12 @@ class ConstellationGame extends FlameGame {
     final f = _finger;
     if (f != null && _can) {
       final h = _hit(f);
+      _stillT += dt;
       if (h >= 0 && h == _dwellStar) {
         _dwellT += dt;
-        if (_dwellT >= 0.14 && !_dwellFired) {
+        // a drag commits only where the finger stops; a press on a star commits after a short rest
+        final rested = _moved ? _stillT >= kStarRestS && _dwellT >= kStarRestS : _dwellT >= kStarDwellS;
+        if (rested && !_dwellFired) {
           _dwellFired = true;
           _commit(h);
         }
@@ -603,8 +625,7 @@ class ConstellationGame extends FlameGame {
   // ------------------------------------------------------------------------------------------------ render
 
   @override
-  void render(Canvas canvas) {
-    super.render(canvas);
+  void paint(Canvas canvas) {
     final bg = _bg;
     if (bg == null) return;
     canvas.drawPicture(bg);

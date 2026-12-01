@@ -866,7 +866,7 @@ class _ActiveChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xxs, AppSpace.xs, AppSpace.xxs),
       decoration: BoxDecoration(
-        color: c.primary.withValues(alpha: 0.10),
+        color: c.primaryFill.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: c.primary.withValues(alpha: 0.25)),
       ),
@@ -1018,7 +1018,7 @@ class _ComplaintCard extends StatelessWidget {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: c.primary.withValues(alpha: 0.12),
+                      color: c.primaryFill.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(
@@ -1099,7 +1099,7 @@ class _ComplaintCard extends StatelessWidget {
                     height: 9,
                     margin: const EdgeInsetsDirectional.only(end: AppSpace.xs, top: AppSpace.xxs),
                     decoration: BoxDecoration(
-                      color: c.primary,
+                      color: c.primaryFill,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -1840,7 +1840,7 @@ class _ReplyInput extends StatelessWidget {
                       child: Container(
                         width: tap,
                         height: tap,
-                        decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle),
                         child: isSending
                             ? const Padding(
                           padding: EdgeInsets.all(AppSpace.sm),

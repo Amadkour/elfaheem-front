@@ -361,7 +361,7 @@ class UpdateDialog extends StatelessWidget {
             ),
           FilledButton.icon(
             onPressed: onUpdate,
-            style: FilledButton.styleFrom(backgroundColor: c.primary, foregroundColor: c.onHero),
+            style: FilledButton.styleFrom(backgroundColor: c.primaryFill, foregroundColor: c.onHero),
             icon: Icon(
                 switch (source) {
                   'google_play' => Icons.shop_rounded,

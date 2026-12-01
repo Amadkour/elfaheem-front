@@ -309,7 +309,7 @@ class _SaveButton extends StatelessWidget {
       return IconButton.filled(
         tooltip: 'certd_save'.tr,
         onPressed: onPressed,
-        style: IconButton.styleFrom(backgroundColor: c.primary),
+        style: IconButton.styleFrom(backgroundColor: c.primaryFill),
         icon: icon,
       );
     }
@@ -317,7 +317,7 @@ class _SaveButton extends StatelessWidget {
       onPressed: onPressed,
       style: FilledButton.styleFrom(
         minimumSize: const Size(AppTouch.min, AppTouch.min - 4),
-        backgroundColor: c.primary,
+        backgroundColor: c.primaryFill,
         shape: RoundedRectangleBorder(borderRadius: AppRadius.chipAll),
       ),
       icon: icon,

@@ -1,6 +1,11 @@
 // lib/features/games/engines/quiz_engine.dart — the `quiz` engine (D-1346): one question at a time, pick an option,
 // see right / wrong at once, Next. Score = right answers, max = questions.
-// config = {shuffle: bool, questions: [{prompt_ar, prompt_en, options: [string], answer: index}]}
+// config = {shuffle: bool, shuffle_options: bool, questions: [{prompt_ar, prompt_en, options: [string], answer: index}]}
+//
+// `shuffle_options` (default true, review G0-14): each question's options are shown in a shuffled order, so an
+// author who always writes the answer first does not make it always option A. Everything outside the screen stays in
+// CONFIG indices: the trace's `a` is the option's index in the config (the server grades `a == answer` on the config,
+// unchanged), and an option tile's key is `learn.option.<config index>`; the letter on the tile is its place on screen.
 //
 // Games v3 (§1, D-1740): the options enter one after another (AppReveal, `stagger`); a right pick fills green and
 // pulses, a wrong one shakes and the right option fills green a beat (`tap`) later. Trace (CONTRACT §3): one entry
@@ -52,6 +57,9 @@ class _QuizEngineState extends State<QuizEngine> {
 
   /// _order[k] = the config index of the question shown k-th (the trace names config indices).
   late final List<int> _order;
+
+  /// _opts[k][p] = the config index of the option shown p-th for the k-th question shown.
+  late final List<List<int>> _opts;
   int _i = 0, _score = 0;
   int? _picked;
 
@@ -67,6 +75,13 @@ class _QuizEngineState extends State<QuizEngine> {
     final idx = [for (var k = 0; k < all.length; k++) k];
     _order = widget.config['shuffle'] == true ? learnShuffle(idx, random: widget.random, avoidIdentity: false) : idx;
     _qs = [for (final k in _order) all[k]];
+    final mix = widget.config['shuffle_options'] != false;
+    _opts = [
+      for (final q in _qs)
+        mix
+            ? learnShuffle([for (var p = 0; p < q.options.length; p++) p], random: widget.random)
+            : [for (var p = 0; p < q.options.length; p++) p],
+    ];
   }
 
   @override
@@ -138,21 +153,12 @@ class _QuizEngineState extends State<QuizEngine> {
       ],
       LearnPrompt(key: ValueKey('quiz.q.$_i'), text: q.prompt),
       const SizedBox(height: AppSpace.sm),
-      for (var k = 0; k < q.options.length; k++) ...[
-        if (k > 0) const SizedBox(height: AppSpace.xs),
+      for (var p = 0; p < q.options.length; p++) ...[
+        if (p > 0) const SizedBox(height: AppSpace.xs),
         AppReveal(
           group: 'quiz.$_i',
-          index: k,
-          child: GameTile(
-            key: ValueKey('learn.option.$k'),
-            label: q.options[k],
-            index: k,
-            state: _state(k, q),
-            pulse: _picked == k && k == q.answer ? _seq : null,
-            shake: _picked == k && k != q.answer ? _seq : null,
-            shakeEnabled: !sacred,
-            onTap: _picked == null ? () => _pick(k) : null,
-          ),
+          index: p,
+          child: _tile(q, p, sacred),
         ),
       ],
       if (_picked != null) ...[
@@ -165,5 +171,20 @@ class _QuizEngineState extends State<QuizEngine> {
         ),
       ],
     ]);
+  }
+
+  /// The option shown at place [p]: [k] is its config index (state, key, the answer recorded), [p] its letter.
+  Widget _tile(QuizQuestion q, int p, bool sacred) {
+    final k = _opts[_i][p];
+    return GameTile(
+      key: ValueKey('learn.option.$k'),
+      label: q.options[k],
+      index: p,
+      state: _state(k, q),
+      pulse: _picked == k && k == q.answer ? _seq : null,
+      shake: _picked == k && k != q.answer ? _seq : null,
+      shakeEnabled: !sacred,
+      onTap: _picked == null ? () => _pick(k) : null,
+    );
   }
 }

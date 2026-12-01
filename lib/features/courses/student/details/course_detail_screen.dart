@@ -14,12 +14,11 @@
 library;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter_education_app/design/app_tokens.dart' show AppWidth;
+import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace, AppWidth;
 import 'package:flutter_education_app/design/app_states.dart' show AppNeedsConnection;
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart' show offlineBlocked;
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/features/games/breaks/play_now_card.dart';
-import 'package:flutter_education_app/features/games/breaks/study_tracker.dart';
+import 'package:flutter_education_app/features/store/store_shelf.dart' show CourseBookShelf;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
 import 'package:provider/provider.dart';
@@ -65,7 +64,7 @@ import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice
 import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent;
 import 'package:flutter_education_app/features/courses/course_profile/course_page_models.dart' show CoursePage;
 import 'package:flutter_education_app/features/quran/quran_api.dart' show QuranApi, quranOff;
-import 'package:flutter_education_app/core/course_access.dart' show EnrollBarMode, enrollBarMode;
+import 'package:flutter_education_app/core/course_access.dart' show EnrollBarMode, enrollBarMode, kOrgSubscriptionRequired;
 import 'package:flutter_education_app/features/booking/booking_api.dart';
 import 'package:flutter_education_app/features/booking/booking_flow_controller.dart' show BkFlowController;
 import 'package:flutter_education_app/features/booking/booking_flow_page.dart' show openBookFlow;
@@ -94,7 +93,13 @@ Future<void> _openEnrollment(BuildContext context, CourseModel course) async {
     return;
   }
   if (offlineBlocked()) return; // enrolment and checkout are never queued on the device (D-1351)
-  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => EnrollmentScreen(course: course)));
+  // the student's organization asks for an ACCOUNT subscription (D-1928): its page, never this course's checkout,
+  // which the server would refuse with the same reason
+  if (course.access?.reason == kOrgSubscriptionRequired) {
+    await Navigator.of(context).pushNamed('/subscription');
+  } else {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => EnrollmentScreen(course: course)));
+  }
   if (context.mounted) {
     await context.read<CourseDetailProvider>().refresh();
   }
@@ -505,8 +510,6 @@ class _CoursePageState extends State<_CoursePage> {
 
     // ── spotlight ──────────────────────────────────────────────────────────
     final spotlight = <Widget>[
-      // Games v4 T75: a short game break (shown only when the super admin turns Play now on)
-      if (c.isEnrolled && courseId != null) PlayNowCard(courseId: courseId),
       // the plan ends within a week, or has ended: one calm line (D-210)
       if (accessBannerText(c.access) != null) CourseAccessBanner(access: c.access),
       CourseArchiveSpot(hub: _hub, onOpenTab: (id) => _openTab(p, id)),
@@ -644,6 +647,9 @@ class _CoursePageState extends State<_CoursePage> {
             const AboutTab(),
             // the teaching team (assistants) of an enrolled student's course, from the profile
             if (c.isEnrolled && courseId != null) CourseTeamBlock(hub: _hub),
+            // a visitor meets the teacher's books here (an enrolled student has them on the overview, D-1925)
+            if ((!c.isEnrolled || archived) && courseId != null)
+              CourseBookShelf(courseId: courseId, padding: const EdgeInsets.only(top: AppSpace.md)),
           ],
         ),
       ),
@@ -687,13 +693,9 @@ class _CoursePageState extends State<_CoursePage> {
     // S-B: an enrolled student's course page is the subject page (SubjectProfile); a teacher, a visitor and an
     // archived course keep CourseSpace
     if (c.isEnrolled && courseId != null && !archived && !GuestState.active) {
-      return StudyTracker(
-        courseId: courseId,
-        enabled: true,
-        child: SafeArea(
-          top: false,
-          child: _subjectPage(context, p, c, courseId: courseId, title: title, page: page, spotlight: spotlight, tabs: tabs, menu: menu),
-        ),
+      return SafeArea(
+        top: false,
+        child: _subjectPage(context, p, c, courseId: courseId, title: title, page: page, spotlight: spotlight, tabs: tabs, menu: menu),
       );
     }
 
@@ -705,10 +707,7 @@ class _CoursePageState extends State<_CoursePage> {
       );
     }
 
-    return StudyTracker(
-      courseId: courseId,
-      enabled: c.isEnrolled,
-      child: SafeArea(
+    return SafeArea(
       top: false,
       child: CourseSpace(
         hero: hero,
@@ -733,7 +732,6 @@ class _CoursePageState extends State<_CoursePage> {
         bottomBar: c.isEnrolled || archived
             ? null
             : CourseBuyBar(course: c, status: status, refusal: _quranRefusal, onEnroll: () => _openEnrollment(context, c)),
-      ),
       ),
     );
   }
@@ -911,7 +909,11 @@ class _CoursePageState extends State<_CoursePage> {
       primary = 'bk_book_cta'.tr;
       onPrimary = () => _openBooking(c, title);
     } else if (mine == null && canEnroll) {
-      primary = mode == EnrollBarMode.renew ? 'course_renew_btn'.tr : 'bk_join_course'.tr;
+      primary = mode == EnrollBarMode.renew
+          ? 'course_renew_btn'.tr
+          : c.access?.reason == kOrgSubscriptionRequired
+              ? 'course_org_sub_btn'.tr
+              : 'bk_join_course'.tr;
       onPrimary = () => _openEnrollment(context, c);
     }
 
@@ -1108,6 +1110,9 @@ class _CoursePageState extends State<_CoursePage> {
     final hours = c.totalHours.toStringAsFixed(c.totalHours % 1 == 0 ? 0 : 1);
 
     return SubjectSpace(
+      courseId: int.tryParse(c.id),
+      imageUrl: c.imageUrl.isNotEmpty ? c.imageUrl : null,
+      onCertificate: (_) => openCourseCertificates(context),
       title: title,
       subject: c.setup.subject?.nameEn ?? c.setup.subject?.nameAr ?? c.category?.nameEn ?? c.category?.nameAr,
       grade: _subjectGrade(c),

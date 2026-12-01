@@ -6,6 +6,7 @@ library;
 import 'package:flutter_education_app/core/api_client.dart';
 
 import 'package:flutter_education_app/features/attendance/attendance_models.dart';
+import 'package:flutter_education_app/core/startup_gate.dart';
 
 Map<String, dynamic> _m(dynamic d) => d is Map ? Map<String, dynamic>.from(d) : <String, dynamic>{};
 
@@ -44,6 +45,7 @@ class AttendanceRepository {
 
   /// Every enrolled course (+ lessons) — stored on the phone for offline check-in.
   Future<List<CachedCourse>> myLessons() async {
+    await StartupGate.ready; // the home first (D-1930)
     final d = await _api.get('$_base/my-lessons');
     return [
       for (final c in (d is List ? d : const []))

@@ -2038,7 +2038,7 @@ class _CertSampleDataFormState extends State<CertSampleDataForm> {
           ),
           FilledButton.icon(
             onPressed: () => widget.onApply({for (final e in _ctl.entries) e.key: e.value.text}),
-            style: FilledButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), backgroundColor: c.primary),
+            style: FilledButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), backgroundColor: c.primaryFill),
             icon: Icon(Icons.visibility_outlined, size: 18, color: c.onHero),
             label: Text('certd_sample_apply'.tr, style: appText(13, w: FontWeight.w600, c: c.onHero)),
           ),

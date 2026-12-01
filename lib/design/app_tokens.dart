@@ -139,6 +139,33 @@ class AppMotion {
   bool get off => _off;
 }
 
+/// The book reader (D-1926): proportions of one page's width, so a phone page and a desktop spread look like the
+/// same book, and the two motions. A drag follows the finger; Reduce motion turns the curl into a plain slide.
+abstract final class AppBookMetrics {
+  /// One page turn (tap, key, or the rest of a released drag) and the hard cover's hinge.
+  static const Duration turn = Duration(milliseconds: 560);
+  static const Duration cover = Duration(milliseconds: 820);
+
+  /// The paper block's visible thickness at most, beside the outer edge of the pages.
+  static const double edge = 0.024;
+
+  /// How far the board of a hard cover reaches past the paper.
+  static const double overhang = 0.02;
+
+  /// The gutter's shadow, from the spine into the page.
+  static const double gutter = 0.14;
+
+  /// How high a turning corner lifts at mid-turn, of the page height.
+  static const double lift = 0.10;
+
+  /// The 3D hinge's perspective.
+  static const double perspective = 0.0008;
+
+  /// A spread (two pages) needs the window this many times as wide as one page at full height; under it the book
+  /// shows one page (a phone, a tablet held upright).
+  static const double spreadAspect = 1.6;
+}
+
 /// Touch targets.
 abstract final class AppTouch {
   static const double min = 48;
@@ -309,6 +336,54 @@ abstract final class AppHeroMetrics {
 
   /// The hero's bottom padding: the overlap plus [AppSpace.md].
   static double padBottom(double overlap) => overlap + AppSpace.md;
+
+  /// AppFoldHead (D-1900): how deep the carved edge of the open head reaches, from 700 px / below it.
+  static const double carveWide = 72;
+  static const double carvePhone = 44;
+
+  /// The same edge on the folded bar.
+  static const double carveBarWide = 16;
+  static const double carveBarPhone = 14;
+
+  /// The subject page's closed book (SubjectBook) is half the page wide, never wider than this (the web).
+  static const double bookMaxWide = 400;
+
+  /// How far the body rides up over a carved head (the first cards sit on the carve).
+  static const double carveOverlapWide = 58;
+  static const double carveOverlapPhone = 44;
+
+  /// One slow breath of the carve (a decorative loop: parked under Reduce motion).
+  static const Duration carveBreath = Duration(seconds: 12);
+
+  /// The rounded corner where the canvas meets the shell's frame (the sidebar beside the head; the phone bar under
+  /// the page), open head / folded bar / phone bar.
+  static const double carveJoin = 36;
+  static const double carveJoinBar = 22;
+  static const double carveJoinNav = 24;
+
+  /// Every other hero's carve (smaller heads than the home's), from 700 px / below it.
+  static const double carveHeroWide = 52;
+  static const double carveHeroPhone = 32;
+
+  /// The phone bar's wave (the head's S turned around).
+  static const double carveNav = 26;
+
+  /// The frame's waves (D-1900 v3, the owner's sketch): one crest every [wavePeriod] px along an edge, and how far the
+  /// sidebar's wavy edge reaches into the page beside it.
+  static const double wavePeriod = 300;
+  static const double waveSide = 14;
+
+  /// The one-sweep edges (A1 / A3): the bar's deeper edge, the phone bar's, and the sidebar edge's widest reach.
+  static const double sweepBarWide = 24;
+  static const double sweepBarPhone = 18;
+  static const double sweepSide = 16;
+
+  /// The phone bar's soft dip over its top with a sweep (A3: high at both ends, lowest in the middle).
+  static const double sweepNav = 16;
+
+  /// The open tab's pill around its icon on the green phone bar.
+  static const double navPillW = 56;
+  static const double navPillH = 30;
 }
 
 /// Border widths.

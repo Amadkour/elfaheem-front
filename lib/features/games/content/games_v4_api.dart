@@ -231,12 +231,6 @@ class V4ClassBoard {
   final List<Map<String, dynamic>> items;
 }
 
-class V4BreaksConfig {
-  const V4BreaksConfig({this.playNow = false, this.breakReminders = false, this.studyMinutes = 0, this.breakMaxMinutes = 0});
-  final bool playNow, breakReminders;
-  final int studyMinutes, breakMaxMinutes;
-}
-
 /// `GET /parent/children/{id}/games` (the v4 summary shape).
 class V4ParentGames {
   const V4ParentGames({required this.minutes7d, required this.finished7d, required this.minutes30d, required this.finished30d, required this.totals});
@@ -370,17 +364,7 @@ class GamesV4Api {
     return V4ClassBoard(weekStart: _s(m['week_start']), mine: m['mine'] is Map ? _m(m['mine']) : null, items: _l(m['items']));
   }
 
-  // ---- smart breaks ----
-
-  Future<V4BreaksConfig> breaksConfig() async {
-    final m = _m(await _api.get('$_g/breaks/config'));
-    return V4BreaksConfig(
-      playNow: m['play_now'] == true,
-      breakReminders: m['break_reminders'] == true,
-      studyMinutes: _i(m['study_minutes']),
-      breakMaxMinutes: _i(m['break_max_minutes']),
-    );
-  }
+  // ---- suggest ----
 
   /// A level to suggest for a course (null = none).
   Future<V4Level?> suggest({int? courseId, int? subjectId, String? topic}) async {

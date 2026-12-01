@@ -189,6 +189,8 @@ CourseSpaceCta courseBuyCta(CourseModel course,
     primary: CourseSpaceButton(
       label: renew
           ? 'course_renew_btn'.tr
+          : course.access?.reason == kOrgSubscriptionRequired
+          ? 'course_org_sub_btn'.tr
           : free
           ? gt('سجّل مجاناً الآن', 'Enroll for free')
           : gt('انضم الآن', 'Enroll now'),
@@ -301,6 +303,9 @@ class CourseEnrolledCard extends StatelessWidget {
 Widget _renewOrEnrollButton(CourseModel course, VoidCallback onEnroll) {
   final mode = enrollBarMode(enrolled: course.isEnrolled, access: course.access);
   final free = (course.finalPrice ?? 0) == 0;
+  if (course.access?.reason == kOrgSubscriptionRequired) {
+    return CourseEnrollButton(free: false, label: 'course_org_sub_btn'.tr, onTap: onEnroll);
+  }
   if (mode != EnrollBarMode.renew) return CourseEnrollButton(free: free, onTap: onEnroll);
   final sub = renewSubtitle(course.access);
   return Column(

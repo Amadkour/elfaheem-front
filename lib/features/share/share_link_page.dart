@@ -296,7 +296,7 @@ class ShareLinkPreviewView extends StatelessWidget {
                 child: Container(
                   width: 56,
                   height: 56,
-                  decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.card)),
+                  decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.card)),
                   child: Icon(error != null ? Icons.link_off_rounded : icon, color: ink, size: AppIconSize.lg),
                 ),
               ),

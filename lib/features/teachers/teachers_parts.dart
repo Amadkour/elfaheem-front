@@ -3,6 +3,8 @@
 // package wizard's live summary.
 library;
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
@@ -11,6 +13,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show RecurrenceRule, describeRule;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
+import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
 // ── counts ───────────────────────────────────────────────────────────────────
 
@@ -52,6 +55,18 @@ String seatsTakenText(int taken, int max) => countText(max,
 String waitingText(int n) => countText(n,
     ar1: 'طالب واحد في الانتظار', ar2: 'طالبان في الانتظار', arFew: '{n} طلاب في الانتظار', arMany: '{n} طالباً في الانتظار', en1: '1 waiting', en: '{n} waiting');
 
+String weeksText(int n) =>
+    countText(n, ar1: 'أسبوع واحد', ar2: 'أسبوعان', arFew: '{n} أسابيع', arMany: '{n} أسبوعاً', en1: '1 week', en: '{n} weeks');
+
+String outlinePartsText(int n) =>
+    countText(n, ar0: 'لا أجزاء', en0: 'No parts', ar1: 'جزء واحد', ar2: 'جزءان', arFew: '{n} أجزاء', arMany: '{n} جزءاً', en1: '1 part', en: '{n} parts');
+
+String outlinePointsText(int n) =>
+    countText(n, ar0: 'لا نقاط', en0: 'No points', ar1: 'نقطة واحدة', ar2: 'نقطتان', arFew: '{n} نقاط', arMany: '{n} نقطة', en1: '1 point', en: '{n} points');
+
+String paidSeatsText(int n) => countText(n,
+    ar0: 'لا مقاعد مدفوعة', en0: 'No paid seats', ar1: 'مقعد مدفوع', ar2: 'مقعدان مدفوعان', arFew: '{n} مقاعد مدفوعة', arMany: '{n} مقعداً مدفوعاً', en1: '1 paid seat', en: '{n} paid seats');
+
 /// Languages a teacher can tick (codes are what the profile stores).
 const List<String> kTeacherLanguages = ['ar', 'en', 'fr', 'ur', 'tr', 'id'];
 
@@ -77,6 +92,13 @@ AppTone packageStatusTone(String s) => switch (s) {
       'paused' => AppTone.warning,
       'closed' => AppTone.danger,
       _ => AppTone.neutral,
+    };
+
+AppTone packageReviewTone(PackageReviewState s) => switch (s) {
+      PackageReviewState.approved => AppTone.success,
+      PackageReviewState.pending => AppTone.warning,
+      PackageReviewState.rejected => AppTone.danger,
+      PackageReviewState.draft => AppTone.neutral,
     };
 
 IconData teacherSubjectIcon(String s) => switch (s) {
@@ -243,6 +265,47 @@ class TeacherSubjectBadges extends StatelessWidget {
       ]);
 }
 
+/// V5: one "معلم قرآن موثّق / Verified Quran Teacher" badge per verified specialty (the server's own words). Nothing
+/// when the card has none. [onHero] draws them on a hero (the on-hero roles).
+class TeacherVerifiedBadges extends StatelessWidget {
+  const TeacherVerifiedBadges({super.key, required this.badges, this.onHero = false});
+
+  final List<TeacherBadge> badges;
+  final bool onHero;
+
+  @override
+  Widget build(BuildContext context) {
+    if (badges.isEmpty) return const SizedBox.shrink();
+    final c = context.colors;
+    return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+      for (final b in badges)
+        onHero
+            ? Semantics(
+                key: ValueKey('teacher.badge.${b.key}'),
+                label: b.label,
+                child: ExcludeSemantics(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+                    decoration: BoxDecoration(
+                      color: c.heroGlass,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.verified_rounded, size: AppIconSize.sm, color: c.onHero),
+                      const SizedBox(width: AppSpace.xxs),
+                      Flexible(
+                        child: Text(b.label,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
+                      ),
+                    ]),
+                  ),
+                ),
+              )
+            : AppStatusBadge(key: ValueKey('teacher.badge.${b.key}'), label: b.label, tone: AppTone.success, icon: Icons.verified_rounded, dense: true),
+    ]);
+  }
+}
+
 /// "★ 4.8 · 12 reviews" (or "No reviews yet").
 class TeacherRatingLine extends StatelessWidget {
   const TeacherRatingLine({super.key, required this.rating, required this.count, this.color});
@@ -406,6 +469,11 @@ class PackageSummaryCard extends StatelessWidget {
         line(Icons.place_rounded,
             d.needsLocation && d.location.trim().isNotEmpty ? '${packageDeliveryLabel(d.delivery)} · ${d.location.trim()}' : packageDeliveryLabel(d.delivery)),
         line(Icons.event_repeat_rounded, '${sessionsText(d.sessionsCount)} × ${minutesText(d.sessionMinutes)}'),
+        if (d.durationWeeks != null || d.outline.isNotEmpty)
+          line(Icons.view_agenda_outlined, [
+            if (d.durationWeeks case final w?) weeksText(w),
+            if (d.outline.isNotEmpty) outlinePartsText(d.outline.length),
+          ].join(' · ')),
         line(Icons.schedule_rounded,
             packageScheduleText(d.schedule, d.sessionsCount) ?? t('بلا جدول: تتفق على المواعيد مع طلابك', 'No schedule: you agree the times with your students')),
         if (packageFirstDay(d.schedule, d.startDate) case final first?) line(Icons.event_rounded, packageStartsText(first)),
@@ -423,6 +491,187 @@ class PackageSummaryCard extends StatelessWidget {
             style: AppType.meta(context).copyWith(color: c.textMedium),
           ),
         ],
+      ]),
+    );
+  }
+}
+
+// ── V5 T4: the cover and the review state ────────────────────────────────────
+
+/// A package's cover, 16:9: the image, or a calm tinted block with the subject's glyph when there is none.
+class PackageCoverImage extends StatelessWidget {
+  const PackageCoverImage({super.key, this.url, this.bytes, this.subject, this.radius});
+
+  final String? url;
+
+  /// A picked image not uploaded yet (wins over [url]).
+  final Uint8List? bytes;
+  final String? subject;
+  final BorderRadius? radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final Widget child;
+    if (bytes != null) {
+      child = Image.memory(bytes!, fit: BoxFit.cover, gaplessPlayback: true);
+    } else if ((url ?? '').isNotEmpty) {
+      child = AppNetworkImage(url: url!, fit: BoxFit.cover);
+    } else {
+      child = ColoredBox(
+        color: appWashOn(context, c.primary),
+        child: Center(child: Icon(teacherSubjectIcon(subject ?? ''), size: AppIconSize.xl, color: c.primary)),
+      );
+    }
+    return ClipRRect(
+      borderRadius: radius ?? AppRadius.cardAll,
+      child: AspectRatio(aspectRatio: 16 / 9, child: child),
+    );
+  }
+}
+
+/// The review state as a chip ("Under review", "Approved", ...).
+class PackageReviewChip extends StatelessWidget {
+  const PackageReviewChip({super.key, required this.package});
+
+  final TeacherPackage package;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = packageReviewState(package);
+    return AppStatusBadge(
+      key: ValueKey('package.review_chip.${s.name}'),
+      label: packageReviewStateLabel(s),
+      tone: packageReviewTone(s),
+      dense: true,
+    );
+  }
+}
+
+/// What the review says about a package, for its teacher: rejected (the reason and "Edit and resubmit"), under
+/// review (since when), approved with changes waiting (the live copy stays), approved whose last changes were turned
+/// down (why), approved and live ([showLive]: edits wait for approval). Nothing for a draft.
+class PackageReviewPanel extends StatelessWidget {
+  const PackageReviewPanel({super.key, required this.package, this.onEditResubmit, this.showLive = true});
+
+  final TeacherPackage package;
+
+  /// "Edit and resubmit" on a rejected package (null = no button, e.g. inside the editor itself).
+  final VoidCallback? onEditResubmit;
+  final bool showLive;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final p = package;
+    final reason = (p.reviewReason ?? '').trim();
+    final List<Widget> parts;
+    switch (packageReviewState(p)) {
+      case PackageReviewState.rejected:
+        parts = [
+          _ReviewNote(
+            key: const ValueKey('package.review.rejected'),
+            icon: Icons.feedback_outlined,
+            color: c.danger,
+            text: reason.isEmpty
+                ? t('لم تُعتمد الباقة. عدّلها وأرسلها من جديد.', 'The package was not approved. Change it and send it again.')
+                : t('لم تُعتمد الباقة. سبب المراجعة:', 'The package was not approved. The reviewer wrote:'),
+            reason: reason,
+          ),
+          if (onEditResubmit != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton.primary(
+                key: const ValueKey('package.review.resubmit'),
+                label: t('عدّل وأعد الإرسال', 'Edit and resubmit'),
+                icon: Icons.edit_rounded,
+                size: AppButtonSize.sm,
+                onPressed: onEditResubmit,
+              ),
+            ),
+          ],
+        ];
+      case PackageReviewState.pending:
+        parts = [
+          AppBanner(
+            key: const ValueKey('package.review.pending'),
+            icon: Icons.hourglass_top_rounded,
+            color: c.warning,
+            text: p.reviewSubmittedAt == null
+                ? t('الباقة قيد المراجعة. تُنشر للطلاب فور اعتمادها، ونرسل لك إشعاراً.',
+                    'The package is under review. It is published for students once approved, and we will let you know.')
+                : t('أُرسلت للمراجعة في ${AppTime.date(p.reviewSubmittedAt!)}. تُنشر للطلاب فور اعتمادها.',
+                    'Sent for review on ${AppTime.date(p.reviewSubmittedAt!)}. It is published for students once approved.'),
+          ),
+        ];
+      case PackageReviewState.approved:
+        parts = [
+          if (p.hasPendingChanges)
+            AppBanner(
+              key: const ValueKey('package.review.changes_waiting'),
+              icon: Icons.pending_actions_rounded,
+              color: c.warning,
+              text: t('تعديلاتك بانتظار موافقة الإدارة. يرى الطلاب النسخة المعتمدة حتى تُقبل.',
+                  'Your changes are waiting for approval. Students see the approved version until they are accepted.'),
+            )
+          else if (reason.isNotEmpty)
+            _ReviewNote(
+              key: const ValueKey('package.review.changes_rejected'),
+              icon: Icons.feedback_outlined,
+              color: c.danger,
+              text: t('لم تُقبل تعديلاتك الأخيرة، وبقيت النسخة المعتمدة. سبب المراجعة:',
+                  'Your last changes were not accepted; the approved version stays. The reviewer wrote:'),
+              reason: reason,
+            )
+          else if (showLive)
+            AppBanner(
+              key: const ValueKey('package.review.live'),
+              icon: Icons.verified_outlined,
+              color: c.success,
+              text: t('الباقة معتمدة. أي تعديل تحفظه ينتظر موافقة الإدارة، وتبقى النسخة الحالية ظاهرة للطلاب.',
+                  'The package is approved. Any change you save waits for approval, and students keep seeing the current version.'),
+            ),
+        ];
+      case PackageReviewState.draft:
+        parts = const [];
+    }
+    if (parts.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: parts);
+  }
+}
+
+/// A review banner with the reviewer's own words under it, laid out in their own direction (an Arabic reason in the
+/// English app reads right to left, D-1651).
+class _ReviewNote extends StatelessWidget {
+  const _ReviewNote({super.key, required this.icon, required this.color, required this.text, this.reason = ''});
+
+  final IconData icon;
+  final Color color;
+  final String text, reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.isDark ? color.withValues(alpha: 0.16) : appWashOn(context, color),
+        borderRadius: AppRadius.cardAll,
+        border: c.isDark ? null : Border.all(color: color.withValues(alpha: 0.16), width: AppBorder.hairline),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: AppIconSize.md, color: appInk(context, color)),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Text(text, style: AppType.body(context).copyWith(color: c.textDark)),
+            if (reason.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.xxs),
+              UserText(reason, style: AppType.body(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+            ],
+          ]),
+        ),
       ]),
     );
   }

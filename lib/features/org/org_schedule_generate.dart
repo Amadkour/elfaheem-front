@@ -462,7 +462,7 @@ Future<void> showRulesSheet(BuildContext context, OrgScheduleProvider p, {requir
             Text(t('قابلة للضبط — بترتيب التراجع', 'Adjustable — in the order they give way'), style: AppType.label(ctx).copyWith(fontWeight: FontWeight.w600, color: c.textMedium)),
             for (final r in breakOrder)
               row(
-                CircleAvatar(radius: 12, backgroundColor: c.primary.withValues(alpha: 0.12), child: Text('${++n}', style: AppType.overline(ctx).copyWith(color: c.primary))),
+                CircleAvatar(radius: 12, backgroundColor: c.primaryFill.withValues(alpha: 0.12), child: Text('${++n}', style: AppType.overline(ctx).copyWith(color: c.primary))),
                 t(r.ar, r.en),
                 SizedBox(
                   width: 128,

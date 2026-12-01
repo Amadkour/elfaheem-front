@@ -1775,6 +1775,626 @@
     "en": "Games",
     "ar": "الألعاب"
   },
+  "v5_game_paused": {
+    "en": "Paused",
+    "ar": "إيقاف مؤقت"
+  },
+  "v5_game_pause": {
+    "en": "Pause",
+    "ar": "إيقاف مؤقت"
+  },
+  "v5_game_resume": {
+    "en": "Resume",
+    "ar": "متابعة"
+  },
+  "v5_game_restart": {
+    "en": "Start again",
+    "ar": "ابدأ من جديد"
+  },
+  "v5_game_quit": {
+    "en": "End the round",
+    "ar": "إنهاء الجولة"
+  },
+  "v5_game_sound": {
+    "en": "Sound",
+    "ar": "الصوت"
+  },
+  "v5_game_haptics": {
+    "en": "Vibration",
+    "ar": "الاهتزاز"
+  },
+  "v5_game_leave_q": {
+    "en": "Leave the round? Your progress in it will be lost.",
+    "ar": "هل تريد مغادرة الجولة؟ سيضيع تقدمك فيها."
+  },
+  "v5_game_leave": {
+    "en": "Leave",
+    "ar": "مغادرة"
+  },
+  "v5_game_crash_title": {
+    "en": "Something went wrong",
+    "ar": "حدث خطأ ما"
+  },
+  "v5_game_crash_body": {
+    "en": "The game stopped. You can try again or go back.",
+    "ar": "توقفت اللعبة. يمكنك المحاولة مرة أخرى أو الرجوع."
+  },
+  "v5_game_try_again": {
+    "en": "Try again",
+    "ar": "حاول مرة أخرى"
+  },
+  "v5_game_stick": {
+    "en": "Movement stick",
+    "ar": "عصا الحركة"
+  },
+  "v5_game_stick_hint": {
+    "en": "Drag to move. You can also use the arrow keys.",
+    "ar": "اسحب للتحرك. يمكنك أيضاً استخدام مفاتيح الأسهم."
+  },
+  "v5_game_fire": {
+    "en": "Fire",
+    "ar": "إطلاق"
+  },
+  "v5_game_move_left": {
+    "en": "Move left",
+    "ar": "تحرك يساراً"
+  },
+  "v5_game_move_right": {
+    "en": "Move right",
+    "ar": "تحرك يميناً"
+  },
+  "v5_game_move_up": {
+    "en": "Move up",
+    "ar": "تحرك للأعلى"
+  },
+  "v5_game_move_down": {
+    "en": "Move down",
+    "ar": "تحرك للأسفل"
+  },
+  "v5_game_shooter_label": {
+    "en": "Rocket shooter: steer the rocket and shoot the right answer",
+    "ar": "رامي الصواريخ: وجّه الصاروخ وأصب الإجابة الصحيحة"
+  },
+  "v5_game_shooter_wave": {
+    "en": "Wave",
+    "ar": "الموجة"
+  },
+  "v5_game_shooter_boss": {
+    "en": "Boss",
+    "ar": "الزعيم"
+  },
+  "v5_game_shooter_boss_hint": {
+    "en": "Several answers are right: hit them all",
+    "ar": "أكثر من إجابة صحيحة: أصبها كلها"
+  },
+  "v5_game_shooter_combo": {
+    "en": "Combo",
+    "ar": "سلسلة"
+  },
+  "v5_game_shooter_true": {
+    "en": "True",
+    "ar": "صح"
+  },
+  "v5_game_shooter_false": {
+    "en": "False",
+    "ar": "خطأ"
+  },
+  "v5_game_shooter_lives": {
+    "en": "Lives",
+    "ar": "المحاولات"
+  },
+  "v5_game_shooter_points": {
+    "en": "Points",
+    "ar": "النقاط"
+  },
+  "v5_game_shooter_accuracy": {
+    "en": "Accuracy",
+    "ar": "الدقة"
+  },
+  "v5_game_shooter_best_combo": {
+    "en": "Best combo",
+    "ar": "أفضل سلسلة"
+  },
+  "v5_game_shooter_won": {
+    "en": "Mission complete",
+    "ar": "اكتملت المهمة"
+  },
+  "v5_game_shooter_lost": {
+    "en": "Out of lives",
+    "ar": "انتهت المحاولات"
+  },
+  "v5_game_shooter_keys": {
+    "en": "Arrows or A / D to move · Space or Enter to shoot",
+    "ar": "الأسهم أو A / D للحركة · المسافة أو Enter للإطلاق"
+  },
+  "v5_game_shooter_touch": {
+    "en": "Drag to move · press the button to shoot",
+    "ar": "اسحب للحركة · اضغط الزر للإطلاق"
+  },
+  "v5_game_lane_pick": {
+    "en": "Tap the road you choose",
+    "ar": "اضغط على الطريق الذي تختاره"
+  },
+  "v5_game_car_showroom": {
+    "en": "Car showroom",
+    "ar": "معرض السيارات"
+  },
+  "v5_game_car_classic": {
+    "en": "City car",
+    "ar": "سيارة المدينة"
+  },
+  "v5_game_car_classic_d": {
+    "en": "Your first car. It is always yours.",
+    "ar": "سيارتك الأولى، وهي لك دائمًا."
+  },
+  "v5_game_car_drive": {
+    "en": "Drive this one",
+    "ar": "اركب هذه"
+  },
+  "v5_game_car_driving": {
+    "en": "You drive this one",
+    "ar": "تركبها الآن"
+  },
+  "v5_game_car_owned": {
+    "en": "In your garage",
+    "ar": "في مرآبك"
+  },
+  "v5_game_car_locked": {
+    "en": "Locked",
+    "ar": "مقفلة"
+  },
+  "v5_game_car_prev": {
+    "en": "Previous car",
+    "ar": "السيارة السابقة"
+  },
+  "v5_game_car_next": {
+    "en": "Next car",
+    "ar": "السيارة التالية"
+  },
+  "v5_game_car_of": {
+    "en": "Car {n} of {total}",
+    "ar": "السيارة {n} من {total}"
+  },
+  "v5_game_car_buy": {
+    "en": "Buy for {n}",
+    "ar": "اشترِ بـ {n}"
+  },
+  "v5_game_car_need": {
+    "en": "{n} more coins to go",
+    "ar": "تحتاج {n} عملة أخرى"
+  },
+  "v5_game_car_preview": {
+    "en": "Car preview: {name}",
+    "ar": "معاينة السيارة: {name}"
+  },
+  "v5_game_soldier_label": {
+    "en": "Soldier: walk the cadet and paint the right word",
+    "ar": "الجندي: حرّك المجنّد ولوّن الكلمة الصحيحة"
+  },
+  "v5_game_soldier_round": {
+    "en": "Round",
+    "ar": "الجولة"
+  },
+  "v5_game_soldier_level": {
+    "en": "Level",
+    "ar": "المستوى"
+  },
+  "v5_game_soldier_boss": {
+    "en": "BOSS",
+    "ar": "الزعيم"
+  },
+  "v5_game_soldier_boss_hint": {
+    "en": "Several words are right: paint them all",
+    "ar": "أكثر من كلمة صحيحة: لوّنها كلها"
+  },
+  "v5_game_soldier_time_up": {
+    "en": "Time is up",
+    "ar": "انتهى الوقت"
+  },
+  "v5_game_soldier_lives": {
+    "en": "Hearts",
+    "ar": "القلوب"
+  },
+  "v5_game_soldier_points": {
+    "en": "Points",
+    "ar": "النقاط"
+  },
+  "v5_game_soldier_accuracy": {
+    "en": "Accuracy",
+    "ar": "الدقة"
+  },
+  "v5_game_soldier_best_combo": {
+    "en": "Best streak",
+    "ar": "أفضل سلسلة"
+  },
+  "v5_game_soldier_won": {
+    "en": "Well done, cadet!",
+    "ar": "أحسنت يا بطل!"
+  },
+  "v5_game_soldier_lost": {
+    "en": "Good try! Train again",
+    "ar": "محاولة جيدة! تدرّب مرة أخرى"
+  },
+  "v5_game_soldier_keys": {
+    "en": "Arrows or WASD to walk · mouse to aim · Space or click to paint",
+    "ar": "الأسهم أو WASD للمشي · الفأرة للتصويب · المسافة أو النقر للتلوين"
+  },
+  "v5_game_soldier_fire": {
+    "en": "Paint",
+    "ar": "لوّن"
+  },
+  "v5_game_soldier_true": {
+    "en": "True",
+    "ar": "صح"
+  },
+  "v5_game_soldier_false": {
+    "en": "False",
+    "ar": "خطأ"
+  },
+  "v5_path_title": {
+    "en": "Learning paths",
+    "ar": "مسارات التعلّم"
+  },
+  "v5_path_tab_quran": {
+    "en": "Quran",
+    "ar": "القرآن"
+  },
+  "v5_path_tab_nahw": {
+    "en": "Nahw",
+    "ar": "النحو"
+  },
+  "v5_path_card_quran": {
+    "en": "Quran path",
+    "ar": "مسار القرآن"
+  },
+  "v5_path_card_quran_hint": {
+    "en": "Listen, memorise, recite and master, surah by surah",
+    "ar": "استمع واحفظ وسمِّع وأتقِن، سورةً بعد سورة"
+  },
+  "v5_path_card_nahw": {
+    "en": "Nahw path",
+    "ar": "مسار النحو"
+  },
+  "v5_path_card_nahw_hint": {
+    "en": "Example, practice, then test in every lesson",
+    "ar": "مثال ثم تدريب ثم اختبار في كل درس"
+  },
+  "v5_path_off": {
+    "en": "Learning paths are not available right now",
+    "ar": "مسارات التعلّم غير متاحة الآن"
+  },
+  "v5_path_empty": {
+    "en": "No passages yet",
+    "ar": "لا توجد مقاطع بعد"
+  },
+  "v5_path_empty_hint": {
+    "en": "The passages will show here once they are added.",
+    "ar": "ستظهر المقاطع هنا بعد إضافتها."
+  },
+  "v5_path_nahw_empty": {
+    "en": "No Nahw lessons yet",
+    "ar": "لا توجد دروس نحو بعد"
+  },
+  "v5_path_nahw_hint": {
+    "en": "Every lesson has three steps: an example, practice, then a test.",
+    "ar": "في كل درس ثلاث خطوات: مثال، ثم تدريب، ثم اختبار."
+  },
+  "v5_path_summary": {
+    "en": "Your Quran path",
+    "ar": "مسارك في القرآن"
+  },
+  "v5_path_done_of": {
+    "en": "{n} complete out of {m}",
+    "ar": "أتممت {n} من {m}"
+  },
+  "v5_path_progress": {
+    "en": "Progress",
+    "ar": "التقدّم"
+  },
+  "v5_path_stars_of": {
+    "en": "{n} of {m} stars",
+    "ar": "{n} من {m} نجمة"
+  },
+  "v5_path_juz": {
+    "en": "Juz {n}",
+    "ar": "الجزء {n}"
+  },
+  "v5_path_juz_done": {
+    "en": "{n} of {m} complete",
+    "ar": "اكتمل {n} من {m}"
+  },
+  "v5_path_completed": {
+    "en": "Completed",
+    "ar": "مكتمل"
+  },
+  "v5_path_next": {
+    "en": "Next",
+    "ar": "التالي"
+  },
+  "v5_path_next_review": {
+    "en": "Next review: {d}",
+    "ar": "المراجعة القادمة: {d}"
+  },
+  "v5_path_review_title": {
+    "en": "Due for review",
+    "ar": "حان وقت المراجعة"
+  },
+  "v5_path_review_hint": {
+    "en": "Recite these again so they stay with you.",
+    "ar": "سمِّع هذه المقاطع مرة أخرى ليثبت حفظها."
+  },
+  "v5_path_review_since": {
+    "en": "Due since {d}",
+    "ar": "مستحقة منذ {d}"
+  },
+  "v5_path_review_go": {
+    "en": "Review",
+    "ar": "راجِع"
+  },
+  "v5_path_stage": {
+    "en": "Stage",
+    "ar": "المرحلة"
+  },
+  "v5_path_stage_memorize": {
+    "en": "Memorise",
+    "ar": "الحفظ"
+  },
+  "v5_path_stage_recite": {
+    "en": "Recite",
+    "ar": "التسميع"
+  },
+  "v5_path_stage_complete": {
+    "en": "Complete",
+    "ar": "الإكمال"
+  },
+  "v5_path_stage_mastery": {
+    "en": "Master",
+    "ar": "الإتقان"
+  },
+  "v5_path_stage_example": {
+    "en": "Example",
+    "ar": "المثال"
+  },
+  "v5_path_stage_practice": {
+    "en": "Practice",
+    "ar": "التدريب"
+  },
+  "v5_path_stage_test": {
+    "en": "Test",
+    "ar": "الاختبار"
+  },
+  "v5_path_state_done": {
+    "en": "done",
+    "ar": "مكتملة"
+  },
+  "v5_path_state_open": {
+    "en": "open",
+    "ar": "متاحة"
+  },
+  "v5_path_state_locked": {
+    "en": "locked",
+    "ar": "مقفلة"
+  },
+  "v5_path_state_skipped": {
+    "en": "not in this lesson",
+    "ar": "غير موجودة في هذا الدرس"
+  },
+  "v5_path_locked": {
+    "en": "Finish the stage before it first",
+    "ar": "أكمل المرحلة السابقة أولًا"
+  },
+  "v5_path_gone": {
+    "en": "This passage is not available right now",
+    "ar": "هذا المقطع غير متاح الآن"
+  },
+  "v5_path_save_failed": {
+    "en": "This could not be saved. Try again.",
+    "ar": "تعذّر الحفظ. حاول مرة أخرى."
+  },
+  "v5_path_memorize_hint": {
+    "en": "Listen, repeat after the reciter, then test yourself by hiding words.",
+    "ar": "استمع وردِّد مع القارئ، ثم اختبر حفظك بإخفاء الكلمات."
+  },
+  "v5_path_ayah_n": {
+    "en": "Ayah {n}",
+    "ar": "الآية {n}"
+  },
+  "v5_path_ayah_of": {
+    "en": "Ayah {n} of {m}",
+    "ar": "الآية {n} من {m}"
+  },
+  "v5_path_hidden_words": {
+    "en": "words hidden",
+    "ar": "الكلمات مخفاة"
+  },
+  "v5_path_tap_listen": {
+    "en": "Tap to listen",
+    "ar": "اضغط للاستماع"
+  },
+  "v5_path_tap_change": {
+    "en": "Tap to change",
+    "ar": "اضغط للتغيير"
+  },
+  "v5_path_play": {
+    "en": "Play",
+    "ar": "تشغيل"
+  },
+  "v5_path_pause": {
+    "en": "Pause",
+    "ar": "إيقاف مؤقت"
+  },
+  "v5_path_prev": {
+    "en": "Previous ayah",
+    "ar": "الآية السابقة"
+  },
+  "v5_path_next_ayah": {
+    "en": "Next ayah",
+    "ar": "الآية التالية"
+  },
+  "v5_path_repeat": {
+    "en": "Repeat",
+    "ar": "التكرار"
+  },
+  "v5_path_speed": {
+    "en": "Speed",
+    "ar": "السرعة"
+  },
+  "v5_path_hide": {
+    "en": "Hide words",
+    "ar": "إخفاء الكلمات"
+  },
+  "v5_path_hide_0": {
+    "en": "Off",
+    "ar": "لا"
+  },
+  "v5_path_hide_1": {
+    "en": "Some",
+    "ar": "قليل"
+  },
+  "v5_path_hide_2": {
+    "en": "Most",
+    "ar": "أكثر"
+  },
+  "v5_path_hide_3": {
+    "en": "All",
+    "ar": "الكل"
+  },
+  "v5_path_no_audio": {
+    "en": "The recitation is not available for this passage yet.",
+    "ar": "التلاوة غير متاحة لهذا المقطع بعد."
+  },
+  "v5_path_offline": {
+    "en": "Download for offline",
+    "ar": "تنزيل للاستماع دون إنترنت"
+  },
+  "v5_path_offline_saved": {
+    "en": "Saved on this device",
+    "ar": "محفوظة على هذا الجهاز"
+  },
+  "v5_path_offline_ok": {
+    "en": "The recitation is saved on this device",
+    "ar": "حُفظت التلاوة على هذا الجهاز"
+  },
+  "v5_path_offline_failed": {
+    "en": "The download did not finish. Check your connection and try again.",
+    "ar": "لم يكتمل التنزيل. تحقّق من الاتصال وحاول مرة أخرى."
+  },
+  "v5_path_memorized": {
+    "en": "I've memorised it",
+    "ar": "حفظتها"
+  },
+  "v5_path_memorized_ok": {
+    "en": "Well done. The recitation stage is open.",
+    "ar": "أحسنت. فُتحت مرحلة التسميع."
+  },
+  "v5_path_text_source": {
+    "en": "Quran text: {s}",
+    "ar": "نص القرآن: {s}"
+  },
+  "v5_path_reciter": {
+    "en": "Reciter: {s}",
+    "ar": "القارئ: {s}"
+  },
+  "v5_path_recite_hint": {
+    "en": "Listen to the reciter, recite the ayah aloud, then judge yourself honestly.",
+    "ar": "استمع إلى القارئ، ثم سمِّع الآية بصوتك، ثم قيِّم نفسك بصدق."
+  },
+  "v5_path_recite_hint_mic": {
+    "en": "Listen to the reciter, record your recitation, compare the two, then judge yourself.",
+    "ar": "استمع إلى القارئ، ثم سجِّل تسميعك وقارن بينهما، ثم قيِّم نفسك."
+  },
+  "v5_path_listen_reciter": {
+    "en": "Listen to the reciter",
+    "ar": "استمع إلى القارئ"
+  },
+  "v5_path_record": {
+    "en": "Record my recitation",
+    "ar": "سجِّل تسميعي"
+  },
+  "v5_path_record_again": {
+    "en": "Record again",
+    "ar": "سجِّل مرة أخرى"
+  },
+  "v5_path_recording": {
+    "en": "Recording",
+    "ar": "جارٍ التسجيل"
+  },
+  "v5_path_stop": {
+    "en": "Stop",
+    "ar": "إيقاف"
+  },
+  "v5_path_play_mine": {
+    "en": "Play my recording",
+    "ar": "استمع إلى تسجيلي"
+  },
+  "v5_path_mic_off": {
+    "en": "The microphone is not available. Recite aloud and judge yourself.",
+    "ar": "الميكروفون غير متاح. سمِّع بصوتك وقيِّم نفسك."
+  },
+  "v5_path_hide_text": {
+    "en": "Hide the text",
+    "ar": "إخفاء النص"
+  },
+  "v5_path_show_text": {
+    "en": "Show the text",
+    "ar": "إظهار النص"
+  },
+  "v5_path_check_q": {
+    "en": "How did it go?",
+    "ar": "كيف كان تسميعك؟"
+  },
+  "v5_path_got_it": {
+    "en": "I got it",
+    "ar": "أتقنتها"
+  },
+  "v5_path_needs_work": {
+    "en": "Needs work",
+    "ar": "تحتاج مراجعة"
+  },
+  "v5_path_summary_title": {
+    "en": "Your recitation",
+    "ar": "تسميعك"
+  },
+  "v5_path_summary_all": {
+    "en": "You marked every ayah as known.",
+    "ar": "قيّمت كل الآيات بأنك أتقنتها."
+  },
+  "v5_path_summary_some": {
+    "en": "These need another look. Open one to go over it again, or finish now.",
+    "ar": "هذه الآيات تحتاج مراجعة. افتح آية لتعيدها، أو أنهِ الآن."
+  },
+  "v5_path_finish": {
+    "en": "Finish",
+    "ar": "إنهاء"
+  },
+  "v5_path_result_pass": {
+    "en": "Stage complete",
+    "ar": "اكتملت المرحلة"
+  },
+  "v5_path_result_pass_hint": {
+    "en": "The next stage is open.",
+    "ar": "فُتحت المرحلة التالية."
+  },
+  "v5_path_result_done_hint": {
+    "en": "Your review is counted.",
+    "ar": "احتُسبت مراجعتك."
+  },
+  "v5_path_result_retry": {
+    "en": "Keep going",
+    "ar": "واصل المحاولة"
+  },
+  "v5_path_result_retry_hint": {
+    "en": "Listen again, then recite once more. The next stage opens when you know more of it.",
+    "ar": "استمع مرة أخرى ثم سمِّع من جديد. تُفتح المرحلة التالية حين تتقن أكثر."
+  },
+  "v5_path_back_to_path": {
+    "en": "Back to the path",
+    "ar": "العودة إلى المسار"
+  },
+  "v5_path_try_again": {
+    "en": "Recite again",
+    "ar": "سمِّع مرة أخرى"
+  },
   "quran": {
     "en": "Quran",
     "ar": "القرآن"
@@ -22713,6 +23333,10 @@
     "en": "Level",
     "ar": "المستوى"
   },
+  "course_org_sub_btn": {
+    "en": "Subscribe to your account",
+    "ar": "اشترك في حسابك"
+  },
   "course_renew_btn": {
     "en": "Renew",
     "ar": "جدّد الاشتراك"
@@ -25425,7 +26049,19 @@
   "sb_subj_kicker": {"en": "Subject", "ar": "المادة"},
   "sb_subj_open": {"en": "Open", "ar": "افتحه"},
   "sb_subj_tap_book": {"en": "Tap the book", "ar": "اضغط على الكتاب"},
+  "sb_subj_close_book": {"en": "Close the book", "ar": "أغلق الكتاب"},
   "sb_subj_tap_book_hint": {"en": "Tap the book to see the details", "ar": "اضغط على الكتاب لمعرفة التفاصيل"},
+  "v5_book_start": {"en": "Start here", "ar": "ابدأ من هنا"},
+  "v5_book_continue": {"en": "Continue", "ar": "كمّل"},
+  "v5_book_review": {"en": "Review", "ar": "مراجعة"},
+  "v5_book_certificate": {"en": "Certificate", "ar": "الشهادة"},
+  "v5_book_start_note": {"en": "Your first lesson is waiting", "ar": "أول درس في انتظارك"},
+  "v5_book_last_done": {"en": "Last thing you finished", "ar": "آخر ما أنجزته"},
+  "v5_book_done_all": {"en": "You finished this course", "ar": "أنهيت هذه الدورة"},
+  "v5_book_next": {"en": "Next step", "ar": "الخطوة التالية"},
+  "v5_book_last_activity": {"en": "Last activity {date}", "ar": "آخر نشاط {date}"},
+  "v5_book_done_of": {"en": "{done} of {total} done", "ar": "أنجزت {done} من {total}"},
+  "v5_book_step_hint": {"en": "{action}: {title}", "ar": "{action}: {title}"},
   "sb_subj_mode_remote": {"en": "Remote", "ar": "عن بعد"},
   "sb_subj_mode_inperson": {"en": "In person", "ar": "حضوري"},
   "sb_subj_rating": {"en": "{n} rating", "ar": "{n} تقييم"},
@@ -25511,6 +26147,75 @@
   "sd_profile_favourites_meta": {"en": "Courses and teachers you saved", "ar": "دورات ومعلمين حفظتهم"},
   "sd_profile_parent_link": {"en": "Link a parent", "ar": "ربط ولي الأمر"},
   "sd_profile_notifications_sub": {"en": "Classes, exams and messages", "ar": "الحصص والاختبارات والرسائل"},
+  "v5_book_shelf_title": {"en": "My course books", "ar": "كتب دوراتي"},
+  "v5_engage_next_title": {"en": "Ready for the next lesson: {title}?", "ar": "جاهز للدرس التالي: {title}؟"},
+  "v5_engage_next_done": {"en": "{p}% done", "ar": "أنجزت {p}%"},
+  "v5_engage_next_open": {"en": "Open the lesson", "ar": "افتح الدرس"},
+  "v5_engage_ms_title": {"en": "You reached {p}% of the course!", "ar": "وصلت إلى {p}% من الدورة!"},
+  "v5_engage_ms_title_done": {"en": "You finished the course!", "ar": "أنهيت الدورة!"},
+  "v5_engage_ms_sub": {"en": "Share your progress with your friends", "ar": "شارك إنجازك مع أصدقائك"},
+  "v5_engage_ms_share_text": {"en": "I reached {p}% of \"{course}\" on {app}. Join me:", "ar": "وصلت إلى {p}% من دورة \"{course}\" على {app}. انضم إليّ:"},
+  "v5_engage_ms_share_done": {"en": "I finished \"{course}\" on {app}. Join me:", "ar": "أنهيت دورة \"{course}\" على {app}. انضم إليّ:"},
+  "v5_engage_ms_card": {"en": "{name} reached this milestone in", "ar": "وصل {name} إلى هذه المرحلة في"},
+  "v5_engage_ms_card_done": {"en": "{name} finished", "ar": "أنهى {name}"},
+  "v5_engage_ms_card_anon": {"en": "A milestone reached in", "ar": "مرحلة جديدة في"},
+  "v5_engage_ms_card_done_anon": {"en": "Course finished", "ar": "دورة مكتملة"},
+  "v5_engage_ms_capped": {"en": "This month's rewards are used up. Your share still counts.", "ar": "نفدت مكافآت هذا الشهر، ومشاركتك ما زالت مهمة."},
+  "v5_engage_ms_share": {"en": "Share", "ar": "مشاركة"},
+  "v5_engage_ms_later": {"en": "Later", "ar": "لاحقاً"},
+  "v5_engage_ms_copied": {"en": "The text and link were copied", "ar": "نُسخ النص والرابط"},
+  "v5_engage_ms_off_pct": {"en": "{v}% off your next course", "ar": "خصم {v}% على دورتك القادمة"},
+  "v5_engage_ms_off": {"en": "{v} off your next course", "ar": "خصم {v} على دورتك القادمة"},
+  "v5_engage_ms_copy": {"en": "Copy", "ar": "نسخ"},
+  "v5_engage_ms_off_pct_max": {"en": "{v}% off your next course, up to {max}", "ar": "خصم {v}% على دورتك القادمة، حتى {max}"},
+  "v5_engage_ms_points": {"en": "{v} points added to your balance", "ar": "أُضيفت {v} نقطة إلى رصيدك"},
+  "v5_engage_ms_locked": {"en": "Your coupon unlocks when friends join through your link", "ar": "تُفتح قسيمتك حين ينضم أصدقاؤك عبر رابطك"},
+  "v5_engage_ms_locked_n": {"en": "Your coupon unlocks after {friends} join through your link", "ar": "تُفتح قسيمتك بعد انضمام {friends} عبر رابطك"},
+  "v5_engage_ms_redeemed": {"en": "You already used this coupon", "ar": "استخدمت هذه القسيمة من قبل"},
+  "v5_engage_ms_code_copied": {"en": "The code was copied", "ar": "نُسخ الكود"},
+  "v5_engage_ms_ends": {"en": "Valid until {when}, one use", "ar": "صالح حتى {when}، لمرة واحدة"},
+  "v5_engage_nudges": {"en": "Reminders to come back and play", "ar": "تذكير بالعودة واللعب"},
+  "v5_engage_nudges_sub": {"en": "A short note when you have not played for a while", "ar": "تنبيه قصير حين تغيب عن اللعب فترة"},
+  "v5_engage_daily_title": {"en": "Today's challenge", "ar": "تحدّي اليوم"},
+  "v5_engage_daily_win": {"en": "Win {coins}", "ar": "اربح {coins}"},
+  "v5_engage_daily_done": {"en": "Done today · {coins}", "ar": "أنجزته اليوم · {coins}"},
+  "v5_engage_daily_play": {"en": "Play", "ar": "العب"},
+  "v5_engage_admin_title": {"en": "Engagement", "ar": "التفاعل والعودة"},
+  "v5_engage_admin_desc": {"en": "Come-back reminders, course milestones and their coupon, the parents' games summary", "ar": "تذكير الطلاب بالعودة، مراحل الدورات وقسيمتها، وملخص الألعاب لأولياء الأمور"},
+  "v5_engage_admin_kicker": {"en": "Platform settings", "ar": "إعدادات المنصة"},
+  "v5_engage_admin_head": {"en": "Bring students back, gently", "ar": "أعد الطلاب بلطف"},
+  "v5_engage_admin_line": {"en": "Reminders after a few quiet days, and a reward for sharing a course milestone", "ar": "تذكير بعد أيام من الغياب، ومكافأة على مشاركة إنجاز في دورة"},
+  "v5_engage_save": {"en": "Save", "ar": "حفظ"},
+  "v5_engage_saved": {"en": "Saved", "ar": "تم الحفظ"},
+  "v5_engage_fix": {"en": "Check this field: {field}", "ar": "راجع هذا الحقل: {field}"},
+  "v5_engage_bad": {"en": "This value is not allowed", "ar": "هذه القيمة غير مسموحة"},
+  "v5_engage_g_nudges": {"en": "Come-back reminders", "ar": "تذكير بالعودة"},
+  "v5_engage_g_nudges_sub": {"en": "Sent to a student with no activity, in their own time zone", "ar": "يُرسل للطالب الغائب، حسب منطقته الزمنية"},
+  "v5_engage_f_inactive": {"en": "Days without activity", "ar": "أيام بلا نشاط"},
+  "v5_engage_f_cap": {"en": "Reminders per week at most", "ar": "أقصى عدد تذكيرات في الأسبوع"},
+  "v5_engage_f_channels": {"en": "Send by", "ar": "طريقة الإرسال"},
+  "v5_engage_ch_both": {"en": "Push and in the app", "ar": "إشعار الهاتف وداخل التطبيق"},
+  "v5_engage_ch_push": {"en": "Push only", "ar": "إشعار الهاتف فقط"},
+  "v5_engage_ch_in_app": {"en": "In the app only", "ar": "داخل التطبيق فقط"},
+  "v5_engage_f_quiet_from": {"en": "Quiet hours start", "ar": "بداية ساعات الهدوء"},
+  "v5_engage_f_quiet_to": {"en": "Quiet hours end", "ar": "نهاية ساعات الهدوء"},
+  "v5_engage_no_quiet": {"en": "No quiet hours", "ar": "بلا ساعات هدوء"},
+  "v5_engage_g_copy": {"en": "The message", "ar": "نص الرسالة"},
+  "v5_engage_g_copy_sub": {"en": "Up to 300 characters in each language", "ar": "حتى 300 حرف في كل لغة"},
+  "v5_engage_f_copy_ar": {"en": "Message in Arabic", "ar": "الرسالة بالعربية"},
+  "v5_engage_f_copy_en": {"en": "Message in English", "ar": "الرسالة بالإنجليزية"},
+  "v5_engage_preview": {"en": "Preview", "ar": "معاينة"},
+  "v5_engage_notice_title": {"en": "Time to play", "ar": "حان وقت اللعب"},
+  "v5_engage_g_milestones": {"en": "Course milestones", "ar": "مراحل الدورات"},
+  "v5_engage_g_milestones_sub": {"en": "A student who reaches one may share it and get a coupon", "ar": "من يصل إلى مرحلة يمكنه مشاركتها والحصول على قسيمة"},
+  "v5_engage_f_milestones": {"en": "Milestones", "ar": "المراحل"},
+  "v5_engage_f_rule": {"en": "Reward rule", "ar": "قاعدة المكافأة"},
+  "v5_engage_rule_default": {"en": "The built-in milestone rule", "ar": "قاعدة المراحل الأساسية"},
+  "v5_engage_rule_off": {"en": "off", "ar": "متوقفة"},
+  "v5_engage_rule_hint": {"en": "The rule sets the coupon, its validity and the monthly limits (Rewards & coupons)", "ar": "القاعدة تحدد القسيمة ومدتها وحدودها الشهرية (المكافآت والقسائم)"},
+  "v5_engage_g_parents": {"en": "Parents", "ar": "أولياء الأمور"},
+  "v5_engage_parent_summary": {"en": "Weekly games summary for parents", "ar": "ملخص الألعاب الأسبوعي لأولياء الأمور"},
+  "v5_engage_parent_summary_sub": {"en": "What their children played, the stars and the time", "ar": "ما لعبه أبناؤهم والنجوم والوقت"},
   "sd_profile_advanced": {"en": "More settings", "ar": "إعدادات متقدمة"},
   "sd_profile_advanced_sub": {"en": "Study details, language, privacy…", "ar": "بياناتي الدراسية، اللغة، الخصوصية…"},
   "sd_profile_logout": {"en": "Sign out", "ar": "تسجيل الخروج"},
@@ -25590,6 +26295,10 @@
   "sd_h_daily_d": {"en": "A short lesson and a review every day", "ar": "درس قصير ومراجعة كل يوم"},
   "sd_h_library": {"en": "My library", "ar": "مكتبتي"},
   "sd_h_library_d": {"en": "Everything you bought; it opens from your account only.", "ar": "كل اللي اشتريته، يفتح من حسابك بس."},
+  "store_shelf_all": {"en": "All my library", "ar": "كل مكتبتي"},
+  "store_shelf_owned": {"en": "In your library", "ar": "في مكتبتك"},
+  "store_course_shelf": {"en": "The teacher's books for this course", "ar": "كتب المعلم لهذا الكورس"},
+  "store_course_shelf_d": {"en": "Summaries and notes from the store", "ar": "ملخصات ومذكرات من المتجر"},
   "sd_h_my_teachers": {"en": "My teachers", "ar": "معلميّ"},
   "sd_h_my_teachers_d": {"en": "The teachers you study with now", "ar": "اللي تدرس معهم الحين"},
   "sd_path_title": {"en": "The path", "ar": "المسار"},
@@ -25607,6 +26316,10 @@
   "sd_store_cart_remove": {"en": "Remove from cart", "ar": "شيله من السلة"},
   "sd_teacher_verified": {"en": "Verified teacher", "ar": "معلم موثّق"},
   "sd_reader_page": {"en": "Page {n} of {of}", "ar": "صفحة {n} من {of}"},
+  "book_reader": {"en": "Book. Drag a page corner, tap the page edges or use the arrow keys to turn; double tap to zoom", "ar": "كتاب. اسحب طرف الصفحة أو اضغط على حافتها أو استخدم الأسهم للتقليب، واضغط مرتين للتكبير"},
+  "book_zoom_close": {"en": "Close zoom", "ar": "إغلاق التكبير"},
+  "book_prev": {"en": "Previous page", "ar": "الصفحة السابقة"},
+  "book_next": {"en": "Next page", "ar": "الصفحة التالية"},
   "t2_sch_title": {"en": "Your schedule, {from} to {to}", "ar": "جدولك من {from} لين {to}"},
   "t2_sch_new_meeting": {"en": "New meeting", "ar": "اجتماع جديد"},
   "t2_sch_meet_now": {"en": "Meet now", "ar": "اجتمع الحين"},

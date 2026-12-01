@@ -777,7 +777,7 @@ class DecisionTemplatePicker extends StatelessWidget {
         const SizedBox(height: AppSpace.xs),
         Container(
           padding: const EdgeInsets.all(AppSpace.sm),
-          decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(AppRadius.control)),
+          decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(AppRadius.control)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t('القرار المقترح', 'Suggested decision'), style: AppType.meta(context).copyWith(color: c.primary, fontWeight: FontWeight.w600)),
             const SizedBox(height: AppSpace.xxs),

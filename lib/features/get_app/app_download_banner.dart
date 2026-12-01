@@ -335,7 +335,7 @@ class _DeviceCard extends StatelessWidget {
           icon: const Icon(Icons.download_rounded, size: 20),
           label: Text('get_app_download'.tr, style: TextStyle(fontFamily: AppFonts.family, fontWeight: FontWeight.w700)),
           style: FilledButton.styleFrom(
-            backgroundColor: c.primary,
+            backgroundColor: c.primaryFill,
             foregroundColor: c.onHero,
             minimumSize: const Size.fromHeight(AppTouch.min),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card)),
@@ -409,7 +409,7 @@ class _Step extends StatelessWidget {
             width: 28,
             height: 28,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: n == 0 ? c.warning : c.primary, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: n == 0 ? c.warning : c.primaryFill, shape: BoxShape.circle),
             child: n == 0
                 ? Icon(Icons.priority_high_rounded, size: 16, color: c.onHero)
                 : Text('$n', style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.onHero)),

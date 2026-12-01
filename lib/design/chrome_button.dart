@@ -28,9 +28,15 @@ import 'app_tokens.dart';
 
 /// Marks its subtree as the shell's top bar (the hero-coloured band): [ChromeIconButton]s inside it draw as glass.
 class ChromeBar extends InheritedWidget {
-  const ChromeBar({super.key, required super.child});
+  const ChromeBar({super.key, required super.child, this.large = false});
+
+  /// The wide shell's top bar (D-1900 v3): bigger plates and icons.
+  final bool large;
 
   static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ChromeBar>() != null;
+
+  /// True inside a [large] bar.
+  static bool largeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ChromeBar>()?.large ?? false;
 
   @override
   bool updateShouldNotify(ChromeBar oldWidget) => false;
@@ -161,14 +167,15 @@ class _ChromePlateState extends State<ChromePlate> {
     final c = context.colors;
     final onHero = widget.onHero ?? ChromeBar.of(context);
     final k = ChromePlate.colorsOf(context, onHero: onHero);
-    final d = ChromePlate.sizeOf(context, onHero: onHero);
+    final large = onHero && ChromeBar.largeOf(context);
+    final d = large ? AppTouch.min : ChromePlate.sizeOf(context, onHero: onHero);
     final edge = !onHero && ChromeGhost.of(context) ? AppBorder.strong : AppBorder.hairline;
     // hover / press: a soft wash of the ink
     final wash = k.ink.withValues(alpha: c.isDark || onHero ? 0.14 : 0.08);
     final overlay = widget.overlay;
     return SizedBox(
-      width: AppTouch.min,
-      height: AppTouch.min,
+      width: large ? AppTouch.primary : AppTouch.min,
+      height: large ? AppTouch.primary : AppTouch.min,
       child: Center(
         child: AnimatedScale(
           scale: _down ? 0.94 : 1,
@@ -198,7 +205,7 @@ class _ChromePlateState extends State<ChromePlate> {
                   // a button with nothing to do looks it on purpose: the ink at the disabled emphasis, never a faint
                   // look-alike of an enabled one (a busy button's spinner keeps its own ink)
                   child: IconTheme.merge(
-                    data: IconThemeData(color: widget.onTap == null ? k.ink.withValues(alpha: 0.38) : k.ink, size: AppIconSize.md),
+                    data: IconThemeData(color: widget.onTap == null ? k.ink.withValues(alpha: 0.38) : k.ink, size: large ? AppIconSize.lg + AppSpace.xxs : AppIconSize.md),
                     child: Center(child: widget.child),
                   ),
                 ),

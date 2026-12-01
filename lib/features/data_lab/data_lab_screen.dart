@@ -49,7 +49,7 @@ import 'package:flutter_education_app/features/data_lab/data_lab_requests.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_style_sheet.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_widgets.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppBackButton, AppGradients, showAppSideSheet, AppHeroSurface, AppHeroStat, AppWidthBox, AppWidth, AppBlock, AppBlockTone, AppBlockColors,
+    show AppBackButton, AppGradients, showAppSideSheet, AppCarvedHead, AppHeroSurface, AppHeroStat, AppWidthBox, AppWidth, AppBlock, AppBlockTone, AppBlockColors,
         AppButton, AppElevation, AppType, AppSpace, AppRadius, AppTouch, AppIconSize, AppBorder,
         AppMotion, appFieldDecoration, appFieldTextStyle, appInk;
 import 'package:flutter_education_app/features/exams/marks/marks_links.dart' show markTemplatePicker;
@@ -307,9 +307,10 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
       if (p.lockedCount > 0) _HeroFigure(value: '${p.lockedCount}', label: _tr('dl_locked_cols', 'locked')),
     ];
     final extra = [for (final w in stats) if (w is! DlStatChip) w]; // the hidden-columns chip opens a sheet: kept
-    return AppHeroSurface(
+    // D-1900: the field with the carved S bottom, like AppHero
+    return AppCarvedHead(child: AppHeroSurface(
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.md),
+        padding: EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.md + AppCarvedHead.roomOf(context)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             const AppBackButton(onHero: true),
@@ -341,7 +342,7 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
           ],
         ]),
       ),
-    );
+    ));
   }
 
   // ── slim strip shown while the toolbar is hidden ─────────────────────────
@@ -507,7 +508,7 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
       child: Container(
         width: AppTouch.min,
         height: AppTouch.min,
-        decoration: BoxDecoration(color: c.primary, borderRadius: AppRadius.controlAll),
+        decoration: BoxDecoration(color: c.primaryFill, borderRadius: AppRadius.controlAll),
         child: Icon(Icons.auto_awesome_motion_rounded, color: c.onHero, size: AppIconSize.md),
       ),
     );
@@ -611,7 +612,7 @@ class _SelectionBar extends StatelessWidget {
           child: Container(
             padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.xxs, AppSpace.xs),
             decoration: BoxDecoration(
-              color: c.primary,
+              color: c.primaryFill,
               borderRadius: BorderRadius.circular(AppRadius.block),
               boxShadow: AppElevation.of(context, 3),
             ),
@@ -697,7 +698,7 @@ class _ToolButton extends StatelessWidget {
                       width: plate,
                       height: plate,
                       decoration: BoxDecoration(
-                        color: active ? c.primary.withValues(alpha: c.isDark ? 0.22 : 0.12) : c.cardBg,
+                        color: active ? c.primaryFill.withValues(alpha: c.isDark ? 0.22 : 0.12) : c.cardBg,
                         borderRadius: r,
                         border: Border.all(color: active ? c.primary : c.divider, width: AppBorder.hairline),
                       ),
@@ -824,7 +825,7 @@ class _ViewToggle extends StatelessWidget {
             curve: AppMotion.curve,
             height: AppSpace.xl + AppSpace.xxs,
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-            decoration: BoxDecoration(color: on ? c.primary : c.inputBg.withValues(alpha: 0), borderRadius: r),
+            decoration: BoxDecoration(color: on ? c.primaryFill : c.inputBg.withValues(alpha: 0), borderRadius: r),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(icon, size: AppIconSize.sm, color: on ? c.onHero : c.textMedium),
               if (on) ...[
@@ -886,7 +887,7 @@ class _PresentationPicker extends StatelessWidget {
               curve: AppMotion.curve,
               padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.xxs),
               decoration: BoxDecoration(
-                color: on ? c.primary.withValues(alpha: c.isDark ? 0.18 : 0.08) : c.cardBg,
+                color: on ? c.primaryFill.withValues(alpha: c.isDark ? 0.18 : 0.08) : c.cardBg,
                 borderRadius: AppRadius.cardAll,
                 border: Border.all(color: on ? c.primary : c.divider, width: on ? AppBorder.strong : AppBorder.hairline),
               ),
@@ -1552,7 +1553,7 @@ Future<void> _showLoginDetails(BuildContext context, Map<String, dynamic> r, Str
                 Container(
                   width: 64,
                   height: 64,
-                  decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), shape: BoxShape.circle),
                   child: Icon(Icons.key_rounded, size: 32, color: c.primary),
                 ),
                 const SizedBox(height: 10),
@@ -1590,7 +1591,7 @@ Future<void> _showLoginDetails(BuildContext context, Map<String, dynamic> r, Str
                   Expanded(
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: c.primary,
+                        backgroundColor: c.primaryFill,
                         minimumSize: const Size.fromHeight(48),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
                       ),
@@ -1645,7 +1646,7 @@ void showPinSheet(BuildContext context, DataLabProvider p) {
                           width: 22,
                           height: 22,
                           alignment: Alignment.center,
-                          decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle),
+                          decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle),
                           child: Text('$order', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: context.colors.onHero)),
                         )
                       else
@@ -1760,7 +1761,7 @@ class _HeadCell extends StatelessWidget {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                             decoration: BoxDecoration(
-                              color: c.primary,
+                              color: c.primaryFill,
                               borderRadius: BorderRadius.circular(AppRadius.chip),
                               boxShadow: c.primaryShadow,
                             ),
@@ -1816,7 +1817,7 @@ class _HeadCell extends StatelessWidget {
                   top: 4,
                   bottom: 4,
                   width: 3,
-                  child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(3)))),
+                  child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(color: c.primaryFill, borderRadius: BorderRadius.circular(3)))),
                 ),
               // The green line = students can see this column.
               if (shown)

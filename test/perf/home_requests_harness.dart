@@ -17,6 +17,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/providers.dart';
+import 'package:flutter_education_app/core/startup_gate.dart';
 import 'package:flutter_education_app/main.dart' show navigatorKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -37,12 +38,19 @@ typedef HomeBudget = ({int open, int duplicates, int depth, int refresh, int ref
 // GET /notifications every other role shell makes (no server field carries it); `/org/mine` gained `?members=1`
 // (same call). The membership overview is NOT loaded on open — only when the header's switcher is used.
 const homeBudgets = <String, HomeBudget>{
-  'student': (open: 11, duplicates: 0, depth: 1, refresh: 3, refreshDepth: 1),
-  'teacher': (open: 11, duplicates: 0, depth: 1, refresh: 3, refreshDepth: 1),
+  // 2026-12-01, D-1930 (the home first): the side calls (admin dialogs, ads, notifications list, pending requests,
+  // device status, display prefs, the marketing feeds, …) wait for /me/home's answer (StartupGate, ≤ 2.5 s), so on
+  // a phone they neither queue in front of the home nor decrypt beside it: one deliberate second wave (depth +1). On
+  // a FIRST sign-in on a device the home also waits for the overview's side (AppModeController.settled), so an
+  // organization student gets one home instead of the personal one and then the organization's (student depth 3:
+  // overview → home → side calls; later sign-ins remember the side and skip that step).
+  'student': (open: 11, duplicates: 0, depth: 3, refresh: 3, refreshDepth: 1),
+  'teacher': (open: 11, duplicates: 0, depth: 2, refresh: 3, refreshDepth: 1),
   'super-admin': (open: 7, duplicates: 0, depth: 1, refresh: 4, refreshDepth: 1),
   // 2026-11-04, D-287: parent open 3 → 4 — the children's organizations card (GET /org/parent/children), in parallel
   // with the overview (no waterfall), not refreshed with it; nothing at all is drawn when no child is in one.
-  'parent': (open: 4, duplicates: 0, depth: 1, refresh: 1, refreshDepth: 1),
+  // D-1930: the notifications list waits for the home (depth 2)
+  'parent': (open: 4, duplicates: 0, depth: 2, refresh: 1, refreshDepth: 1),
   // +1 = the lazy Insights section (D-103): GET …/insights, started in parallel with the dashboard (no waterfall)
   // 2026-11-05, D-287 (f5): open 6 → 7 — the setup checklist (GET /orgs/{id}/setup), started in PARALLEL with the
   // dashboard call (OrgSetupPrefetch, no waterfall: depth stays 2) and NOT asked again on pull-to-refresh (only after
@@ -59,7 +67,10 @@ const homeBudgets = <String, HomeBudget>{
   // 2026-11-15, D-995 (Institutions v2 phase 5): a student's GET …/governance/{org}/me/journey is +1 on open, paid for
   // by the news feed (it waits for the journey and then folds under "More" unasked): open stays 4; refresh 2 → 3
   // (the journey reloads with the overview, in parallel)
-  'org-member': (open: 4, duplicates: 0, depth: 2, refresh: 3, refreshDepth: 1),
+  // 2026-12-01, D-1930: the personal home asked before the side was known is gone (one home, the organization's);
+  // the organization home's schedule and inbox now start inside the measured window because that home shows sooner:
+  // open 4 → 5, depth stays 2
+  'org-member': (open: 5, duplicates: 0, depth: 2, refresh: 3, refreshDepth: 1),
 };
 
 class HomeMetrics {
@@ -143,6 +154,9 @@ Future<StorageService> _storage() async {
 
 /// Opens [screen] as [role] over the fake backend, then pulls to refresh, and returns what was requested.
 Future<HomeMetrics> measureHome(WidgetTester tester, String role, Widget screen, {bool memberOfOrg = false}) async {
+  // the home-first gate is what a signed-in start does (D-1930): measured with it on, as on a device
+  StartupGate.enabled = true;
+  addTearDown(() => StartupGate.enabled = false);
   final storage = await _storage();
   await storage.saveUser({'id': 7, 'name': 'Test User', 'gmail': 'user@example.com', 'role': role == 'org-member' ? 'student' : role});
   final api = FakeApi(homeRoutes(memberOfOrg: memberOfOrg), fallback: (_) => const <String, dynamic>{});

@@ -29,6 +29,11 @@
 // with an empty engine, loads the game, then draws. A challenge draw that fails never falls back to the pool (the
 // pool has no challenge seed): it shows the error with Retry.
 //
+// v5 G1: the template (and a classic engine) is drawn inside a GameGuard (core/game_guard.dart): a crash shows "Something
+// went wrong / Try again / Leave" and the page lives on. The pause sheet's Start again draws the level again
+// (`GameSession.onRestart`). A ranked play whose send fails after the page closed still goes to the outbox (review
+// finding 4): only the page's own redraws are skipped once it is gone.
+//
 // Offline pools (G3, CONTRACT §4 `pool`, phones / desktop only: `LevelCache.enabled` is `kDownloadsAvailable`): after
 // an online draw the level's pool is fetched and stored in the background when it is missing (once per level per
 // half hour, never for a guest, a review or a challenge); when it is stored for another reciter,
@@ -52,6 +57,7 @@ import 'package:flutter_education_app/features/games/content/level_cache.dart';
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/duel.dart';
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
+import 'package:flutter_education_app/features/games/core/game_guard.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart';
 import 'package:flutter_education_app/features/games/learner/result_sheet.dart';
@@ -69,6 +75,7 @@ import 'package:flutter_education_app/features/games/learner/challenges.dart' sh
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
+import 'package:flutter_education_app/features/engagement/next_lesson_card.dart' show GameNextLessonCard; // V5 E4a
 
 /// Bumps after a play the server saved.
 abstract final class GamesBus {
@@ -259,6 +266,16 @@ class _GamePlayPageState extends State<GamePlayPage> {
     } catch (_) {}
   }
 
+  /// A signed-in student (never a teacher, an admin or a guest): only they get the next-lesson card.
+  bool _student() {
+    if (GuestState.active) return false;
+    try {
+      return context.read<MyAuthProvider>().currentUser?.role == 'student';
+    } catch (_) {
+      return false;
+    }
+  }
+
   int? _uid() {
     if (widget.userId != null) return widget.userId;
     try {
@@ -338,6 +355,7 @@ class _GamePlayPageState extends State<GamePlayPage> {
       if (!mounted) return;
       if (p != null) _profile = p;
     }
+    session.onRestart = _restart;
     _roundId = session.roundId;
     _session = session;
     setState(() => _loading = false);
@@ -347,6 +365,15 @@ class _GamePlayPageState extends State<GamePlayPage> {
     session.start();
     _playMusic(session);
     if (!_fromPool) _keepPoolFresh(session.reciter?['key'] as String?);
+  }
+
+  /// The pause sheet's Start again (also the guard's Try again): the round in play is dropped unsent and the level is
+  /// drawn again.
+  void _restart() {
+    if (!mounted || _sub != null) return;
+    GameAudio.instance.stopMusic();
+    setState(() => _round++);
+    _startV4();
   }
 
   /// Offline pools are kept only on phones / desktop, for a signed-in learner's normal draws.
@@ -471,7 +498,7 @@ class _GamePlayPageState extends State<GamePlayPage> {
       v4: _v4,
     );
     if (mounted) setState(() => _sub = sub);
-    GameFeedback.instance.play(GameSound.finish);
+    // the finish sound is the session shell's (GameFxKind.finish), which keeps a calm / sacred round quiet
     if (_fromPool) {
       final uid = _uid(), ids = _itemIds;
       if (uid != null && ids != null) _cache.markPlayed(uid, _game.id, ids);
@@ -556,16 +583,16 @@ class _GamePlayPageState extends State<GamePlayPage> {
     if (sub == null || sub.done || sub.queued) return;
     if (sub.ranked && !_saving) {
       // a ranked play goes straight to the plays route; only a lost answer falls back to the outbox (unranked)
-      setState(() => _saving = true);
+      // the page may close while this is on its way: the play is still saved or kept, only the redraws are skipped
+      _saving = true;
+      if (mounted) setState(() {});
       final r = await sub.send(_api);
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        if (r != null) {
-          _game = _game.withProgress(r.progress ?? _game.progress);
-          _saved++;
-        }
-      });
+      _saving = false;
+      if (r != null) {
+        _game = _game.withProgress(r.progress ?? _game.progress);
+        _saved++;
+      }
+      if (mounted) setState(() {});
       if (r != null) {
         GamesBus.revision.value++;
         return;
@@ -706,9 +733,12 @@ class _GamePlayPageState extends State<GamePlayPage> {
           saveError: sub?.error,
           onRetrySave: waiting && !_saving ? _send : null,
           guest: GuestState.active,
+          // V5 E4a: the next lesson of the latest course (next_lesson_card.dart), for a student only
+          nextLesson: _student() ? const GameNextLessonCard() : null,
           kept: kept,
           onReplay: waiting ? null : _replay,
           onDone: () => Navigator.of(context).maybePop(),
+          onRestart: _isV4 ? _restart : null,
           leaderboard: board && sub != null ? GameLeaderboardSection(gameId: _game.id, api: _api, refresh: _saved) : null,
         ),
       ),
@@ -745,7 +775,15 @@ class GamePlayView extends StatelessWidget {
     this.profile,
     this.unreadable = false,
     this.extras,
+    this.nextLesson,
+    this.onRestart,
   });
+
+  /// Drawn under the result, after [extras] (the page passes the next-lesson card to a student; null = nothing).
+  final Widget? nextLesson;
+
+  /// The guard's "Try again" for a v4 round: draw the level again. Null = build the template again.
+  final VoidCallback? onRestart;
 
   /// Games v4: the round in progress, drawn by the game's template (instead of the v1-v3 engine).
   final GameSession? v4Session;
@@ -823,27 +861,40 @@ class GamePlayView extends StatelessWidget {
           rankToday: rankToday,
         ),
         ?extras,
+        ?nextLesson,
         if (leaderboard != null) ...[const SizedBox(height: AppSpace.lg), leaderboard!],
       ]);
     } else if (v4Session != null && kGameTemplates[game.engine] != null) {
       // a template fills the space it is given (a Flame stage, a board): bounded height, never inside a ListView
       return AppWidthBox(
         width: AppWidth.content,
-        child: KeyedSubtree(key: ValueKey('games.v4.$round'), child: templateWithProfile(kGameTemplates[game.engine]!, profile).play(v4Session!)),
+        child: GameGuard(
+          key: ValueKey('games.v4.$round'),
+          session: v4Session,
+          name: game.engine,
+          onRetry: onRestart,
+          onLeave: onDone,
+          // a Builder: the template's own widget is created (and may throw) under the guard
+          child: Builder(builder: (context) => templateWithProfile(kGameTemplates[game.engine]!, profile).play(v4Session!)),
+        ),
       );
     } else if (v4Session == null && kGameTemplates.containsKey(game.engine)) {
       // a v4 level with no round, not loading and no error: never an endless skeleton, offer to start again
       body = AppErrorState(message: t('تعذّر بدء اللعبة.', 'The game could not start.'), onRetry: onRetryLoad);
     } else {
-      body = GameRound(
+      body = GameGuard(
         key: ValueKey('games.round.$round'),
-        spec: spec,
-        config: game.config,
-        theme: game.theme,
-        onFinished: onFinished ?? (_, _) {},
-        onTrace: onTrace,
-        category: game.category,
-        random: random,
+        name: game.engine,
+        onLeave: onDone,
+        child: GameRound(
+          spec: spec,
+          config: game.config,
+          theme: game.theme,
+          onFinished: onFinished ?? (_, _) {},
+          onTrace: onTrace,
+          category: game.category,
+          random: random,
+        ),
       );
     }
     return AppWidthBox(

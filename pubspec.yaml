@@ -101,6 +101,7 @@ dependencies:
   flame: ^1.38.2
   flutter_animate: ^4.5.2
   sensors_plus: ^7.1.1
+  record: ^7.2.0
 dependency_overrides:
   # The fork rebased on upstream v1.6.2+hotfix.4 (the exact version livekit_client 2.13.1 pins, WebRTC-SDK
   # 150.7871.01 on Android and iOS), branch nextbrain/1.6.2-hotfix.4: the single-projection screen-share capturer,
@@ -223,7 +224,7 @@ flutter_launcher_icons:
   # Main fallback image
   image_path: "assets/icon/icon.png"
   min_sdk_android: 21
-  adaptive_icon_background: "#D4FEFD"
+  adaptive_icon_background: "assets/icon/adaptive_icon_background.png"  # Alfaheem: solid #D4FEFD (sync/gen_brand_assets.py)
   adaptive_icon_foreground: "assets/icon/adaptive_icon_foreground.png"
 
   # Explicitly set the paths for web and desktop platforms to stop the fallback error
@@ -247,11 +248,11 @@ flutter_launcher_icons:
 # Run: dart run flutter_native_splash:create
 # ─────────────────────────────────────────────────────────────────────────────
 flutter_native_splash:
-  color: "#F4FBFF"          # Alfaheem light
-  color_dark: "#0D3B7A"     # Alfaheem navy (dark)
+  color: "#F4FBFF"          # mist (light): the colour mark; = splashCream in lib/design/boot_splash.dart
+  color_dark: "#0D3B7A"     # night (dark): the white + orange mark; = splashNight
 
   image: assets/images/splash_alfaheem.png
-  image_dark: assets/images/splash_alfaheem.png
+  image_dark: assets/images/splash_dark.png
 
   android_gravity: center
   ios_content_mode: center
@@ -259,6 +260,7 @@ flutter_native_splash:
   fullscreen: true
 
   # Android 12+ specific configuration (required for newer Android versions)
+  # Alfaheem's mark (sync/keep_paths.txt), on white in both modes
   android_12:
     image: assets/images/splash_android12.png
     icon_background_color: "#FFFFFF"

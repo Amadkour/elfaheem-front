@@ -18,8 +18,6 @@ import 'auth_widgets.dart';
 import 'biometric.dart';
 import 'biometric_widgets.dart';
 import 'forget_screen.dart';
-import 'kid_code/kid_code_api.dart' show kKidCodeFeature;
-import 'kid_code/kid_code_screen.dart';
 import 'google_auth_flow.dart';
 import 'mfa.dart';
 import 'mfa_verify_screen.dart';
@@ -265,18 +263,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const GoogleAuthSection(joining: true, smallIcon: true),
             const SizedBox(height: AppSpace.md),
 
-            // ── The child's first sign-in with the parent's code (WP7) ──────
-            ParentComponent(
-              featureKey: kKidCodeFeature,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                child: KidCodeEntryTile(
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KidCodeScreen())),
-                ),
-              ),
-            ),
-
-            // ── New here? Create an account • continue as a guest ─────────
+            // ── New here? Create an account (the child's parent code lives on the join page now, D-1922) ─
             Wrap(
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -286,23 +273,27 @@ class _LoginScreenState extends State<LoginScreen> {
                   label: 'sa_login_create'.tr,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
                 ),
-                if (guestEnabled) ...[
-                  ExcludeSemantics(child: Text('•', style: AppType.meta(context).copyWith(color: c.textLight))),
-                  _LoginLink(label: 'sa_login_guest'.tr, onTap: () => startGuest(Navigator.of(context))),
-                ],
               ],
             ),
 
-            // ── Verify a certificate · institutions apply (kept, quiet) ─────
+            // ── The quiet extras, one face: guest · verify a certificate · institutions apply ─
+            const SizedBox(height: AppSpace.sm),
+            Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
+            const SizedBox(height: AppSpace.xs),
             Wrap(
               alignment: WrapAlignment.center,
-              spacing: AppSpace.xs,
-              runSpacing: AppSpace.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                if (guestEnabled)
+                  _QuietLink(
+                    icon: Icons.explore_outlined,
+                    label: 'sa_login_guest'.tr,
+                    onTap: () => startGuest(Navigator.of(context)),
+                  ),
                 // the public check (D-420): no account, no authenticated call
                 ParentComponent(
                   featureKey: kCertVerifyFeature,
-                  child: AuthTextAction(
+                  child: _QuietLink(
                     icon: Icons.verified_user_outlined,
                     label: 'cv_entry_title'.tr,
                     onTap: () => openCertVerify(context),
@@ -311,7 +302,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 // institutions apply here; the platform team approves them before any dashboard opens
                 ParentComponent(
                   featureKey: 'register.organization',
-                  child: AuthTextAction(
+                  child: _QuietLink(
                     icon: Icons.domain_add_rounded,
                     label: 'register_organization'.tr,
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrgApplicationScreen())),
@@ -344,6 +335,30 @@ class _LoginLink extends StatelessWidget {
         foregroundColor: ink,
       ),
       child: Text(label, style: AppType.bodyStrong(context).copyWith(color: ink)),
+    );
+  }
+}
+
+/// One of the login card's quiet extras: a small icon and label in the medium ink, 48 dp.
+class _QuietLink extends StatelessWidget {
+  const _QuietLink({required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return TextButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon, size: AppIconSize.sm, color: c.textMedium),
+      label: Text(label, style: AppType.label(context).copyWith(color: c.textMedium)),
+      style: TextButton.styleFrom(
+        minimumSize: const Size(AppTouch.min, AppTouch.min),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+        foregroundColor: c.textDark,
+      ),
     );
   }
 }

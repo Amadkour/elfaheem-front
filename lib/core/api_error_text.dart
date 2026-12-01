@@ -99,6 +99,17 @@ String? couponErrorText(String? code, [Map<String, dynamic> d = const {}]) {
   return null;
 }
 
+/// A lesson path / Nahw exercise refusal (V5 G8), null = not one of these codes. `stage_locked` is said in general
+/// words: the Quran / Nahw game paths send it too.
+String? lessonPathErrorText(String? code) => switch (code) {
+      'stage_locked' => _t('أكمل المرحلة السابقة أولاً، ثم تفتح هذه المرحلة.', 'Finish the previous stage first, then this one opens.'),
+      'nahw_bad_stage' => _t('هذه المرحلة غير معروفة. حدّث الصفحة ثم حاول مرة أخرى.', 'This stage is not known. Reload the page and try again.'),
+      'nahw_bad_answers' => _t('تغيّرت تمارين هذه المرحلة. حدّث الدرس ثم أعد الحل.', 'The exercises of this stage changed. Reload the lesson and answer again.'),
+      'explanation_required' => _t('اكتب شرح الإجابة: يظهر للطالب بعد كل إجابة.', 'Write the explanation of the answer: the student sees it after every answer.'),
+      'nahw_bad_exercise' => _t('بيانات التمرين ناقصة أو لا تطابق نوعه', 'The exercise is incomplete or does not fit its kind'),
+      _ => null,
+    };
+
 /// A short sentence in the user's language for any [ApiException]; the server's own text when the code is unknown.
 String apiErrorText(ApiException e) {
   final d = apiErrorDetail(e);
@@ -155,9 +166,39 @@ String apiErrorText(ApiException e) {
     case 'profile_locked':
       return _t('ملفك قيد المراجعة الآن، فلا يمكن تعديله حتى يُراجع.', 'Your profile is being reviewed, so it cannot be changed until the review ends.');
     case 'bad_document':
+      // V5: a required document names what it takes (`accept`: pdf | jpg | png | webp)
+      final accept = d['accept'] is List ? [for (final k in d['accept'] as List) '$k'.toUpperCase()] : const <String>[];
+      if (accept.isNotEmpty) {
+        return _t('هذا المستند يقبل: ${accept.join('، ')}. اختر ملفاً آخر.', 'This document takes: ${accept.join(', ')}. Choose another file.');
+      }
+      // no `accept`: the server's own sentence says what was wrong (a damaged file, a page count, ...)
+      final said = '${d['message'] ?? ''}'.trim();
+      if (said.isNotEmpty) return said;
       return _t('الملف ليس صورة ولا PDF صالحاً. اختر ملفاً آخر.', 'The file is not a valid image or PDF. Choose another file.');
     case 'file_too_large':
-      return _t('الملف أكبر من 10 ميجابايت', 'The file is larger than 10 MB');
+      final mb = int.tryParse('${d['max_mb'] ?? ''}') ?? 10;
+      return _t('الملف أكبر من $mb ميجابايت', 'The file is larger than $mb MB');
+    // V5 teacher specialties and required documents (T1)
+    case 'specialty_required':
+      return _t('اختر التخصص الذي يخصه هذا المستند', 'Choose the specialty this document is for');
+    case 'bad_specialty':
+      return _t('هذا التخصص غير معروف لهذا المستند — حدّث الصفحة', 'This specialty is not known for this document — refresh the page');
+    case 'bad_specialties':
+      return _t('اختر من التخصصات التي تقدم بها المعلم', 'Choose from the specialties the teacher applied with');
+    case 'documents_missing':
+      final missing = d['missing'] is List ? d['missing'] as List : const [];
+      final names = [
+        for (final m in missing)
+          if (m is Map) '${(AppConfig.lang == 'ar' ? m['title_ar'] : (m['title_en'] ?? m['title_ar'])) ?? ''}'.trim(),
+      ].where((x) => x.isNotEmpty).toSet();
+      final base = _t('ارفع المستندات المطلوبة لتخصصاتك قبل الإرسال', 'Upload the documents your specialties require before sending');
+      return names.isEmpty ? base : '$base: ${names.join(_t('، ', ', '))}';
+    case 'bad_key':
+      return _t('المفتاح من 2 إلى 10 حروف إنجليزية صغيرة أو أرقام أو _ ، ويبدأ بحرف', 'The key is 2 to 10 lowercase letters, digits or _, starting with a letter');
+    case 'key_exists':
+      return _t('يوجد تخصص بهذا المفتاح', 'A specialty with this key already exists');
+    case 'bad_accept':
+      return _t('أنواع الملفات المسموحة: PDF و JPG و PNG و WEBP', 'The allowed file kinds are PDF, JPG, PNG and WEBP');
     case 'not_approved':
       return _t('تُفتح الباقات بعد اعتماد ملفك كمعلم من المنصة.', 'Packages open once the platform approves your teacher profile.');
     case 'package_full':
@@ -167,6 +208,23 @@ String apiErrorText(ApiException e) {
           'Students have joined this package, so the sessions, the schedule and the start date can no longer change.');
     case 'package_closed':
       return _t('أُغلقت هذه الباقة', 'This package is closed');
+    // V5 T4: the package review, the cover and the specialties
+    case 'review_required':
+      return _t('أرسل الباقة للمراجعة أولاً، وتُنشر بعد موافقة الإدارة', 'Send the package for review first; it is published once approved');
+    case 'teacher_not_approved':
+      return _t('يلزم اعتماد ملفك كمعلم قبل إرسال الباقة للمراجعة', 'Your teacher profile must be approved before you send a package for review');
+    case 'specialty_not_verified':
+      return _t('هذه المادة ليست من تخصصاتك المعتمدة بعد — اختر تخصصاً معتمداً', 'This subject is not one of your verified specialties yet — choose a verified one');
+    case 'already_pending':
+      return _t('الباقة بانتظار المراجعة بالفعل', 'The package is already waiting for review');
+    case 'already_approved':
+      return _t('الباقة معتمدة بالفعل — تعديلاتها تنتظر الموافقة تلقائياً', 'The package is already approved — its changes wait for approval by themselves');
+    case 'bad_file':
+      final mb = int.tryParse('${d['max_mb'] ?? ''}');
+      final kinds = d['accept'] is List ? (d['accept'] as List).map((x) => '$x'.toUpperCase()).join(', ') : '';
+      if (kinds.isEmpty && mb == null) return _t('هذا الملف غير مقبول', 'This file is not accepted');
+      return _t('ارفع ملف ${kinds.isEmpty ? '' : '$kinds '}${mb == null ? '' : 'حتى $mb ميجابايت'}'.trim(),
+          'Upload a ${kinds.isEmpty ? '' : '$kinds '}file${mb == null ? '' : ' of $mb MB at most'}');
     case 'already_enrolled':
       return _t('أنت مشترك في هذه الباقة بالفعل', 'You are already in this package');
     // Learning Hub v2 final review (D-1646): the rest of the teachers / packages / games / self-learning / series codes
@@ -180,6 +238,9 @@ String apiErrorText(ApiException e) {
       return _t('رُوجع هذا الطلب بالفعل — حدّث الصفحة', 'This was already reviewed — refresh the page');
     case 'reason_required':
       return _t('اكتب السبب أولاً', 'Write the reason first');
+    // V5: the package changed after the super admin opened it (`review_submitted_at` no longer matches)
+    case 'changed_since_review':
+      return _t('عدّل المعلم هذه الباقة بعد أن فتحتها — أعد التحميل', 'The teacher changed this package since you opened it — reload');
     case 'not_enrolled':
       return _t('لست مسجلاً هنا', 'You are not enrolled here');
     case 'card_unavailable':
@@ -287,6 +348,8 @@ String apiErrorText(ApiException e) {
   }
   final coupon = couponErrorText(e.code, d);
   if (coupon != null) return coupon;
+  final path = lessonPathErrorText(e.code);
+  if (path != null) return path;
   if (e.type == ApiErrorType.rateLimited) {
     return _t('طلبات كثيرة — انتظر قليلاً ثم حاول مجدداً', 'Too many requests — wait a moment and try again') + _wait(apiRetryAfter(e));
   }

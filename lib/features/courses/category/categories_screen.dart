@@ -568,7 +568,7 @@ class CategoryAvatar extends StatelessWidget {
           foregroundDecoration: BoxDecoration(
             borderRadius: BorderRadius.circular(radius),
             border: Border.all(
-              color: isSelected ? c.primary : Colors.transparent,
+              color: isSelected ? c.primaryFill : Colors.transparent,
               width: AppBorder.focus,
             ),
           ),

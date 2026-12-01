@@ -225,7 +225,7 @@ class BalloonPopViewState extends State<BalloonPopView> {
       overlay: true,
       child: Stack(children: [
         Positioned.fill(
-          child: FloatingTokensView(game: _game!, semanticLabel: t('فرقعة البالونات: اختر كل الإجابات الصحيحة', 'Balloon pop: pop every right answer')),
+          child: FloatingTokensView(game: _game!, session: s, semanticLabel: t('فرقعة البالونات: اختر كل الإجابات الصحيحة', 'Balloon pop: pop every right answer')),
         ),
         Align(
           alignment: Alignment.topCenter,

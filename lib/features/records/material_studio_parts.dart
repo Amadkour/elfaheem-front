@@ -71,7 +71,7 @@ class MaterialDraftTile extends StatelessWidget {
               value: r.progress == null ? null : (r.progress! / 100).clamp(0.0, 1.0),
               minHeight: AppSpace.xxs,
               color: c.primary,
-              backgroundColor: c.primary.withValues(alpha: 0.12),
+              backgroundColor: c.primaryFill.withValues(alpha: 0.12),
             ),
           ),
           const SizedBox(height: AppSpace.xs),

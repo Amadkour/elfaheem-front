@@ -113,7 +113,7 @@ class AdvChainPreviewList extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: s.resolved ? c.primary.withValues(alpha: 0.12) : c.inputBg,
+                    color: s.resolved ? c.primaryFill.withValues(alpha: 0.12) : c.inputBg,
                     border: Border.all(color: s.resolved ? c.primary.withValues(alpha: 0.4) : c.divider),
                   ),
                   child: s.resolved

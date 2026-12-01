@@ -3,12 +3,22 @@
 # On a sync, Alfaheem's version always wins, like sync/keep_paths.txt. sync/check_identity.py fails on any image path
 # outside these two lists, and on any listed image still byte-identical to NextBrain's.
 
+android/app/src/main/res/drawable-hdpi/ic_launcher_background.png
+android/app/src/main/res/drawable-mdpi/ic_launcher_background.png
 android/app/src/main/res/drawable-v21/background.png
+android/app/src/main/res/drawable-xhdpi/ic_launcher_background.png
+android/app/src/main/res/drawable-xxhdpi/ic_launcher_background.png
+android/app/src/main/res/drawable-xxxhdpi/ic_launcher_background.png
 android/app/src/main/res/drawable/background.png
+assets/icon/adaptive_icon_background.png
 assets/icon/adaptive_icon_foreground.png
 assets/icon/icon.png
+assets/images/logo.svg
 assets/images/logo_mark.png
+assets/images/logo_mark_on_dark.png
+assets/images/logo_on_dark.svg
 assets/images/splash_alfaheem.png
+assets/images/splash_dark.png
 ios/Runner/Assets.xcassets/LaunchBackground.imageset/background.png
 landing/public/apple-touch-icon.png
 landing/public/favicon-32.png

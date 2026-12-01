@@ -262,7 +262,7 @@ class _SheetGrid extends StatelessWidget {
               Container(
                 width: 44,
                 height: 44,
-                decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.chip)),
+                decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.chip)),
                 child: Icon(s.isOwnSheet ? Icons.draw_rounded : Icons.grid_on_rounded, color: c.primary),
               ),
               const SizedBox(width: AppSpace.sm),

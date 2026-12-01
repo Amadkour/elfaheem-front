@@ -411,7 +411,7 @@ class InboxCard extends StatelessWidget {
                             style: AppType.meta(context)),
                       ),
                       if (u == 'new' && x.segment != InboxSegment.done)
-                        Container(width: AppSpace.xs, height: AppSpace.xs, decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle)),
+                        Container(width: AppSpace.xs, height: AppSpace.xs, decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle)),
                     ]),
                     const SizedBox(height: AppSpace.xxs / 2),
                     Text(_title(x), maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(15, w: FontWeight.w600, c: c.textDark, h: 1.3)),
@@ -519,7 +519,7 @@ class InboxSegments extends StatelessWidget {
                   constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xxs),
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
                   decoration: BoxDecoration(
-                    color: s == value ? c.primary : c.cardBg,
+                    color: s == value ? c.primaryFill : c.cardBg,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                     border: Border.all(color: s == value ? c.primary : c.divider, width: AppBorder.hairline),
                   ),

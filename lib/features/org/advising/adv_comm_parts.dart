@@ -292,7 +292,7 @@ class AdvDateStrip extends StatelessWidget {
                     width: 58 * scale,
                     padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
                     decoration: BoxDecoration(
-                      color: on ? c.primary.withValues(alpha: c.isDark ? 0.22 : 0.10) : c.cardBg,
+                      color: on ? c.primaryFill.withValues(alpha: c.isDark ? 0.22 : 0.10) : c.cardBg,
                       borderRadius: AppRadius.chipAll,
                       border: Border.all(color: on ? c.primary : c.divider, width: on ? AppBorder.strong : AppBorder.hairline),
                     ),

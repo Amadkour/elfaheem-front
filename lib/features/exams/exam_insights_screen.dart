@@ -311,7 +311,7 @@ class ScoreHistogram extends StatelessWidget {
                     alignment: Alignment.bottomCenter,
                     child: FractionallySizedBox(
                       heightFactor: top == 0 ? 0.02 : (0.02 + 0.98 * bins[i] / top).clamp(0.02, 1.0),
-                      child: Container(decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(4))),
+                      child: Container(decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(4))),
                     ),
                   ),
                 ),

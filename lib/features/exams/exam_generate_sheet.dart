@@ -354,7 +354,7 @@ class QuickGenerateCard extends StatelessWidget {
       child: Row(children: [
         Container(
           width: 44, height: 44, alignment: Alignment.center,
-          decoration: BoxDecoration(color: c.primary.withValues(alpha: .1), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: .1), borderRadius: BorderRadius.circular(12)),
           child: Icon(Icons.auto_awesome_rounded, color: c.primary),
         ),
         const SizedBox(width: 12),

@@ -5,8 +5,10 @@
 //                         Add lesson, Edit, Delete
 //   NahwAdminLessonPage   one lesson: its titles and reading text (body_ar), then its exercises; Add exercise, Edit,
 //                         Delete
-//   NahwExerciseEditor    one typed form per kind (choose · fill · classify, never `order`) with the explanation and
-//                         a live preview drawn by the student's own NahwExerciseView (the learn kit)
+//   NahwExerciseEditor    one typed form per kind (choose · fill · classify · case_ending · fix, never `order`), the
+//                         stage (worked example · practice · test, V5 G8), the explanation (required) and a live
+//                         preview drawn by the student's own NahwExerciseView (the learn kit). The Arabic fields of
+//                         case_ending / fix share one harakat row (it writes into the field last focused)
 //   NahwAdminLevelsBody / NahwAdminLessonBody   the bodies over plain values (test/ui/nahw_admin_test.dart)
 //
 // Calls: nahw_admin_api.dart. The server checks each exercise against its kind (422 nahw_bad_exercise); the editor
@@ -21,8 +23,10 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/admin/admin_page.dart';
+import 'package:flutter_education_app/features/learn_kit/learn_kit.dart' show LearnMark;
 
 import '../nahw_exercise_view.dart';
+import '../nahw_harakat.dart';
 import '../nahw_models.dart';
 import 'nahw_admin_api.dart';
 import 'nahw_exercise_draft.dart';
@@ -548,7 +552,10 @@ class _ExerciseCard extends StatelessWidget {
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            AppStatusBadge(label: nahwKindName(kind), tone: editable ? AppTone.info : AppTone.neutral, dense: true),
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+              AppStatusBadge(label: nahwKindName(kind), tone: editable ? AppTone.info : AppTone.neutral, dense: true),
+              AppStatusBadge(label: nahwStageName('${raw['stage'] ?? 'practice'}'), tone: AppTone.neutral, dense: true),
+            ]),
             AppSpace.gapXs,
             Text('${raw['prompt'] ?? ''}', style: AppType.row(context), maxLines: 3, overflow: TextOverflow.ellipsis),
           ]),
@@ -921,7 +928,23 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
   late final _promptEn = TextEditingController(text: d.promptEn);
   late final _explanation = TextEditingController(text: d.explanation);
   late final _text = TextEditingController(text: d.text);
+  late final _sentence = TextEditingController(text: d.sentence);
+  late final _word = TextEditingController(text: d.word);
+  late final _correct = TextEditingController(text: d.correct);
   late final _sort = TextEditingController(text: '${d.sort}');
+
+  /// The Arabic field the harakat row writes into (the last one focused). Cleared when that field's controller is
+  /// disposed (an option removed, the endings suggested) or its field hidden (another kind), so the row never
+  /// writes into a dead or invisible controller.
+  TextEditingController? _harakaTarget;
+
+  /// Test hook: the harakat row's current target.
+  @visibleForTesting
+  TextEditingController? get harakaTarget => _harakaTarget;
+
+  void _dropTarget(TextEditingController c) {
+    if (identical(_harakaTarget, c)) _harakaTarget = null;
+  }
   late final List<TextEditingController> _options = [for (final o in d.options) TextEditingController(text: o)];
   late final List<(TextEditingController, TextEditingController)> _cats = [
     for (final c in d.categories) (TextEditingController(text: c.labelAr), TextEditingController(text: c.labelEn)),
@@ -933,7 +956,7 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
 
   @override
   void dispose() {
-    for (final c in [_prompt, _promptEn, _explanation, _text, _sort, ..._options, ..._items]) {
+    for (final c in [_prompt, _promptEn, _explanation, _text, _sentence, _word, _correct, _sort, ..._options, ..._items]) {
       c.dispose();
     }
     for (final c in _cats) {
@@ -950,6 +973,9 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
       ..promptEn = _promptEn.text
       ..explanation = _explanation.text
       ..text = _text.text
+      ..sentence = _sentence.text
+      ..word = _word.text
+      ..correct = _correct.text
       ..sort = _intOf(_sort.text) ?? 0
       ..options = [for (final c in _options) c.text];
     for (var i = 0; i < _cats.length && i < d.categories.length; i++) {
@@ -980,7 +1006,9 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
       });
 
   void _removeOption(int i) => _reshaped(() {
-        _options.removeAt(i).dispose();
+        final c = _options.removeAt(i);
+        _dropTarget(c);
+        c.dispose();
         d.options.removeAt(i);
         final a = d.answerIndex;
         if (a != null) d.answerIndex = a == i ? null : (a > i ? a - 1 : a);
@@ -1015,6 +1043,143 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
         tooltip: t('حذف', 'Remove'),
         onPressed: onPressed,
         icon: const Icon(Icons.remove_circle_outline_rounded),
+      );
+
+  /// An Arabic field the shared harakat row can write into.
+  Widget _arabic(TextEditingController c, {required String label, Key? key, String? helper, int maxLines = 1, void Function()? also}) => Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (f) {
+          if (f) setState(() => _harakaTarget = c);
+        },
+        child: AppField(
+          key: key,
+          controller: c,
+          label: label,
+          helper: helper,
+          maxLines: maxLines,
+          onChanged: (_) => also == null ? _changed() : _reshaped(also),
+        ),
+      );
+
+  Widget _harakaRow(TextEditingController fallback) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.sm),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(t('الحركات: تُكتب في الحقل الذي تكتب فيه الآن', 'Harakat: added to the field you are typing in'), style: AppType.meta(context)),
+          const SizedBox(height: AppSpace.xxs),
+          NahwHarakatRow(
+            key: const ValueKey('nahw.admin.harakat'),
+            keyPrefix: 'nahw.admin.haraka',
+            controller: _harakaTarget ?? fallback,
+            onChanged: (_) => _changed(),
+          ),
+        ]),
+      );
+
+  void _suggestEndings() {
+    final s = nahwSuggestEndings(_word.text.trim().isNotEmpty ? _word.text : (_options.isEmpty ? '' : _options.first.text));
+    if (s.isEmpty) return;
+    _reshaped(() {
+      for (final c in _options) {
+        _dropTarget(c);
+        c.dispose();
+      }
+      _options
+        ..clear()
+        ..addAll([for (final o in s) TextEditingController(text: o)]);
+      d.options = [...s];
+      d.answerIndex = null;
+    });
+  }
+
+  List<Widget> _caseEndingFields() => [
+        _arabic(_sentence, key: const ValueKey('nahw.admin.sentence'), label: t('الجملة', 'The sentence'), maxLines: 2),
+        _arabic(_word,
+            key: const ValueKey('nahw.admin.word'),
+            label: t('الكلمة المطلوب ضبطها (اختياري)', 'The word to mark (optional)'),
+            helper: t('تُبرز في الجملة. إن تركتها فارغة نبحث عن كلمة الخيارات.', 'It is lit in the sentence. Left empty, the options\' word is looked for.')),
+        Text(t('الكلمة بحركات آخرها المختلفة', 'The word with its different endings'), style: AppType.label(context)),
+        AppSpace.gapXs,
+        for (var i = 0; i < _options.length; i++)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: _arabic(_options[i], key: ValueKey('nahw.admin.option.$i'), label: t('الضبط ${i + 1}', 'Ending ${i + 1}'))),
+            _removeButton(_options.length > 2 ? () => _removeOption(i) : null),
+          ]),
+        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
+          AppButton.secondary(label: t('إضافة ضبط', 'Add ending'), icon: Icons.add_rounded, onPressed: _options.length < 6 ? _addOption : null),
+          AppButton.ghost(
+            key: const ValueKey('nahw.admin.suggest'),
+            label: t('اقترح الحركات الثلاث', 'Suggest the three endings'),
+            icon: Icons.auto_fix_high_rounded,
+            onPressed: _suggestEndings,
+          ),
+        ]),
+        AppSpace.gapSm,
+        _harakaRow(_options.isEmpty ? _sentence : _options.first),
+        Text(t('الضبط الصحيح', 'The right ending'), style: AppType.label(context)),
+        AppSpace.gapXs,
+        _answerDropdown(),
+      ];
+
+  List<Widget> _fixFields() {
+    final words = d.words;
+    return [
+      _arabic(_sentence,
+          key: const ValueKey('nahw.admin.sentence'),
+          label: t('الجملة كما يراها الطالب (فيها الخطأ)', 'The sentence as the student sees it (with the mistake)'),
+          maxLines: 2,
+          also: () {
+            if (d.wrongIndex != null && d.wrongIndex! >= _sentence.text.trim().split(RegExp(r'\s+')).length) d.wrongIndex = null;
+          }),
+      Text(t('اضغط الكلمة الخطأ', 'Tap the wrong word'), style: AppType.label(context)),
+      AppSpace.gapXs,
+      if (words.length < 2)
+        Text(t('اكتب الجملة أولاً.', 'Write the sentence first.'), style: AppType.meta(context))
+      else
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            for (var i = 0; i < words.length; i++)
+              NahwPiece(
+                key: ValueKey('nahw.admin.fixword.$i'),
+                label: words[i],
+                large: false,
+                mark: d.wrongIndex == i ? LearnMark.selected : LearnMark.idle,
+                onTap: () => _reshaped(() => d.wrongIndex = i),
+              ),
+          ]),
+        ),
+      AppSpace.gapSm,
+      _arabic(_correct, key: const ValueKey('nahw.admin.correct'), label: t('الكلمة الصحيحة بحركاتها', 'The correct word, with its harakat')),
+      _harakaRow(_correct),
+      Text(t('خيارات للطالب (اختياري: بدونها يكتب الطالب الكلمة)', 'Choices for the student (optional: without them the student types the word)'),
+          style: AppType.label(context)),
+      AppSpace.gapXs,
+      for (var i = 0; i < _options.length; i++)
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: _arabic(_options[i], key: ValueKey('nahw.admin.option.$i'), label: t('الخيار ${i + 1}', 'Choice ${i + 1}'))),
+          _removeButton(_options.length > 2 ? () => _removeOption(i) : null),
+        ]),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: AppButton.secondary(label: t('إضافة خيار', 'Add choice'), icon: Icons.add_rounded, onPressed: _options.length < 6 ? _addOption : null),
+      ),
+    ];
+  }
+
+  Widget _answerDropdown() => AppDropdown<int>(
+        key: const ValueKey('nahw.admin.answer'),
+        value: d.answerIndex != null && d.answerIndex! < _options.length ? d.answerIndex : null,
+        hint: Text(t('اختر', 'Choose')),
+        items: [
+          for (var i = 0; i < _options.length; i++)
+            DropdownMenuItem(
+              value: i,
+              child: Text(_options[i].text.trim().isEmpty ? t('الخيار ${i + 1}', 'Option ${i + 1}') : _options[i].text,
+                  overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: (v) => _changed(() => d.answerIndex = v),
       );
 
   List<Widget> _optionFields() => [
@@ -1177,8 +1342,37 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
             for (final k in kNahwEditableKinds) DropdownMenuItem(value: k, child: Text(nahwKindName(k), overflow: TextOverflow.ellipsis)),
           ],
           onChanged: (v) {
-            if (v != null && v != d.kind) _reshaped(() => d.kind = v);
+            if (v != null && v != d.kind) {
+              _reshaped(() {
+                d.kind = v;
+                _harakaTarget = null; // the focused field may not be drawn for the new kind
+              });
+            }
           },
+        ),
+        AppSpace.gapSm,
+        Text(t('المرحلة', 'Stage'), style: AppType.label(context)),
+        AppSpace.gapXs,
+        AppDropdown<String>(
+          key: const ValueKey('nahw.admin.stage'),
+          value: d.stage,
+          items: [
+            for (final k in const ['example', 'practice', 'test'])
+              DropdownMenuItem(value: k, child: Text(nahwStageName(k), overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (v) {
+            if (v != null) _changed(() => d.stage = v);
+          },
+        ),
+        const SizedBox(height: AppSpace.xxs),
+        Text(
+          switch (d.stage) {
+            'example' => t('يُعرض محلولاً مع شرحه قبل التدريب.', 'Shown solved, with its explanation, before the practice.'),
+            'test' => t('في الاختبار: يفتح بعد النجاح في التدريب، ولا تظهر الإجابات إلا في النهاية.',
+                'In the test: it opens after the practice is passed, and answers show only at the end.'),
+            _ => t('في التدريب: يرى الطالب الشرح بعد كل إجابة.', 'In the practice: the student sees the explanation after every answer.'),
+          },
+          style: AppType.meta(context),
         ),
         AppSpace.gapSm,
         AppField(
@@ -1205,10 +1399,14 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
           ),
         if (d.kind == 'choose' || d.kind == 'fill') ..._optionFields(),
         if (d.kind == 'classify') ..._classifyFields(),
+        if (d.kind == 'case_ending') ..._caseEndingFields(),
+        if (d.kind == 'fix') ..._fixFields(),
         AppSpace.gapSm,
         AppField(
+          key: const ValueKey('nahw.admin.explanation'),
           controller: _explanation,
-          label: t('الشرح (يظهر بعد الإجابة)', 'Explanation (shown after the answer)'),
+          required: true,
+          label: t('الشرح (يظهر بعد كل إجابة)', 'Explanation (shown after every answer)'),
           maxLines: 3,
           maxLength: 4000,
           onChanged: (_) => _changed(),

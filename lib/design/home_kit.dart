@@ -999,7 +999,7 @@ class _AgendaRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tone = item.live ? c.danger : (item.tone ?? c.primary);
+    final tone = item.live ? c.live : (item.tone ?? c.primary);
     final faded = done ? 0.55 : 1.0;
     return InkWell(
       onTap: item.onTap,
@@ -1348,7 +1348,7 @@ class _StatRow extends StatelessWidget {
               Container(
                 width: 32,
                 height: 32,
-                decoration: BoxDecoration(color: (s.tone ?? c.primary).withValues(alpha: 0.10), shape: BoxShape.circle),
+                decoration: BoxDecoration(color: (s.tone ?? c.primaryFill).withValues(alpha: 0.10), shape: BoxShape.circle),
                 child: s.tone == null
                     ? AppGradientIcon(s.icon, size: 17, on: [Color.alphaBlend(c.primary.withValues(alpha: 0.10), c.cardBg)])
                     : Icon(s.icon, size: 17, color: ink),
@@ -1609,7 +1609,7 @@ class HomeAgendaLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final x = item;
-    final tone = x.live ? c.danger : (x.tone ?? c.primary);
+    final tone = x.live ? c.live : (x.tone ?? c.primary);
     final hasAction = x.actionLabel != null && x.onAction != null;
     final tag = x.live || hasAction ? null : x.tag;
     final hasNote = note != null && note!.isNotEmpty;
@@ -1681,7 +1681,7 @@ class HomeAgendaLine extends StatelessWidget {
                 // the primary action in emerald (D-630): the row's dot and tag already say "live" in red; the
                 // theme's padded 48 px tap target
                 style: FilledButton.styleFrom(
-                  backgroundColor: ensureContrast(c.primary, [c.onHero]),
+                  backgroundColor: ensureContrast(c.primaryFill, [c.onHero]),
                   foregroundColor: c.onHero,
                   minimumSize: const Size(0, 36),
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),

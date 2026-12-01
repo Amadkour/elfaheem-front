@@ -1001,7 +1001,7 @@ class ScanProgressView extends StatelessWidget {
             Container(
               width: 48,
               height: 48,
-              decoration: BoxDecoration(color: (finished ? c.success : c.primary).withValues(alpha: .12), shape: BoxShape.circle),
+              decoration: BoxDecoration(color: (finished ? c.success : c.primaryFill).withValues(alpha: .12), shape: BoxShape.circle),
               child: Icon(finished ? Icons.task_alt_rounded : (camera ? Icons.photo_camera_outlined : Icons.document_scanner_outlined),
                   color: finished ? c.success : c.primary),
             ),

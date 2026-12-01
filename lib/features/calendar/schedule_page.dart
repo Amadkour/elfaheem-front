@@ -795,7 +795,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
               heroTag: 'cal_add',
               tooltip: t('اجتماع جديد', 'New meeting'),
               onPressed: () => _add(),
-              backgroundColor: c.primary,
+              backgroundColor: c.primaryFill,
               foregroundColor: c.onHero,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.block - AppSpace.xxs)),
               child: const Icon(Icons.add_rounded, size: AppIconSize.lg + 4),

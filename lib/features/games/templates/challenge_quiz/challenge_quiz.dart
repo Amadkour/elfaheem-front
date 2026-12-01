@@ -88,7 +88,7 @@ class _ChallengeQuizGameState extends State<ChallengeQuizGame> {
           child: GameCharacter(theme: AgeThemeScope.of(context), mood: _mood, size: 88),
         ),
       const Spacer(),
-      if (audio) StageReciterSwitch(surface: sf, loader: widget.reciters, currentKey: widget.session.reciter?['key'] as String?),
+      if (audio) StageReciterSwitch(surface: sf, loader: widget.reciters, currentKey: widget.session.reciter?['key'] as String?, session: widget.session),
     ]);
   }
 

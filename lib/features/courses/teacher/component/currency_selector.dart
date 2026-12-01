@@ -90,7 +90,7 @@ class _CurrencyChip extends StatelessWidget {
         duration: AppMotion.of(context).fast,
         curve: AppEase.out,
         decoration: BoxDecoration(
-          color: isSelected ? c.primary : c.inputBg,
+          color: isSelected ? c.primaryFill : c.inputBg,
           borderRadius: BorderRadius.circular(AppRadius.pill),
           border: Border.all(color: isSelected ? c.primary : c.divider, width: AppBorder.hairline),
         ),

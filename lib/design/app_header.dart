@@ -30,7 +30,9 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 
 import 'app_back_button.dart';
+import 'app_gradients.dart' show AppGradients;
 import 'chrome_button.dart' show ChromeBar, ChromeCard, ChromeIconButton;
+import 'app_fold_head.dart' show AppFieldPaint, AppCarveClipper, AppCarveAccent, appBarDepth, appBarJoin;
 import 'app_focus_mode.dart';
 import 'app_responsive.dart';
 import 'app_shell_nav.dart' show ShellChrome, ShellScope;
@@ -162,13 +164,22 @@ class AppHeaderStrip extends StatelessWidget {
   static const double height = 2;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-        child: SizedBox(
-          height: height,
-          width: double.infinity,
-          child: ColoredBox(color: color ?? context.colors.primary),
-        ),
-      );
+  Widget build(BuildContext context) {
+    // D-1935: with no page accent, the petrol -> orange line from the reading start when the palette has one
+    final spark = color == null ? AppGradients.spark(context) : null;
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: spark == null
+            ? ColoredBox(color: color ?? context.colors.primary)
+            : DecoratedBox(
+                key: const ValueKey('app.header.strip'),
+                decoration: BoxDecoration(gradient: spark),
+              ),
+      ),
+    );
+  }
 }
 
 /// The warm hairline that closes a header.
@@ -253,20 +264,33 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
     final open = (hasSub ? openHeightWithSubtitle : openHeight) * scale;
     final shutHeight = compactHeight * (1 + (scale - 1) * 0.5);
     // the fallback: a title in the other script (a design or course name) still draws in full
-    final titleOpen = AppType.pageTitle(context).copyWith(fontFamilyFallback: AppFonts.fallback);
-    final titleCompact = AppType.section(context).copyWith(fontFamilyFallback: AppFonts.fallback);
+    final titleOpen = AppType.pageTitle(context).copyWith(fontFamilyFallback: AppFonts.fallback, color: c.onHero);
+    final titleCompact = AppType.section(context).copyWith(fontFamilyFallback: AppFonts.fallback, color: c.onHero);
     final tabs = bottom;
+    final theme = Theme.of(context);
+    final onHeroButtons = theme.copyWith(
+      iconTheme: theme.iconTheme.copyWith(color: c.onHero),
+      iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: c.onHero)),
+      textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: c.onHero)),
+    );
+    // D-1900: the page's head is the window's green field, one piece with the sidebar beside it; tabs stay on the
+    // canvas under it, and without tabs the head's carve hangs under the band
     Widget paint(BuildContext context, Animation<double> collapse) => RepaintBoundary(
         child: Semantics(
           container: true,
           explicitChildNodes: true,
           child: Material(
-            color: c.background,
-            child: Padding(
+            type: MaterialType.transparency,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Stack(clipBehavior: Clip.none, children: [
+              AppFieldPaint(
+              child: Padding(
               padding: EdgeInsets.only(top: top),
-              // the floating bar (D-648): the card inset by the page gutter, the back button and the tools inside it
-              child: LayoutBuilder(builder: (context, box) => ChromeCard(
-                margin: appBarCardMargin(box.maxWidth),
+              child: ChromeBar(
+                child: Theme(
+                data: onHeroButtons,
+                child: IconTheme.merge(
+                data: IconThemeData(color: c.onHero),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 // a page's own accent (an exam's colour) keeps its strip along the card's top
                 if (color != null) AppHeaderStrip(color: color),
@@ -282,7 +306,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                           if (leading != null)
                             leading!
                           else if (showBack)
-                            AppBackButton(onPressed: onBack)
+                            AppBackButton(onPressed: onBack, onHero: true)
                           else
                             const SizedBox(width: AppSpace.sm),
                           const SizedBox(width: AppSpace.xxs),
@@ -292,6 +316,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                               subtitle: hasSub ? sub : null,
                               style: TextStyle.lerp(titleOpen, titleCompact, t)!,
                               collapse: t,
+                              subColor: c.onHeroMuted,
                             ),
                           ),
                           _Tools(actions: actions, title: title),
@@ -300,15 +325,69 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                     );
                   },
                 ),
-                if (tabs != null) _HeaderTabs(child: tabs),
               ]),
-              )),
-            ),
+              ),
+              ),
+              ),
+              ),
+              ),
+              if (tabs == null)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: AnimatedBuilder(animation: collapse, builder: (context, _) => _HeadCarve(fold: collapse.value)),
+                ),
+              ]),
+              if (tabs != null) ColoredBox(color: c.background, child: _HeaderTabs(child: tabs)),
+            ]),
           ),
         ),
       );
     if (compact) return paint(context, kAlwaysCompleteAnimation);
     return AppHeaderCollapse(builder: (context, collapse, _) => paint(context, collapse));
+  }
+}
+
+/// The carve under a wide page head (D-1900): the S edge, its gold line and, beside a sidebar, the rounded corner
+/// into it — hanging under the band, over the page's top.
+class _HeadCarve extends StatelessWidget {
+  const _HeadCarve({required this.fold});
+
+  /// 0 at the page's top (a hero under the head: only the corner by the sidebar), 1 scrolled (the S, line, shade).
+  final double fold;
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final shell = ShellScope.maybeOf(context);
+    final join = shell != null && shell.sideChrome > 0 && !shell.fullScreen ? appBarJoin : 0.0;
+    // the waves always (the owner's sketch, D-1900 v3); [fold] only lights the gold line
+    final depth = appBarDepth(wide: true);
+    return IgnorePointer(
+      child: Transform.translate(
+        // laid just under the band (the box sits at the band's bottom, then moves down by its own height)
+        offset: Offset(0, depth + join),
+        child: SizedBox(
+          height: depth + join,
+          child: CustomPaint(
+            foregroundPainter: AppCarveAccent(
+                    depth: depth,
+                    join: join,
+                    rtl: rtl,
+                    phase: 0,
+                    ink: context.colors.kit.warmOnDark,
+                    opacity: 0.6 + 0.4 * fold,
+                    travel: 0.5,
+                  ),
+            child: ClipPath(
+              clipper: AppCarveClipper(depth: depth, join: join, rtl: rtl),
+              child: const AppFieldPaint(child: SizedBox.expand()),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -334,9 +413,10 @@ extension on AppHeader {
     );
     final bar = AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: Material(
+      child: AppFieldPaint(
+        child: Material(
         key: const ValueKey('app.header.phone'),
-        color: c.kit.topBar.withValues(alpha: .94),
+        type: MaterialType.transparency,
         child: Padding(
           padding: EdgeInsets.only(top: top),
           child: ConstrainedBox(
@@ -387,6 +467,7 @@ extension on AppHeader {
           ),
         ),
       ),
+      ),
     );
     return Semantics(
       container: true,
@@ -394,10 +475,51 @@ extension on AppHeader {
       child: Material(
         color: c.background,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          bar,
+          if (color == null && tabs == null)
+            // the owner's sketch (D-1900 v3): the bar's waves hang under it, over the page's top
+            Stack(clipBehavior: Clip.none, children: [
+              bar,
+              const Positioned(left: 0, right: 0, bottom: 0, child: _PhoneWave()),
+            ])
+          else
+            bar,
           if (color != null) AppHeaderStrip(color: color),
           if (tabs != null) _HeaderTabs(child: tabs),
         ]),
+      ),
+    );
+  }
+}
+
+/// The phone bar's waves under it (D-1900 v3): the field under the waves, their gold line, laid just below the bar.
+class _PhoneWave extends StatelessWidget {
+  const _PhoneWave();
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final depth = appBarDepth(wide: false);
+    return IgnorePointer(
+      child: Transform.translate(
+        offset: Offset(0, depth),
+        child: SizedBox(
+          height: depth,
+          child: CustomPaint(
+            foregroundPainter: AppCarveAccent(
+              depth: depth,
+              join: 0,
+              rtl: rtl,
+              phase: 0,
+              ink: context.colors.kit.warmOnDark,
+              opacity: 1,
+              travel: 0.5,
+            ),
+            child: ClipPath(
+              clipper: AppCarveClipper(depth: depth, rtl: rtl),
+              child: const AppFieldPaint(child: SizedBox.expand()),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -420,14 +542,12 @@ class _PhoneMark extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsetsDirectional.only(start: AppSpace.xs, end: AppSpace.xxs),
         child: ExcludeSemantics(
-          // the green mark on a paper plate: it would sink into the dark bar
-          child: Container(
+          // the white + orange mark: the bar is a hero surface
+          child: SizedBox(
             width: AppIconSize.xl,
             height: AppIconSize.xl,
-            padding: const EdgeInsets.all(AppSpace.xxs),
-            decoration: BoxDecoration(color: context.colors.cardBg, borderRadius: AppRadius.chipAll),
             child: Image.asset(
-              'assets/images/logo_mark.png',
+              'assets/images/logo_mark_on_dark.png',
               fit: BoxFit.contain,
               errorBuilder: (context, _, _) =>
                   Icon(Icons.school_rounded, color: context.colors.onHero, size: AppIconSize.lg),
@@ -481,16 +601,37 @@ extension on AppHeader {
     final c = context.colors;
     final tabs = bottom;
     if (tabs == null && actions.isEmpty && leading == null) return const SizedBox.shrink();
+    // only a page's own buttons are left (the shell's bar holds its title): the strip is a piece of the bar's field
+    // with the carve hanging under it, so a hero below runs on from the bar with no canvas band between (D-1921)
+    if (tabs == null) {
+      return Material(
+        type: MaterialType.transparency,
+        child: Stack(clipBehavior: Clip.none, children: [
+          AppFieldPaint(
+            child: IconTheme.merge(
+              data: IconThemeData(color: c.onHero),
+              // the shell bar's carve hangs over the page's top: the buttons sit under it
+              child: Padding(
+                padding: EdgeInsets.only(top: appBarDepth(wide: true)),
+                child: Row(children: [
+                ?leading,
+                const Expanded(child: SizedBox(height: AppTouch.min)),
+                ...actions,
+                const SizedBox(width: AppSpace.xs),
+                ]),
+              ),
+            ),
+          ),
+          const Positioned(left: 0, right: 0, bottom: 0, child: _HeadCarve(fold: 0)),
+        ]),
+      );
+    }
     return Material(
       color: c.background,
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           ?leading,
-          Expanded(
-            child: tabs == null
-                ? const SizedBox(height: AppTouch.min)
-                : SizedBox(height: tabs.preferredSize.height, child: _HeaderTabs(child: tabs)),
-          ),
+          Expanded(child: SizedBox(height: tabs.preferredSize.height, child: _HeaderTabs(child: tabs))),
           ...actions,
           const SizedBox(width: AppSpace.xs),
         ]),
@@ -501,12 +642,21 @@ extension on AppHeader {
 }
 
 class _TitleBlock extends StatelessWidget {
-  const _TitleBlock({required this.title, required this.subtitle, required this.style, required this.collapse});
+  const _TitleBlock({
+    required this.title,
+    required this.subtitle,
+    required this.style,
+    required this.collapse,
+    this.subColor,
+  });
 
   final String title;
   final String? subtitle;
   final TextStyle style;
   final double collapse;
+
+  /// The subtitle's ink (on the green head: the on-hero muted ink); null = the theme's.
+  final Color? subColor;
 
   @override
   Widget build(BuildContext context) {
@@ -532,7 +682,10 @@ class _TitleBlock extends StatelessWidget {
                   opacity: subShare,
                   child: Padding(
                     padding: const EdgeInsets.only(top: AppSpace.xxs),
-                    child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                    child: Text(sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.meta(context).copyWith(color: subColor)),
                   ),
                 ),
               ),
@@ -612,7 +765,8 @@ class _HeaderTabs extends StatelessWidget {
         tabBarTheme: theme.tabBarTheme.copyWith(
           labelColor: c.textDark,
           unselectedLabelColor: c.textMedium,
-          indicatorColor: c.textDark,
+          // D-1935: the chosen tab's rule in the orange accent when the palette has one
+          indicatorColor: c.kit.spark?.color ?? c.textDark,
           indicatorSize: TabBarIndicatorSize.label,
           dividerColor: Colors.transparent,
           overlayColor: WidgetStatePropertyAll(c.textDark.withValues(alpha: 0.06)),

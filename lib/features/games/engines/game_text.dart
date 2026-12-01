@@ -37,3 +37,43 @@ bool gameSameAnswer(String given, String expected) {
   final g = gameNormalize(given);
   return g.isNotEmpty && g == gameNormalize(expected);
 }
+
+/// True when [s] carries Arabic harakat, tanween, shadda or sukun (the marks a case-ending item tests).
+bool gameHasHarakat(String s) => s.runes.any((c) => c >= 0x064B && c <= 0x0652);
+
+/// The letters of [s] in the [gameNormalize] form, each with the set of marks typed on it (tatweel dropped).
+List<(int, Set<int>)> _clusters(String s) {
+  final out = <(int, Set<int>)>[];
+  var space = false;
+  for (final c in s.trim().toLowerCase().runes) {
+    if (c == 0x0640) continue;
+    if (_isMark(c)) {
+      if (out.isNotEmpty) out.last.$2.add(c);
+      continue;
+    }
+    if (c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D || c == 0xA0) {
+      space = true;
+      continue;
+    }
+    if (space && out.isNotEmpty) out.add((0x20, <int>{}));
+    space = false;
+    out.add((_isAlefForm(c) ? 0x0627 : c, <int>{}));
+  }
+  return out;
+}
+
+/// A typed fill-blank answer (review G0-7). The letters are compared as in [gameSameAnswer], so typing without marks
+/// (or leaving some out) is still right, as the shared grading vectors require. But when [expected] carries harakat,
+/// every mark the learner DID type must be one the answer has on that letter: the case ending is what such an item
+/// tests, so العلمَ typed for العلمُ is wrong. The server's fill_blank grader (`games_config.grade`) must apply the
+/// same rule, or such a ranked play is refused as `grade_mismatch`.
+bool gameSameTyped(String given, String expected) {
+  if (!gameSameAnswer(given, expected)) return false;
+  if (!gameHasHarakat(expected)) return true;
+  final g = _clusters(given), e = _clusters(expected);
+  if (g.length != e.length) return false;
+  for (var k = 0; k < g.length; k++) {
+    if (!e[k].$2.containsAll(g[k].$2)) return false;
+  }
+  return true;
+}

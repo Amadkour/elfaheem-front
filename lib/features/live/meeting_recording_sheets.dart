@@ -123,7 +123,7 @@ class CloudDestinationTile extends StatelessWidget {
             color: selected ? c.primaryTint : c.cardBg,
             borderRadius: radius,
             border: Border.all(
-              color: selected ? appInk(context, c.primary) : c.divider,
+              color: selected ? appInk(context, c.primaryFill) : c.divider,
               width: selected ? AppBorder.strong : AppBorder.hairline,
             ),
           ),

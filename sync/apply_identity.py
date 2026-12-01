@@ -440,6 +440,11 @@ def vapid_key(text: str) -> str:
 
 def pubspec(text: str) -> str:
     text = re.sub(r'(adaptive_icon_background: )"#[0-9A-Fa-f]{6}"', rf'\1"{E["ADAPTIVE_ICON_BACKGROUND"]}"', text)
+    # upstream's background is an image since D-1910: gen_brand_assets.py draws Alfaheem's solid colour into it
+    text = re.sub(r'(adaptive_icon_background: "assets/icon/adaptive_icon_background\.png") *# petrol gradient[^\n]*',
+                  rf'\1  # Alfaheem: solid {E["ADAPTIVE_ICON_BACKGROUND"]} (sync/gen_brand_assets.py)', text)
+    text = text.replace('  # the mark on a deep-petrol disc (like the app icon), white + orange in both modes\n',
+                        "  # Alfaheem's mark (sync/keep_paths.txt), on white in both modes\n")
     block = re.search(r'^flutter_native_splash:\n(.*?)(?=\n\S)', text, re.S | re.M)
     if block:
         b = block.group(0)
@@ -540,6 +545,8 @@ def kit_dart(text: str) -> str:
             value = (node or {}).get(_snake(m.group(2)))
             if value:
                 line = f'{m.group(1)}{m.group(2)}: Color(0xFF{value.lstrip("#").upper()}),'
+            elif section == 'brand' and _snake(m.group(2)) in (KIT.get('brand') or {}):
+                line = f'{m.group(1)}{m.group(2)}: null,'   # an optional key Alfaheem leaves out (D-1935: no orange)
             else:
                 print(f'  ! kit_palette_defaults.dart: no Alfaheem value for {section or group}.{key}.{m.group(2)}')
         out.append(line)

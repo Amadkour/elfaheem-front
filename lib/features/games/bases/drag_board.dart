@@ -22,6 +22,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show appMotionOff;
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
@@ -384,7 +385,7 @@ class _TrayTokenState extends State<_TrayToken> {
         ),
         childWhenDragging: Opacity(opacity: 0.25, child: custom != null ? custom(context, tk, false) : _Chip(sf: sf, token: tk, maxWidth: widget.maxWidth, picture: pic)),
         onDragStarted: () {
-          HapticFeedback.lightImpact();
+          GameFeedback.instance.vibrate(GameHaptic.light);
           stageTick(sacred: sf.calm, silent: widget.silent);
         },
         child: Listener(
@@ -594,13 +595,13 @@ class _SlotState extends State<_Slot> {
       onMove: (_) {
         if (!_hover) {
           setState(() => _hover = true);
-          HapticFeedback.selectionClick();
+          GameFeedback.instance.vibrate(GameHaptic.select);
         }
       },
       onLeave: (_) => setState(() => _hover = false),
       onAcceptWithDetails: (d) {
         setState(() => _hover = false);
-        HapticFeedback.mediumImpact();
+        GameFeedback.instance.vibrate(GameHaptic.medium);
         stageTick(sacred: sf.calm, silent: widget.silent);
         widget.onDrop(d.data, s.id);
       },

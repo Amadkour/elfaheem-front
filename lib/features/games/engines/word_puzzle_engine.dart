@@ -192,7 +192,9 @@ class _WordPuzzleEngineState extends State<WordPuzzleEngine> {
       if (right && !_hinted && !_slipped) _score++;
       if (!right) _slipped = true;
     });
-    shell?.report(done: _i + 1, score: _score, correct: right && !_hinted && !_slipped);
+    // a word solved with a hint or after a slip is still solved: the shell cheers (the score already leaves it out),
+    // it never buzzes and resets the streak the moment the child finishes the word (review G0-8)
+    shell?.report(done: _i + 1, score: _score, correct: right);
   }
 
   void _retry() => setState(() {

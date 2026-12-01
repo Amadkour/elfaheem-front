@@ -103,7 +103,8 @@ String accessReasonTextFor(String reason, {DateTime? expiresAt}) {
     case 'course_deleted':
       return _t('تم حذف هذا الكورس ولم يعد متاحاً', 'This course was deleted and is no longer available');
     case 'org_subscription_required':
-      return _t('اشتراك المؤسسة غير مفعّل — تواصل مع إدارة المؤسسة', "The organization's subscription is not active — contact the organization");
+      return _t('مؤسستك تطلب اشتراكاً في حسابك لتفتح دوراتها — اشترك من صفحة الاشتراك أو تواصل مع إدارة المؤسسة',
+          'Your organization asks for an account subscription to open its courses — subscribe from the subscription page or contact the organization');
     case 'not_enrolled':
       return _t('اشترك في الكورس لتفتح هذا المحتوى', 'Subscribe to the course to open this content');
     default:
@@ -160,6 +161,9 @@ class CourseAccessApi {
 
 /// How the course page's bottom bar / side card behaves.
 enum EnrollBarMode { subscribe, renew, pending, support, hidden }
+
+/// The access reason of a course whose organization asks its students for an account subscription (D-1928).
+const kOrgSubscriptionRequired = 'org_subscription_required';
 
 /// [enrolled] = the course's `is_enrolled`; [access] = its `access` block (null on an older server).
 EnrollBarMode enrollBarMode({required bool enrolled, CourseAccess? access}) {

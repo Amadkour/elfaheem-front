@@ -103,7 +103,7 @@ class RecommendedCoursesField extends StatelessWidget {
                 padding:
                 const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: context.colors.primary.withValues(alpha: 0.10),
+                  color: context.colors.primaryFill.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(

@@ -150,18 +150,20 @@ class PublicProfile {
 
   static List _list(Object? v) => v is List ? v : const [];
 
-  static PublicProfile? fromJson(Object? j) {
+  /// [owner]: the owner's own preview (GET /me/public-profile) - a person with no username yet still sees their page
+  /// (a visitor's page always has one, D-1931).
+  static PublicProfile? fromJson(Object? j, {bool owner = false}) {
     if (j is! Map) return null;
     final id = _pInt(j['id']);
     final raw = _pStr(j['username']);
     final username = raw == null ? '' : UsernameRules.normalize(raw);
-    if (id <= 0 || username.isEmpty) return null;
+    if (id <= 0 || (username.isEmpty && !owner)) return null;
     final spec = j['specialization'] is Map ? j['specialization'] as Map : const {};
     final courses = <CourseModel>[for (final c in _list(j['courses'])) ?_course(c)];
     return PublicProfile(
       kind: _pStr(j['kind']) ?? 'person',
       id: id,
-      name: _pStr(j['name']) ?? '@$username',
+      name: _pStr(j['name']) ?? (username.isEmpty ? '' : '@$username'),
       username: username,
       imageUrl: _pStr(j['image_url']),
       bio: _pStr(j['bio']),
@@ -371,7 +373,7 @@ class MyPublicProfile {
       live: j['live'] == true,
       link: _pStr(j['link']),
       blocked: _pStr(j['blocked']),
-      profile: PublicProfile.fromJson(j['profile']),
+      profile: PublicProfile.fromJson(j['profile'], owner: true),
     );
   }
 }

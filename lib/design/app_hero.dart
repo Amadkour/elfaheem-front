@@ -20,8 +20,11 @@ import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitSet
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import 'app_area.dart';
+import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppCarveClipper, AppCarveAccent, appBarDepth, appBarJoin, appEdgeSweep;
+import 'app_shell_nav.dart' show ShellScope;
 import 'app_contrast.dart' show passesContrast;
 import 'app_motion_kit.dart';
+import 'app_page_bleed.dart' show appBleedCarve;
 import 'app_responsive.dart' show Breakpoints;
 import 'app_tokens.dart';
 
@@ -59,13 +62,81 @@ class AppHeroSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = set ?? AppAreaScope.of(context);
+    // D-1900: a full-bleed hero inside the shell is the window's green field (one piece with the bar and the sidebar);
+    // a rounded hero card keeps its own gradient
+    final field = borderRadius == BorderRadius.zero && AppFieldScope.keyOf(context) != null;
     return ClipRRect(
       borderRadius: borderRadius,
       child: Stack(children: [
-        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: gradientOf(context, s)))),
+        Positioned.fill(
+          child: field
+              ? const AppFieldPaint(child: SizedBox.expand())
+              : DecoratedBox(decoration: BoxDecoration(gradient: gradientOf(context, s))),
+        ),
         if (shapes) Positioned.fill(child: AppDriftShapes(set: s, scroll: scroll, compact: !_wideOf(context))),
         child,
       ]),
+    );
+  }
+}
+
+/// A full-bleed page head's carved bottom (D-1900): [child] (an [AppHeroSurface] or any band painting the field) is
+/// clipped by the S edge, the gold line runs along it and, beside a sidebar, the edge turns down into the sidebar
+/// with a rounded corner. The edge cuts into the head's own bottom: add [roomOf] to the content's bottom padding so
+/// nothing is clipped. Rounded hero CARDS do not use it.
+///
+///   AppCarvedHead(child: AppHeroSurface(child: Padding(padding: EdgeInsets.only(bottom: gap + AppCarvedHead.roomOf(context)), ...)))
+class AppCarvedHead extends StatelessWidget {
+  const AppCarvedHead({super.key, required this.child, this.wide, this.join, this.depth, this.joinSize});
+
+  final Widget child;
+
+  /// Default: the window is at least [Breakpoints.mobile] wide.
+  final bool? wide;
+
+  /// Default: the rounded corner into the sidebar while a sidebar is beside the page ([joinOf]).
+  final bool? join;
+
+  /// A bar-like head's own depth / corner (the org page head: [AppHeroMetrics.carveBarWide] and
+  /// [AppHeroMetrics.carveJoinBar]); default: the hero's ([depthOf], [joinOf]).
+  final double? depth, joinSize;
+
+  /// How deep the S reaches.
+  static double depthOf(BuildContext context, {bool? wide}) =>
+      appEdgeSweep
+          ? appBarDepth(wide: wide ?? _wideOf(context))
+          : (wide ?? _wideOf(context)) ? AppHeroMetrics.carveHeroWide : AppHeroMetrics.carveHeroPhone;
+
+  /// The corner into the sidebar: only while the shell draws one beside the page.
+  static double joinOf(BuildContext context) {
+    final shell = ShellScope.maybeOf(context);
+    return shell != null && shell.sideChrome > 0 && !shell.fullScreen
+        ? (appEdgeSweep ? appBarJoin : AppHeroMetrics.carveJoin)
+        : 0.0;
+  }
+
+  /// The room the carve takes off the head's bottom.
+  static double roomOf(BuildContext context, {bool? wide, bool? join}) =>
+      depthOf(context, wide: wide) + ((join ?? true) ? joinOf(context) : 0.0);
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final depth = this.depth ?? depthOf(context, wide: wide);
+    final j = (join ?? true) && joinOf(context) > 0 ? (joinSize ?? joinOf(context)) : 0.0;
+    return CustomPaint(
+      foregroundPainter: AppCarveAccent(
+        depth: depth,
+        join: j,
+        rtl: rtl,
+        phase: 0,
+        ink: context.colors.kit.warmOnDark,
+        opacity: 1,
+        travel: 0.5,
+      ),
+      // on a wide card page the head runs edge to edge: the room paints the gutters beside it (D-1900 v8)
+      child: appBleedCarve(context, depth: depth, join: j, rtl: rtl, child: child) ??
+          ClipPath(clipper: AppCarveClipper(depth: depth, join: j, rtl: rtl), child: child),
     );
   }
 }
@@ -157,6 +228,7 @@ class AppHero extends StatelessWidget {
     this.overlap = true,
     this.wipe = true,
     this.scroll,
+    this.surface = true,
   });
 
   final String title;
@@ -203,6 +275,9 @@ class AppHero extends StatelessWidget {
   /// For the shapes' parallax.
   final ScrollController? scroll;
 
+  /// False: the content only, on a surface someone else paints (AppFoldHead's one container, D-1900).
+  final bool surface;
+
   /// The leading box: 56 on phones, 72 from 700 px.
   static double leadingSize(bool wide) => wide ? AppDashSize.avatar : AppDashSize.avatarSm;
 
@@ -213,7 +288,8 @@ class AppHero extends StatelessWidget {
     return passesContrast(c.kit.warmOnDark, set.heroStops) ? c.kit.warmOnDark : c.onHero;
   }
 
-  Widget _title(BuildContext context, TextStyle style) {
+  /// [squiggleInk]: the kicker's ink (D-1910: the line under the key word is the hero's warm kicker colour).
+  Widget _title(BuildContext context, TextStyle style, Color squiggleInk) {
     final word = squiggle?.trim();
     final at = word == null || word.isEmpty ? -1 : title.indexOf(word);
     final text = at < 0
@@ -224,7 +300,7 @@ class AppHero extends StatelessWidget {
               WidgetSpan(
                 alignment: PlaceholderAlignment.baseline,
                 baseline: TextBaseline.alphabetic,
-                child: AppSquiggle(child: Text(word!, style: style)),
+                child: AppSquiggle(color: squiggleInk, child: Text(word!, style: style)),
               ),
               if (at + word.length < title.length) TextSpan(text: title.substring(at + word.length)),
             ]),
@@ -242,7 +318,9 @@ class AppHero extends StatelessWidget {
     final wide = _wideOf(context);
     final playful = AppAreaScope.playful(context);
     final ride = overlap ? context.dependOnInheritedWidgetOfExactType<_OverlapInfo>()?.overlap : null;
-    final bottomPad = ride != null ? AppHeroMetrics.padBottom(ride) : (wide ? AppSpace.lg : AppSpace.md);
+    // D-1900: the carved S edge (and, beside a sidebar, the rounded corner into it) under the content
+    final carve = surface ? AppCarvedHead.roomOf(context) : 0.0;
+    final bottomPad = (ride != null ? AppHeroMetrics.padBottom(ride) : (wide ? AppSpace.lg : AppSpace.md)) + carve;
     final pad = EdgeInsetsDirectional.fromSTEB(
       wide ? AppSpace.lg : AppSpace.md,
       wide ? AppHeroMetrics.padTopWide : AppHeroMetrics.padTopPhone,
@@ -260,7 +338,7 @@ class AppHero extends StatelessWidget {
             style: AppType.kicker(context).copyWith(color: kickerInk(context, s))),
         const SizedBox(height: AppSpace.xxs),
       ],
-      _title(context, titleStyle),
+      _title(context, titleStyle, kickerInk(context, s)),
       if (sub != null && sub.isNotEmpty) ...[
         const SizedBox(height: AppSpace.xs),
         Text(sub,
@@ -332,11 +410,10 @@ class AppHero extends StatelessWidget {
       ]);
     }
 
-    Widget hero = AppHeroSurface(
-      set: s,
-      scroll: scroll,
-      child: Padding(padding: pad, child: DefaultTextStyle.merge(style: TextStyle(color: c.onHero), child: body)),
-    );
+    final content = Padding(padding: pad, child: DefaultTextStyle.merge(style: TextStyle(color: c.onHero), child: body));
+    Widget hero = content;
+    // inside the shell the surface is the window's green field (AppHeroSurface)
+    if (surface) hero = AppCarvedHead(child: AppHeroSurface(set: s, scroll: scroll, child: content));
     if (wipe) hero = AppWipe(group: 'hero', child: hero);
     return hero;
   }

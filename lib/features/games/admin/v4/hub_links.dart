@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/games/admin/v4/analytics_page.dart';
 import 'package:flutter_education_app/features/admin/rewards/admin_rewards_page.dart';
 import 'package:flutter_education_app/features/games/admin/v4/bank_page.dart';
-import 'package:flutter_education_app/features/games/admin/v4/breaks_page.dart';
 import 'package:flutter_education_app/features/games/admin/v4/cosmetics_page.dart';
 import 'package:flutter_education_app/features/games/admin/v4/seed_page.dart';
 import 'package:flutter_education_app/features/games/admin/v4/hub_api.dart';
@@ -90,16 +89,6 @@ List<GamesHubLink> gamesHubBuiltInLinks() => [
         icon: Icons.emoji_events_rounded,
         sort: 70,
         open: (c) => _push(c, const AdminRewardsPage()),
-      ),
-      GamesHubLink(
-        id: 'breaks',
-        titleAr: 'الاستراحات وأولياء الأمور',
-        titleEn: 'Breaks & parents',
-        subAr: 'العب الآن وتذكير الاستراحة وملخص ولي الأمر',
-        subEn: 'Play now, break reminders and the parent summary',
-        icon: Icons.self_improvement_rounded,
-        sort: 80,
-        open: (c) => _push(c, const GamesBreaksPage()),
       ),
       GamesHubLink(
         id: 'cosmetics',

@@ -96,7 +96,8 @@ void main() {
       ));
       await tester.pump();
       final hero = tester.getSize(find.byKey(heroKey));
-      expect(hero.height, lessThanOrEqualTo(AppHeroMetrics.maxStudentPhone), reason: '$lang hero ${hero.height}');
+      // D-1900: the carved S edge adds its depth under the content
+      expect(hero.height, lessThanOrEqualTo(AppHeroMetrics.maxStudentPhone + AppHeroMetrics.carveHeroPhone), reason: '$lang hero ${hero.height}');
       final top = tester.getTopLeft(find.byKey(cardKey)).dy - tester.getTopLeft(find.byKey(heroKey)).dy;
       expect(top, lessThanOrEqualTo(AppHeroMetrics.firstCardBy), reason: '$lang card top $top');
       expect(top, closeTo(hero.height - AppHeroMetrics.overlapStudentPhone, .5));

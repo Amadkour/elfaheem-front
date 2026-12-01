@@ -5,7 +5,8 @@
 // not enrolled.
 //
 //   hero    the learn area's band: the spiral book in the subject's colour with "اضغط على الكتاب" (tap → the
-//           spread with the facts and the first lessons; a phone opens it in a sheet), the grade and the kind pills,
+//           spread with the facts and the first lessons, in place: tap again or "أغلق الكتاب" closes it; the closed
+//           book is half the page wide, at most AppHeroMetrics.bookMaxWide), the grade and the kind pills,
 //           the title, "المعلم" + the name, the lessons and rating chips
 //   body    the price card ("١٩٩ ريال في الشهر", "احجز المادة", "شوف مقدمة المادة"), the extra cards (a booking
 //           of this subject, the payment status, a live class), "وش بتاخذ في المادة", the teacher, "تشمل",
@@ -15,6 +16,8 @@
 // Never a student count (privacy). Wording: "دورة", "حصة" / "درس", never "جلسة" or "كورس".
 // Motion (subject page): M12 on the book, M1 on the cards, M9 on taps.
 library;
+
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -113,7 +116,7 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
 
   SubjectGuestSpace get w => widget;
 
-  Widget _book({required bool open, required Size size, bool chip = true}) => SubjectBook(
+  Widget _book({required SubjectBookFace face, required Size size, bool chip = true}) => SubjectBook(
         title: w.title,
         subject: w.subject,
         grade: w.grade,
@@ -121,29 +124,12 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
         facts: w.facts,
         note: w.bookNote,
         toc: [for (final s in w.steps.take(4)) s.title],
-        open: open,
+        face: face,
         size: size,
         showOpenChip: chip,
       );
 
-  void _tapBook(bool phone) {
-    if (!phone) {
-      setState(() => _open = !_open);
-      return;
-    }
-    showAppSheet<void>(
-      context,
-      (ctx) => AppAreaScope(
-        area: AppArea.learn,
-        child: AppSheetContent(
-          title: w.title,
-          children: [
-            Center(child: FittedBox(fit: BoxFit.scaleDown, child: _book(open: true, size: kSubjectBookSheet))),
-          ],
-        ),
-      ),
-    );
-  }
+  void _tapBook() => setState(() => _open = !_open);
 
   @override
   Widget build(BuildContext context) => AppAreaScope(
@@ -165,7 +151,7 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
           Widget view = CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
             slivers: [
-              SliverToBoxAdapter(child: AppHeroOverlap(hero: _hero(context, phone: phone), body: body)),
+              SliverToBoxAdapter(child: AppHeroOverlap(hero: _hero(context, phone: phone, width: width), body: body)),
               const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
             ],
           );
@@ -178,7 +164,7 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
 
   // ── hero ───────────────────────────────────────────────────────────────────
 
-  Widget _hero(BuildContext context, {required bool phone}) {
+  Widget _hero(BuildContext context, {required bool phone, required double width}) {
     final c = context.colors;
     final menu = [
       for (final a in w.menu)
@@ -205,31 +191,22 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
           ],
         ),
     ]);
-    final book = Semantics(
-      button: true,
-      label: 'sb_subj_tap_book_hint'.tr,
-      child: GestureDetector(
-        onTap: () => _tapBook(phone),
-        child: AppWobble(
-          child: phone
-              // the wide book drawn smaller: every line of its cover stays (the phone size drops them)
-              ? SizedBox.fromSize(
-                  size: kSubjectBookSheet,
-                  child: FittedBox(child: _book(open: false, size: kSubjectBookWide)),
-                )
-              : _book(open: _open, size: kSubjectBookWide),
-        ),
-      ),
+    // the closed book is half the page wide (at most AppHeroMetrics.bookMaxWide); it opens in place, its two
+    // pages sharing the row (phone) or the room beside the text (wide)
+    final inner = math.min(width - 2 * (phone ? AppSpace.md : AppSpace.lg), AppWidth.content.max);
+    // the closed book is at most half the row, so the open spread (two pages) fits it
+    final closed = subjectBookSize(math.min(subjectBookClosed(width).width, inner / 2));
+    final bookBlock = SubjectBookStage(
+      open: _open,
+      onToggle: _tapBook,
+      closed: closed,
+      book: (face, size) => _book(face: face, size: size),
     );
-    final bookBlock = Column(mainAxisSize: MainAxisSize.min, children: [
-      book,
-      const SizedBox(height: AppSpace.sm),
-      if (!_open || phone) const FittedBox(fit: BoxFit.scaleDown, child: SubjectBookHint()),
-    ]);
     final info = _info(context, phone: phone);
     final content = phone
         ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Center(child: bookBlock),
+            // the book on the end side (left in Arabic): it opens toward the start over the free room (D-1929)
+            Align(alignment: AlignmentDirectional.centerEnd, child: bookBlock),
             const SizedBox(height: AppSpace.lg),
             info,
           ])
@@ -238,7 +215,8 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
             const SizedBox(width: AppSpace.xxl),
             Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.md), child: bookBlock),
           ]);
-    return AppHeroSurface(
+    // D-1900: the field with the carved S bottom, like AppHero
+    return AppCarvedHead(wide: !phone, child: AppHeroSurface(
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -246,7 +224,7 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
             phone ? AppSpace.md : AppSpace.lg,
             AppSpace.xs,
             phone ? AppSpace.md : AppSpace.lg,
-            (phone ? AppHeroMetrics.overlapStudentPhone : AppHeroMetrics.overlapWide) + AppSpace.md,
+            (phone ? AppHeroMetrics.overlapStudentPhone : AppHeroMetrics.overlapWide) + AppSpace.md + AppCarvedHead.roomOf(context, wide: !phone),
           ),
           child: Center(
             child: ConstrainedBox(
@@ -256,7 +234,7 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   Widget _info(BuildContext context, {required bool phone}) {

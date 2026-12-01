@@ -104,7 +104,8 @@ void main() {
       final p = TeacherProfile.fromJson(profileJson());
       expect(p.userId, 7);
       expect(p.gender, 'female');
-      expect(p.subjects, ['quran', 'tajweed']); // an unknown subject is dropped
+      // every server subject is kept, even one the catalogue has not named yet (an admin-added specialty)
+      expect(p.subjects, ['quran', 'tajweed', 'chemistry']);
       expect(p.sessionTypes, ['individual', 'group']);
       expect(p.delivery, ['online']);
       expect(p.approved, isTrue);
@@ -388,6 +389,41 @@ void main() {
       expect(bodies['queue'], {'status': 'pending', 'subject': 'fiqh', 'page': 1});
       await TeachersApi().reject(7, '  Blurry  ');
       expect(bodies['reject'], isNotNull);
+    });
+  });
+
+  group('V5 fix round (teachers)', () {
+    test('a subject outside the catalogue is kept on read and on save', () {
+      // no GET /teachers/specialties yet: an admin-added specialty is still the teacher's subject
+      final p = TeacherProfile.fromJson({'user_id': 9, 'subjects': ['v5fix_only'], 'status': 'pending'});
+      expect(p.subjects, ['v5fix_only']);
+      final d = TeacherProfileDraft.of(p)..subjects = ['v5fix_only', 'quran', 'v5fix_only'];
+      expect(d.toJson()['subjects'], ['quran', 'v5fix_only']);
+      // with no name known, the label falls back to the key
+      expect(teacherSubjectLabel('v5fix_only'), 'v5fix_only');
+    });
+
+    test('a student package with no review fields is approved', () {
+      final p = TeacherPackage.fromJson({'id': 3, 'status': 'published'});
+      expect(p.reviewStatus, isNull);
+      expect(p.approved, isTrue);
+      expect(packageReviewState(p), PackageReviewState.approved);
+      expect(TeacherPackage.fromJson({'id': 4, 'status': 'closed'}).approved, isTrue);
+      expect(TeacherPackage.fromJson({'id': 5, 'status': 'draft'}).approved, isFalse);
+    });
+
+    test('bad_document without accept shows the server sentence; changed_since_review has both languages', () {
+      final bad = ApiException(statusCode: 400, message: 'x', code: 'bad_document', body: {
+        'detail': {'code': 'bad_document', 'message': 'الملف تالف'},
+      });
+      expect(teachersErrorText(bad), 'الملف تالف');
+      final changed = ApiException(statusCode: 409, message: 'x', code: 'changed_since_review', body: {
+        'detail': {'code': 'changed_since_review', 'message': 'تغيّرت'},
+      });
+      AppConfig.lang = 'en';
+      expect(teachersErrorText(changed), 'The teacher changed this package since you opened it — reload');
+      AppConfig.lang = 'ar';
+      expect(teachersErrorText(changed), contains('أعد التحميل'));
     });
   });
 

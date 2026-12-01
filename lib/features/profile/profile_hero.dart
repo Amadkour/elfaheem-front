@@ -307,7 +307,7 @@ class ProfileAvatar extends StatelessWidget {
                 width: AppIconSize.xl,
                 height: AppIconSize.xl,
                 decoration: BoxDecoration(
-                  color: c.primary,
+                  color: c.primaryFill,
                   shape: BoxShape.circle,
                   border: Border.all(color: c.cardBg, width: AppBorder.focus),
                 ),

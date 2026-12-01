@@ -6,7 +6,10 @@
 // same table on the server, so this file replaces nothing there; the Quran pages link here.
 library;
 
+import 'dart:typed_data';
+
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
 
@@ -34,7 +37,7 @@ String teacherSubjectLabel(String s) => switch (s) {
       'tajweed' => _t('التجويد', 'Tajweed'),
       'fiqh' => _t('الفقه', 'Fiqh'),
       'nahw' => _t('النحو', 'Arabic grammar'),
-      _ => s,
+      _ => teacherSpecialtyName(s) ?? s,
     };
 
 String teacherGenderLabel(String? g) => switch (g) {
@@ -132,7 +135,16 @@ String formatYmd(DateTime d) => _ymd(d);
 // ── teacher profile ──────────────────────────────────────────────────────────
 
 class TeacherDoc {
-  const TeacherDoc({required this.id, required this.docType, required this.fileName, this.status = 'pending', this.rejectionReason, this.size});
+  const TeacherDoc({
+    required this.id,
+    required this.docType,
+    required this.fileName,
+    this.status = 'pending',
+    this.rejectionReason,
+    this.size,
+    this.typeId,
+    this.specialtyKey,
+  });
 
   factory TeacherDoc.fromJson(Map<String, dynamic> j) => TeacherDoc(
         id: _int(j['id']),
@@ -141,11 +153,17 @@ class TeacherDoc {
         status: _str(j['status']).isEmpty ? 'pending' : _str(j['status']),
         rejectionReason: _strOrNull(j['rejection_reason']),
         size: _intOrNull(j['size'] ?? j['file_size']),
+        typeId: _intOrNull(j['required_document_type_id']),
+        specialtyKey: _strOrNull(j['specialty_key']),
       );
 
   final int id;
   final String docType, fileName, status;
   final String? rejectionReason;
+
+  /// V5: the required document type this file fulfils (null = a free document) and the specialty it is for.
+  final int? typeId;
+  final String? specialtyKey;
 
   /// Bytes, when the server sends it (the contract does not promise it; the wizard knows it at upload).
   final int? size;
@@ -195,6 +213,8 @@ class TeacherProfile {
     this.nextFreeIsDay = false,
     this.packages = const [],
     this.reviews = const [],
+    this.verified = const [],
+    this.documentsMissing = const [],
   });
 
   /// No profile yet (GET /me/teacher-profile answered 404 `no_profile`): a fresh draft.
@@ -203,12 +223,15 @@ class TeacherProfile {
   factory TeacherProfile.fromJson(Object? raw) {
     final j = _map(raw);
     final g = _str(j['gender']);
+    // the badges first: they teach the catalogue a specialty's names before the subjects are read
+    final verified = [for (final b in _maps(j['verified_specialties'])) TeacherBadge.fromJson(b)];
     return TeacherProfile(
       userId: _int(j['user_id'] ?? j['id']),
       name: _str(j['name']),
       avatarUrl: _strOrNull(j['avatar_url']),
       gender: switch (g) { 'male' || 'm' => 'male', 'female' || 'f' => 'female', _ => null },
-      subjects: [for (final s in _strs(j['subjects'])) if (kTeacherSubjects.contains(s)) s],
+      // every server subject is kept, even one the catalogue has not taught this app yet: only pickers filter
+      subjects: [for (final s in _strs(j['subjects'])) if (s.trim().isNotEmpty) s],
       bio: _str(j['bio']),
       qualifications: _str(j['qualifications']),
       languages: _strs(j['languages']),
@@ -228,6 +251,8 @@ class TeacherProfile {
       nextFreeIsDay: _str(j['next_free_kind']) == 'day',
       packages: [for (final p in _maps(j['packages'])) TeacherPackage.fromJson(p)],
       reviews: [for (final r in _maps(j['reviews'])) TeacherReview.fromJson(r)],
+      verified: verified,
+      documentsMissing: [for (final m in _maps(j['documents_missing'])) TeacherMissingDoc.fromJson(m)],
     );
   }
 
@@ -257,6 +282,12 @@ class TeacherProfile {
   final bool nextFreeIsDay;
   final List<TeacherPackage> packages;
   final List<TeacherReview> reviews;
+
+  /// V5: the specialties an admin verified ("Verified Quran Teacher"), in the catalogue's order.
+  final List<TeacherBadge> verified;
+
+  /// V5 (the owner's and the admins' view): the required documents still owed, one per specialty and type.
+  final List<TeacherMissingDoc> documentsMissing;
 
   bool get exists => status != 'none';
   bool get approved => status == 'approved';
@@ -313,7 +344,12 @@ class TeacherProfileDraft {
   Map<String, dynamic> toJson() => {
         'name': name.trim(),
         'gender': gender,
-        'subjects': [for (final s in kTeacherSubjects) if (subjects.contains(s)) s],
+        'subjects': [
+          for (final s in kTeacherSubjects) if (subjects.contains(s)) s,
+          // a subject outside the built-in four is sent as is: dropping it because the catalogue is not loaded
+          // yet would remove an admin-added specialty from the profile
+          for (final s in {...subjects}) if (!kTeacherSubjects.contains(s) && s.trim().isNotEmpty) s,
+        ],
         'bio': bio.trim(),
         'qualifications': qualifications.trim(),
         'languages': [for (final l in languages) if (l.trim().isNotEmpty) l.trim()],
@@ -337,7 +373,7 @@ enum TeacherStep { profile, subjects, documents, review }
 
 /// The first problem of one wizard step (null = the step may be left). Mirrors the server's `profile_incomplete`
 /// (name, gender, ≥ 1 subject, bio, ≥ 1 document) plus the ranges the fields allow.
-String? teacherStepError(TeacherStep step, TeacherProfileDraft d, {int documents = 0}) {
+String? teacherStepError(TeacherStep step, TeacherProfileDraft d, {int documents = 0, List<TeacherMissingDoc> missing = const []}) {
   switch (step) {
     case TeacherStep.profile:
       if (d.name.trim().length < 2) return _t('اكتب اسمك كما يراه الطلاب', 'Write your name as students will see it');
@@ -353,11 +389,15 @@ String? teacherStepError(TeacherStep step, TeacherProfileDraft d, {int documents
       return null;
     case TeacherStep.documents:
       if (documents < 1) return _t('أرفق مستنداً واحداً على الأقل (إجازة أو شهادة)', 'Attach at least one document (an ijazah or a certificate)');
+      if (missing.isNotEmpty) {
+        return _t('ارفع المستندات المطلوبة أولاً: ${missing.map((m) => m.title).join('، ')}',
+            'Upload the required documents first: ${missing.map((m) => m.title).join(', ')}');
+      }
       return null;
     case TeacherStep.review:
       for (final s in TeacherStep.values) {
         if (s == TeacherStep.review) break;
-        final e = teacherStepError(s, d, documents: documents);
+        final e = teacherStepError(s, d, documents: documents, missing: missing);
         if (e != null) return e;
       }
       return null;
@@ -365,10 +405,10 @@ String? teacherStepError(TeacherStep step, TeacherProfileDraft d, {int documents
 }
 
 /// The first step with a problem (the review step's "Fix" goes there), null when the draft can be submitted.
-TeacherStep? teacherFirstBadStep(TeacherProfileDraft d, {int documents = 0}) {
+TeacherStep? teacherFirstBadStep(TeacherProfileDraft d, {int documents = 0, List<TeacherMissingDoc> missing = const []}) {
   for (final s in TeacherStep.values) {
     if (s == TeacherStep.review) break;
-    if (teacherStepError(s, d, documents: documents) != null) return s;
+    if (teacherStepError(s, d, documents: documents, missing: missing) != null) return s;
   }
   return null;
 }
@@ -380,6 +420,290 @@ String? teacherDocPickError(String fileName, int bytes) {
   if (bytes <= 0) return _t('الملف فارغ', 'The file is empty');
   if (bytes > kTeacherDocMaxBytes) return _t('الملف أكبر من 10 ميجابايت', 'The file is larger than 10 MB');
   return null;
+}
+
+// ── specialties (V5 T3, D-1935..) ─────────────────────────────────────────────
+
+/// What the app knows of the server's specialty catalogue (key → Arabic, English name): filled by
+/// GET /teachers/specialties and by every card's verified badges, so a specialty a super admin added after this
+/// build is still named (and kept on a card).
+final Map<String, (String, String)> _specialtyNames = {};
+
+/// Remembers a specialty's two names (a blank name keeps what was known).
+void teacherRememberSpecialty(String key, String nameAr, String nameEn) {
+  if (key.isEmpty) return;
+  final was = _specialtyNames[key];
+  _specialtyNames[key] = (nameAr.isEmpty ? (was?.$1 ?? key) : nameAr, nameEn.isEmpty ? (was?.$2 ?? key) : nameEn);
+}
+
+/// The catalogue name of [key] in the reader's language, or null when the app has not seen it.
+String? teacherSpecialtyName(String key) {
+  final n = _specialtyNames[key];
+  return n == null ? null : _t(n.$1, n.$2);
+}
+
+/// A built-in subject or one the catalogue named.
+bool teacherKnownSpecialty(String key) => kTeacherSubjects.contains(key) || _specialtyNames.containsKey(key);
+
+/// The file kinds a required document may take (the server's order).
+const List<String> kTeacherDocKinds = ['pdf', 'jpg', 'png', 'webp'];
+
+/// The platform's cap for one document, in MB.
+const int kTeacherDocPlatformMaxMb = 10;
+
+/// The picker's extensions for [accept] kinds (jpg also takes .jpeg).
+List<String> teacherDocExtensionsFor(List<String> accept) => [
+      for (final k in accept.isEmpty ? kTeacherDocKinds : accept) ...[k, if (k == 'jpg') 'jpeg'],
+    ];
+
+/// "PDF, JPG" in the reader's language list.
+String teacherDocKindsLabel(List<String> accept) =>
+    (accept.isEmpty ? kTeacherDocKinds : accept).map((k) => k.toUpperCase()).join(_t('، ', ', '));
+
+/// One document type a specialty asks for (`required_documents[]` of GET /teachers/specialties).
+class TeacherDocType {
+  const TeacherDocType({
+    required this.id,
+    this.key = '',
+    this.titleAr = '',
+    this.titleEn = '',
+    this.descriptionAr,
+    this.descriptionEn,
+    this.iconName,
+    this.isRequired = true,
+    this.groupKey,
+    this.countryCodes = const [],
+    this.allSpecialties = true,
+    this.accept = kTeacherDocKinds,
+    this.maxMb = kTeacherDocPlatformMaxMb,
+  });
+
+  factory TeacherDocType.fromJson(Map<String, dynamic> j) {
+    final accept = [for (final k in _strs(j['accept'])) if (kTeacherDocKinds.contains(k.toLowerCase())) k.toLowerCase()];
+    final mb = _int(j['max_mb'], kTeacherDocPlatformMaxMb);
+    return TeacherDocType(
+      id: _int(j['id']),
+      key: _str(j['key']),
+      titleAr: _str(j['title_ar'] ?? j['title']),
+      titleEn: _str(j['title_en'] ?? j['title_ar'] ?? j['title']),
+      descriptionAr: _strOrNull(j['description_ar']),
+      descriptionEn: _strOrNull(j['description_en']),
+      iconName: _strOrNull(j['icon_name']),
+      isRequired: j['is_required'] != false,
+      groupKey: _strOrNull(j['group_key']),
+      countryCodes: _strs(j['country_codes']),
+      allSpecialties: j['all_specialties'] != false,
+      accept: accept.isEmpty ? kTeacherDocKinds : accept,
+      maxMb: mb < 1 || mb > kTeacherDocPlatformMaxMb ? kTeacherDocPlatformMaxMb : mb,
+    );
+  }
+
+  final int id;
+  final String key, titleAr, titleEn;
+  final String? descriptionAr, descriptionEn, iconName, groupKey;
+  final bool isRequired;
+
+  /// Empty = asked in every country; otherwise only of a teacher living in one of them.
+  final List<String> countryCodes;
+
+  /// Asked of every specialty (listed once, not per specialty).
+  final bool allSpecialties;
+  final List<String> accept;
+  final int maxMb;
+
+  String get title => _t(titleAr, titleEn.isEmpty ? titleAr : titleEn);
+  String? get description => AppConfig.lang == 'ar' ? descriptionAr : (descriptionEn ?? descriptionAr);
+
+  /// "PDF, JPG · up to 5 MB".
+  String get rulesLabel => '${teacherDocKindsLabel(accept)} · ${_t('حتى $maxMb ميجابايت', 'up to $maxMb MB')}';
+}
+
+/// One specialty of the catalogue (GET /teachers/specialties, or the super admin's list).
+class TeacherSpecialty {
+  const TeacherSpecialty({
+    required this.key,
+    this.nameAr = '',
+    this.nameEn = '',
+    this.badgeAr = '',
+    this.badgeEn = '',
+    this.enabled = true,
+    this.sort = 0,
+    this.documents = const [],
+  });
+
+  factory TeacherSpecialty.fromJson(Map<String, dynamic> j) {
+    final s = TeacherSpecialty(
+      key: _str(j['key']),
+      nameAr: _str(j['name_ar'] ?? j['name']),
+      nameEn: _str(j['name_en'] ?? j['name']),
+      badgeAr: _str(j['badge_ar']),
+      badgeEn: _str(j['badge_en']),
+      enabled: j['enabled'] != false,
+      sort: _int(j['sort']),
+      documents: [for (final d in _maps(j['required_documents'])) TeacherDocType.fromJson(d)],
+    );
+    teacherRememberSpecialty(s.key, s.nameAr, s.nameEn);
+    return s;
+  }
+
+  final String key, nameAr, nameEn, badgeAr, badgeEn;
+  final bool enabled;
+  final int sort;
+  final List<TeacherDocType> documents;
+
+  String get name => _t(nameAr.isEmpty ? key : nameAr, nameEn.isEmpty ? (nameAr.isEmpty ? key : nameAr) : nameEn);
+
+  /// The badge of a verified teacher; the server's own words, else `Verified <name> Teacher`.
+  String get badge => _t(badgeAr.isEmpty ? 'معلم ${nameAr.isEmpty ? key : nameAr} موثّق' : badgeAr,
+      badgeEn.isEmpty ? 'Verified ${nameEn.isEmpty ? key : nameEn} Teacher' : badgeEn);
+
+  Map<String, dynamic> toAdminJson() => {
+        'key': key,
+        'name_ar': nameAr.trim(),
+        'name_en': nameEn.trim(),
+        'badge_ar': badgeAr.trim().isEmpty ? null : badgeAr.trim(),
+        'badge_en': badgeEn.trim().isEmpty ? null : badgeEn.trim(),
+        'enabled': enabled,
+        'sort': sort,
+      };
+}
+
+List<TeacherSpecialty> teacherSpecialtiesFromJson(Object? raw) {
+  final items = raw is Map ? raw['items'] : raw;
+  return [for (final m in _maps(items)) TeacherSpecialty.fromJson(m)];
+}
+
+/// The built-in four, for when the catalogue cannot be read (the server's seed has the same keys).
+List<TeacherSpecialty> teacherDefaultSpecialties() => [
+      for (final k in kTeacherSubjects) TeacherSpecialty(key: k, nameAr: _arSubject(k), nameEn: _enSubject(k)),
+    ];
+
+String _arSubject(String k) => switch (k) { 'quran' => 'القرآن الكريم', 'tajweed' => 'التجويد', 'fiqh' => 'الفقه', 'nahw' => 'النحو', _ => k };
+String _enSubject(String k) => switch (k) { 'quran' => 'Quran', 'tajweed' => 'Tajweed', 'fiqh' => 'Fiqh', 'nahw' => 'Nahw', _ => k };
+
+/// A verified specialty on a card (`verified_specialties[]`).
+class TeacherBadge {
+  const TeacherBadge({required this.key, this.nameAr = '', this.nameEn = '', this.badgeAr = '', this.badgeEn = ''});
+
+  factory TeacherBadge.fromJson(Map<String, dynamic> j) {
+    final b = TeacherBadge(
+      key: _str(j['key']),
+      nameAr: _str(j['name_ar']),
+      nameEn: _str(j['name_en']),
+      badgeAr: _str(j['badge_ar']),
+      badgeEn: _str(j['badge_en']),
+    );
+    teacherRememberSpecialty(b.key, b.nameAr, b.nameEn);
+    return b;
+  }
+
+  final String key, nameAr, nameEn, badgeAr, badgeEn;
+
+  /// "معلم قرآن موثّق" / "Verified Quran Teacher".
+  String get label => TeacherSpecialty(key: key, nameAr: nameAr, nameEn: nameEn, badgeAr: badgeAr, badgeEn: badgeEn).badge;
+}
+
+/// A required document still owed (`documents_missing[]`, also the 400 `documents_missing` refusal's `missing`).
+class TeacherMissingDoc {
+  const TeacherMissingDoc({required this.typeId, this.specialty, this.key = '', this.titleAr = '', this.titleEn = '', this.groupKey});
+
+  factory TeacherMissingDoc.fromJson(Map<String, dynamic> j) => TeacherMissingDoc(
+        typeId: _int(j['document_type_id']),
+        specialty: _strOrNull(j['specialty']),
+        key: _str(j['key']),
+        titleAr: _str(j['title_ar']),
+        titleEn: _str(j['title_en']),
+        groupKey: _strOrNull(j['group_key']),
+      );
+
+  final int typeId;
+
+  /// Null: a type asked of every specialty.
+  final String? specialty;
+  final String key, titleAr, titleEn;
+  final String? groupKey;
+
+  String get title {
+    final own = _t(titleAr, titleEn.isEmpty ? titleAr : titleEn);
+    return specialty == null ? own : '$own (${teacherSubjectLabel(specialty!)})';
+  }
+}
+
+List<TeacherMissingDoc> teacherMissingDocsFromJson(Object? raw) => [for (final m in _maps(raw)) TeacherMissingDoc.fromJson(m)];
+
+/// The required documents the chosen [subjects] still owe, worked out on the device (the server's submit check,
+/// without the country rule: a type limited to some countries is never counted here, the server decides it).
+/// One entry per (specialty, type); a type asked of every specialty is listed once with a null specialty; an "any
+/// one of" group needs one upload of any of its types.
+List<TeacherMissingDoc> teacherMissingDocs(List<String> subjects, List<TeacherSpecialty> catalogue, List<TeacherDoc> docs) {
+  final out = <TeacherMissingDoc>[];
+  final seen = <String>{};
+  bool has(TeacherDocType t, String key) => docs.any((d) =>
+      d.typeId == t.id && d.status != 'rejected' && (t.allSpecialties || d.specialtyKey == null || d.specialtyKey == key));
+  for (final key in subjects) {
+    final s = catalogue.where((x) => x.key == key).firstOrNull;
+    if (s == null) continue;
+    final asked = [for (final t in s.documents) if (t.countryCodes.isEmpty) t];
+    final groups = <String, (bool, bool)>{};
+    for (final t in asked) {
+      if (t.groupKey == null) continue;
+      final g = groups[t.groupKey!] ?? (false, false);
+      groups[t.groupKey!] = (g.$1 || t.isRequired, g.$2 || has(t, key));
+    }
+    for (final t in asked) {
+      final owed = t.groupKey != null ? (groups[t.groupKey!]!.$1 && !groups[t.groupKey!]!.$2) : (t.isRequired && !has(t, key));
+      final spec = t.allSpecialties ? null : key;
+      // a group is owed once (its first type names it)
+      final id = t.groupKey != null ? 'g:$spec:${t.groupKey}' : '$spec:${t.id}';
+      if (owed && seen.add(id)) {
+        out.add(TeacherMissingDoc(typeId: t.id, specialty: spec, key: t.key, titleAr: t.titleAr, titleEn: t.titleEn, groupKey: t.groupKey));
+      }
+    }
+  }
+  return out;
+}
+
+/// A picked file against one required type (null = fine): its kind and its size.
+String? teacherDocTypePickError(TeacherDocType t, String fileName, int bytes) {
+  final ext = fileName.contains('.') ? fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase() : '';
+  final kind = ext == 'jpeg' ? 'jpg' : ext;
+  if (!t.accept.contains(kind)) {
+    return _t('هذا المستند يقبل: ${teacherDocKindsLabel(t.accept)}', 'This document takes: ${teacherDocKindsLabel(t.accept)}');
+  }
+  if (bytes <= 0) return _t('الملف فارغ', 'The file is empty');
+  if (bytes > t.maxMb * 1024 * 1024) return _t('الملف أكبر من ${t.maxMb} ميجابايت', 'The file is larger than ${t.maxMb} MB');
+  return null;
+}
+
+/// One event of a card's review history (GET /admin/teachers/{id}/history).
+class TeacherCardEvent {
+  const TeacherCardEvent({required this.id, this.fromStatus, required this.toStatus, this.specialty, this.reason, this.at, this.actorName, this.actorRole});
+
+  factory TeacherCardEvent.fromJson(Map<String, dynamic> j) {
+    final a = j['actor'] is Map ? _map(j['actor']) : null;
+    return TeacherCardEvent(
+      id: _int(j['id']),
+      fromStatus: _strOrNull(j['from_status']),
+      toStatus: _str(j['to_status']),
+      specialty: _strOrNull(j['specialty']),
+      reason: _strOrNull(j['reason']),
+      at: teachersParseUtc(j['at']),
+      actorName: a == null ? null : _strOrNull(a['name']),
+      actorRole: a == null ? null : _strOrNull(a['role']),
+    );
+  }
+
+  final int id;
+  final String? fromStatus;
+  final String toStatus;
+  final String? specialty, reason;
+  final DateTime? at;
+  final String? actorName, actorRole;
+}
+
+List<TeacherCardEvent> teacherHistoryFromJson(Object? raw) {
+  final items = raw is Map ? raw['items'] : raw;
+  return [for (final m in _maps(items)) TeacherCardEvent.fromJson(m)];
 }
 
 // ── packages ─────────────────────────────────────────────────────────────────
@@ -453,7 +777,17 @@ class TeacherPackage {
     this.waitlistCount = 0,
     this.myEnrollment,
     this.createdAt,
-  });
+    this.coverUrl,
+    this.durationWeeks,
+    this.outline = const [],
+    this.reviewStatus,
+    this.reviewReason,
+    this.reviewSubmittedAt,
+    this.reviewDecidedAt,
+    bool? approved,
+    this.hasPendingChanges = false,
+    this.pendingChanges = const {},
+  }) : _approved = approved;
 
   factory TeacherPackage.fromJson(Object? raw) {
     final j = _map(raw);
@@ -488,6 +822,16 @@ class TeacherPackage {
       waitlistCount: _int(j['waitlist_count']),
       myEnrollment: PackageEnrollment.fromJson(j['my_enrollment']),
       createdAt: teachersParseUtc(j['created_at']),
+      coverUrl: _strOrNull(j['cover_url']),
+      durationWeeks: _intOrNull(j['duration_weeks']),
+      outline: packageOutlineFromJson(j['outline']),
+      reviewStatus: _strOrNull(j['review_status']),
+      reviewReason: _strOrNull(j['review_reason']),
+      reviewSubmittedAt: teachersParseUtc(j['review_submitted_at']),
+      reviewDecidedAt: teachersParseUtc(j['review_decided_at']),
+      approved: j['approved'] is bool ? j['approved'] as bool : null,
+      hasPendingChanges: j['has_pending_changes'] == true || _map(j['pending_changes']).isNotEmpty,
+      pendingChanges: _map(j['pending_changes']),
     );
   }
 
@@ -513,6 +857,31 @@ class TeacherPackage {
   final PackageEnrollment? myEnrollment;
   final DateTime? createdAt;
 
+  /// V5: the cover image, the length in weeks (1 – 104) and the outline (parts with their points).
+  final String? coverUrl;
+  final int? durationWeeks;
+  final List<PackageOutlineItem> outline;
+
+  /// V5 review (plan decisions 11 – 13): null | pending | approved | rejected, and the reviewer's words (on an approved
+  /// package, why its last changes were turned down).
+  final String? reviewStatus, reviewReason;
+  final DateTime? reviewSubmittedAt, reviewDecidedAt;
+  final bool? _approved;
+
+  /// An approved package's edit waiting for the super admin; [pendingChanges] = {field: proposed value} (owner only).
+  final bool hasPendingChanges;
+  final Map<String, dynamic> pendingChanges;
+
+  /// Approved and live: the server's `approved`, else review_status approved, or an older package already published
+  /// (null review_status, decision 12).
+  bool get approved => _approved ?? (reviewStatus == 'approved' || (reviewStatus == null && status != 'draft'));
+
+  /// The cover waiting for approval (an approved package's new cover), else null.
+  String? get pendingCoverUrl {
+    final v = pendingChanges['cover_url'];
+    return v is String && v.isNotEmpty ? v : null;
+  }
+
   int get seatsLeft => (maxStudents - seatsTaken).clamp(0, maxStudents);
   bool get isFull => seatsLeft <= 0;
 
@@ -522,6 +891,71 @@ class TeacherPackage {
   bool get hasDiscount => (discountPercent ?? 0) > 0 && price > 0;
   bool get isFree => finalPrice <= 0;
 }
+
+/// One part of a package's outline: a title and its points (`outline[]`; at most [kPackageOutlineMaxParts] parts of
+/// [kPackageOutlineMaxPoints] points).
+class PackageOutlineItem {
+  const PackageOutlineItem({required this.title, this.points = const []});
+
+  factory PackageOutlineItem.fromJson(Object? raw) {
+    final m = raw is Map ? raw : const {};
+    return PackageOutlineItem(
+      title: '${m['title'] ?? ''}',
+      points: [if (m['points'] is List) for (final p in m['points'] as List) if ('${p ?? ''}'.trim().isNotEmpty) '$p'],
+    );
+  }
+
+  final String title;
+  final List<String> points;
+
+  Map<String, dynamic> toJson() => {'title': title.trim(), 'points': [for (final p in points) if (p.trim().isNotEmpty) p.trim()]};
+}
+
+List<PackageOutlineItem> packageOutlineFromJson(Object? raw) => [if (raw is List) for (final e in raw) PackageOutlineItem.fromJson(e)];
+
+/// The server's outline limits (package_service._outline).
+const int kPackageOutlineMaxParts = 40, kPackageOutlineMaxPoints = 30;
+const int kPackageOutlineTitleMax = 200, kPackageOutlinePointMax = 300;
+
+/// The length in weeks (PackageIn.duration_weeks).
+const int kPackageMinWeeks = 1, kPackageMaxWeeks = 104;
+
+/// The cover (POST /packages/{id}/cover): JPG, PNG or WEBP of 5 MB at most.
+const List<String> kPackageCoverExtensions = ['jpg', 'jpeg', 'png', 'webp'];
+const int kPackageCoverMaxBytes = 5 * 1024 * 1024;
+
+/// Why a picked cover cannot be sent (null = fine).
+String? packageCoverPickError(String fileName, int bytes) {
+  final dot = fileName.lastIndexOf('.');
+  final ext = dot < 0 ? '' : fileName.substring(dot + 1).toLowerCase();
+  if (!kPackageCoverExtensions.contains(ext)) return _t('اختر صورة JPG أو PNG أو WEBP', 'Choose a JPG, PNG or WEBP image');
+  if (bytes > kPackageCoverMaxBytes) return _t('حجم الصورة أكبر من 5 ميجابايت', 'The image is larger than 5 MB');
+  if (bytes == 0) return _t('الملف فارغ', 'The file is empty');
+  return null;
+}
+
+/// Where a package stands with the review, as its teacher sees it.
+enum PackageReviewState {
+  /// never sent (or the review is switched off and it is not live yet)
+  draft,
+  pending,
+  approved,
+  rejected,
+}
+
+PackageReviewState packageReviewState(TeacherPackage p) {
+  if (p.reviewStatus == 'pending') return PackageReviewState.pending;
+  if (p.approved) return PackageReviewState.approved;
+  if (p.reviewStatus == 'rejected') return PackageReviewState.rejected;
+  return PackageReviewState.draft;
+}
+
+String packageReviewStateLabel(PackageReviewState s) => switch (s) {
+      PackageReviewState.pending => _t('قيد المراجعة', 'Under review'),
+      PackageReviewState.approved => _t('معتمدة', 'Approved'),
+      PackageReviewState.rejected => _t('مرفوضة', 'Rejected'),
+      PackageReviewState.draft => _t('لم تُرسل للمراجعة', 'Not sent for review'),
+    };
 
 /// price × (1 − discount %), rounded to cents (what the server's `final_price` is).
 double packageFinalPrice(double price, int? discountPercent) {
@@ -739,6 +1173,112 @@ List<TeacherPackage> packagesFromJson(Object? raw) {
   return [for (final m in _maps(items)) TeacherPackage.fromJson(m)];
 }
 
+// ── the teacher's dashboard (GET /me/teacher/dashboard, V5 T4) ─────────────────
+
+/// What one package earned: the teacher's net share of its paid seats (refunds left out).
+class PackageEarnings {
+  const PackageEarnings({this.total = 0, this.pending = 0, this.paidSeats = 0});
+
+  factory PackageEarnings.fromJson(Object? raw) {
+    final j = _map(raw);
+    return PackageEarnings(total: _dbl(j['total']), pending: _dbl(j['pending']), paidSeats: _int(j['paid_seats']));
+  }
+
+  final double total, pending;
+  final int paidSeats;
+}
+
+/// One package on the dashboard: its card (a [TeacherPackage] with the review fields), its students and earnings.
+class TeacherDashboardPackage {
+  const TeacherDashboardPackage({required this.package, this.students = 0, this.earnings = const PackageEarnings()});
+
+  factory TeacherDashboardPackage.fromJson(Map<String, dynamic> j) => TeacherDashboardPackage(
+        package: TeacherPackage.fromJson(j),
+        students: _int(j['students']),
+        earnings: PackageEarnings.fromJson(j['earnings']),
+      );
+
+  final TeacherPackage package;
+
+  /// Active seats (the waiting list is the package's `waitlistCount`).
+  final int students;
+  final PackageEarnings earnings;
+}
+
+/// One bar of the earnings chart (`earnings.by_package[]`: only packages with a paid seat).
+class PackageEarningRow {
+  const PackageEarningRow({required this.packageId, this.title = '', this.currency = 'EGP', this.total = 0, this.pending = 0, this.paidSeats = 0});
+
+  factory PackageEarningRow.fromJson(Map<String, dynamic> j) => PackageEarningRow(
+        packageId: _int(j['package_id']),
+        title: _str(j['title']),
+        currency: _str(j['currency']).isEmpty ? 'EGP' : _str(j['currency']).toUpperCase(),
+        total: _dbl(j['total']),
+        pending: _dbl(j['pending']),
+        paidSeats: _int(j['paid_seats']),
+      );
+
+  final int packageId;
+  final String title, currency;
+  final double total, pending;
+  final int paidSeats;
+}
+
+class TeacherDashboard {
+  const TeacherDashboard({
+    this.packages = const [],
+    this.students = 0,
+    this.total = 0,
+    this.pending = 0,
+    this.packagesTotal = 0,
+    this.byPackage = const [],
+  });
+
+  factory TeacherDashboard.fromJson(Object? raw) {
+    final j = _map(raw);
+    final e = _map(j['earnings']);
+    return TeacherDashboard(
+      packages: [for (final m in _maps(j['packages'])) TeacherDashboardPackage.fromJson(m)],
+      students: _int(j['students']),
+      total: _dbl(e['total']),
+      pending: _dbl(e['pending']),
+      packagesTotal: _dbl(e['packages_total']),
+      byPackage: [for (final m in _maps(e['by_package'])) PackageEarningRow.fromJson(m)],
+    );
+  }
+
+  final List<TeacherDashboardPackage> packages;
+
+  /// Distinct students with an active seat in any of my packages.
+  final int students;
+
+  /// Everything earned (courses too) and the part not paid out yet; [packagesTotal] = the packages' share.
+  final double total, pending, packagesTotal;
+  final List<PackageEarningRow> byPackage;
+
+  /// The currency the totals are read in: the one most of the earning packages (else of all packages) use.
+  String get currency {
+    final counts = <String, int>{};
+    final from = byPackage.isNotEmpty ? [for (final r in byPackage) r.currency] : [for (final p in packages) p.package.currency];
+    for (final c in from) {
+      counts[c] = (counts[c] ?? 0) + 1;
+    }
+    if (counts.isEmpty) return 'EGP';
+    return (counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first.key;
+  }
+
+  /// The chart compares like with like: every earning package in one currency.
+  bool get chartable => byPackage.length >= 2 && byPackage.every((r) => r.currency == byPackage.first.currency);
+}
+
+/// An amount of money in the reader's language ("450 ج.م" / "EGP 450"); zero reads "0", never "free".
+String packageMoneyText(double amount, String currency) {
+  if (amount != 0) return packagePriceLabel(amount, currency);
+  final c = AppCurrencyX.fromCode(currency);
+  if (AppConfig.lang == 'ar') return appDigits('0 ${c.symbol}');
+  return c.code == 'USD' ? '\$0' : '${c.code} 0';
+}
+
 /// What the package wizard edits (POST / PUT /packages: the whole object).
 class PackageDraft {
   PackageDraft({
@@ -759,7 +1299,10 @@ class PackageDraft {
     this.price = 0,
     this.currency = 'EGP',
     this.discountPercent = 0,
-  });
+    this.durationWeeks,
+    List<PackageOutlinePart>? outline,
+    this.coverUrl,
+  }) : outline = outline ?? [];
 
   /// Sensible defaults: the teacher's first subject, 8 sessions of an hour from next week, 10 seats with a waiting
   /// list, free until a price is typed.
@@ -771,7 +1314,40 @@ class PackageDraft {
     );
   }
 
-  factory PackageDraft.of(TeacherPackage p) => PackageDraft(
+  /// An approved package's waiting edit is what the teacher keeps editing (V5, decision 11): the PUT replaces the
+  /// waiting changes, so starting from the live copy would drop them.
+  factory PackageDraft.of(TeacherPackage p) {
+    final pending = p.pendingChanges;
+    if (pending.isEmpty) return PackageDraft._of(p);
+    final merged = <String, dynamic>{
+      'id': p.id,
+      'subject': p.subject,
+      'title': p.title,
+      'description': p.description,
+      'goal': p.goal,
+      'level': p.level,
+      'delivery': p.delivery,
+      'location': p.location,
+      'sessions_count': p.sessionsCount,
+      'session_minutes': p.sessionMinutes,
+      'schedule': p.schedule,
+      'start_date': p.startDate == null ? null : _ymd(p.startDate!),
+      'max_students': p.maxStudents,
+      'overbook': p.overbook,
+      'overbook_limit': p.overbookLimit,
+      'price': p.price,
+      'currency': p.currency,
+      'discount_percent': p.discountPercent,
+      'duration_weeks': p.durationWeeks,
+      'outline': [for (final o in p.outline) o.toJson()],
+      'cover_url': p.coverUrl,
+      'status': p.status,
+      ...pending,
+    };
+    return PackageDraft._of(TeacherPackage.fromJson(merged));
+  }
+
+  factory PackageDraft._of(TeacherPackage p) => PackageDraft(
         subject: p.subject,
         title: p.title,
         description: p.description,
@@ -789,6 +1365,9 @@ class PackageDraft {
         price: p.price,
         currency: p.currency,
         discountPercent: p.discountPercent ?? 0,
+        durationWeeks: p.durationWeeks,
+        outline: [for (final o in p.outline) PackageOutlinePart(title: o.title, points: [...o.points])],
+        coverUrl: p.coverUrl,
       );
 
   String? subject;
@@ -804,6 +1383,16 @@ class PackageDraft {
   double price;
   String currency;
   int discountPercent;
+
+  /// V5: the length in weeks (null = not said) and the outline the wizard edits in place.
+  int? durationWeeks;
+  final List<PackageOutlinePart> outline;
+
+  /// The cover shown now (the live one, or the one waiting for approval), and a newly picked image that is sent
+  /// after the package is saved (POST /packages/{id}/cover needs its id). Never in [toJson].
+  String? coverUrl;
+  Uint8List? coverBytes;
+  String? coverName;
 
   bool get needsLocation => delivery != 'online';
   double get finalPrice => packageFinalPrice(price, discountPercent);
@@ -826,22 +1415,57 @@ class PackageDraft {
         'price': price,
         'currency': currency,
         'discount_percent': discountPercent <= 0 ? null : discountPercent,
+        'duration_weeks': durationWeeks,
+        'outline': [
+          for (final o in outline)
+            if (o.title.trim().isNotEmpty || o.points.any((x) => x.trim().isNotEmpty)) o.toItem().toJson(),
+        ],
       };
 }
 
+/// One part of the outline while the wizard edits it.
+class PackageOutlinePart {
+  PackageOutlinePart({this.title = '', List<String>? points}) : points = points ?? [];
+
+  String title;
+  final List<String> points;
+
+  PackageOutlineItem toItem() => PackageOutlineItem(title: title, points: points);
+}
+
+/// The outline's problems (empty = fine): a part with points needs a title, and the server's limits.
+String? packageOutlineError(List<PackageOutlinePart> outline) {
+  if (outline.length > kPackageOutlineMaxParts) {
+    return _t('المحتوى $kPackageOutlineMaxParts جزءاً على الأكثر', 'The outline has $kPackageOutlineMaxParts parts at most');
+  }
+  for (final o in outline) {
+    if (o.points.length > kPackageOutlineMaxPoints) {
+      return _t('الجزء $kPackageOutlineMaxPoints نقطة على الأكثر', 'A part has $kPackageOutlineMaxPoints points at most');
+    }
+    if (o.title.trim().isEmpty && o.points.any((x) => x.trim().isNotEmpty)) return _t('اكتب عنوان كل جزء', 'Give every part a title');
+  }
+  return null;
+}
+
 /// The package wizard's steps.
-enum PackageStep { basics, schedule, price }
+enum PackageStep { basics, cover, outline, schedule, price }
 
 /// Field → problem for one step (empty = the step may be left). The ranges are the contract's (§2).
 Map<String, String> packageStepErrors(PackageStep step, PackageDraft d, {DateTime? today, bool locked = false}) {
   final e = <String, String>{};
   switch (step) {
     case PackageStep.basics:
-      if (d.subject == null || !kTeacherSubjects.contains(d.subject)) e['subject'] = _t('اختر المادة', 'Choose the subject');
+      if (d.subject == null || d.subject!.trim().isEmpty) e['subject'] = _t('اختر المادة', 'Choose the subject');
       if (d.title.trim().length < 3) e['title'] = _t('اكتب عنواناً من 3 أحرف على الأقل', 'Write a title of at least 3 characters');
       if (d.title.trim().length > 200) e['title'] = _t('العنوان أطول من 200 حرف', 'The title is longer than 200 characters');
       if (d.description.trim().length > 4000) e['description'] = _t('الوصف أطول من 4000 حرف', 'The description is longer than 4000 characters');
       if (d.needsLocation && d.location.trim().isEmpty) e['location'] = _t('اكتب مكان الجلسات الحضورية', 'Write where the in-person sessions happen');
+    case PackageStep.cover:
+      if (d.coverBytes != null && d.coverBytes!.length > kPackageCoverMaxBytes) e['cover'] = _t('حجم الصورة أكبر من 5 ميجابايت', 'The image is larger than 5 MB');
+    case PackageStep.outline:
+      final w = d.durationWeeks;
+      if (w != null && (w < kPackageMinWeeks || w > kPackageMaxWeeks)) e['duration_weeks'] = _t('المدة من 1 إلى 104 أسابيع', 'The length is 1 to 104 weeks');
+      if (packageOutlineError(d.outline) case final o?) e['outline'] = o;
     case PackageStep.schedule:
       if (d.sessionsCount < 1 || d.sessionsCount > 200) e['sessions_count'] = _t('عدد الجلسات من 1 إلى 200', 'Sessions run from 1 to 200');
       if (d.sessionMinutes < 15 || d.sessionMinutes > 240) e['session_minutes'] = _t('مدة الجلسة من 15 إلى 240 دقيقة', 'A session lasts 15 to 240 minutes');

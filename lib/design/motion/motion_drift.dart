@@ -9,11 +9,10 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent, KitSet;
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitSet;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import '../app_area.dart';
-import '../app_display.dart' show syncMotionLoop;
 import 'motion_budget.dart';
 import 'motion_gate.dart' show kDeg;
 import 'motion_spec.dart';
@@ -32,7 +31,6 @@ class AppDriftShapes extends StatefulWidget {
 class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProviderStateMixin {
   late final AnimationController controller = AnimationController(vsync: this, duration: AppMotionSpec.driftPeriod);
   AppMotionBudgetState? _budget;
-  bool _granted = true;
   bool _claimed = false;
 
   @override
@@ -41,14 +39,12 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
     if (!_claimed) {
       _claimed = true;
       _budget = AppMotionBudget.maybeOf(context);
-      _granted = _budget?.claimLoop(this) ?? true;
+      _budget?.claimLoop(this);
     }
-    if (!_granted || !AppAreaScope.playful(context)) {
-      controller.stop();
-      controller.value = 0;
-    } else {
-      syncMotionLoop(context, controller, rest: 0);
-    }
+    // D-1931: the shapes rest at their home positions. Drifting repainted the head's field on every frame, which
+    // kept a phone's main thread busy on an idle page and made taps wait.
+    controller.stop();
+    controller.value = 0;
   }
 
   @override
@@ -61,7 +57,6 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final sun = c.kit.accent(AppAccent.sun).color;
     final scroll = widget.scroll;
     final listen = scroll == null ? controller : Listenable.merge([controller, scroll]);
     return IgnorePointer(
@@ -99,11 +94,11 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
                       ),
                     ),
                   ),
-                  PositionedDirectional(
-                    // compact: above the text like the reference phone (the spec's bottom 18 crossed the title)
-                    top: (compact ? -40.0 : -54.0) + so * .18,
-                    start: compact ? null : w * .44,
-                    end: compact ? w * .30 : null,
+                  // D-1910 QA: a title is never crossed. A phone keeps only the circle in its corner; on a wide hero the
+                  // squircle and the plus sit in the end-side band (the circle's side), away from the start-aligned text.
+                  if (!compact) PositionedDirectional(
+                    top: -54.0 + so * .18,
+                    end: w * .22,
                     width: s2,
                     height: s2,
                     child: Transform(
@@ -114,14 +109,15 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.all(Radius.circular(compact ? _sq2c : _sq2)),
-                          border: Border.all(color: sun.withValues(alpha: .40), width: 3),
+                          // the on-hero ink like the plus (D-1910): the yellow sun at 40 % over petrol read as olive
+                          border: Border.all(color: c.onHero.withValues(alpha: .16), width: 3),
                         ),
                       ),
                     ),
                   ),
-                  PositionedDirectional(
-                    top: (compact ? 14.0 : 22.0) + so * .26,
-                    end: w * (compact ? .44 : .52),
+                  if (!compact) PositionedDirectional(
+                    top: 22.0 + so * .26,
+                    end: w * .34,
                     width: s3,
                     height: s3,
                     child: Transform.rotate(

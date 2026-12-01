@@ -6,7 +6,7 @@
 // every value is derived from one shared clock.
 //
 // Frame 1 is pixel-identical to the native splash (same artwork, 260×250 logical
-// px, centred, cream #FBF7EC / emerald #0F7B5F), so the hand-over from the OS
+// px, centred, mist #F4F8F8 / night #071417), so the hand-over from the OS
 // splash is invisible. Then, in order:
 //   0.35 s  the mark comes alive: it floats (a slow bob), tilts in 3D on a
 //           Lissajous path with a shadow that follows it, breathes, a light
@@ -301,6 +301,9 @@ abstract final class SplashTexts {
 abstract final class SplashArt {
   static const asset = 'assets/images/splash_alfaheem.png';
 
+  /// The dark splash's artwork: the white + orange mark (the petrol one would sink into the night canvas).
+  static const assetDark = 'assets/images/splash_dark.png';
+
   /// flutter_native_splash treats the source image as 4x (Android xxxhdpi,
   /// iOS @3x = ¾, web light-4x): assets/images/splash.png is 1040×1000 px →
   /// 260×250 logical px, centred on the whole window on every platform
@@ -308,6 +311,7 @@ abstract final class SplashArt {
   static const Size size = Size(260, 250);
 
   static ui.Image? image;
+  static ui.Image? imageDark;
 
   /// Reduced motion from the platform: the hand-off overlay sits ABOVE
   /// MaterialApp, where there is no MediaQuery.
@@ -321,31 +325,38 @@ abstract final class SplashArt {
     try {
       final views = WidgetsBinding.instance.platformDispatcher.views;
       final dpr = views.isEmpty ? 3.0 : views.first.devicePixelRatio;
-      final data = await rootBundle.load(asset);
-      final codec = await ui.instantiateImageCodec(
-        data.buffer.asUint8List(),
-        targetWidth: (size.width * dpr).round().clamp(1, 1040),
-      );
-      image = (await codec.getNextFrame()).image;
+      Future<ui.Image> decode(String a) async {
+        final data = await rootBundle.load(a);
+        final codec = await ui.instantiateImageCodec(
+          data.buffer.asUint8List(),
+          targetWidth: (size.width * dpr).round().clamp(1, 1040),
+        );
+        return (await codec.getNextFrame()).image;
+      }
+
+      image = await decode(asset);
+      imageDark = await decode(assetDark);
     } catch (e) {
       debugPrint('[splash] preload: $e');
     }
   }
 
-  static Widget widget(Size s) {
-    final img = image;
+  static Widget widget(Size s, {bool dark = false}) {
+    final img = dark ? imageDark : image;
     if (img != null) {
       return RawImage(image: img, width: s.width, height: s.height, fit: BoxFit.fill, filterQuality: FilterQuality.medium);
     }
-    return Image.asset(asset, width: s.width, height: s.height, fit: BoxFit.fill, gaplessPlayback: true);
+    return Image.asset(dark ? assetDark : asset, width: s.width, height: s.height, fit: BoxFit.fill, gaplessPlayback: true);
   }
 
   /// Frees the decoded artwork once the hand-off finished (nothing paints it
   /// any more; a later splash — e.g. a theme reload — falls back to Image.asset).
   static void release() {
-    final img = image;
+    final img = image, imgDark = imageDark;
     image = null;
+    imageDark = null;
     img?.dispose();
+    imgDark?.dispose();
   }
 }
 
@@ -353,9 +364,12 @@ abstract final class SplashArt {
 // The splash
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Brand colours of the native splash (must match pubspec `flutter_native_splash`): the warm cream canvas and the
-/// emerald the dark splash sits on. Frame 1 must equal the OS splash, so these two never follow the theme.
+/// Brand colours of the native splash (must match pubspec `flutter_native_splash`): the light mist canvas and the
+/// night the dark splash sits on. Frame 1 must equal the OS splash, so these two never follow the theme.
 const splashCream = Color(0xFFF4FBFF);
+const splashNight = Color(0xFF071417);
+
+/// The logo's petrol: the light splash's accent (ripple, progress, the mark's shadow).
 const splashEmerald = Color(0xFF0D3B7A);
 
 /// The warm lights of the ambient field (D-622: one warm family — gold for the sparks, a peach light, a pale
@@ -433,7 +447,7 @@ class _BootSplashState extends State<BootSplash> with SingleTickerProviderStateM
     final reduce = (mq?.disableAnimations ?? false) || SplashArt.reduceMotion;
     final dark = SplashTheme.dark.value ??
         ((mq?.platformBrightness ?? ui.PlatformDispatcher.instance.platformBrightness) == Brightness.dark);
-    final bg = dark ? splashEmerald : splashCream;
+    final bg = dark ? splashNight : splashCream;
     final accent = dark ? splashCream : splashEmerald;
     final ink = dark ? splashCream : splashInk;
     final soft = dark ? splashCream.withValues(alpha: 0.78) : splashInkSoft;
@@ -455,7 +469,7 @@ class _BootSplashState extends State<BootSplash> with SingleTickerProviderStateM
                 .min(1.0, math.min((w - 32) / SplashArt.size.width, (h - 32) / SplashArt.size.height))
                 .clamp(0.2, 1.0);
             final art = SplashArt.size * fit;
-            final logo = RepaintBoundary(child: SplashArt.widget(art));
+            final logo = RepaintBoundary(child: SplashArt.widget(art, dark: dark));
             // The visible mark spans ~32–68 % of the artwork's height: the words sit just below it.
             final belowTop = (h / 2 + art.height * 0.18 + 28).clamp(0.0, math.max(0.0, h - 48)).toDouble();
             final contentW = math.min(360.0, math.max(0.0, w - 32));

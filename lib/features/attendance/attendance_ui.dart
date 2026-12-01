@@ -179,7 +179,7 @@ class AttChoice extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: selected ? c.primary : c.cardBg,
+                  color: selected ? c.primaryFill : c.cardBg,
                   borderRadius: AppRadius.chipAll,
                   border: Border.all(color: selected ? c.primary : c.divider, width: AppBorder.hairline),
                 ),

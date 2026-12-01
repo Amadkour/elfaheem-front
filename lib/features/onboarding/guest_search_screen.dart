@@ -404,7 +404,7 @@ class _SubjectTile extends StatelessWidget {
                       top: -AppSpace.xs,
                       start: -AppSpace.xs,
                       child: Container(
-                        decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle, border: Border.all(color: c.cardBg, width: AppBorder.focus)),
+                        decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle, border: Border.all(color: c.cardBg, width: AppBorder.focus)),
                         child: Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero),
                       ),
                     ),

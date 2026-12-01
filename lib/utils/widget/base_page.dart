@@ -3,6 +3,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_blocks.dart';
 import 'package:flutter_education_app/design/app_canvas.dart';
+import 'package:flutter_education_app/design/app_page_bleed.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 
 import '../helpers.dart';
@@ -20,7 +21,12 @@ class BasePage extends StatelessWidget {
     this.maxWith,
     this.width,
     this.enableFooterWidget = true,
+    this.extendBody = false,
   });
+
+  /// The body runs under the [bottomNavigationBar] (Scaffold.extendBody): the phone shell's floating bar overlays the
+  /// page, which reads the bar's room as its MediaQuery bottom padding, so the bar can hide without the page resizing.
+  final bool extendBody;
 
   /// The card's max width in pixels — older pages; new code names a [width] role instead.
   final double? maxWith;
@@ -105,6 +111,7 @@ class BasePage extends StatelessWidget {
       backgroundColor:bg,
       floatingActionButton: _buildFab(), // was: floatingActionButton
       bottomNavigationBar: bottomNavigationBar,
+      extendBody: extendBody,
       body: Directionality(
         textDirection: Helpers.pageDirection,
         child: DecoratedBox(
@@ -131,15 +138,32 @@ class BasePage extends StatelessWidget {
                 : AppWidth.content.inside(box.maxWidth, max: maxWith);
             // The body runs the whole height: a margin here stopped the scrolling content 12 px short of the window's
             // edge, cut off by an invisible line (D-560).
-            return Align(
-              alignment: AlignmentDirectional.topCenter,
-              child: SizedBox(width: cardWidth, height: double.infinity, child: w),
+            // A carved green head in the card runs edge to edge: the room paints the field beside it (D-1900 v8).
+            return AppPageBleedRoom(
+              cardWidth: cardWidth,
+              child: Align(
+                alignment: AlignmentDirectional.topCenter,
+                child: SizedBox(width: cardWidth, height: double.infinity, child: w),
+              ),
             );
           }),
         ),
       );
     }
 
-    return SafeArea(child: w);
+    // under the phone shell's floating bar the page runs to the bottom edge: the bar's room stays in MediaQuery for the
+    // page's scrollables to pad their ends with, instead of a safe area that would stop the page above the bar
+    return SafeArea(bottom: !PageUnderFloatingBar.of(context), child: w);
   }
+}
+/// Marks pages drawn under the phone shell's floating bar (MobileShell): the bar overlays them and slides away with
+/// the scroll, so a [BasePage] here keeps no bottom safe area. The bar's room is the MediaQuery bottom padding, which
+/// the page's scrollables add to their ends so the last item scrolls clear of the shown bar.
+class PageUnderFloatingBar extends InheritedWidget {
+  const PageUnderFloatingBar({super.key, required super.child});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<PageUnderFloatingBar>() != null;
+
+  @override
+  bool updateShouldNotify(PageUnderFloatingBar oldWidget) => false;
 }

@@ -17,6 +17,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal, appMotionOff;
@@ -158,7 +159,7 @@ class _VerseBuilderGameState extends State<VerseBuilderGame> {
     if (_locked || _done || _hintSlot >= 0) return;
     final slot = _nextSlot;
     if (slot < 0) return;
-    HapticFeedback.selectionClick();
+    GameFeedback.instance.vibrate(GameHaptic.select);
     setState(() => _hintSlot = slot);
   }
 
@@ -185,7 +186,7 @@ class _VerseBuilderGameState extends State<VerseBuilderGame> {
         if (_hintSlot == slot) _hintSlot = -1;
         if (_nextSlot < 0) _locked = true;
       });
-      HapticFeedback.mediumImpact();
+      GameFeedback.instance.vibrate(GameHaptic.medium);
       if (_locked) {
         if (item.sacred) _play();
         _later(item.sacred ? widget.advanceMs + 700 : widget.advanceMs, _advance);
@@ -196,7 +197,7 @@ class _VerseBuilderGameState extends State<VerseBuilderGame> {
         _wrongTok = tok;
         _shake++;
       });
-      HapticFeedback.heavyImpact();
+      GameFeedback.instance.vibrate(GameHaptic.heavy, calm: _calm);
       // a sacred round: the ayah plays again so the right word is heard, then the learner tries again
       if (item.sacred || _calm) _play();
       _wrongTimer?.cancel();

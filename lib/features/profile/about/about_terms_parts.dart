@@ -532,7 +532,7 @@ class ReadingBody extends StatelessWidget {
               child: Container(
                 width: 6,
                 height: 6,
-                decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle),
               ),
             ),
             const SizedBox(width: AppSpace.sm),
@@ -581,7 +581,7 @@ class ReadingSectionCard extends StatelessWidget {
               width: AppTouch.min - AppSpace.xs,
               height: AppTouch.min - AppSpace.xs,
               decoration: BoxDecoration(
-                color: c.primary.withValues(alpha: c.isDark ? 0.20 : 0.09),
+                color: c.primaryFill.withValues(alpha: c.isDark ? 0.20 : 0.09),
                 borderRadius: BorderRadius.circular(AppRadius.control - AppSpace.xxs),
               ),
               child: Icon(icon, size: AppIconSize.md, color: appInk(context, c.primary)),
@@ -677,7 +677,7 @@ class ReadingHighlights extends StatelessWidget {
         width: double.infinity,
         padding: EdgeInsets.all(pad),
         decoration: BoxDecoration(
-          color: c.primary.withValues(alpha: c.isDark ? 0.12 : 0.05),
+          color: c.primaryFill.withValues(alpha: c.isDark ? 0.12 : 0.05),
           borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: c.primary.withValues(alpha: c.isDark ? 0.30 : 0.16)),
         ),
@@ -744,7 +744,7 @@ class ReadingLegalActions extends StatelessWidget {
                   icon: Icon(icon, size: 18),
                   label: Text(label, style: appText(14, w: FontWeight.w600, c: c.onHero)),
                   style: FilledButton.styleFrom(
-                    backgroundColor: c.primary,
+                    backgroundColor: c.primaryFill,
                     minimumSize: const Size(AppTouch.min, AppTouch.min),
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.md + AppSpace.xxs),
                     shape: const StadiumBorder(),
@@ -828,7 +828,7 @@ class ReadingAskCard extends StatelessWidget {
       icon: const Icon(Icons.smart_toy_rounded, size: 18),
       label: Text('assistant_ask_page'.tr, maxLines: 1, overflow: TextOverflow.ellipsis),
       style: FilledButton.styleFrom(
-        backgroundColor: c.primary,
+        backgroundColor: c.primaryFill,
         foregroundColor: c.onHero,
         minimumSize: const Size(48, 44),
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
@@ -840,7 +840,7 @@ class ReadingAskCard extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.all(compact ? 16 : AppSpace.lg),
       decoration: BoxDecoration(
-        color: c.primary.withValues(alpha: c.isDark ? 0.14 : 0.05),
+        color: c.primaryFill.withValues(alpha: c.isDark ? 0.14 : 0.05),
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: c.primary.withValues(alpha: c.isDark ? 0.32 : 0.16)),
       ),
@@ -1232,7 +1232,7 @@ class AboutFeatureGrid extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: c.primary.withValues(alpha: c.isDark ? 0.20 : 0.09),
+                    color: c.primaryFill.withValues(alpha: c.isDark ? 0.20 : 0.09),
                     borderRadius: BorderRadius.circular(AppRadius.control - AppSpace.xxs),
                   ),
                   child: Icon(contentIcon(f.iconName), size: 20, color: appInk(context, c.primary)),
@@ -1295,7 +1295,7 @@ class AboutTeamRow extends StatelessWidget {
             height: 76,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: c.primary.withValues(alpha: c.isDark ? 0.20 : 0.09),
+              color: c.primaryFill.withValues(alpha: c.isDark ? 0.20 : 0.09),
               border: Border.all(color: c.divider),
             ),
             clipBehavior: Clip.antiAlias,

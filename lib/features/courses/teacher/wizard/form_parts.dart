@@ -348,7 +348,7 @@ class CfCourseTypeSelector extends StatelessWidget {
         duration: motion.fast,
         curve: AppEase.out,
         decoration: BoxDecoration(
-          color: on ? c.primary : c.inputBg,
+          color: on ? c.primaryFill : c.inputBg,
           borderRadius: AppRadius.controlAll,
           border: Border.all(color: on ? c.primary : c.divider, width: AppBorder.hairline),
         ),

@@ -159,7 +159,7 @@ class _HubViewState extends State<_HubView>
               heroTag: "teacher_exam_float",
               key: const ValueKey("teacher_exam_float"),
               onPressed: _newExam,
-              backgroundColor: context.colors.primary,
+              backgroundColor: context.colors.primaryFill,
               elevation: 4,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppRadius.card),
@@ -1076,7 +1076,7 @@ class _ManageQuestionsSheet extends StatelessWidget {
                           ElevatedButton(
                             onPressed: () => prov.loadQuestions(exam.id),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: context.colors.primary,
+                              backgroundColor: context.colors.primaryFill,
                             ),
                             child: Text(
                               'retry'.tr,
@@ -1256,7 +1256,7 @@ class _QuestionTile extends StatelessWidget {
                 width: 26,
                 height: 26,
                 decoration: BoxDecoration(
-                  color: context.colors.primary.withValues(alpha: 0.1),
+                  color: context.colors.primaryFill.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
                 child: Center(
@@ -1737,7 +1737,7 @@ class _QuestionFormSheetState extends State<_QuestionFormSheet> {
                         child: ElevatedButton(
                           onPressed: prov.saving ? null : _submit,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: context.colors.primary,
+                            backgroundColor: context.colors.primaryFill,
                             foregroundColor: context.colors.onHero,
                             padding: const EdgeInsets.symmetric(vertical: 15),
                             shape: RoundedRectangleBorder(
@@ -2210,7 +2210,7 @@ class _CreateExamSheetState extends State<_CreateExamSheet> {
                       child: ElevatedButton(
                         onPressed: widget.provider.saving ? null : _submit,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: context.colors.primary,
+                          backgroundColor: context.colors.primaryFill,
                           foregroundColor: context.colors.onHero,
                           padding: const EdgeInsets.symmetric(vertical: 15),
                           shape: RoundedRectangleBorder(
@@ -2377,7 +2377,7 @@ class _AnswersSheet extends StatelessWidget {
             child: Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: context.colors.primary.withValues(
+                  backgroundColor: context.colors.primaryFill.withValues(
                     alpha: 0.1,
                   ),
                   backgroundImage: result.studentImage != null
@@ -3294,7 +3294,7 @@ class _ExamRulesSheetState extends State<_ExamRulesSheet> {
                       child: ElevatedButton(
                         onPressed: _busy ? null : _save,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: context.colors.primary,
+                          backgroundColor: context.colors.primaryFill,
                           foregroundColor: context.colors.onHero,
                           padding: const EdgeInsets.symmetric(vertical: 15),
                           shape: RoundedRectangleBorder(

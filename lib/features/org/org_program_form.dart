@@ -422,7 +422,7 @@ class _MinElectives extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
       decoration: BoxDecoration(
-        color: (bad ? c.danger : c.primary).withValues(alpha: 0.06),
+        color: (bad ? c.danger : c.primaryFill).withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(AppRadius.control),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

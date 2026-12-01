@@ -40,7 +40,7 @@ class RevisionChoiceCard extends StatelessWidget {
         Container(
           width: 44,
           height: 44,
-          decoration: BoxDecoration(color: (selected ? c.primary : c.textLight).withValues(alpha: .14), borderRadius: AppRadius.cardAll),
+          decoration: BoxDecoration(color: (selected ? c.primaryFill : c.textLight).withValues(alpha: .14), borderRadius: AppRadius.cardAll),
           child: Icon(icon, color: selected ? revisionAccent(context) : c.textMedium),
         ),
         AppSpace.gapSm,

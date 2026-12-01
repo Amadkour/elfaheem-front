@@ -139,7 +139,11 @@ class ConstellationViewState extends State<ConstellationView> {
     }
     _item = s.items.length;
     _round = null;
-    if (!s.finished) s.finish('done');
+    // after this frame: the last set ends inside the game's update, never finish the round from there
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !s.finished) s.finish('done');
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
     _refresh();
   }
 
@@ -157,18 +161,20 @@ class ConstellationViewState extends State<ConstellationView> {
     unawaited(GameAudio.instance.playRecitation(segs, reciter: r is String ? r : null).catchError((Object _) {}));
   }
 
+  /// A first try goes into the trace and the shell plays its sound (and buzz); this plays only what the shell does not:
+  /// the sound of a retry, and the recitation after a wrong star in a calm round (review G0-11).
   void _onTry(StarTry res, {required bool setDone}) {
-    if (res.first) s.answer(_item, res.a, hint: _hinted.contains(res.unit));
+    final reported = res.first && s.answer(_item, res.a, hint: _hinted.contains(res.unit)) != null;
     final calm = _calm;
     if (res.right) {
       _streak++;
-      GameFeedback.instance.answer(true, streak: setDone ? 3 : _streak, sacred: calm, silent: widget.silent);
+      if (!reported) GameFeedback.instance.answer(true, streak: setDone ? 3 : _streak, sacred: calm, silent: widget.silent);
     } else {
       _streak = 0;
       if (calm) {
-        GameFeedback.instance.answer(false, sacred: true, silent: widget.silent);
+        if (!reported) GameFeedback.instance.answer(false, sacred: true, silent: widget.silent);
         _play();
-      } else {
+      } else if (!reported) {
         GameFeedback.instance.play(GameSound.flip, silent: widget.silent);
       }
     }
@@ -209,7 +215,7 @@ class ConstellationViewState extends State<ConstellationView> {
     final actions = <Widget>[
       if (_hasAudio) ...[
         StageListenButton(surface: sf, onPressed: _play),
-        StageReciterSwitch(surface: sf, loader: widget.reciters, currentKey: s.reciter?['key'] as String?),
+        StageReciterSwitch(surface: sf, loader: widget.reciters, currentKey: s.reciter?['key'] as String?, session: s),
       ],
     ];
     final promptText = Text(
@@ -250,6 +256,7 @@ class ConstellationViewState extends State<ConstellationView> {
             },
             child: FlameHost(
               game: game,
+              session: s,
               semanticLabel: t('كوكبة: صل النجوم بالترتيب الصحيح', 'Constellation: join the stars in the right order'),
               onReduceMotion: (v) => game.reduceMotion = v,
             ),

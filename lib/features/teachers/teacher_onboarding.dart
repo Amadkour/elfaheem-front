@@ -4,10 +4,13 @@
 //   TeacherHubPage          GET /me/teacher-profile (+ /me/packages once approved): the status card (none / draft /
 //                           pending / rejected with the reason and "Fix and resubmit" / approved) and My packages
 //   TeacherStatusCard       plain values (test/ui/teachers_layout_test.dart)
-//   TeacherOnboardingWizard profile (name, gender, introduction, languages, years, photo) → subjects + qualifications →
-//                           attachments (type, image / PDF, size shown, remove before approval) → review & submit.
-//                           "Next" saves the draft (PUT, the whole object), so a document always has a profile to
-//                           hang on; "Submit" saves, then POST …/submit.
+//   TeacherOnboardingWizard profile (name, gender, introduction, languages, years, photo) → specialties (from
+//                           GET /teachers/specialties) + qualifications → documents: exactly what each chosen
+//                           specialty asks for (TeacherDocumentsStep: its kinds and size limit shown and checked on
+//                           the device before the upload; what is still owed listed) plus optional free files →
+//                           review & submit. "Next" saves the draft (PUT, the whole object), so a document always has
+//                           a profile to hang on; "Submit" saves, then POST …/submit (400 `documents_missing` lists
+//                           what the server still wants and goes back to the documents step).
 //
 // Kill switch `teacher_onboarding`: the hub shows that it is switched off and opens nothing.
 library;
@@ -20,13 +23,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/api_client.dart' show ApiException;
+import 'package:flutter_education_app/core/api_error_text.dart' show apiErrorDetail;
 import 'package:flutter_education_app/design/app_image_cropper.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/admin/admin_required_documents_page.dart' show docIcon;
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/features/quran/quran_api.dart' show kQuranTabKey;
 import 'package:flutter_education_app/features/quran/quran_teacher_hub.dart' show QuranTeacherHubPage;
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
+import 'package:flutter_education_app/features/teachers/teacher_dashboard.dart' show TeacherDashboardPage;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart';
@@ -141,7 +148,7 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
                 ? MyPackagesSection(
                     api: _api,
                     packages: pk,
-                    subjects: p.subjects,
+                    subjects: teacherPackageSubjects(p),
                     recurrenceSlot: widget.recurrenceSlot,
                     onChanged: _load,
                   )
@@ -150,6 +157,21 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
                     icon: p.status == 'pending' ? Icons.hourglass_top_rounded : Icons.info_outline_rounded,
                     text: teacherPackagesLockedText(p.status),
                   ),
+          ),
+        // V5 T4: every package's review, students and earnings in one place
+        if (p.approved && !packagesOff())
+          AppActionCard(
+            key: const ValueKey('teacher.hub.dashboard'),
+            icon: Icons.insights_rounded,
+            title: t('لوحة باقاتي', 'My packages dashboard'),
+            subtitle: t('حالة المراجعة والطلاب والأرباح لكل باقة', "Each package's review, students and earnings"),
+            onTap: () async {
+              await Navigator.of(context).push(MaterialPageRoute<void>(
+                settings: const RouteSettings(name: '/teacher/dashboard'),
+                builder: (_) => TeacherDashboardPage(api: _api),
+              ));
+              if (mounted) unawaited(_load());
+            },
           ),
         // the weekly times students book one to one (booking.md, Teacher side); kill switch `booking`
         if (p.approved)
@@ -317,6 +339,15 @@ class TeacherStatusCard extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
           TeacherSubjectBadges(subjects: p.subjects),
         ],
+        // V5: the verified specialties' badges (approved), what the specialties still need (draft / rejected)
+        if (p.approved && p.verified.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.sm),
+          TeacherVerifiedBadges(badges: p.verified),
+        ],
+        if (!p.approved && !p.pending && p.documentsMissing.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.sm),
+          TeacherMissingDocsBanner(key: const ValueKey('teacher.status.missing'), missing: p.documentsMissing),
+        ],
         if (action != null) ...[
           const SizedBox(height: AppSpace.md),
           Align(
@@ -374,17 +405,20 @@ class _StatusPath extends StatelessWidget {
 
 String teacherStepTitle(TeacherStep s) => switch (s) {
       TeacherStep.profile => t('الملف', 'Profile'),
-      TeacherStep.subjects => t('المواد', 'Subjects'),
+      TeacherStep.subjects => t('التخصصات', 'Specialties'),
       TeacherStep.documents => t('المستندات', 'Documents'),
       TeacherStep.review => t('المراجعة', 'Review'),
     };
 
 class TeacherOnboardingWizard extends StatefulWidget {
-  const TeacherOnboardingWizard({super.key, required this.initial, this.api, this.startAt, this.accountName});
+  const TeacherOnboardingWizard({super.key, required this.initial, this.api, this.startAt, this.accountName, this.specialties});
 
   final TeacherProfile initial;
   final TeachersApi? api;
   final TeacherStep? startAt;
+
+  /// The specialty catalogue when the caller has it (a test); null = read GET /teachers/specialties.
+  final List<TeacherSpecialty>? specialties;
 
   /// The account's name: the "name students see" starts with it while the profile has none.
   final String? accountName;
@@ -407,6 +441,41 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
   String? _error;
   bool _busy = false, _changed = false, _photoBusy = false;
   int? _deleting;
+  // V5: the catalogue (null while it loads) and the required type being uploaded ("<type id>:<specialty>")
+  late List<TeacherSpecialty>? _catalogue = widget.specialties;
+  bool _catalogueFailed = false;
+  String? _uploading;
+  // what the server's submit answered was still owed (400 documents_missing)
+  List<TeacherMissingDoc>? _serverMissing;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_catalogue == null) unawaited(_loadCatalogue());
+  }
+
+  Future<void> _loadCatalogue() async {
+    try {
+      final r = await _api.specialties();
+      if (mounted) setState(() => _catalogue = r.isEmpty ? teacherDefaultSpecialties() : r);
+    } catch (_) {
+      // the built-in four keep the wizard usable; the server still checks the documents at submit
+      if (mounted) {
+        setState(() {
+          _catalogue = teacherDefaultSpecialties();
+          _catalogueFailed = true;
+        });
+      }
+    }
+  }
+
+  List<TeacherSpecialty> get _specs => _catalogue ?? const [];
+
+  /// What the chosen specialties still owe (worked out on the device; the server's list after a refused submit).
+  List<TeacherMissingDoc> get _missing {
+    final local = teacherMissingDocs(_d.subjects, _specs, _docs);
+    return local.isNotEmpty || _serverMissing == null ? local : _serverMissing!;
+  }
 
   @override
   void dispose() {
@@ -441,7 +510,7 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
 
   Future<void> _next() async {
     _sync();
-    final e = teacherStepError(_step, _d, documents: _docs.length);
+    final e = teacherStepError(_step, _d, documents: _docs.length, missing: _missing);
     if (e != null) {
       setState(() => _error = e);
       return;
@@ -475,7 +544,7 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
     // back freely; forward only past steps that pass
     if (i > _step.index) {
       for (var s = 0; s < i; s++) {
-        final e = teacherStepError(TeacherStep.values[s], _d, documents: _docs.length);
+        final e = teacherStepError(TeacherStep.values[s], _d, documents: _docs.length, missing: _missing);
         if (e != null) {
           setState(() {
             _step = TeacherStep.values[s];
@@ -493,11 +562,11 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
 
   Future<void> _submit() async {
     _sync();
-    final bad = teacherFirstBadStep(_d, documents: _docs.length);
+    final bad = teacherFirstBadStep(_d, documents: _docs.length, missing: _missing);
     if (bad != null) {
       setState(() {
         _step = bad;
-        _error = teacherStepError(bad, _d, documents: _docs.length);
+        _error = teacherStepError(bad, _d, documents: _docs.length, missing: _missing);
       });
       return;
     }
@@ -527,8 +596,42 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
         setState(() {
           _busy = false;
           _error = teachersErrorText(e);
+          // the server's own list of what is owed: shown on the documents step, where they are uploaded
+          if (teachersErrorCode(e) == 'documents_missing' && e is ApiException) {
+            _serverMissing = teacherMissingDocsFromJson(apiErrorDetail(e)['missing']);
+            _step = TeacherStep.documents;
+          }
         });
       }
+    }
+  }
+
+  /// Uploads a file for one required [type] (for [specialty], null = a type asked of every specialty): the picker
+  /// offers only the kinds it takes, and its kind and size are checked before anything is sent.
+  Future<void> _uploadRequired(TeacherDocType type, String? specialty) async {
+    try {
+      final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: teacherDocExtensionsFor(type.accept));
+      if (f == null || !mounted) return;
+      final Uint8List bytes = await f.readAsBytes();
+      final err = teacherDocTypePickError(type, f.name, bytes.length);
+      if (err != null) {
+        showAppNotice(err, error: true);
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _uploading = '${type.id}:$specialty');
+      final doc = await _api.uploadDocument(fileName: f.name, bytes: bytes, typeId: type.id, specialtyKey: specialty);
+      if (!mounted) return;
+      setState(() {
+        _uploading = null;
+        _docs = [..._docs, doc];
+        _changed = true;
+        _error = null;
+        _serverMissing = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _uploading = null);
+      showAppNotice(teachersErrorText(e), error: true);
     }
   }
 
@@ -630,6 +733,8 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
               TeacherStep.review => TeacherReviewSummary(
                   draft: (_d..name = _name.text..bio = _bio.text..qualifications = _quals.text),
                   documents: _docs,
+                  missing: _missing,
+                  specialties: _specs,
                   onEdit: (s) => _goTo(s.index),
                 ),
             },
@@ -717,17 +822,35 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
   }
 
   Widget _subjectsStep(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        TeachersChoiceRow(
-          label: t('ما المواد التي تدرّسها؟', 'Which subjects do you teach?'),
-          required: true,
-          keyPrefix: 'teacher.wizard.subject',
-          values: kTeacherSubjects,
-          selected: _d.subjects.contains,
-          labelOf: teacherSubjectLabel,
-          enabled: !_locked,
-          helper: _saved.approved ? t('تغيير المواد يعيد ملفك للمراجعة', 'Changing the subjects sends your profile back to review') : null,
-          onTap: (v) => setState(() => _d.subjects = _d.subjects.contains(v) ? [for (final x in _d.subjects) if (x != v) x] : [..._d.subjects, v]),
-        ),
+        if (_catalogue == null)
+          const AppListSkeleton(items: 1, withAvatar: false, padding: EdgeInsets.zero)
+        else
+          TeachersChoiceRow(
+            label: t('ما التخصصات التي تدرّسها؟', 'Which specialties do you teach?'),
+            required: true,
+            keyPrefix: 'teacher.wizard.subject',
+            // the enabled specialties, plus one the card already holds (switching a specialty off never drops it)
+            values: [
+              for (final s in _specs) if (s.enabled || _d.subjects.contains(s.key)) s.key,
+              for (final k in _d.subjects) if (!_specs.any((s) => s.key == k)) k,
+            ],
+            selected: _d.subjects.contains,
+            labelOf: teacherSubjectLabel,
+            enabled: !_locked,
+            helper: _saved.approved
+                ? t('تغيير التخصصات يعيد ملفك للمراجعة', 'Changing the specialties sends your profile back to review')
+                : t('لكل تخصص مستندات تطلبها المنصة في الخطوة التالية، ويحصل كل تخصص معتمد على شارة «موثّق».',
+                    'Each specialty asks for its own documents in the next step, and each approved one gets a "Verified" badge.'),
+            onTap: (v) => setState(() {
+              _d.subjects = _d.subjects.contains(v) ? [for (final x in _d.subjects) if (x != v) x] : [..._d.subjects, v];
+              _serverMissing = null;
+            }),
+          ),
+        if (_catalogueFailed) ...[
+          const SizedBox(height: AppSpace.xs),
+          Text(t('تعذّر تحميل قائمة التخصصات، فعُرضت الأساسية.', 'The specialty list could not load, so the main ones are shown.'),
+              style: AppType.meta(context).copyWith(color: context.colors.textMedium)),
+        ],
         const SizedBox(height: AppSpace.md),
         TeachersChoiceRow(
           label: t('نوع الجلسات', 'Session types'),
@@ -760,50 +883,23 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
         ),
       ]);
 
-  Widget _documentsStep(BuildContext context) {
-    final c = context.colors;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      Text(t('أرفق ما يثبت مؤهلاتك: صورة أو PDF حتى 10 ميجابايت لكل ملف. تراها إدارة المنصة فقط.',
-              'Attach proof of your qualifications: an image or a PDF up to 10 MB each. Only the platform\'s reviewers see them.'),
-          style: AppType.body(context).copyWith(color: c.textMedium)),
-      const SizedBox(height: AppSpace.md),
-      if (!_locked) ...[
-        AppDropdown<String>(
-          key: const ValueKey('teacher.wizard.doctype'),
-          decoration: InputDecoration(labelText: t('نوع المستند', 'Document type')),
-          value: _docType,
-          items: [for (final d in kTeacherDocTypes) DropdownMenuItem(value: d, child: Text(teacherDocTypeLabel(d), overflow: TextOverflow.ellipsis))],
-          onChanged: (v) => setState(() => _docType = v ?? 'other'),
-        ),
-        const SizedBox(height: AppSpace.sm),
-        AppButton.secondary(
-          key: const ValueKey('teacher.wizard.adddoc'),
-          label: t('اختر ملفاً', 'Choose a file'),
-          icon: Icons.upload_file_rounded,
-          busy: _busy,
-          onPressed: _busy ? null : _addDocument,
-        ),
-        const SizedBox(height: AppSpace.md),
-      ],
-      if (_docs.isEmpty)
-        AppEmpty(
-          icon: Icons.description_outlined,
-          title: t('لا مستندات بعد', 'No documents yet'),
-          message: t('أضف إجازتك أو شهادتك لتُراجع.', 'Add your ijazah or certificate to be reviewed.'),
-          actionLabel: _locked ? null : t('اختر ملفاً', 'Choose a file'),
-          onAction: _locked ? null : _addDocument,
-        )
-      else
-        for (final d in _docs) ...[
-          TeacherDocRow(
-            doc: d,
-            busy: _deleting == d.id,
-            onRemove: !_locked && _saved.docsEditable && d.status != 'approved' ? () => _removeDocument(d) : null,
-          ),
-          const SizedBox(height: AppSpace.xs),
-        ],
-    ]);
-  }
+  Widget _documentsStep(BuildContext context) => TeacherDocumentsStep(
+        subjects: _d.subjects,
+        specialties: _specs,
+        loading: _catalogue == null,
+        documents: _docs,
+        missing: _missing,
+        locked: _locked,
+        uploading: _uploading,
+        deleting: _deleting,
+        busy: _busy,
+        otherType: _docType,
+        onOtherType: (v) => setState(() => _docType = v),
+        onUpload: _uploadRequired,
+        onUploadOther: _addDocument,
+        onRemove: _removeDocument,
+        canRemove: (d) => !_locked && _saved.docsEditable && d.status != 'approved',
+      );
 }
 
 /// The wizard's frame: the step tabs, the body, the error and Back / Next (plain values; the layout test draws it).
@@ -883,18 +979,21 @@ class TeacherWizardBody extends StatelessWidget {
 
 /// One attached document: its type, name and size, its review state and Remove (until approval).
 class TeacherDocRow extends StatelessWidget {
-  const TeacherDocRow({super.key, required this.doc, this.onRemove, this.onOpen, this.busy = false});
+  const TeacherDocRow({super.key, required this.doc, this.onRemove, this.onOpen, this.busy = false, this.label});
 
   final TeacherDoc doc;
   final VoidCallback? onRemove;
   final VoidCallback? onOpen;
   final bool busy;
 
+  /// What the document is when it fulfils a required type (V5); null = its free type's name.
+  final String? label;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final d = doc;
-    final meta = [teacherDocTypeLabel(d.docType), if ((d.size ?? 0) > 0) fileSizeLabel(d.size)].join(' · ');
+    final meta = [label ?? teacherDocTypeLabel(d.docType), if ((d.size ?? 0) > 0) fileSizeLabel(d.size)].join(' · ');
     return Semantics(
       container: true,
       child: AppCard(
@@ -934,17 +1033,28 @@ class TeacherDocRow extends StatelessWidget {
 
 /// The review step: everything the profile says, each part with Edit, and what still blocks submitting.
 class TeacherReviewSummary extends StatelessWidget {
-  const TeacherReviewSummary({super.key, required this.draft, required this.documents, required this.onEdit});
+  const TeacherReviewSummary({
+    super.key,
+    required this.draft,
+    required this.documents,
+    required this.onEdit,
+    this.missing = const [],
+    this.specialties = const [],
+  });
 
   final TeacherProfileDraft draft;
   final List<TeacherDoc> documents;
   final ValueChanged<TeacherStep> onEdit;
 
+  /// V5: the required documents the chosen specialties still owe, and the catalogue that names each type.
+  final List<TeacherMissingDoc> missing;
+  final List<TeacherSpecialty> specialties;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final d = draft;
-    final bad = teacherFirstBadStep(d, documents: documents.length);
+    final bad = teacherFirstBadStep(d, documents: documents.length, missing: missing);
     Widget part(TeacherStep s, List<Widget> children) => Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -966,7 +1076,7 @@ class TeacherReviewSummary extends StatelessWidget {
         AppBanner(
           icon: Icons.error_outline_rounded,
           color: c.warning,
-          text: '${teacherStepTitle(bad)}: ${teacherStepError(bad, d, documents: documents.length)}',
+          text: '${teacherStepTitle(bad)}: ${teacherStepError(bad, d, documents: documents.length, missing: missing)}',
           action: AppButton.tonal(label: t('أصلح', 'Fix'), size: AppButtonSize.sm, onPressed: () => onEdit(bad)),
         ),
         const SizedBox(height: AppSpace.md),
@@ -993,8 +1103,289 @@ class TeacherReviewSummary extends StatelessWidget {
         if (documents.isEmpty)
           Text(t('لا مستندات', 'No documents'), style: AppType.body(context).copyWith(color: c.textMedium))
         else
-          for (final doc in documents) AppInfoRow(doc.isPdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded, '${teacherDocTypeLabel(doc.docType)} · ${doc.fileName}'),
+          for (final doc in documents)
+            AppInfoRow(doc.isPdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded, '${teacherDocTitle(doc, specialties)} · ${doc.fileName}'),
       ]),
     ]);
+  }
+}
+
+// ── V5: documents per specialty ──────────────────────────────────────────────
+
+/// What a document is, in the reader's words: its required type's title (and specialty), else its free type.
+String teacherDocTitle(TeacherDoc d, List<TeacherSpecialty> specialties) {
+  if (d.typeId != null) {
+    for (final s in specialties) {
+      for (final x in s.documents) {
+        if (x.id == d.typeId) return d.specialtyKey == null || x.allSpecialties ? x.title : '${x.title} (${teacherSubjectLabel(d.specialtyKey!)})';
+      }
+    }
+  }
+  return teacherDocTypeLabel(d.docType);
+}
+
+/// "Still needed: …" as a warning banner, one line per owed document.
+class TeacherMissingDocsBanner extends StatelessWidget {
+  const TeacherMissingDocsBanner({super.key, required this.missing});
+
+  final List<TeacherMissingDoc> missing;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AppBanner(
+      icon: Icons.assignment_late_outlined,
+      color: c.warning,
+      text: '${t('مستندات مطلوبة لم تُرفع بعد', 'Required documents not uploaded yet')}:\n${missing.map((m) => '• ${m.title}').join('\n')}',
+    );
+  }
+}
+
+/// The documents step from plain values (the layout test draws it): for every chosen specialty, exactly the types it
+/// asks for (title, required / optional, the kinds and the size it takes, what was uploaded and Upload); the types
+/// every specialty asks for once on top; then optional free files (the older doc types).
+class TeacherDocumentsStep extends StatelessWidget {
+  const TeacherDocumentsStep({
+    super.key,
+    required this.subjects,
+    required this.specialties,
+    required this.documents,
+    this.missing = const [],
+    this.loading = false,
+    this.locked = false,
+    this.busy = false,
+    this.uploading,
+    this.deleting,
+    this.otherType = 'other',
+    this.onOtherType,
+    this.onUpload,
+    this.onUploadOther,
+    this.onRemove,
+    this.canRemove,
+  });
+
+  final List<String> subjects;
+  final List<TeacherSpecialty> specialties;
+  final List<TeacherDoc> documents;
+  final List<TeacherMissingDoc> missing;
+  final bool loading, locked, busy;
+
+  /// The required type being uploaded: `<type id>:<specialty>`.
+  final String? uploading;
+  final int? deleting;
+  final String otherType;
+  final ValueChanged<String>? onOtherType;
+  final void Function(TeacherDocType type, String? specialty)? onUpload;
+  final VoidCallback? onUploadOther;
+  final ValueChanged<TeacherDoc>? onRemove;
+  final bool Function(TeacherDoc doc)? canRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    if (loading) return const AppListSkeleton(items: 3, withAvatar: false, padding: EdgeInsets.zero);
+    final chosen = [for (final k in subjects) ...specialties.where((s) => s.key == k)];
+    // the types every specialty asks for, once (the first specialty that lists one names it)
+    final common = <int, TeacherDocType>{};
+    for (final s in chosen) {
+      for (final x in s.documents) {
+        if (x.allSpecialties) common.putIfAbsent(x.id, () => x);
+      }
+    }
+    final knownIds = {for (final s in specialties) for (final x in s.documents) x.id};
+    final free = [for (final d in documents) if (d.typeId == null || !knownIds.contains(d.typeId)) d];
+    Widget typeRow(TeacherDocType tp, String? spec) => TeacherDocTypeRow(
+          key: ValueKey('teacher.doctype.${tp.id}.${spec ?? 'all'}'),
+          type: tp,
+          documents: [
+            for (final d in documents)
+              if (d.typeId == tp.id && (spec == null || d.specialtyKey == null || d.specialtyKey == spec)) d,
+          ],
+          missing: missing.any((m) => m.typeId == tp.id && m.specialty == spec) ||
+              (tp.groupKey != null && missing.any((m) => m.groupKey == tp.groupKey && m.specialty == spec)),
+          busy: uploading == '${tp.id}:$spec',
+          deleting: deleting,
+          onUpload: locked || busy || uploading != null || onUpload == null ? null : () => onUpload!(tp, spec),
+          onRemove: onRemove,
+          canRemove: canRemove,
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Text(
+          t('ارفع ما يطلبه كل تخصص اخترته. تراها إدارة المنصة فقط، ويحصل كل تخصص معتمد على شارة «موثّق».',
+              'Upload what each specialty you chose asks for. Only the platform\'s reviewers see them, and each approved specialty gets a "Verified" badge.'),
+          style: AppType.body(context).copyWith(color: c.textMedium)),
+      if (missing.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.sm),
+        TeacherMissingDocsBanner(key: const ValueKey('teacher.docs.missing'), missing: missing),
+      ],
+      if (chosen.isEmpty) ...[
+        const SizedBox(height: AppSpace.md),
+        AppEmpty(
+          icon: Icons.category_outlined,
+          title: t('اختر تخصصاً أولاً', 'Choose a specialty first'),
+          message: t('تظهر هنا المستندات التي يطلبها كل تخصص.', 'The documents each specialty asks for show here.'),
+        ),
+      ],
+      if (common.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.md),
+        _SpecialtyHeader(title: t('لكل التخصصات', 'For every specialty'), icon: Icons.badge_outlined),
+        for (final tp in common.values) ...[typeRow(tp, null), const SizedBox(height: AppSpace.xs)],
+      ],
+      for (final s in chosen)
+        if (s.documents.any((x) => !x.allSpecialties)) ...[
+          const SizedBox(height: AppSpace.md),
+          _SpecialtyHeader(key: ValueKey('teacher.docs.specialty.${s.key}'), title: s.name, icon: teacherSubjectIcon(s.key)),
+          for (final tp in s.documents)
+            if (!tp.allSpecialties) ...[typeRow(tp, s.key), const SizedBox(height: AppSpace.xs)],
+        ],
+      const SizedBox(height: AppSpace.md),
+      _SpecialtyHeader(title: t('مستندات أخرى (اختياري)', 'Other documents (optional)'), icon: Icons.attach_file_rounded),
+      Text(t('إجازة أو شهادة إضافية: صورة أو PDF حتى 10 ميجابايت.', 'An extra ijazah or certificate: an image or a PDF up to 10 MB.'),
+          style: AppType.meta(context).copyWith(color: c.textMedium)),
+      const SizedBox(height: AppSpace.xs),
+      if (!locked) ...[
+        AppDropdown<String>(
+          key: const ValueKey('teacher.wizard.doctype'),
+          decoration: InputDecoration(labelText: t('نوع المستند', 'Document type')),
+          value: otherType,
+          items: [for (final d in kTeacherDocTypes) DropdownMenuItem(value: d, child: Text(teacherDocTypeLabel(d), overflow: TextOverflow.ellipsis))],
+          onChanged: (v) => onOtherType?.call(v ?? 'other'),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        AppButton.secondary(
+          key: const ValueKey('teacher.wizard.adddoc'),
+          label: t('اختر ملفاً', 'Choose a file'),
+          icon: Icons.upload_file_rounded,
+          busy: busy,
+          onPressed: busy || uploading != null ? null : onUploadOther,
+        ),
+        const SizedBox(height: AppSpace.sm),
+      ],
+      for (final d in free) ...[
+        TeacherDocRow(
+          doc: d,
+          busy: deleting == d.id,
+          onRemove: onRemove != null && (canRemove?.call(d) ?? false) ? () => onRemove!(d) : null,
+        ),
+        const SizedBox(height: AppSpace.xs),
+      ],
+    ]);
+  }
+}
+
+class _SpecialtyHeader extends StatelessWidget {
+  const _SpecialtyHeader({super.key, required this.title, required this.icon});
+
+  final String title;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.xs),
+      child: Semantics(
+        header: true,
+        child: Row(children: [
+          Icon(icon, size: AppIconSize.md, color: c.primary),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark))),
+        ]),
+      ),
+    );
+  }
+}
+
+/// One required document type: its title and whether it is required, its description, the kinds and size it
+/// takes, the files uploaded for it, and Upload (plain values).
+class TeacherDocTypeRow extends StatelessWidget {
+  const TeacherDocTypeRow({
+    super.key,
+    required this.type,
+    required this.documents,
+    this.missing = false,
+    this.busy = false,
+    this.deleting,
+    this.onUpload,
+    this.onRemove,
+    this.canRemove,
+  });
+
+  final TeacherDocType type;
+  final List<TeacherDoc> documents;
+
+  /// Still owed (the row is outlined in the warning tone).
+  final bool missing;
+  final bool busy;
+  final int? deleting;
+  final VoidCallback? onUpload;
+  final ValueChanged<TeacherDoc>? onRemove;
+  final bool Function(TeacherDoc doc)? canRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tp = type;
+    final done = documents.any((d) => d.status != 'rejected');
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(docIcon(tp.iconName), color: missing ? c.warning : c.primary, size: AppIconSize.lg),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              TitleWithStatus(
+                title: Text(tp.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
+                status: AppStatusBadge(
+                  label: done
+                      ? t('مرفوع', 'Uploaded')
+                      : tp.isRequired
+                          ? t('مطلوب', 'Required')
+                          : t('اختياري', 'Optional'),
+                  tone: done ? AppTone.success : (tp.isRequired ? AppTone.warning : AppTone.neutral),
+                  dense: true,
+                ),
+              ),
+              if ((tp.description ?? '').trim().isNotEmpty) ...[
+                const SizedBox(height: AppSpace.xxs),
+                Text(tp.description!.trim(), maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+              ],
+              const SizedBox(height: AppSpace.xxs),
+              Text(tp.rulesLabel,
+                  key: ValueKey('teacher.doctype.rules.${tp.id}'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.meta(context).copyWith(color: c.textMedium)),
+              if (tp.groupKey != null) ...[
+                const SizedBox(height: AppSpace.xxs),
+                Text(t('يكفي واحد من هذه المجموعة', 'One of this group is enough'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+              ],
+            ]),
+          ),
+        ]),
+        for (final d in documents) ...[
+          const SizedBox(height: AppSpace.xs),
+          TeacherDocRow(
+            doc: d,
+            busy: deleting == d.id,
+            onRemove: onRemove != null && (canRemove?.call(d) ?? false) ? () => onRemove!(d) : null,
+          ),
+        ],
+        if (onUpload != null || busy) ...[
+          const SizedBox(height: AppSpace.sm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.secondary(
+              key: ValueKey('teacher.doctype.upload.${tp.id}'),
+              label: done ? t('ارفع ملفاً آخر', 'Upload another file') : t('ارفع الملف', 'Upload the file'),
+              icon: Icons.upload_file_rounded,
+              size: AppButtonSize.sm,
+              busy: busy,
+              onPressed: onUpload,
+            ),
+          ),
+        ],
+      ]),
+    );
   }
 }

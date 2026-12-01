@@ -6,6 +6,7 @@
 //   POST /api/v1/store/quote                         the cart's lines and sums
 //   POST /api/v1/store/orders                        + Idempotency-Key: card → checkout.url, points / free → paid
 //   GET  /api/v1/store/orders/{id} · /store/orders   one order (polled after the card page) · purchase history
+//   GET  /api/v1/store/courses/{id}/items            "the teacher's books for this course" (optional auth, D-1925)
 //   GET  /api/v1/store/library                       what the person owns
 //   POST /api/v1/store/library/{id}/download         + X-Device-Id → a short single-use link
 //
@@ -128,6 +129,16 @@ class StoreApi {
   Future<StoreItem> item(int id, {String? country}) async => StoreItem.fromJson(_m(await _api.get(
       '/api/v1/store/items/$id',
       queryParams: {if (country != null && country.isNotEmpty) 'country': country})));
+
+  /// The course teacher's published items, the course's subject first (the course page's shelf, D-1925).
+  Future<List<StoreItem>> courseItems(int courseId) async {
+    final items = _m(await _api.get('/api/v1/store/courses/$courseId/items'))['items'];
+    return [
+      if (items is List)
+        for (final e in items)
+          if (e is Map) StoreItem.fromJson(Map<String, dynamic>.from(e)),
+    ];
+  }
 
   /// [couponCode] (Games v3): the sums with that coupon off the net subtotal.
   Future<StoreQuote> quote(List<int> itemIds, {String? couponCode}) async =>

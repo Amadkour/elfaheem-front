@@ -119,7 +119,7 @@ class MyStatusView extends StatelessWidget {
             width: AppIconSize.xl,
             height: AppIconSize.xl,
             alignment: Alignment.center,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: appTintOn(context, c.primary)),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: appTintOn(context, c.primaryFill)),
             child: Icon(Icons.badge_outlined, size: AppIconSize.md, color: appToneInk(context, AppTone.brand)),
           ),
           AppSpace.gapSm,

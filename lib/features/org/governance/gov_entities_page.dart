@@ -56,7 +56,7 @@ class GovEntityCard extends StatelessWidget {
           Container(
             width: 44,
             height: 44,
-            decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.control)),
+            decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.control)),
             child: Icon(govKindIcon(e.kind), color: c.primary, size: AppIconSize.lg),
           ),
           const SizedBox(width: AppSpace.sm),

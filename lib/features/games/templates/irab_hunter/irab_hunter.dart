@@ -231,23 +231,27 @@ class _IrabHunterGameState extends State<IrabHunterGame> {
     if (_locked || _done || _hintTok >= 0) return;
     final w = _pending >= 0 ? _pending : [for (final k in item.show) if (!_placed.containsKey(k)) k].firstOrNull ?? -1;
     if (w < 0) return;
-    HapticFeedback.selectionClick();
+    GameFeedback.instance.vibrate(GameHaptic.select);
     setState(() => _hintTok = w);
   }
 
-  void _react(bool good) {
-    GameFeedback.instance.answer(good, streak: good ? ++_streak : (_streak = 0), sacred: false, silent: widget.silent);
+  /// The mood, and the sound and buzz of a retry. A first try ([reported]) went into the trace: the shell plays its
+  /// sound and buzz then, so playing them here too would double them (review G0-11).
+  void _react(bool good, {bool reported = false}) {
+    final streak = good ? ++_streak : (_streak = 0);
     _mood = good ? GameMood.happy : GameMood.sad;
-    good ? HapticFeedback.mediumImpact() : HapticFeedback.heavyImpact();
+    if (reported) return;
+    GameFeedback.instance.answer(good, streak: streak, sacred: false, silent: widget.silent);
+    GameFeedback.instance.vibrate(good ? GameHaptic.medium : GameHaptic.heavy, calm: s.calm);
   }
 
   void _drop(int tok, int bucket) {
     if (_locked || _done || _pending >= 0 || _placed.containsKey(tok) || _wrongSlot >= 0) return;
     if (tok < 0 || tok >= _r.words.length || bucket < 0 || bucket >= _r.buckets.length) return;
     final right = bucket == _r.bucketOf(tok);
-    if (_triedB.add(tok)) s.answer(_i, [tok, bucket], hint: _hintTok == tok);
+    final reported = _triedB.add(tok) && s.answer(_i, [tok, bucket], hint: _hintTok == tok) != null;
     if (right) {
-      _react(true);
+      _react(true, reported: reported);
       setState(() {
         _placed[tok] = bucket;
         _sel = -1;
@@ -259,7 +263,7 @@ class _IrabHunterGameState extends State<IrabHunterGame> {
         }
       });
     } else {
-      _react(false);
+      _react(false, reported: reported);
       setState(() {
         _wrongSlot = bucket;
         _wrongTok = tok;
@@ -276,9 +280,9 @@ class _IrabHunterGameState extends State<IrabHunterGame> {
   void _pickCase(int c) {
     final tok = _pending;
     if (tok < 0 || _locked || _done || _wrongCase >= 0) return;
-    if (_triedC.add(tok)) s.answer(_i, [tok, _placed[tok]!, c], hint: _hintTok == tok);
+    final reported = _triedC.add(tok) && s.answer(_i, [tok, _placed[tok]!, c], hint: _hintTok == tok) != null;
     if (c == _r.caseOf(tok)) {
-      _react(true);
+      _react(true, reported: reported);
       setState(() {
         _cased[tok] = c;
         _pending = -1;
@@ -286,7 +290,7 @@ class _IrabHunterGameState extends State<IrabHunterGame> {
         _checkDone();
       });
     } else {
-      _react(false);
+      _react(false, reported: reported);
       setState(() => _wrongCase = c);
       _wrongTimer?.cancel();
       _wrongTimer = Timer(Duration(milliseconds: appMotionOff(context) ? 150 : 720), () {

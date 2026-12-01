@@ -40,6 +40,7 @@ import 'package:flutter_education_app/core/personal_access.dart';
 import 'package:flutter/material.dart' show MaterialPageRoute;
 import 'package:flutter_education_app/core/routing/pending_intent.dart';
 import 'package:flutter_education_app/features/onboarding/join/join_draft.dart';
+import 'package:flutter_education_app/core/startup_gate.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_hub.dart' show CoursePageLoader;
 import 'package:flutter_education_app/features/store/store_item_page.dart' show resumeStoreBuy;
 
@@ -467,6 +468,7 @@ class MyAuthProvider extends BaseProvider {
   /// Saves a login answer (tokens + user) and registers the push token: used by [login], [googleAuth], the second
   /// step and the MFA confirmation (which rotates the token pair).
   Future<void> completeSession(Map<dynamic, dynamic> result) async {
+    StartupGate.arm(); // the home's call goes first, the side calls wait for it (D-1930)
     await _persistTokens(result);
     TeacherOnboardingToken.readFrom(result);
     _readAccountSetup(result);
@@ -479,7 +481,8 @@ class MyAuthProvider extends BaseProvider {
       await BiometricAuth.instance
           .refreshProfile(userId: _currentUser!.id, name: _currentUser!.name, imageUrl: _currentUser!.imageUrl);
     }
-    await NotificationService.instance.registerWithBackend(_api);
+    // the push token never blocks the way home: on the web FCM getToken can take seconds (D-1923); it catches its own errors
+    unawaited(NotificationService.instance.registerWithBackend(_api));
     notifyListeners();
     // a sign-in (password, Google, MFA): the country layer of the disable list is this account's (D-1341)
     unawaited(ThemeConfigProvider.accountChanged());
@@ -533,6 +536,7 @@ class MyAuthProvider extends BaseProvider {
     if (saved == null) return;
     try {
       _currentUser = UserModel.fromJson(saved);
+      StartupGate.arm(); // an app start with a session: the home's call first (D-1930)
     } catch (_) {
       _currentUser = null; // a cached user this build cannot read (no role, edited prefs): signed out, not a crash at start-up
     }

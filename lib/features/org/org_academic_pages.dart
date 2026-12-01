@@ -886,7 +886,7 @@ class _MyAcademicPathPageState extends State<MyAcademicPathPage> {
                     child: Row(children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-                        decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.control)),
+                        decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.control)),
                         child: Text('${p['code']}', style: AppType.bodyStrong(ctx).copyWith(color: c.primary)),
                       ),
                       const SizedBox(width: AppSpace.sm),

@@ -87,10 +87,11 @@ void main() {
         for (final g in [l.button, l.buttonHover, l.buttonPressed]) {
           aa(l.buttonInk, BrandLayer.gradientSamples(g[0], g[1], 9), 'white under the label');
         }
-        expect(HSLColor.fromColor(l.button.first).hue, inInclusiveRange(name == 'built-in' ? 180 : 140, name == 'built-in' ? 230 : 180), reason: 'Alfaheem A-008: the built-in stop is blue (primary hue 206), a green server palette stays green');
-        // D-863: the end is a lift of the same green (no cream)
+        final ph = HSLColor.fromColor(t.primary).hue;
+        expect(HSLColor.fromColor(l.button.first).hue, closeTo(ph, 20), reason: 'the primary family stop');
+        // D-863: the end is a lift of the same family (no cream)
         expect(l.button.last, isNot(t.accent.withValues(alpha: 1)), reason: 'no cream stop');
-        expect(HSLColor.fromColor(l.button.last).hue, inInclusiveRange(name == 'built-in' ? 180 : 140, name == 'built-in' ? 230 : 180), reason: 'Alfaheem A-008: the end stays on the palette hue (built-in: partner 194)');
+        expect(HSLColor.fromColor(l.button.last).hue, closeTo(ph, 20), reason: 'the end stays in the family');
 
         // the gold CTA: a DARK ink (white on gold fails)
         aa(l.goldInk, [...l.gold, ...l.goldHover, ...l.goldPressed], 'gold label');

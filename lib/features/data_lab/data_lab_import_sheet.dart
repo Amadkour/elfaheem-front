@@ -312,7 +312,7 @@ class _ImportWizardState extends State<_ImportWizard> {
                       duration: const Duration(milliseconds: 250),
                       height: 5,
                       decoration: BoxDecoration(
-                        color: i <= _step ? c.primary : (i <= _reached ? c.primary.withValues(alpha: 0.35) : c.divider),
+                        color: i <= _step ? c.primaryFill : (i <= _reached ? c.primary.withValues(alpha: 0.35) : c.divider),
                         borderRadius: BorderRadius.circular(AppRadius.chip),
                       ),
                     ),
@@ -418,7 +418,7 @@ class _ImportWizardState extends State<_ImportWizard> {
         Container(
           width: 74,
           height: 74,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: (_pv == null ? c.primary : c.success).withValues(alpha: 0.10)),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: (_pv == null ? c.primaryFill : c.success).withValues(alpha: 0.10)),
           child: Icon(_pv == null ? Icons.upload_file_rounded : Icons.task_rounded, size: 36, color: _pv == null ? c.primary : c.success),
         ),
         const SizedBox(height: AppSpace.md),

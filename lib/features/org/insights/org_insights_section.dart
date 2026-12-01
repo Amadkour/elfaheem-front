@@ -428,7 +428,7 @@ class _PeriodChip extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: label == null ? AppSpace.sm - AppSpace.xxs / 2 : AppSpace.md, vertical: AppSpace.xs - 1),
                 // selected = the solid emerald pill (the kit's selected tab); the rest paper with a hairline
                 decoration: BoxDecoration(
-                  color: selected ? c.primary : c.cardBg,
+                  color: selected ? c.primaryFill : c.cardBg,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                   border: Border.all(color: selected ? c.primary : c.divider, width: AppBorder.hairline),
                 ),

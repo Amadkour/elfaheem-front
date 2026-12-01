@@ -1,24 +1,24 @@
 :root {
-  --primary: #0f7b5f;
-  --primary-dark: #0a5642;
-  --primary-light: #34a883;
-  --gold-soft: #f3e6c4;
-  --gold: #c98a3d;
-  --success: #0f7b5f;
-  --bg: #fbf7ec;
-  --bg-alt: #f1ecda;
+  --primary: #0e5e6b;
+  --primary-dark: #0a4652;
+  --primary-light: #5fb3c0;
+  --gold-soft: #ff8a2b;
+  --gold: #e07020;
+  --success: #1f8a5b;
+  --bg: #f4f8f8;
+  --bg-alt: #e9f1f2;
   --surface: #ffffff;
-  --text: #14201a;
-  --muted: #46544d;
-  --border: #e4ebe5;
-  --link: #0c684f;
-  --btn-bg: #0f7b5f;
+  --text: #0d2328;
+  --muted: #4f6468;
+  --border: #dce9eb;
+  --link: #0e5e6b;
+  --btn-bg: #0e5e6b;
   --btn-text: #ffffff;
-  --hero-from: #0a5642;
-  --hero-to: #0f7b5f;
+  --hero-from: #052a33;
+  --hero-to: #0e5e6b;
   --on-hero: #ffffff;
-  --on-hero-muted: #e3f3ec;
-  --focus: #8a5a1c;
+  --on-hero-muted: #dcebee;
+  --focus: #a8500f;
   --radius: 16px;
   --gutter: 16px;
   --font: 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -29,17 +29,17 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0c1511;
-    --bg-alt: #121d18;
-    --surface: #1a2822;
-    --text: #f2f7f4;
-    --muted: #a7b5ad;
-    --border: #2e3f37;
-    --link: #5fd1aa;
-    --hero-from: #08130f;
-    --hero-to: #0a5642;
+    --bg: #071417;
+    --bg-alt: #0b1b1f;
+    --surface: #0f2125;
+    --text: #eef5f6;
+    --muted: #a3b6ba;
+    --border: #22383d;
+    --link: #5fb3c0;
+    --hero-from: #03181d;
+    --hero-to: #0a4652;
     --success: #43b85a;
-    --focus: #f3e6c4;
+    --focus: #ffc489;
   }
 }
 

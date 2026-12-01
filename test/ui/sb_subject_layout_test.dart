@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/design/app_tokens.dart' show AppHeroMetrics;
 import 'package:flutter_education_app/features/courses/course_space/subject_lesson_panel.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_lessons_page.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_panel.dart';
@@ -29,14 +30,42 @@ void main() {
     await expectNoLayoutErrors(t, () => demoSubjectSpace(live: false));
   });
 
-  testWidgets('subject page: the book opens (wide) and the sheet opens (phone)', (t) async {
+  Finder bookLabelled(String key) =>
+      find.byWidgetPredicate((w) => w is Semantics && w.properties.label == key.tr).first;
+
+  testWidgets('subject page: the book opens in place (every size, no sheet)', (t) async {
     await expectNoLayoutErrors(
       t,
-      () => demoSubjectSpace(),
+      () => demoSubjectSpace(bookAuto: false),
       act: (t) async {
-        await t.tap(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'sb_subj_tap_book_hint'.tr).first);
+        await t.tap(bookLabelled('sb_subj_tap_book_hint'));
+        await t.pump(const Duration(milliseconds: 400));
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(bookLabelled('sb_subj_close_book'), findsOneWidget);
       },
     );
+  });
+
+  testWidgets('subject page: the open book closes again', (t) async {
+    await expectNoLayoutErrors(
+      t,
+      () => demoSubjectSpace(bookAuto: false),
+      act: (t) async {
+        await t.tap(bookLabelled('sb_subj_tap_book_hint'));
+        await t.pump(const Duration(milliseconds: 400));
+        await t.tap(bookLabelled('sb_subj_close_book'));
+        await t.pump(const Duration(milliseconds: 400));
+        expect(bookLabelled('sb_subj_tap_book_hint'), findsOneWidget);
+      },
+    );
+  });
+
+  test('the closed book is half the page wide, at most bookMaxWide, in its shape', () {
+    expect(subjectBookClosed(390).width, 195);
+    expect(subjectBookClosed(1360).width, AppHeroMetrics.bookMaxWide);
+    final s = subjectBookClosed(390);
+    expect(s.width / s.height, closeTo(kSubjectBookAspect, 1e-9));
+    expect(subjectBookPage(s, 358).width, 179);
   });
 
   testWidgets('subject page: no student count anywhere', (t) async {

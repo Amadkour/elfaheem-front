@@ -105,7 +105,7 @@ class AppKpiCard extends StatelessWidget {
               width: iconBox,
               height: iconBox,
               decoration: BoxDecoration(
-                color: highlight ? Color.lerp(surface, ink, 0.07) : appTintOn(context, c.primary),
+                color: highlight ? Color.lerp(surface, ink, 0.07) : appTintOn(context, c.primaryFill),
                 borderRadius: AppRadius.chipAll,
               ),
               // D-650: a plain card's chip glyph wears the green → gold family; the highlighted card keeps its ink

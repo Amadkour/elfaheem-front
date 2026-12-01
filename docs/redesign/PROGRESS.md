@@ -30,5 +30,29 @@ Statuses: todo / doing / done / verified. On a resume, continue from the first l
 ## Resume point (2026-11-28)
 
 - NextBrain: everything merged on `feature/redesign` = `test` (front 19c852cd, back 714259e5); test env https://nextbrain.site/app-test/ updated to that.
-- Running: Alfaheem re-sync to those heads + one-time switch of its live theme to the blue kit at its next deploy (seed step, marker `alfaheem.kit_theme_applied`).
+- Alfaheem: synced to those heads and pushed on its `feature/redesign` (front da782e95, back 23901403); its seed switches the live theme to the blue kit once at the next deploy (marker `alfaheem.kit_theme_applied`).
+- Nothing running. Next only on owner request: merge to production + deploy (both products), or more changes.
 - Nothing on production/main, nothing deployed to production. Owner questions left: REPORT.md section 4 "Still open".
+
+## 2026-11-29/30 — D-1900 v6–v8 + D-1910 rebrand (on feature/redesign, deployed to test only)
+- v6/v7: open head keeps the bar's A3 edge; personal home edge to edge; top-bar tools full size (search ≥ 150 px).
+- v8: card pages' green heads run edge to edge (AppPageBleedRoom); subject book half-width on phones, ≤ 400 on web, opens in place; floating phone bar that hides/shows on scroll (YouTube).
+- D-1910: palette petrol #0E5E6B + orange #FF8A2B (kit generator tool/redesign/kit_palette.py), live #C94F14, parent blue, dark primary ink light petrol + primaryFill; new logo nb∞y (assets, icons, splash, web, landing, og card); backend kit defaults + exports + migration 0191 (rd-back).
+- Test env: front d673d5ef, back f1c74ee8; the test DB theme was moved from the 0191 draft to the final values by hand (test only).
+- Owed: production merge + deploy on the owner's explicit OK (runs 0191 and deploys the landing); store listings + Firebase console icon (owner).
+
+### D-1920: flat heroes (2026-11-30)
+- Owner chose option 3 (solid #13707E) over the gradient.
+- Status: done, on the test env (front 8cc3591d, back c1f5b7d6, migration 0192); production waits for the owner.
+- Field, heroes, dark cards and buttons are flat.
+- Area heroes sit on their own colour at 6:1.
+- Glass thins to keep AA.
+
+- 2026-11-30 D-1921..1923 (owner round after prod): white band on tab pages fixed, kid code moved to register, login
+  tidied, faster sign-in. Front only, no migration. On feature/redesign + test; production push waits for the owner.
+- 2026-11-30 D-1928 (owner round): inward phone bar, coloured advanced rows, org account subscription on the course
+  page, profile cards' semantics tap. Owner said "ارفع على الحقيقي": production merge + deploy in this round.
+- 2026-12-01 D-1929 (owner round): login warm-up removed, course cards open the course, 3D book turn on the left,
+  rated courses open again (live bug). Owner asked for production in the round before; this round deploys to test first.
+- 2026-12-01 D-1930: home-first gate + one home for org students; owner asked for production.
+- 2026-12-01 D-1931: head loops parked (idle home was ~2 fps at 4x CPU) + own profile without username; owner asked for production.

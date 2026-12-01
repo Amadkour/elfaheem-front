@@ -83,6 +83,8 @@ import 'package:flutter_education_app/design/app_kit.dart' show AppAccent, AppAr
 import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/profile/student_profile_view.dart';
+import 'package:flutter_education_app/features/profile/course_book_shelf.dart';
+import 'package:flutter_education_app/features/engagement/nudges_tile.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -775,6 +777,8 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       ),
+      // V5 E4c: "Reminders to come back and play" (kill switch engage.nudges hides the row)
+      const SdAccentRow(accent: AppAccent.pink, child: ParentComponent(featureKey: 'profile.settings', child: EngagementNudgesTile())),
       const SdAccentRow(accent: AppAccent.sky, child: ParentComponent(featureKey: 'profile.settings', child: DisplaySettingsTile())),
       SdAccentRow(
         accent: AppAccent.mint,
@@ -806,70 +810,71 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
       ),
     ];
     final advanced = <Widget>[
-      StudyProfileTile(onOpen: () => _push(const StudyProfilePage())),
-      const ChatEntryTile(),
-      const CalendarEntryTile(),
-      RecordsSettingsTile(onOpen: () => _push(const RecordsPage())),
-      const CloudDrivesSettingsEntry(rowOnly: true),
+      // every row wears an accent like the cards above (the owner, D-1928): study sky, talk grape, time sun, media pink
+      SdAccentRow(accent: AppAccent.sky, child: StudyProfileTile(onOpen: () => _push(const StudyProfilePage()))),
+      const SdAccentRow(accent: AppAccent.grape, child: ChatEntryTile()),
+      const SdAccentRow(accent: AppAccent.sun, child: CalendarEntryTile()),
+      SdAccentRow(accent: AppAccent.pink, child: RecordsSettingsTile(onOpen: () => _push(const RecordsPage()))),
+      const SdAccentRow(accent: AppAccent.sky, child: CloudDrivesSettingsEntry(rowOnly: true)),
       if (examHubTeachesInAnyOrg(AppModeController.instance.liveEntries))
-        AppSettingsTile(
+        SdAccentRow(accent: AppAccent.mint, child: AppSettingsTile(
           featureKey: kExamHubFeatureKey,
           icon: Icons.fact_check_rounded,
           label: t('الاختبارات', 'Exams'),
           subtitle: t('أنشئ وصحّح وانشر النتائج من مكان واحد', 'Create, correct and publish results in one place'),
           onTap: () => _push(deferredExamHub()),
-        ),
+        )),
       ParentComponent(
         featureKey: 'profile.settings',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const AppLanguageTile(),
-          AppSettingsTile(
+          const SdAccentRow(accent: AppAccent.grape, child: AppLanguageTile()),
+          SdAccentRow(accent: AppAccent.grape, child: AppSettingsTile(
             featureKey: 'profile.dark_mode',
             icon: Icons.dark_mode_outlined,
             label: 'dark_mode'.tr,
             trailing: AppSwitch(value: p.darkMode, onChanged: (b) async => p.changeMode(b), semanticLabel: 'dark_mode'.tr),
-          ),
-          const AppAssistantOpenTile(),
-          const AppAssistantBubbleTile(),
-          if (GetAppTile.available) const GetAppTile(),
+          )),
+          const SdAccentRow(accent: AppAccent.sun, child: AppAssistantOpenTile()),
+          const SdAccentRow(accent: AppAccent.sun, child: AppAssistantBubbleTile()),
+          if (GetAppTile.available) const SdAccentRow(accent: AppAccent.mint, child: GetAppTile()),
         ]),
       ),
-      const PersonalAccountTile(),
-      const SwitchAccountTile(),
+      const SdAccentRow(accent: AppAccent.sky, child: PersonalAccountTile()),
+      const SdAccentRow(accent: AppAccent.sky, child: SwitchAccountTile()),
       ParentComponent(
         featureKey: 'profile.help_group',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AppSettingsTile(
+          SdAccentRow(accent: AppAccent.sun, child: AppSettingsTile(
             featureKey: 'profile.app_assistant',
             icon: Icons.question_answer_outlined,
             label: 'app_assistant'.tr,
             onTap: () => _push(const RagChatScreen(app: true)),
-          ),
-          AppSettingsTile(
+          )),
+          SdAccentRow(accent: AppAccent.mint, child: AppSettingsTile(
             featureKey: 'profile.data_export',
             icon: Icons.inventory_2_outlined,
             label: dataExportEntryLabel(),
             onTap: () => _push(const DataExportPage()),
-          ),
-          const CertVerifyEntryTile(),
-          AppSettingsTile(
+          )),
+          const SdAccentRow(accent: AppAccent.mint, child: CertVerifyEntryTile()),
+          SdAccentRow(accent: AppAccent.grape, child: AppSettingsTile(
             featureKey: 'profile.terms',
             icon: Icons.gavel_rounded,
             label: 'terms_of_service'.tr,
             onTap: () => _push(const TermsScreen()),
-          ),
-          AppSettingsTile(
+          )),
+          SdAccentRow(accent: AppAccent.grape, child: AppSettingsTile(
             featureKey: 'profile.privacy',
             icon: Icons.privacy_tip_outlined,
             label: 'privacy_policy'.tr,
             onTap: () => _push(const TermsScreen(privacy: true)),
-          ),
-          AppSettingsTile(
+          )),
+          SdAccentRow(accent: AppAccent.sky, child: AppSettingsTile(
             featureKey: 'profile.about',
             icon: Icons.info_outline_rounded,
             label: 'about'.tr,
             onTap: () => _push(ChangeNotifierProvider(create: (_) => AboutTermsProvider(), child: AboutScreen())),
-          ),
+          )),
         ]),
       ),
     ];
@@ -906,7 +911,11 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
           menuB: menuB,
           advanced: advanced,
           exits: exits,
-          extra: ProfileRecommendations(role: auth.currentUser?.role, padding: const EdgeInsets.only(top: AppSpace.lg)),
+          extra: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // V5 B3: the course books shelf (hidden while empty)
+            const ProfileCourseBookShelf(padding: EdgeInsets.only(top: AppSpace.lg)),
+            ProfileRecommendations(role: auth.currentUser?.role, padding: const EdgeInsets.only(top: AppSpace.lg)),
+          ]),
           footer: const AppVersionLine(),
         ),
       ),

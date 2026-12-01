@@ -200,6 +200,8 @@ class _ShortcutCard extends StatelessWidget {
     return Semantics(
       button: true,
       label: item.meta == null ? item.title : '${item.title}, ${item.meta}',
+      // the card's own tap folds into this node: without it a screen reader's (or the web's semantics) tap was lost
+      onTap: item.onTap,
       excludeSemantics: true,
       child: AppCard(
         key: ValueKey('profile.shortcut.${item.id}'),

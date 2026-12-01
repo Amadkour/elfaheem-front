@@ -1136,7 +1136,7 @@ class _IdentityChip extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 17,
-            backgroundColor: c.primary.withValues(alpha: 0.14),
+            backgroundColor: c.primaryFill.withValues(alpha: 0.14),
             child: Text(
               shown.isEmpty
                   ? '?'
@@ -1213,13 +1213,13 @@ class _RoleCard extends StatelessWidget {
           borderRadius: radius,
           color: selected ? c.primaryWash : c.inputBg,
           border: Border.all(
-            color: selected ? c.primary : c.divider,
+            color: selected ? c.primaryFill : c.divider,
             width: selected ? 2 : 1.4,
           ),
           boxShadow: selected
               ? [
             BoxShadow(
-              color: c.primary.withValues(alpha: 0.20),
+              color: c.primaryFill.withValues(alpha: 0.20),
               blurRadius: 22,
               offset: const Offset(0, 10),
             ),
@@ -1286,9 +1286,9 @@ class _RoleCard extends StatelessWidget {
                     height: 24,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: selected ? c.primary : Colors.transparent,
+                      color: selected ? c.primaryFill : Colors.transparent,
                       border: Border.all(
-                        color: selected ? c.primary : c.textLight,
+                        color: selected ? c.primaryFill : c.textLight,
                         width: 1.6,
                       ),
                     ),

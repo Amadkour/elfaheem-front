@@ -298,7 +298,7 @@ class _CourseDetail extends StatelessWidget {
             Container(
               width: 42,
               height: 42,
-              decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(13)),
+              decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(13)),
               child: Icon(Icons.assessment_rounded, color: c.primary),
             ),
             const SizedBox(width: 12),

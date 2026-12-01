@@ -391,7 +391,7 @@ class _RemovableChip extends StatelessWidget {
           text,
           style: AppType.meta(context).copyWith(color: c.primary, fontWeight: FontWeight.w600),
         ),
-        backgroundColor: c.primary.withValues(alpha: 0.10),
+        backgroundColor: c.primaryFill.withValues(alpha: 0.10),
         side: BorderSide(color: c.primary.withValues(alpha: 0.35)),
         deleteIconColor: c.primary,
         visualDensity: VisualDensity.compact,

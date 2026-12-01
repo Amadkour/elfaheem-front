@@ -43,9 +43,12 @@ class T1HomeHero extends StatelessWidget {
         // the page's wide role: the hero's text and the body share one column, the band itself is full-bleed
         final inner = AppWidth.wide.inside(box.maxWidth);
         final side = ((box.maxWidth - inner) / 2).clamp(gutter, double.infinity).toDouble();
-        final hero = AppHeroSurface(
+        // D-1900: the field with the carved S bottom, like AppHero
+        final hero = AppCarvedHead(
+          wide: wide,
+          child: AppHeroSurface(
           child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(side, wide ? AppHeroMetrics.padTopWide : AppHeroMetrics.padTopPhone, side, AppHeroMetrics.padBottom(ride)),
+            padding: EdgeInsetsDirectional.fromSTEB(side, wide ? AppHeroMetrics.padTopWide : AppHeroMetrics.padTopPhone, side, AppHeroMetrics.padBottom(ride) + AppCarvedHead.roomOf(context, wide: wide)),
             child: DefaultTextStyle.merge(
               style: TextStyle(color: context.colors.onHero),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -63,7 +66,7 @@ class T1HomeHero extends StatelessWidget {
               ]),
             ),
           ),
-        );
+        ));
         return AppHeroOverlap(hero: hero, body: Padding(padding: EdgeInsets.symmetric(horizontal: side), child: body));
       });
 }
@@ -225,7 +228,7 @@ class _T1LiveCardState extends State<T1LiveCard> with SingleTickerProviderStateM
         gradient: LinearGradient(
           begin: AlignmentDirectional.topEnd,
           end: AlignmentDirectional.bottomStart,
-          colors: [c.danger, Color.lerp(c.danger, c.heroShade, .35)!],
+          colors: [c.liveBase, Color.lerp(c.liveBase, c.heroShade, .35)!],
         ),
         borderRadius: BorderRadius.circular(AppRadius.card),
       ),
@@ -270,7 +273,7 @@ class _T1LiveCardState extends State<T1LiveCard> with SingleTickerProviderStateM
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
                     child: Center(
                       widthFactor: 1,
-                      child: Text('t1_hm_join_now'.tr, style: AppType.label(context).copyWith(color: ensureInk(c.danger, c.onHero), fontWeight: FontWeight.w700)),
+                      child: Text('t1_hm_join_now'.tr, style: AppType.label(context).copyWith(color: ensureInk(c.liveBase, c.onHero), fontWeight: FontWeight.w700)),
                     ),
                   ),
                 ),
@@ -403,7 +406,7 @@ class T1FirstSteps extends StatelessWidget {
                       width: AppSpace.xxl,
                       height: AppSpace.xl,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: appTintOn(context, c.primary), borderRadius: BorderRadius.circular(AppRadius.control)),
+                      decoration: BoxDecoration(color: appTintOn(context, c.primaryFill), borderRadius: BorderRadius.circular(AppRadius.control)),
                       child: Text(appDigits('${i + 1}'), style: AppType.label(context).copyWith(color: appInk(context, c.primary), fontWeight: FontWeight.w700)),
                     ),
                     const SizedBox(height: AppSpace.xs),

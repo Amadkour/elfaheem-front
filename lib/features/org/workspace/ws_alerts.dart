@@ -170,7 +170,7 @@ class WsAlertRow extends StatelessWidget {
                     ),
                     if (!alert.read) ...[
                       const SizedBox(width: AppSpace.xs),
-                      Container(width: AppSpace.xs, height: AppSpace.xs, decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle)),
+                      Container(width: AppSpace.xs, height: AppSpace.xs, decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle)),
                     ],
                   ]),
                   if (alert.subtitle.isNotEmpty) ...[

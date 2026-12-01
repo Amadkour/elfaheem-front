@@ -895,7 +895,7 @@ class _MessageRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpace.xs, horizontal: AppSpace.xxs),
             child: Row(children: [
-              Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: m.unread ? c.primary : Colors.transparent)),
+              Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: m.unread ? c.primaryFill : Colors.transparent)),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

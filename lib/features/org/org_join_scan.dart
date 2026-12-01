@@ -336,7 +336,7 @@ class _ErrorView extends StatelessWidget {
               Container(
                 width: 84,
                 height: 84,
-                decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.18), shape: BoxShape.circle),
+                decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.18), shape: BoxShape.circle),
                 child: Icon(denied ? Icons.no_photography_rounded : Icons.videocam_off_rounded, color: c.primary, size: AppIconSize.hero),
               ),
               AppSpace.gapMd,

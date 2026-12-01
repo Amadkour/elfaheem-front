@@ -1057,7 +1057,7 @@ class _ChoiceCard<T> extends StatelessWidget {
         color: selected ? c.primaryTint : c.cardBg,
         borderRadius: r,
         border: Border.all(
-            color: selected ? c.primary : c.divider, width: selected ? AppBorder.strong : AppBorder.hairline),
+            color: selected ? c.primaryFill : c.divider, width: selected ? AppBorder.strong : AppBorder.hairline),
       ),
       padding: const EdgeInsets.all(AppSpace.md),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -1068,7 +1068,7 @@ class _ChoiceCard<T> extends StatelessWidget {
             width: AppIconSize.hero,
             height: AppIconSize.hero,
             decoration: BoxDecoration(
-              color: selected ? c.primary : c.inputBg,
+              color: selected ? c.primaryFill : c.inputBg,
               borderRadius: AppRadius.controlAll,
             ),
             child: Icon(option.icon, size: AppIconSize.md, color: selected ? c.onHero : c.textDark),
@@ -1126,7 +1126,7 @@ class _Radio extends StatelessWidget {
       height: AppIconSize.lg,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? c.primary : c.cardBg,
+        color: selected ? c.primaryFill : c.cardBg,
         border: Border.all(color: selected ? c.primary : c.textLight, width: AppBorder.strong),
       ),
       child: selected ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero) : null,
@@ -1195,7 +1195,7 @@ class _Segmented<T> extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: v == value ? c.primary : null,
+                      color: v == value ? c.primaryFill : null,
                       borderRadius: AppRadius.chipAll,
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs, vertical: AppSpace.xs),

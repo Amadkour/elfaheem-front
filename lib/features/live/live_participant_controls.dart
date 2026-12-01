@@ -377,7 +377,7 @@ class LiveHostActionRow extends StatelessWidget {
                   width: 36,
                   height: 36,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: (danger ? c.danger : c.primary).withValues(alpha: 0.1), shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: (danger ? c.danger : c.primaryFill).withValues(alpha: 0.1), shape: BoxShape.circle),
                   child: Icon(liveHostActionIcon(action), size: 20, color: danger ? c.danger : c.primary),
                 ),
                 const SizedBox(width: 12),

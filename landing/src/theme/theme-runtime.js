@@ -82,7 +82,10 @@ function themeCss(c) {
   const sidebar = (dark) => {
     const reads = (x) => {
       const g = blend(onHero, 0.16, x), u = blend(onHero, 0.1, x), h = blend(onHero, 0.08, x);
-      return minC(onHero, [x, g, u, h]) >= 4.6 && contrast(cream, g) >= 4.6 && contrast(blend(onHero, 0.9, u), u) >= 4.6;
+      // a saturated accent (the petrol kit's orange) never reaches 4.6 on the glass and would push the band to black;
+      // the landing puts dark text on accent fills, so only a pale cream is held to the glass check
+      const creamOk = lum(cream) < 0.6 || contrast(cream, g) >= 4.6;
+      return minC(onHero, [x, g, u, h]) >= 4.6 && creamOk && contrast(blend(onHero, 0.9, u), u) >= 4.6;
     };
     let s = dark ? darken(primary, 0.8) : primary;
     for (let i = 0; i < 200 && !reads(s); i++) s = darken(s, 0.97);
@@ -94,8 +97,9 @@ function themeCss(c) {
     const paper = dark ? hex(c.dark_card, '#2e2e2e') : hex(c.card_bg, hex(c.surface_card, '#ffffff'));
     const base = dark ? hex(c.dark_background, '#1a1a1a') : paper;
     // the app's canvas (AppCanvas.tint): the sidebar's hue at mid lightness over the paper; a deep tint in dark
-    const bg = dark ? blend(side, 0.16, base) : blend(withL(side, 0.42), 0.09, base);
-    const bgAlt = dark ? blend(side, 0.26, base) : blend(withL(side, 0.42), 0.16, base);
+    // light: the theme's own page colour when it names one (the petrol kit's calm #F4F8F8), else the tint
+    const bg = dark ? blend(side, 0.16, base) : c.background ? hex(c.background, base) : blend(withL(side, 0.42), 0.09, base);
+    const bgAlt = dark ? blend(side, 0.26, base) : c.background ? blend(side, 0.06, bg) : blend(withL(side, 0.42), 0.16, base);
     const text = dark ? hex(c.dark_text_primary, '#f5f5f5') : hex(c.text_dark, '#1a1a1a');
     const surfaces = [bg, bgAlt, paper];
     const btn = ensure(dark ? primary : primary, [onHero], 4.6);

@@ -1288,10 +1288,10 @@ class _EntityFormState extends State<_EntityForm> {
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
-                          color: _icon == e.key ? c.primary.withValues(alpha: 0.12) : c.inputBg,
+                          color: _icon == e.key ? c.primaryFill.withValues(alpha: 0.12) : c.inputBg,
                           borderRadius: BorderRadius.circular(AppRadius.control),
                           border: Border.all(
-                              color: _icon == e.key ? c.primary : c.divider,
+                              color: _icon == e.key ? c.primaryFill : c.divider,
                               width: _icon == e.key ? 2 : 1),
                         ),
                         child: Icon(e.value,
@@ -1316,7 +1316,7 @@ class _EntityFormState extends State<_EntityForm> {
                 child: FilledButton(
                   onPressed: _submit,
                   style: FilledButton.styleFrom(
-                    backgroundColor: c.primary,
+                    backgroundColor: c.primaryFill,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card)),
                   ),
                   child: Text('save'.tr,

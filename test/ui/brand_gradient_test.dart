@@ -19,7 +19,7 @@ void main() {
     'built-in': null,
     'production': _prod(),
     'pale light': {..._prod(), 'primary_light': '#CFEFE3'},
-    'server stops': {..._prod(), 'primary_gradient_start': '#7FD8B8', 'primary_gradient_end': '#043024'},
+    'server stops': {..._prod(), 'primary_gradient_start': '#7FCBD6', 'primary_gradient_end': '#03262D'},
   };
 
   for (final MapEntry(key: name, value: colors) in palettes.entries) {
@@ -57,8 +57,10 @@ void main() {
     }
   }
 
-  test('the production light stop moves toward primary_light, never to it (white on #34A883 is 2.97:1)', () {
-    final t = ThemeConfigProvider(api: ApiClient())..debugUseColors(_prod());
+  test('a light stop moves toward a pale primary_light, never to it (white on #34A883 is 2.97:1)', () {
+    // the emerald palette production served before D-1910: its primary_light is too pale for white
+    final t = ThemeConfigProvider(api: ApiClient())
+      ..debugUseColors({..._prod(), 'primary': '#0F7B5F', 'primary_dark': '#0A5642', 'primary_light': '#34A883'});
     final lift = t.brandStops(dark: false).first;
     expect(lift, isNot(t.primary));
     expect(contrastRatio(t.onHero, t.primaryLight), lessThan(kWcagAaText));

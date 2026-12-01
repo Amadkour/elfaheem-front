@@ -16,6 +16,7 @@ import 'package:flutter_education_app/design/app_header.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppAreaScope;
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppArea;
+import 'package:flutter_education_app/features/certificates/student/my_certificates_screen.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_lesson_panel.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_lessons_page.dart';
@@ -35,6 +36,11 @@ Widget subjectProviders(BuildContext context, Widget child) => MultiProvider(
       ],
       child: child,
     );
+
+/// The course book's certificate button (V5 B2, `SubjectSpace.onCertificate`): the student's certificates page, where
+/// the issued one is previewed, opened full screen and downloaded.
+Future<void> openCourseCertificates(BuildContext context) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyCertificatesScreen()));
 
 /// Whether [s] is finished for the path (the timeline's own rule, N1).
 bool subjectSessionDone(SessionModel s) => courseStudentSessionDone(

@@ -466,7 +466,7 @@ class GovTimeline extends StatelessWidget {
                 Container(
                   width: 30,
                   height: 30,
-                  decoration: BoxDecoration(color: (e.kind == 'decided' ? c.success : c.primary).withValues(alpha: 0.12), shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: (e.kind == 'decided' ? c.success : c.primaryFill).withValues(alpha: 0.12), shape: BoxShape.circle),
                   child: Icon(govEventIcon(e.kind), size: AppIconSize.xs, color: e.kind == 'decided' ? c.success : c.primary),
                 ),
               const SizedBox(width: AppSpace.sm),
@@ -483,7 +483,7 @@ class GovTimeline extends StatelessWidget {
                     Container(
                       width: double.infinity,
                       padding: e.kind == 'comment' ? const EdgeInsets.all(AppSpace.sm) : EdgeInsets.zero,
-                      decoration: e.kind == 'comment' ? BoxDecoration(color: (e.internal ? c.warning : c.primary).withValues(alpha: 0.06), borderRadius: BorderRadius.circular(AppRadius.control)) : null,
+                      decoration: e.kind == 'comment' ? BoxDecoration(color: (e.internal ? c.warning : c.primaryFill).withValues(alpha: 0.06), borderRadius: BorderRadius.circular(AppRadius.control)) : null,
                       child: Text(e.body!.trim(), style: AppType.label(context).copyWith(color: c.textDark, height: 1.5)),
                     ),
                   ],
@@ -590,7 +590,7 @@ class _GovCommentComposerState extends State<GovCommentComposer> {
             ),
             const SizedBox(width: AppSpace.xs),
             IconButton.filled(tooltip: t('إرسال', 'Send'), 
-              style: IconButton.styleFrom(backgroundColor: c.primary, minimumSize: const Size(46, 46)),
+              style: IconButton.styleFrom(backgroundColor: c.primaryFill, minimumSize: const Size(46, 46)),
               onPressed: widget.busy ? null : _send,
               icon: widget.busy
                   ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.onHero))

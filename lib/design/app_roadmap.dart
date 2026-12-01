@@ -590,7 +590,7 @@ class AppStatusPath extends StatelessWidget {
                 ? Container(
                     width: AppSpace.xs - AppSpace.xxs / 2,
                     height: AppSpace.xs - AppSpace.xxs / 2,
-                    decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle))
+                    decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle))
                 : null),
       );
     }

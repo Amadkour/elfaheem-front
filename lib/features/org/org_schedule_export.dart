@@ -290,7 +290,7 @@ const coursePalette = [
   ('EDE7F6', '311B92'),
   ('EFEBE9', '3E2723'),
 ];
-const brandHex = '0F7B5F', inkHex = '1F2933', mutedHex = '6B7280', lineHex = 'D0D7DE', dayFillHex = 'F3F6F8';
+const brandHex = '0E5E6B', inkHex = '1F2933', mutedHex = '6B7280', lineHex = 'D0D7DE', dayFillHex = 'F3F6F8';
 
 Map<int, (String, String)> courseColours(Iterable<Map<String, dynamic>> slots) {
   final ids = {for (final s in slots) asInt(s['course_id'])}.toList()..sort();

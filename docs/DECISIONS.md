@@ -6074,3 +6074,138 @@ The kit of `docs/redesign/KIT_SPEC.md` is built in `lib/design/` and `lib/config
 - **Motion:** `AppPop` runs its keyframes on linear time with eased segments (the spec's overshooting cubic on top of
   overshooting keyframes reached the end state at a third of the run).
 - **Gallery** `/kit_gallery` behind `admin.kit_gallery`; a colour-literal gate for `lib/design/**`.
+
+## D-1910 — NextBrain palette: petrol + orange · 2026-11-29 · accepted
+
+The owner chose the palette "P1 Petrol + orange" in place of the green + gold of D-1810 / D-1811 (the logo is redrawn in
+the same colours). It is data, at the source: `tool/redesign/kit_palette.py` (seeds `#0E5E6B` / `#FF8A2B` and the
+hand-set roles) → `kit_palette.json` → `kit_palette_defaults.dart`, `AppTheme`, and the back's `theme_kit_defaults.py`
+and `kit_default` preset; widgets keep reading `context.colors.kit`. Values and contrast: `docs/redesign/BRANDS.md`,
+KIT_SPEC.md §1.2 (`--check`: 0 pairs under the floor).
+
+- **Dark mode is a petrol night** (page `#071417`, card `#0F2125`, cool text `#EAF3F4`) instead of D-650's neutral
+  grey, and the field / brand heroes have their own dark stops: three new optional `kit.brand` keys `hero_dark_a`,
+  `hero_dark_mid`, `deep_dark` (`KitColors.field`; a server map without them keeps its own light stops).
+- **A ring or mark that would vanish on the dark card** (under 3:1) draws in the set's dark ink instead
+  (`KitSet.mark`, `primaryTone`): the petrol ring is `#5FB3C0` in dark mode.
+- **Kicker and squiggle:** `warm_on_dark` is derived from the owner's `#FFB870`, lifted to `#FFBD7A` so it reaches 4.5:1
+  on the `#0E5E6B` stop; the squiggle now takes the hero's kicker ink (it was the sun accent). The teacher's purple
+  hero (4.3:1) draws both in the on-hero ink.
+- **Live** is this product's orange `#E8641A` (the coral was shared); the live card's action text is the primary ink.
+- **Parent role** moves to blue `#2F6FD0` / `#3DA5FF`, and the mint goes back to the shared `#19C29B` (the hue-174 move
+  of P5 now sat beside the petrol).
+- **Status inks** (`_semantic`) are also checked on their own 14 % tint over the card, and dark mode's lifted primary
+  role keeps 5.5:1 (a success chip and a warning banner's button fell just under AA with the new surfaces).
+- **Server:** back migration `0191` rewrites the `kit_default` preset row, the platform rows, `theme.overrides` and
+  `theme.kit` only where they still hold 0135's green default (idempotent, reversible); a palette a super admin
+  edited stays as it is. Export headers / bands are petrol `#0E5E6B` / `#E6F1F3`.
+
+
+## D-1920 — Flat heroes, no gradient (2026-11-30)
+
+The owner compared the home with the gradient against three solid petrols and chose the brighter one, #13707E.
+The window's field, the brand heroes and dark cards draw ONE colour, `kit.brand.hero_flat` (new key). In dark mode they use the palette's dark start.
+Every other area or role hero is flat on its own start colour, darkened only until white reads at 6:1.
+Buttons and the forward button are flat too.
+`heroGlass` thins until the on-hero ink keeps AA over the flat field.
+A stored kit without `hero_flat` heroes on its own primary (server `merge_kit`, app parser).
+Back migration 0192 moves the untouched 0191 default.
+
+## D-1921 — a tab page's leftover header strip is part of the field (2026-11-30)
+On a wide shell the bar holds a tab page's title, so the page's own header kept only its buttons, drawn as a canvas
+strip: a white band between the petrol bar and the page's hero (the Quran tab, any tab page with actions). The strip
+now paints the bar's field with the carve under it (`AppHeader._foldedIntoShell`, tabs unchanged).
+
+## D-1922 — the parent's code moved from sign-in to the join page (2026-11-30)
+Owner: the child's first sign-in with the parent's code (KidCodeEntryTile) sits at the top of the register form, not
+on the login card. The login card's extras (guest, verify a certificate, institutions apply) share one quiet link face
+under a hairline instead of mixed chips.
+
+## D-1923 — sign-in reaches home sooner (2026-11-30)
+`completeSession` no longer awaits the push-token registration (web FCM getToken took seconds), and pressing Sign in
+starts downloading the role homes' web parts (`warmRoleHomes`) while the login request is on the wire.
+
+## D-1924 — the phone bar is an arch docked at the bottom (2026-11-30)
+Owner: not a floating stadium. The bar spans the screen's width at its bottom edge (the home indicator inset painted
+inside it) and its top edge is one arc rising `_BottomNav.arc` at the middle, with a soft shade above it.
+
+## D-1927 — the top bar's tools never shrink while the bar has room (2026-11-30)
+The bar row gave its lead (the logo / side's width) a loose Flexible, which held half the row back, so on a ~900 px
+window the tools were scaled down with empty bar beside them. The lead is now capped at a third and takes only what it
+needs. `onHeroMuted` rises from 0.90 while it reads under 4.5:1 on the hovered field (the flat petrol of D-1920).
+## D-1925 — book shelves: My library on the student home, the teacher's books on the course page (2026-11-30)
+The store's bought items show as real books standing on a shelf (`lib/features/store/store_shelf.dart`): a cover
+with its spine on the reading start (Arabic books bind on the right), a crease and a gloss, one plank, sideways
+scroll; a hover / press / focus lifts the book and turns it on its spine (instant under Reduce motion).
+- Student home: `/me/home` carries `library` (my newest owned items, at most 8; [] with `student_tab_store` off), so
+  the home stays ONE call; "All my library" opens `StoreLibraryPage`. Hidden when empty or the store is off.
+- Course page: there is no course ↔ item link, so the shelf is "the teacher's books for this course" — the course
+  teacher's PUBLISHED items, the course's subject first (new `GET /api/v1/store/courses/{id}/items`, optional auth,
+  the browse's country rule and card, ≤ 12). Enrolled students and staff see it on the Overview (`CourseOverview.shelf`,
+  loaded by `CourseBookShelf` in the hub), visitors on About. Owned books carry a check and open in the reader;
+  others open `StoreItemPage`.
+- Opening an owned item has ONE path now, `openStoreLibraryItem` (store_library.dart), used by My Library and both
+  shelves, so a new reader slots in there once.
+## D-1926 — a bought book opens like a real book (2026-11-30)
+Owner: the store reader opens "exactly like a real book". `BookFlipView` (lib/design/book/, plain values: a page count
+and a builder per page) draws a closed hard cover that opens on a 3D hinge, then turns pages with a curl we draw
+ourselves (no package): the fold is the bisector of corner → finger (`BookCurl`), the flap is reflected with its back
+page showing, the page beneath takes a shadow along the fold, the flap a crease and a highlight; gutter shadow, paper
+tone and the paper block's thickness on the outer edges. Spread on wide windows (`AppBookMetrics.spreadAspect`), one
+page on phones; drag a corner, tap the outer edges, arrow / Page keys; an Arabic book turns right to left
+(`storeBookRtl`: from its titles, else the app language); double tap zooms a page. Reduce motion: no hinge or curl,
+a drag slides and a tap turns at once. pdfrx renders pages to images at screen size and keeps only the pages around
+the reader (`StoreBookPages`). The web now reads a PDF in the same reader: the single-use link is fetched into
+memory (`storeFetchBytes`, SHA-256 checked) and nothing is kept; EPUB and other files still open by their link.
+Book geometry is in proportions of the page width (`AppBookMetrics`), not spacing tokens. The entry point stays
+`StoreReaderPage(itemId:, title:, load:, rtl:)`.
+## D-1928 — inward phone bar, coloured advanced rows, the organization's account subscription on the course page (2026-11-30)
+- The phone bar's top edge dips inward (ends at the top, the middle [arc] lower), not a hump (owner).
+- "إعدادات متقدمة" rows wear accents like the rows above them (study sky, talk grape, time sun, media pink, files mint).
+- A course whose organization asks its students for an ACCOUNT subscription (access reason `org_subscription_required`)
+  showed "Join the course", whose checkout the server refuses for the same reason, so the course never opened. The
+  button is now "Subscribe to your account" and opens `/subscription` (which names the organization's rule); the
+  reason text says so. The profile's four shortcut cards also carry their tap on the semantics node.
+## D-1929 — faster sign-in, a course card opens the course, the course book turns like a real one, ratings never break a course (2026-12-01)
+- D-1923's warm-up (every role home's web part downloaded on "Sign in") is removed: on a phone the ~40 parts queued the
+  sign-in request and parsed on the main thread, so the login took ~5 s and the home answered taps late.
+- My courses: a card opens the course page at once, never the summary sheet / side panel (owner).
+- The course page's book sits on the end side (left in Arabic). A tap turns its cover on the spine in 3D
+  (`SubjectBookStage`, faces from `SubjectBook(face:)`): the inside page is revealed where the book lies and the
+  cover's back lands beside the spine, over the text if need be; the stage keeps the closed size so nothing moves.
+- A public course hides who rated (`student_id` null); `RateResponse` read it as int and every rated course failed
+  to open ("تعذر فتح الدورة"). The id is nullable now and one unreadable rating is skipped.
+## D-1935 — orange accents on petrol (2026-12-01)
+- The owner (v5): on the petrol surfaces the SELECTED item turns orange, hover is a soft orange, and orange marks the
+  active tab, the brand badges, the progress ring and the header line. Heroes and buttons stay flat (D-1920): the
+  petrol -> orange blend is only a line (the chosen underline tab's rule, a header's accent strip, `AppGradients.spark`)
+  and the 1–2 px ring of a selected card with its hover / focus glow (`AppGlowRing`, no loop).
+- Five OPTIONAL kit keys (`kit.brand.*`, `tool/redesign/kit_palette.py`): `nav_sel` #FFAC68 = the orange #FF8A2B
+  lifted until it keeps 3:1 on every side / hero surface (3.11:1 on the flat field #13707E, 2.45:1 before the lift),
+  `nav_sel_fg` #052A33 (8.19:1 on it), `nav_hover` #FF8A2B drawn at 14 % (`KitColors.navHoverAlpha`; the on-hero ink
+  keeps 5.40:1 over it, the muted one 4.73:1), `glow_a` #0E5E6B and `glow_b` #FF8A2B. `--check` and the back's
+  `theme_contrast_unit.py` hold the pairs.
+- A palette WITHOUT the keys draws exactly what it drew (the glass tile, the area set's tones): the app reads a missing
+  key as null, a stored kit that sets its own primary without them gets none (`merge_kit`, like `hero_flat` in
+  D-1920), so the second product (which syncs this code with its own palette) keeps its look. Migration 0193 adds the
+  keys only where the stored kit still equals 0192's default.
+- The orange accents apply to the brand's own sets (home, me, the admin role, `KitColors.sparkFor`): an exam's purple
+  or a game's pink keeps its own accent. The shell's selected edge bar stays.
+## D-1930 — the home first: side calls wait for /me/home, one home for a new organization student (2026-12-01)
+Measured on the test site at 4x CPU: after sign-in ~20 calls left before /me/home (admin dialogs, ads, notifications,
+pending requests, device status, display prefs, marketing feeds, …), each encrypted / decrypted on the main thread,
+and an organization student loaded the personal home and then the organization's.
+- `StartupGate` (lib/core/startup_gate.dart): armed at sign-in / an app start with a session, opened when /me/home
+  answers or after 2.5 s. The side calls `await StartupGate.ready` before their request; once open it costs nothing.
+  Off in widget tests (test/flutter_test_config.dart), on in the home request budgets (depth +1 there, by design).
+- `AppModeController.settled`: on a first sign-in on a device the home waits (≤ 3 s) for the overview's side, so it
+  asks once for the right home. Later sign-ins remember the side and do not wait.
+## D-1931 — no endless motion behind the page; the owner's own profile without a username (2026-12-01)
+Measured on the test site at 4x CPU, the student home with nobody touching it: 21 frames in 10 s and back-to-back long
+tasks, so a tap waited up to ~4 s for its turn. The cause was two decorative loops in every page head: the fold
+head's "breathing" edge (an `AnimatedBuilder` that rebuilt and re-clipped the hero, the bar and the field each frame)
+and `AppDriftShapes` behind it. Both now rest: the edge at the loop's middle (`_breath.value = 0.5`), the shapes at
+their home positions. The look is the same still frame; only the endless movement is gone (motion delegated to us).
+- `MyProfileScreen` showed "Profile not found" to a student with no username: `/me/public-profile` sends the
+  preview with `username: null` and `PublicProfile.fromJson` dropped it. The owner's preview now reads without one
+  (`fromJson(owner: true)`), and the hero leaves out the empty @handle.

@@ -40,8 +40,11 @@
 // from here ([AppBrandLayer.statWash], [AppBrandLayer.highlightEdge]):
 //   ✓ a stat card (AppStatCard) wears its tone's tint (emerald · peach · sky · gold) at its top start, fading into
 //     the card by 75 % — a wash, so the card's normal ink stays on it
-//   ✓ the ONE main card of a screen (AppCard(highlight: true), e.g. Needs attention) gets a thin primary → gold edge
+//   ✓ the ONE main card of a screen (AppCard(highlight: true), e.g. Needs attention) gets a thin primary edge that fades into the line
 //   ✗ still never a wash behind a list, a form, a table or a settings row, and never two highlighted cards on a screen
+// D-1935 (orange on the petrol, optional kit keys glow_a / glow_b): heroes stay flat (D-1920); the petrol -> orange
+// blend is only a LINE (the chosen tab's rule and a header's accent strip, [AppGradients.spark]) and the 1-2 px
+// ring of a selected card with its hover / focus glow ([AppGlowRing]). A palette without the keys draws what it drew.
 library;
 
 import 'dart:math' as math;
@@ -91,6 +94,16 @@ abstract final class AppGradients {
     );
   }
 
+  /// The petrol -> orange accent line from the reading start (D-1935): the chosen tab's rule, a header's accent strip.
+  /// Both stops keep 3:1 on this mode's card. Null when the palette has no glow keys (draw the old solid line).
+  static LinearGradient? spark(BuildContext context) {
+    final k = context.colors.kit;
+    final s = k.spark;
+    if (s == null) return null;
+    return LinearGradient(
+        begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd, colors: [k.primaryTone.color, s.color]);
+  }
+
   /// A chart series fill: [color] (the brand primary by default) fading downward, for bars and areas.
   static LinearGradient chart(BuildContext context, [Color? color]) {
     final c = color ?? context.colors.primary;
@@ -100,6 +113,118 @@ abstract final class AppGradients {
       colors: [c, c.withValues(alpha: context.colors.isDark ? 0.45 : 0.55)],
     );
   }
+}
+
+/// A card's selection ring and its hover / focus glow (D-1935): when [selected], a [width] ring (1-2 px) in the
+/// petrol -> orange blend from the reading start; while the pointer is over it or focus is inside it, a soft glow in
+/// the orange. Both fade in (Reduce motion: they simply appear; nothing loops). A palette without the glow keys draws
+/// the ring in the primary and the glow in the shadow tone. Give the ring the child's corner [radius].
+class AppGlowRing extends StatefulWidget {
+  const AppGlowRing({
+    super.key,
+    required this.child,
+    this.selected = false,
+    this.radius = AppRadius.card,
+    this.width = AppBorder.strong,
+  });
+
+  final Widget child;
+  final bool selected;
+  final double radius;
+
+  /// The ring's width: 1-2 px.
+  final double width;
+
+  /// The glow's blur.
+  static const double glowBlur = AppSpace.md;
+
+  @override
+  State<AppGlowRing> createState() => _AppGlowRingState();
+}
+
+class _AppGlowRingState extends State<AppGlowRing> {
+  bool _hover = false;
+  bool _focus = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ring = c.kit.glowRing;
+    final tone = c.kit.primaryTone.color;
+    final glow = ring?.last ?? c.shadowTone;
+    final lit = _hover || _focus;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (v) => setState(() => _focus = v),
+        child: AnimatedContainer(
+          key: const ValueKey('app.glow'),
+          duration: AppMotion.of(context).fast,
+          curve: AppMotion.curve,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.radius),
+            boxShadow: [
+              BoxShadow(
+                color: glow.withValues(alpha: lit ? (c.isDark ? 0.40 : 0.28) : 0),
+                blurRadius: AppGlowRing.glowBlur,
+              ),
+            ],
+          ),
+          child: CustomPaint(
+            foregroundPainter: _RingPainter(
+              colors: ring ?? [tone, tone],
+              width: widget.width,
+              radius: widget.radius,
+              show: widget.selected,
+              textDirection: Directionality.of(context),
+            ),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter({
+    required this.colors,
+    required this.width,
+    required this.radius,
+    required this.show,
+    required this.textDirection,
+  });
+
+  final List<Color> colors;
+  final double width, radius;
+  final bool show;
+  final TextDirection textDirection;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!show) return;
+    final rect = Offset.zero & size;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..shader = LinearGradient(
+        begin: AlignmentDirectional.topStart,
+        end: AlignmentDirectional.bottomEnd,
+        colors: colors,
+      ).createShader(rect, textDirection: textDirection);
+    canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(width / 2), Radius.circular(radius)), paint);
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      !listEquals(old.colors, colors) ||
+      old.width != width ||
+      old.radius != radius ||
+      old.show != show ||
+      old.textDirection != textDirection;
 }
 
 /// A brand surface (the mesh, one emerald family): for ONE highlighted KPI, a banner, a page hero that is not a role
@@ -324,9 +449,9 @@ class BrandLayer {
   /// The layer for [c]'s palette and mode (cached per palette).
   static BrandLayer of(ThemeConfigProvider c) {
     final key = Object.hashAll([
-      c.primary, c.primaryDark, c.primaryLight, c.accent, c.accent2Base, c.onHero, c.heroInk, c.heroInkMuted,
+      c.primaryFill, c.primaryDark, c.primaryLight, c.accent, c.accent2Base, c.onHero, c.heroInk, c.heroInkMuted,
       c.heroInkFaint, c.blockForest, c.textDark, c.isDark, c.heroGlass, c.cardBg, c.shadowTone,
-      c.kit.primary, c.kit.ink, c.kit.deep,
+      ...c.kit.field,
     ]);
     final hit = _cache[key];
     if (hit != null) return hit;
@@ -355,7 +480,6 @@ class BrandLayer {
     // ── sidebar (D-650 r3): the green held solid to 60 %, then the blend to a deeper shade. The green is
     // AppCanvas.sidebarColour (D-949: the page canvas is tinted from the same colour): darkened until every on-hero
     // ink reads on it. Content further down picks its own ink from the colour under it (AppBrandLayer.inkOver) ──
-    final glass = c.heroGlass;
     final hover = ink.withValues(alpha: 0.08);
     final userGlass = ink.withValues(alpha: 0.10);
     final s0 = AppCanvas.sidebarColour(c, dark: dark);
@@ -364,8 +488,14 @@ class BrandLayer {
     final sidebar = [s0, s0, sideEnd];
     // the inks are checked on the old panel colour AND on the light end of the redesign's radial (KIT_SPEC §6.2: kit
     // primary at the reading-start top corner), so the on-hero set reads everywhere on it
-    final surfaces = [s0, c.kit.primary];
+    final surfaces = [s0, c.kit.field.first];
     final spots = [s0];
+    // the open item's glass: the on-hero glass, thinned only as far as the on-hero ink needs to keep AA on it over every
+    // panel colour (D-1920: the flat field is lighter than the old gradient's start)
+    var glass = c.heroGlass;
+    while (glass.a > 0.04 && surfaces.any((s) => contrastRatio(ink, Color.alphaBlend(glass, s)) < 4.5)) {
+      glass = glass.withValues(alpha: glass.a - 0.02);
+    }
     final glassOver = [for (final s in surfaces) Color.alphaBlend(glass, s)];
     final hoverOver = [for (final s in surfaces) Color.alphaBlend(hover, s)];
     final userOver = [for (final s in surfaces) Color.alphaBlend(userGlass, s)];
@@ -375,10 +505,10 @@ class BrandLayer {
     // ── primary button (D-650 r3): solid primary (the on-hero ink at 4.5:1 with a small margin) held to 60 % — or to
     // just past the label, AppBrandFill — then the blend to cream. Dark mode starts from primary_light and ends on a
     // cream eased a little toward it ──
-    final bStart = under(dark ? c.primaryLight : c.primary, _buttonMin);
+    final bStart = under(dark ? c.primaryLight : c.primaryFill, _buttonMin);
     // D-863: the end is a lift of the same green (primary_light in light mode, a step back toward primary in dark),
     // never accent1: one confident green, the label's ink still placed on the first two stops only
-    final bEnd = dark ? Color.lerp(bStart, c.primary, 0.45)! : Color.lerp(bStart, c.primaryLight, 0.55)!;
+    final bEnd = dark ? Color.lerp(bStart, c.primaryFill, 0.45)! : Color.lerp(bStart, c.primaryLight, 0.55)!;
     final button = [bStart, bStart, bEnd];
     final buttonHover = [for (final s in button) c.heroEnd(s, 0.08)];
     final buttonPressed = [for (final s in button) c.heroEnd(s, 0.18)];
@@ -398,7 +528,7 @@ class BrandLayer {
     final fStart = c.blockForest;
     var fEnd = fStart;
     for (var t = dark ? 0.32 : 0.75; t > 0; t -= 0.02) {
-      final e = Color.lerp(fStart, c.primary, t)!;
+      final e = Color.lerp(fStart, c.primaryFill, t)!;
       if (contrastRatio(c.heroInk, e) >= 7 && contrastRatio(ink, e) >= 7) {
         fEnd = e;
         break;
@@ -418,7 +548,7 @@ class BrandLayer {
 
     return BrandLayer._(
       sidebar: sidebar,
-      sideRadial: [c.kit.primary, c.kit.ink, c.kit.deep],
+      sideRadial: c.kit.field,
       sideSurfaces: surfaces,
       sideSpots: spots,
       sideInk: ensureContrast(ink, [...surfaces, ...glassOver]),
@@ -446,7 +576,7 @@ class BrandLayer {
       dark: dark,
       textDark: c.textDark,
       textMedium: c.textMedium,
-      primary: c.primary,
+      primary: c.primaryFill,
       primaryDark: c.primaryDark,
       cream: cream,
     );
@@ -596,14 +726,14 @@ abstract final class AppBrandLayer {
   /// there). Each stop is moved until EVERY point of the gradient keeps 3:1 (non-text) on every surface.
   static List<Color> iconStops(BuildContext context, List<Color> surfaces) {
     final c = context.colors;
-    final key = Object.hashAll([c.primary, c.primaryLight, c.accent2Base, c.accent, ...surfaces]);
+    final key = Object.hashAll([c.primaryFill, c.primaryLight, c.accent2Base, c.accent, ...surfaces]);
     final hit = _iconCache[key];
     if (hit != null) return hit;
     if (_iconCache.length > 64) _iconCache.clear();
     const midL = 0.179; // the luminance where black and white give the same ratio
     final avg = surfaces.map(relativeLuminance).reduce((a, b) => a + b) / surfaces.length;
     final onDark = avg < midL;
-    final from = onDark ? c.primaryLight : c.primary;
+    final from = onDark ? c.primaryLight : c.primaryFill;
     final to = onDark ? c.accent : Color.lerp(c.accent, c.accent2Base, 0.5)!;
     var stops = <Color>[];
     for (var min = 3.0; min <= 4.5; min += 0.25) {
@@ -639,7 +769,8 @@ abstract final class AppBrandLayer {
     return LinearGradient(
       begin: AlignmentDirectional.topStart,
       end: AlignmentDirectional.bottomEnd,
-      colors: [c.primary, c.accent2, c.divider],
+      // petrol fading into the line (D-1910): petrol → orange met in a muddy brown at the middle of the edge
+      colors: [c.primaryFill, Color.lerp(c.primaryFill, c.divider, 0.5)!, c.divider],
       stops: const [0, 0.6, 1],
     );
   }

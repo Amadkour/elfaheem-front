@@ -6,6 +6,8 @@
 import 'package:flutter/painting.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
+import '../../design/app_contrast.dart' show ensureContrast;
+
 /// "#AARRGGBB", the shape the theme cache writes.
 String kitHex(Color c) => '#${c.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase()}';
 
@@ -166,13 +168,33 @@ class KitBrand {
     required this.track,
     required this.fieldEdge,
     required this.topBar,
+    required this.heroFlat,
     required this.warmOnDark,
     required this.hotA,
     required this.hotB,
     required this.hotFg,
+    required this.heroDarkA,
+    required this.heroDarkMid,
+    required this.deepDark,
+    this.navSel,
+    this.navSelFg,
+    this.navHover,
+    this.glowA,
+    this.glowB,
   });
 
-  factory KitBrand.fromJson(Map<String, dynamic> j, KitBrand fb) => KitBrand(
+  /// A map without the dark stops (an older server, a palette saved before D-1910) keeps its own light stops in dark
+  /// mode rather than another palette's.
+  factory KitBrand.fromJson(Map<String, dynamic> j, KitBrand fb) {
+    final b = KitBrand._light(j, fb);
+    return b._withDark(
+      heroDarkA: kitParse(j['hero_dark_a']) ?? (j.containsKey('primary') ? b.primary : fb.heroDarkA),
+      heroDarkMid: kitParse(j['hero_dark_mid']) ?? (j.containsKey('ink') ? b.ink : fb.heroDarkMid),
+      deepDark: kitParse(j['deep_dark']) ?? (j.containsKey('deep') ? b.deep : fb.deepDark),
+    );
+  }
+
+  factory KitBrand._light(Map<String, dynamic> j, KitBrand fb) => KitBrand(
         ink: _leaf(j, 'ink', fb.ink),
         deep: _leaf(j, 'deep', fb.deep),
         primary: _leaf(j, 'primary', fb.primary),
@@ -203,10 +225,38 @@ class KitBrand {
         track: _leaf(j, 'track', fb.track),
         fieldEdge: _leaf(j, 'field_edge', fb.fieldEdge),
         topBar: _leaf(j, 'top_bar', fb.topBar),
+        // a palette saved before D-1920 has no flat hero colour: its heroes draw its own primary
+        heroFlat: kitParse(j['hero_flat']) ?? (j.containsKey('primary') ? _leaf(j, 'primary', fb.primary) : fb.heroFlat),
         warmOnDark: _leaf(j, 'warm_on_dark', fb.warmOnDark),
         hotA: _leaf(j, 'hot_a', fb.hotA),
         hotB: _leaf(j, 'hot_b', fb.hotB),
         hotFg: _leaf(j, 'hot_fg', fb.hotFg),
+        heroDarkA: fb.heroDarkA,
+        heroDarkMid: fb.heroDarkMid,
+        deepDark: fb.deepDark,
+        // D-1935: optional; a palette that sets its own primary without them keeps the glass selection
+        navSel: _optional(j, 'nav_sel', fb.navSel),
+        navSelFg: _optional(j, 'nav_sel_fg', fb.navSelFg),
+        navHover: _optional(j, 'nav_hover', fb.navHover),
+        glowA: _optional(j, 'glow_a', fb.glowA),
+        glowB: _optional(j, 'glow_b', fb.glowB),
+      );
+
+  /// An optional leaf (D-1935): its own value; else, when the map sets its own primary, none (the palette predates
+  /// the key and must not borrow this product's orange); else the fallback's.
+  static Color? _optional(Map<String, dynamic> j, String key, Color? fb) =>
+      kitParse(j[key]) ?? (j.containsKey('primary') ? null : fb);
+
+  KitBrand _withDark({required Color heroDarkA, required Color heroDarkMid, required Color deepDark}) => KitBrand(
+        ink: ink, deep: deep, primary: primary, partner: partner, warm: warm, hot: hot,
+        primaryTint: primaryTint, primaryInk: primaryInk, primaryTintDark: primaryTintDark,
+        primaryInkDark: primaryInkDark, partnerTint: partnerTint, partnerInk: partnerInk,
+        partnerTintDark: partnerTintDark, partnerInkDark: partnerInkDark, warmTint: warmTint, warmInk: warmInk,
+        warmTintDark: warmTintDark, warmInkDark: warmInkDark, hotTint: hotTint, hotInk: hotInk,
+        hotTintDark: hotTintDark, hotInkDark: hotInkDark, page: page, text: text, muted: muted, line: line,
+        well: well, track: track, fieldEdge: fieldEdge, topBar: topBar, heroFlat: heroFlat, warmOnDark: warmOnDark, hotA: hotA,
+        hotB: hotB, hotFg: hotFg, heroDarkA: heroDarkA, heroDarkMid: heroDarkMid, deepDark: deepDark,
+        navSel: navSel, navSelFg: navSelFg, navHover: navHover, glowA: glowA, glowB: glowB,
       );
 
   final Color ink;
@@ -239,10 +289,27 @@ class KitBrand {
   final Color track;
   final Color fieldEdge;
   final Color topBar;
+
+  /// The ONE colour of the window's field and the brand heroes (D-1920: flat, no gradient).
+  final Color heroFlat;
   final Color warmOnDark;
   final Color hotA;
   final Color hotB;
   final Color hotFg;
+
+  /// Dark mode's field and brand-hero stops (135°): start, middle, end (D-1910).
+  final Color heroDarkA;
+  final Color heroDarkMid;
+  final Color deepDark;
+
+  /// D-1935 (optional, null = the glass selection of before): the selected tab's fill on the petrol side panel (3:1 on
+  /// every side surface), its text / icon ink (AA on it), the hover wash's colour (drawn at [KitColors.navHoverAlpha])
+  /// and the two stops of the selected card's ring and the hover / focus glow.
+  final Color? navSel;
+  final Color? navSelFg;
+  final Color? navHover;
+  final Color? glowA;
+  final Color? glowB;
 
   Map<String, dynamic> toJson() => {
         'ink': kitHex(ink),
@@ -275,10 +342,19 @@ class KitBrand {
         'track': kitHex(track),
         'field_edge': kitHex(fieldEdge),
         'top_bar': kitHex(topBar),
+        'hero_flat': kitHex(heroFlat),
         'warm_on_dark': kitHex(warmOnDark),
         'hot_a': kitHex(hotA),
         'hot_b': kitHex(hotB),
         'hot_fg': kitHex(hotFg),
+        'hero_dark_a': kitHex(heroDarkA),
+        'hero_dark_mid': kitHex(heroDarkMid),
+        'deep_dark': kitHex(deepDark),
+        if (navSel != null) 'nav_sel': kitHex(navSel!),
+        if (navSelFg != null) 'nav_sel_fg': kitHex(navSelFg!),
+        if (navHover != null) 'nav_hover': kitHex(navHover!),
+        if (glowA != null) 'glow_a': kitHex(glowA!),
+        if (glowB != null) 'glow_b': kitHex(glowB!),
       };
 }
 
@@ -509,26 +585,30 @@ class KitSet {
     required this.btnA,
     required this.btnB,
     required this.btnFg,
-  });
+    Color? mark,
+  }) : mark = mark ?? a;
 
   final Color a, b, heroA, heroMid, heroEnd, tint, ink, btnA, btnB, btnFg;
 
-  KitTone get tone => KitTone(a, tint, ink);
+  /// [a] as a mark on the card (a ring, a bar): in dark mode a lighter shade where [a] would not read.
+  final Color mark;
+
+  KitTone get tone => KitTone(mark, tint, ink);
 
   /// RadialGradient stops 0 · 0.45 · 1.
-  List<Color> get heroStops => [heroA, heroMid, heroEnd];
+  List<Color> get heroStops => [heroA, heroMid, heroA];
 
   /// 120°: btnA -> btnB.
-  LinearGradient get button => LinearGradient(begin: _from120, end: _to120, colors: [btnA, btnB]);
+  LinearGradient get button => LinearGradient(begin: _from120, end: _to120, colors: [btnA, btnA]);
 
   @override
   bool operator ==(Object other) =>
       other is KitSet && other.a == a && other.b == b && other.heroA == heroA && other.heroMid == heroMid &&
       other.heroEnd == heroEnd && other.tint == tint && other.ink == ink && other.btnA == btnA &&
-      other.btnB == btnB && other.btnFg == btnFg;
+      other.btnB == btnB && other.btnFg == btnFg && other.mark == mark;
 
   @override
-  int get hashCode => Object.hash(a, b, heroA, heroMid, heroEnd, tint, ink, btnA, btnB, btnFg);
+  int get hashCode => Object.hash(a, b, heroA, heroMid, heroEnd, tint, ink, btnA, btnB, btnFg, mark);
 }
 
 // 120° in CSS terms (0° = up, clockwise): from the bottom-left towards the top-right, a little flatter than 45°.
@@ -540,6 +620,7 @@ abstract interface class KitSurfaces {
   Color get inputBg;
   Color get divider;
   Color get fieldEdge;
+  Color get cardBg;
 }
 
 /// The view widgets read (`context.colors.kit`).
@@ -568,11 +649,74 @@ class KitColors {
   Color get hotB => _b.hotB;
   Color get hotFg => _b.hotFg;
 
+  // ── D-1935: orange on the petrol (optional keys; null = the look of before) ──
+
+  /// The alpha the hover wash of [navHover] is drawn at (the palette script checks the on-hero ink over it).
+  static const double navHoverAlpha = 0.14;
+
+  /// The selected tab's fill on the side panel / phone bar, null = the glass tile.
+  Color? get navSel => _b.navSel == null || _b.navSelFg == null ? null : _b.navSel;
+
+  /// The selected tab's text and icon on [navSel].
+  Color? get navSelFg => navSel == null ? null : _b.navSelFg;
+
+  /// The hover wash on the side panel (already at [navHoverAlpha]); null = the on-hero divider.
+  Color? get navHover => _b.navHover?.withValues(alpha: navHoverAlpha);
+
+  /// The hover indicator on the side panel's start edge: the hover colour at full strength.
+  Color? get navHoverEdge => _b.navHover;
+
+  /// The two stops of a selected card's ring and the hover / focus glow (petrol -> orange); null = none.
+  List<Color>? get glow => _b.glowA == null || _b.glowB == null ? null : [_b.glowA!, _b.glowB!];
+
+  /// The orange accent as a tone (tabs, badges, progress, header rules), null when the palette carries no glow: a mark
+  /// that reads at 3:1 on this mode's card (the deep orange on light, the orange on dark), its tint and its AA ink.
+  /// [spark] where [set] is the brand's own (home, me, the admin role): an exam's purple or a game's pink keeps its
+  /// own accent.
+  KitTone? sparkFor(KitSet set) => set.a == _b.primary ? spark : null;
+
+  /// The ring of a selected card, from the reading start: [glow] with its petrol stop lifted in dark mode until it
+  /// keeps 3:1 on the card (as [primaryTone] does). Null without the glow keys.
+  List<Color>? get glowRing {
+    final g = glow;
+    if (g == null) return null;
+    return [_mark(g.first, _b.primaryInkDark), g.last];
+  }
+
+  KitTone? get spark => glow == null
+      ? null
+      : (dark ? KitTone(_b.warm, _b.warmTintDark, _b.warmInkDark) : KitTone(_b.hot, _b.warmTint, _b.warmInk));
+
+  /// The window's field and the brand heroes: ONE flat colour (D-1920, the owner chose flat over the gradient),
+  /// [KitBrand.heroFlat] in light mode and the palette's dark start in dark mode. Three equal stops so every
+  /// radial / linear caller keeps working.
+  List<Color> get field {
+    final f = dark ? _b.heroDarkA : _b.heroFlat;
+    return [f, f, f];
+  }
+
+  /// The end stop of every hero in this mode.
+  Color get heroEnd => dark ? _b.deepDark : _b.deep;
+
+  /// [color] as a mark on this mode's card (a ring, a bar, a dot): in dark mode a colour under 3:1 on the card gives
+  /// way to its lighter [inkDark] (a petrol ring vanished on a dark card, D-1910).
+  Color _mark(Color color, Color inkDark) {
+    if (!dark) return color;
+    final card = surfaces?.cardBg;
+    if (card == null) return color;
+    double ratio(Color a, Color b) {
+      final la = a.computeLuminance(), lb = b.computeLuminance();
+      return (la > lb ? la + 0.05 : lb + 0.05) / (la > lb ? lb + 0.05 : la + 0.05);
+    }
+
+    return ratio(color, card) < 3 ? inkDark : color;
+  }
+
   KitTone get primaryTone => dark
-      ? KitTone(_b.primary, _b.primaryTintDark, _b.primaryInkDark)
+      ? KitTone(_mark(_b.primary, _b.primaryInkDark), _b.primaryTintDark, _b.primaryInkDark)
       : KitTone(_b.primary, _b.primaryTint, _b.primaryInk);
   KitTone get partnerTone => dark
-      ? KitTone(_b.partner, _b.partnerTintDark, _b.partnerInkDark)
+      ? KitTone(_mark(_b.partner, _b.partnerInkDark), _b.partnerTintDark, _b.partnerInkDark)
       : KitTone(_b.partner, _b.partnerTint, _b.partnerInk);
   KitTone get warmTone =>
       dark ? KitTone(_b.warm, _b.warmTintDark, _b.warmInkDark) : KitTone(_b.warm, _b.warmTint, _b.warmInk);
@@ -580,7 +724,7 @@ class KitColors {
       dark ? KitTone(_b.hot, _b.hotTintDark, _b.hotInkDark) : KitTone(_b.hot, _b.hotTint, _b.hotInk);
 
   /// The forward button: hotA -> hotB at 120°.
-  LinearGradient get hotButton => LinearGradient(begin: _from120, end: _to120, colors: [_b.hotA, _b.hotB]);
+  LinearGradient get hotButton => LinearGradient(begin: _from120, end: _to120, colors: [_b.hotB, _b.hotB]);
 
   // surfaces of the new widgets
   Color get well => dark && surfaces != null ? surfaces!.inputBg : _b.well;
@@ -594,18 +738,25 @@ class KitColors {
     return dark ? KitTone(t.c, t.tintDark, t.inkDark) : KitTone(t.c, t.tint, t.ink);
   }
 
-  KitSet _set(KitAccentSet s) => KitSet(
-        a: s.a,
-        b: s.b,
-        heroA: s.heroA,
-        heroMid: s.heroMid,
-        heroEnd: _b.deep,
-        tint: dark ? s.tintDark : s.tint,
-        ink: dark ? s.inkDark : s.ink,
-        btnA: s.btnA,
-        btnB: s.btnB,
-        btnFg: s.btnFg,
-      );
+  /// A set that starts on the brand primary is a brand hero: it draws the field's flat colour. Every other hero is
+  /// flat on its own start colour, darkened only until white reads on it at 6:1 (D-1920: no hero gradient; the old
+  /// middle stop leaned toward the petrol ink and turned the orange / yellow heroes brown).
+  KitSet _set(KitAccentSet s) {
+    final flat = s.heroA == _b.primary ? field.first : ensureContrast(s.heroA, const [Color(0xFFFFFFFF)], min: 6.0);
+    return KitSet(
+      a: s.a,
+      b: s.b,
+      heroA: flat,
+      heroMid: flat,
+      heroEnd: heroEnd,
+      tint: dark ? s.tintDark : s.tint,
+      ink: dark ? s.inkDark : s.ink,
+      btnA: s.btnA,
+      btnB: s.btnB,
+      btnFg: s.btnFg,
+      mark: _mark(s.a, s.inkDark),
+    );
+  }
 
   KitSet area(AppArea a) => _set(palette.areas[a.name]!);
 

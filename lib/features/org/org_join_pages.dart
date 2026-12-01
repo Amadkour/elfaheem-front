@@ -689,7 +689,7 @@ class _CodesTabState extends State<_CodesTab> {
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'unit_code_new',
-        backgroundColor: c.primary,
+        backgroundColor: c.primaryFill,
         onPressed: () => _edit(),
         icon: Icon(Icons.add_rounded, color: c.onHero),
         label: Text(t('كود جديد', 'New code'), style: TextStyle(fontFamily: AppFonts.family, color: c.onHero)),

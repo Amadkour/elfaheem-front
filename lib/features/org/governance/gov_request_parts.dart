@@ -508,7 +508,7 @@ class GovChainEditor extends StatelessWidget {
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              CircleAvatar(radius: 13, backgroundColor: c.primary.withValues(alpha: 0.12), child: Text('${i + 1}', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: appInk(context, c.primary)))),
+              CircleAvatar(radius: 13, backgroundColor: c.primaryFill.withValues(alpha: 0.12), child: Text('${i + 1}', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: appInk(context, c.primary)))),
               const SizedBox(width: AppSpace.xs),
               Expanded(child: Text(chainKindLabel(steps[i].kind), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
               if (canEdit) ...[

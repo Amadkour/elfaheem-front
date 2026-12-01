@@ -150,7 +150,7 @@ class OrgProfileCard extends StatelessWidget {
       Row(children: [
         CircleAvatar(
           radius: 24,
-          backgroundColor: c.primary,
+          backgroundColor: c.primaryFill,
           foregroundImage: imageUrl.isEmpty ? null : NetworkImage(imageUrl),
           child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(),
               style: AppType.section(context).copyWith(color: c.onHero)),

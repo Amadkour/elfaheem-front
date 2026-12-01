@@ -278,7 +278,7 @@ class _CountryTile extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadius.control),
               border: Border.all(
-                color: selected ? c.primary : c.divider,
+                color: selected ? c.primaryFill : c.divider,
                 width: selected ? AppBorder.strong : AppBorder.hairline,
               ),
             ),

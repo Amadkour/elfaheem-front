@@ -424,7 +424,7 @@ class _ScopeCard extends StatelessWidget {
           child: Container(
             width: AppTouch.min,
             height: AppTouch.min,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: c.primary.withValues(alpha: 0.12)),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: c.primaryFill.withValues(alpha: 0.12)),
             child: Icon(_scopeIcon(d.scopeType), color: c.primary, size: AppIconSize.lg),
           ),
         ),

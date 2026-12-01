@@ -35,6 +35,9 @@ def _upstream():
 
 
 U = _upstream()
+# NextBrain's optional brand keys (D-1935): null in Alfaheem (no orange); their contrast pairs are skipped
+OPTIONAL_BRAND = ('nav_sel', 'nav_sel_fg', 'nav_hover', 'glow_a', 'glow_b')
+_OPTIONAL_ROWS = ('nav_sel', 'on-hero ink on the nav_hover', 'on-hero muted (90 %) on the nav_hover', 'glow_a')
 WHITE, AA = U.WHITE, U.AA
 FIXES: list[tuple[str, str, str, str]] = []   # (what, reference value, used value, why)
 PRIMARY_HEADROOM = 6.0   # white on `primary`: the derived theme stops stay at AA (upstream's is 6.75)
@@ -171,6 +174,20 @@ def build() -> dict:
     }
     for what, old, new in U.FIXED:
         FIXES.append((what + ' ink', old.upper(), new.upper(), 'ink under 4.5 on its tint: darkened (upstream triple)'))
+    # D-1920 / D-1910 keys the reference has no value for: Alfaheem keeps its own look, the values the app itself falls
+    # back to for a palette without them (kit_palette.dart KitBrand.fromJson): the flat hero and the dark field start
+    # on `primary`, then `ink`, then `deep`.
+    br.setdefault('hero_flat', br['primary'])
+    br.setdefault('hero_dark_a', br['primary'])
+    br.setdefault('hero_dark_mid', br['ink'])
+    br.setdefault('deep_dark', br['deep'])
+    for k in ('hero_dark_a', 'hero_dark_mid', 'deep_dark'):   # the kicker reads on every dark stop (upstream check)
+        if U.cr(br['warm_on_dark'], br[k]) < AA:
+            br[k] = _fix(f'brand {k}', br[k], U.darken_until(br[k], [br['warm_on_dark']], AA), 'the kicker under 4.5: darkened')
+    # D-1935's optional keys (NextBrain's orange selection, hover wash and glow ring) are NOT Alfaheem's: null in every
+    # copy, so the server sends none of them and the app keeps its glass selection in Alfaheem's own colours.
+    for k in OPTIONAL_BRAND:
+        br[k] = None
     brand_keys = list(U.build()['brand'].keys())   # upstream's key order
     U.FIXED.clear()
     brand = {k: br[k] for k in brand_keys}
@@ -200,8 +217,16 @@ def second_text(k: dict) -> str:
     return best.upper()
 
 
+def pairs(k: dict) -> list:
+    """U.checks(k) without the rows of the optional keys Alfaheem leaves null (a stand-in fills them for the call)."""
+    if all(k['brand'].get(o) for o in OPTIONAL_BRAND):
+        return U.checks(k)
+    kk = {**k, 'brand': {**k['brand'], **{o: k['brand'].get(o) or WHITE for o in OPTIONAL_BRAND}}}
+    return [r for r in U.checks(kk) if not r[0].startswith(_OPTIONAL_ROWS)]
+
+
 def under(k: dict) -> list:
-    return [(l, fg, bg, U.cr(fg, bg), LARGE_ONLY.get(l, fl)) for l, fg, bg, fl in U.checks(k)
+    return [(l, fg, bg, U.cr(fg, bg), LARGE_ONLY.get(l, fl)) for l, fg, bg, fl in pairs(k)
             if U.cr(fg, bg) < LARGE_ONLY.get(l, fl)]
 
 
@@ -223,7 +248,7 @@ def main() -> int:
             print(f'fix {what}: {old} -> {new} ({why})')
     for row in bad:
         print('FAIL %s: %s on %s = %.2f (< %s)' % row)
-    print(f'{len(U.checks(k))} pairs checked, {len(bad)} under the floor')
+    print(f'{len(pairs(k))} pairs checked, {len(bad)} under the floor')
     return 1 if bad else 0
 
 

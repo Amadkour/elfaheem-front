@@ -107,20 +107,24 @@ void main() {
     }
   });
 
-  test('the default blocks are the kit palette (D-1811): green and warm tints as given, the forest hero, dark blocks tinted', () {
+  test('the default blocks are the kit palette (D-1811, D-1910): petrol and warm tints, the deep petrol hero, dark blocks tinted', () {
     final p = ThemeConfigProvider(api: ApiClient());
     expect(p.accent3, kKitPaletteDefaults.brand.primaryTint);
-    expect(p.blockPeach, kKitPaletteDefaults.brand.warmTint);
+    // the warm block is the kit warm tint, nudged at most a step so the caption ink reads on it (blockSurface)
+    final peach = p.blockPeach, warm = kKitPaletteDefaults.brand.warmTint;
+    for (final (a, b) in [(peach.r, warm.r), (peach.g, warm.g), (peach.b, warm.b)]) {
+      expect((a - b).abs(), lessThan(4 / 255));
+    }
     expect(p.blockSky, kKitPaletteDefaults.brand.primaryTint);
     expect(AppBlockTone.sage, AppBlockTone.sky);
     final forest = HSLColor.fromColor(p.blockForest);
-    expect(forest.hue, closeTo(HSLColor.fromColor(kKitPaletteDefaults.brand.ink).hue, 6), reason: 'Alfaheem A-008: the hue of the kit ink');
+    expect(forest.hue, closeTo(HSLColor.fromColor(kKitPaletteDefaults.brand.ink).hue, 8), reason: 'Alfaheem A-008: the hue of the kit ink');
     expect(forest.lightness, lessThanOrEqualTo(0.15));
     p.isDark = true;
-    // a dark surface with the block's hue, a step above the dark card (#1E2021)
+    // a dark surface with the block's hue, a step above the dark card (#0F2125)
     expect(relativeLuminance(p.blockPeach), greaterThan(relativeLuminance(p.cardBg)));
     final sage = HSLColor.fromColor(p.blockSky);
-    expect(sage.saturation, lessThanOrEqualTo(0.17), reason: 'a quiet grey-green, about #1E2A23');
+    expect(sage.saturation, lessThanOrEqualTo(0.17), reason: 'a quiet grey-petrol');
     expect(sage.hue, closeTo(HSLColor.fromColor(kKitPaletteDefaults.brand.primaryTint).hue, 15)); // Alfaheem A-008: the kit primary tint's hue
     p.dispose();
   });

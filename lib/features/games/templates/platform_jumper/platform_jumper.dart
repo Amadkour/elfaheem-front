@@ -402,6 +402,7 @@ class PlatformJumperViewState extends State<PlatformJumperView> with TickerProvi
           Positioned.fill(
             child: FloatingTokensView(
               game: game,
+              session: s,
               semanticLabel: t('قفز المنصات: اقفز على الكلمات بترتيبها', 'Platform jumper: jump on the words in order'),
             ),
           ),

@@ -55,6 +55,8 @@ import 'package:flutter_education_app/features/courses/admin/course_trash/trash_
 import 'admin_points_page.dart';
 import 'rewards/admin_rewards_api.dart' show kAdminRewardsFeatureKey;
 import 'rewards/admin_rewards_page.dart' show AdminRewardsPage;
+import 'engagement/admin_engagement_page.dart' show AdminEngagementPage;
+import 'package:flutter_education_app/features/engagement/engagement_api.dart' show kAdminEngagementKey;
 import 'admin_recs_page.dart';
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart' show kRecsAdminKey;
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show kAdminPointsFeatureKey;
@@ -90,7 +92,9 @@ import 'modules/admin_modules_page.dart' show AdminModulesPage;
 import 'modules/module_settings_api.dart' show kAdminModulesFeatureKey;
 import 'package:flutter_education_app/features/quran/admin/quran_admin_page.dart' show QuranAdminPage;
 import 'package:flutter_education_app/features/teachers/teacher_review_admin.dart' show TeacherReviewPage;
-import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kTeacherOnboardingFeature;
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kTeacherOnboardingFeature, kPackagesFeature;
+import 'package:flutter_education_app/features/teachers/package_review_admin.dart' show PackageReviewQueuePage;
+import 'package:flutter_education_app/features/teachers/teacher_specialties_admin.dart' show TeacherSpecialtiesPage;
 import 'package:flutter_education_app/features/nahw/admin/nahw_admin_page.dart' show NahwAdminPage;
 import 'package:flutter_education_app/features/games/admin/games_admin_page.dart' show GamesAdminPage;
 import 'package:flutter_education_app/features/games/admin/v4/hub_page.dart' show GamesHubPage;
@@ -445,6 +449,17 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           visible: isSuper,
           onTap: () => push(const AdminRewardsPage()),
         ),
+        // V5 E5: come-back reminders, course milestones and their coupon rule, the parents' games summary; super admin
+        AdminService(
+          labelKey: 'v5_engage_admin_title',
+          perm: 'settings.manage',
+          descKey: 'v5_engage_admin_desc',
+          icon: Icons.campaign_rounded,
+          colors: AdminPalette.orange,
+          featureKey: kAdminEngagementKey,
+          visible: isSuper,
+          onTap: () => push(const AdminEngagementPage()),
+        ),
         AdminService(
           labelKey: 'apm_title',
           perm: 'payments.review',
@@ -601,6 +616,33 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           colors: AdminPalette.green,
           featureKey: kTeacherOnboardingFeature,
           onTap: () => push(const TeacherReviewPage()),
+        ),
+        // V5: teacher packages wait for a super admin before students see them (decision 13)
+        AdminService(
+          labelKey: 'admin_package_review',
+          perm: 'teachers.manage',
+          descKey: 'admin_package_review_d',
+          label: t('مراجعة الباقات', 'Package review'),
+          desc: t('باقات المعلمين الجديدة وتعديلات الباقات المعتمدة: اعتماد أو رفض مع السبب',
+              'New teacher packages and edits of approved ones: approve, or reject with a reason'),
+          icon: Icons.inventory_2_rounded,
+          colors: AdminPalette.green,
+          featureKey: kPackagesFeature,
+          visible: isSuper,
+          onTap: () => push(const PackageReviewQueuePage()),
+        ),
+        // V5: the teaching specialties, their badges and the documents each asks for
+        AdminService(
+          labelKey: 'admin_teacher_specialties',
+          perm: 'teachers.manage',
+          descKey: 'admin_teacher_specialties_d',
+          label: t('تخصصات المعلمين', 'Teacher specialties'),
+          desc: t('التخصصات وشارة «موثّق» لكل تخصص والمستندات المطلوبة له', 'The specialties, the "Verified" badge of each and the documents it asks for'),
+          icon: Icons.category_rounded,
+          colors: AdminPalette.teal,
+          featureKey: kTeacherOnboardingFeature,
+          visible: isSuper,
+          onTap: () => push(const TeacherSpecialtiesPage()),
         ),
         // grammar (nahw) content editor (6.R #8, D-1349); super admin only, kill switch admin.nahw
         AdminService(
@@ -1111,7 +1153,7 @@ class ServiceCard extends StatelessWidget {
                 Container(
                   width: AppTouch.min - AppSpace.xs,
                   height: AppTouch.min - AppSpace.xs,
-                  decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.chip)),
+                  decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.chip)),
                   child: Icon(service.icon, size: AppIconSize.lg, color: c.primary),
                 ),
                 AppSpace.gapSm,

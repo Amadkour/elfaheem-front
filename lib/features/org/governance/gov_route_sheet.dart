@@ -72,7 +72,7 @@ class GovEntityPickField extends StatelessWidget {
                         leading: Container(
                           width: 40,
                           height: 40,
-                          decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.control)),
+                          decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.control)),
                           child: Icon(govKindIcon(e.kind), color: c.primary, size: AppIconSize.md),
                         ),
                         title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(14, w: value?.id == e.id ? FontWeight.w600 : FontWeight.w600, c: c.textDark)),

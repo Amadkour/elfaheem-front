@@ -369,7 +369,7 @@ class SheetBottomBar extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(AppTouch.min, AppTouch.min),
                   padding: EdgeInsets.symmetric(horizontal: tight ? AppSpace.xs : AppSpace.md),
-                  backgroundColor: c.primary,
+                  backgroundColor: c.primaryFill,
                   foregroundColor: c.onHero,
                 ),
                 onPressed: onNext,

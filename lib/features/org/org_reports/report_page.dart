@@ -197,7 +197,7 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     CircleAvatar(
                       radius: 12,
-                      backgroundColor: i <= _step ? c.primary : c.divider,
+                      backgroundColor: i <= _step ? c.primaryFill : c.divider,
                       child: Text('${i + 1}', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: i <= _step ? c.cardBg : c.textMedium)),
                     ),
                     if (!narrow || i == _step) ...[
@@ -747,7 +747,7 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
                 child: Container(
                   width: 16,
                   height: 16,
-                  decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle, border: Border.all(color: _paper, width: 2)),
+                  decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle, border: Border.all(color: _paper, width: 2)),
                 ),
               ),
             ),
@@ -1466,7 +1466,7 @@ class _OrgReceivedReportsPageState extends State<OrgReceivedReportsPage> {
                                       Text('${r['message']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),
                                   ]),
                                 ),
-                                if (r['read'] != true) Container(width: 8, height: 8, decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle)),
+                                if (r['read'] != true) Container(width: 8, height: 8, decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle)),
                               ]),
                             ),
                           ),

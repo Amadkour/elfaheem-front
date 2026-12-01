@@ -334,7 +334,7 @@ class OrgPersonAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: c.primary.withValues(alpha: 0.12)),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: c.primaryFill.withValues(alpha: 0.12)),
       child: Text(n.isEmpty ? '?' : n.characters.first.toUpperCase(),
           style: AppType.label(context).copyWith(
               fontSize: size * 0.4, fontWeight: FontWeight.w600, color: appInk(context, c.primary))),
@@ -362,7 +362,7 @@ class OrgTaskRow extends StatelessWidget {
         : Container(
             width: AppIconSize.hero,
             height: AppIconSize.hero,
-            decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.10), borderRadius: AppRadius.chipAll),
+            decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.10), borderRadius: AppRadius.chipAll),
             child: Icon(orgTaskKindIcon(x.kind), size: AppIconSize.md, color: appInk(context, c.primary)),
           );
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -474,7 +474,7 @@ class OrgTaskButtons extends StatelessWidget {
         TextButton.icon(
           onPressed: busy ? null : () => onAction(primary),
           style: TextButton.styleFrom(
-            backgroundColor: c.primary.withValues(alpha: 0.12),
+            backgroundColor: c.primaryFill.withValues(alpha: 0.12),
             foregroundColor: primaryInk,
             minimumSize: const Size(AppTouch.min, AppTouch.min),
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
@@ -590,7 +590,7 @@ Future<String?> askOrgTaskReason(BuildContext context) {
             const SizedBox(height: AppSpace.md),
             FilledButton(
               onPressed: ok ? () => Navigator.pop(ctx, ctl.text.trim()) : null,
-              style: FilledButton.styleFrom(backgroundColor: c.primary, minimumSize: const Size.fromHeight(AppTouch.min)),
+              style: FilledButton.styleFrom(backgroundColor: c.primaryFill, minimumSize: const Size.fromHeight(AppTouch.min)),
               child: Text(t('رفض الطلب', 'Decline'), style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
             ),
           ]),

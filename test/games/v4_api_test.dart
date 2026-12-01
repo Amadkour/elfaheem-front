@@ -46,7 +46,6 @@ void main() {
       'POST /api/v1/games/cosmetics/hat_star/buy': h(_resp(extras, 'POST /games/cosmetics/hat_star/buy'), 'buy'),
       'POST /api/v1/games/challenges': h(_resp(extras, 'POST /games/challenges'), 'challenge'),
       'GET /api/v1/games/class-board': h(_resp(extras, 'GET /games/class-board?course_id=31'), 'board'),
-      'GET /api/v1/games/breaks/config': h(_resp(extras, 'GET /games/breaks/config'), 'breaks'),
       'GET /api/v1/games/suggest': h(_resp(extras, 'GET /games/suggest?course_id=31'), 'suggest'),
       'GET /api/v1/parent/children/77/games': h(_resp(extras, 'GET /parent/children/77/games'), 'parent'),
     }, latency: Duration.zero)
@@ -172,7 +171,7 @@ void main() {
       expect(calls.map((c) => '${c.query['refs']}'.split(',').length), [60, 60, 10]);
     });
 
-    test('cosmetics, buy, challenge, class board, breaks, suggest, parent', () async {
+    test('cosmetics, buy, challenge, class board, suggest, parent', () async {
       final api = GamesV4Api();
       final c = await api.cosmetics();
       expect(c.items, isNotEmpty);
@@ -186,8 +185,6 @@ void main() {
       expect(ch.link, startsWith('https://alfheemacademy.com/app/games/challenge/'));
       final cb = await api.classBoard(31);
       expect(cb.items, isNotEmpty);
-      final br = await api.breaksConfig();
-      expect(br.studyMinutes, greaterThan(0));
       final s = await api.suggest(courseId: 31);
       expect(s, isNotNull);
       final pg = await api.parentGames(77);

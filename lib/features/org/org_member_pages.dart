@@ -116,7 +116,7 @@ class _MembershipView extends StatelessWidget {
       appBar: ScreenAppBar(title: t('مؤسساتي', 'My organizations')),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'org_join',
-        backgroundColor: c.primary,
+        backgroundColor: c.primaryFill,
         onPressed: () => openOrgJoin(context, onDone: p.loadMine),   // org_access_joining.dart: code · browse · my requests
         icon: Icon(Icons.add_business_rounded, color: c.onHero),
         label: Text(t('انضمام لمؤسسة', 'Join an organization'), style: TextStyle(fontFamily: AppFonts.family, color: c.onHero)),

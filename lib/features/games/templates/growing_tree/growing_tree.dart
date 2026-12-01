@@ -88,7 +88,7 @@ class _GrowingTreeGameState extends State<GrowingTreeGame> {
       GrowingTreeCard(surface: sf, grown: _grown, total: s.items.length, height: tall ? 230 : 180),
       if (audio) ...[
         AppSpace.gapSm,
-        Align(child: StageReciterSwitch(surface: sf, loader: widget.reciters, currentKey: s.reciter?['key'] as String?)),
+        Align(child: StageReciterSwitch(surface: sf, loader: widget.reciters, currentKey: s.reciter?['key'] as String?, session: s)),
       ],
     ]);
   }

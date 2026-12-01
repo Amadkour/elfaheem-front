@@ -51,7 +51,7 @@ class AdvTemplatesView extends StatelessWidget {
                   for (final x in group)
                     AdvRowCard(
                       leading: CircleAvatar(
-                        backgroundColor: (x.active ? c.primary : c.textMedium).withValues(alpha: 0.12),
+                        backgroundColor: (x.active ? c.primaryFill : c.textMedium).withValues(alpha: 0.12),
                         child: Icon(x.system ? Icons.verified_outlined : Icons.description_outlined, color: appInk(context, x.active ? c.primary : c.textMedium), size: AppIconSize.md),
                       ),
                       title: x.name,

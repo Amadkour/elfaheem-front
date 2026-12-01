@@ -367,7 +367,7 @@ class AdminAvatar extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: c.primary.withValues(alpha: 0.16),
+        color: c.primaryFill.withValues(alpha: 0.16),
       ),
       child: Text(
         name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase(),

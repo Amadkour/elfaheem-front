@@ -25,7 +25,6 @@ import 'package:flutter_education_app/core/entities/entity_models.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_detail_view.dart' show EntityPanelAction;
 import 'package:flutter_education_app/design/master_detail/entity_list_page.dart';
-import 'package:flutter_education_app/design/master_detail/entity_navigator.dart';
 import 'package:flutter_education_app/design/master_detail/entity_panel_controller.dart';
 import 'package:flutter_education_app/design/master_detail/entity_viewer_actions.dart';
 import 'package:flutter_education_app/design/master_detail/master_detail_scaffold.dart';
@@ -37,6 +36,12 @@ import 'package:flutter_education_app/features/home/student/record/student_recor
 /// (course_list_card.dart: rows on a phone, a grid of tiles wider). A card opens the course's panel, the student's
 /// own story in it (progress, what is due, lessons, grades, history; if they left, the date and reason), and
 /// Continue learning its page.
+/// A course card opens the course itself, never the summary sheet / side panel first (the owner, D-1929).
+void _openCoursePage(BuildContext context, CourseModel c) => Navigator.push(
+    context,
+    MaterialPageRoute(
+        settings: RouteSettings(name: '/course-detail', arguments: c), builder: (_) => CourseDetailScreen(course: c)));
+
 class MyCoursesScreen extends StatefulWidget {
   const MyCoursesScreen({super.key, required this.courses});
   final List<CourseModel> courses;
@@ -50,10 +55,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
   late final HomeProvider _home;
   List<CourseModel>? _synced;
 
-  void _openPage(BuildContext context, CourseModel c) => Navigator.push(
-      context,
-      MaterialPageRoute(
-          settings: RouteSettings(name: '/course-detail', arguments: c), builder: (_) => CourseDetailScreen(course: c)));
+  void _openPage(BuildContext context, CourseModel c) => _openCoursePage(context, c);
 
   List<EntityPanelAction> _actions(BuildContext context, EntityRef ref, EntitySummary? s) {
     final course = context.read<MyCoursesProvider>().allCourses.where((c) => '${c.id}' == '${ref.id}').firstOrNull;
@@ -156,9 +158,8 @@ class _MyCoursesBodyState extends State<MyCoursesBody> {
               ? const SizedBox(width: double.infinity)
               : MyCoursesHead(
                   onContinue: widget.onContinue,
-                  // the card itself opens the course's panel, like a card of the list
-                  onOpen: (c) => EntityNavigator.open(context,
-                      EntityRef(EntityKind.course, int.tryParse('${c.id}') ?? 0, label: c.titleAr, labelEn: c.titleEn, imageUrl: c.imageUrl)),
+                  // the card itself opens the course, like a card of the list (D-1929)
+                  onOpen: (c) => _openCoursePage(context, c),
                 ),
         ),
         const _ScopeBar(),
@@ -388,7 +389,7 @@ class _CourseList extends StatelessWidget {
                     onLoadMore: provider.loadMore,
                     onRetry: () => provider.loadMore(retry: true),
                     onRefresh: provider.refresh,
-                    onTap: (CourseModel c) => EntityNavigator.open(context, _refOf(c)),
+                    onTap: (CourseModel c) => _openCoursePage(context, c),
                     isTeacher: false,
                     pageName: 'My-courses-profile-filtered',
                     maxWidth: AppWidth.wide.max,

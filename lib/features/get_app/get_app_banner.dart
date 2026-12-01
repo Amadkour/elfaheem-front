@@ -299,7 +299,7 @@ class GetAppBannerView extends StatelessWidget {
                             child: FilledButton(
                               onPressed: onAction,
                               style: FilledButton.styleFrom(
-                                backgroundColor: c.primary,
+                                backgroundColor: c.primaryFill,
                                 foregroundColor: c.onHero,
                                 minimumSize: const Size(64, 36),
                                 tapTargetSize: MaterialTapTargetSize.padded,

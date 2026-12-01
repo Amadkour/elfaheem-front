@@ -15,6 +15,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_fold_head.dart' show AppFieldPaint;
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
@@ -343,7 +344,6 @@ class PaSwitcherBand extends StatelessWidget {
       if (onAdd == null) return const SizedBox.shrink();
     }
     final wide = paWide(context);
-    final c = context.colors;
     final row = PaKidSwitcher(
       kids: kids?.kids ?? const [],
       selected: selectedId ?? kids?.selected,
@@ -358,8 +358,7 @@ class PaSwitcherBand extends StatelessWidget {
         child: row,
       );
     }
-    return ColoredBox(
-      color: c.kit.topBar,
+    return AppFieldPaint(
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, 0, AppSpace.md, AppSpace.xs),
         child: row,

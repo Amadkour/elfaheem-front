@@ -150,13 +150,13 @@ void main() {
       }
     });
 
-    test('the kit default (D-1811): green-grey captions that also read on the warm and green blocks', () {
+    test('the kit default (D-1811, D-1910): petrol-grey captions that also read on the warm and green blocks', () {
       double hue(Color c) => HSLColor.fromColor(c).hue;
       for (final c in [AppTheme.textLight, AppTheme.textMedium]) {
-        expect(hue(c), inInclusiveRange(205, 240), reason: _hex(c)); /* Alfaheem A-008: the kit muted navy-grey, hue 222 */ // the brand green's grey, never a cold slate
+        expect(hue(c), inInclusiveRange(205, 240), reason: _hex(c)); /* Alfaheem A-008: the kit muted navy-grey, hue 222 */
       }
       for (final c in [AppTheme.darkTextLight, AppTheme.darkTextMuted]) {
-        expect(hue(c), inInclusiveRange(20, 45), reason: _hex(c)); // dark mode keeps its own neutrals (P14)
+        expect(hue(c), inInclusiveRange(180, 200), reason: _hex(c)); // dark mode: the petrol night's greys (D-1910)
       }
       for (final block in [AppTheme.accent, AppTheme.accent3]) {
         expect(contrastRatio(AppTheme.textLight, block), greaterThanOrEqualTo(4.5), reason: _hex(block));

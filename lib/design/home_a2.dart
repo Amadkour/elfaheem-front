@@ -160,7 +160,7 @@ class _CardHead extends StatelessWidget {
     final c = context.colors;
     return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       if (icon != null) ...[
-        Icon(icon, size: AppIconSize.md, color: c.primary),
+        Icon(icon, size: AppIconSize.md, color: appInk(context, c.primary)), // dark: petrol on the dark card was 2:1
         const SizedBox(width: AppSpace.xs),
       ],
       Expanded(
@@ -176,7 +176,7 @@ class _CardHead extends StatelessWidget {
         const SizedBox(width: AppSpace.xs),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppBorder.focus),
-          decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.pill)),
+          decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.pill)),
           child: Text('$count', style: AppType.meta(context).copyWith(color: appInk(context, c.primary), fontWeight: FontWeight.w600)),
         ),
       ],

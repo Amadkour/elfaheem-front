@@ -120,7 +120,7 @@ class _RolesTabState extends State<_RolesTab> {
       floatingActionButton: s.can('roles', 'insert')
           ? FloatingActionButton.extended(
               heroTag: 'role_new',
-              backgroundColor: c.primary,
+              backgroundColor: c.primaryFill,
               onPressed: () => _open(),
               icon: Icon(Icons.add_rounded, color: c.onHero),
               label: Text(t('دور جديد', 'New role'), style: TextStyle(fontFamily: AppFonts.family, color: c.onHero)),
@@ -160,7 +160,7 @@ class _OrgRoleEditorState extends State<OrgRoleEditor> {
   late final _en = TextEditingController(text: '${widget.role?['name_en'] ?? ''}');
   late final _desc = TextEditingController(text: '${widget.role?['description'] ?? ''}');
   late Map<String, Set<String>> _perms = permsFromJson(widget.role?['permissions']);
-  late String _color = '${widget.role?['color'] ?? '#0F7B5F'}';
+  late String _color = '${widget.role?['color'] ?? '#0E5E6B'}';
   Map<String, dynamic>? _catalog;
   bool _busy = false;
 
@@ -266,14 +266,14 @@ class _OrgRoleEditorState extends State<OrgRoleEditor> {
             Field(controller: _en, label: t('الاسم بالإنجليزية', 'English name — e.g. Admission officer'), ltr: true, enabled: _editable),
             Field(controller: _desc, label: t('متى نستخدم هذا الدور؟', 'When is this role used?'), maxLines: 2, enabled: _editable),
             Wrap(spacing: AppSpace.sm, children: [
-              for (final h in const ['#0F7B5F', '#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#0891B2', '#475569'])
+              for (final h in const ['#0E5E6B', '#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#0891B2', '#475569'])
                 GestureDetector(
                   onTap: _editable ? () => setState(() => _color = h) : null,
                   child: Container(
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: hexColor(h, c.primary),
+                      color: hexColor(h, c.primaryFill),
                       shape: BoxShape.circle,
                       border: Border.all(color: _color == h ? c.textDark : Colors.transparent, width: 2.5),
                     ),
@@ -533,7 +533,7 @@ class _OrgPersonAccessState extends State<OrgPersonAccess> {
                         : Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
                             for (final a in asMapList(d['assignments']))
                               InputChip(
-                                avatar: CircleAvatar(backgroundColor: hexColor(a['color'], c.primary), radius: 6),
+                                avatar: CircleAvatar(backgroundColor: hexColor(a['color'], c.primaryFill), radius: 6),
                                 label: Text('${orgRoleTitle(a)} · ${_deptName(a['dept_id'])}',
                                     style: TextStyle(fontFamily: AppFonts.family)),
                                 onDeleted: canEdit && a['inherited'] != true
@@ -644,7 +644,7 @@ class OrgActivityPage extends StatelessWidget {
         floatingActionButton: s.can('audit', 'export')
             ? FloatingActionButton.small(
                 heroTag: 'audit_x',
-                backgroundColor: context.colors.primary,
+                backgroundColor: context.colors.primaryFill,
                 onPressed: () => downloadExcel(context, 'audit/export'),
                 child: Icon(Icons.file_download_rounded, color: context.colors.onHero),
               )

@@ -12,6 +12,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_fold_head.dart' show AppFieldPaint;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_time.dart';
@@ -63,15 +64,14 @@ class StudentHomeTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return ColoredBox(
-      color: c.kit.topBar,
+    return AppFieldPaint(
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppDashSize.topBarPhone),
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.xxs, AppSpace.xs, AppSpace.xxs),
           child: Row(children: [
             ExcludeSemantics(
-              child: Image.asset('assets/images/logo_mark.png', width: AppIconSize.xl, height: AppIconSize.xl),
+              child: Image.asset('assets/images/logo_mark_on_dark.png', width: AppIconSize.xl, height: AppIconSize.xl),
             ),
             const SizedBox(width: AppSpace.sm),
             Expanded(
@@ -113,10 +113,14 @@ class StudentHomeHero extends StatelessWidget {
     this.now,
     this.guest = false,
     this.onTab,
+    this.surface = true,
   });
 
   final String name;
   final StudentHeroLine line;
+
+  /// False: the content only, on AppFoldHead's container (D-1900).
+  final bool surface;
   final MeHome? home;
 
   /// The day in one line (wide only).
@@ -176,6 +180,7 @@ class StudentHomeHero extends StatelessWidget {
       squiggle: line.squiggle,
       subtitle: daySummary,
       stats: stats,
+      surface: surface,
       trailing: next == null
           ? null
           : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

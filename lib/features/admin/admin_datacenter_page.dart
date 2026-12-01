@@ -181,7 +181,9 @@ class _DataCenterPageState extends State<DataCenterPage> {
     final subtitle = TextEditingController(text: '${cfg['subtitle'] ?? ''}');
     final footer = TextEditingController(text: '${cfg['footer'] ?? ''}');
     String? logo = cfg['logo_url'] as String?;
-    String accent = '${cfg['accent'] ?? '#0F7B5F'}';
+    // the brand swatch: petrol since D-1910; a config saved with the old emerald brand key opens on it too
+    String accent = '${cfg['accent'] ?? '#0E5E6B'}';
+    if (accent.toUpperCase() == '#0F7B5F') accent = '#0E5E6B';
     String orientation = '${cfg['orientation'] ?? 'landscape'}';
     bool showDate = cfg['show_date'] != false;
     final chosen = <String>[...((cfg['columns'] as List?) ?? const []).map((e) => '$e')];
@@ -211,7 +213,7 @@ class _DataCenterPageState extends State<DataCenterPage> {
             if (ctx.mounted) set(() => busy = false);
           }
           if (preview == null && !busy) WidgetsBinding.instance.addPostFrameCallback((_) => refresh());
-          final colors = {'#0F7B5F': c.primary, '#7C3AED': c.purple, '#C98A3E': c.accent2, '#2563EB': hexColor('#2563EB', c.charcoal),
+          final colors = {'#0E5E6B': c.primary, '#7C3AED': c.purple, '#C98A3E': c.accent2, '#2563EB': hexColor('#2563EB', c.charcoal),
             '#DC2626': c.danger, '#1F2430': hexColor('#1F2430', c.textDark)};
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xxs, AppSpace.lg, AppSpace.lg),

@@ -27,6 +27,7 @@ List<KitGallerySection> kitGallerySections() => [
       (title: 'kit_gallery_chips'.tr, build: (c) => const _Chips()),
       (title: 'kit_gallery_states'.tr, build: (c) => const _States()),
       (title: 'kit_gallery_progress'.tr, build: (c) => const _Progress()),
+      (title: _t('لمسات البرتقالي', 'Orange accents'), build: (c) => const _Accents()),
       (title: 'kit_gallery_live'.tr, build: (c) => const _Live()),
       (title: 'kit_gallery_sheets'.tr, build: (c) => const _Sheets()),
       (title: 'kit_gallery_motion'.tr, build: (c) => const _Motion()),
@@ -446,6 +447,65 @@ class _Progress extends StatelessWidget {
 }
 
 const double _ring28 = 28;
+
+// ── Orange accents (D-1935) ───────────────────────────────────────────────────────────────────────────────────────
+
+/// The orange accents on the petrol (D-1935): the chosen tab, the brand badges, the progress ring, the header line and
+/// the selected card's ring with its hover glow. A palette without the kit's glow keys shows what it showed before.
+class _Accents extends StatefulWidget {
+  const _Accents();
+
+  @override
+  State<_Accents> createState() => _AccentsState();
+}
+
+class _AccentsState extends State<_Accents> {
+  int _tab = 0;
+  int _line = 1;
+  int _card = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    // two tabs: they fit a 320 px phone at 1.3x text, so no tab scrolls out of reach
+    final tabs = [
+      AppTabItem(_t('دوراتي', 'My courses'), icon: Icons.menu_book_rounded, count: 3),
+      AppTabItem(_t('المكتملة', 'Done'), icon: Icons.check_circle_outline_rounded),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _Section(title: 'tabs', children: [
+        AppTabs(items: tabs, index: _tab, onChanged: (v) => setState(() => _tab = v)),
+        const SizedBox(height: AppSpace.sm),
+        AppUnderlineTabs(items: tabs, index: _line, onChanged: (v) => setState(() => _line = v)),
+      ]),
+      _Section(title: 'badges', children: [
+        _wrap([
+          AppStatusBadge(label: _t('جديد', 'New'), tone: AppTone.brand, dot: true),
+          const AppCountBadge(count: 7, tone: AppTone.brand),
+          AppCountBadge(count: 4, tone: AppTone.brand, child: Icon(Icons.notifications_none_rounded, color: context.colors.textMedium)),
+        ]),
+      ]),
+      _Section(title: 'progress', children: [
+        _wrap(const [AppProgressRing(value: .42), AppProgressRing(value: .86, size: AppDashSize.ring)]),
+      ]),
+      _Section(title: 'header line', children: const [AppHeaderStrip()]),
+      _Section(title: 'ring + glow', children: [
+        for (var i = 0; i < 2; i++)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: AppSpace.sm),
+            child: AppGlowRing(
+              selected: _card == i,
+              child: AppCard(
+                margin: EdgeInsets.zero,
+                title: i == 0 ? _t('الرياضيات', 'Maths') : _t('الفيزياء', 'Physics'),
+                onTap: () => setState(() => _card = i),
+                child: Text(_t('اضغط لتختار البطاقة', 'Tap to choose this card'), style: AppType.body(context)),
+              ),
+            ),
+          ),
+      ]),
+    ]);
+  }
+}
 
 // ── Live and badges ───────────────────────────────────────────────────────────────────────────────────────────────
 

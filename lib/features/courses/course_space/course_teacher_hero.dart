@@ -96,7 +96,7 @@ class CourseTeacherCover extends StatelessWidget {
               gradient: LinearGradient(
                 begin: AlignmentDirectional.topStart,
                 end: AlignmentDirectional.bottomEnd,
-                colors: [c.primaryLight, c.primary, c.accent],
+                colors: [c.primaryLight, c.primaryFill, c.accent],
               ),
             ),
             child: Center(child: Icon(icon, size: AppIconSize.xl, color: c.onHero)),
@@ -130,13 +130,16 @@ class CourseTeacherHero extends StatelessWidget {
         final w = box.maxWidth.isFinite ? box.maxWidth : MediaQuery.sizeOf(context).width;
         final wide = w >= wideAt;
         final top = wide ? 0.0 : MediaQuery.paddingOf(context).top;
-        return AppHeroSurface(
+        final hero = AppHeroSurface(
           borderRadius: wide ? BorderRadius.circular(AppRadius.block) : BorderRadius.zero,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(AppSpace.md, top + AppSpace.xs, AppSpace.md, AppSpace.lg),
+            padding: EdgeInsets.fromLTRB(
+                AppSpace.md, top + AppSpace.xs, AppSpace.md, AppSpace.lg + (wide ? 0 : AppCarvedHead.roomOf(context, wide: false))),
             child: wide ? _wide(context, w - AppSpace.md * 2) : _narrow(context, w - AppSpace.md * 2),
           ),
         );
+        // D-1900: the full-bleed phone band gets the carved S bottom (the wide card keeps its radius)
+        return wide ? hero : AppCarvedHead(wide: false, child: hero);
       });
 
   // ── pieces ────────────────────────────────────────────────────────────────
@@ -392,7 +395,7 @@ class _Avatar extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: c.primary,
+        color: c.primaryFill,
         image: url == null || url.isEmpty ? null : DecorationImage(image: NetworkImage(url), fit: BoxFit.cover),
       ),
       child: url == null || url.isEmpty

@@ -287,7 +287,7 @@ class _InboxTabBarState extends State<InboxTabBar> {
             curve: AppMotion.curve,
             constraints: const BoxConstraints(minHeight: AppTouch.min),
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
-            decoration: BoxDecoration(color: selected ? c.primary : null, borderRadius: radius),
+            decoration: BoxDecoration(color: selected ? c.primaryFill : null, borderRadius: radius),
             child: Row(
               mainAxisSize: even ? MainAxisSize.max : MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,

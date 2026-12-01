@@ -1348,7 +1348,7 @@ class _FileSlot extends StatelessWidget {
           Container(
             width: 44,
             height: 44,
-            decoration: BoxDecoration(color: (picked ? c.success : c.primary).withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.chip)),
+            decoration: BoxDecoration(color: (picked ? c.success : c.primaryFill).withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.chip)),
             child: Icon(picked ? Icons.check_rounded : icon, color: picked ? c.success : c.primary),
           ),
           const SizedBox(width: AppSpace.sm),

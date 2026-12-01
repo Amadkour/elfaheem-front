@@ -15,6 +15,7 @@ import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 import 'package:flutter_education_app/utils/widget/view_as_state.dart';
 import 'package:flutter_education_app/features/courses/student/details/growth_tr.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
+import 'package:flutter_education_app/core/startup_gate.dart';
 
 class AdminMessageDialogs {
   AdminMessageDialogs._();
@@ -31,6 +32,7 @@ class AdminMessageDialogs {
     }
     _busy = true;
     try {
+      await StartupGate.ready; // the home first (D-1930)
       final r = await ApiClient().get('/api/v1/messages/pending-dialogs');
       final items = (r is Map ? r['items'] : null) as List? ?? const [];
       for (final raw in items) {

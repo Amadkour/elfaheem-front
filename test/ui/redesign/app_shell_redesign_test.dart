@@ -83,7 +83,8 @@ void main() {
           final tab = tester.getRect(find.text('tab$open'));
           final b = blob(tester);
           expect((b.center.dx - tab.center.dx).abs(), lessThan(1), reason: '$n tabs, open $open, rtl $rtl');
-          expect(b.height, closeTo(50, 0.5), reason: 'the row is 50 high');
+          // the row makes room for the open tab's icon pill (D-1900 v4)
+          expect(b.height, closeTo(BottomNavMetrics.rowFor(tester.element(find.byType(MobileShell))), 0.5));
         }
       }
       // 8 tabs fold into five slots: tab 6 is in "More", the last slot
@@ -102,18 +103,16 @@ void main() {
     }
   });
 
-  testWidgets('phone bar: the blob takes the open tab\'s area tint, else the shell set\'s', (tester) async {
+  testWidgets('phone bar: on the green field the open tab wears an icon pill, no slot blob (D-1900 v4)', (tester) async {
     await size(tester, const Size(390, 844));
     await tester.pumpWidget(host(MobileShell(currentIndex: 1, onTap: (_) {}, dashboardItems: tabs(5, area: AppArea.games))));
     await tester.pump();
-    final kit = tester.element(find.byType(MobileShell)).colors.kit;
-    expect(blobPaint(tester).color, kit.area(AppArea.games).tint);
-    await tester.pumpWidget(host(AppAreaScope.role(
-        role: AppRoleAccent.teacher,
-        budget: false,
-        child: MobileShell(currentIndex: 0, onTap: (_) {}, dashboardItems: tabs(5, area: AppArea.games)))));
-    await tester.pump();
-    expect(blobPaint(tester).color, kit.role(AppRoleAccent.teacher).tint, reason: 'no area on tab 0: the role set');
+    expect(blobPaint(tester).color?.a ?? 0, 0);
+    final pills = tester.widgetList<AnimatedContainer>(find.byType(AnimatedContainer)).where((w) {
+      final d = w.decoration;
+      return d is BoxDecoration && (d.color?.a ?? 0) > 0;
+    });
+    expect(pills.length, 1, reason: 'only the open tab');
   });
 
   testWidgets('sidebar (1400) and rail (800): the open tab\'s bar is on the window\'s start edge', (tester) async {
@@ -137,7 +136,10 @@ void main() {
           expect(bar.left, closeTo(0, 0.5), reason: 'English: the left edge at $w');
           expect(side.left, closeTo(0, 0.5));
         }
-        expect(side.height, 900, reason: 'flush, full height');
+        // D-1900: the full-width top bar runs over it; the side fills the rest of the height
+        final top = tester.getRect(find.byKey(const ValueKey('app.shell.top')));
+        expect(side.top, closeTo(top.bottom, 0.5), reason: 'under the full-width bar');
+        expect(side.bottom, 900, reason: 'flush to the bottom');
         expect(side.width, w >= 1000 ? 260 : 72);
       }
     }
@@ -186,6 +188,43 @@ void main() {
     await expectNoLayoutErrors(
         tester, () => wrap(MobileShell(currentIndex: 1, onTap: (_) {}, dashboardItems: tabs(8, area: AppArea.learn))),
         scaffold: false);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('floating phone bar x the harness: no overflow, every tab tappable, the page reads its room',
+      (tester) async {
+    Widget wrap(Widget w) => MultiProvider(providers: [
+          ChangeNotifierProvider(create: (_) => MyAuthProvider(storage: storage)),
+          ChangeNotifierProvider(create: (_) => LangProvider(storage: storage)),
+        ], child: w);
+    await expectNoLayoutErrors(
+        tester, () => wrap(MobileShell(currentIndex: 1, onTap: (_) {}, dashboardItems: tabs(5, area: AppArea.learn))),
+        scaffold: false);
+    await size(tester, const Size(390, 844));
+    for (final rtl in const [true, false]) {
+      AppConfig.lang = rtl ? 'ar' : 'en';
+      final taps = <int>[];
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(host(MobileShell(currentIndex: 0, onTap: taps.add, dashboardItems: tabs(5)), rtl: rtl));
+      await tester.pump();
+      final bar = tester.getRect(find.byKey(const ValueKey('app.shell.bottom')));
+      final pill = blob(tester);
+      expect(bar.contains(pill.topLeft) && bar.contains(pill.bottomRight), isTrue, reason: 'pill in the bar');
+      // a small inset from the sides and the bottom
+      expect(bar.left, 0);
+      expect(bar.bottom, 844);
+      expect(tester.getRect(find.byKey(const ValueKey('app.shell.blob'))).left, greaterThan(0));
+      for (var i = 0; i < 5; i++) {
+        final r = tester.getRect(find.text('tab$i'));
+        expect(r.top >= bar.top && r.bottom <= bar.bottom, isTrue, reason: 'label $i inside the bar');
+        await tester.tap(find.text('tab$i'));
+      }
+      expect(taps, [0, 1, 2, 3, 4], reason: 'rtl=$rtl');
+      // the bar overlays the page, which reads the bar's box as its bottom padding (the last item scrolls clear of it)
+      final page = tester.element(find.text('page 0'));
+      expect(MediaQuery.paddingOf(page).bottom, closeTo(bar.height, 0.5));
+      expect(tester.getSize(find.byType(LazyTabStack)).height, closeTo(844, 0.5), reason: 'the page runs under the bar');
+    }
     await tester.pumpWidget(const SizedBox());
   });
 }

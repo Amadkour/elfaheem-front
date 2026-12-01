@@ -13,6 +13,8 @@ import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'kid_code/kid_code_api.dart' show kKidCodeFeature;
+import 'kid_code/kid_code_screen.dart';
 import 'package:flutter_education_app/features/auth/verified_screen.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
@@ -346,6 +348,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
           children: [
             const ProgressBar(currentStep: 0, totalSteps: 3),
             const SizedBox(height: AppSpace.lg),
+
+            // A child whose parent made the account signs in the first time with the parent's code (WP7, D-1922)
+            ParentComponent(
+              featureKey: kKidCodeFeature,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.lg),
+                child: KidCodeEntryTile(
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KidCodeScreen())),
+                ),
+              ),
+            ),
 
             // Join with Google: role sheet -> account created -> signed in
             const GoogleAuthSection(joining: true),

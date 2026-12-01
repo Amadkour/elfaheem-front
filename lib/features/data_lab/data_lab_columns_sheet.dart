@@ -213,7 +213,7 @@ class _ColumnsSheet extends StatelessWidget {
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
-                    backgroundColor: c.primary,
+                    backgroundColor: c.primaryFill,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
                   ),
                   onPressed: () => showColumnEditor(context, p),

@@ -22,6 +22,8 @@
 //                 next course, a slow light sweep (HomeJourneyCard, D-120 / D-309) → the whole path (JourneyPage,
 //                 drawn from the same block); no journey yet + the server's `journey_hint` → "Plan your learning
 //                 path" · Pick your interests (HomeJourneyInvite)
+//     my library  the newest books I own (≤ 8, /me/home's `library`) on a shelf (StoreBookShelf, D-1925) · All my
+//                 library → StoreLibraryPage; hidden when empty or with the store switched off
 //     inbox       ONE slim entry (InboxEntry: "3 to do · 2 unread · 1 overdue", the actionable count = to-dos +
 //                 unread notifications) → the inbox page on To do; beside Today on a wide window
 //     feeds       ads · organizations · other courses · categories · best teachers (HomeProvider's marketing call,
@@ -43,6 +45,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/home/me_home.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_fold_head.dart';
 import 'package:flutter_education_app/design/boot_splash.dart' show SplashState;
 import 'package:flutter_education_app/design/calendar_entry.dart' show ChatEntryIcon;
 import 'package:flutter_education_app/design/context_switcher.dart';
@@ -58,6 +61,9 @@ import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter_education_app/features/org/org_member_today.dart' show orgTodayEpoch;
 import 'package:flutter_education_app/features/calendar/calendar_models.dart' show CalEvent;
 import 'package:flutter_education_app/features/courses/home_course_list.dart';
+import 'package:flutter_education_app/features/store/store_api.dart' show storeOff;
+import 'package:flutter_education_app/features/store/store_library.dart' show StoreLibraryPage;
+import 'package:flutter_education_app/features/store/store_shelf.dart';
 import 'package:flutter_education_app/features/messaging/inbox/unified_inbox.dart' show InboxEntry, InboxItem, InboxScreen, inboxEntryCounts, inboxEntryShown;
 import 'package:flutter_education_app/features/courses/roadmap/journey_page.dart';
 import 'package:flutter_education_app/features/courses/roadmap/recommendations.dart' show showInterestsSheet;
@@ -272,6 +278,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: StudentHomeHero(
                   name: guest ? 'guest_name'.tr : _firstOr(user?.name, 'sir'.tr),
                   guest: guest,
+                  // the phone's folding head paints the field itself; a wide window's hero is the shell's (D-1900)
+                  surface: !phone,
                   home: home,
                   line: studentHeroLine(live: svc.liveNow, featured: featured, guest: guest),
                   daySummary: guest
@@ -344,10 +352,62 @@ class _HomeScreenState extends State<HomeScreen> {
                   ]),
                 ),
               );
-              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (phone) StudentHomeTopBar(actions: phoneIcons(user)),
-                AppHeroOverlap(hero: hero, body: body),
-              ]);
+              // D-1900: the top bar and the hero are one container that folds into the bar on scroll
+              final kicker = guest ? 'sa_greet_guest'.tr : studentGreetingKicker(_firstOr(user?.name, 'sir'.tr));
+              // a wide window: the shell's full-width bar folds over the hero as the page scrolls (D-1900)
+              if (!phone) {
+                return AppRefresh(
+                  onRefresh: _refresh,
+                  child: CustomScrollView(
+                    physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: AppHeroOverlap(
+                          hero: hero,
+                          body: Align(
+                            alignment: Alignment.topCenter,
+                            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: kHomeWideMax), child: body),
+                          ),
+                        ),
+                      ),
+                      const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
+                    ],
+                  ),
+                );
+              }
+              return AppFoldHead(
+                maxWidth: kHomeWideMax,
+                onRefresh: _refresh,
+                hero: hero,
+                body: body,
+                toolbar: (context, fold) => phone
+                    ? Padding(
+                        padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.xs),
+                        child: Row(children: [
+                          ExcludeSemantics(
+                            child: Image.asset('assets/images/logo_mark_on_dark.png', width: AppIconSize.xl, height: AppIconSize.xl),
+                          ),
+                          const SizedBox(width: AppSpace.sm),
+                          Expanded(child: AppFoldTitle(open: 'sa_home_top_title'.tr, folded: kicker, fold: fold)),
+                          Flexible(
+                            flex: 3,
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              reverse: true,
+                              child: Row(mainAxisSize: MainAxisSize.min, children: phoneIcons(user)),
+                            ),
+                          ),
+                        ]),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                        child: Row(children: [
+                          Expanded(flex: 3, child: AppFoldTitle(open: 'home'.tr, folded: kicker, fold: fold)),
+                          const SizedBox(width: AppSpace.md),
+                          Expanded(flex: 7, child: ShellHeroTools(onRefresh: _refresh, helpPageId: 'home.student')),
+                        ]),
+                      ),
+              );
             },
           ),
         );
@@ -358,37 +418,40 @@ class _HomeScreenState extends State<HomeScreen> {
       child: LayoutBuilder(
       builder: (context, area) => BasePage(
       key: const ValueKey('student_home'),
-      useWebCard: true,
+      // the personal home runs edge to edge: its green head meets both sides of the page (the owner, D-1900 v7);
+      // its body keeps the home's width inside. Organization mode keeps the card.
+      useWebCard: AppModeController.instance.isOrg,
       maxWith: homeCardWidth(area.maxWidth),
-      child: SafeArea(
-        child: AppRefresh(
-          onRefresh: _refresh,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: kHomeWideMax),
-              child: CustomScrollView(
-                physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: ListenableBuilder(
-                      listenable: Listenable.merge([homeTabs, AppModeController.instance]),
-                      builder: (context, _) => AppModeController.instance.isOrg
+      child: ListenableBuilder(
+        listenable: Listenable.merge([homeTabs, AppModeController.instance]),
+        builder: (context, _) => !AppModeController.instance.isOrg
+            // the personal home: its own folding head reaches under the status bar (D-1900)
+            ? SafeArea(top: false, child: personal(context))
+            : SafeArea(
+                child: AppRefresh(
+                  onRefresh: _refresh,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: kHomeWideMax),
+                      child: CustomScrollView(
+                        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                        slivers: [
                           // Organization mode keeps its greeting row and the organization's home (not redesigned)
-                          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          SliverToBoxAdapter(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                               header,
                               HomeNarrowOnly(child: Padding(padding: const EdgeInsets.only(bottom: AppSpace.md), child: search())),
                               const SizedBox(height: AppSpace.xs),
                               deferredOrgMemberHome(showPickerInHero: false),
-                            ])
-                          : personal(context),
+                            ]),
+                          ),
+                          const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
+                        ],
+                      ),
                     ),
                   ),
-                  const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
-                ],
+                ),
               ),
-            ),
-          ),
-        ),
       ),
     ),
     ),
@@ -735,6 +798,20 @@ class _Sections extends StatelessWidget {
             onUse: () => AppNavigator.openModule('rewards', targetId: champ.couponId),
           );
 
+    // my library (D-1925): the newest books I own on a shelf, from /me/home's `library` block (no request of its own)
+    final books = storeOff() ? const <StoreShelfBook>[] : homeLibraryBooks(home.library);
+    final shelf = books.isEmpty
+        ? null
+        : HomeSideCard(
+            key: const ValueKey('home.library'),
+            title: 'sd_h_library'.tr,
+            icon: Icons.local_library_rounded,
+            actionLabel: 'store_shelf_all'.tr,
+            onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                settings: const RouteSettings(name: '/store/library'), builder: (_) => const StoreLibraryPage())),
+            child: StoreBookShelf(books: books, onOpen: (b) => openStoreShelfBook(context, b)),
+          );
+
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       HomeA2Layout(
         greeting: null,
@@ -767,6 +844,7 @@ class _Sections extends StatelessWidget {
               featureKey: kStudyProfileFeatureKey,
               child: StudyPromptCard(onOpen: body.onCompleteStudy!, onDismiss: body.onDismissStudy!),
             ),
+          ?shelf,
           if (home.onboarding.isNotEmpty && !homeApplicationNeedsAction(home.onboarding))
             HomeApplicationCard(items: home.onboarding, onOpen: body.onOpenApplication),
         ],

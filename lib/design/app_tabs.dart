@@ -20,6 +20,7 @@ import 'package:flutter/services.dart';
 import '../config/theme/theme_config_provider.dart';
 import 'app_area.dart';
 import 'app_badges.dart';
+import 'app_gradients.dart' show AppGradients;
 import 'app_motion_kit.dart' show AppMorphPill;
 import 'app_tokens.dart';
 
@@ -172,6 +173,8 @@ class _TabStripState extends State<_TabStrip> {
     final index = widget.index.clamp(0, items.length - 1);
     final motion = AppMotion.of(context);
     final set = AppAreaScope.of(context);
+    // D-1935: on the brand's own tabs the chosen tab's icon, count and rule wear the orange accent
+    final spark = c.kit.sparkFor(set);
     final gap = underline ? 0.0 : _pillGap;
 
     return LayoutBuilder(builder: (context, box) {
@@ -216,7 +219,7 @@ class _TabStripState extends State<_TabStrip> {
               child: Center(
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (it.icon != null) ...[
-                    Icon(it.icon!, size: AppIconSize.md, color: sel ? set.ink : ink),
+                    Icon(it.icon!, size: AppIconSize.md, color: sel ? (spark?.ink ?? set.ink) : ink),
                     const SizedBox(width: _gap),
                   ],
                   // Flexible: on a split strip (three tabs at 316 px) a label that is a hair too wide ellipsizes
@@ -230,13 +233,14 @@ class _TabStripState extends State<_TabStrip> {
                       // no `alignment`: it would make the bubble fill the tab's whole height
                       padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.xxs + 1, vertical: 2),
                       decoration: BoxDecoration(
-                        color: set.tint,
+                        color: sel && spark != null ? spark.tint : set.tint,
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                       child: Text(appCountText(it.count!),
                           maxLines: 1,
                           textAlign: TextAlign.center,
-                          style: AppType.overline(context).copyWith(color: set.ink, letterSpacing: 0)),
+                          style: AppType.overline(context)
+                              .copyWith(color: sel && spark != null ? spark.ink : set.ink, letterSpacing: 0)),
                     ),
                   ],
                 ]),
@@ -266,7 +270,12 @@ class _TabStripState extends State<_TabStrip> {
                   height: _rule,
                   child: ExcludeSemantics(
                     child: DecoratedBox(
-                        decoration: BoxDecoration(color: set.ink, borderRadius: BorderRadius.circular(_rule / 2))),
+                        key: const ValueKey('app.tabs.rule'),
+                        decoration: BoxDecoration(
+                            // the petrol -> orange rule from the reading start (D-1935); else the set's ink
+                            color: spark == null ? set.ink : null,
+                            gradient: spark == null ? null : AppGradients.spark(context),
+                            borderRadius: BorderRadius.circular(_rule / 2))),
                   ),
                 ),
                 row,

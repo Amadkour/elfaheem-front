@@ -117,6 +117,16 @@ def favicon_svg(png: Image.Image) -> str:
             f'<image width="64" height="64" href="data:image/png;base64,{b64}"/></svg>\n')
 
 
+def image_svg(png: Image.Image) -> str:
+    """An SVG that carries [png] at its own size (the Alfaheem mark has no vector drawing)."""
+    buf = io.BytesIO()
+    png.save(buf, format='PNG', optimize=True)
+    b64 = base64.b64encode(buf.getvalue()).decode()
+    w, h = png.size
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">'
+            f'<image width="{w}" height="{h}" href="data:image/png;base64,{b64}"/></svg>\n')
+
+
 def offline_logo_data_uri() -> str:
     img = Image.new('RGBA', (144, 144), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -136,6 +146,17 @@ def main() -> None:
     save(mark, 'assets/images/logo_mark.png')
     save(fit(LOGO, 270, 151), 'landing/src/assets/logo_mark.png')
     save(icon_square(180), 'web/icons/Icon-180.png')
+    # NextBrain D-1910 images (petrol rebrand): the dark splash, the mark on a dark hero, the adaptive icon's background
+    # (an image upstream; Alfaheem's solid ADAPTIVE_ICON_BACKGROUND), and the two vector logos (the PNG mark inside)
+    save(art, 'assets/images/splash_dark.png')
+    on_dark = Image.new('RGBA', (600, 539), (0, 0, 0, 0))
+    ImageDraw.Draw(on_dark).ellipse((300 - 262, 270 - 262, 300 + 262, 270 + 262), fill=(255, 255, 255, 255))
+    paste_center(on_dark, fit(LOGO, 400, 350), 300, 272)
+    save(on_dark, 'assets/images/logo_mark_on_dark.png')
+    save(Image.new('RGB', (1024, 1024), rgb(E['ADAPTIVE_ICON_BACKGROUND'])), 'assets/icon/adaptive_icon_background.png')
+    for rel, img in (('assets/images/logo.svg', fit(LOGO, 296, 258)), ('assets/images/logo_on_dark.svg', on_dark)):
+        (ROOT / rel).write_text(image_svg(img), encoding='utf-8', newline='\n')
+        print('wrote', rel)
     for p in sorted((ROOT / 'web/splash/ios').glob('apple-splash-*.png')):
         m = re.match(r'apple-splash-(\d+)-(\d+)\.png', p.name)
         if m:

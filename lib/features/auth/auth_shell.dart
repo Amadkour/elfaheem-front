@@ -200,10 +200,13 @@ class AuthLayout extends StatelessWidget {
         children: [
           AppHeroOverlap(
             overlap: overlap,
-            hero: AppHeroSurface(
+            // D-1900: the carved S bottom, like AppHero
+            hero: AppCarvedHead(
+              join: false,
+              child: AppHeroSurface(
               child: Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                    AppSpace.md, mq.padding.top + AppSpace.xs, AppSpace.md, AppHeroMetrics.padBottom(overlap)),
+                padding: EdgeInsetsDirectional.fromSTEB(AppSpace.md, mq.padding.top + AppSpace.xs, AppSpace.md,
+                    AppHeroMetrics.padBottom(overlap) + AppCarvedHead.roomOf(context, join: false)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
@@ -214,6 +217,7 @@ class AuthLayout extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
             ),
             body: Center(
               child: ConstrainedBox(
@@ -317,7 +321,7 @@ class AuthHeroText extends StatelessWidget {
               WidgetSpan(
                 alignment: PlaceholderAlignment.baseline,
                 baseline: TextBaseline.alphabetic,
-                child: AppSquiggle(child: Text(word!, style: style)),
+                child: AppSquiggle(color: c.kit.warmOnDark, child: Text(word!, style: style)), // the kicker's ink (D-1910)
               ),
               if (at + word.length < title.length) TextSpan(text: title.substring(at + word.length)),
             ]),

@@ -550,7 +550,7 @@ class _PlanTile extends StatelessWidget {
               color: selected ? c.primaryTint : c.cardBg,
               borderRadius: AppRadius.cardAll,
               border: Border.all(
-                color: selected ? c.primary : c.divider,
+                color: selected ? c.primaryFill : c.divider,
                 width: selected ? AppBorder.focus : AppBorder.hairline,
               ),
             ),
@@ -662,7 +662,7 @@ class _RadioDot extends StatelessWidget {
       height: AppIconSize.lg,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? c.primary : Colors.transparent,
+        color: selected ? c.primaryFill : Colors.transparent,
         border: Border.all(color: selected ? c.primary : c.divider, width: AppBorder.focus),
       ),
       child: selected ? Icon(Icons.check_rounded, size: AppIconSize.xs, color: c.onHero) : null,
@@ -858,7 +858,7 @@ class _MethodTile extends StatelessWidget {
                 color: selected ? c.primaryTint : c.cardBg,
                 borderRadius: AppRadius.cardAll,
                 border: Border.all(
-                  color: selected ? c.primary : c.divider,
+                  color: selected ? c.primaryFill : c.divider,
                   width: selected ? AppBorder.focus : AppBorder.hairline,
                 ),
               ),

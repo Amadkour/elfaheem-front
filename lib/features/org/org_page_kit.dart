@@ -27,6 +27,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppChoiceChip, AppField, AppNumberField, AppSheetHeader, showAppSheet;
 import 'package:flutter_education_app/design/app_tokens.dart';
+import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
 
 import '../admin/admin_common.dart' show Field, SearchBox, t;
 
@@ -232,12 +233,14 @@ class OrgPrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // on the green head (D-1900) the one primary action is the paper button, so it stands out of the field
+    final bar = ChromeBar.of(context);
     return FilledButton.icon(
       key: ValueKey('org.page.${action.id}'),
       onPressed: action.onTap,
       style: FilledButton.styleFrom(
-        backgroundColor: c.primary,
-        foregroundColor: c.onHero,
+        backgroundColor: bar ? c.cardBg : c.primaryFill,
+        foregroundColor: bar ? c.primary : c.onHero,
         minimumSize: const Size(0, AppTouch.min),
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
@@ -263,7 +266,7 @@ class OrgFab extends StatelessWidget {
     // overlays draw on top; it floats, so it keeps the one soft warm shadow
     final r = BorderRadius.circular(AppRadius.card);
     return DecoratedBox(
-      decoration: BoxDecoration(borderRadius: r, color: c.primary, boxShadow: c.primaryButtonShadow),
+      decoration: BoxDecoration(borderRadius: r, color: c.primaryFill, boxShadow: c.primaryButtonShadow),
       child: FloatingActionButton.extended(
         key: ValueKey('org.page.${action.id}'),
         heroTag: 'org.page.${action.id}',

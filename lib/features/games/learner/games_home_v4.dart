@@ -32,6 +32,10 @@ import 'package:flutter_education_app/features/games/learner/challenges.dart';
 import 'package:flutter_education_app/features/games/learner/level_map.dart';
 import 'package:flutter_education_app/features/games/learner/nickname_sheet.dart';
 import 'package:flutter_education_app/features/games/learner/wardrobe.dart';
+import 'package:flutter_education_app/features/games/paths/paths_api.dart' show gamesPathsOff;
+import 'package:flutter_education_app/features/games/paths/paths_entry.dart';
+import 'package:flutter_education_app/features/nahw/nahw_api.dart' show nahwOff;
+import 'package:flutter_education_app/features/games/learner/daily_challenge_card.dart'; // V5 G10 (E45 hook)
 
 /// The side column of the wide home (the rail and the strip) and the compact progress tile.
 const double _kRailW = 300;
@@ -260,6 +264,11 @@ class _GamesHomeV4State extends State<GamesHomeV4> {
         onChampions: widget.onChampions,
         onProgress: widget.onProgress,
         viewSwitch: widget.viewSwitch,
+        // V5 G10 (E45 hook): today's challenge, draws nothing without one (daily_challenge_card.dart)
+        lead: const GamesDailyCard(),
+        // v5 G7: the learning paths, while `games.paths` is on (the Nahw one also needs the Nahw tab's switch)
+        onQuranPath: gamesPathsOff() ? null : () => openLearningPaths(context).then((_) { if (mounted) _load(); }),
+        onNahwPath: gamesPathsOff() || nahwOff() ? null : () => openLearningPaths(context, kind: 'nahw'),
       ),
     );
   }
@@ -286,7 +295,16 @@ class GamesHomeV4View extends StatelessWidget {
     this.onChallenges,
     this.onProgress,
     this.viewSwitch,
+    this.onQuranPath,
+    this.onNahwPath,
+    this.lead,
   });
+
+  /// Drawn first under the hero (the page passes today's challenge card; null = nothing).
+  final Widget? lead;
+
+  /// Open the Quran / the Nahw learning path (v5 G7); null hides that card.
+  final VoidCallback? onQuranPath, onNahwPath;
 
   final V4Home home;
 
@@ -384,7 +402,12 @@ class GamesHomeV4View extends StatelessWidget {
             (key: 'games.v4.challenges', icon: Icons.bolt_rounded, accent: AppAccent.sun, label: t('التحدّيات', 'Challenges'), onTap: onChallenges!),
         ];
         return SdHeroList(hero: hero, width: AppWidth.wide, children: [
+          ?lead,
           if (contCard != null) ...[contCard, const SizedBox(height: AppSpace.sm)],
+          if (onQuranPath != null || onNahwPath != null) ...[
+            PathEntryCards(onQuran: onQuranPath, onNahw: onNahwPath),
+            const SizedBox(height: AppSpace.sm),
+          ],
           if (reviewDue > 0) ...[_ReviewCard(due: reviewDue, onTap: onReview), const SizedBox(height: AppSpace.sm)],
           if (strip != null) ...[strip, const SizedBox(height: AppSpace.sm)],
           if (shortcuts.isNotEmpty)

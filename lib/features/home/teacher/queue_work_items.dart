@@ -516,7 +516,7 @@ class ScheduleSessionCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.xs),
           child: Container(
             decoration: BoxDecoration(
-              color: background ?? context.colors.primary.withAlpha(50),
+              color: background ?? context.colors.primaryFill.withAlpha(50),
               borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(
                 color: isOngoing
@@ -1038,7 +1038,7 @@ class _EmptyQueue extends StatelessWidget {
         color: context.colors.primaryWash,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(
-          color: context.colors.primary.withValues(alpha: 0.15),
+          color: context.colors.primaryFill.withValues(alpha: 0.15),
         ),
       ),
       child: Row(
@@ -1047,7 +1047,7 @@ class _EmptyQueue extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: context.colors.primary.withValues(alpha: 0.1),
+              color: context.colors.primaryFill.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: Icon(

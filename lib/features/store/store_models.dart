@@ -413,6 +413,29 @@ class StoreLibraryItem {
         lastDownloadAt: _date(j['last_download_at']),
       );
 
+  /// An entry of /me/home's `library` block (D-1925: `id`, kind, titles, cover_url, file_name, pages).
+  factory StoreLibraryItem.fromHome(Map<String, dynamic> j) => StoreLibraryItem(
+        itemId: _intOrNull(j['id']) ?? 0,
+        kind: _str(j['kind']),
+        titleAr: _str(j['title_ar']),
+        titleEn: _str(j['title_en']),
+        coverUrl: storeCoverUrl(j['cover_url']),
+        pages: _intOrNull(j['pages']),
+        fileName: _str(j['file_name']),
+      );
+
+  /// An owned store card (a course shelf, D-1925) as a library item, to open it the library's way.
+  factory StoreLibraryItem.fromItem(StoreItem it) => StoreLibraryItem(
+        itemId: it.id,
+        kind: it.kind,
+        titleAr: it.titleAr,
+        titleEn: it.titleEn,
+        coverUrl: it.coverUrl,
+        pages: it.pages,
+        fileName: it.fileName,
+        fileSize: it.fileSize,
+      );
+
   final int itemId;
   final String kind, titleAr, titleEn, coverUrl, fileName, sha256;
   final int? pages, orderId;

@@ -736,7 +736,7 @@ class _ActionsBar extends StatelessWidget {
           child: FilledButton.icon(
             onPressed: onCta,
             style: FilledButton.styleFrom(
-              backgroundColor: c.primary,
+              backgroundColor: c.primaryFill,
               foregroundColor: c.onHero,
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.symmetric(horizontal: dense ? 10 : 14, vertical: dense ? 6 : 10),
@@ -1762,7 +1762,7 @@ class _Timeline extends StatelessWidget {
                       gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [c.primary, c.primary.withValues(alpha: 0.45)]),
+                          colors: [c.primaryFill, c.primaryFill.withValues(alpha: 0.45)]),
                     ),
                   ),
                   const SizedBox(height: AppSpace.xxs),

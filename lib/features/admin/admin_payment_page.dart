@@ -437,7 +437,7 @@ class _MethodCardState extends State<_MethodCard> {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: (enabled ? c.primary : c.textLight).withValues(alpha: .12),
+                    color: (enabled ? c.primaryFill : c.textLight).withValues(alpha: .12),
                     borderRadius: BorderRadius.circular(AppRadius.card),
                   ),
                   child: Icon(_methodIcon(method), color: enabled ? c.primary : c.textLight, size: 24),
@@ -782,7 +782,7 @@ class _Group extends StatelessWidget {
             width: 30,
             height: 30,
             decoration: BoxDecoration(
-              color: c.primary.withValues(alpha: .12),
+              color: c.primaryFill.withValues(alpha: .12),
               borderRadius: BorderRadius.circular(AppRadius.chip),
             ),
             child: Icon(icon, size: 17, color: c.primary),

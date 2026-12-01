@@ -111,7 +111,7 @@ class ScanPickSummary extends StatelessWidget {
             Container(
               width: 48,
               height: 48,
-              decoration: BoxDecoration(color: (n > 0 ? c.primary : c.warning).withValues(alpha: .12), shape: BoxShape.circle),
+              decoration: BoxDecoration(color: (n > 0 ? c.primaryFill : c.warning).withValues(alpha: .12), shape: BoxShape.circle),
               child: Icon(scanSourceIcon(source), color: n > 0 ? c.primary : c.warning),
             ),
             const SizedBox(width: AppSpace.sm),
@@ -268,7 +268,7 @@ class ScanUploadProgress extends StatelessWidget {
           Container(
             width: 48,
             height: 48,
-            decoration: BoxDecoration(color: c.primary.withValues(alpha: .12), shape: BoxShape.circle),
+            decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: .12), shape: BoxShape.circle),
             child: Icon(Icons.cloud_upload_outlined, color: c.primary),
           ),
           const SizedBox(width: AppSpace.sm),

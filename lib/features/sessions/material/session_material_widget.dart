@@ -492,7 +492,7 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
             value: prov.uploadProgressForSession(_session.id),
             minHeight: 3,
             color: c.primary,
-            backgroundColor: c.primary.withValues(alpha: 0.1),
+            backgroundColor: c.primaryFill.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
         ],

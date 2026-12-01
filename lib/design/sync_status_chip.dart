@@ -166,7 +166,7 @@ class _SyncStatusChipViewState extends State<SyncStatusChipView> with SingleTick
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: c.primary,
+                    color: c.primaryFill,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                     border: Border.all(color: ChromePlate.badgeRing(context, onHero: onBar), width: AppBorder.strong),
                   ),

@@ -78,9 +78,9 @@ class GoLiveButton extends StatelessWidget {
         scale: 0.98,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [c.danger, Color.lerp(c.danger, c.onHero, .12)!]),
+            gradient: LinearGradient(colors: [c.liveBase, Color.lerp(c.liveBase, c.onHero, .12)!]),
             borderRadius: BorderRadius.circular(AppRadius.pill),
-            boxShadow: [BoxShadow(color: c.danger.withValues(alpha: .35), blurRadius: AppSpace.md, offset: const Offset(0, AppSpace.xs))],
+            boxShadow: [BoxShadow(color: c.liveBase.withValues(alpha: .35), blurRadius: AppSpace.md, offset: const Offset(0, AppSpace.xs))],
           ),
           child: Material(
             type: MaterialType.transparency,
@@ -131,8 +131,8 @@ class GoLiveButton extends StatelessWidget {
     final icon = busy
         ? SizedBox.square(dimension: AppIconSize.sm, child: CircularProgressIndicator(strokeWidth: AppBorder.focus, color: ink))
         : live
-            ? _RingDot(color: c.danger)
-            : _LiveDot(color: c.danger, ring: c.onHero);
+            ? _RingDot(color: c.live)
+            : _LiveDot(color: c.live, ring: c.onHero);
     final height = onHero ? AppTouch.min : _pill;
     final pill = DecoratedBox(
       decoration: BoxDecoration(
@@ -663,7 +663,7 @@ class GoLiveSheetView extends StatelessWidget {
               selected: useSuggestion,
               onTap: onUseSuggestion == null ? null : () => onUseSuggestion!(true),
               icon: s.live ? Icons.sensors_rounded : Icons.event_available_rounded,
-              tone: s.live ? c.danger : c.primary,
+              tone: s.live ? c.live : c.primary,
               title: s.title.isEmpty ? t('حصة اليوم', "Today's class") : s.title,
               subtitle: _suggestionLine(s, now ?? DateTime.now().toUtc()),
               badge: s.live ? t('مباشر الآن', 'Live now') : t('في موعدها', 'On schedule'),
@@ -806,7 +806,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tint = appTintOn(context, c.danger);
+    final tint = appTintOn(context, c.live);
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(_kSheetInset, AppSpace.lg, AppSpace.sm, AppSpace.md),
       child: Row(children: [
@@ -814,7 +814,7 @@ class _Header extends StatelessWidget {
           width: AppTouch.min,
           height: AppTouch.min,
           decoration: BoxDecoration(color: tint, borderRadius: AppRadius.controlAll),
-          child: Icon(Icons.sensors_rounded, color: appInkOn(context, c.danger, tint), size: AppIconSize.lg),
+          child: Icon(Icons.sensors_rounded, color: appInkOn(context, c.live, tint), size: AppIconSize.lg),
         ),
         const SizedBox(width: AppSpace.sm),
         Expanded(
@@ -949,7 +949,7 @@ class _CourseCard extends StatelessWidget {
                           child: Container(
                             width: AppIconSize.lg,
                             height: AppIconSize.lg,
-                            decoration: BoxDecoration(shape: BoxShape.circle, color: ensureContrast(c.primary, [c.onHero])),
+                            decoration: BoxDecoration(shape: BoxShape.circle, color: ensureContrast(c.primaryFill, [c.onHero])),
                             child: Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero),
                           ),
                         ),
@@ -1134,7 +1134,7 @@ class _GoButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => AppButton.danger(
+  Widget build(BuildContext context) => AppButton.live(
         label: label,
         icon: Icons.sensors_rounded,
         size: AppButtonSize.lg,

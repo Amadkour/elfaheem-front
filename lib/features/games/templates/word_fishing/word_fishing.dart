@@ -419,6 +419,7 @@ class WordFishingViewState extends State<WordFishingView> {
         Positioned.fill(
           child: FloatingTokensView(
             game: _game!,
+            session: s,
             semanticLabel: t('صيد الكلمات: اصطد الكلمات بترتيبها', 'Word fishing: catch the words in order'),
           ),
         ),
