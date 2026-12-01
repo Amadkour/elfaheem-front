@@ -20,6 +20,9 @@ import 'game_grade.dart';
 import 'duel.dart';
 import 'game_items.dart';
 
+/// `boss_every` when the level sets none (the server's code default too).
+const int kGameBossEveryDefault = 5;
+
 /// The settings object of a draw (CONTRACT §2 "Settings"), after the sacred override.
 class GameSettings {
   const GameSettings({
@@ -34,6 +37,7 @@ class GameSettings {
     this.count = 8,
     this.calm = false,
     this.timeBonus = true,
+    this.bossEvery = kGameBossEveryDefault,
   });
 
   /// 0 = no timer.
@@ -55,6 +59,9 @@ class GameSettings {
 
   /// False for a sacred round: the timer pays no time bonus.
   final bool timeBonus;
+
+  /// The arcade templates (rocket_shooter, soldier): a boss after every n questions, 0 = no boss (`boss_every`, 0..20).
+  final int bossEvery;
 
   static int _i(Object? v, int d, int lo, int hi) => v is num ? v.toInt().clamp(lo, hi) : d;
   static bool _b(Object? v, bool d) => v is bool ? v : d;
@@ -90,6 +97,7 @@ class GameSettings {
       count: _i(m['count'], 8, 1, 30),
       calm: calm,
       timeBonus: !sacred,
+      bossEvery: _i(m['boss_every'], kGameBossEveryDefault, 0, 20),
     );
   }
 }
@@ -166,6 +174,11 @@ class GameSession extends ChangeNotifier with WidgetsBindingObserver {
   /// Starts the level again from a fresh draw (the play page sets it). Null = the pause sheet offers no Restart.
   /// The owner disposes this session: nothing may be called on it afterwards.
   VoidCallback? onRestart;
+
+  /// True: the template keeps the hearts itself (rocket_shooter, soldier). [answer] then takes no life; the template
+  /// mirrors each heart it loses with [loseLife] and ends the round with `finish('lives')` after its own last-heart
+  /// animation. Pair it with `GameSessionShell(showLives: false)` so only the template's heart row is drawn.
+  bool ownLives = false;
 
   final int Function() _now;
   final GradeState _state;
@@ -334,7 +347,7 @@ class GameSession extends ChangeNotifier with WidgetsBindingObserver {
       return null;
     }
     _trace.add(e);
-    if (r.counted && r.points == 0 && hasLives && _lives > 0) {
+    if (!ownLives && r.counted && r.points == 0 && hasLives && _lives > 0) {
       _lives--;
       if (_lives == 0) {
         finish('lives');
@@ -343,6 +356,20 @@ class GameSession extends ChangeNotifier with WidgetsBindingObserver {
     }
     notifyListeners();
     return r;
+  }
+
+  /// One heart less, from a template that keeps its own ([ownLives]): a hit taken, a target that got away. Only on a
+  /// lives level ([hasLives]). At zero it ends the round with `lives` when [end] is true; otherwise the template ends
+  /// it after its own animation. Returns the lives left.
+  int loseLife({bool end = false}) {
+    if (_finished || _disposed || !hasLives || _lives <= 0) return _lives;
+    _lives--;
+    if (_lives == 0 && end) {
+      finish('lives');
+      return 0;
+    }
+    notifyListeners();
+    return _lives;
   }
 
   /// Ends the round (idempotent): adds the end entry, grades the trace and calls [onFinished]. [by] is `done`,

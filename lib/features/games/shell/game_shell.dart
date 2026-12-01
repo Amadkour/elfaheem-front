@@ -754,7 +754,19 @@ class GameSessionShell extends StatefulWidget {
     this.fxUnder = false,
     this.overlay = false,
     this.guardBack = true,
+    this.showLives = true,
+    this.fx = true,
+    this.fxOrigin,
   });
+
+  /// False: the bar draws no heart row (a template that keeps and draws its own hearts: `session.ownLives`).
+  final bool showLives;
+
+  /// False: the shell draws no confetti, ring or shake (the template has its own effects); its sounds still play.
+  final bool fx;
+
+  /// Where the shell's effects start, 0..1 of the frame (null = the centre).
+  final Offset? fxOrigin;
 
   /// The back button asks "Leave the round?" while the round is in play. False for an embedded preview.
   final bool guardBack;
@@ -919,6 +931,7 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     final low = s.hasTimer && !_calm && s.remainingS <= 10 && !s.finished;
+    final lives = s.hasLives && widget.showLives;
     // the low-time pulse is a decorative loop: syncMotionLoop parks it under Reduce motion
     if (low) {
       syncMotionLoop(context, _pulse, reverse: true, rest: 0);
@@ -936,7 +949,7 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (s.hasLives)
+        if (lives)
           Semantics(
             label: t('الأرواح ${s.lives}', 'Lives ${s.lives}'),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -945,7 +958,7 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
             ]),
           ),
         if (s.hasTimer && !_calm) ...[
-          if (s.hasLives) AppSpace.gapSm,
+          if (lives) AppSpace.gapSm,
           AnimatedBuilder(
             animation: _pulse,
             builder: (_, child) => Opacity(opacity: low ? 1 - 0.35 * _pulse.value : 1, child: child),
@@ -996,7 +1009,8 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
               child: Text(t('حاول مرة أخرى', 'Try again'), style: AppType.label(context).copyWith(color: on ?? c.primary, fontWeight: FontWeight.w700)),
             ),
           );
-    final game = GameFxLayer(controller: _fx, calm: _calm, under: widget.fxUnder, child: widget.child);
+    final game = GameFxLayer(
+        controller: _fx, calm: _calm, under: widget.fxUnder, enabled: widget.fx, origin: widget.fxOrigin, child: widget.child);
     return PopScope(
       canPop: !(widget.guardBack && _inPlay),
       onPopInvokedWithResult: (didPop, _) {

@@ -952,6 +952,7 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
   void _loseLife(ShooterCue cue) {
     if (_lives <= 0) return;
     _lives--;
+    session.loseLife();
     _combo = 0;
     _comboT = 0;
     _blinkT = 1;
