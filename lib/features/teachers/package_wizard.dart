@@ -1229,7 +1229,9 @@ class MyPackageCard extends StatelessWidget {
                 size: AppButtonSize.sm,
                 busy: busy,
                 onPressed: busy ? null : onSubmit),
-          if (!closed && review != PackageReviewState.rejected)
+          // a rejected package is edited through the review panel's "Edit and resubmit"; with the review switched
+          // off that panel is hidden, so Edit stays here
+          if (!closed && (review != PackageReviewState.rejected || !reviewOn))
             AppButton.tonal(key: ValueKey('mypackage.edit.${p.id}'), label: t('تعديل', 'Edit'), icon: Icons.edit_rounded, size: AppButtonSize.sm, onPressed: busy ? null : onEdit),
           if (next != null)
             AppButton.secondary(

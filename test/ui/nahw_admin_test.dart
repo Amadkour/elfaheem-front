@@ -325,4 +325,43 @@ void main() {
     expect(find.byKey(const ValueKey('nahw.admin.option.2')), findsOneWidget);
     expect(find.byKey(const ValueKey('nahw.admin.preview')), findsNothing, reason: 'no right ending chosen yet');
   });
+
+  testWidgets('the harakat target is let go when its field is removed or replaced', (tester) async {
+    tester.view.physicalSize = const Size(1000, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(layoutHost(
+      NahwExerciseEditor(
+        draft: NahwExerciseDraft.from({..._caseEnding(), 'data': {'sentence': 'نجح الطالب', 'word': 'الطالب', 'options': ['', '']}, 'answer': {}}),
+        onSave: (_) async => null,
+      ),
+      scale: 1,
+    ));
+    await tester.pump();
+    dynamic state() => tester.state(find.byType(NahwExerciseEditor));
+    Finder option(int i) => find.descendant(of: find.byKey(ValueKey('nahw.admin.option.$i')), matching: find.byType(TextField));
+    // three endings, the third focused, then removed: the row writes into the first again, no disposed controller
+    await tester.tap(find.byKey(const ValueKey('nahw.admin.suggest')));
+    await tester.pump();
+    await tester.tap(option(2));
+    await tester.pump();
+    expect(state().harakaTarget, same(tester.widget<TextField>(option(2)).controller));
+    await tester.tap(find.byIcon(Icons.remove_circle_outline_rounded).at(2));
+    await tester.pump();
+    expect(state().harakaTarget, isNull);
+    final first = tester.widget<TextField>(option(0)).controller!;
+    final before = first.text;
+    await tester.tap(find.byKey(const ValueKey('nahw.admin.haraka.64f')));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(first.text, isNot(before));
+    // a focused ending replaced by "Suggest" lets go too
+    await tester.tap(option(1));
+    await tester.pump();
+    expect(state().harakaTarget, isNotNull);
+    await tester.tap(find.byKey(const ValueKey('nahw.admin.suggest')));
+    await tester.pump();
+    expect(state().harakaTarget, isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

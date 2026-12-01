@@ -230,7 +230,8 @@ class TeacherProfile {
       name: _str(j['name']),
       avatarUrl: _strOrNull(j['avatar_url']),
       gender: switch (g) { 'male' || 'm' => 'male', 'female' || 'f' => 'female', _ => null },
-      subjects: [for (final s in _strs(j['subjects'])) if (teacherKnownSpecialty(s)) s],
+      // every server subject is kept, even one the catalogue has not taught this app yet: only pickers filter
+      subjects: [for (final s in _strs(j['subjects'])) if (s.trim().isNotEmpty) s],
       bio: _str(j['bio']),
       qualifications: _str(j['qualifications']),
       languages: _strs(j['languages']),
@@ -345,7 +346,9 @@ class TeacherProfileDraft {
         'gender': gender,
         'subjects': [
           for (final s in kTeacherSubjects) if (subjects.contains(s)) s,
-          for (final s in subjects) if (!kTeacherSubjects.contains(s) && teacherKnownSpecialty(s)) s,
+          // a subject outside the built-in four is sent as is: dropping it because the catalogue is not loaded
+          // yet would remove an admin-added specialty from the profile
+          for (final s in {...subjects}) if (!kTeacherSubjects.contains(s) && s.trim().isNotEmpty) s,
         ],
         'bio': bio.trim(),
         'qualifications': qualifications.trim(),
@@ -871,7 +874,7 @@ class TeacherPackage {
 
   /// Approved and live: the server's `approved`, else review_status approved, or an older package already published
   /// (null review_status, decision 12).
-  bool get approved => _approved ?? (reviewStatus == 'approved' || (reviewStatus == null && (status == 'published' || status == 'paused')));
+  bool get approved => _approved ?? (reviewStatus == 'approved' || (reviewStatus == null && status != 'draft'));
 
   /// The cover waiting for approval (an approved package's new cover), else null.
   String? get pendingCoverUrl {

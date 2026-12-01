@@ -74,6 +74,8 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
   List<PackageRefundDue>? _refunds;
   String? _refundsError;
   int? _refunding;
+  // the subject filter's choices: the catalogue (an admin-added specialty too), the built-in four until it loads
+  List<TeacherSpecialty> _specs = teacherDefaultSpecialties();
 
   bool get _onRefunds => _tab == kTeacherReviewStatuses.length;
 
@@ -81,6 +83,9 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
   void initState() {
     super.initState();
     unawaited(_load());
+    unawaited(_api.specialties().then((r) {
+      if (mounted && r.isNotEmpty) setState(() => _specs = r);
+    }).catchError((_) {}));
   }
 
   Future<void> _loadRefunds() async {
@@ -190,7 +195,8 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
         value: _subject ?? '',
         items: [
           DropdownMenuItem(value: '', child: Text(t('كل المواد', 'Every subject'), overflow: TextOverflow.ellipsis)),
-          for (final s in kTeacherSubjects) DropdownMenuItem(value: s, child: Text(teacherSubjectLabel(s), overflow: TextOverflow.ellipsis)),
+          for (final s in teacherReviewSubjectChoices(_specs, selected: _subject))
+            DropdownMenuItem(value: s, child: Text(teacherSubjectLabel(s), overflow: TextOverflow.ellipsis)),
         ],
         onChanged: (v) {
           setState(() => _subject = (v ?? '').isEmpty ? null : v);
@@ -507,6 +513,17 @@ class _ReviewDetailPageState extends State<_ReviewDetailPage> {
   }
 
   Future<void> _approve() async {
+    // the form names each specialty from the catalogue: read it first when it has not come yet (an admin-added
+    // specialty then shows its own name and badge); a failed read still opens the form, with the raw keys
+    if (_specs.isEmpty) {
+      setState(() => _busy = true);
+      try {
+        final r = await widget.api.specialties();
+        if (mounted) _specs = r;
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() => _busy = false);
+    }
     final chosen = await showAppSheet<List<String>>(
       context,
       (ctx) => AppSheetContent(
@@ -553,7 +570,9 @@ class _ReviewDetailPageState extends State<_ReviewDetailPage> {
             busy: _busy,
             openingDoc: _opening,
             onOpenDoc: _openDoc,
-            onApprove: _p.approved ? null : _approve,
+            // only a profile waiting for review can be approved (a draft was never submitted; a rejected one is
+            // re-submitted by the teacher first)
+            onApprove: _p.pending ? _approve : null,
             onReject: _p.rejected || _p.status == 'draft' ? null : _reject,
             history: _history,
             historyFailed: _historyFailed,
@@ -816,6 +835,20 @@ class _TeacherApproveFormState extends State<TeacherApproveForm> {
       const SizedBox(height: AppSpace.md),
     ]);
   }
+}
+
+/// The review queue's subject filter: the catalogue's keys in its order (switched-off ones too, a card may still
+/// hold one), plus the chosen one when the catalogue does not list it.
+List<String> teacherReviewSubjectChoices(List<TeacherSpecialty> specs, {String? selected}) {
+  final keys = <String>[
+    for (final s in specs.isEmpty ? teacherDefaultSpecialties() : specs) if (s.key.isNotEmpty) s.key,
+  ];
+  final out = <String>[];
+  for (final k in keys) {
+    if (!out.contains(k)) out.add(k);
+  }
+  if (selected != null && selected.isNotEmpty && !out.contains(selected)) out.add(selected);
+  return out;
 }
 
 String teacherEventText(TeacherCardEvent e) {

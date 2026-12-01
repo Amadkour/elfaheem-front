@@ -33,6 +33,10 @@ const syncOfflineFeatureKey = 'sync.offline';
 abstract final class SyncKinds {
   static const gamePlay = 'game_play';
   static const nahwAttempt = 'nahw_attempt';
+
+  /// V5 G8: a nahw lesson's worked examples were viewed offline (`{lesson_id}`; idempotent on the server). Queued
+  /// before any attempt of that lesson, so the outbox (oldest first) sends it ahead of the practice.
+  static const nahwExampleDone = 'nahw_example_done';
   static const quranProgress = 'quran_progress';
   static const studyProfile = 'study_profile';
 
@@ -40,7 +44,7 @@ abstract final class SyncKinds {
   /// Queued only when the direct post got no answer (offline); the server's push takes it with feature/lh2-learn.
   static const slReview = 'sl_review';
 
-  static const all = {gamePlay, nahwAttempt, quranProgress, studyProfile, slReview};
+  static const all = {gamePlay, nahwAttempt, nahwExampleDone, quranProgress, studyProfile, slReview};
 }
 
 /// A valid op id / `client_id`: 8–36 of `A-Za-z0-9_.:-`.

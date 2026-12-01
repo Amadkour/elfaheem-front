@@ -338,9 +338,13 @@ String _sorted(NahwExercise e, List<String?> keys) {
   final items = e.items;
   return [
     for (var i = 0; i < items.length && i < keys.length; i++)
-      if (keys[i] != null) '${items[i]} ← ${cats.where((c) => c.key == keys[i]).firstOrNull?.label ?? keys[i]}',
+      // a colon, not an arrow: the line is drawn in the content's direction, which may not be the app's
+      if (keys[i] != null) '${items[i]}: ${cats.where((c) => c.key == keys[i]).firstOrNull?.label ?? keys[i]}',
   ].join(_sep());
 }
+
+/// "the wrong word, fixed as …" in words: an arrow would point the wrong way in one of the two directions.
+String nahwFixGivenText(String word, String fixed) => t('$word، صوابها: $fixed', '$word, corrected to: $fixed');
 
 /// What the student answered on [e], as one line (empty = nothing).
 String nahwGivenText(NahwExercise e, NahwResponse? r) {
@@ -359,7 +363,7 @@ String nahwGivenText(NahwExercise e, NahwResponse? r) {
       if ((r.sentence ?? '').trim().isNotEmpty) return r.sentence!.trim();
       final w = r.wrongIndex;
       if (w == null || w >= e.words.length) return '';
-      return '${e.words[w]} → ${r.fixGiven(e)}';
+      return nahwFixGivenText(e.words[w], r.fixGiven(e));
   }
   return '';
 }
