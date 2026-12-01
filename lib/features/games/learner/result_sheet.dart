@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 
 class GameResultExtras extends StatelessWidget {
@@ -26,24 +27,30 @@ class GameResultExtras extends StatelessWidget {
   Widget build(BuildContext context) {
     if (coinsAwarded <= 0 && unlocked <= 0) return duel ?? const SizedBox.shrink();
     final c = context.colors;
+    // Arabic's 1 / 2 / 3-10 / 11+ forms, in the platform's digits
+    final won = countText(coinsAwarded,
+        ar1: '+{n} عملة واحدة',
+        ar2: '+{n} عملتان',
+        arFew: '+{n} عملات',
+        arMany: '+{n} عملة',
+        en1: '+{n} coin',
+        en: '+{n} coins');
     final lines = <(IconData, String)>[
       if (coinsAwarded > 0)
         (
           Icons.monetization_on_rounded,
-          coins == null
-              ? t('+$coinsAwarded عملة', '+$coinsAwarded coins')
-              : t('+$coinsAwarded عملة · رصيدك $coins', '+$coinsAwarded coins · you have $coins'),
+          appDigits(coins == null ? won : t('$won · رصيدك $coins', '$won · you have $coins')),
         ),
       if (unlocked > 0)
         (
           Icons.lock_open_rounded,
-          countText(unlocked,
+          appDigits(countText(unlocked,
               ar1: 'فتحتَ مستوىً جديداً',
               ar2: 'فتحتَ مستويين جديدين',
               arFew: 'فتحتَ $unlocked مستويات جديدة',
               arMany: 'فتحتَ $unlocked مستوىً جديداً',
               en1: 'You unlocked a new level',
-              en: 'You unlocked $unlocked new levels'),
+              en: 'You unlocked $unlocked new levels')),
         ),
     ];
     final card = Padding(

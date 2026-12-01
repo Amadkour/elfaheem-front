@@ -10,7 +10,11 @@
 //                        word. `pop` = caught (the fish swims up to the sentence), `mark` = not this one (a wiggle, an amber
 //                        ring when calm), `release()` shrinks the rest away. Quran words (`setTokens(quran: true)`) are
 //                        laid out once in the Quran role, never tilted or squashed; calm pearls hold still (no sway).
-//   FloatingTokensView   the widget: FlameHost + tap
+//   FloatingTokensView   the widget: FlameHost + tap, plus (v5 G5, review finding 9) a screen reader's list of the
+//                        live tokens (one button each, drawn where the token is) and the keyboard: the arrows move a
+//                        focus ring from token to token, Enter or Space chooses it (GameInput, live only while the
+//                        round runs). The game is `with GuardedFlame` (step / paint) and the host holds it while the
+//                        round is paused.
 //
 // Cached: the balloon / pearl pictures (one per colour, recorded once per size), the word of every token as a
 // TextPainter laid out once per wave. A frame allocates nothing of its own (the particles of game_fx aside).
@@ -28,6 +32,8 @@ import 'package:flutter_education_app/features/games/bases/stage_kit.dart' show 
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/flame_host.dart';
 import 'package:flutter_education_app/features/games/core/game_fx.dart';
+import 'package:flutter_education_app/features/games/core/game_input.dart';
+import 'package:flutter_education_app/features/games/core/game_session.dart';
 
 enum TokenSkin { balloon, pearl, fish, train, platforms }
 
@@ -57,7 +63,7 @@ class _Token {
   bool get alive => state == _TokenState.rising;
 }
 
-class FloatingTokensGame extends FlameGame {
+class FloatingTokensGame extends FlameGame with GuardedFlame {
   FloatingTokensGame({required this.theme, this.skin = TokenSkin.balloon, this.motion = TokenMotion.hover, this.speed = 3});
 
   final AgeTheme theme;
@@ -111,6 +117,15 @@ class FloatingTokensGame extends FlameGame {
   final Paint _fill = Paint();
   final Paint _ring = Paint()..style = PaintingStyle.stroke;
 
+  /// The token the keyboard points at (null = none yet); drawn with a ring.
+  int? get focused => _focus != null && isAlive(_focus!) ? _focus : null;
+  int? _focus;
+
+  /// Bumps when the live tokens or their places change: the screen reader's list is rebuilt on it.
+  final ValueNotifier<int> targetsChanged = ValueNotifier(0);
+  bool _wasSettled = false;
+  void _targetsMoved() => targetsChanged.value++;
+
   int get liveCount => _tokens.where((t) => t.alive).length;
   int get tokenCount => _tokens.length;
   bool get settled => _tokens.isNotEmpty && _tokens.every((t) => !t.alive || t.age >= t.delay + _riseTime);
@@ -127,6 +142,8 @@ class FloatingTokensGame extends FlameGame {
     _labels = labels;
     _quran = quran;
     _tokens.clear();
+    _focus = null;
+    _wasSettled = false;
     final palette = theme.palette;
     for (var i = 0; i < labels.length; i++) {
       final t = _Token(i, labels[i], i % 5)
@@ -143,6 +160,71 @@ class FloatingTokensGame extends FlameGame {
     }
     _waveOpen = labels.isNotEmpty;
     if (_w > 0) _layout();
+    _targetsMoved();
+  }
+
+  // ---------------------------------------------------------------------------------------------- keyboard, screen reader
+
+  /// The keyboard's arrows: the focus goes to the nearest live token in screen direction [dir] (x right, y down).
+  /// With no focus yet it lands on the first token of reading order (top row, from the start side).
+  void moveFocus(Offset dir, {bool rtl = false}) {
+    final live = [for (final t in _tokens) if (t.alive) t];
+    if (live.isEmpty) return;
+    final cur = focused;
+    if (cur == null) {
+      live.sort((a, b) {
+        final dy = (a.ay - b.ay);
+        if (dy.abs() > 8) return dy.sign.toInt();
+        return rtl ? b.x.compareTo(a.x) : a.x.compareTo(b.x);
+      });
+      _focus = live.first.index;
+      return;
+    }
+    final from = Offset(_tokens[cur].x, _tokens[cur].ay);
+    _Token? best;
+    var bestScore = double.infinity;
+    for (final t in live) {
+      if (t.index == cur) continue;
+      final d = Offset(t.x, t.ay) - from;
+      final along = d.dx * dir.dx + d.dy * dir.dy;
+      if (along <= 4) continue;
+      final across = (d.dx * dir.dy - d.dy * dir.dx).abs();
+      final score = along + across * 2;
+      if (score < bestScore) {
+        bestScore = score;
+        best = t;
+      }
+    }
+    if (best != null) _focus = best.index;
+  }
+
+  /// Enter / Space: the focused token is chosen as a tap would choose it. False when nothing is focused.
+  bool chooseFocused() {
+    final i = focused;
+    if (i == null) return false;
+    choose(i);
+    return true;
+  }
+
+  /// Token [i] is chosen (a screen reader's double tap, the keyboard): the template hears [onTap].
+  void choose(int i) {
+    if (isAlive(i)) onTap?.call(i);
+  }
+
+  /// The live tokens with the box each one stands in (where it rests once risen), for the screen reader.
+  List<({int index, String label, Rect rect})> targets() {
+    final out = <({int index, String label, Rect rect})>[];
+    for (final t in _tokens) {
+      if (!t.alive) continue;
+      final Rect r;
+      if (_rows) {
+        r = Rect.fromCenter(center: Offset(t.x, t.ay), width: t.ext * _k, height: math.max(44.0, 100 * _k));
+      } else {
+        r = Rect.fromCenter(center: Offset(t.ax, t.ay), width: math.max(44.0, _r * 2.3), height: math.max(44.0, _r * 2.6));
+      }
+      out.add((index: t.index, label: t.label, rect: r));
+    }
+    return out;
   }
 
   void _layout() {
@@ -308,6 +390,7 @@ class FloatingTokensGame extends FlameGame {
         t.popT = 0;
       }
     }
+    _targetsMoved();
   }
 
   /// A try that was not the right token: it wiggles (a ring in amber when the round is calm, nothing is lost). The
@@ -374,6 +457,7 @@ class FloatingTokensGame extends FlameGame {
     t.state = _TokenState.popping;
     t.popT = 0;
     t.good = good;
+    _targetsMoved();
     if (good && !reduceMotion) {
       final p = theme.palette;
       _particles.emit(GameFxKind.correct, Offset(t.x, t.y), Size(_w, _h), [p.gold, p.accent, p.accent2, p.paper], calm: theme.calm, seed: i * 7919 + _tokens.length);
@@ -400,8 +484,7 @@ class FloatingTokensGame extends FlameGame {
   // ---------------------------------------------------------------------------------------------- update
 
   @override
-  void update(double dt) {
-    super.update(dt);
+  void step(double dt) {
     if (_w == 0) return;
     if (dt > 0.1) dt = 0.1;
     _time += dt;
@@ -441,6 +524,12 @@ class FloatingTokensGame extends FlameGame {
       }
     }
     if (!reduceMotion) _particles.step(dt);
+    final settledNow = settled;
+    if (settledNow != _wasSettled) {
+      // the wave stands in place: the screen reader's buttons move to where the tokens are now
+      _wasSettled = settledNow;
+      _targetsMoved();
+    }
     if (_waveOpen && !any && _tokens.isNotEmpty) {
       _waveOpen = false;
       onGone?.call();
@@ -790,6 +879,7 @@ class FloatingTokensGame extends FlameGame {
           ..color = theme.palette.gold.withValues(alpha: reduceMotion ? 0.85 : 0.55 + 0.4 * math.sin(_time * 5));
         canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: ext + 16, height: 100), const Radius.circular(44)), _ring);
       }
+      if (t.alive) _focusRing(canvas, t, ext + 28, 112, 50);
       canvas.save();
       if (fish && t.dir < 0) canvas.scale(-1, 1);
       canvas.drawPicture(_rowPic(t));
@@ -822,9 +912,17 @@ class FloatingTokensGame extends FlameGame {
 
   // ---------------------------------------------------------------------------------------------- render
 
+  /// The keyboard's ring round token [t] (a [w] × [h] box at the origin of the canvas, token space).
+  void _focusRing(Canvas canvas, _Token t, double w, double h, double radius) {
+    if (t.index != focused) return;
+    _ring
+      ..strokeWidth = 4
+      ..color = theme.palette.ink.withValues(alpha: 0.9);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: w, height: h), Radius.circular(radius)), _ring);
+  }
+
   @override
-  void render(Canvas canvas) {
-    super.render(canvas);
+  void paint(Canvas canvas) {
     final bg = _bg;
     if (bg == null) return;
     canvas.drawPicture(bg);
@@ -850,6 +948,7 @@ class FloatingTokensGame extends FlameGame {
           ..color = theme.palette.gold.withValues(alpha: reduceMotion ? 0.8 : 0.5 + 0.4 * math.sin(_time * 5));
         canvas.drawCircle(Offset.zero, 62, _ring);
       }
+      if (t.alive) _focusRing(canvas, t, 136, 150, 68);
       canvas.drawPicture(_picFor(t.color));
       canvas.save();
       canvas.scale(t.fit * (skin == TokenSkin.balloon ? 0.95 : 1.1));
@@ -903,17 +1002,89 @@ class FloatingTokensGame extends FlameGame {
   }
 }
 
-class FloatingTokensView extends StatelessWidget {
-  const FloatingTokensView({super.key, required this.game, required this.semanticLabel});
+class FloatingTokensView extends StatefulWidget {
+  const FloatingTokensView({super.key, required this.game, required this.semanticLabel, this.session, this.keyboard = true});
   final FloatingTokensGame game;
   final String semanticLabel;
 
+  /// The round: the engine and the keyboard stand still while it is paused or over.
+  final GameSession? session;
+
+  /// False: the arrows and Enter are not read here (a template that reads the keyboard itself).
+  final bool keyboard;
+
+  @override
+  State<FloatingTokensView> createState() => _FloatingTokensViewState();
+}
+
+class _FloatingTokensViewState extends State<FloatingTokensView> {
+  late final GameInput _input = GameInput(calm: widget.session?.calm ?? false);
+
+  FloatingTokensGame get game => widget.game;
+
+  @override
+  void initState() {
+    super.initState();
+    _input.addEventListener(_onInput);
+  }
+
+  @override
+  void dispose() {
+    _input.removeEventListener(_onInput);
+    _input.dispose();
+    super.dispose();
+  }
+
+  void _onInput(GameInputEvent e) {
+    if (!e.down) return;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    switch (e.action) {
+      case GameAction.left:
+        game.moveFocus(const Offset(-1, 0), rtl: rtl);
+      case GameAction.right:
+        game.moveFocus(const Offset(1, 0), rtl: rtl);
+      case GameAction.up:
+        game.moveFocus(const Offset(0, -1), rtl: rtl);
+      case GameAction.down:
+        game.moveFocus(const Offset(0, 1), rtl: rtl);
+      case GameAction.confirm:
+      case GameAction.fire:
+        if (!game.chooseFocused()) game.moveFocus(Offset.zero, rtl: rtl);
+      case GameAction.pause:
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final host = FlameHost(game: game, session: widget.session, semanticLabel: widget.semanticLabel, onReduceMotion: (v) => game.reduceMotion = v);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapUp: (d) => game.tapAt(d.localPosition.dx, d.localPosition.dy),
-      child: FlameHost(game: game, semanticLabel: semanticLabel, onReduceMotion: (v) => game.reduceMotion = v),
+      child: Stack(fit: StackFit.expand, children: [
+        GameInputSurface(input: _input, session: widget.session, keyboard: widget.keyboard, pointerFires: false, child: host),
+        // the screen reader's buttons, one per live token, where the token stands
+        ValueListenableBuilder<int>(
+          valueListenable: game.targetsChanged,
+          builder: (context, _, _) => LayoutBuilder(builder: (context, box) {
+            final all = Offset.zero & box.biggest;
+            return Stack(children: [
+              for (final t in game.targets())
+                if (all.overlaps(t.rect))
+                  Positioned.fromRect(
+                    rect: t.rect.intersect(all),
+                    child: Semantics(
+                      key: ValueKey('games.tokens.${t.index}'),
+                      button: true,
+                      label: t.label,
+                      onTap: () => game.choose(t.index),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+            ]);
+          }),
+        ),
+      ]),
     );
   }
 }
