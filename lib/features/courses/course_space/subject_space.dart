@@ -2,12 +2,17 @@
 //
 // The enrolled student's subject page (SubjectProfile, S-B; rows 3-8 of SCREEN_MAP "صفحة المادة"). Plain values,
 // no provider: the student's course screen (`course_detail_screen.dart`) fills it. A teacher and a visitor who is
-// not enrolled keep `CourseSpace`.
+// not enrolled keep `CourseSpace`. The one thing it loads itself is the book's bookmark page (V5 B2): given a
+// [SubjectSpace.courseId] it asks `GET /courses/{id}/bookmark` once when the page opens and again when the page
+// comes back on top (a lesson was closed), never on a timer; without one, or with `course.book` off, the book keeps
+// its facts page.
 //
 //   hero    the learn area's band (drifting shapes): the spiral book in the subject's colour, half the page wide (at
-//           most AppHeroMetrics.bookMaxWide; tap → it opens in place into the spread with the facts and the path,
-//           tap again or "أغلق الكتاب" → it closes), "مشترك" + the grade, the title, "معلمك", the mode pill, the
-//           lessons and rating chips; a phone stacks the book over the text
+//           most AppHeroMetrics.bookMaxWide; it opens in place into the spread — the bookmark page (last done, next
+//           step, "كمّل") and the course's picture with the progress ring — under a resting mouse, while whole on a
+//           touch screen, or by a tap, which holds it open; tap again or "أغلق الكتاب" → it closes), "مشترك" + the
+//           grade, the title, "معلمك", the mode pill, the lessons and rating chips; a phone stacks the book over
+//           the text
 //   body    phone: one column — the live card (or the next class), the extra cards, "مسارك في المادة", the teacher,
 //           the tools, "المزيد"; from 1000 px two columns: the live card and the path at the start, the teacher, the
 //           tools and "المزيد" at the end
@@ -29,9 +34,11 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_bookmark_api.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart'
     show CourseSpaceAction, CourseSpaceTopAction;
 import 'package:flutter_education_app/features/courses/course_space/subject_space_parts.dart';
+import 'package:flutter_education_app/utils/top_route_observer.dart' show topRouteObserver;
 
 export 'package:flutter_education_app/features/courses/course_space/subject_space_parts.dart';
 
@@ -96,7 +103,39 @@ class SubjectSpace extends StatefulWidget {
     this.menu = const [],
     this.onBack,
     this.onRefresh,
+    this.courseId,
+    this.imageUrl,
+    this.image,
+    this.bookmarkLoader,
+    this.onBookStep,
+    this.onCertificate,
+    this.bookAuto = true,
   });
+
+  // ── the book (V5 B2) ───────────────────────────────────────────────────────
+
+  /// The course: with it the book gets its bookmark page (`GET /courses/{id}/bookmark`, kill switch `course.book`).
+  final int? courseId;
+
+  /// The course's picture on the open book's second page (empty or broken: the subject's plate). Null keeps the
+  /// first lessons there.
+  final String? imageUrl;
+
+  /// A picture already in hand; wins over [imageUrl].
+  final ImageProvider? image;
+
+  /// Replaces the bookmark request (tests, renders).
+  final Future<CourseBookmark?> Function(int courseId)? bookmarkLoader;
+
+  /// Opens the bookmark's next step (a session, or one material of it). Null: the path's own step of that session
+  /// is opened ([SubjectStep.onTap] of `s<session id>`).
+  final void Function(int sessionId, int? materialId)? onBookStep;
+
+  /// Opens the course's certificate (a finished course). Null hides the button.
+  final void Function(int certificateId)? onCertificate;
+
+  /// The book opens by itself (a resting mouse; whole on a touch screen). False: only a tap opens it.
+  final bool bookAuto;
 
   final String title;
 
@@ -173,20 +212,121 @@ class _SubjectSpaceState extends State<SubjectSpace> {
 
   void _tapBook() => setState(() => _open = !_open);
 
-  Widget _book({required SubjectBookFace face, required Size size}) => SubjectBook(
-        title: w.title,
-        subject: w.subject,
-        grade: w.grade,
-        teacher: w.teacher,
-        facts: w.facts,
-        note: w.scheduleNote,
-        progress: _progress,
-        progressLabel: w.total > 0 ? _pathCount : null,
-        toc: _toc,
-        face: face,
-        size: size,
-        showOpenChip: size.width >= kSubjectBookWide.width,
-      );
+  // ── the bookmark ───────────────────────────────────────────────────────────
+
+  /// The book's bookmark (null: none to draw — not loaded yet, switched off, no course id).
+  CourseBookmark? _mark;
+  int _markLoad = 0;
+  Route<dynamic>? _route;
+  bool _covered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMark();
+    topRouteObserver.topRoute.addListener(_onTopRoute);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
+  @override
+  void didUpdateWidget(SubjectSpace old) {
+    super.didUpdateWidget(old);
+    if (old.courseId != w.courseId) {
+      _mark = null;
+      _loadMark();
+    }
+  }
+
+  @override
+  void dispose() {
+    topRouteObserver.topRoute.removeListener(_onTopRoute);
+    super.dispose();
+  }
+
+  Future<void> _loadMark() async {
+    final id = w.courseId;
+    if (id == null || courseBookOff()) return;
+    final n = ++_markLoad;
+    final m = await (w.bookmarkLoader ?? const CourseBookmarkApi().fetch)(id);
+    // a refresh that fails keeps the page already drawn
+    if (!mounted || n != _markLoad || m == null) return;
+    setState(() => _mark = m);
+  }
+
+  /// The page is on top again after a lesson (or any page over it) was closed: the bookmark may have moved.
+  void _onTopRoute() {
+    final top = topRouteObserver.topRoute.value;
+    if (_route == null || top == null) return;
+    if (!identical(top, _route)) {
+      _covered = true;
+    } else if (_covered) {
+      _covered = false;
+      _loadMark();
+    }
+  }
+
+  /// The bookmark's button: [SubjectSpace.onBookStep] or the path's own step of that session; when the server names
+  /// no next step, the lessons page for a finished course, else the first step still to do.
+  VoidCallback? _bookAction(CourseBookmark m) {
+    final next = m.next;
+    if (next != null) {
+      if (w.onBookStep != null) return () => w.onBookStep!(next.sessionId, next.materialId);
+      final tap = w.steps.where((s) => s.id == 's${next.sessionId}').firstOrNull?.onTap;
+      if (tap != null) return tap;
+    }
+    if (m.state == CourseBookmarkState.review) return w.onAllLessons ?? w.steps.firstOrNull?.onTap;
+    final todo = w.steps.where((s) => s.state != SubjectStepState.done && s.state != SubjectStepState.locked).firstOrNull;
+    return (todo ?? w.steps.firstOrNull)?.onTap ?? w.onAllLessons;
+  }
+
+  SubjectBookmark? get _bookmark {
+    final m = _mark;
+    if (m == null) return null;
+    final cert = m.certificateId;
+    return SubjectBookmark(
+      state: switch (m.state) {
+        CourseBookmarkState.start => SubjectBookmarkState.start,
+        CourseBookmarkState.resume => SubjectBookmarkState.resume,
+        CourseBookmarkState.review => SubjectBookmarkState.review,
+      },
+      lastTitle: m.last?.title,
+      lastAt: m.last?.at,
+      nextTitle: m.next?.title,
+      onContinue: _bookAction(m),
+      streakDays: m.streakDays,
+      lastActivityAt: m.lastActivityAt,
+      onCertificate: cert == null || w.onCertificate == null ? null : () => w.onCertificate!(cert),
+    );
+  }
+
+  Widget _book({required SubjectBookFace face, required Size size}) {
+    // with a bookmark the ring and its line are the server's count (materials), a matching pair
+    final m = _mark != null && _mark!.total > 0 ? _mark : null;
+    return SubjectBook(
+      title: w.title,
+      subject: w.subject,
+      grade: w.grade,
+      teacher: w.teacher,
+      facts: w.facts,
+      note: w.scheduleNote,
+      progress: m?.progress ?? _progress,
+      progressLabel: m != null
+          ? sbFill('v5_book_done_of', {'done': sbDigits(m.done), 'total': sbDigits(m.total)})
+          : (w.total > 0 ? _pathCount : null),
+      toc: _toc,
+      face: face,
+      size: size,
+      showOpenChip: size.width >= kSubjectBookWide.width,
+      imageUrl: w.imageUrl,
+      image: w.image,
+      bookmark: _bookmark,
+    );
+  }
 
   @override
   Widget build(BuildContext context) => AppAreaScope(
@@ -255,6 +395,7 @@ class _SubjectSpaceState extends State<SubjectSpace> {
     final book = SubjectBookStage(
       open: _open,
       onToggle: _tapBook,
+      auto: w.bookAuto,
       closed: closed,
       book: (face, size) => _book(face: face, size: size),
     );
