@@ -308,6 +308,7 @@
  "org.students.status",
  "org.teacher_workspace",
  "packages",
+ "packages.review",
  "parent.create_child",
  "parent.games_summary",
  "parent.insights",

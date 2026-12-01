@@ -32,6 +32,8 @@ import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
+export 'package:flutter_education_app/features/teachers/teachers_models.dart' show PackageOutlineItem, packageOutlineFromJson;
+
 const List<String> kPackageReviewStatuses = ['pending', 'approved', 'rejected'];
 
 /// The reason's limits (the server's rule).
@@ -51,23 +53,7 @@ String packageReviewStatusLabel(String s) => switch (s) {
     };
 
 // ── model ────────────────────────────────────────────────────────────────────
-
-class PackageOutlineItem {
-  const PackageOutlineItem({required this.title, this.points = const []});
-
-  factory PackageOutlineItem.fromJson(Object? raw) {
-    final m = raw is Map ? raw : const {};
-    return PackageOutlineItem(
-      title: '${m['title'] ?? ''}',
-      points: [if (m['points'] is List) for (final p in m['points'] as List) if ('${p ?? ''}'.trim().isNotEmpty) '$p'],
-    );
-  }
-
-  final String title;
-  final List<String> points;
-}
-
-List<PackageOutlineItem> packageOutlineFromJson(Object? raw) => [if (raw is List) for (final e in raw) PackageOutlineItem.fromJson(e)];
+// PackageOutlineItem / packageOutlineFromJson live in teachers_models.dart (the teacher's wizard reads them too).
 
 /// One row of the review queue: the package's view, `kind` (new | changes | null), the live value of every waiting
 /// field, and the review fields.
