@@ -5,6 +5,7 @@
 //                   spans only cut it at its own spaces (so a word can be faded in the hide-words mode), and the
 //                   number mark is a drawn widget, never a character added to the text.
 //   AyahMarker      the end-of-ayah rosette with the ayah's number
+//   BasmalaHeader   the basmala over a passage that opens a surah (the server's `basmala`), a header only
 //   MushafFrame     the page a passage sits on: paper inside a double rule, a name plate on top
 //   PathStars       0..3 stars of a stage
 //   PathStageNode   a stage of a path on its rail (passed · open · locked; icon + colour + word)
@@ -106,6 +107,50 @@ class AyahText extends StatelessWidget {
       textDirection: TextDirection.rtl,
       textAlign: textAlign,
       style: quranTextStyle(size, color: ink),
+    );
+  }
+}
+
+/// The basmala over a passage that opens a surah: the server's string, centred, read-only, in the Quran role. A
+/// header only: no number, no tap, no highlight, never faded by the hide-words mode.
+class BasmalaHeader extends StatelessWidget {
+  const BasmalaHeader({super.key, required this.text, this.size = 22});
+
+  final String text;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final gold = appKitTone(context, AppTone.gold);
+    Widget rule() => Expanded(child: Container(height: AppBorder.hairline, color: gold.color));
+    return Semantics(
+      container: true,
+      label: text,
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.xs),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(
+            text,
+            key: const ValueKey('v5.path.basmala'),
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.center,
+            style: quranTextStyle(size, color: c.textDark),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xl),
+            child: Row(children: [
+              rule(),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                child: Icon(Icons.star_rounded, size: AppIconSize.xs, color: gold.color),
+              ),
+              rule(),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 }

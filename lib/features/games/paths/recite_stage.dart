@@ -346,7 +346,10 @@ class _ReciteViewState extends State<ReciteView> {
           tooltip: translate(_textHidden ? 'v5_path_show_text' : 'v5_path_hide_text'),
           onPressed: () => setState(() => _textHidden = !_textHidden),
         ),
-        child: Semantics(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          // the surah's opening, above its first ayah only; never hidden, never part of the self-check
+          if (_index == 0 && d.basmala != null) BasmalaHeader(text: d.basmala!, size: wide ? 26 : 22),
+          Semantics(
           container: true,
           label: _textHidden
               ? '${translate('v5_path_ayah_n').replaceAll('{n}', '${a.ayah}')}, ${translate('v5_path_hidden_words')}'
@@ -361,7 +364,8 @@ class _ReciteViewState extends State<ReciteView> {
               hide: _textHidden ? kHideAll : 0,
             ),
           ),
-        ),
+          ),
+        ]),
       ),
       const SizedBox(height: AppSpace.md),
       Text(translate(_mic ? 'v5_path_recite_hint_mic' : 'v5_path_recite_hint'),

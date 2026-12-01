@@ -245,6 +245,7 @@ class PathDetail {
     this.reciterNameEn = '',
     this.attributionText = '',
     this.attributionUrl = '',
+    this.basmala,
   });
 
   final LearnPath path;
@@ -254,6 +255,10 @@ class PathDetail {
   final String? reciterKey;
   final String reciterNameAr, reciterNameEn;
   final String attributionText, attributionUrl;
+
+  /// The basmala that heads the passage (the stored text of 1:1, unchanged), when it opens a surah other than 1
+  /// and 9; null otherwise. It is a header: never an ayah of the passage, never numbered, hidden or checked.
+  final String? basmala;
 
   String get reciterName => learnText(reciterNameAr, reciterNameEn);
 
@@ -271,6 +276,7 @@ class PathDetail {
       reciterNameEn: _s(reciter['name_en']),
       attributionText: _s(attr['text']),
       attributionUrl: _s(attr['url']),
+      basmala: j['basmala'] is String && (j['basmala'] as String).isNotEmpty ? j['basmala'] as String : null,
     );
   }
 }

@@ -262,6 +262,7 @@ class _MemorizeViewState extends State<MemorizeView> {
                   title: d.path.title,
                   caption: ayatCountText(d.ayat.length),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                    if (d.basmala != null) BasmalaHeader(text: d.basmala!, size: size),
                     for (final (i, a) in d.ayat.indexed)
                       _AyahRow(
                         key: _keys[i] ??= GlobalKey(debugLabel: 'ayah $i'),
