@@ -318,7 +318,7 @@ class SoldierPanel extends StatelessWidget {
                           DecoratedBox(
                             decoration: BoxDecoration(color: look.gold, borderRadius: BorderRadius.circular(AppRadius.chip)),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1),
+                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppBorder.hairline),
                               child: Text(translate('v5_game_soldier_boss'), style: appText(11.5, w: FontWeight.w900, c: ink)),
                             ),
                           ),
@@ -334,7 +334,7 @@ class SoldierPanel extends StatelessWidget {
                   DecoratedBox(
                     decoration: BoxDecoration(color: look.paints[0], borderRadius: BorderRadius.circular(AppRadius.chip)),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppBorder.hairline),
                       child: Text(appDigits('×${soldierMultiplier(hud.combo)}'),
                           textDirection: TextDirection.ltr, style: appText(12, w: FontWeight.w900, c: look.paper)),
                     ),

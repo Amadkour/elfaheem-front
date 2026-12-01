@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/share/external_link.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/games/bases/stage_kit.dart' show quranFontGate;
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
@@ -26,7 +27,6 @@ import 'package:flutter_education_app/features/games/paths/paths_api.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
 /// "Text: Tanzil.net · Reciter: …": the source the text's licence asks to be named, as a link.
@@ -49,7 +49,7 @@ class PathAttribution extends StatelessWidget {
           child: InkWell(
             key: const ValueKey('v5.path.attribution'),
             borderRadius: AppRadius.chipAll,
-            onTap: link ? () => launchUrl(uri, mode: LaunchMode.externalApplication) : null,
+            onTap: link ? () => openExternalLink(d.attributionUrl) : null,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: AppTouch.min),
               child: Center(

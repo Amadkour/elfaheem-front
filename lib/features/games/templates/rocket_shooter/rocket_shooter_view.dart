@@ -34,6 +34,9 @@ import 'rocket_shooter_art.dart';
 import 'rocket_shooter_game.dart';
 import 'rocket_shooter_round.dart';
 
+/// A short (landscape phone) screen keeps the question panel clear of the bar's two corner buttons.
+const double _sideClear = GameSessionShell.barHeight * 2;
+
 /// Under this height (a phone on its side) the rocket keeps the whole height and gives the fire button its corner.
 const double _kShortScene = 480;
 
@@ -197,7 +200,7 @@ class RocketShooterViewState extends State<RocketShooterView> {
             alignment: Alignment.topCenter,
             child: SafeArea(
               bottom: false,
-              minimum: EdgeInsets.only(top: panelTop, left: short ? GameSessionShell.barHeight * 2 : 0, right: short ? GameSessionShell.barHeight * 2 : 0),
+              minimum: EdgeInsets.only(top: panelTop, left: short ? _sideClear : 0, right: short ? _sideClear : 0),
               // the mouse steers through the panel too
               child: IgnorePointer(
                 child: _Measured(
@@ -342,7 +345,7 @@ class RocketShooterPanel extends StatelessWidget {
                     Expanded(
                       child: Container(
                         height: AppSpace.xxs,
-                        margin: const EdgeInsets.symmetric(horizontal: 1),
+                        margin: const EdgeInsets.symmetric(horizontal: AppBorder.hairline),
                         decoration: BoxDecoration(
                           color: i < hud.wave - 1 ? look.gold : (i == hud.wave - 1 ? look.text : look.text.withValues(alpha: 0.2)),
                           borderRadius: BorderRadius.circular(AppRadius.chip),

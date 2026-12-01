@@ -28,6 +28,9 @@ import 'package:flutter_education_app/features/store/store_library.dart';
 import 'package:flutter_education_app/features/store/store_models.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
+/// The thin gap between a shelf item's ring and its picture.
+const double _ringGap = AppSpace.xxs / 2;
+
 /// One book on a shelf: an owned library item ([library]) or a store card ([item]).
 class StoreShelfBook {
   const StoreShelfBook({required this.id, required this.title, this.coverUrl = '', this.owned = false, this.library, this.item});
@@ -238,7 +241,7 @@ class _ShelfBookState extends State<_ShelfBook> {
                 top: AppSpace.xxs,
                 end: AppSpace.xxs,
                 child: Container(
-                  padding: const EdgeInsets.all(AppSpace.xxs / 2),
+                  padding: const EdgeInsets.all(_ringGap),
                   decoration: BoxDecoration(color: c.success, shape: BoxShape.circle, border: Border.all(color: c.onHero, width: AppBorder.strong)),
                   child: Icon(Icons.check_rounded, size: AppIconSize.xs, color: c.onHero),
                 ),

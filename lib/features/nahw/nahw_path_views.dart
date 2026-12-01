@@ -24,6 +24,9 @@ import 'package:flutter_education_app/features/learn_kit/learn_kit.dart';
 import 'nahw_exercise_view.dart';
 import 'nahw_models.dart';
 
+/// The rail between two stage dots sits on the dots' centre line.
+const double _railTop = AppTouch.min / 2 - AppBorder.strong / 2;
+
 /// A step of the path: `explain` or a stage key.
 const kNahwExplainStep = 'explain';
 
@@ -71,7 +74,7 @@ class NahwStagePath extends StatelessWidget {
           if (i > 0)
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.only(top: AppTouch.min / 2 - AppBorder.strong / 2),
+                padding: const EdgeInsets.only(top: _railTop),
                 child: Divider(
                   height: AppBorder.strong,
                   thickness: AppBorder.strong,
