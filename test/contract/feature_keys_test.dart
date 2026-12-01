@@ -16,8 +16,6 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const notInCatalog = <String, String>{
-  // the course book's bookmark page (course_bookmark_api.dart); the key is in the server's catalog on the job branch
-  'course.book': 'v5 B1, snapshot regenerated at the R gate',
 };
 
 final _patterns = [
