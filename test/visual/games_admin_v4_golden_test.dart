@@ -23,7 +23,6 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/admin/admin_page.dart';
 import 'package:flutter_education_app/features/games/admin/v4/analytics_page.dart';
 import 'package:flutter_education_app/features/games/admin/v4/bank_page.dart';
-import 'package:flutter_education_app/features/games/admin/v4/breaks_page.dart';
 import 'package:flutter_education_app/features/games/admin/v4/cosmetics_page.dart';
 import 'package:flutter_education_app/features/games/admin/v4/editors/item_editor.dart';
 import 'package:flutter_education_app/features/games/admin/v4/hub_page.dart';
@@ -416,7 +415,6 @@ void main() {
         },
       ));
   testWidgets('analytics', (tester) => _shoot(tester, 'analytics', () => const GamesAnalyticsPage()));
-  testWidgets('breaks', (tester) => _shoot(tester, 'breaks', () => const GamesBreaksPage()));
   testWidgets('cosmetics', (tester) => _shoot(tester, 'cosmetics', () => const GamesCosmeticsPage()));
   testWidgets('seed', (tester) => _shoot(tester, 'seed', () => const GamesSeedPage()));
   testWidgets('reciters', (tester) => _shoot(tester, 'reciters', () => const RecitersPage()));
