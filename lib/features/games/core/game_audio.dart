@@ -32,6 +32,10 @@
 //   - REPEAT: `playRecitation(..., repeat: n)` or `setRecitationRepeat(n)` plays EACH ayah n times (1..
 //     [GameAudio.maxRepeat]) before the next; `currentRepeat` says which pass is playing (0-based).
 // v5 G7: `recitationIndex` notifies the playlist entry being played (the Quran path's highlight follows it).
+// v5 fix round: `pause()` / `resume()` hold the music and the recitation while a round is paused (the session shell
+// calls them from the session's pause state, which also follows the app lifecycle). A [PausableVoice] stops and goes
+// on where it was; any other voice plays the held ayah again from its start. A recitation asked while paused (the
+// reciter picker's sample) still plays: it is the person's own request.
 library;
 
 import 'dart:async';
@@ -134,7 +138,13 @@ abstract class RatedVoice {
   Future<void> setRate(double rate);
 }
 
-class AudioplayersVoice implements AudioVoice, RatedVoice {
+/// A voice that can hold its place and go on (the real one can; a test fake need not).
+abstract class PausableVoice {
+  Future<void> pause();
+  Future<void> resume();
+}
+
+class AudioplayersVoice implements AudioVoice, RatedVoice, PausableVoice {
   AudioplayersVoice() : _p = AudioPlayer() {
     unawaited(_init());
   }
@@ -170,6 +180,10 @@ class AudioplayersVoice implements AudioVoice, RatedVoice {
     await _p.resume();
   }
 
+  @override
+  Future<void> pause() => _p.pause();
+  @override
+  Future<void> resume() => _p.resume();
   @override
   Future<void> setRate(double rate) => _p.setPlaybackRate(rate);
   @override
@@ -374,6 +388,11 @@ class GameAudio {
   int _index = 0;
   int _gen = 0;
   bool _resumeMusic = false;
+  bool _paused = false;
+  bool _heldRecitation = false;
+
+  /// True between [pause] and [resume]: no music starts, the held recitation waits.
+  bool get paused => _paused;
 
   /// Tests: back to a fresh state.
   @visibleForTesting
@@ -385,6 +404,8 @@ class GameAudio {
       GameFeedback.instance.mediaBusy = _outerBusy ?? (() => false);
     }
     _attached = false;
+    _paused = false;
+    _heldRecitation = false;
     _outerBusy = null;
     voiceFactory = _defaultVoice;
     cache = RecitationCache.instance;
@@ -419,7 +440,7 @@ class GameAudio {
   }
 
   bool get _musicAllowed {
-    if (gameSoundsOff() || GameFeedback.instance.muted.value || recitationActive.value) return false;
+    if (_paused || gameSoundsOff() || GameFeedback.instance.muted.value || recitationActive.value) return false;
     try {
       return !(_outerBusy ?? () => false)();
     } catch (_) {
@@ -465,6 +486,65 @@ class GameAudio {
     }
   }
 
+  // ---- pause ----
+
+  /// Holds the music and the recitation (a paused round, the app in the background). Safe to call again.
+  Future<void> pause() async {
+    if (_paused) return;
+    _paused = true;
+    // the music stops; [_wanted] keeps the track for [resume]
+    await _stopLoop();
+    if (!recitationActive.value) return;
+    _heldRecitation = true;
+    final v = _voice;
+    if (v is PausableVoice) {
+      // the position stream stands still with the voice; the end timer would cut the ayah short meanwhile
+      _endTimer?.cancel();
+      try {
+        await (v as PausableVoice).pause();
+        return;
+      } catch (_) {}
+    }
+    // no pause on this voice: the held ayah plays again from its start on [resume]
+    _gen++;
+    await _haltVoice();
+  }
+
+  /// Lifts [pause]: the held recitation goes on, else the music comes back.
+  Future<void> resume() async {
+    if (!_paused) return;
+    _paused = false;
+    if (_heldRecitation) {
+      _heldRecitation = false;
+      final v = _voice;
+      var resumed = false;
+      if (v is PausableVoice && _curDone != null && !_curDone!.isCompleted) {
+        try {
+          await (v as PausableVoice).resume();
+          resumed = true;
+        } catch (_) {}
+      }
+      if (!resumed && recitationActive.value && _playlist.isNotEmpty) {
+        final gen = ++_gen;
+        _index = _index.clamp(0, _playlist.length - 1);
+        unawaited(_playFrom(gen));
+      }
+      return;
+    }
+    if (!recitationActive.value && _wanted != null) await playMusic(_wanted!);
+  }
+
+  /// The paused round went away (its shell closed): forget the pause without starting anything again; a held
+  /// recitation stops.
+  Future<void> endPause() async {
+    if (!_paused) return;
+    _paused = false;
+    if (_heldRecitation) {
+      _heldRecitation = false;
+      await stopRecitation();
+    }
+  }
+
   // ---- recitation ----
 
   int get currentIndex => _index;
@@ -478,6 +558,8 @@ class GameAudio {
     attach();
     if (repeat != null) setRecitationRepeat(repeat);
     if (speed != null) recitationSpeed.value = snapSpeed(speed);
+    // a new recitation replaces the held one (asked while paused: the person's own request, it plays)
+    _heldRecitation = false;
     _pass = 0;
     _gen++;
     await _haltVoice();
@@ -589,6 +671,7 @@ class GameAudio {
 
   /// Stops the recitation (the music comes back if it was playing).
   Future<void> stopRecitation() async {
+    _heldRecitation = false;
     _gen++;
     await _haltVoice();
     await _finish();

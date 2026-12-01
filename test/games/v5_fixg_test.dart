@@ -1,0 +1,149 @@
+// V5 fix round (games, the final review): the session shell reads the sound / vibration switches and holds the
+// music and the recitation while the round is paused; GameAudio's pause / resume. One group per finding.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/games/core/game_audio.dart';
+import 'package:flutter_education_app/features/games/core/game_session.dart';
+import 'package:flutter_education_app/features/games/shell/game_shell.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../ui/layout_harness.dart';
+import 'v4_audio_test.dart' show FakeSfx, FakeVoice, NoCache;
+
+/// A voice that can hold its place (the real one can).
+class PausingVoice extends FakeVoice implements PausableVoice {
+  int pauses = 0, resumes = 0;
+  @override
+  Future<void> pause() async => pauses++;
+  @override
+  Future<void> resume() async => resumes++;
+}
+
+const _seg = [
+  RecitationSegment(url: 'https://cdn.example/r/1.mp3', startMs: 0, endMs: 3900),
+  RecitationSegment(url: 'https://cdn.example/r/1.mp3', startMs: 4000, endMs: 7900),
+];
+
+Future<void> idle() => Future<void>.delayed(const Duration(milliseconds: 10));
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() => translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>);
+
+  final audio = GameAudio.instance;
+  late List<FakeVoice> voices;
+  late FakeVoice Function() make;
+
+  setUp(() async {
+    AppConfig.lang = 'en';
+    AppConfig.disableList = [];
+    SharedPreferences.setMockInitialValues({});
+    await audio.reset();
+    GameFeedback.instance.reset();
+    GameFeedback.instance.haptic = (_) {};
+    GameFeedback.instance.playerFactory = FakeSfx.new;
+    GameFeedback.instance.mediaBusy = () => false;
+    voices = [];
+    make = FakeVoice.new;
+    audio
+      ..voiceFactory = (() {
+        final v = make();
+        voices.add(v);
+        return v;
+      })
+      ..cache = NoCache()
+      ..saveReciter = (_) async {};
+  });
+  tearDown(() => audio.reset());
+
+  group('fix 6: GameAudio pause / resume', () {
+    test('the music stops while paused, starts nothing, and comes back on resume', () async {
+      await audio.playMusic(GameMusic.kids);
+      expect(voices.length, 2);
+      expect(voices.first.plays, hasLength(1));
+      await audio.pause();
+      expect(audio.paused, isTrue);
+      expect(voices.every((v) => v.disposed), isTrue);
+      await audio.playMusic(GameMusic.kids);
+      expect(voices.length, 2, reason: 'no music while paused');
+      await audio.resume();
+      expect(audio.paused, isFalse);
+      expect(voices.length, 4);
+      expect(voices[2].plays, hasLength(1));
+    });
+
+    test('a voice that cannot pause plays the held ayah again from its start', () async {
+      await audio.playRecitation(_seg);
+      await idle();
+      audio.voiceFactory = () => null; // the same voice must be reused, not a new one
+      final v = voices.single;
+      v.pos.add(4100); // past the first ayah's end: the second one plays
+      await idle();
+      expect(v.plays.last.startMs, 4000);
+      final before = v.plays.length;
+      await audio.pause();
+      expect(v.stops, greaterThan(0));
+      expect(audio.recitationActive.value, isTrue, reason: 'held, not ended');
+      await idle();
+      expect(v.plays.length, before);
+      await audio.resume();
+      await idle();
+      expect(v.plays.length, before + 1);
+      expect(v.plays.last.startMs, 4000);
+    });
+
+    test('a pausable voice holds its place', () async {
+      make = PausingVoice.new;
+      await audio.playRecitation(_seg);
+      await idle();
+      final v = voices.single as PausingVoice;
+      await audio.pause();
+      expect(v.pauses, 1);
+      await audio.resume();
+      expect(v.resumes, 1);
+      expect(v.plays, hasLength(1), reason: 'went on, not started again');
+    });
+
+    test('a recitation asked while paused still plays; endPause forgets the hold', () async {
+      await audio.pause();
+      await audio.playRecitation(_seg.sublist(0, 1));
+      await idle();
+      expect(voices.single.plays, hasLength(1));
+      await audio.endPause();
+      expect(audio.paused, isFalse);
+    });
+  });
+
+  group('fix 4 + 6: the session shell', () {
+    testWidgets('reads the sound and vibration switches, and holds GameAudio while the round is paused', (tester) async {
+      SharedPreferences.setMockInitialValues({'games.muted': true});
+      final s = GameSession(items: const [])..start();
+      addTearDown(s.dispose);
+      await tester.pumpWidget(layoutHost(GameSessionShell(session: s, silent: true, child: const SizedBox.expand())));
+      await tester.runAsync(idle);
+      await tester.pump();
+      expect(GameFeedback.instance.muted.value, isTrue);
+      expect(GameFeedback.instance.hapticsOn.value, isFalse);
+
+      s.pause(GamePauseReason.background);
+      await tester.pump();
+      expect(audio.paused, isTrue);
+      s.resume(GamePauseReason.background);
+      await tester.pump();
+      expect(audio.paused, isFalse);
+
+      // a round that ends while held only forgets the hold
+      s.pause(GamePauseReason.background);
+      await tester.pump();
+      s.finish('quit');
+      await tester.pump();
+      expect(audio.paused, isFalse);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+}
