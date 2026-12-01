@@ -155,9 +155,36 @@ String apiErrorText(ApiException e) {
     case 'profile_locked':
       return _t('ملفك قيد المراجعة الآن، فلا يمكن تعديله حتى يُراجع.', 'Your profile is being reviewed, so it cannot be changed until the review ends.');
     case 'bad_document':
+      // V5: a required document names what it takes (`accept`: pdf | jpg | png | webp)
+      final accept = d['accept'] is List ? [for (final k in d['accept'] as List) '$k'.toUpperCase()] : const <String>[];
+      if (accept.isNotEmpty) {
+        return _t('هذا المستند يقبل: ${accept.join('، ')}. اختر ملفاً آخر.', 'This document takes: ${accept.join(', ')}. Choose another file.');
+      }
       return _t('الملف ليس صورة ولا PDF صالحاً. اختر ملفاً آخر.', 'The file is not a valid image or PDF. Choose another file.');
     case 'file_too_large':
-      return _t('الملف أكبر من 10 ميجابايت', 'The file is larger than 10 MB');
+      final mb = int.tryParse('${d['max_mb'] ?? ''}') ?? 10;
+      return _t('الملف أكبر من $mb ميجابايت', 'The file is larger than $mb MB');
+    // V5 teacher specialties and required documents (T1)
+    case 'specialty_required':
+      return _t('اختر التخصص الذي يخصه هذا المستند', 'Choose the specialty this document is for');
+    case 'bad_specialty':
+      return _t('هذا التخصص غير معروف لهذا المستند — حدّث الصفحة', 'This specialty is not known for this document — refresh the page');
+    case 'bad_specialties':
+      return _t('اختر من التخصصات التي تقدم بها المعلم', 'Choose from the specialties the teacher applied with');
+    case 'documents_missing':
+      final missing = d['missing'] is List ? d['missing'] as List : const [];
+      final names = [
+        for (final m in missing)
+          if (m is Map) '${(AppConfig.lang == 'ar' ? m['title_ar'] : (m['title_en'] ?? m['title_ar'])) ?? ''}'.trim(),
+      ].where((x) => x.isNotEmpty).toSet();
+      final base = _t('ارفع المستندات المطلوبة لتخصصاتك قبل الإرسال', 'Upload the documents your specialties require before sending');
+      return names.isEmpty ? base : '$base: ${names.join(_t('، ', ', '))}';
+    case 'bad_key':
+      return _t('المفتاح من 2 إلى 10 حروف إنجليزية صغيرة أو أرقام أو _ ، ويبدأ بحرف', 'The key is 2 to 10 lowercase letters, digits or _, starting with a letter');
+    case 'key_exists':
+      return _t('يوجد تخصص بهذا المفتاح', 'A specialty with this key already exists');
+    case 'bad_accept':
+      return _t('أنواع الملفات المسموحة: PDF و JPG و PNG و WEBP', 'The allowed file kinds are PDF, JPG, PNG and WEBP');
     case 'not_approved':
       return _t('تُفتح الباقات بعد اعتماد ملفك كمعلم من المنصة.', 'Packages open once the platform approves your teacher profile.');
     case 'package_full':
