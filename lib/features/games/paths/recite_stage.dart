@@ -83,7 +83,10 @@ class _ReciteStagePageState extends State<ReciteStagePage> {
 
   Future<StageDoneResult> _submit(List<int> checks) async {
     try {
-      return await _api.stageDone(widget.pathId, widget.stage, clientId: _clientId, selfCheck: checks);
+      final r = await _api.stageDone(widget.pathId, widget.stage, clientId: _clientId, selfCheck: checks);
+      // the next send (Try again) is a new attempt: the old id would be answered with this result again
+      _clientId = const Uuid().v4();
+      return r;
     } catch (e) {
       if (gamesDefiniteAnswer(e)) _clientId = const Uuid().v4();
       rethrow;
@@ -103,11 +106,14 @@ class _ReciteStagePageState extends State<ReciteStagePage> {
               ? (_error != null
                   ? AppErrorState(message: _error, onRetry: _load)
                   : const Padding(padding: EdgeInsets.all(AppSpace.md), child: AppListSkeleton(items: 4, padding: EdgeInsets.zero)))
+              : d.ayat.isEmpty
+              ? AppErrorState(key: const ValueKey('v5.path.recite.gone'), message: translate('v5_path_gone'), onRetry: _load)
               : quranFontGate(ReciteView(
                   detail: d,
                   player: _player,
                   recorder: _recorder,
                   onSubmit: _submit,
+                  onAgain: () => _clientId = const Uuid().v4(),
                   onClose: () => Navigator.of(context).pop(true),
                 )),
         ),
@@ -119,7 +125,7 @@ class _ReciteStagePageState extends State<ReciteStagePage> {
 enum _Take { idle, recording, recorded }
 
 class ReciteView extends StatefulWidget {
-  const ReciteView({super.key, required this.detail, required this.player, this.recorder, this.onSubmit, this.onClose, this.voice});
+  const ReciteView({super.key, required this.detail, required this.player, this.recorder, this.onSubmit, this.onClose, this.onAgain, this.voice});
 
   final PathDetail detail;
   final PathPlayer player;
@@ -130,6 +136,9 @@ class ReciteView extends StatefulWidget {
   /// Sends one 0 / 1 per ayah, in order.
   final Future<StageDoneResult> Function(List<int> selfCheck)? onSubmit;
   final VoidCallback? onClose;
+
+  /// "Try again" after a result: the page starts a new attempt (a new client id).
+  final VoidCallback? onAgain;
 
   /// Plays the learner's own take (tests). Null = a voice of the shared audio.
   final AudioVoice? Function()? voice;
@@ -143,6 +152,9 @@ class _ReciteViewState extends State<ReciteView> {
   final Map<int, String> _takes = {};
   int _index = 0;
   bool _summary = false;
+
+  /// The open ayah was picked from the summary: its check goes back to the summary.
+  bool _revisit = false;
   bool _textHidden = false;
   bool _sending = false;
   StageDoneResult? _result;
@@ -244,7 +256,10 @@ class _ReciteViewState extends State<ReciteView> {
     if (!mounted) return;
     setState(() {
       _checks[_index] = v;
-      if (_index + 1 < _ayat.length) {
+      if (_revisit) {
+        _revisit = false;
+        _summary = true;
+      } else if (_index + 1 < _ayat.length) {
         _go(_index + 1);
       } else {
         _summary = true;
@@ -277,14 +292,22 @@ class _ReciteViewState extends State<ReciteView> {
     }
   }
 
-  void _again() => setState(() {
-        _checks.fillRange(0, _checks.length, null);
-        _result = null;
-        _go(0);
-      });
+  void _again() {
+    widget.onAgain?.call();
+    setState(() {
+      _checks.fillRange(0, _checks.length, null);
+      _result = null;
+      _revisit = false;
+      _go(0);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_ayat.isEmpty) {
+      // nothing to recite (the passage was emptied on the server): never index an empty list
+      return AppErrorState(key: const ValueKey('v5.path.recite.gone'), message: translate('v5_path_gone'));
+    }
     final r = _result;
     final Widget body;
     if (r != null) {
@@ -295,7 +318,10 @@ class _ReciteViewState extends State<ReciteView> {
         checks: _checks,
         sending: _sending,
         onSend: _send,
-        onRevisit: (i) => setState(() => _go(i)),
+        onRevisit: (i) => setState(() {
+          _go(i);
+          _revisit = true;
+        }),
       );
     } else {
       body = ListenableBuilder(listenable: _p, builder: (context, _) => _step(context));
