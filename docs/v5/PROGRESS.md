@@ -19,6 +19,8 @@ Each task runs in a sub-worktree _wt/v5-{f,b}-<task> on branch v5/<task>; the le
 
 | B2 course book front | running | | |
 
+| G8 Nahw stages (back) | done | back 03ed36e1 | POST /nahw/lessons/{id}/stages/example/done; attempts take stage + answers (server grades); kinds case_ending {index|text}, fix {wrong_index, correct}|{sentence} |
+
 ## Registry needs (for the R gate)
 - games.paths (G6), engage.nudges (E2), course.book + engage.share_reward (B1/E3), packages.review (T2)
 - routes: /teachers/specialties, /admin/teachers/specialties[/{key}], /admin/teachers/{id}/history (T1); package review/cover/dashboard (T2); bookmark, course-bookmarks, milestones share (B1/E3); /me/engagement, /admin/engagement/settings (E2)
