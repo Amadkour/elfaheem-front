@@ -235,7 +235,7 @@ void main() {
       expect(calls, 1);
     });
 
-    testWidgets('409 reward_cap: the sheet opens, nothing is remembered', (tester) async {
+    testWidgets('409 reward_cap: the sheet opens once, then ONE quiet coupon retry', (tester) async {
       final ctx = await offerHost(tester);
       var calls = 0;
       milestoneShareCall = (cid, m) async {
@@ -245,13 +245,14 @@ void main() {
       offerMilestoneShare(ctx, 7, 0.55, courseTitle: 'Algebra');
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('v5.engage.ms.card')), findsOneWidget);
-      expect(await MilestoneMemory.offered(7, 7), isEmpty);
-      expect(await MilestoneMemory.couponRetry(7, 7), isEmpty);
+      expect(await MilestoneMemory.offered(7, 7), contains(50));
+      expect(await MilestoneMemory.couponRetry(7, 7), contains(50));
       await tester.tap(find.byKey(const ValueKey('v5.engage.ms.close')));
       await tester.pumpAndSettle();
       offerMilestoneShare(ctx, 7, 0.55, courseTitle: 'Algebra');
       await tester.pumpAndSettle();
       expect(calls, 2);
+      expect(find.byKey(const ValueKey('v5.engage.ms.card')), findsNothing);
     });
 
     testWidgets('no coupon: remembered, ONE quiet retry later with no sheet', (tester) async {

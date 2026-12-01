@@ -206,15 +206,14 @@ Future<void> offerMilestoneShare(BuildContext context, int courseId, double prog
     final m = share.milestone > 0 ? share.milestone : asked;
     if (share.created == false) {
       // made before (another device, or a visit whose sheet never opened): remembered, no sheet
-      if (!share.capped) await MilestoneMemory.remember(uid, courseId, _upTo(m));
+      await MilestoneMemory.remember(uid, courseId, _upTo(m));
       return;
     }
     if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return; // covered: the next visit offers it
-    if (!share.capped) {
-      await MilestoneMemory.remember(uid, courseId, _upTo(m));
-      if (share.coupon == null) {
-        await MilestoneMemory.setCouponRetry(uid, courseId, {...await MilestoneMemory.couponRetry(uid, courseId), m});
-      }
+    // the celebration is shown once; a capped share or one with no coupon (rule off then) gets ONE quiet coupon retry
+    await MilestoneMemory.remember(uid, courseId, _upTo(m));
+    if (share.coupon == null || share.capped) {
+      await MilestoneMemory.setCouponRetry(uid, courseId, {...await MilestoneMemory.couponRetry(uid, courseId), m});
     }
     if (!context.mounted) return;
     final shown = share;
