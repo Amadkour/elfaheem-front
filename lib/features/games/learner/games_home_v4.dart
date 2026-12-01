@@ -264,6 +264,8 @@ class _GamesHomeV4State extends State<GamesHomeV4> {
         onChampions: widget.onChampions,
         onProgress: widget.onProgress,
         viewSwitch: widget.viewSwitch,
+        // V5 G10 (E45 hook): today's challenge, draws nothing without one (daily_challenge_card.dart)
+        lead: const GamesDailyCard(),
         // v5 G7: the learning paths, while `games.paths` is on (the Nahw one also needs the Nahw tab's switch)
         onQuranPath: gamesPathsOff() ? null : () => openLearningPaths(context).then((_) { if (mounted) _load(); }),
         onNahwPath: gamesPathsOff() || nahwOff() ? null : () => openLearningPaths(context, kind: 'nahw'),
@@ -295,7 +297,11 @@ class GamesHomeV4View extends StatelessWidget {
     this.viewSwitch,
     this.onQuranPath,
     this.onNahwPath,
+    this.lead,
   });
+
+  /// Drawn first under the hero (the page passes today's challenge card; null = nothing).
+  final Widget? lead;
 
   /// Open the Quran / the Nahw learning path (v5 G7); null hides that card.
   final VoidCallback? onQuranPath, onNahwPath;
@@ -396,7 +402,7 @@ class GamesHomeV4View extends StatelessWidget {
             (key: 'games.v4.challenges', icon: Icons.bolt_rounded, accent: AppAccent.sun, label: t('التحدّيات', 'Challenges'), onTap: onChallenges!),
         ];
         return SdHeroList(hero: hero, width: AppWidth.wide, children: [
-          const GamesDailyCard(), // V5 G10 (E45 hook): today's challenge, draws nothing without one (daily_challenge_card.dart)
+          ?lead,
           if (contCard != null) ...[contCard, const SizedBox(height: AppSpace.sm)],
           if (onQuranPath != null || onNahwPath != null) ...[
             PathEntryCards(onQuran: onQuranPath, onNahw: onNahwPath),

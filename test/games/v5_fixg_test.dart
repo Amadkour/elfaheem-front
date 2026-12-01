@@ -11,7 +11,12 @@ import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/deferred_hold.dart';
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
 import 'package:flutter_education_app/features/games/core/game_guard.dart';
+import 'package:flutter_education_app/features/engagement/next_lesson_card.dart' show GameNextLessonCard;
 import 'package:flutter_education_app/features/games/core/game_items.dart' show GameItem, ItemType;
+import 'package:flutter_education_app/features/games/game_play_page.dart' show GamePlayView;
+import 'package:flutter_education_app/features/games/games_models.dart' show GameSummary;
+import 'package:flutter_education_app/features/games/learner/daily_challenge_card.dart' show GamesDailyCard;
+import 'package:flutter_education_app/features/games/learner/games_home_v4.dart' show GamesHomeV4View;
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/templates/car_race/car_race.dart' show CarRaceTemplate;
 import 'package:flutter_education_app/features/games/shell/game_shell.dart';
@@ -22,6 +27,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../ui/layout_harness.dart';
 import 'v4_audio_test.dart' show FakeSfx, FakeVoice, NoCache;
 import 'v4_robot_coding_test.dart' as robot;
+import '../ui/games_home_v4_test.dart' as home;
 
 /// A voice that can hold its place (the real one can).
 class PausingVoice extends FakeVoice implements PausableVoice {
@@ -325,6 +331,38 @@ void main() {
       expect(s.finished, isTrue);
       expect(s.endedBy, 'done');
       await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('lead 8: the plain-values views build no loading card of their own', () {
+    const game = GameSummary(id: 1, key: 'q', engine: 'quiz', titleAr: 'لعبة', titleEn: 'Game');
+
+    testWidgets('the result draws the next-lesson card only from its slot', (tester) async {
+      await tester.pumpWidget(layoutHost(const GamePlayView(game: game, finished: (score: 1, max: 2, stars: 2, badges: [], points: 0))));
+      await tester.pump();
+      expect(find.byType(GameNextLessonCard), findsNothing);
+      await tester.pumpWidget(layoutHost(const GamePlayView(
+        game: game,
+        finished: (score: 1, max: 2, stars: 2, badges: [], points: 0),
+        nextLesson: Text('next', key: ValueKey('slot.next')),
+      )));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('slot.next')), findsOneWidget);
+    });
+
+    testWidgets('the games home draws the daily card only from its lead slot', (tester) async {
+      await tester.pumpWidget(layoutHost(GamesHomeV4View(home: home.homeOf(), levels: home.levelsOf(), subjectId: 1, showCoins: true)));
+      await tester.pump();
+      expect(find.byType(GamesDailyCard), findsNothing);
+      await tester.pumpWidget(layoutHost(GamesHomeV4View(
+        home: home.homeOf(),
+        levels: home.levelsOf(),
+        subjectId: 1,
+        showCoins: true,
+        lead: const Text('daily', key: ValueKey('slot.daily')),
+      )));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('slot.daily')), findsOneWidget);
     });
   });
 }
