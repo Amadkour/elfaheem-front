@@ -12,7 +12,7 @@ Each task runs in a sub-worktree _wt/v5-{f,b}-<task> on branch v5/<task>; the le
 | T1 specialties (back) | done | back e0457346 + 8f0c39fa badge text | front needs AppNavigator teacher_review + error texts |
 | T2 package review (back) | done | back dea62b90, merge 7fbd8467 | commission = platform_fee_percent (10 %); no ledger posting for packages; old cover not deleted |
 | G6 game paths (back) | done | back fba13816 | 100 Quran paths, 400 stage games, 570 items (seed via /admin/games/v4/seed/run {subjects:[quran], paths:true}); stage 3 verse_builder (next_word), stage 4 car_race (next_ayah + identify_surah mcq with body.quote.text); front grader needs back docs/games_v5/reference_grader_v5.py + vectors |
-| C1–C3 colours (+0193) | running | | |
+| C1–C3 colours (+0193) | done | front 9546b0e5, back 607a0b28 | nav_sel #FFAC68 (3.11:1 on #13707E), fg #052A33; Alfaheem sync must write null for the 5 keys |
 | G0 game review | done | | 18 findings in docs/v5/GAME_REVIEW.md; G0-5, G0-13, G0-18 sent to G1; rest = task G11 (wave 2) |
 | G1 shared game module | done | front f2de9d5d, 900b71b9 | API in docs/v5/GAME_MODULE.md; new Flame games use GuardedFlame step/paint; MemoryCardTile red in calm left; editor sacred flag write left |
 | E1 remove play break | done | front 4997502a, back 0726c8ea | parent_summary admin toggle lost its page → add to E5 engagement page; test/games/admin_v4_hub_layout_test.dart fails (LayoutBuilder intrinsic in admin_grid.dart) — check on base at R |
