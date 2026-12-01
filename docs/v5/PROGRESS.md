@@ -24,8 +24,10 @@ Each task runs in a sub-worktree _wt/v5-{f,b}-<task> on branch v5/<task>; the le
 | G2 lane runner + car race | running | | |
 | G3 rocket shooter | running | | |
 
+| G9+G10 back | done | back 1a5f8593 | item_source mode course; GET /games/daily; isl_* badges (icons book, school, flame need gameBadgeIcon); suggest ?course_id&arcade=true |
+
 ## Registry needs (for the R gate)
-- games.paths (G6), engage.nudges (E2), course.book + engage.share_reward (B1/E3), packages.review (T2)
+- games.daily (G10), games.paths (G6), engage.nudges (E2), course.book + engage.share_reward (B1/E3), packages.review (T2)
 - routes: /teachers/specialties, /admin/teachers/specialties[/{key}], /admin/teachers/{id}/history (T1); package review/cover/dashboard (T2); bookmark, course-bookmarks, milestones share (B1/E3); /me/engagement, /admin/engagement/settings (E2)
 - features guide entries: specialties + verified badge, package review, nudges, milestone share, course book
 - lint-imports: features.org.governance.councils_setup → org_council_router (pre-existing)
