@@ -3,8 +3,9 @@
 //
 //   GET  /api/v1/me/course-bookmarks?limit=          {items: [{course_id, title, name_ar, name_en, image, subject,
 //                                                      state, progress, done, total, last, next, streak_days, …}]}
-//   POST /api/v1/courses/{id}/milestones/{m}/share   {share_url, milestone, token, coupon {code, expires_at, kind,
-//                                                      value} | null}; 404 milestone_unknown · 403 not_enrolled /
+//   POST /api/v1/courses/{id}/milestones/{m}/share   {share_url, milestone, token, created, coupon {code, expires_at,
+//                                                      kind, value, currency, status, max_discount} | null};
+//                                                      404 milestone_unknown {milestones} · 403 not_enrolled /
 //                                                      milestone_not_reached · 409 reward_cap {share_url, milestone}
 //   GET|PUT /api/v1/me/engagement                    {nudges}
 //   GET|PUT /api/v1/admin/engagement/settings        {inactive_days, quiet_from_min, quiet_to_min, weekly_cap,
@@ -18,6 +19,7 @@
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_bookmark_api.dart';
 
@@ -68,7 +70,8 @@ class CourseShelfItem {
   int get percent => (mark.progress * 100).round();
 }
 
-/// The answers of `GET /me/course-bookmarks`, kept for the app's run (one entry per limit).
+/// The answers of `GET /me/course-bookmarks`, kept for the app's run (one entry per limit) and for ONE user: a
+/// sign-out clears them (ProfileProvider), and an answer kept for another account is dropped before it is read.
 class CourseBookmarksStore {
   CourseBookmarksStore._();
 
@@ -77,29 +80,53 @@ class CourseBookmarksStore {
   /// Replaces the request (tests, renders).
   Future<List<CourseShelfItem>> Function(int limit)? loader;
 
+  /// Replaces who is signed in (tests); default: the saved user's id.
+  int? Function()? userOf;
+
   final Map<int, List<CourseShelfItem>> _cache = {};
   final Map<int, Future<List<CourseShelfItem>>> _flight = {};
+  int? _owner;
+
+  int? _user() {
+    if (userOf != null) return userOf!();
+    final id = StorageService.current?.savedUser?['id'];
+    return id is num ? id.toInt() : int.tryParse('${id ?? ''}');
+  }
+
+  /// Drops the answers kept for another account (the second guard after [clear] on sign-out).
+  void _own() {
+    final u = _user();
+    if (u == _owner) return;
+    clear();
+    _owner = u;
+  }
 
   /// The answer already in hand for [limit] (null: not asked yet).
-  List<CourseShelfItem>? cached(int limit) => _cache[limit];
+  List<CourseShelfItem>? cached(int limit) {
+    _own();
+    return _cache[limit];
+  }
 
-  /// The student's courses, most recently touched first. Never throws: a failure (or `course.book` off) answers [].
+  /// The student's courses, most recently touched first. Never throws: a failure (or `course.book` off) answers the
+  /// answer kept before, else []. [force] asks the server again (the profile shelf draws the cache meanwhile).
   Future<List<CourseShelfItem>> load({int limit = 1, bool force = false}) {
     if (courseBookOff()) return Future.value(const []);
+    _own();
     final have = _cache[limit];
     if (have != null && !force) return Future.value(have);
-    return _flight[limit] ??= _fetch(limit).whenComplete(() {
+    return _flight[limit] ??= _fetch(limit, _owner).whenComplete(() {
       _flight.remove(limit); // a block: returning the removed future would make whenComplete wait on itself
     });
   }
 
-  Future<List<CourseShelfItem>> _fetch(int limit) async {
+  Future<List<CourseShelfItem>> _fetch(int limit, int? owner) async {
     try {
       final items = await (loader ?? const EngagementApi().courseBookmarks)(limit);
+      if (owner != _owner) return const []; // the account changed while asking: never keep (or draw) its answer
       _cache[limit] = items;
       return items;
     } catch (_) {
-      return _cache[limit] ?? const [];
+      return owner == _owner ? (_cache[limit] ?? const []) : const [];
     }
   }
 
@@ -107,36 +134,80 @@ class CourseBookmarksStore {
   void clear() {
     _cache.clear();
     _flight.clear();
+    _owner = null;
   }
 }
 
 // ── milestone share ─────────────────────────────────────────────────────────
 
+/// The reward a milestone share earned. [kind] is `percent` / `fixed` (money off, the code to copy) or `points`
+/// (added to the balance, no code); [status] `active` / `locked` (waits for [unlockNeed] friends, no code yet) /
+/// `redeemed` (old servers send none: active). An unknown kind is no coupon at all ([maybe] answers null).
 class MilestoneCoupon {
-  const MilestoneCoupon({required this.code, this.expiresAt, this.kind = 'coupon_percent', this.value = 0});
+  const MilestoneCoupon({
+    this.code = '',
+    this.expiresAt,
+    this.kind = 'percent',
+    this.value = 0,
+    this.currency,
+    this.status = 'active',
+    this.maxDiscount,
+    this.unlockNeed,
+  });
+
+  /// `coupon_percent` → `percent`, `coupon_fixed` → `fixed`, `points`; anything else → null.
+  static String? kindOf(Object? v) => switch (_s(v).trim()) {
+        'percent' || 'coupon_percent' => 'percent',
+        'fixed' || 'coupon_fixed' => 'fixed',
+        'points' => 'points',
+        _ => null,
+      };
 
   static MilestoneCoupon? maybe(Object? v) {
     final j = _m(v);
-    final code = _s(j['code']);
-    if (code.isEmpty) return null;
-    return MilestoneCoupon(code: code, expiresAt: _utc(j['expires_at']), kind: _s(j['kind']), value: (j['value'] as num?)?.toDouble() ?? 0);
+    if (j.isEmpty) return null;
+    final kind = kindOf(j['kind']);
+    if (kind == null) return null;
+    final cur = _s(j['currency']).trim();
+    final max = j['max_discount'];
+    final unlock = _m(j['unlock']);
+    final need = unlock['need'] ?? j['unlock_referrals'];
+    final status = _s(j['status']).trim();
+    return MilestoneCoupon(
+      code: _s(j['code']).trim(),
+      expiresAt: _utc(j['expires_at']),
+      kind: kind,
+      value: j['value'] is num ? (j['value'] as num).toDouble() : double.tryParse(_s(j['value'])) ?? 0,
+      currency: cur.isEmpty || cur == 'null' ? null : cur,
+      status: status.isEmpty || status == 'null' ? 'active' : status,
+      maxDiscount: max is num && max > 0 ? max.toDouble() : null,
+      unlockNeed: need == null ? null : _i(need),
+    );
   }
 
   final String code;
   final DateTime? expiresAt;
-
-  /// `coupon_percent` | `coupon_fixed` (or the server's own kind name).
   final String kind;
   final double value;
+  final String? currency;
+  final String status;
+  final double? maxDiscount;
+  final int? unlockNeed;
 
-  bool get percent => kind.contains('percent');
+  bool get percent => kind == 'percent';
+  bool get points => kind == 'points';
+  bool get locked => status == 'locked';
+  bool get redeemed => status == 'redeemed';
+
+  /// A code the student may copy: a money coupon, active, with a code AND an end date (never one without).
+  bool get copyable => !points && status == 'active' && code.isNotEmpty && expiresAt != null;
 
   /// "10" for 10.0, "12.5" otherwise.
   String get valueText => value == value.roundToDouble() ? value.toInt().toString() : value.toString();
 }
 
 class MilestoneShare {
-  const MilestoneShare({required this.shareUrl, required this.milestone, this.token = '', this.coupon, this.capped = false});
+  const MilestoneShare({required this.shareUrl, required this.milestone, this.token = '', this.coupon, this.capped = false, this.created});
 
   factory MilestoneShare.fromJson(Map<String, dynamic> j, {bool capped = false}) => MilestoneShare(
         shareUrl: _s(j['share_url']),
@@ -144,6 +215,7 @@ class MilestoneShare {
         token: _s(j['token']),
         coupon: capped ? null : MilestoneCoupon.maybe(j['coupon']),
         capped: capped,
+        created: j['created'] is bool ? j['created'] as bool : null,
       );
 
   final String shareUrl;
@@ -153,6 +225,10 @@ class MilestoneShare {
 
   /// 409 reward_cap: the month's rewards are used up; the share still works, with no coupon.
   final bool capped;
+
+  /// The server made the share on this call (true) or had it already (false: celebrated on another device or
+  /// visit). Null: an older server that does not say.
+  final bool? created;
 }
 
 // ── admin settings ──────────────────────────────────────────────────────────

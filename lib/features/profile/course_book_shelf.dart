@@ -1,6 +1,7 @@
 // lib/features/profile/course_book_shelf.dart — "My course books" on the student's own profile (V5 B3): the courses
 // the student studies, as small books on the store's shelf (store_shelf.dart: the same plank, cover, spine and lift),
-// newest touched first. ONE request, GET /me/course-bookmarks (kept for the app's run, CourseBookmarksStore); nothing
+// newest touched first. ONE request, GET /me/course-bookmarks (kept for the app's run, CourseBookmarksStore: the kept answer is drawn
+// first and asked again each time the profile opens); nothing
 // is drawn while loading, on a failure, with no course, or with `course.book` off. A book opens its course page.
 library;
 
@@ -34,8 +35,9 @@ class _ProfileCourseBookShelfState extends State<ProfileCourseBookShelf> {
   void initState() {
     super.initState();
     final store = CourseBookmarksStore.instance;
+    // the answer in hand is drawn at once, then asked again: the profile opens after lessons that moved the bookmarks
     _items = store.cached(kProfileShelfLimit) ?? const [];
-    store.load(limit: kProfileShelfLimit).then((v) {
+    store.load(limit: kProfileShelfLimit, force: true).then((v) {
       if (mounted) setState(() => _items = v);
     });
   }

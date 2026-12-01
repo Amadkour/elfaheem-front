@@ -1,18 +1,21 @@
 // lib/features/engagement/milestone_share.dart — "You reached 50 % of the course!" (V5 E4b, owner decision 10).
 //
 //   offerMilestoneShare   called when a student's course page loads its bookmark: the highest milestone crossed
-//                         (50 or 100) that this device has not offered yet asks the server for its share
-//                         (POST /courses/{id}/milestones/{m}/share, idempotent) and opens [MilestoneShareSheet] once.
-//                         A milestone the server does not know / the student has not reached is remembered and
-//                         dropped quietly; a network failure is tried again on the next visit. Kill switch
+//                         (the server's list, default 50 / 100) that this device has not offered yet asks the server
+//                         for its share (POST /courses/{id}/milestones/{m}/share, idempotent) and opens
+//                         [MilestoneShareSheet] once, only when the server made it now and the page is on top. A
+//                         milestone the server does not know / the student has not reached is remembered and the
+//                         next lower one tried; a network failure is tried again on the next visit. Kill switch
 //                         engage.share_reward.
 //   MilestoneShareSheet   confetti (AppBurst, nothing under Reduce motion), the share card, the coupon when the server
-//                         gave one (409 reward_cap: none, the share still works) and Share.
+//                         gave one (by kind: percent / fixed / points, locked, used; 409 reward_cap: none, the share
+//                         still works) and Share.
 //   MilestoneShareCard    plain values, drawn inside a RepaintBoundary: the picture that is shared (course, milestone,
 //                         the student's first name, the app's logo and the link).
 //   milestoneShareText    the text that goes with it (always carries the link).
 library;
 
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
@@ -23,11 +26,13 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_identity.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_share_sheet.dart' show kShareLinksKey, showAppShareSheet;
 import 'package:flutter_education_app/design/motion/motion_burst.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/guest/guest_state.dart';
+import 'package:flutter_education_app/features/rewards/rewards_models.dart' show rewardsMoney;
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -35,19 +40,55 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'engagement_api.dart';
 
-/// The milestones a student can cross, highest first (the server may accept fewer: owner decision 10).
-const kStudentMilestones = [100, 50];
+/// The milestones the server offers when it has not said otherwise (owner decision 10). The 404 milestone_unknown
+/// answer names the configured ones (`milestones`), kept for the app's run in [milestoneList].
+const kStudentMilestones = [50, 100];
 
-/// The highest milestone of [percent] (0-100) not in [offered], or null.
-int? milestoneToOffer(int percent, Set<int> offered) {
-  for (final m in kStudentMilestones) {
-    if (percent >= m) return offered.contains(m) ? null : m;
+List<int> _serverMilestones = kStudentMilestones;
+
+/// The milestones asked for now: the server's list once a 404 named it, else [kStudentMilestones].
+List<int> get milestoneList => _serverMilestones;
+
+/// Forgets the server's list (tests).
+@visibleForTesting
+void resetMilestoneList() => _serverMilestones = kStudentMilestones;
+
+/// The highest milestone of [ms] (default [milestoneList]) that [percent] (0-100) reached and [offered] does not hold,
+/// or null. A remembered (refused or celebrated) one never blocks a lower one.
+int? milestoneToOffer(int percent, Set<int> offered, [List<int>? ms]) {
+  final list = [...(ms ?? milestoneList)]..sort((x, y) => y.compareTo(x));
+  for (final m in list) {
+    if (percent >= m && !offered.contains(m)) return m;
   }
   return null;
 }
 
+/// The `milestones` of a 404 milestone_unknown body (a list or "25,50"), sorted; null when it names none.
+List<int>? milestonesFromError(ApiException err) {
+  final body = ApiException.asMap(err.body);
+  final detail = body?['detail'];
+  final raw = (detail is Map ? detail['milestones'] : null) ?? body?['milestones'];
+  final parts = raw is List ? raw : (raw is String ? raw.split(',') : const []);
+  final out = <int>{
+    for (final p in parts)
+      if ((p is num ? p.toInt() : int.tryParse('$p'.trim())) case final int v when v > 0 && v <= 100) v,
+  }.toList()
+    ..sort();
+  return out.isEmpty ? null : out;
+}
+
 /// The app's name on a shared card / text: the admin-set identity, else the product name.
 String appShareName() => AppIdentity.instance.name.isNotEmpty ? AppIdentity.instance.name : 'NextBrain';
+
+/// The shared picture's file name: the app's share name as a slug, then the milestone ("nextbrain-50.png").
+String milestoneShareFileName(int milestone) {
+  final slug = appShareName()
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+  return '${slug.isEmpty ? 'share' : slug}-$milestone.png';
+}
 
 /// The words shared with the picture; [url] is always in it.
 String milestoneShareText({required String course, required int milestone, required String url}) {
@@ -63,31 +104,46 @@ String _firstName(String name) {
   return parts.isEmpty ? '' : parts.first;
 }
 
-/// The device's memory of offered milestones, per user and course.
+/// The device's memory of offered milestones, per user and course, and of the celebrations whose coupon may be
+/// asked for ONE more time (the share came without one).
 class MilestoneMemory {
   MilestoneMemory._();
 
   static String _key(int user, int course) => 'v5_engage_ms.$user.$course';
+  static String _retryKey(int user, int course) => 'v5_engage_ms_cp.$user.$course';
 
-  static Future<Set<int>> offered(int user, int course) async {
+  static Future<Set<int>> _read(String key) async {
     try {
       final p = await SharedPreferences.getInstance();
-      return {for (final s in p.getStringList(_key(user, course)) ?? const <String>[]) ?int.tryParse(s)};
+      return {for (final s in p.getStringList(key) ?? const <String>[]) ?int.tryParse(s)};
     } catch (_) {
       return {};
     }
   }
 
-  /// Remembers [ms] (a 100 % celebration also closes the 50 % one).
-  static Future<void> remember(int user, int course, Iterable<int> ms) async {
+  static Future<void> _write(String key, Set<int> v) async {
     try {
       final p = await SharedPreferences.getInstance();
-      final have = await offered(user, course);
-      await p.setStringList(_key(user, course), [for (final m in {...have, ...ms}) '$m']);
+      if (v.isEmpty) {
+        await p.remove(key);
+      } else {
+        await p.setStringList(key, [for (final m in v) '$m']);
+      }
     } catch (_) {
       // a device without storage asks the server again next time (idempotent there)
     }
   }
+
+  static Future<Set<int>> offered(int user, int course) => _read(_key(user, course));
+
+  /// Remembers [ms] (a 100 % celebration also closes the lower ones).
+  static Future<void> remember(int user, int course, Iterable<int> ms) async =>
+      _write(_key(user, course), {...await offered(user, course), ...ms});
+
+  /// The celebrations that came without a coupon and may ask for it once more.
+  static Future<Set<int>> couponRetry(int user, int course) => _read(_retryKey(user, course));
+
+  static Future<void> setCouponRetry(int user, int course, Set<int> ms) => _write(_retryKey(user, course), ms);
 }
 
 final Set<int> _busy = {};
@@ -96,7 +152,17 @@ final Set<int> _busy = {};
 @visibleForTesting
 Future<MilestoneShare> Function(int courseId, int milestone)? milestoneShareCall;
 
+/// The milestones a celebration of [m] closes: every known one up to it.
+Iterable<int> _upTo(int m) => {...milestoneList, ...kStudentMilestones, m}.where((x) => x <= m);
+
 /// Offers the share of the highest milestone of [courseId] crossed at [progress] (0..1), once per device. Never throws.
+///
+///   * the milestones asked for are the server's (a 404 names them); a refused one (403 / 404) is remembered and
+///     the next lower one is tried at once;
+///   * the sheet opens only when the server made the share now (`created`; an old server does not say: it opens)
+///     and the course page is still the top route; a covered page remembers nothing, the next visit asks again;
+///   * 409 reward_cap opens the sheet without a coupon and remembers nothing (a later month may pay);
+///   * a share without a coupon is remembered, and its coupon is asked for ONE more time on a later visit, quietly.
 Future<void> offerMilestoneShare(BuildContext context, int courseId, double progress, {required String courseTitle}) async {
   if (GuestState.active || engageOff(kEngageShareRewardKey) || _busy.contains(courseId)) return;
   UserModel? user;
@@ -106,31 +172,71 @@ Future<void> offerMilestoneShare(BuildContext context, int courseId, double prog
     return;
   }
   if (user == null || user.role != 'student') return;
+  final uid = user.id;
   final percent = (progress * 100).floor();
-  if (percent < kStudentMilestones.last) return;
+  final call = milestoneShareCall ?? const EngagementApi().shareMilestone;
   _busy.add(courseId);
   try {
-    final offered = await MilestoneMemory.offered(user.id, courseId);
-    final m = milestoneToOffer(percent, offered);
-    if (m == null) return;
-    MilestoneShare share;
-    try {
-      share = await (milestoneShareCall ?? const EngagementApi().shareMilestone)(courseId, m);
-    } catch (e) {
-      final err = ApiException.from(e);
-      // the server does not offer this one (a milestone it does not list, not reached there, not enrolled): drop it
-      if (err.statusCode == 403 || err.statusCode == 404) await MilestoneMemory.remember(user.id, courseId, [m]);
+    final offered = await MilestoneMemory.offered(uid, courseId);
+    MilestoneShare? share;
+    var asked = 0;
+    for (var tries = 0; tries < 4 && share == null; tries++) {
+      final m = milestoneToOffer(percent, offered);
+      if (m == null) break;
+      asked = m;
+      try {
+        share = await call(courseId, m);
+      } catch (e) {
+        final err = ApiException.from(e);
+        if (err.statusCode != 403 && err.statusCode != 404) return; // a network failure: the next visit asks again
+        // the server does not offer this one (a milestone it does not list, not reached there): drop it, try lower
+        if (err.statusCode == 404) {
+          final list = milestonesFromError(err);
+          if (list != null) _serverMilestones = list;
+        }
+        offered.add(m);
+        await MilestoneMemory.remember(uid, courseId, [m]);
+      }
+    }
+    if (share == null) {
+      await _retryCoupon(uid, courseId, call);
       return;
     }
     if (share.shareUrl.isEmpty) return;
-    await MilestoneMemory.remember(user.id, courseId, kStudentMilestones.where((x) => x <= m));
+    final m = share.milestone > 0 ? share.milestone : asked;
+    if (share.created == false) {
+      // made before (another device, or a visit whose sheet never opened): remembered, no sheet
+      if (!share.capped) await MilestoneMemory.remember(uid, courseId, _upTo(m));
+      return;
+    }
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return; // covered: the next visit offers it
+    if (!share.capped) {
+      await MilestoneMemory.remember(uid, courseId, _upTo(m));
+      if (share.coupon == null) {
+        await MilestoneMemory.setCouponRetry(uid, courseId, {...await MilestoneMemory.couponRetry(uid, courseId), m});
+      }
+    }
     if (!context.mounted) return;
-    await showAppSheet<void>(
+    final shown = share;
+    // not awaited: the course is free again while the sheet is open (all is remembered already)
+    unawaited(showAppSheet<void>(
       context,
-      (_) => MilestoneShareSheet(share: share, course: courseTitle, student: _firstName(user!.name)),
-    );
+      (_) => MilestoneShareSheet(share: shown, course: courseTitle, student: _firstName(user!.name)),
+    ));
   } finally {
     _busy.remove(courseId);
+  }
+}
+
+/// The one later ask for a celebration's coupon: no sheet (the server sends its own coupon notice). Never throws.
+Future<void> _retryCoupon(int uid, int courseId, Future<MilestoneShare> Function(int, int) call) async {
+  final retry = await MilestoneMemory.couponRetry(uid, courseId);
+  if (retry.isEmpty) return;
+  await MilestoneMemory.setCouponRetry(uid, courseId, {}); // once, whatever the answer
+  try {
+    await call(courseId, retry.reduce((a, b) => a > b ? a : b));
+  } catch (_) {
+    // quiet: the celebration already happened
   }
 }
 
@@ -145,7 +251,7 @@ class MilestoneShareSheet extends StatefulWidget {
 }
 
 class _MilestoneShareSheetState extends State<MilestoneShareSheet> {
-  final _card = GlobalKey();
+  final _card = GlobalKey(), _shareButton = GlobalKey();
   bool _sharing = false;
 
   @override
@@ -168,6 +274,12 @@ class _MilestoneShareSheetState extends State<MilestoneShareSheet> {
     }
   }
 
+  Rect? _origin() {
+    final b = _shareButton.currentContext?.findRenderObject();
+    if (b is! RenderBox || !b.hasSize) return null;
+    return b.localToGlobal(Offset.zero) & b.size;
+  }
+
   Future<void> _share() async {
     final s = widget.share;
     final text = milestoneShareText(course: widget.course, milestone: s.milestone, url: s.shareUrl);
@@ -181,7 +293,8 @@ class _MilestoneShareSheetState extends State<MilestoneShareSheet> {
       await SharePlus.instance.share(ShareParams(
         text: text,
         subject: widget.course,
-        files: png == null ? null : [XFile.fromData(png, name: 'nextbrain-${s.milestone}.png', mimeType: 'image/png')],
+        files: png == null ? null : [XFile.fromData(png, name: milestoneShareFileName(s.milestone), mimeType: 'image/png')],
+        sharePositionOrigin: _origin(), // the iPad's share popover points at the button
       ));
     } catch (_) {
       await Clipboard.setData(ClipboardData(text: text));
@@ -212,13 +325,16 @@ class _MilestoneShareSheetState extends State<MilestoneShareSheet> {
           AppBanner(icon: Icons.info_outline_rounded, text: 'v5_engage_ms_capped'.tr),
         const SizedBox(height: AppSpace.md),
         if (!AppConfig.disableList.contains(kShareLinksKey))
-          AppButton.primary(
-            key: const ValueKey('v5.engage.ms.share'),
-            label: 'v5_engage_ms_share'.tr,
-            icon: Icons.share_rounded,
-            busy: _sharing,
-            expand: true,
-            onPressed: _sharing ? null : _share,
+          KeyedSubtree(
+            key: _shareButton,
+            child: AppButton.primary(
+              key: const ValueKey('v5.engage.ms.share'),
+              label: 'v5_engage_ms_share'.tr,
+              icon: Icons.share_rounded,
+              busy: _sharing,
+              expand: true,
+              onPressed: _sharing ? null : _share,
+            ),
           ),
         const SizedBox(height: AppSpace.xs),
         AppButton.ghost(
@@ -294,7 +410,9 @@ class MilestoneShareCard extends StatelessWidget {
   }
 }
 
-/// The coupon the share earned: its value, code (copy) and when it ends.
+/// The reward the share earned, by kind: money off (percent, with its cap; fixed, in its currency) with the code to
+/// copy and when it ends; points added to the balance (no code); a locked coupon waits for friends (no code yet); a
+/// used one says so. The code is shown only with an end date ([MilestoneCoupon.copyable]).
 class MilestoneCouponView extends StatelessWidget {
   const MilestoneCouponView({super.key, required this.coupon});
 
@@ -305,45 +423,76 @@ class MilestoneCouponView extends StatelessWidget {
     showAppNotice('v5_engage_ms_code_copied'.tr);
   }
 
+  String get _valueLine {
+    if (coupon.points) return 'v5_engage_ms_points'.tr.replaceAll('{v}', rewardsMoney(coupon.value));
+    if (coupon.percent) {
+      final max = coupon.maxDiscount;
+      return max == null
+          ? 'v5_engage_ms_off_pct'.tr.replaceAll('{v}', coupon.valueText)
+          : 'v5_engage_ms_off_pct_max'.tr.replaceAll('{v}', coupon.valueText).replaceAll('{max}', rewardsMoney(max, coupon.currency));
+    }
+    return 'v5_engage_ms_off'.tr.replaceAll('{v}', rewardsMoney(coupon.value, coupon.currency));
+  }
+
+  String? get _stateLine {
+    if (coupon.points) return null;
+    if (coupon.locked) {
+      final n = coupon.unlockNeed;
+      if (n == null || n <= 0) return 'v5_engage_ms_locked'.tr;
+      return 'v5_engage_ms_locked_n'.tr.replaceAll(
+          '{friends}', countText(n, ar1: 'صديق واحد', ar2: 'صديقين', arFew: '{n} أصدقاء', arMany: '{n} صديقًا', en1: '1 friend', en: '{n} friends'));
+    }
+    if (coupon.redeemed) return 'v5_engage_ms_redeemed'.tr;
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final value = (coupon.percent ? 'v5_engage_ms_off_pct' : 'v5_engage_ms_off').tr.replaceAll('{v}', coupon.valueText);
     final ends = coupon.expiresAt;
+    final state = _stateLine;
+    final icon = coupon.points
+        ? Icons.stars_rounded
+        : coupon.locked
+            ? Icons.lock_outline_rounded
+            : Icons.local_offer_rounded;
     return AppCard(
       key: const ValueKey('v5.engage.ms.coupon'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.local_offer_rounded, color: c.primary, size: AppIconSize.lg),
+          Icon(icon, color: c.primary, size: AppIconSize.lg),
           const SizedBox(width: AppSpace.xs),
-          Expanded(child: Text(value, style: AppType.section(context))),
+          Expanded(child: Text(_valueLine, key: const ValueKey('v5.engage.ms.value'), style: AppType.section(context))),
         ]),
-        const SizedBox(height: AppSpace.xs),
-        Row(children: [
-          Expanded(
-            child: Container(
-              constraints: const BoxConstraints(minHeight: AppTouch.min),
-              alignment: AlignmentDirectional.centerStart,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-              decoration: BoxDecoration(color: c.inputBg, borderRadius: AppRadius.controlAll, border: Border.all(color: c.divider)),
-              child: Directionality(
-                textDirection: TextDirection.ltr,
-                child: SelectableText(coupon.code, key: const ValueKey('v5.engage.ms.code'), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+        if (state != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          Text(state, key: const ValueKey('v5.engage.ms.state'), style: AppType.body(context)),
+        ],
+        if (coupon.copyable && ends != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          Row(children: [
+            Expanded(
+              child: Container(
+                constraints: const BoxConstraints(minHeight: AppTouch.min),
+                alignment: AlignmentDirectional.centerStart,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                decoration: BoxDecoration(color: c.inputBg, borderRadius: AppRadius.controlAll, border: Border.all(color: c.divider)),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: SelectableText(coupon.code, key: const ValueKey('v5.engage.ms.code'), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: AppSpace.xs),
-          AppButton.tonal(
-            key: const ValueKey('v5.engage.ms.copy'),
-            label: 'v5_engage_ms_copy'.tr,
-            icon: Icons.copy_rounded,
-            onPressed: _copy,
-          ),
-        ]),
-        if (ends != null) ...[
+            const SizedBox(width: AppSpace.xs),
+            AppButton.tonal(
+              key: const ValueKey('v5.engage.ms.copy'),
+              label: 'v5_engage_ms_copy'.tr,
+              icon: Icons.copy_rounded,
+              onPressed: _copy,
+            ),
+          ]),
           const SizedBox(height: AppSpace.xs),
-          Text('v5_engage_ms_ends'.tr.replaceAll('{when}', AppTime.dateTime(ends)),
-              key: const ValueKey('v5.engage.ms.ends'), style: AppType.meta(context)),
+          Text('v5_engage_ms_ends'.tr.replaceAll('{when}', AppTime.dateTime(ends)), key: const ValueKey('v5.engage.ms.ends'), style: AppType.meta(context)),
         ],
       ]),
     );
