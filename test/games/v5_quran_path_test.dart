@@ -108,8 +108,19 @@ class FakePathsApi extends PathsApi {
   }
 }
 
-/// Surah 112 of the fixture, as `GET /games/paths/{id}` answers it (one surah file, a window per ayah).
-List<(int, int, String)> ikhlas() => [for (final a in hardAyat()) if (a.$1 == 112) a];
+/// The basmala as the server stores it (ayah 1:1 of the fixture).
+String basmalaText() => hardAyat().firstWhere((a) => a.$1 == 1 && a.$2 == 1).$3;
+
+/// Surah 112 of the fixture, as `GET /games/paths/{id}` answers it (one surah file, a window per ayah). The Tanzil
+/// file writes the basmala in front of ayah 1; the server stores ayah 1 without it (the split rule) and sends the
+/// basmala on its own, so the fixture line is cut the same way here.
+List<(int, int, String)> ikhlas() {
+  final b = basmalaText();
+  return [
+    for (final a in hardAyat())
+      if (a.$1 == 112) (a.$1, a.$2, a.$2 == 1 && a.$3.startsWith('$b ') ? a.$3.substring(b.length + 1) : a.$3),
+  ];
+}
 
 Map<String, dynamic> stage(int n, String key, {bool locked = false, bool passed = false, int stars = 0, int? gameId}) =>
     {'stage': n, 'key': key, 'game_id': gameId ?? 900 + n, 'template': n > 2 ? 'verse_builder' : null, 'locked': locked, 'passed': passed, 'stars': stars};
@@ -180,7 +191,7 @@ Map<String, dynamic> nahwJson() => {
       ],
     };
 
-PathDetail detail({bool audio = true, List<(int, int, String)>? ayat}) {
+PathDetail detail({bool audio = true, List<(int, int, String)>? ayat, bool basmala = true}) {
   final rows = ayat ?? ikhlas();
   return PathDetail.fromJson({
     ...pathJson(2),
@@ -197,6 +208,7 @@ PathDetail detail({bool audio = true, List<(int, int, String)>? ayat}) {
         },
     ],
     'ayat_count': rows.length,
+    'basmala': basmala ? basmalaText() : null,
     'surah': {'number': 112, 'name_ar': 'الإخلاص', 'name_en': 'Al-Ikhlas', 'ayat': 4},
     'reciter': {'key': 'husary', 'name_ar': 'الحصري', 'name_en': 'Al-Husary'},
     'attribution': {'text': 'Tanzil.net', 'url': 'https://tanzil.net'},
@@ -525,6 +537,39 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('the basmala heads the opening of a surah: a header, not an ayah; absent when the server sends none', (tester) async {
+      final rows = ikhlas();
+      expect(rows.first.$3.startsWith(basmalaText()), isFalse, reason: 'ayah 1 is the split form');
+      final player = await open(tester);
+      final head = tester.widget<Text>(find.byKey(const ValueKey('v5.path.basmala')));
+      expect(head.data, basmalaText());
+      expect(head.style!.fontFamily, AppFonts.quranFamily);
+      expect(head.textDirection, TextDirection.rtl);
+      // above ayah 1, with no number of its own, and ayah 1 is still exactly the server's ayah 1
+      expect(tester.getCenter(find.byType(BasmalaHeader)).dy, lessThan(tester.getCenter(find.byKey(const ValueKey('v5.path.ayah.0'))).dy));
+      expect(find.descendant(of: find.byType(BasmalaHeader), matching: find.byType(AyahMarker)), findsNothing);
+      expect(find.byType(AyahMarker), findsNWidgets(rows.length));
+      expect(ayahText(tester, 'v5.path.ayah.0').textSpan!.toPlainText(includePlaceholders: false), rows[0].$3);
+      // not playable, not highlighted, not faded by the hide-words mode
+      await tester.tap(find.byKey(const ValueKey('v5.path.basmala')), warnIfMissed: false);
+      await settle(tester);
+      expect(player.playing, isFalse);
+      expect(voice.plays, isEmpty);
+      for (var i = 0; i < kHideLevels; i++) {
+        await tester.tap(find.byKey(const ValueKey('v5.path.hide')));
+        await settle(tester, 1);
+        final t = tester.widget<Text>(find.byKey(const ValueKey('v5.path.basmala')));
+        expect(t.data, basmalaText());
+        expect(t.style!.color!.a, 1);
+      }
+
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, d: detail(basmala: false));
+      expect(find.byKey(const ValueKey('v5.path.basmala')), findsNothing);
+      expect(find.byType(BasmalaHeader), findsNothing);
+      expect(ayahText(tester, 'v5.path.ayah.0').textSpan!.toPlainText(includePlaceholders: false), rows[0].$3);
+    });
+
     testWidgets('no recitation on the server: the text and the stage still work, the player rests', (tester) async {
       var done = 0;
       final player = await open(tester, d: detail(audio: false), onDone: () => done++);
@@ -616,9 +661,17 @@ void main() {
       Text ayah() => ayahText(tester, 'v5.path.recite.ayah.0');
       expect(ayah().textSpan!.toPlainText(includePlaceholders: false), rows[0].$3);
       expect(ayah().style!.fontFamily, AppFonts.quranFamily);
+      // the surah's opening sits over its first ayah and stays when the text is hidden
+      expect(tester.widget<Text>(find.byKey(const ValueKey('v5.path.basmala'))).data, basmalaText());
       await tester.tap(find.byKey(const ValueKey('v5.path.recite.eye')));
       await settle(tester);
       expect(ayah().textSpan!.toPlainText(includePlaceholders: false), rows[0].$3);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('v5.path.basmala'))).style!.color!.a, 1);
+      // it is not an ayah: the self-check still has one mark per ayah, and the second ayah has no header
+      expect(find.text('Ayah 1 of 4'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('v5.path.recite.got')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('v5.path.basmala')), findsNothing);
       expect(find.byType(EditableText), findsNothing);
     });
 
