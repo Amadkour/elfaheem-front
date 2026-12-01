@@ -1110,6 +1110,9 @@ class _CoursePageState extends State<_CoursePage> {
     final hours = c.totalHours.toStringAsFixed(c.totalHours % 1 == 0 ? 0 : 1);
 
     return SubjectSpace(
+      courseId: int.tryParse(c.id),
+      imageUrl: c.imageUrl.isNotEmpty ? c.imageUrl : null,
+      onCertificate: (_) => openCourseCertificates(context),
       title: title,
       subject: c.setup.subject?.nameEn ?? c.setup.subject?.nameAr ?? c.category?.nameEn ?? c.category?.nameAr,
       grade: _subjectGrade(c),
