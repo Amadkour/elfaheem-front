@@ -46,6 +46,14 @@ String engageFieldName(String key) => switch (key) {
       _ => key,
     };
 
+/// A reward rule the share may pay with (the server refuses others, 400 engagement_bad_value): a milestone rule that
+/// gives a coupon (percent or fixed) at once, not one locked until friends join.
+bool engageRuleEligible(RewardRule r) =>
+    r.id != null &&
+    r.trigger == 'milestone' &&
+    (r.rewardKind == 'coupon_percent' || r.rewardKind == 'coupon_fixed') &&
+    (r.unlockReferrals ?? 0) <= 0;
+
 String engageChannelName(String v) => switch (v) {
       'push' => 'v5_engage_ch_push'.tr,
       'in_app' => 'v5_engage_ch_in_app'.tr,
@@ -104,7 +112,10 @@ class _AdminEngagementPageState extends State<AdminEngagementPage> {
         _loadedAt = DateTime.now().toUtc();
       });
     } catch (e) {
-      if (mounted) setState(() => _error = appErrorMessage(e));
+      if (!mounted) return;
+      // a refresh over a drawn page keeps it (and its draft) and says why nothing changed
+      if (_draft != null) showAppNotice(appErrorMessage(e), error: true);
+      setState(() => _error = appErrorMessage(e));
       return;
     }
     // the rule list and the parents' switch are extras: a failure leaves their rows quieter, never the page
@@ -183,7 +194,12 @@ class _AdminEngagementPageState extends State<AdminEngagementPage> {
     final d = _draft;
     if (d == null) return;
     final m = from ? d.quietFromMin : d.quietToMin;
-    final picked = await showTimePicker(context: context, initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60));
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
+      // the platform's 12h / 24h, as every clock on the page (AppTime.clockMinutes)
+      builder: (ctx, child) => MediaQuery(data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: AppTime.use24h), child: child!),
+    );
     if (picked == null) return;
     final v = picked.hour * 60 + picked.minute;
     _edit((s) => from ? s.copyWith(quietFromMin: v) : s.copyWith(quietToMin: v));
@@ -295,7 +311,7 @@ class EngagementSettingsForm extends StatelessWidget {
       ]);
     }
 
-    final milestoneRules = [for (final r in rules) if (r.id != null && (r.trigger == 'milestone' || r.id == draft.shareRewardRuleId)) r];
+    final milestoneRules = [for (final r in rules) if (engageRuleEligible(r)) r];
     final lang = AppConfig.lang;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppSettingsGroup(

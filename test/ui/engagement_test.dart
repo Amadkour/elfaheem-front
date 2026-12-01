@@ -123,9 +123,30 @@ void main() {
     mockRequestPlugins();
     CourseBookmarksStore.instance
       ..clear()
-      ..loader = null;
+      ..loader = null
+      ..userOf = null;
     milestoneShareCall = null;
+    resetMilestoneList();
   });
+
+  // a student signed in, a page whose context offers the share; returns that context
+  Future<BuildContext> offerHost(WidgetTester tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1400, 2400); // the whole sheet built (its body is a lazy list)
+    addTearDown(tester.view.reset);
+    final auth = await _student();
+    late BuildContext ctx;
+    await tester.pumpWidget(ChangeNotifierProvider<MyAuthProvider>.value(
+      value: auth,
+      child: layoutHost(Builder(builder: (c) {
+        ctx = c;
+        return const SizedBox();
+      })),
+    ));
+    return ctx;
+  }
+
+  Widget coupon(Map<String, dynamic> j) => SingleChildScrollView(child: MilestoneCouponView(coupon: MilestoneCoupon.maybe(j)!));
 
   group('next lesson after a game (E4a)', () {
     testWidgets('opens the course of the latest bookmark', (tester) async {
@@ -167,8 +188,141 @@ void main() {
       expect(s, contains('Algebra'));
       expect(milestoneToOffer(55, {}), 50);
       expect(milestoneToOffer(100, {50}), 100);
-      expect(milestoneToOffer(100, {100}), isNull);
+      expect(milestoneToOffer(100, {100, 50}), isNull);
       expect(milestoneToOffer(40, {}), isNull);
+      // a refused (remembered) milestone never blocks a lower one
+      expect(milestoneToOffer(100, {100}), 50);
+      // the server's own list
+      expect(milestoneToOffer(80, {}, [25, 75]), 75);
+      expect(milestoneToOffer(80, {75}, [25, 75]), 25);
+      expect(milestoneToOffer(20, {}, [25, 75]), isNull);
+      expect(milestoneShareFileName(50), endsWith('-50.png'));
+      expect(milestoneShareFileName(50), isNot(contains(' ')));
+    });
+
+    testWidgets('404 milestone_unknown names the list: the next one is asked at once', (tester) async {
+      final ctx = await offerHost(tester);
+      final asked = <int>[];
+      milestoneShareCall = (cid, m) async {
+        asked.add(m);
+        if (m == 50) {
+          throw ApiException(message: 'x', statusCode: 404, code: 'milestone_unknown', body: {
+            'detail': {'code': 'milestone_unknown', 'milestones': [25, 75]},
+          });
+        }
+        return MilestoneShare.fromJson({'share_url': 'https://nextbrain.site/s/ms/q', 'milestone': m, 'created': true});
+      };
+      offerMilestoneShare(ctx, 7, 0.8, courseTitle: 'Algebra');
+      await tester.pumpAndSettle();
+      expect(asked, [50, 75]);
+      expect(milestoneList, [25, 75]);
+      expect(find.byKey(const ValueKey('v5.engage.ms.card')), findsOneWidget);
+    });
+
+    testWidgets('created == false: remembered, no sheet', (tester) async {
+      final ctx = await offerHost(tester);
+      var calls = 0;
+      milestoneShareCall = (cid, m) async {
+        calls++;
+        return MilestoneShare.fromJson({'share_url': 'https://nextbrain.site/s/ms/q', 'milestone': m, 'created': false});
+      };
+      offerMilestoneShare(ctx, 7, 0.55, courseTitle: 'Algebra');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('v5.engage.ms.card')), findsNothing);
+      expect(await MilestoneMemory.offered(7, 7), contains(50));
+      offerMilestoneShare(ctx, 7, 0.55, courseTitle: 'Algebra');
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+    });
+
+    testWidgets('409 reward_cap: the sheet opens, nothing is remembered', (tester) async {
+      final ctx = await offerHost(tester);
+      var calls = 0;
+      milestoneShareCall = (cid, m) async {
+        calls++;
+        return _share(coupon: false, capped: true);
+      };
+      offerMilestoneShare(ctx, 7, 0.55, courseTitle: 'Algebra');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('v5.engage.ms.card')), findsOneWidget);
+      expect(await MilestoneMemory.offered(7, 7), isEmpty);
+      expect(await MilestoneMemory.couponRetry(7, 7), isEmpty);
+      await tester.tap(find.byKey(const ValueKey('v5.engage.ms.close')));
+      await tester.pumpAndSettle();
+      offerMilestoneShare(ctx, 7, 0.55, courseTitle: 'Algebra');
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+    });
+
+    testWidgets('no coupon: remembered, ONE quiet retry later with no sheet', (tester) async {
+      final ctx = await offerHost(tester);
+      var calls = 0;
+      milestoneShareCall = (cid, m) async {
+        calls++;
+        return _share(coupon: false);
+      };
+      offerMilestoneShare(ctx, 7, 0.55, courseTitle: 'Algebra');
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+      expect(await MilestoneMemory.couponRetry(7, 7), {50});
+      await tester.tap(find.byKey(const ValueKey('v5.engage.ms.close')));
+      await tester.pumpAndSettle();
+      offerMilestoneShare(ctx, 7, 0.55, courseTitle: 'Algebra'); // the retry: no sheet
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+      expect(find.byKey(const ValueKey('v5.engage.ms.card')), findsNothing);
+      offerMilestoneShare(ctx, 7, 0.55, courseTitle: 'Algebra'); // only once
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+    });
+
+    testWidgets('the page is covered: no sheet, nothing remembered', (tester) async {
+      final ctx = await offerHost(tester);
+      Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('lesson'))));
+      await tester.pumpAndSettle();
+      milestoneShareCall = (cid, m) async => _share();
+      offerMilestoneShare(ctx, 7, 0.55, courseTitle: 'Algebra');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('v5.engage.ms.card')), findsNothing);
+      expect(await MilestoneMemory.offered(7, 7), isEmpty);
+    });
+
+    test('coupon kinds: an unknown kind is no coupon', () {
+      expect(MilestoneCoupon.maybe({'code': 'X', 'kind': 'voucher', 'value': 5}), isNull);
+      expect(MilestoneCoupon.maybe(null), isNull);
+      final c = MilestoneCoupon.maybe({'code': 'X', 'kind': 'coupon_fixed', 'value': 30, 'currency': 'EGP'})!;
+      expect(c.kind, 'fixed');
+      expect(c.copyable, isFalse); // no end date: never a code to copy
+    });
+
+    testWidgets('coupon kinds: percent with its cap, fixed in its currency, points, locked, no expiry', (tester) async {
+      await tester.pumpWidget(layoutHost(coupon({
+        'code': 'MS-1', 'expires_at': '2026-12-04T10:00:00', 'kind': 'coupon_percent', 'value': 10, 'max_discount': 100,
+        'currency': 'EGP', 'status': 'active',
+      })));
+      expect(find.text('10% off your next course, up to 100 EGP'), findsOneWidget);
+      expect(find.text('MS-1'), findsOneWidget);
+
+      await tester.pumpWidget(layoutHost(coupon({
+        'code': 'MS-2', 'expires_at': '2026-12-04T10:00:00', 'kind': 'coupon_fixed', 'value': 30, 'currency': 'EGP',
+      })));
+      expect(find.text('30 EGP off your next course'), findsOneWidget);
+      expect(find.byKey(const ValueKey('v5.engage.ms.copy')), findsOneWidget);
+
+      await tester.pumpWidget(layoutHost(coupon({'kind': 'points', 'value': 50})));
+      expect(find.text('50 points added to your balance'), findsOneWidget);
+      expect(find.byKey(const ValueKey('v5.engage.ms.code')), findsNothing);
+
+      await tester.pumpWidget(layoutHost(coupon({
+        'code': 'MS-3', 'expires_at': '2026-12-04T10:00:00', 'kind': 'coupon_percent', 'value': 10, 'status': 'locked',
+        'unlock': {'need': 3, 'have': 1},
+      })));
+      expect(find.text('Your coupon unlocks after 3 friends join through your link'), findsOneWidget);
+      expect(find.byKey(const ValueKey('v5.engage.ms.code')), findsNothing);
+
+      await tester.pumpWidget(layoutHost(coupon({'code': 'MS-4', 'kind': 'coupon_percent', 'value': 10})));
+      expect(find.byKey(const ValueKey('v5.engage.ms.code')), findsNothing);
+      expect(find.byKey(const ValueKey('v5.engage.ms.ends')), findsNothing);
     });
 
     testWidgets('the coupon is shown once, with its expiry', (tester) async {
@@ -232,6 +386,16 @@ void main() {
       expect(find.text('This month\'s rewards are used up. Your share still counts.'), findsOneWidget);
     });
 
+    testWidgets('layout: every coupon kind', (tester) async {
+      for (final j in [
+        {'kind': 'points', 'value': 1500},
+        {'kind': 'coupon_percent', 'value': 10, 'status': 'locked', 'unlock': {'need': 12}},
+        {'code': 'MS-7Q2K', 'kind': 'coupon_fixed', 'value': 1250.5, 'currency': 'EGP', 'expires_at': '2026-12-04T10:00:00'},
+      ]) {
+        await expectNoLayoutErrors(tester, () => coupon(j));
+      }
+    });
+
     testWidgets('layout: sheet with a coupon, and the card', (tester) async {
       await expectNoLayoutErrors(tester,
           () => SingleChildScrollView(child: MilestoneShareSheet(share: _share(), course: 'Mathematics for the fifth grade, second term', student: 'Sara')));
@@ -255,6 +419,9 @@ void main() {
       await tester.pumpWidget(layoutHost(EngagementNudgesTile(api: _Nudges())));
       await tester.pump();
       expect(find.text('Reminders to come back and play'), findsNothing);
+      // neutral words: the cap and the quiet hours are the super admin's to set, the row promises neither
+      expect('v5_engage_nudges_sub'.tr, isNot(contains('twice')));
+      expect('v5_engage_nudges_sub'.tr, isNot(contains('night')));
       AppConfig.disableList = [];
       await expectNoLayoutErrors(tester, () => EngagementNudgesTile(api: _Nudges()));
     });
@@ -294,6 +461,14 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
+    test('the reward picker lists only the rules the server accepts', () {
+      expect(engageRuleEligible(const RewardRule(id: 1, trigger: 'milestone', rewardKind: 'coupon_percent')), isTrue);
+      expect(engageRuleEligible(const RewardRule(id: 2, trigger: 'milestone', rewardKind: 'coupon_fixed')), isTrue);
+      expect(engageRuleEligible(const RewardRule(id: 3, trigger: 'milestone', rewardKind: 'points')), isFalse);
+      expect(engageRuleEligible(const RewardRule(id: 4, trigger: 'champion_weekly')), isFalse);
+      expect(engageRuleEligible(const RewardRule(id: 5, trigger: 'milestone', unlockReferrals: 3)), isFalse);
+    });
+
     testWidgets('layout', (tester) async {
       await expectNoLayoutErrors(tester, () => AdminEngagementPage(api: _Admin(), rewards: _Rules(), modules: const _Modules()), scaffold: false);
     });
@@ -325,6 +500,36 @@ void main() {
   });
 
   group('course books shelf (B3)', () {
+    test('kept for one account: another user never reads it, a sign-out clears it', () async {
+      var user = 1;
+      CourseBookmarksStore.instance
+        ..userOf = (() => user)
+        ..loader = (limit) async => [_item(3)];
+      await CourseBookmarksStore.instance.load(limit: 12);
+      expect(CourseBookmarksStore.instance.cached(12), isNotNull);
+      user = 2;
+      expect(CourseBookmarksStore.instance.cached(12), isNull);
+      await CourseBookmarksStore.instance.load(limit: 12);
+      CourseBookmarksStore.instance.clear(); // ProfileProvider.logout / deleteAccount
+      expect(CourseBookmarksStore.instance.cached(12), isNull);
+      final src = File('lib/features/profile/profile_provider.dart').readAsStringSync();
+      expect('CourseBookmarksStore.instance.clear()'.allMatches(src).length, 2);
+    });
+
+    testWidgets('draws the kept answer, then asks again', (tester) async {
+      var calls = 0;
+      CourseBookmarksStore.instance.loader = (limit) async {
+        calls++;
+        return [_item(3, title: calls == 1 ? 'Physics' : 'Chemistry')];
+      };
+      await CourseBookmarksStore.instance.load(limit: kProfileShelfLimit);
+      await tester.pumpWidget(layoutHost(SingleChildScrollView(child: ProfileCourseBookShelf(onOpen: (_, _) {}))));
+      expect(find.byKey(const ValueKey('v5.book.shelf')), findsOneWidget); // the first frame, from the cache
+      await tester.pump();
+      await tester.pump();
+      expect(calls, 2);
+    });
+
     testWidgets('one book per course, opens it; empty hides the shelf', (tester) async {
       CourseBookmarksStore.instance.loader = (limit) async => [_item(3, title: 'Physics'), _item(4, title: 'Arabic grammar', progress: 100)];
       int? opened;

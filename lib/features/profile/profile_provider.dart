@@ -19,6 +19,7 @@ import 'package:flutter_education_app/features/payments/enrollment_request/teach
 import 'package:flutter_education_app/features/profile/teacher/switch_device_requests/teacher_device_requests_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter_education_app/features/games/bases/runner_art.dart' show RunnerGarage;
+import 'package:flutter_education_app/features/engagement/engagement_api.dart' show CourseBookmarksStore;
 
 enum PasswordStep { form, otp }
 
@@ -276,6 +277,7 @@ class ProfileProvider extends BaseProvider {
     await _api.clearTokens();
     LiveEventsClient.instance.sessionChanged();
     RunnerGarage.instance.reset(); // V5: the next account never sees this one's car
+    CourseBookmarksStore.instance.clear(); // V5: nor this one's course books
     _reset();
 
     if (context.mounted) {
@@ -316,6 +318,7 @@ class ProfileProvider extends BaseProvider {
         await _api.clearTokens();
         LiveEventsClient.instance.sessionChanged();
         RunnerGarage.instance.reset(); // V5: the next account never sees this one's car
+        CourseBookmarksStore.instance.clear(); // V5: nor this one's course books
         _reset();
 
         if (context.mounted) {
