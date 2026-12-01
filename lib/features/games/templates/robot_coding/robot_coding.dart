@@ -560,6 +560,12 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
   String? _msg;
   bool _msgGood = false, _reached = false, _canNext = false;
   Timer? _auto;
+
+  /// The auto-advance was due while the round was paused: it is armed again on resume.
+  bool _autoWanted = false;
+
+  /// The run being animated (resumed after a pause).
+  RobotPlan? _runPlan;
   final RobotBoardCache _boardCache = RobotBoardCache();
 
   GameSession get s => widget.session;
@@ -573,7 +579,43 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
   void initState() {
     super.initState();
     _move.addListener(_onMove);
+    s.addListener(_onSession);
     _nextItem();
+  }
+
+  /// The run animation and the auto-advance stand still while the round is paused and go on when it runs again.
+  void _onSession() {
+    if (!mounted) return;
+    if (s.paused) {
+      if (_phase == _Phase.playing && _move.isAnimating) _move.stop();
+      if (_auto?.isActive ?? false) {
+        _auto!.cancel();
+        _autoWanted = true;
+      }
+    } else if (!s.finished) {
+      final plan = _runPlan;
+      if (_phase == _Phase.playing && plan != null && !_move.isAnimating) _forward(plan, _gen);
+      if (_autoWanted) _armAuto();
+    }
+  }
+
+  void _forward(RobotPlan plan, int gen) {
+    _move.forward().then((_) => _finishRun(plan, gen), onError: (_) {});
+  }
+
+  void _armAuto() {
+    _autoWanted = false;
+    _auto?.cancel();
+    if (widget.advanceMs <= 0) return;
+    final g = _gen;
+    _auto = Timer(Duration(milliseconds: widget.advanceMs), () {
+      if (!mounted || g != _gen || _phase != _Phase.done) return;
+      if (s.paused) {
+        _autoWanted = true;
+        return;
+      }
+      _nextItem();
+    });
   }
 
   @override
@@ -584,6 +626,7 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
 
   @override
   void dispose() {
+    s.removeListener(_onSession);
     _auto?.cancel();
     _move.dispose();
     _pulse.dispose();
@@ -603,6 +646,7 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
 
   void _nextItem() {
     _auto?.cancel();
+    _autoWanted = false;
     for (var i = _item + 1; i < s.items.length; i++) {
       if (s.items[i].type != ItemType.program) continue;
       _item = i;
@@ -738,6 +782,8 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
     final plan = planRobotRun(_body, _toks);
     final gen = ++_gen;
     _auto?.cancel();
+    _autoWanted = false;
+    _runPlan = plan;
     setState(() {
       _frames = plan.frames;
       _owner = plan.owner;
@@ -753,7 +799,9 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
       return;
     }
     _move.duration = Duration(milliseconds: _stepMs * steps);
-    _move.forward(from: 0).then((_) => _finishRun(plan, gen), onError: (_) {});
+    _move.value = 0;
+    // a paused round: the robot waits on its first square until the round runs again
+    if (!s.paused) _forward(plan, gen);
   }
 
   void _finishRun(RobotPlan plan, int gen) {
@@ -784,14 +832,7 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
       _say(t('لم يصل بعد إلى الهدف', 'Not at the goal yet'));
     }
     setState(() {});
-    if (r.points == 2 || _runs >= kProgramRuns) {
-      final g = _gen;
-      if (widget.advanceMs > 0) {
-        _auto = Timer(Duration(milliseconds: widget.advanceMs), () {
-          if (mounted && g == _gen && _phase == _Phase.done) _nextItem();
-        });
-      }
-    }
+    if (r.points == 2 || _runs >= kProgramRuns) _armAuto();
   }
 
   void _step() {

@@ -19,9 +19,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show translate;
-import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferred;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
+import 'package:flutter_education_app/features/games/core/deferred_hold.dart';
 import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart';
@@ -71,8 +71,9 @@ class SoldierLoader extends StatefulWidget {
   State<SoldierLoader> createState() => _SoldierLoaderState();
 }
 
-class _SoldierLoaderState extends State<SoldierLoader> {
-  bool _ready = false, _failed = false;
+class _SoldierLoaderState extends State<SoldierLoader> with DeferredRoundHold<SoldierLoader> {
+  @override
+  GameSession get holdSession => widget.session;
 
   @override
   void initState() {
@@ -80,25 +81,18 @@ class _SoldierLoaderState extends State<SoldierLoader> {
     _load();
   }
 
-  void _load() {
-    _failed = false;
-    loadDeferred('games.$kSoldierKey', view.loadLibrary).then((_) {
-      if (mounted) setState(() => _ready = true);
-    }, onError: (Object _) {
-      if (mounted) setState(() => _failed = true);
-    });
-  }
+  void _load() => loadHeld('games.$kSoldierKey', view.loadLibrary);
 
   @override
   Widget build(BuildContext context) {
-    if (_ready) return view.SoldierView(session: widget.session, silent: widget.silent, touch: widget.touch);
+    if (ready) return view.SoldierView(session: widget.session, silent: widget.silent, touch: widget.touch);
     final p = AgeThemeScope.of(context).palette;
     // the grass the game opens on, so the part's download never flashes the page behind it
     final grass = Color.lerp(p.near, p.mid, 0.3)!;
     return ColoredBox(
       color: grass,
       child: SizedBox.expand(
-        child: !_failed
+        child: !failed
             ? null
             : Center(
                 child: Padding(

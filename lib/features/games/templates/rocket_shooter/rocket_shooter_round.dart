@@ -63,10 +63,12 @@ bool shooterPlays(GameItem item) {
       return item.body['answer'] is bool || item.body['answer'] is num;
     case ItemType.mcq:
       final n = (item.body['options'] as List?)?.length ?? 0;
-      return n >= 2 && item.body['answer'] is num;
+      final a = item.body['answer'];
+      // an answer outside the options would be a wave no shot can clear
+      return n >= 2 && a is num && a >= 0 && a < n;
     case ItemType.selectAll:
       final n = (item.body['options'] as List?)?.length ?? 0;
-      return n >= 2 && (item.body['answers'] as List? ?? const []).isNotEmpty;
+      return n >= 2 && item.intList('answers').any((a) => a >= 0 && a < n);
     default:
       return false;
   }
@@ -91,12 +93,19 @@ ShooterWave _wave(GameItem item, String lang, String yes, String no, {required b
   for (var i = 0; i < texts.length; i++) {
     if (seen.add(i)) order.add(i);
   }
+  final shown = order.take(kShooterMaxOptions).toList();
+  // never cut a right option off the sky (Soldier's rule)
+  for (final r in right) {
+    if (r < 0 || r >= texts.length || shown.contains(r)) continue;
+    final at = shown.lastIndexWhere((i) => !right.contains(i));
+    if (at >= 0) shown[at] = r;
+  }
   return ShooterWave(
     item: item.n,
     prompt: prompt,
     boss: boss || multi,
     multi: multi,
-    options: [for (final i in order.take(kShooterMaxOptions)) ShooterOption(i, texts[i], correct: right.contains(i))],
+    options: [for (final i in shown) ShooterOption(i, texts[i], correct: right.contains(i))],
   );
 }
 

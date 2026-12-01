@@ -266,6 +266,16 @@ class _GamePlayPageState extends State<GamePlayPage> {
     } catch (_) {}
   }
 
+  /// A signed-in student (never a teacher, an admin or a guest): only they get the next-lesson card.
+  bool _student() {
+    if (GuestState.active) return false;
+    try {
+      return context.read<MyAuthProvider>().currentUser?.role == 'student';
+    } catch (_) {
+      return false;
+    }
+  }
+
   int? _uid() {
     if (widget.userId != null) return widget.userId;
     try {
@@ -488,7 +498,7 @@ class _GamePlayPageState extends State<GamePlayPage> {
       v4: _v4,
     );
     if (mounted) setState(() => _sub = sub);
-    GameFeedback.instance.play(GameSound.finish);
+    // the finish sound is the session shell's (GameFxKind.finish), which keeps a calm / sacred round quiet
     if (_fromPool) {
       final uid = _uid(), ids = _itemIds;
       if (uid != null && ids != null) _cache.markPlayed(uid, _game.id, ids);
@@ -723,6 +733,8 @@ class _GamePlayPageState extends State<GamePlayPage> {
           saveError: sub?.error,
           onRetrySave: waiting && !_saving ? _send : null,
           guest: GuestState.active,
+          // V5 E4a: the next lesson of the latest course (next_lesson_card.dart), for a student only
+          nextLesson: _student() ? const GameNextLessonCard() : null,
           kept: kept,
           onReplay: waiting ? null : _replay,
           onDone: () => Navigator.of(context).maybePop(),
@@ -763,8 +775,12 @@ class GamePlayView extends StatelessWidget {
     this.profile,
     this.unreadable = false,
     this.extras,
+    this.nextLesson,
     this.onRestart,
   });
+
+  /// Drawn under the result, after [extras] (the page passes the next-lesson card to a student; null = nothing).
+  final Widget? nextLesson;
 
   /// The guard's "Try again" for a v4 round: draw the level again. Null = build the template again.
   final VoidCallback? onRestart;
@@ -845,7 +861,7 @@ class GamePlayView extends StatelessWidget {
           rankToday: rankToday,
         ),
         ?extras,
-        if (!guest) const GameNextLessonCard(), // V5 E4a: the next lesson of the latest course (next_lesson_card.dart)
+        ?nextLesson,
         if (leaderboard != null) ...[const SizedBox(height: AppSpace.lg), leaderboard!],
       ]);
     } else if (v4Session != null && kGameTemplates[game.engine] != null) {

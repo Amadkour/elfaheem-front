@@ -189,6 +189,18 @@ void main() {
     RunnerGarage.instance.reset();
   });
 
+  group('v5 fix 18: the signs free their painters', () {
+    test('a new fork frees the old words; the removal frees the last ones, once', () {
+      final g = game();
+      g.showGate(const RunnerGate(labels: ['a', 'b', 'c']));
+      g.showGate(const RunnerGate(labels: ['d', 'e']));
+      g.showGate(const RunnerGate(labels: ['f', 'g', 'h', 'i']));
+      g.onRemove();
+      // a second removal finds nothing left to free (a TextPainter disposed twice asserts)
+      g.onRemove();
+    });
+  });
+
   group('steering (findings 1, 8)', () {
     test('arrows and A / D steer one lane a press; a held key repeats', () {
       final input = GameInput();

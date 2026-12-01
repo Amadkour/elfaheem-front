@@ -394,6 +394,8 @@ class LaneRunnerGame extends FlameGame with GuardedFlame {
     _chosen = -1;
     for (var i = 0; i < 4; i++) {
       _signs[i] = _Sign.plain;
+      // the old fork's words are laid-out painters: free them before the new ones
+      _plates[i]?.dispose();
       _plates[i] = i < g.lanes
           ? _Plate(g.labels[i], theme.palette, quran: g.quran, calm: calm, outline: theme.outline, good: good, bad: bad, lane: g.badges ? runnerLaneColor(theme.palette, i) : null)
           : null;
@@ -1285,6 +1287,10 @@ class LaneRunnerGame extends FlameGame with GuardedFlame {
       c.dispose();
     }
     _car.clear();
+    for (var i = 0; i < _plates.length; i++) {
+      _plates[i]?.dispose();
+      _plates[i] = null;
+    }
     _sky = _hillsFar = _hillsNear = _road = _tree = _tree2 = null;
     super.onRemove();
   }
@@ -1335,6 +1341,8 @@ class _Plate {
 
   final String label;
   late final TextPainter _tp;
+
+  void dispose() => _tp.dispose();
   late final double _fit, _stroke;
   late final List<Color> _fill, _edge;
   late final Color _shadow, _lip;

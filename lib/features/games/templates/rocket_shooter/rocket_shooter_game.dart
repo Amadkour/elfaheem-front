@@ -757,6 +757,15 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
       }
       if (t.y - t.h / 2 > _h) t.state = ShooterTargetState.gone;
     }
+    // no live target can clear the wave any more (no right one on the sky): it ends, no life lost, never a hang
+    if (_phase == ShooterPhase.play && !_targets.any((t) => t.correct && t.state == ShooterTargetState.live)) {
+      for (final t in _targets) {
+        if (t.state != ShooterTargetState.live) continue;
+        t.state = ShooterTargetState.fade;
+        t.t = 0;
+      }
+      _resolve(0.6);
+    }
   }
 
   void _stepBoss(double dt) {
@@ -1421,6 +1430,12 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
       p.tp = null;
       p.on = false;
     }
+    _banner?.dispose();
+    _banner = null;
+    _comboTp?.dispose();
+    _comboTp = null;
+    _comboLabel?.dispose();
+    _comboLabel = null;
     super.onRemove();
   }
 }

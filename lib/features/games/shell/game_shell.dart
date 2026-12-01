@@ -28,6 +28,7 @@
 //     a Quran / Hadith source anywhere in its config ([gameConfigSacred]).
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -38,6 +39,7 @@ import 'package:flutter_education_app/design/app_display.dart' show syncMotionLo
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/games/core/game_audio.dart' show GameAudio;
 import 'package:flutter_education_app/features/games/core/game_fx.dart';
 import 'package:flutter_education_app/features/games/core/game_input.dart' show gameTypingNow;
 import 'package:flutter_education_app/features/games/core/game_session.dart';
@@ -809,15 +811,22 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
   bool _asking = false;
   ModalRoute<dynamic>? _route;
 
+  /// This shell holds [GameAudio] (the round is paused): the music and the recitation wait for it.
+  bool _audioHeld = false;
+
   GameSession get s => widget.session;
   bool get _calm => s.calm || s.sacred;
 
   @override
   void initState() {
     super.initState();
+    // the device's sound and vibration switches (the pause sheet shows them), and the short sounds preloaded
+    GameFeedback.instance.load();
+    GameFeedback.instance.attach();
     _bind = GameFxSession(s, _fx);
     _fx.addListener(_onFx);
     s.addListener(_onSession);
+    _syncAudio();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onKey);
   }
@@ -872,7 +881,18 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
   }
 
   void _onSession() {
+    _syncAudio();
     if (mounted) setState(() {});
+  }
+
+  /// The music and the recitation follow the round: held while it is paused (the sheet, the back question, the app
+  /// in the background), going on when it runs again. A round that ended while held only forgets the hold.
+  void _syncAudio() {
+    final hold = s.paused && !s.finished;
+    if (hold == _audioHeld) return;
+    _audioHeld = hold;
+    final audio = GameAudio.instance;
+    unawaited(hold ? audio.pause() : (s.finished ? audio.endPause() : audio.resume()));
   }
 
   @override
@@ -884,6 +904,8 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
     _bind.dispose();
     _fx.dispose();
     _pulse.dispose();
+    if (_audioHeld) unawaited(GameAudio.instance.endPause());
+    GameFeedback.instance.detach();
     super.dispose();
   }
 

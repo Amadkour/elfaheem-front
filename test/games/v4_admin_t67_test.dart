@@ -121,4 +121,40 @@ void main() {
     expect(d.stepProblem(2), isNotNull);
     d.dispose();
   });
+
+  testWidgets('v5: a course level: no subject row, no difficulty fields; layout', (tester) async {
+    final tp = [_tpl('car_race'), _tpl('balloon_pop', sacred: false)];
+    for (final course in [null, 7]) {
+      await expectNoLayoutErrors(tester, () {
+        final d = LevelDraft(template: 'balloon_pop', mode: 'course', courseId: course, courseName: course == null ? '' : 'Arabic grammar, the long course name of the second term', titleAr: 'س', titleEn: 'q');
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: LevelStepBody(step: 1, draft: d, templates: tp, subjects: const [_quran, _math], onChanged: () {}, onTemplate: (_) {}, onPickCourse: () {}),
+        );
+      });
+    }
+    final d = LevelDraft(template: 'balloon_pop', subjectId: 1, mode: 'course', courseId: 7, titleAr: 'س', titleEn: 'q');
+    await tester.pumpWidget(layoutHost(SingleChildScrollView(
+      child: LevelStepBody(step: 1, draft: d, templates: tp, subjects: const [_quran, _math], onChanged: () {}),
+    )));
+    expect(find.byKey(const ValueKey('games.wiz.subject')), findsNothing);
+    expect(find.byKey(const ValueKey('games.wiz.diff_lo')), findsNothing);
+    expect(find.byKey(const ValueKey('games.wiz.course')), findsOneWidget);
+    d.dispose();
+  });
+
+  test('v5: a course level needs its course, not a game subject, and no difficulty order', () {
+    final d = LevelDraft(template: 'balloon_pop', mode: 'course', titleAr: 'س', titleEn: 'q');
+    expect(d.stepProblem(1), isNotNull);
+    d.courseId = 7;
+    expect(d.stepProblem(1), isNull, reason: 'no game subject needed');
+    d.subjectId = 1;
+    expect(d.stepProblem(1, sacredClash: true), isNull, reason: 'the sacred-subject check is not for a course level');
+    d.diffLo = 5;
+    d.diffHi = 1;
+    expect(d.stepProblem(2), isNull);
+    d.mode = 'pool';
+    expect(d.stepProblem(2), isNotNull);
+    d.dispose();
+  });
 }

@@ -84,7 +84,8 @@ class FakeRecorder implements PathRecorder {
 }
 
 class FakePathsApi extends PathsApi {
-  FakePathsApi({this.quran, this.nahw, this.one, this.fail}) : super(api: ApiClient());
+  FakePathsApi({this.quran, this.nahw, this.one, this.fail, this.pass = true}) : super(api: ApiClient());
+  final bool pass;
   final PathList? quran, nahw;
   final PathDetail? one;
   final Object? fail;
@@ -104,7 +105,7 @@ class FakePathsApi extends PathsApi {
   @override
   Future<StageDoneResult> stageDone(int id, int stage, {required String clientId, List<int>? selfCheck}) async {
     done.add((id: id, stage: stage, clientId: clientId, checks: selfCheck));
-    return const StageDoneResult(stage: 2, passed: true, stageStars: 2, stageReached: 2, stars: 5, starsMax: 12);
+    return StageDoneResult(stage: 2, passed: pass, stageStars: pass ? 2 : 0, stageReached: 2, stars: 5, starsMax: 12);
   }
 }
 
@@ -709,6 +710,67 @@ void main() {
       expect(find.byKey(const ValueKey('v5.path.recite.recording')), findsNothing);
       expect(tester.widget<Text>(find.byKey(const ValueKey('v5.path.recite.hint'))).data, translate('v5_path_recite_hint'));
       expect(find.byKey(const ValueKey('v5.path.recite.got')), findsOneWidget);
+    });
+
+    Future<void> tapKey(WidgetTester tester, String key) async {
+      await tester.ensureVisible(find.byKey(ValueKey(key)));
+      await tester.pump();
+      await tester.tap(find.byKey(ValueKey(key)));
+      await settle(tester);
+    }
+
+    testWidgets('fix 3: Try again is a new attempt: a new client id after every answered send', (tester) async {
+      phone(tester, const Size(420, 1400));
+      final api = FakePathsApi(one: detail(), pass: false);
+      await tester.pumpWidget(layoutHost(ReciteStagePage(pathId: 2, api: api), scale: 1, scaffold: false));
+      await settle(tester);
+      for (var round = 0; round < 2; round++) {
+        for (var i = 0; i < 4; i++) {
+          await tapKey(tester, 'v5.path.recite.needs');
+        }
+        await tapKey(tester, 'v5.path.recite.send');
+        expect(find.byKey(const ValueKey('v5.path.recite.result')), findsOneWidget);
+        if (round == 0) {
+          await tester.ensureVisible(find.text(translate('v5_path_try_again')));
+          await tester.pump();
+          await tester.tap(find.text(translate('v5_path_try_again')));
+          await settle(tester);
+          expect(find.text('Ayah 1 of 4'), findsOneWidget);
+        }
+      }
+      expect(api.done.length, 2);
+      expect(api.done[0].clientId, isNot(api.done[1].clientId));
+    });
+
+    testWidgets('fix 7: a passage with no ayat is an error state, never a crash', (tester) async {
+      phone(tester, const Size(420, 1400));
+      final api = FakePathsApi(one: detail(ayat: const []));
+      await tester.pumpWidget(layoutHost(ReciteStagePage(pathId: 2, api: api), scale: 1, scaffold: false));
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('v5.path.recite.gone')), findsOneWidget);
+      expect(find.text(translate('v5_path_gone')), findsOneWidget);
+
+      final d = detail(ayat: const []);
+      final player = PathPlayer()..load(d.ayat);
+      addTearDown(player.dispose);
+      await tester.pumpWidget(layoutHost(ReciteView(detail: d, player: player), scale: 1));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('v5.path.recite.gone')), findsOneWidget);
+    });
+
+    testWidgets('fix 19: an ayah opened from the summary goes back to the summary after its check', (tester) async {
+      await open(tester);
+      for (final v in [1, 0, 1, 1]) {
+        await tapKey(tester, v == 1 ? 'v5.path.recite.got' : 'v5.path.recite.needs');
+      }
+      expect(find.byKey(const ValueKey('v5.path.recite.summary')), findsOneWidget);
+      await tapKey(tester, 'v5.path.recite.revisit.1');
+      expect(find.text('Ayah 2 of 4'), findsOneWidget);
+      await tapKey(tester, 'v5.path.recite.got');
+      expect(find.byKey(const ValueKey('v5.path.recite.summary')), findsOneWidget);
+      expect(find.text(ltrCount('4 / 4')), findsOneWidget);
     });
 
     test('no recorder under a test binding (and none on a desktop build)', () {

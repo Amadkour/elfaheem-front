@@ -363,8 +363,11 @@ typedef ReciterLoader = Future<GameReciterList> Function();
 /// The reciter quick switch (CONTRACT §9): a chip with the current voice; it opens the list, and a pick replays the
 /// current ayah with the new voice (GameAudio.switchReciter saves the choice; the score and the trace do not change).
 class StageReciterSwitch extends StatefulWidget {
-  const StageReciterSwitch({super.key, required this.surface, this.currentKey, this.loader, this.onChanged});
+  const StageReciterSwitch({super.key, required this.surface, this.currentKey, this.loader, this.onChanged, this.session});
   final StageSurface surface;
+
+  /// The round held while the list is open (and until the new voice is set).
+  final GameSession? session;
   final String? currentKey;
 
   /// Tests replace the loader.
@@ -385,7 +388,12 @@ class _StageReciterSwitchState extends State<StageReciterSwitch> {
     _key = widget.currentKey ?? GameAudio.instance.reciterKey;
   }
 
-  Future<void> _open() async {
+  Future<void> _open() {
+    final s = widget.session;
+    return s == null ? _pick() : s.heldDuring(_pick);
+  }
+
+  Future<void> _pick() async {
     GameReciterList? list;
     try {
       list = await (widget.loader ?? GameAudio.instance.loadReciters)();
