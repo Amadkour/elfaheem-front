@@ -30,6 +30,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 
 import 'app_back_button.dart';
+import 'app_gradients.dart' show AppGradients;
 import 'chrome_button.dart' show ChromeBar, ChromeCard, ChromeIconButton;
 import 'app_fold_head.dart' show AppFieldPaint, AppCarveClipper, AppCarveAccent, appBarDepth, appBarJoin;
 import 'app_focus_mode.dart';
@@ -163,13 +164,22 @@ class AppHeaderStrip extends StatelessWidget {
   static const double height = 2;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-        child: SizedBox(
-          height: height,
-          width: double.infinity,
-          child: ColoredBox(color: color ?? context.colors.primary),
-        ),
-      );
+  Widget build(BuildContext context) {
+    // D-1930: with no page accent, the petrol -> orange line from the reading start when the palette has one
+    final spark = color == null ? AppGradients.spark(context) : null;
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: spark == null
+            ? ColoredBox(color: color ?? context.colors.primary)
+            : DecoratedBox(
+                key: const ValueKey('app.header.strip'),
+                decoration: BoxDecoration(gradient: spark),
+              ),
+      ),
+    );
+  }
 }
 
 /// The warm hairline that closes a header.
@@ -755,7 +765,8 @@ class _HeaderTabs extends StatelessWidget {
         tabBarTheme: theme.tabBarTheme.copyWith(
           labelColor: c.textDark,
           unselectedLabelColor: c.textMedium,
-          indicatorColor: c.textDark,
+          // D-1930: the chosen tab's rule in the orange accent when the palette has one
+          indicatorColor: c.kit.spark?.color ?? c.textDark,
           indicatorSize: TabBarIndicatorSize.label,
           dividerColor: Colors.transparent,
           overlayColor: WidgetStatePropertyAll(c.textDark.withValues(alpha: 0.06)),

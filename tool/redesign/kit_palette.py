@@ -27,6 +27,12 @@ FIXED_BRAND = {"ink": "#0A4652", "deep": "#052A33", "partner": "#0A4652", "page"
                "muted": "#4F6468", "primary_ink_dark": "#5FB3C0",
                "hero_flat": "#13707E"}   # D-1920: the field and the brand heroes are flat (owner, 2026-11-30)
 KICKER_SEED = "#FFB870"   # the kicker and squiggle on a hero; lifted only as far as AA on every stop needs
+# D-1930: the selected tab on the petrol side panel is orange, lifted from the seed until it keeps 3:1 (a UI
+# component) on every side / hero surface; its text is the deep petrol. The hover wash is the seed at NAV_HOVER_ALPHA
+# (the app draws it at that alpha; the on-hero ink keeps AA over it). glow_a -> glow_b: the 1-2 px ring of a selected
+# card and the hover / focus glow (D-1920 keeps the heroes flat).
+NAV_SEL_FLOOR = 3.1
+NAV_HOVER_ALPHA = 0.14
 # dark mode: the field / hero stops (135 deg) and the dark surfaces
 HERO_DARK = ("#0B4B56", "#083A43", "#042228")
 
@@ -180,7 +186,18 @@ def brand():
     b["hot_a"], b["hot_b"], b["hot_fg"] = mix(GOLD, WHITE, 0.22), GOLD, deep
     # dark mode: the field and the brand heroes (KitColors.field)
     b["hero_dark_a"], b["hero_dark_mid"], b["deep_dark"] = HERO_DARK
+    # D-1930: orange on the petrol side panel (optional keys: a palette without them keeps the glass selection)
+    sides = side_surfaces(b)
+    b["nav_sel"] = lighten_until(GOLD, sides, NAV_SEL_FLOOR)
+    b["nav_sel_fg"] = deep if cr(deep, b["nav_sel"]) >= AA + 0.1 else darken_until(deep, [b["nav_sel"]])
+    b["nav_hover"] = GOLD
+    b["glow_a"], b["glow_b"] = GREEN, GOLD
     return b
+
+
+def side_surfaces(b):
+    """Every surface the side panel / phone bar / a brand hero is drawn on, light and dark (D-1920 flat field)."""
+    return [b["hero_flat"], b["primary"], b["ink"], b["deep"], b["hero_dark_a"], b["hero_dark_mid"], b["deep_dark"]]
 
 
 def mint_for(b):
@@ -312,6 +329,14 @@ def checks(k):
             rows.append((f"{grp[:-1]} {n} hero: gold kicker on {stop}", br["warm_on_dark"], v, AA))
     for i, v in enumerate((br["hero_dark_a"], br["hero_dark_mid"], br["deep_dark"])):
         rows += [(f"dark hero stop {i}: white", WHITE, v, AA), (f"dark hero stop {i}: kicker", br["warm_on_dark"], v, AA)]
+    # D-1930: the orange selection on the side panel and its hover wash
+    for v in side_surfaces(br):
+        rows += [(f"nav_sel fill on side surface {v} (3:1)", br["nav_sel"], v, 3.0),
+                 (f"on-hero ink on the nav_hover wash over {v}", WHITE, mix(v, br["nav_hover"], NAV_HOVER_ALPHA), AA),
+                 (f"on-hero muted (90 %) on the nav_hover wash over {v}",
+                  mix(mix(v, br["nav_hover"], NAV_HOVER_ALPHA), WHITE, 0.9), mix(v, br["nav_hover"], NAV_HOVER_ALPHA), AA)]
+    rows += [("nav_sel_fg on nav_sel", br["nav_sel_fg"], br["nav_sel"], AA),
+             ("glow_a (ring) on white (3:1)", br["glow_a"], WHITE, 3.0)]
     rows += [("text on dark card", DARK_TEXT, DARK_CARD, 7.0), ("text on page (body 7:1)", br["text"], br["page"], 7.0),
              ("primary_ink_dark on dark card (rings)", br["primary_ink_dark"], DARK_CARD, AA),
              ("primary ink on white (petrol button text)", br["primary_ink"], WHITE, AA),
@@ -347,7 +372,8 @@ def md(k):
                + ("---|" if ref else ""))
     for key in ("ink", "deep", "primary", "primary_tint", "primary_ink", "partner", "partner_tint", "partner_ink", "warm",
                 "warm_tint", "warm_ink", "hot", "hot_tint", "hot_ink", "hot_a", "hot_b", "hot_fg", "page", "text", "muted",
-                "line", "well", "track", "field_edge", "top_bar", "warm_on_dark"):
+                "line", "well", "track", "field_edge", "top_bar", "warm_on_dark", "nav_sel", "nav_sel_fg", "nav_hover",
+                "glow_a", "glow_b"):
         out.append(f"| `{key}` | `{br[key]}` |" + (f" `{ref['brand'].get(key, '')}` |" if ref else ""))
     out.append("\n#### Brand roles, dark mode\n")
     out.append("| Key | Value |\n|---|---|")

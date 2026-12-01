@@ -38,7 +38,12 @@
     "hot_fg": "#052A33",
     "hero_dark_a": "#0B4B56",
     "hero_dark_mid": "#083A43",
-    "deep_dark": "#042228"
+    "deep_dark": "#042228",
+    "nav_sel": "#FFAC68",
+    "nav_sel_fg": "#052A33",
+    "nav_hover": "#FF8A2B",
+    "glow_a": "#0E5E6B",
+    "glow_b": "#FF8A2B"
   },
   "accents": {
     "sun": {

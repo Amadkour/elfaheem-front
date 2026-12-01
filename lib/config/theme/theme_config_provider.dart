@@ -663,6 +663,16 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   /// A hairline divider over the sidebar.
   Color get heroDivider => onHero.withValues(alpha: 0.08);
 
+  /// D-1930: the selected tab's fill on the side panel / phone bar (orange on the petrol), null = the glass tile of
+  /// before (a palette without the kit key `nav_sel`).
+  Color? get navSel => kit.navSel;
+
+  /// The selected tab's text and icon on [navSel] (the deep petrol), null with [navSel].
+  Color? get navSelFg => kit.navSelFg;
+
+  /// The side panel's hover wash (a soft orange), else [heroDivider].
+  Color get navHover => kit.navHover ?? heroDivider;
+
   /// The dark tone a hero gradient fades into — use [heroEnd].
   Color get heroShade => _model?.heroShade ?? _model?.charcoalDark ?? AppTheme.charcoalDark;
 
