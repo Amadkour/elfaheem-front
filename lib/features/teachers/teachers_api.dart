@@ -17,10 +17,12 @@
 //   GET     /api/v1/packages?…  /packages/{id}  /me/packages
 //   POST    /api/v1/packages · PUT /packages/{id} · POST /packages/{id}/duplicate · /status {status}
 //   POST    /api/v1/packages/{id}/enroll | /leave · GET /packages/{id}/enrollments
+//   POST    /api/v1/packages/{id}/submit · POST /packages/{id}/cover (multipart `file`) · GET /me/teacher/dashboard  (V5 T4)
 //   GET     /api/v1/admin/packages/refunds-due · POST …/refunds-due/{payment_id}/done   (D-1640)
 //
 // Kill switches: `teacher_onboarding` (the teacher's flow and the admin queue), `teacher_discovery` (the student's
-// list), `packages` (the package wizard and Join).
+// list), `packages` (the package wizard and Join), `packages.review` (V5: off = no review, a package is published as
+// before).
 library;
 
 import 'dart:async';
@@ -34,10 +36,14 @@ import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 const String kTeacherOnboardingFeature = 'teacher_onboarding';
 const String kTeacherDiscoveryFeature = 'teacher_discovery';
 const String kPackagesFeature = 'packages';
+const String kPackagesReviewFeature = 'packages.review';
 
 bool teacherOnboardingOff() => AppConfig.disableList.contains(kTeacherOnboardingFeature);
 bool teacherDiscoveryOff() => AppConfig.disableList.contains(kTeacherDiscoveryFeature);
 bool packagesOff() => AppConfig.disableList.contains(kPackagesFeature);
+
+/// The super admin's package review is switched off: "Save and publish" as before V5.
+bool packagesReviewOff() => AppConfig.disableList.contains(kPackagesReviewFeature);
 
 /// What to show for a failed teacher / package call (every code is in apiErrorText).
 String teachersErrorText(Object e) {
@@ -183,6 +189,17 @@ class TeachersApi {
       await _api.post('/api/v1/packages/$id/enroll', body: couponCode == null ? null : {'coupon_code': couponCode}));
 
   Future<void> leave(int id) => _api.post('/api/v1/packages/$id/leave');
+
+  /// Send for the super admin's review → review_status pending (403 teacher_not_approved / specialty_not_verified,
+  /// 409 already_pending / already_approved / package_closed).
+  Future<TeacherPackage> submitPackage(int id) async => TeacherPackage.fromJson(await _api.post('/api/v1/packages/$id/submit'));
+
+  /// The cover (JPG / PNG / WEBP ≤ 5 MB; 400 `bad_file`). On an approved package it waits for approval.
+  Future<TeacherPackage> uploadPackageCover(int id, Uint8List bytes, String fileName) async => TeacherPackage.fromJson(
+      await _api.postMultipart('/api/v1/packages/$id/cover', fields: const {}, fileField: 'file', fileName: fileName, fileBytes: bytes));
+
+  /// My packages with their review state, students and earnings (403 `teacher_only`).
+  Future<TeacherDashboard> teacherDashboard() async => TeacherDashboard.fromJson(await _api.get('/api/v1/me/teacher/dashboard'));
 
   Future<List<PackageRosterRow>> roster(int id) async => packageRosterFromJson(await _api.get('/api/v1/packages/$id/enrollments'));
 

@@ -114,7 +114,7 @@ void main() {
     }
   });
 
-  testWidgets('package wizard: three steps with the summary', (tester) async {
+  testWidgets('package wizard: every step with the summary', (tester) async {
     for (final step in PackageStep.values) {
       final d = PackageDraft.of(_pkg())
         ..overbook = 'allow'

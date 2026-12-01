@@ -33,6 +33,7 @@ import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyA
 import 'package:flutter_education_app/features/quran/quran_api.dart' show kQuranTabKey;
 import 'package:flutter_education_app/features/quran/quran_teacher_hub.dart' show QuranTeacherHubPage;
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
+import 'package:flutter_education_app/features/teachers/teacher_dashboard.dart' show TeacherDashboardPage;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart';
@@ -147,7 +148,7 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
                 ? MyPackagesSection(
                     api: _api,
                     packages: pk,
-                    subjects: p.subjects,
+                    subjects: teacherPackageSubjects(p),
                     recurrenceSlot: widget.recurrenceSlot,
                     onChanged: _load,
                   )
@@ -156,6 +157,21 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
                     icon: p.status == 'pending' ? Icons.hourglass_top_rounded : Icons.info_outline_rounded,
                     text: teacherPackagesLockedText(p.status),
                   ),
+          ),
+        // V5 T4: every package's review, students and earnings in one place
+        if (p.approved && !packagesOff())
+          AppActionCard(
+            key: const ValueKey('teacher.hub.dashboard'),
+            icon: Icons.insights_rounded,
+            title: t('لوحة باقاتي', 'My packages dashboard'),
+            subtitle: t('حالة المراجعة والطلاب والأرباح لكل باقة', "Each package's review, students and earnings"),
+            onTap: () async {
+              await Navigator.of(context).push(MaterialPageRoute<void>(
+                settings: const RouteSettings(name: '/teacher/dashboard'),
+                builder: (_) => TeacherDashboardPage(api: _api),
+              ));
+              if (mounted) unawaited(_load());
+            },
           ),
         // the weekly times students book one to one (booking.md, Teacher side); kill switch `booking`
         if (p.approved)

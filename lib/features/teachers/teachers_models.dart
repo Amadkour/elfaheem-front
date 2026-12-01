@@ -6,7 +6,10 @@
 // same table on the server, so this file replaces nothing there; the Quran pages link here.
 library;
 
+import 'dart:typed_data';
+
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
 
@@ -771,7 +774,17 @@ class TeacherPackage {
     this.waitlistCount = 0,
     this.myEnrollment,
     this.createdAt,
-  });
+    this.coverUrl,
+    this.durationWeeks,
+    this.outline = const [],
+    this.reviewStatus,
+    this.reviewReason,
+    this.reviewSubmittedAt,
+    this.reviewDecidedAt,
+    bool? approved,
+    this.hasPendingChanges = false,
+    this.pendingChanges = const {},
+  }) : _approved = approved;
 
   factory TeacherPackage.fromJson(Object? raw) {
     final j = _map(raw);
@@ -806,6 +819,16 @@ class TeacherPackage {
       waitlistCount: _int(j['waitlist_count']),
       myEnrollment: PackageEnrollment.fromJson(j['my_enrollment']),
       createdAt: teachersParseUtc(j['created_at']),
+      coverUrl: _strOrNull(j['cover_url']),
+      durationWeeks: _intOrNull(j['duration_weeks']),
+      outline: packageOutlineFromJson(j['outline']),
+      reviewStatus: _strOrNull(j['review_status']),
+      reviewReason: _strOrNull(j['review_reason']),
+      reviewSubmittedAt: teachersParseUtc(j['review_submitted_at']),
+      reviewDecidedAt: teachersParseUtc(j['review_decided_at']),
+      approved: j['approved'] is bool ? j['approved'] as bool : null,
+      hasPendingChanges: j['has_pending_changes'] == true || _map(j['pending_changes']).isNotEmpty,
+      pendingChanges: _map(j['pending_changes']),
     );
   }
 
@@ -831,6 +854,31 @@ class TeacherPackage {
   final PackageEnrollment? myEnrollment;
   final DateTime? createdAt;
 
+  /// V5: the cover image, the length in weeks (1 – 104) and the outline (parts with their points).
+  final String? coverUrl;
+  final int? durationWeeks;
+  final List<PackageOutlineItem> outline;
+
+  /// V5 review (plan decisions 11 – 13): null | pending | approved | rejected, and the reviewer's words (on an approved
+  /// package, why its last changes were turned down).
+  final String? reviewStatus, reviewReason;
+  final DateTime? reviewSubmittedAt, reviewDecidedAt;
+  final bool? _approved;
+
+  /// An approved package's edit waiting for the super admin; [pendingChanges] = {field: proposed value} (owner only).
+  final bool hasPendingChanges;
+  final Map<String, dynamic> pendingChanges;
+
+  /// Approved and live: the server's `approved`, else review_status approved, or an older package already published
+  /// (null review_status, decision 12).
+  bool get approved => _approved ?? (reviewStatus == 'approved' || (reviewStatus == null && (status == 'published' || status == 'paused')));
+
+  /// The cover waiting for approval (an approved package's new cover), else null.
+  String? get pendingCoverUrl {
+    final v = pendingChanges['cover_url'];
+    return v is String && v.isNotEmpty ? v : null;
+  }
+
   int get seatsLeft => (maxStudents - seatsTaken).clamp(0, maxStudents);
   bool get isFull => seatsLeft <= 0;
 
@@ -840,6 +888,71 @@ class TeacherPackage {
   bool get hasDiscount => (discountPercent ?? 0) > 0 && price > 0;
   bool get isFree => finalPrice <= 0;
 }
+
+/// One part of a package's outline: a title and its points (`outline[]`; at most [kPackageOutlineMaxParts] parts of
+/// [kPackageOutlineMaxPoints] points).
+class PackageOutlineItem {
+  const PackageOutlineItem({required this.title, this.points = const []});
+
+  factory PackageOutlineItem.fromJson(Object? raw) {
+    final m = raw is Map ? raw : const {};
+    return PackageOutlineItem(
+      title: '${m['title'] ?? ''}',
+      points: [if (m['points'] is List) for (final p in m['points'] as List) if ('${p ?? ''}'.trim().isNotEmpty) '$p'],
+    );
+  }
+
+  final String title;
+  final List<String> points;
+
+  Map<String, dynamic> toJson() => {'title': title.trim(), 'points': [for (final p in points) if (p.trim().isNotEmpty) p.trim()]};
+}
+
+List<PackageOutlineItem> packageOutlineFromJson(Object? raw) => [if (raw is List) for (final e in raw) PackageOutlineItem.fromJson(e)];
+
+/// The server's outline limits (package_service._outline).
+const int kPackageOutlineMaxParts = 40, kPackageOutlineMaxPoints = 30;
+const int kPackageOutlineTitleMax = 200, kPackageOutlinePointMax = 300;
+
+/// The length in weeks (PackageIn.duration_weeks).
+const int kPackageMinWeeks = 1, kPackageMaxWeeks = 104;
+
+/// The cover (POST /packages/{id}/cover): JPG, PNG or WEBP of 5 MB at most.
+const List<String> kPackageCoverExtensions = ['jpg', 'jpeg', 'png', 'webp'];
+const int kPackageCoverMaxBytes = 5 * 1024 * 1024;
+
+/// Why a picked cover cannot be sent (null = fine).
+String? packageCoverPickError(String fileName, int bytes) {
+  final dot = fileName.lastIndexOf('.');
+  final ext = dot < 0 ? '' : fileName.substring(dot + 1).toLowerCase();
+  if (!kPackageCoverExtensions.contains(ext)) return _t('اختر صورة JPG أو PNG أو WEBP', 'Choose a JPG, PNG or WEBP image');
+  if (bytes > kPackageCoverMaxBytes) return _t('حجم الصورة أكبر من 5 ميجابايت', 'The image is larger than 5 MB');
+  if (bytes == 0) return _t('الملف فارغ', 'The file is empty');
+  return null;
+}
+
+/// Where a package stands with the review, as its teacher sees it.
+enum PackageReviewState {
+  /// never sent (or the review is switched off and it is not live yet)
+  draft,
+  pending,
+  approved,
+  rejected,
+}
+
+PackageReviewState packageReviewState(TeacherPackage p) {
+  if (p.reviewStatus == 'pending') return PackageReviewState.pending;
+  if (p.approved) return PackageReviewState.approved;
+  if (p.reviewStatus == 'rejected') return PackageReviewState.rejected;
+  return PackageReviewState.draft;
+}
+
+String packageReviewStateLabel(PackageReviewState s) => switch (s) {
+      PackageReviewState.pending => _t('قيد المراجعة', 'Under review'),
+      PackageReviewState.approved => _t('معتمدة', 'Approved'),
+      PackageReviewState.rejected => _t('مرفوضة', 'Rejected'),
+      PackageReviewState.draft => _t('لم تُرسل للمراجعة', 'Not sent for review'),
+    };
 
 /// price × (1 − discount %), rounded to cents (what the server's `final_price` is).
 double packageFinalPrice(double price, int? discountPercent) {
@@ -1057,6 +1170,112 @@ List<TeacherPackage> packagesFromJson(Object? raw) {
   return [for (final m in _maps(items)) TeacherPackage.fromJson(m)];
 }
 
+// ── the teacher's dashboard (GET /me/teacher/dashboard, V5 T4) ─────────────────
+
+/// What one package earned: the teacher's net share of its paid seats (refunds left out).
+class PackageEarnings {
+  const PackageEarnings({this.total = 0, this.pending = 0, this.paidSeats = 0});
+
+  factory PackageEarnings.fromJson(Object? raw) {
+    final j = _map(raw);
+    return PackageEarnings(total: _dbl(j['total']), pending: _dbl(j['pending']), paidSeats: _int(j['paid_seats']));
+  }
+
+  final double total, pending;
+  final int paidSeats;
+}
+
+/// One package on the dashboard: its card (a [TeacherPackage] with the review fields), its students and earnings.
+class TeacherDashboardPackage {
+  const TeacherDashboardPackage({required this.package, this.students = 0, this.earnings = const PackageEarnings()});
+
+  factory TeacherDashboardPackage.fromJson(Map<String, dynamic> j) => TeacherDashboardPackage(
+        package: TeacherPackage.fromJson(j),
+        students: _int(j['students']),
+        earnings: PackageEarnings.fromJson(j['earnings']),
+      );
+
+  final TeacherPackage package;
+
+  /// Active seats (the waiting list is the package's `waitlistCount`).
+  final int students;
+  final PackageEarnings earnings;
+}
+
+/// One bar of the earnings chart (`earnings.by_package[]`: only packages with a paid seat).
+class PackageEarningRow {
+  const PackageEarningRow({required this.packageId, this.title = '', this.currency = 'EGP', this.total = 0, this.pending = 0, this.paidSeats = 0});
+
+  factory PackageEarningRow.fromJson(Map<String, dynamic> j) => PackageEarningRow(
+        packageId: _int(j['package_id']),
+        title: _str(j['title']),
+        currency: _str(j['currency']).isEmpty ? 'EGP' : _str(j['currency']).toUpperCase(),
+        total: _dbl(j['total']),
+        pending: _dbl(j['pending']),
+        paidSeats: _int(j['paid_seats']),
+      );
+
+  final int packageId;
+  final String title, currency;
+  final double total, pending;
+  final int paidSeats;
+}
+
+class TeacherDashboard {
+  const TeacherDashboard({
+    this.packages = const [],
+    this.students = 0,
+    this.total = 0,
+    this.pending = 0,
+    this.packagesTotal = 0,
+    this.byPackage = const [],
+  });
+
+  factory TeacherDashboard.fromJson(Object? raw) {
+    final j = _map(raw);
+    final e = _map(j['earnings']);
+    return TeacherDashboard(
+      packages: [for (final m in _maps(j['packages'])) TeacherDashboardPackage.fromJson(m)],
+      students: _int(j['students']),
+      total: _dbl(e['total']),
+      pending: _dbl(e['pending']),
+      packagesTotal: _dbl(e['packages_total']),
+      byPackage: [for (final m in _maps(e['by_package'])) PackageEarningRow.fromJson(m)],
+    );
+  }
+
+  final List<TeacherDashboardPackage> packages;
+
+  /// Distinct students with an active seat in any of my packages.
+  final int students;
+
+  /// Everything earned (courses too) and the part not paid out yet; [packagesTotal] = the packages' share.
+  final double total, pending, packagesTotal;
+  final List<PackageEarningRow> byPackage;
+
+  /// The currency the totals are read in: the one most of the earning packages (else of all packages) use.
+  String get currency {
+    final counts = <String, int>{};
+    final from = byPackage.isNotEmpty ? [for (final r in byPackage) r.currency] : [for (final p in packages) p.package.currency];
+    for (final c in from) {
+      counts[c] = (counts[c] ?? 0) + 1;
+    }
+    if (counts.isEmpty) return 'EGP';
+    return (counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first.key;
+  }
+
+  /// The chart compares like with like: every earning package in one currency.
+  bool get chartable => byPackage.length >= 2 && byPackage.every((r) => r.currency == byPackage.first.currency);
+}
+
+/// An amount of money in the reader's language ("450 ج.م" / "EGP 450"); zero reads "0", never "free".
+String packageMoneyText(double amount, String currency) {
+  if (amount != 0) return packagePriceLabel(amount, currency);
+  final c = AppCurrencyX.fromCode(currency);
+  if (AppConfig.lang == 'ar') return appDigits('0 ${c.symbol}');
+  return c.code == 'USD' ? '\$0' : '${c.code} 0';
+}
+
 /// What the package wizard edits (POST / PUT /packages: the whole object).
 class PackageDraft {
   PackageDraft({
@@ -1077,7 +1296,10 @@ class PackageDraft {
     this.price = 0,
     this.currency = 'EGP',
     this.discountPercent = 0,
-  });
+    this.durationWeeks,
+    List<PackageOutlinePart>? outline,
+    this.coverUrl,
+  }) : outline = outline ?? [];
 
   /// Sensible defaults: the teacher's first subject, 8 sessions of an hour from next week, 10 seats with a waiting
   /// list, free until a price is typed.
@@ -1089,7 +1311,40 @@ class PackageDraft {
     );
   }
 
-  factory PackageDraft.of(TeacherPackage p) => PackageDraft(
+  /// An approved package's waiting edit is what the teacher keeps editing (V5, decision 11): the PUT replaces the
+  /// waiting changes, so starting from the live copy would drop them.
+  factory PackageDraft.of(TeacherPackage p) {
+    final pending = p.pendingChanges;
+    if (pending.isEmpty) return PackageDraft._of(p);
+    final merged = <String, dynamic>{
+      'id': p.id,
+      'subject': p.subject,
+      'title': p.title,
+      'description': p.description,
+      'goal': p.goal,
+      'level': p.level,
+      'delivery': p.delivery,
+      'location': p.location,
+      'sessions_count': p.sessionsCount,
+      'session_minutes': p.sessionMinutes,
+      'schedule': p.schedule,
+      'start_date': p.startDate == null ? null : _ymd(p.startDate!),
+      'max_students': p.maxStudents,
+      'overbook': p.overbook,
+      'overbook_limit': p.overbookLimit,
+      'price': p.price,
+      'currency': p.currency,
+      'discount_percent': p.discountPercent,
+      'duration_weeks': p.durationWeeks,
+      'outline': [for (final o in p.outline) o.toJson()],
+      'cover_url': p.coverUrl,
+      'status': p.status,
+      ...pending,
+    };
+    return PackageDraft._of(TeacherPackage.fromJson(merged));
+  }
+
+  factory PackageDraft._of(TeacherPackage p) => PackageDraft(
         subject: p.subject,
         title: p.title,
         description: p.description,
@@ -1107,6 +1362,9 @@ class PackageDraft {
         price: p.price,
         currency: p.currency,
         discountPercent: p.discountPercent ?? 0,
+        durationWeeks: p.durationWeeks,
+        outline: [for (final o in p.outline) PackageOutlinePart(title: o.title, points: [...o.points])],
+        coverUrl: p.coverUrl,
       );
 
   String? subject;
@@ -1122,6 +1380,16 @@ class PackageDraft {
   double price;
   String currency;
   int discountPercent;
+
+  /// V5: the length in weeks (null = not said) and the outline the wizard edits in place.
+  int? durationWeeks;
+  final List<PackageOutlinePart> outline;
+
+  /// The cover shown now (the live one, or the one waiting for approval), and a newly picked image that is sent
+  /// after the package is saved (POST /packages/{id}/cover needs its id). Never in [toJson].
+  String? coverUrl;
+  Uint8List? coverBytes;
+  String? coverName;
 
   bool get needsLocation => delivery != 'online';
   double get finalPrice => packageFinalPrice(price, discountPercent);
@@ -1144,22 +1412,57 @@ class PackageDraft {
         'price': price,
         'currency': currency,
         'discount_percent': discountPercent <= 0 ? null : discountPercent,
+        'duration_weeks': durationWeeks,
+        'outline': [
+          for (final o in outline)
+            if (o.title.trim().isNotEmpty || o.points.any((x) => x.trim().isNotEmpty)) o.toItem().toJson(),
+        ],
       };
 }
 
+/// One part of the outline while the wizard edits it.
+class PackageOutlinePart {
+  PackageOutlinePart({this.title = '', List<String>? points}) : points = points ?? [];
+
+  String title;
+  final List<String> points;
+
+  PackageOutlineItem toItem() => PackageOutlineItem(title: title, points: points);
+}
+
+/// The outline's problems (empty = fine): a part with points needs a title, and the server's limits.
+String? packageOutlineError(List<PackageOutlinePart> outline) {
+  if (outline.length > kPackageOutlineMaxParts) {
+    return _t('المحتوى $kPackageOutlineMaxParts جزءاً على الأكثر', 'The outline has $kPackageOutlineMaxParts parts at most');
+  }
+  for (final o in outline) {
+    if (o.points.length > kPackageOutlineMaxPoints) {
+      return _t('الجزء $kPackageOutlineMaxPoints نقطة على الأكثر', 'A part has $kPackageOutlineMaxPoints points at most');
+    }
+    if (o.title.trim().isEmpty && o.points.any((x) => x.trim().isNotEmpty)) return _t('اكتب عنوان كل جزء', 'Give every part a title');
+  }
+  return null;
+}
+
 /// The package wizard's steps.
-enum PackageStep { basics, schedule, price }
+enum PackageStep { basics, cover, outline, schedule, price }
 
 /// Field → problem for one step (empty = the step may be left). The ranges are the contract's (§2).
 Map<String, String> packageStepErrors(PackageStep step, PackageDraft d, {DateTime? today, bool locked = false}) {
   final e = <String, String>{};
   switch (step) {
     case PackageStep.basics:
-      if (d.subject == null || !kTeacherSubjects.contains(d.subject)) e['subject'] = _t('اختر المادة', 'Choose the subject');
+      if (d.subject == null || d.subject!.trim().isEmpty) e['subject'] = _t('اختر المادة', 'Choose the subject');
       if (d.title.trim().length < 3) e['title'] = _t('اكتب عنواناً من 3 أحرف على الأقل', 'Write a title of at least 3 characters');
       if (d.title.trim().length > 200) e['title'] = _t('العنوان أطول من 200 حرف', 'The title is longer than 200 characters');
       if (d.description.trim().length > 4000) e['description'] = _t('الوصف أطول من 4000 حرف', 'The description is longer than 4000 characters');
       if (d.needsLocation && d.location.trim().isEmpty) e['location'] = _t('اكتب مكان الجلسات الحضورية', 'Write where the in-person sessions happen');
+    case PackageStep.cover:
+      if (d.coverBytes != null && d.coverBytes!.length > kPackageCoverMaxBytes) e['cover'] = _t('حجم الصورة أكبر من 5 ميجابايت', 'The image is larger than 5 MB');
+    case PackageStep.outline:
+      final w = d.durationWeeks;
+      if (w != null && (w < kPackageMinWeeks || w > kPackageMaxWeeks)) e['duration_weeks'] = _t('المدة من 1 إلى 104 أسابيع', 'The length is 1 to 104 weeks');
+      if (packageOutlineError(d.outline) case final o?) e['outline'] = o;
     case PackageStep.schedule:
       if (d.sessionsCount < 1 || d.sessionsCount > 200) e['sessions_count'] = _t('عدد الجلسات من 1 إلى 200', 'Sessions run from 1 to 200');
       if (d.sessionMinutes < 15 || d.sessionMinutes > 240) e['session_minutes'] = _t('مدة الجلسة من 15 إلى 240 دقيقة', 'A session lasts 15 to 240 minutes');

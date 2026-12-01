@@ -1,22 +1,33 @@
 // lib/features/teachers/package_wizard.dart — an approved teacher's packages (CONTRACT.md §2 + Corrections v2 C3;
 // D-1625 .. D-1628).
 //
-//   PackageWizardPage    three steps with sensible defaults: Basics (subject, title, description, goal, level,
-//                        delivery + location) → Schedule (sessions, minutes, start date, the recurrence slot) → Price
-//                        & seats (price, currency, discount, max students, overbooking none / allow (+ a limit,
-//                        blank = none) / waiting list); the live summary beside the form on wide windows, under it
-//                        on phones. Save = POST /packages (a draft) or PUT /packages/{id} (the whole object);
-//                        "Save and publish" adds POST /packages/{id}/status {published}. Once anyone joined, the
-//                        sessions, schedule and start date are read only (the server's `package_locked`).
+//   PackageWizardPage    five steps with sensible defaults: Basics (subject: only the teacher's VERIFIED specialties,
+//                        title, description, goal, level, delivery + location) → Cover (picked, cropped 16:9, shown;
+//                        sent after the save: POST /packages/{id}/cover needs the id) → Outline (the length in weeks
+//                        and the parts with their points: add, reorder, remove, the server's limits) → Schedule
+//                        (sessions, minutes, start date, the recurrence slot) → Price & seats (price, currency,
+//                        discount, max students, overbooking none / allow (+ a limit, blank = none) / waiting list);
+//                        the live summary beside the form on wide windows, under it on phones. Save = POST /packages
+//                        (a draft) or PUT /packages/{id} (the whole object). V5 T4 review (plan decisions 11 – 13):
+//                        the primary action is "Save and send for review" (POST /packages/{id}/submit) until the
+//                        super admin approves; an approved package's save waits as changes (the live copy stays,
+//                        said in a banner); the review switched off (`packages.review`) = "Save and publish" as
+//                        before (POST /packages/{id}/status {published}). Once anyone joined, the sessions, schedule
+//                        and start date are read only (the server's `package_locked`).
 //   PackageWizardForm    the plain-values form (test/ui/teachers_layout_test.dart)
-//   MyPackagesSection    the teacher's list: Edit, Duplicate, Publish / Pause / Resume, Close, Roster
+//   PackageOutlineEditor the outline's parts and points (plain values: edits the list in place)
+//   MyPackagesSection    the teacher's list: Edit, Send for review, Duplicate, Publish / Pause / Resume, Close, Roster
 //
 // The recurrence slot: [RecurrenceSlotBuilder], by default the shared RecurrencePicker (D-1570). A test can pass
 // [packageRecurrencePlaceholder], which edits nothing.
 library;
 
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/design/app_image_cropper.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_picker.dart' show RecurrencePicker;
@@ -81,21 +92,68 @@ Widget packageRecurrencePlaceholder(BuildContext context, Map<String, dynamic>? 
 
 String packageStepTitle(PackageStep s) => switch (s) {
       PackageStep.basics => t('الأساسيات', 'Basics'),
+      PackageStep.cover => t('الغلاف', 'Cover'),
+      PackageStep.outline => t('المحتوى', 'Outline'),
       PackageStep.schedule => t('الجدول', 'Schedule'),
       PackageStep.price => t('السعر والمقاعد', 'Price & seats'),
     };
 
+/// What the wizard's primary button does for a package (null = a new one).
+enum PackageSaveAction {
+  /// the review is off: save, then publish (as before V5)
+  publish,
+
+  /// save only (already published with the review off, or waiting for review)
+  save,
+
+  /// save, then send for review (a draft or a rejected package)
+  submit,
+
+  /// an approved package: the save waits for approval as changes
+  saveForApproval,
+}
+
+PackageSaveAction packageSaveAction(TeacherPackage? p, {required bool reviewOn}) {
+  if (!reviewOn) return p?.status == 'published' ? PackageSaveAction.save : PackageSaveAction.publish;
+  if (p == null) return PackageSaveAction.submit;
+  return switch (packageReviewState(p)) {
+    PackageReviewState.pending => PackageSaveAction.save,
+    PackageReviewState.approved => PackageSaveAction.saveForApproval,
+    _ => PackageSaveAction.submit,
+  };
+}
+
+String packageSaveActionLabel(PackageSaveAction a, {bool resubmit = false}) => switch (a) {
+      PackageSaveAction.publish => t('احفظ وانشر', 'Save and publish'),
+      PackageSaveAction.save => t('احفظ', 'Save'),
+      PackageSaveAction.submit => resubmit ? t('احفظ وأعد الإرسال للمراجعة', 'Save and resubmit for review') : t('احفظ وأرسل للمراجعة', 'Save and send for review'),
+      PackageSaveAction.saveForApproval => t('احفظ التعديلات للموافقة', 'Save the changes for approval'),
+    };
+
+/// The specialties a teacher may make packages in: the verified ones (V5), else (a card approved before V5, whose
+/// `verified_specialties` is null) every subject on the card, as the server reads it (require_specialty).
+List<String> teacherPackageSubjects(TeacherProfile p) => p.verified.isNotEmpty ? [for (final b in p.verified) b.key] : p.subjects;
+
+/// The subjects the picker offers: the teacher's verified specialties, plus the package's own subject when it is
+/// already one outside them (so an older package still shows what it is).
+List<String> packageSubjectChoices(List<String> verified, String? current) => [
+      ...verified,
+      if (current != null && current.isNotEmpty && !verified.contains(current)) current,
+    ];
+
 class PackageWizardPage extends StatefulWidget {
-  const PackageWizardPage({super.key, this.api, this.initial, this.subjects = const [], this.recurrenceSlot});
+  const PackageWizardPage({super.key, this.api, this.initial, this.subjects = const [], this.recurrenceSlot, this.initialStep = PackageStep.basics});
 
   final TeachersApi? api;
 
   /// null = a new package.
   final TeacherPackage? initial;
 
-  /// The teacher's subjects (the first is the default; any subject may be picked).
+  /// The teacher's VERIFIED specialties (the first is the default; only these may be picked, the server answers 403
+  /// `specialty_not_verified` otherwise).
   final List<String> subjects;
   final RecurrenceSlotBuilder? recurrenceSlot;
+  final PackageStep initialStep;
 
   @override
   State<PackageWizardPage> createState() => _PackageWizardPageState();
@@ -107,6 +165,9 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
   bool _busy = false;
   String? _error;
 
+  /// The package as the server last answered (a failed cover or submit after a save edits this one, not a new copy).
+  late TeacherPackage? _saved = widget.initial;
+
   bool get _locked => (widget.initial?.seatsTaken ?? 0) > 0;
 
   Future<void> _save({required bool publish}) async {
@@ -115,15 +176,41 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
       setState(() => _error = errs.values.first);
       return;
     }
+    final reviewOn = !packagesReviewOff();
+    final action = packageSaveAction(_saved, reviewOn: reviewOn);
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      var p = widget.initial == null ? await _api.createPackage(_d) : await _api.updatePackage(widget.initial!.id, _d);
-      if (publish && p.status != 'published') p = await _api.setPackageStatus(p.id, 'published');
+      final id = _saved?.id;
+      var p = id == null ? await _api.createPackage(_d) : await _api.updatePackage(id, _d);
+      _saved = p;
+      if (_d.coverBytes != null) {
+        p = await _api.uploadPackageCover(p.id, _d.coverBytes!, _d.coverName ?? 'cover.png');
+        _saved = p;
+        _d.coverBytes = null;
+        _d.coverName = null;
+        _d.coverUrl = p.pendingCoverUrl ?? p.coverUrl;
+      }
+      var done = t('حُفظت الباقة', 'The package is saved');
+      if (publish) {
+        switch (action) {
+          case PackageSaveAction.publish:
+            if (p.status != 'published') p = await _api.setPackageStatus(p.id, 'published');
+            done = t('نُشرت الباقة', 'The package is published');
+          case PackageSaveAction.submit:
+            p = await _api.submitPackage(p.id);
+            done = t('أُرسلت الباقة للمراجعة. نرسل لك إشعاراً عند اعتمادها.', 'The package was sent for review. We will let you know once it is approved.');
+          case PackageSaveAction.saveForApproval:
+            if (p.hasPendingChanges) done = t('حُفظت تعديلاتك وتنتظر الموافقة', 'Your changes are saved and wait for approval');
+          case PackageSaveAction.save:
+            break;
+        }
+        _saved = p;
+      }
       if (!mounted) return;
-      showAppNotice(publish ? t('نُشرت الباقة', 'The package is published') : t('حُفظت الباقة', 'The package is saved'));
+      showAppNotice(done);
       Navigator.of(context).pop(p);
     } catch (e) {
       if (!mounted) return;
@@ -142,11 +229,14 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
       child: SafeArea(
         child: PackageWizardForm(
           draft: _d,
+          package: _saved,
+          subjects: widget.subjects,
+          reviewOn: !packagesReviewOff(),
           locked: _locked,
           busy: _busy,
           error: _error,
           recurrenceSlot: widget.recurrenceSlot,
-          published: widget.initial?.status == 'published',
+          initialStep: widget.initialStep,
           onSave: _save,
         ),
       ),
@@ -165,14 +255,29 @@ class PackageWizardForm extends StatefulWidget {
     this.busy = false,
     this.error,
     this.recurrenceSlot,
-    this.published = false,
+    this.package,
+    this.subjects = kTeacherSubjects,
+    this.reviewOn = true,
     this.initialStep = PackageStep.basics,
     this.today,
+    this.onPickCover,
   });
 
   final PackageDraft draft;
+
+  /// [publish] = the primary action ([packageSaveAction]: send for review, or publish with the review off).
   final void Function({required bool publish}) onSave;
-  final bool locked, busy, published;
+  final bool locked, busy;
+
+  /// The saved package (null = a new one): its review state picks the primary action and draws the banners.
+  final TeacherPackage? package;
+
+  /// The verified specialties the subject picker offers.
+  final List<String> subjects;
+  final bool reviewOn;
+
+  /// Picks and crops a cover (default: the file picker, then the 16:9 cropper); null = cancelled.
+  final Future<({Uint8List bytes, String name})?> Function(BuildContext context)? onPickCover;
   final String? error;
   final RecurrenceSlotBuilder? recurrenceSlot;
   final PackageStep initialStep;
@@ -180,6 +285,27 @@ class PackageWizardForm extends StatefulWidget {
 
   @override
   State<PackageWizardForm> createState() => _PackageWizardFormState();
+}
+
+/// The default cover pick: an image file, its kind checked, then cropped 16:9 (no transparency: covers are photos).
+Future<({Uint8List bytes, String name})?> pickPackageCover(BuildContext context) async {
+  final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: kPackageCoverExtensions);
+  if (f == null || !context.mounted) return null;
+  final raw = await f.readAsBytes();
+  if (!context.mounted) return null;
+  final kind = packageCoverPickError(f.name, raw.isEmpty ? 0 : 1);
+  if (kind != null) {
+    showAppNotice(kind, error: true);
+    return null;
+  }
+  final out = await cropImageWithName(context, raw, f.name, shape: CropShape.wide, allowBackground: false, allowTransparent: false);
+  if (out == null) return null;
+  final err = packageCoverPickError(out.name, out.bytes.length);
+  if (err != null) {
+    showAppNotice(err, error: true);
+    return null;
+  }
+  return out;
 }
 
 class _PackageWizardFormState extends State<PackageWizardForm> {
@@ -256,12 +382,28 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
 
   Widget _gap() => const SizedBox(height: AppSpace.md);
 
-  Widget _basics(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+  Widget _basics(BuildContext context) {
+    final c = context.colors;
+    final choices = packageSubjectChoices(widget.subjects, _d.subject);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        if (choices.isEmpty) ...[
+          AppBanner(
+            key: const ValueKey('package.subject.none'),
+            icon: Icons.verified_outlined,
+            color: c.warning,
+            text: t('لا تخصص معتمد في ملفك بعد. تُنشأ الباقات في التخصصات التي اعتمدتها المنصة.',
+                'Your profile has no verified specialty yet. Packages are made in the specialties the platform verified.'),
+          ),
+          _gap(),
+        ],
         AppDropdown<String>(
           key: const ValueKey('package.subject'),
-          decoration: InputDecoration(labelText: t('المادة', 'Subject'), errorText: _errs['subject']),
-          value: _d.subject,
-          items: [for (final s in kTeacherSubjects) DropdownMenuItem(value: s, child: Text(teacherSubjectLabel(s), overflow: TextOverflow.ellipsis))],
+          decoration: InputDecoration(
+            labelText: t('المادة (من تخصصاتك المعتمدة)', 'Subject (your verified specialties)'),
+            errorText: _errs['subject'],
+          ),
+          value: choices.contains(_d.subject) ? _d.subject : null,
+          items: [for (final s in choices) DropdownMenuItem(value: s, child: Text(teacherSubjectLabel(s), overflow: TextOverflow.ellipsis))],
           onChanged: (v) => _set(() => _d.subject = v),
         ),
         _gap(),
@@ -328,6 +470,103 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           ),
         ],
       ]);
+  }
+
+  bool _picking = false;
+
+  Future<void> _pickCover() async {
+    if (_picking) return;
+    setState(() => _picking = true);
+    try {
+      final out = await (widget.onPickCover ?? pickPackageCover)(context);
+      if (out != null && mounted) {
+        _set(() {
+          _d.coverBytes = out.bytes;
+          _d.coverName = out.name;
+        });
+      }
+    } catch (e) {
+      showAppNotice(teachersErrorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  Widget _cover(BuildContext context) {
+    final c = context.colors;
+    final waiting = _d.coverBytes == null && widget.package?.pendingCoverUrl != null;
+    final has = _d.coverBytes != null || (_d.coverUrl ?? '').isNotEmpty;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Semantics(
+        image: true,
+        label: has ? t('غلاف الباقة', 'The package cover') : t('لا غلاف بعد', 'No cover yet'),
+        child: PackageCoverImage(key: const ValueKey('package.cover.preview'), url: _d.coverUrl, bytes: _d.coverBytes, subject: _d.subject),
+      ),
+      const SizedBox(height: AppSpace.xs),
+      Text(
+        _d.coverBytes != null
+            ? t('صورة جديدة: تُرفع عند الحفظ.', 'A new image: it is uploaded when you save.')
+            : waiting
+                ? t('هذا الغلاف بانتظار موافقة الإدارة؛ يرى الطلاب الغلاف المعتمد حتى ذلك الحين.',
+                    'This cover waits for approval; students see the approved cover until then.')
+                : t('صورة عريضة (16:9) بصيغة JPG أو PNG أو WEBP، حتى 5 ميجابايت. تظهر في بطاقة الباقة.',
+                    'A wide image (16:9), JPG, PNG or WEBP, up to 5 MB. It shows on the package card.'),
+        style: AppType.meta(context).copyWith(color: waiting ? c.warning : c.textMedium),
+      ),
+      if (_errs['cover'] != null) ...[
+        const SizedBox(height: AppSpace.xxs),
+        Text(_errs['cover']!, style: AppType.meta(context).copyWith(color: c.danger)),
+      ],
+      const SizedBox(height: AppSpace.sm),
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        AppButton.secondary(
+          key: const ValueKey('package.cover.pick'),
+          label: has ? t('غيّر الصورة', 'Change the image') : t('اختر صورة', 'Choose an image'),
+          icon: Icons.add_photo_alternate_outlined,
+          busy: _picking,
+          onPressed: _picking || widget.busy ? null : _pickCover,
+        ),
+        if (_d.coverBytes != null)
+          AppButton.ghost(
+            key: const ValueKey('package.cover.undo'),
+            label: t('تراجع عن الصورة الجديدة', 'Undo the new image'),
+            icon: Icons.undo_rounded,
+            onPressed: () => _set(() {
+              _d.coverBytes = null;
+              _d.coverName = null;
+            }),
+          ),
+      ]),
+    ]);
+  }
+
+  Widget _outline(BuildContext context) {
+    final c = context.colors;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      AppNumberField(
+        key: const ValueKey('package.weeks'),
+        initialValue: _d.durationWeeks,
+        label: t('المدة بالأسابيع (اختياري)', 'Length in weeks (optional)'),
+        min: kPackageMinWeeks,
+        max: kPackageMaxWeeks,
+        helper: _errs['duration_weeks'],
+        onChanged: (v) => _set(() => _d.durationWeeks = v?.toInt()),
+      ),
+      _gap(),
+      AppFieldLabel(t('محتوى الباقة', 'What the package covers')),
+      Text(
+        t('قسّم الباقة إلى أجزاء، ولكل جزء نقاطه. يراها الطالب قبل أن ينضم.',
+            'Split the package into parts, each with its points. Students see it before they join.'),
+        style: AppType.meta(context).copyWith(color: c.textMedium),
+      ),
+      const SizedBox(height: AppSpace.sm),
+      PackageOutlineEditor(key: const ValueKey('package.outline'), outline: _d.outline, onChanged: () => _set(() {})),
+      if (_errs['outline'] != null) ...[
+        const SizedBox(height: AppSpace.xxs),
+        Text(_errs['outline']!, style: AppType.meta(context).copyWith(color: c.danger)),
+      ],
+    ]);
+  }
 
   /// The shared Repeat section (D-1570). Its first date is the package's start date, and picking a first date in
   /// it moves the start date with it, so the two never disagree. The rule ends after `sessions_count` dates (the
@@ -512,10 +751,18 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final action = packageSaveAction(widget.package, reviewOn: widget.reviewOn);
     final form = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (widget.package case final p?)
+        if (packageReviewState(p) != PackageReviewState.draft && widget.reviewOn) ...[
+          PackageReviewPanel(package: p),
+          const SizedBox(height: AppSpace.sm),
+        ],
       AppCard(
         child: switch (_step) {
           PackageStep.basics => _basics(context),
+          PackageStep.cover => _cover(context),
+          PackageStep.outline => _outline(context),
           PackageStep.schedule => _schedule(context),
           PackageStep.price => _price(context),
         },
@@ -534,8 +781,12 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         primary: _step == PackageStep.price
             ? AppButton.primary(
                 key: const ValueKey('package.publish'),
-                label: widget.published ? t('احفظ', 'Save') : t('احفظ وانشر', 'Save and publish'),
-                icon: Icons.public_rounded,
+                label: packageSaveActionLabel(action, resubmit: widget.package?.reviewStatus == 'rejected'),
+                icon: switch (action) {
+                  PackageSaveAction.publish => Icons.public_rounded,
+                  PackageSaveAction.submit => Icons.send_rounded,
+                  _ => Icons.check_rounded,
+                },
                 busy: widget.busy,
                 onPressed: widget.busy ? null : () => _save(true),
               )
@@ -546,7 +797,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
                 onPressed: () => _goTo(_step.index + 1),
               ),
         secondary: [
-          if (!widget.published)
+          if (action == PackageSaveAction.publish || action == PackageSaveAction.submit)
             AppButton.secondary(
               key: const ValueKey('package.save_draft'),
               label: t('احفظ كمسودة', 'Save as draft'),
@@ -566,6 +817,8 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     final hero = AppHero(
       title: switch (_step) {
         PackageStep.basics => t('وش الباقة؟', 'What is the package?'),
+        PackageStep.cover => t('غلاف يعرّف بالباقة', 'A cover for the package'),
+        PackageStep.outline => t('ماذا سيتعلم الطالب؟', 'What will the student learn?'),
         PackageStep.schedule => t('متى الحصص؟', 'When are the classes?'),
         PackageStep.price => t('السعر والمقاعد', 'Price and seats'),
       },
@@ -586,6 +839,198 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       }
       return T2HeroScroll(hero: hero, children: [steps, form, summary]);
     });
+  }
+}
+
+// ── the outline editor ───────────────────────────────────────────────────────
+
+class _PartControllers {
+  _PartControllers(PackageOutlinePart p)
+      : title = TextEditingController(text: p.title),
+        points = [for (final x in p.points) TextEditingController(text: x)];
+
+  final TextEditingController title;
+  final List<TextEditingController> points;
+
+  void dispose() {
+    title.dispose();
+    for (final x in points) {
+      x.dispose();
+    }
+  }
+}
+
+/// The outline's parts, each a title and its points: add, move up / down, remove (the server's limits: 40 parts of
+/// 30 points). Edits [outline] in place and calls [onChanged] after each change.
+class PackageOutlineEditor extends StatefulWidget {
+  const PackageOutlineEditor({super.key, required this.outline, required this.onChanged});
+
+  final List<PackageOutlinePart> outline;
+  final VoidCallback onChanged;
+
+  @override
+  State<PackageOutlineEditor> createState() => _PackageOutlineEditorState();
+}
+
+class _PackageOutlineEditorState extends State<PackageOutlineEditor> {
+  List<PackageOutlinePart> get _o => widget.outline;
+  late final List<_PartControllers> _ctl = [for (final p in widget.outline) _PartControllers(p)];
+
+  @override
+  void dispose() {
+    for (final c in _ctl) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  /// A removed field's controller is let go after the frame that drops its field.
+  void _later(void Function() dispose) => WidgetsBinding.instance.addPostFrameCallback((_) => dispose());
+
+  void _change(VoidCallback f) {
+    setState(f);
+    widget.onChanged();
+  }
+
+  void _addPart() => _change(() {
+        final p = PackageOutlinePart(points: ['']);
+        _o.add(p);
+        _ctl.add(_PartControllers(p));
+      });
+
+  void _removePart(int i) => _change(() {
+        _o.removeAt(i);
+        final c = _ctl.removeAt(i);
+        _later(c.dispose);
+      });
+
+  void _move(int i, int to) => _change(() {
+        _o.insert(to, _o.removeAt(i));
+        _ctl.insert(to, _ctl.removeAt(i));
+      });
+
+  void _addPoint(int i) => _change(() {
+        _o[i].points.add('');
+        _ctl[i].points.add(TextEditingController());
+      });
+
+  void _removePoint(int i, int j) => _change(() {
+        _o[i].points.removeAt(j);
+        final c = _ctl[i].points.removeAt(j);
+        _later(c.dispose);
+      });
+
+  Widget _part(BuildContext context, int i) {
+    final c = context.colors;
+    final part = _o[i], ctl = _ctl[i];
+    return AppCard(
+      key: ObjectKey(ctl),
+      variant: AppCardVariant.flat,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          Expanded(
+            child: Text('${t('الجزء', 'Part')} ${i + 1}',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
+          ),
+          AppIconButton(
+            key: ValueKey('package.outline.up.$i'),
+            icon: Icons.arrow_upward_rounded,
+            tooltip: t('حرّك الجزء لأعلى', 'Move the part up'),
+            onPressed: i == 0 ? null : () => _move(i, i - 1),
+          ),
+          AppIconButton(
+            key: ValueKey('package.outline.down.$i'),
+            icon: Icons.arrow_downward_rounded,
+            tooltip: t('حرّك الجزء لأسفل', 'Move the part down'),
+            onPressed: i == _o.length - 1 ? null : () => _move(i, i + 1),
+          ),
+          AppIconButton(
+            key: ValueKey('package.outline.remove.$i'),
+            icon: Icons.delete_outline_rounded,
+            tooltip: t('احذف الجزء', 'Remove the part'),
+            onPressed: () => _removePart(i),
+          ),
+        ]),
+        const SizedBox(height: AppSpace.xs),
+        AppField(
+          key: ValueKey('package.outline.title.$i'),
+          controller: ctl.title,
+          label: t('عنوان الجزء', 'Part title'),
+          hint: t('مثال: أحكام النون الساكنة', 'e.g. The rules of noon sakinah'),
+          maxLength: kPackageOutlineTitleMax,
+          onChanged: (v) {
+            part.title = v;
+            widget.onChanged();
+          },
+        ),
+        for (var j = 0; j < part.points.length; j++)
+          Padding(
+            key: ObjectKey(ctl.points[j]),
+            padding: const EdgeInsets.only(top: AppSpace.xs),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: AppField(
+                  key: ValueKey('package.outline.point.$i.$j'),
+                  controller: ctl.points[j],
+                  label: '${t('نقطة', 'Point')} ${j + 1}',
+                  maxLength: kPackageOutlinePointMax,
+                  onChanged: (v) {
+                    part.points[j] = v;
+                    widget.onChanged();
+                  },
+                ),
+              ),
+              const SizedBox(width: AppSpace.xxs),
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.lg),
+                child: AppIconButton(
+                  key: ValueKey('package.outline.point_remove.$i.$j'),
+                  icon: Icons.close_rounded,
+                  tooltip: t('احذف النقطة', 'Remove the point'),
+                  onPressed: () => _removePoint(i, j),
+                ),
+              ),
+            ]),
+          ),
+        const SizedBox(height: AppSpace.xs),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.ghost(
+            key: ValueKey('package.outline.add_point.$i'),
+            label: part.points.length >= kPackageOutlineMaxPoints
+                ? t('بلغ الجزء $kPackageOutlineMaxPoints نقطة', 'The part has $kPackageOutlineMaxPoints points')
+                : t('أضف نقطة', 'Add a point'),
+            icon: Icons.add_rounded,
+            size: AppButtonSize.sm,
+            onPressed: part.points.length >= kPackageOutlineMaxPoints ? null : () => _addPoint(i),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final full = _o.length >= kPackageOutlineMaxParts;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < _o.length; i++) ...[
+        _part(context, i),
+        const SizedBox(height: AppSpace.sm),
+      ],
+      Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        AppButton.secondary(
+          key: const ValueKey('package.outline.add_part'),
+          label: t('أضف جزءاً', 'Add a part'),
+          icon: Icons.playlist_add_rounded,
+          onPressed: full ? null : _addPart,
+        ),
+        Text(
+          t('${_o.length} من $kPackageOutlineMaxParts جزءاً', '${_o.length} of $kPackageOutlineMaxParts parts'),
+          style: AppType.meta(context).copyWith(color: c.textMedium),
+        ),
+      ]),
+    ]);
   }
 }
 
@@ -611,15 +1056,27 @@ class MyPackagesSection extends StatefulWidget {
   State<MyPackagesSection> createState() => _MyPackagesSectionState();
 }
 
+/// Opens the package wizard on [package] (null = a new one); the saved package, or null when nothing was saved.
+Future<TeacherPackage?> openPackageWizard(
+  BuildContext context, {
+  TeachersApi? api,
+  TeacherPackage? package,
+  List<String> subjects = const [],
+  RecurrenceSlotBuilder? recurrenceSlot,
+  PackageStep initialStep = PackageStep.basics,
+}) =>
+    Navigator.of(context).push<TeacherPackage>(MaterialPageRoute(
+      settings: RouteSettings(name: package == null ? '/teacher/packages/new' : '/teacher/packages/${package.id}'),
+      builder: (_) => PackageWizardPage(
+          api: api, initial: package, subjects: subjects, recurrenceSlot: recurrenceSlot, initialStep: initialStep),
+    ));
+
 class _MyPackagesSectionState extends State<MyPackagesSection> {
   late final TeachersApi _api = widget.api ?? TeachersApi();
   int? _busy;
 
   Future<void> _open([TeacherPackage? p]) async {
-    final r = await Navigator.of(context).push<TeacherPackage>(MaterialPageRoute(
-      settings: RouteSettings(name: p == null ? '/teacher/packages/new' : '/teacher/packages/${p.id}'),
-      builder: (_) => PackageWizardPage(api: _api, initial: p, subjects: widget.subjects, recurrenceSlot: widget.recurrenceSlot),
-    ));
+    final r = await openPackageWizard(context, api: _api, package: p, subjects: widget.subjects, recurrenceSlot: widget.recurrenceSlot);
     if (r != null) await widget.onChanged?.call();
   }
 
@@ -679,6 +1136,8 @@ class _MyPackagesSectionState extends State<MyPackagesSection> {
           busy: _busy == p.id,
           onEdit: () => _open(p),
           onDuplicate: () => _run(p, () => _api.duplicatePackage(p.id), t('أُنشئت نسخة مسودة', 'A draft copy was made')),
+          onSubmit: () => _run(p, () => _api.submitPackage(p.id), t('أُرسلت الباقة للمراجعة', 'The package was sent for review')),
+          reviewOn: !packagesReviewOff(),
           onStatus: (s) => _run(p, () => _api.setPackageStatus(p.id, s), packageStatusLabel(s)),
           onClose: () => _close(p),
           onRoster: () => _roster(p),
@@ -700,11 +1159,19 @@ class MyPackageCard extends StatelessWidget {
     this.onStatus,
     this.onClose,
     this.onRoster,
+    this.onSubmit,
+    this.reviewOn = true,
   });
 
   final TeacherPackage package;
   final bool busy;
   final VoidCallback? onEdit, onDuplicate, onClose, onRoster;
+
+  /// V5: send a draft for the super admin's review.
+  final VoidCallback? onSubmit;
+
+  /// The package review is on (`packages.review`): an unreviewed draft is sent for review, not published.
+  final bool reviewOn;
   final ValueChanged<String>? onStatus;
 
   @override
@@ -712,7 +1179,11 @@ class MyPackageCard extends StatelessWidget {
     final c = context.colors;
     final p = package;
     final closed = p.status == 'closed';
+    final review = packageReviewState(p);
+    // with the review on, a package that is not approved is sent for review (the server publishes it on approval)
+    final needsReview = reviewOn && !p.approved && !closed;
     final (String? next, String? nextLabel, IconData nextIcon) = switch (p.status) {
+      _ when needsReview => (null, null, Icons.block_rounded),
       'draft' => ('published', t('انشر', 'Publish'), Icons.public_rounded),
       'published' => ('paused', t('أوقف مؤقتاً', 'Pause'), Icons.pause_rounded),
       'paused' => ('published', t('استأنف', 'Resume'), Icons.play_arrow_rounded),
@@ -726,6 +1197,10 @@ class MyPackageCard extends StatelessWidget {
               maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
           status: AppStatusBadge(label: packageStatusLabel(p.status), tone: packageStatusTone(p.status), dense: true),
         ),
+        if (reviewOn) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Align(alignment: AlignmentDirectional.centerStart, child: PackageReviewChip(package: p)),
+        ],
         const SizedBox(height: AppSpace.xxs),
         Text('${teacherSubjectLabel(p.subject)} · ${packageDeliveryLabel(p.delivery)} · ${sessionsText(p.sessionsCount)}',
             maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
@@ -740,9 +1215,21 @@ class MyPackageCard extends StatelessWidget {
               style: AppType.meta(context).copyWith(color: c.textMedium)),
           if (p.waitlistCount > 0) Text(waitingText(p.waitlistCount), style: AppType.meta(context).copyWith(color: c.textMedium)),
         ]),
+        if (reviewOn && review != PackageReviewState.draft && !(review == PackageReviewState.approved && !p.hasPendingChanges && (p.reviewReason ?? '').isEmpty)) ...[
+          const SizedBox(height: AppSpace.sm),
+          PackageReviewPanel(package: p, onEditResubmit: closed || busy ? null : onEdit, showLive: false),
+        ],
         const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          if (!closed)
+          if (needsReview && (review == PackageReviewState.draft))
+            AppButton.primary(
+                key: ValueKey('mypackage.submit.${p.id}'),
+                label: t('أرسل للمراجعة', 'Send for review'),
+                icon: Icons.send_rounded,
+                size: AppButtonSize.sm,
+                busy: busy,
+                onPressed: busy ? null : onSubmit),
+          if (!closed && review != PackageReviewState.rejected)
             AppButton.tonal(key: ValueKey('mypackage.edit.${p.id}'), label: t('تعديل', 'Edit'), icon: Icons.edit_rounded, size: AppButtonSize.sm, onPressed: busy ? null : onEdit),
           if (next != null)
             AppButton.secondary(

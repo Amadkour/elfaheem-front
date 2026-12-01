@@ -194,6 +194,23 @@ String apiErrorText(ApiException e) {
           'Students have joined this package, so the sessions, the schedule and the start date can no longer change.');
     case 'package_closed':
       return _t('أُغلقت هذه الباقة', 'This package is closed');
+    // V5 T4: the package review, the cover and the specialties
+    case 'review_required':
+      return _t('أرسل الباقة للمراجعة أولاً، وتُنشر بعد موافقة الإدارة', 'Send the package for review first; it is published once approved');
+    case 'teacher_not_approved':
+      return _t('يلزم اعتماد ملفك كمعلم قبل إرسال الباقة للمراجعة', 'Your teacher profile must be approved before you send a package for review');
+    case 'specialty_not_verified':
+      return _t('هذه المادة ليست من تخصصاتك المعتمدة بعد — اختر تخصصاً معتمداً', 'This subject is not one of your verified specialties yet — choose a verified one');
+    case 'already_pending':
+      return _t('الباقة بانتظار المراجعة بالفعل', 'The package is already waiting for review');
+    case 'already_approved':
+      return _t('الباقة معتمدة بالفعل — تعديلاتها تنتظر الموافقة تلقائياً', 'The package is already approved — its changes wait for approval by themselves');
+    case 'bad_file':
+      final mb = int.tryParse('${d['max_mb'] ?? ''}');
+      final kinds = d['accept'] is List ? (d['accept'] as List).map((x) => '$x'.toUpperCase()).join(', ') : '';
+      if (kinds.isEmpty && mb == null) return _t('هذا الملف غير مقبول', 'This file is not accepted');
+      return _t('ارفع ملف ${kinds.isEmpty ? '' : '$kinds '}${mb == null ? '' : 'حتى $mb ميجابايت'}'.trim(),
+          'Upload a ${kinds.isEmpty ? '' : '$kinds '}file${mb == null ? '' : ' of $mb MB at most'}');
     case 'already_enrolled':
       return _t('أنت مشترك في هذه الباقة بالفعل', 'You are already in this package');
     // Learning Hub v2 final review (D-1646): the rest of the teachers / packages / games / self-learning / series codes
