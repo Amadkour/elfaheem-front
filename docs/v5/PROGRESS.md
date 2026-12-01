@@ -27,7 +27,7 @@ Each task runs in a sub-worktree _wt/v5-{f,b}-<task> on branch v5/<task>; the le
 | G9+G10 back | done | back 1a5f8593 | item_source mode course; GET /games/daily; isl_* badges (icons book, school, flame need gameBadgeIcon); suggest ?course_id&arcade=true |
 
 | T3+T5 teacher front | done | front bc034038 | strings via t(ar,en) like the rest of teachers/; hub entry uses packages key until packages.review is cataloged |
-| T4 package wizard + teacher dashboard | queued | | |
+| T4 package wizard + teacher dashboard | done | front e3968a54 | R: drop stale knownMissing bookmark; full snapshot regen; dashboard currency = majority |
 | G4 soldier | done | front c9b3e3ba | boss_every constant 5 until G1b; guide entry (R) |
 | G1b core follow-ups for arcade games | queued | | |
 | E4/E5, G5, G7, G8-front, G9/G10-front, B3 | queued | | |
