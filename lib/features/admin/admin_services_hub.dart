@@ -55,6 +55,8 @@ import 'package:flutter_education_app/features/courses/admin/course_trash/trash_
 import 'admin_points_page.dart';
 import 'rewards/admin_rewards_api.dart' show kAdminRewardsFeatureKey;
 import 'rewards/admin_rewards_page.dart' show AdminRewardsPage;
+import 'engagement/admin_engagement_page.dart' show AdminEngagementPage;
+import 'package:flutter_education_app/features/engagement/engagement_api.dart' show kAdminEngagementKey;
 import 'admin_recs_page.dart';
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart' show kRecsAdminKey;
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show kAdminPointsFeatureKey;
@@ -446,6 +448,17 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           featureKey: kAdminRewardsFeatureKey,
           visible: isSuper,
           onTap: () => push(const AdminRewardsPage()),
+        ),
+        // V5 E5: come-back reminders, course milestones and their coupon rule, the parents' games summary; super admin
+        AdminService(
+          labelKey: 'v5_engage_admin_title',
+          perm: 'settings.manage',
+          descKey: 'v5_engage_admin_desc',
+          icon: Icons.campaign_rounded,
+          colors: AdminPalette.orange,
+          featureKey: kAdminEngagementKey,
+          visible: isSuper,
+          onTap: () => push(const AdminEngagementPage()),
         ),
         AdminService(
           labelKey: 'apm_title',
