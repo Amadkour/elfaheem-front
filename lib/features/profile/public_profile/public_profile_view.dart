@@ -301,7 +301,7 @@ class _ProfileHero extends StatelessWidget {
     final who = Column(crossAxisAlignment: align, mainAxisSize: MainAxisSize.min, children: [
       Semantics(header: true, child: name),
       const SizedBox(height: AppSpace.xxs),
-      handle,
+      if (p.username.isNotEmpty) handle, // no username yet: the owner's own preview (D-1931)
       if (chips != null) ...[const SizedBox(height: AppSpace.sm), chips],
     ]);
     final face = ProfileAvatar(name: p.name, imageUrl: p.imageUrl ?? '', heroTag: 'public-profile-${p.id}');

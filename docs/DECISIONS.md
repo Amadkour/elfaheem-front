@@ -6184,3 +6184,12 @@ and an organization student loaded the personal home and then the organization's
   Off in widget tests (test/flutter_test_config.dart), on in the home request budgets (depth +1 there, by design).
 - `AppModeController.settled`: on a first sign-in on a device the home waits (≤ 3 s) for the overview's side, so it
   asks once for the right home. Later sign-ins remember the side and do not wait.
+## D-1931 — no endless motion behind the page; the owner's own profile without a username (2026-12-01)
+Measured on the test site at 4x CPU, the student home with nobody touching it: 21 frames in 10 s and back-to-back long
+tasks, so a tap waited up to ~4 s for its turn. The cause was two decorative loops in every page head: the fold
+head's "breathing" edge (an `AnimatedBuilder` that rebuilt and re-clipped the hero, the bar and the field each frame)
+and `AppDriftShapes` behind it. Both now rest: the edge at the loop's middle (`_breath.value = 0.5`), the shapes at
+their home positions. The look is the same still frame; only the endless movement is gone (motion delegated to us).
+- `MyProfileScreen` showed "Profile not found" to a student with no username: `/me/public-profile` sends the
+  preview with `username: null` and `PublicProfile.fromJson` dropped it. The owner's preview now reads without one
+  (`fromJson(owner: true)`), and the hero leaves out the empty @handle.

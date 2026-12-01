@@ -28,7 +28,8 @@ void main() {
         (tester) async {
       await tester.pumpWidget(kitHost(build(), area: AppArea.home));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(_controllers(tester).single.isAnimating, isTrue);
+      // the drift rests at home even with motion on (D-1931: it kept a phone's main thread busy)
+      expect(_controllers(tester).single.isAnimating, name != 'drift');
       await tester.pumpWidget(kitHost(build(), area: AppArea.home, reduce: true));
       await tester.pump();
       final c = _controllers(tester).single;
