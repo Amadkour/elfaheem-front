@@ -26,6 +26,10 @@ Each task runs in a sub-worktree _wt/v5-{f,b}-<task> on branch v5/<task>; the le
 
 | G9+G10 back | done | back 1a5f8593 | item_source mode course; GET /games/daily; isl_* badges (icons book, school, flame need gameBadgeIcon); suggest ?course_id&arcade=true |
 
+| T3+T5 teacher front | done | front bc034038 | strings via t(ar,en) like the rest of teachers/; hub entry uses packages key until packages.review is cataloged |
+| T4 package wizard + teacher dashboard | queued | | |
+| E4/E5, G5, G7, G8-front, G9/G10-front, B3 | queued | | |
+
 ## Registry needs (for the R gate)
 - games.daily (G10), games.paths (G6), engage.nudges (E2), course.book + engage.share_reward (B1/E3), packages.review (T2)
 - routes: /teachers/specialties, /admin/teachers/specialties[/{key}], /admin/teachers/{id}/history (T1); package review/cover/dashboard (T2); bookmark, course-bookmarks, milestones share (B1/E3); /me/engagement, /admin/engagement/settings (E2)
