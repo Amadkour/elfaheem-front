@@ -159,14 +159,16 @@ class LevelDraft {
           return t('اكتب اسم المستوى بالعربية والإنجليزية', 'Write the level\'s name in Arabic and English');
         }
       case 1:
+        // a course level draws from the course's linked subjects: no game subject of its own (V5 G9)
+        if (mode == 'course') return courseId == null ? t('اختر الدورة', 'Choose the course') : null;
         if (subjectId == null) return t('اختر المادة', 'Choose the subject');
         if (sacredClash) {
           return t('هذه اللعبة لا تقبل نصوص القرآن والحديث: اختر مادة أخرى', 'This game never takes Quran or Hadith texts: choose another subject');
         }
         if (mode == 'fixed' && itemIds.isEmpty) return t('اختر سؤالاً واحداً على الأقل', 'Pick at least one question');
-        if (mode == 'course' && courseId == null) return t('اختر الدورة', 'Choose the course');
       case 2:
-        if (diffLo > diffHi) return t('أصعب مستوى أقل من أسهل مستوى', 'The hardest level is below the easiest');
+        // the server ignores the difficulty of a course level (it rises with the level number)
+        if (mode == 'pool' && diffLo > diffHi) return t('أصعب مستوى أقل من أسهل مستوى', 'The hardest level is below the easiest');
         if (ageMin > ageMax) return t('العمر الأعلى أقل من الأدنى', 'The oldest age is below the youngest');
     }
     return null;
@@ -238,7 +240,7 @@ class _LevelWizardPageState extends State<LevelWizardPage> {
 
   GameTemplateRow? get _tpl => _templates?.where((x) => x.key == _d.template).firstOrNull;
   GameSubjectRow? get _subject => _subjects.where((x) => x.id == _d.subjectId).firstOrNull;
-  bool get _sacredClash => (_subject?.sacred ?? false) && !(_tpl?.sacredAllowed ?? true);
+  bool get _sacredClash => _d.mode != 'course' && (_subject?.sacred ?? false) && !(_tpl?.sacredAllowed ?? true);
 
   /// A new level starts from the template's own defaults (and its age band).
   void _applyDefaults() {
@@ -564,8 +566,11 @@ class LevelStepBody extends StatelessWidget {
 
   Widget _questions(BuildContext context) {
     final c = context.colors;
-    final clash = (_subject?.sacred ?? false) && !(_tpl?.sacredAllowed ?? true);
+    final course = draft.mode == 'course';
+    final clash = !course && (_subject?.sacred ?? false) && !(_tpl?.sacredAllowed ?? true);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // a course level has no game subject of its own: its questions come from the course's linked subjects
+      if (!course) ...[
       AppSectionTitle(t('المادة', 'Subject')),
       AppDropdown<int>(
         key: const ValueKey('games.wiz.subject'),
@@ -586,6 +591,7 @@ class LevelStepBody extends StatelessWidget {
         ),
       ],
       AppSpace.gapMd,
+      ],
       AppSectionTitle(t('من أين تأتي الأسئلة؟', 'Where do the questions come from?')),
       AppDropdown<String>(
         key: const ValueKey('games.wiz.mode'),
