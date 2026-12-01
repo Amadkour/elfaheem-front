@@ -45,7 +45,7 @@ KitTone appKitTone(BuildContext context, AppTone tone) {
     AppTone.success => kit.ok,
     AppTone.warning => kit.warn,
     AppTone.danger => kit.live,
-    // D-1930: the brand's own badges wear the orange accent when the palette has one
+    // D-1935: the brand's own badges wear the orange accent when the palette has one
     AppTone.brand => kit.sparkFor(AppAreaScope.of(context)) ?? AppAreaScope.of(context).tone,
     AppTone.gold => kit.warmTone,
   };

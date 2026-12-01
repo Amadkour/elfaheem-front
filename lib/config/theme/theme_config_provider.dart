@@ -663,7 +663,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   /// A hairline divider over the sidebar.
   Color get heroDivider => onHero.withValues(alpha: 0.08);
 
-  /// D-1930: the selected tab's fill on the side panel / phone bar (orange on the petrol), null = the glass tile of
+  /// D-1935: the selected tab's fill on the side panel / phone bar (orange on the petrol), null = the glass tile of
   /// before (a palette without the kit key `nav_sel`).
   Color? get navSel => kit.navSel;
 

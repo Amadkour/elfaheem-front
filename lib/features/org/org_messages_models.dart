@@ -16,6 +16,7 @@ library;
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/startup_gate.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 
 import '../admin/admin_common.dart' show asInt, asMap, asMapList, asStr, t;
@@ -480,6 +481,7 @@ class MsgApi {
   // ── the member's routes ──
 
   static Future<MustAckState> mustAck({ApiClient? client}) async {
+    await StartupGate.ready; // the home first (D-1930)
     final r = await orgCall(() => (client ?? ApiClient()).get('/api/v1/me/must-ack'), quiet: true);
     return r.ok ? MustAckState.fromJson(r.map) : MustAckState.none;
   }

@@ -19,6 +19,7 @@ import 'package:flutter_education_app/features/courses/course_scope.dart' show m
 import 'package:flutter_education_app/features/courses/category/categories_provider.dart';
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
+import 'package:flutter_education_app/core/startup_gate.dart';
 
 // ── Simple models ─────────────────────────────────────────────────────────────
 
@@ -152,6 +153,7 @@ class HomeProvider extends BaseProvider {
 
   Future<void> init(BuildContext context) async {
     try {
+      await StartupGate.ready; // the home first (D-1930)
       await fetchStudentDashboard();
     } catch (e) {
       // e.g. a parsing error: never leave the page on the shimmer

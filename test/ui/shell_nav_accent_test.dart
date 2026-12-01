@@ -1,4 +1,4 @@
-// D-1930: orange on the petrol side panel. With the kit keys nav_sel / nav_sel_fg the open tab of the sidebar, the
+// D-1935: orange on the petrol side panel. With the kit keys nav_sel / nav_sel_fg the open tab of the sidebar, the
 // rail and the phone bar is an orange tile with the deep petrol ink (AA on it, 3:1 against the field); without them
 // (a palette that sets its own primary, or the second product's) it stays the glass tile with the on-hero ink, exactly
 // as before. Hovering an idle sidebar tab shows the orange start-edge hint only when the palette has `nav_hover`.

@@ -12,7 +12,6 @@ import 'package:flutter_education_app/core/entities/entities_api.dart';
 import 'package:flutter_education_app/core/entities/entity_models.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_detail_page.dart';
-import 'package:flutter_education_app/design/master_detail/entity_learner.dart';
 import 'package:flutter_education_app/design/master_detail/entity_list_page.dart';
 import 'package:flutter_education_app/design/master_detail/entity_panel_controller.dart';
 import 'package:flutter_education_app/design/master_detail/master_detail_scaffold.dart';
@@ -88,7 +87,7 @@ void main() {
     addTearDown(t.view.resetDevicePixelRatio);
   }
 
-  testWidgets('student: a course card opens the sheet with their progress; Left comes from the server', (t) async {
+  testWidgets('student: a course card opens the course page, never the summary sheet (D-1929)', (t) async {
     final storage = await StorageService.getInstance();
     await sized(t, const Size(390, 844));
     final search = TextEditingController();
@@ -109,11 +108,14 @@ void main() {
     await _settle(t);
     expect(find.text('Python Basics'), findsWidgets);
     await t.tap(find.text('Python Basics').first);
-    await _settle(t);
-    expect(panel.current, const EntityRef(EntityKind.course, 40));
-    expect(find.byType(EntityLearnerCard), findsOneWidget);
-    expect(find.byKey(const ValueKey('md.continue')), findsOneWidget);
-    expect(find.byKey(const ValueKey('md.sheet')), findsOneWidget);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    // the course page is pushed (its own providers are not in this host: whatever it throws is not this test's)
+    t.takeException();
+    expect(panel.current, isNull);
+    expect(find.byKey(const ValueKey('md.sheet')), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    t.takeException();
   });
 
   testWidgets('teacher: a course card opens the panel, not the page; the strip reaches My students', (t) async {

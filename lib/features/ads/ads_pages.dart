@@ -26,6 +26,7 @@ import '../org/org_ui.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
+import 'package:flutter_education_app/core/startup_gate.dart';
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  Home slider
@@ -83,6 +84,7 @@ class _HomeAdsSliderState extends State<HomeAdsSlider> {
     // answer 401 (QA: guest home).
     if (!ApiClient().hasSession) return;
     try {
+      await StartupGate.ready; // the home first (D-1930)
       final r = await ApiClient().get('/api/v1/ads/feed');
       if (!mounted || r is! Map) return;
       setState(() => _ads = asMapList(r['items']));

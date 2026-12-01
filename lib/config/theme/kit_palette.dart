@@ -234,7 +234,7 @@ class KitBrand {
         heroDarkA: fb.heroDarkA,
         heroDarkMid: fb.heroDarkMid,
         deepDark: fb.deepDark,
-        // D-1930: optional; a palette that sets its own primary without them keeps the glass selection
+        // D-1935: optional; a palette that sets its own primary without them keeps the glass selection
         navSel: _optional(j, 'nav_sel', fb.navSel),
         navSelFg: _optional(j, 'nav_sel_fg', fb.navSelFg),
         navHover: _optional(j, 'nav_hover', fb.navHover),
@@ -242,7 +242,7 @@ class KitBrand {
         glowB: _optional(j, 'glow_b', fb.glowB),
       );
 
-  /// An optional leaf (D-1930): its own value; else, when the map sets its own primary, none (the palette predates
+  /// An optional leaf (D-1935): its own value; else, when the map sets its own primary, none (the palette predates
   /// the key and must not borrow this product's orange); else the fallback's.
   static Color? _optional(Map<String, dynamic> j, String key, Color? fb) =>
       kitParse(j[key]) ?? (j.containsKey('primary') ? null : fb);
@@ -302,7 +302,7 @@ class KitBrand {
   final Color heroDarkMid;
   final Color deepDark;
 
-  /// D-1930 (optional, null = the glass selection of before): the selected tab's fill on the petrol side panel (3:1 on
+  /// D-1935 (optional, null = the glass selection of before): the selected tab's fill on the petrol side panel (3:1 on
   /// every side surface), its text / icon ink (AA on it), the hover wash's colour (drawn at [KitColors.navHoverAlpha])
   /// and the two stops of the selected card's ring and the hover / focus glow.
   final Color? navSel;
@@ -649,7 +649,7 @@ class KitColors {
   Color get hotB => _b.hotB;
   Color get hotFg => _b.hotFg;
 
-  // ── D-1930: orange on the petrol (optional keys; null = the look of before) ──
+  // ── D-1935: orange on the petrol (optional keys; null = the look of before) ──
 
   /// The alpha the hover wash of [navHover] is drawn at (the palette script checks the on-hero ink over it).
   static const double navHoverAlpha = 0.14;

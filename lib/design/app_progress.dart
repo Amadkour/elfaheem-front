@@ -36,7 +36,7 @@ class AppProgressRing extends StatelessWidget {
   final double size;
   final double stroke;
 
-  /// Default: the area set's tone (the orange accent on the brand's own areas, D-1930).
+  /// Default: the area set's tone (the orange accent on the brand's own areas, D-1935).
   final KitTone? tone;
 
   /// Replaces the percent in the centre.

@@ -422,7 +422,7 @@ String? teacherDocPickError(String fileName, int bytes) {
   return null;
 }
 
-// ── specialties (V5 T3, D-1930..) ─────────────────────────────────────────────
+// ── specialties (V5 T3, D-1935..) ─────────────────────────────────────────────
 
 /// What the app knows of the server's specialty catalogue (key → Arabic, English name): filled by
 /// GET /teachers/specialties and by every card's verified badges, so a specialty a super admin added after this

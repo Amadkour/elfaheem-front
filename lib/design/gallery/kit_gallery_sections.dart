@@ -448,9 +448,9 @@ class _Progress extends StatelessWidget {
 
 const double _ring28 = 28;
 
-// ── Orange accents (D-1930) ───────────────────────────────────────────────────────────────────────────────────────
+// ── Orange accents (D-1935) ───────────────────────────────────────────────────────────────────────────────────────
 
-/// The orange accents on the petrol (D-1930): the chosen tab, the brand badges, the progress ring, the header line and
+/// The orange accents on the petrol (D-1935): the chosen tab, the brand badges, the progress ring, the header line and
 /// the selected card's ring with its hover glow. A palette without the kit's glow keys shows what it showed before.
 class _Accents extends StatefulWidget {
   const _Accents();

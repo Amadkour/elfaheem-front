@@ -42,7 +42,7 @@
 //     the card by 75 % — a wash, so the card's normal ink stays on it
 //   ✓ the ONE main card of a screen (AppCard(highlight: true), e.g. Needs attention) gets a thin primary edge that fades into the line
 //   ✗ still never a wash behind a list, a form, a table or a settings row, and never two highlighted cards on a screen
-// D-1930 (orange on the petrol, optional kit keys glow_a / glow_b): heroes stay flat (D-1920); the petrol -> orange
+// D-1935 (orange on the petrol, optional kit keys glow_a / glow_b): heroes stay flat (D-1920); the petrol -> orange
 // blend is only a LINE (the chosen tab's rule and a header's accent strip, [AppGradients.spark]) and the 1-2 px
 // ring of a selected card with its hover / focus glow ([AppGlowRing]). A palette without the keys draws what it drew.
 library;
@@ -94,7 +94,7 @@ abstract final class AppGradients {
     );
   }
 
-  /// The petrol -> orange accent line from the reading start (D-1930): the chosen tab's rule, a header's accent strip.
+  /// The petrol -> orange accent line from the reading start (D-1935): the chosen tab's rule, a header's accent strip.
   /// Both stops keep 3:1 on this mode's card. Null when the palette has no glow keys (draw the old solid line).
   static LinearGradient? spark(BuildContext context) {
     final k = context.colors.kit;
@@ -115,7 +115,7 @@ abstract final class AppGradients {
   }
 }
 
-/// A card's selection ring and its hover / focus glow (D-1930): when [selected], a [width] ring (1-2 px) in the
+/// A card's selection ring and its hover / focus glow (D-1935): when [selected], a [width] ring (1-2 px) in the
 /// petrol -> orange blend from the reading start; while the pointer is over it or focus is inside it, a soft glow in
 /// the orange. Both fade in (Reduce motion: they simply appear; nothing loops). A palette without the glow keys draws
 /// the ring in the primary and the glow in the shadow tone. Give the ring the child's corner [radius].

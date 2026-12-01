@@ -207,7 +207,7 @@ void main() {
         expect(side, findsOneWidget);
         final stops = shellSideSurfaces(tester.element(side));
         // a tappable text (a tab, the person box) is also checked hovered, and the open tab's ink on the glass
-        // D-1930: the hover wash is the orange one when the palette has it; the open tab is the orange tile
+        // D-1935: the hover wash is the orange one when the palette has it; the open tab is the orange tile
         final hovered = [for (final s in stops) ...[s, Color.alphaBlend(t.navHover, s)]];
         final glass = [...hovered, for (final s in stops) Color.alphaBlend(t.heroGlass, s)];
         var checked = 0;

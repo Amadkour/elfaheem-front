@@ -173,7 +173,7 @@ class _TabStripState extends State<_TabStrip> {
     final index = widget.index.clamp(0, items.length - 1);
     final motion = AppMotion.of(context);
     final set = AppAreaScope.of(context);
-    // D-1930: on the brand's own tabs the chosen tab's icon, count and rule wear the orange accent
+    // D-1935: on the brand's own tabs the chosen tab's icon, count and rule wear the orange accent
     final spark = c.kit.sparkFor(set);
     final gap = underline ? 0.0 : _pillGap;
 
@@ -272,7 +272,7 @@ class _TabStripState extends State<_TabStrip> {
                     child: DecoratedBox(
                         key: const ValueKey('app.tabs.rule'),
                         decoration: BoxDecoration(
-                            // the petrol -> orange rule from the reading start (D-1930); else the set's ink
+                            // the petrol -> orange rule from the reading start (D-1935); else the set's ink
                             color: spark == null ? set.ink : null,
                             gradient: spark == null ? null : AppGradients.spark(context),
                             borderRadius: BorderRadius.circular(_rule / 2))),

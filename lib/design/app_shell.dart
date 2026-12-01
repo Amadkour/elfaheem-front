@@ -1591,7 +1591,7 @@ class UserChipButton extends StatelessWidget {
 /// The open tab's icon on the panel: the partner colour, lifted until it keeps 3:1 on the glass everywhere.
 Color _activeGlyph(BuildContext context) {
   final c = context.colors;
-  // D-1930: on the orange tile the glyph is the tile's deep ink
+  // D-1935: on the orange tile the glyph is the tile's deep ink
   final fg = c.navSelFg;
   if (fg != null) return fg;
   return ensureContrast(
@@ -1617,7 +1617,7 @@ class _EdgeBar extends StatelessWidget {
   }
 }
 
-/// A side-panel tab's box (sidebar and rail): the open one an orange tile (D-1930, [fill] = the kit's `nav_sel`) or,
+/// A side-panel tab's box (sidebar and rail): the open one an orange tile (D-1935, [fill] = the kit's `nav_sel`) or,
 /// without one, the glass tile with a hairline inside; the idle one bare.
 BoxDecoration _navTileDecoration(ThemeConfigProvider c, bool selected, BorderRadius radius, Color? fill) {
   if (fill != null) {
@@ -1635,7 +1635,7 @@ BoxDecoration _navTileDecoration(ThemeConfigProvider c, bool selected, BorderRad
   );
 }
 
-/// Tracks the pointer over a side-panel tab (D-1930): [builder] gets whether it is hovered and the callback to hand
+/// Tracks the pointer over a side-panel tab (D-1935): [builder] gets whether it is hovered and the callback to hand
 /// the tab's InkWell.
 class _NavHover extends StatefulWidget {
   const _NavHover({required this.builder});
@@ -1657,7 +1657,7 @@ class _NavHoverState extends State<_NavHover> {
   Widget build(BuildContext context) => widget.builder(context, _hovered, _set);
 }
 
-/// The hover hint on a side-panel tab's start edge (D-1930): a short bar in the orange, at the selected tab's edge
+/// The hover hint on a side-panel tab's start edge (D-1935): a short bar in the orange, at the selected tab's edge
 /// bar place (it mirrors in Arabic). Nothing without the kit key `nav_hover`.
 Widget _hoverEdge(BuildContext context, bool show) {
   final edge = context.colors.kit.navHoverEdge;
@@ -1700,7 +1700,7 @@ class _SidebarTile extends StatelessWidget {
 
   Widget _build(BuildContext context, bool hovered, ValueChanged<bool> onHover) {
     final c = context.colors;
-    // D-1930: the open tab is an orange tile with the deep ink when the palette has one; else the glass tile
+    // D-1935: the open tab is an orange tile with the deep ink when the palette has one; else the glass tile
     final fill = c.navSel;
     final ink = selected ? (c.navSelFg ?? c.onHero) : c.onHeroMuted;
     final radius = AppRadius.controlAll;
@@ -2825,7 +2825,7 @@ class _GroupRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final hint = item.hint;
-    // D-1930: the open row in the orange tone when the palette has one; else the primary tint
+    // D-1935: the open row in the orange tone when the palette has one; else the primary tint
     final warm = c.navSel != null ? c.kit.warmTone : null;
     final selFill = warm?.tint ?? c.primaryTint;
     final ink = selected ? (warm?.ink ?? c.blockAccentInk(c.primary, c.primaryTint)) : c.textDark;
@@ -2951,7 +2951,7 @@ class _BottomTab extends StatelessWidget {
                       height: AppHeroMetrics.navPillH,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        // D-1930: the orange pill with the deep ink when the palette has one
+                        // D-1935: the orange pill with the deep ink when the palette has one
                         color: c.navSel != null
                             ? (active ? c.navSel! : c.navSel!.withValues(alpha: 0))
                             : (active ? c.onHero.withValues(alpha: 0.18) : c.onHero.withValues(alpha: 0)),

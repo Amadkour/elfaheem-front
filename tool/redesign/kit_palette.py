@@ -27,7 +27,7 @@ FIXED_BRAND = {"ink": "#0A4652", "deep": "#052A33", "partner": "#0A4652", "page"
                "muted": "#4F6468", "primary_ink_dark": "#5FB3C0",
                "hero_flat": "#13707E"}   # D-1920: the field and the brand heroes are flat (owner, 2026-11-30)
 KICKER_SEED = "#FFB870"   # the kicker and squiggle on a hero; lifted only as far as AA on every stop needs
-# D-1930: the selected tab on the petrol side panel is orange, lifted from the seed until it keeps 3:1 (a UI
+# D-1935: the selected tab on the petrol side panel is orange, lifted from the seed until it keeps 3:1 (a UI
 # component) on every side / hero surface; its text is the deep petrol. The hover wash is the seed at NAV_HOVER_ALPHA
 # (the app draws it at that alpha; the on-hero ink keeps AA over it). glow_a -> glow_b: the 1-2 px ring of a selected
 # card and the hover / focus glow (D-1920 keeps the heroes flat).
@@ -186,7 +186,7 @@ def brand():
     b["hot_a"], b["hot_b"], b["hot_fg"] = mix(GOLD, WHITE, 0.22), GOLD, deep
     # dark mode: the field and the brand heroes (KitColors.field)
     b["hero_dark_a"], b["hero_dark_mid"], b["deep_dark"] = HERO_DARK
-    # D-1930: orange on the petrol side panel (optional keys: a palette without them keeps the glass selection)
+    # D-1935: orange on the petrol side panel (optional keys: a palette without them keeps the glass selection)
     sides = side_surfaces(b)
     b["nav_sel"] = lighten_until(GOLD, sides, NAV_SEL_FLOOR)
     b["nav_sel_fg"] = deep if cr(deep, b["nav_sel"]) >= AA + 0.1 else darken_until(deep, [b["nav_sel"]])
@@ -329,7 +329,7 @@ def checks(k):
             rows.append((f"{grp[:-1]} {n} hero: gold kicker on {stop}", br["warm_on_dark"], v, AA))
     for i, v in enumerate((br["hero_dark_a"], br["hero_dark_mid"], br["deep_dark"])):
         rows += [(f"dark hero stop {i}: white", WHITE, v, AA), (f"dark hero stop {i}: kicker", br["warm_on_dark"], v, AA)]
-    # D-1930: the orange selection on the side panel and its hover wash
+    # D-1935: the orange selection on the side panel and its hover wash
     for v in side_surfaces(br):
         rows += [(f"nav_sel fill on side surface {v} (3:1)", br["nav_sel"], v, 3.0),
                  (f"on-hero ink on the nav_hover wash over {v}", WHITE, mix(v, br["nav_hover"], NAV_HOVER_ALPHA), AA),

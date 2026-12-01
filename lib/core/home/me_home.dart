@@ -53,6 +53,7 @@ import '../inbox_badge.dart';
 import '../offline/app_connectivity.dart';
 import '../offline/sync/offline_reads.dart' show isTransportFailure;
 import '../offline/sync/read_cache.dart';
+import 'package:flutter_education_app/core/startup_gate.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Small parsers (null-safe, never throw)
@@ -550,7 +551,11 @@ class MeHomeService extends ChangeNotifier with WidgetsBindingObserver {
   })  : _fetch = fetch ?? _apiFetch,
         _token = token ?? _apiToken,
         _clock = clock ?? (() => DateTime.now().toUtc()),
-        _scope = scope ?? scopeQuery;
+        _scope = scope ?? scopeQuery,
+        _waitsForMode = scope == null;
+
+  /// The default side (AppModeController): a first load waits for the side to be final (D-1930).
+  final bool _waitsForMode;
 
   /// The side the home's course blocks are for — the same `scope` / `org_id` the course lists send
   /// (course_scope.dart): Organization mode → that organization, else the personal account.
@@ -624,7 +629,10 @@ class MeHomeService extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> ensure() => home == null || _stale || _homeKey != _scopeKey ? refresh() : Future.value();
 
   /// Reload now; a call already in flight is shared.
-  Future<void> refresh() => _running ??= _load().whenComplete(() => _running = null);
+  Future<void> refresh() => _running ??= _load().whenComplete(() {
+        _running = null;
+        StartupGate.open(); // the home answered: the side calls may go (D-1930)
+      });
 
   /// A GET /me/home answer another loader already fetched (the instructor home asks it beside its dashboard):
   /// kept as the cached home, so the instructor's Organization mode draws its today / strip / inbox rows from it
@@ -651,6 +659,11 @@ class MeHomeService extends ChangeNotifier with WidgetsBindingObserver {
       token = await _token();
     } catch (_) {}
     if (token == null || token.isEmpty) return; // guest / signed out: no call, no 401 redirect
+    if (_waitsForMode) {
+      // a first sign-in on this device: which side (personal / an organization) is the server's suggestion,
+      // so the home asks once for the right side instead of the personal home and then the organization's
+      await AppModeController.instance.settled.timeout(const Duration(seconds: 3), onTimeout: () {});
+    }
     final query = _scope();
     final key = _keyOf(query);
     loading = true;

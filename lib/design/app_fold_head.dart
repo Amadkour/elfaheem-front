@@ -26,7 +26,6 @@ import 'package:flutter/rendering.dart';
 
 import '../config/theme/theme_config_provider.dart';
 import 'app_area.dart';
-import 'app_display.dart' show syncMotionLoop;
 import 'app_hero.dart';
 import 'app_refresh.dart';
 import 'app_tokens.dart';
@@ -583,7 +582,10 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    syncMotionLoop(context, _breath, reverse: true, rest: 0.5);
+    // D-1931: the edge no longer breathes. The loop rebuilt and re-clipped the whole head (hero, bar, field) on every
+    // frame, which kept a phone's main thread busy on an idle home and made taps wait; the edge rests where the
+    // loop's middle was.
+    _breath.value = 0.5;
   }
 
   @override

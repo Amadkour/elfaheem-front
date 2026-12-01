@@ -165,7 +165,7 @@ class AppHeaderStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // D-1930: with no page accent, the petrol -> orange line from the reading start when the palette has one
+    // D-1935: with no page accent, the petrol -> orange line from the reading start when the palette has one
     final spark = color == null ? AppGradients.spark(context) : null;
     return ExcludeSemantics(
       child: SizedBox(
@@ -765,7 +765,7 @@ class _HeaderTabs extends StatelessWidget {
         tabBarTheme: theme.tabBarTheme.copyWith(
           labelColor: c.textDark,
           unselectedLabelColor: c.textMedium,
-          // D-1930: the chosen tab's rule in the orange accent when the palette has one
+          // D-1935: the chosen tab's rule in the orange accent when the palette has one
           indicatorColor: c.kit.spark?.color ?? c.textDark,
           indicatorSize: TabBarIndicatorSize.label,
           dividerColor: Colors.transparent,

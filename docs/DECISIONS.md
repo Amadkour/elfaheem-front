@@ -6175,7 +6175,7 @@ Book geometry is in proportions of the page width (`AppBookMetrics`), not spacin
   cover's back lands beside the spine, over the text if need be; the stage keeps the closed size so nothing moves.
 - A public course hides who rated (`student_id` null); `RateResponse` read it as int and every rated course failed
   to open ("تعذر فتح الدورة"). The id is nullable now and one unreadable rating is skipped.
-## D-1930 — orange accents on petrol (2026-12-01)
+## D-1935 — orange accents on petrol (2026-12-01)
 - The owner (v5): on the petrol surfaces the SELECTED item turns orange, hover is a soft orange, and orange marks the
   active tab, the brand badges, the progress ring and the header line. Heroes and buttons stay flat (D-1920): the
   petrol -> orange blend is only a line (the chosen underline tab's rule, a header's accent strip, `AppGradients.spark`)
@@ -6191,3 +6191,21 @@ Book geometry is in proportions of the page width (`AppBookMetrics`), not spacin
   keys only where the stored kit still equals 0192's default.
 - The orange accents apply to the brand's own sets (home, me, the admin role, `KitColors.sparkFor`): an exam's purple
   or a game's pink keeps its own accent. The shell's selected edge bar stays.
+## D-1930 — the home first: side calls wait for /me/home, one home for a new organization student (2026-12-01)
+Measured on the test site at 4x CPU: after sign-in ~20 calls left before /me/home (admin dialogs, ads, notifications,
+pending requests, device status, display prefs, marketing feeds, …), each encrypted / decrypted on the main thread,
+and an organization student loaded the personal home and then the organization's.
+- `StartupGate` (lib/core/startup_gate.dart): armed at sign-in / an app start with a session, opened when /me/home
+  answers or after 2.5 s. The side calls `await StartupGate.ready` before their request; once open it costs nothing.
+  Off in widget tests (test/flutter_test_config.dart), on in the home request budgets (depth +1 there, by design).
+- `AppModeController.settled`: on a first sign-in on a device the home waits (≤ 3 s) for the overview's side, so it
+  asks once for the right home. Later sign-ins remember the side and do not wait.
+## D-1931 — no endless motion behind the page; the owner's own profile without a username (2026-12-01)
+Measured on the test site at 4x CPU, the student home with nobody touching it: 21 frames in 10 s and back-to-back long
+tasks, so a tap waited up to ~4 s for its turn. The cause was two decorative loops in every page head: the fold
+head's "breathing" edge (an `AnimatedBuilder` that rebuilt and re-clipped the hero, the bar and the field each frame)
+and `AppDriftShapes` behind it. Both now rest: the edge at the loop's middle (`_breath.value = 0.5`), the shapes at
+their home positions. The look is the same still frame; only the endless movement is gone (motion delegated to us).
+- `MyProfileScreen` showed "Profile not found" to a student with no username: `/me/public-profile` sends the
+  preview with `username: null` and `PublicProfile.fromJson` dropped it. The owner's preview now reads without one
+  (`fromJson(owner: true)`), and the hero leaves out the empty @handle.

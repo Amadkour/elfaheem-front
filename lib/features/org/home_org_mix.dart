@@ -22,6 +22,7 @@ import 'org_terms_pages.dart' show TermCard;
 import 'org_availability_pages.dart' show AvailabilityRequestScreen;
 import 'org_academic_pages.dart' show MyAcademicPathPage;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
+import 'package:flutter_education_app/core/startup_gate.dart';
 import '../admin/admin_list.dart' show IconBadge;
 
 /// "My academic path" as a pushed page of its own (the required "choose your department" step opens it).
@@ -57,6 +58,7 @@ class _HomeOrgMixState extends State<HomeOrgMix> {
 
   Future<void> _load() async {
     try {
+      await StartupGate.ready; // the home first (D-1930)
       final r = await ApiClient().get('/api/v1/home/mix');
       if (!mounted || r is! Map) return;
       final mix = Map<String, dynamic>.from(r);
