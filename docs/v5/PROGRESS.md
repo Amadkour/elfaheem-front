@@ -17,7 +17,7 @@ Each task runs in a sub-worktree _wt/v5-{f,b}-<task> on branch v5/<task>; the le
 | G1 shared game module | done | front f2de9d5d, 900b71b9 | API in docs/v5/GAME_MODULE.md; new Flame games use GuardedFlame step/paint; MemoryCardTile red in calm left; editor sacred flag write left |
 | E1 remove play break | done | front 4997502a, back 0726c8ea | parent_summary admin toggle lost its page → add to E5 engagement page; test/games/admin_v4_hub_layout_test.dart fails (LayoutBuilder intrinsic in admin_grid.dart) — check on base at R |
 
-| B2 course book front | running | | |
+| B2 course book front | done | front f54cc7a0 + wiring | R: drop knownMissing bookmark + notInCatalog course.book after snapshot regen |
 
 | G8 Nahw stages (back) | done | back 03ed36e1 | POST /nahw/lessons/{id}/stages/example/done; attempts take stage + answers (server grades); kinds case_ending {index|text}, fix {wrong_index, correct}|{sentence} |
 
