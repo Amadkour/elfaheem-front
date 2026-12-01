@@ -207,12 +207,17 @@ class MemoryCardTile extends StatefulWidget {
     this.matched = false,
     this.wrong = false,
     this.onTap,
+    this.calm,
   });
 
   final int index;
   final String label;
   final bool faceUp, matched, wrong;
   final VoidCallback? onTap;
+
+  /// A calm round (sacred text): two cards that do not belong are amber with a retry mark, never red and a cross
+  /// (review G0-13). Null = the shell's `sacred`.
+  final bool? calm;
 
   @override
   State<MemoryCardTile> createState() => _MemoryCardTileState();
@@ -248,10 +253,13 @@ class _MemoryCardTileState extends State<MemoryCardTile> with SingleTickerProvid
     super.dispose();
   }
 
+  bool get _calm => widget.calm ?? GameShellScope.maybeOf(context)?.sacred ?? false;
+
   Widget _face(BuildContext context, bool up) {
     final c = context.colors;
     final w = widget;
-    final tone = w.matched ? c.success : (w.wrong ? c.danger : c.primary);
+    final calm = _calm;
+    final tone = w.matched ? c.success : (w.wrong ? (calm ? appToneColor(context, AppTone.gold) : c.danger) : c.primary);
     final bg = !up ? c.primaryWash : (w.matched ? appTintOn(context, c.success) : c.cardBg);
     final ink = w.matched ? appInkOn(context, c.success, bg) : c.textDark;
     final face = up
@@ -283,7 +291,7 @@ class _MemoryCardTileState extends State<MemoryCardTile> with SingleTickerProvid
               PositionedDirectional(
                 top: AppSpace.xxs,
                 end: AppSpace.xxs,
-                child: Icon(w.matched ? Icons.check_circle_rounded : Icons.cancel_rounded, size: AppIconSize.sm, color: tone),
+                child: Icon(w.matched ? Icons.check_circle_rounded : (calm ? Icons.refresh_rounded : Icons.cancel_rounded), size: AppIconSize.sm, color: tone),
               ),
           ]),
         ),
@@ -297,7 +305,14 @@ class _MemoryCardTileState extends State<MemoryCardTile> with SingleTickerProvid
     final dir = Directionality.of(context);
     return Semantics(
       button: w.onTap != null,
-      label: w.faceUp ? w.label : t('بطاقة ${w.index + 1}، مقلوبة', 'Card ${w.index + 1}, face down'),
+      // the state is heard too, not only seen (review G0-16)
+      label: !w.faceUp
+          ? t('بطاقة ${w.index + 1}، مقلوبة', 'Card ${w.index + 1}, face down')
+          : w.matched
+              ? t('${w.label}، زوج مكتمل', '${w.label}, matched')
+              : w.wrong
+                  ? (_calm ? t('${w.label}، ليسا زوجًا، حاول مرة أخرى', '${w.label}, not a pair, try again') : t('${w.label}، ليسا زوجًا', '${w.label}, not a pair'))
+                  : w.label,
       excludeSemantics: true,
       child: AnimatedBuilder(
         animation: _c,

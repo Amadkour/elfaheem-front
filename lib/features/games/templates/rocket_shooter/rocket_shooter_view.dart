@@ -74,6 +74,8 @@ class RocketShooterViewState extends State<RocketShooterView> {
     // a calm round keeps its warnings out of red
     final look = _look = ShooterLook.from(palette, danger: s.calm ? palette.gold : c.danger, success: c.success);
     final wave = translate('v5_game_shooter_wave');
+    // the game keeps and draws the hearts: the session mirrors them (loseLife) and the shell draws no second row
+    s.ownLives = true;
     _game = RocketShooterGame(
       input: _input,
       session: s,
@@ -81,7 +83,11 @@ class RocketShooterViewState extends State<RocketShooterView> {
       quiet: s.calm,
       lives: s.settings.lives,
       textScale: MediaQuery.textScalerOf(context).scale(1),
-      waves: planShooterWaves(s.items, lang: AppConfig.lang, yes: translate('v5_game_shooter_true'), no: translate('v5_game_shooter_false')),
+      waves: planShooterWaves(s.items,
+          lang: AppConfig.lang,
+          yes: translate('v5_game_shooter_true'),
+          no: translate('v5_game_shooter_false'),
+          bossEvery: s.settings.bossEvery),
       labels: ShooterLabels(
         wave: (n) => '$wave ${appDigits('$n')}',
         boss: translate('v5_game_shooter_boss'),
@@ -141,6 +147,9 @@ class RocketShooterViewState extends State<RocketShooterView> {
       // the scene is always deep space: light text and icons on it
       onScene: look.text,
       overlay: true,
+      // the scene draws its own hearts, bursts and shake
+      showLives: false,
+      fx: false,
       child: LayoutBuilder(builder: (context, box) {
         final pad = MediaQuery.paddingOf(context);
         final rtl = Directionality.of(context) == TextDirection.rtl;

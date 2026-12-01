@@ -1132,6 +1132,7 @@ class SoldierGame extends FlameGame with GuardedFlame {
     }
     if (maxLives > 0 && _lives > 0) {
       _lives--;
+      session.loseLife();
       if (_lives == 0) _dead = true;
     }
     onCue?.call(cue);

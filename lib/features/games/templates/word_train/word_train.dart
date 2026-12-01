@@ -540,6 +540,7 @@ class WordTrainViewState extends State<WordTrainView> {
         Positioned.fill(
           child: FloatingTokensView(
             game: _game!,
+            session: s,
             semanticLabel: t('قطار الكلمات: اربط العربات بترتيبها', 'Word train: couple the wagons in order'),
           ),
         ),

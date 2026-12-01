@@ -75,6 +75,10 @@ A widget game uses the same parts: `GameInputSurface` + `input.addEventListener`
 - `onRestart`: set by the play page; the pause sheet shows "Start again" when it is not null. After it is called the
   session is disposed: call nothing on it.
 - `fromDraw`: `sacred` is true when the draw says so or any item is sacred / Quran / Hadith.
+- `settings.bossEvery` (`boss_every`, 0..20, default 5): the arcade templates' boss rhythm.
+- A template that keeps its own hearts (rocket_shooter, soldier): `session.ownLives = true` (answers take no life),
+  `session.loseLife()` for each heart it loses (`end: true` ends the round at zero), `finish('lives')` after its own
+  animation, and `GameSessionShell(showLives: false)` so only its heart row is drawn.
 
 ## core/game_guard.dart and core/flame_host.dart
 
@@ -90,7 +94,11 @@ A widget game uses the same parts: `GameInputSurface` + `input.addEventListener`
 
 - `GameSessionShell`: the pause button, Esc / P and the app leaving the front open `showGamePauseSheet` (Resume,
   Start again, End the round, Sound and Vibration switches). End the round = `finish('quit')` on the paused session.
-  Back button during a round: "Leave the round?" (`guardBack: false` for an embedded preview).
+  Back button during a round: "Leave the round?" (`guardBack: false` for an embedded preview). `showLives: false`
+  hides the heart row; `fx: false` stops the shell's confetti, ring and shake (its sounds still play); `fxOrigin`
+  moves where they start (0..1 of the frame). Same switches on `GameFxLayer` (`enabled`, `origin`).
+- `FloatingTokensView(session:)` (balloon_pop, word_fishing, word_train, platform_jumper): one screen-reader button
+  per live token, the arrows move a focus ring between tokens, Enter / Space choose (through `GameInput`).
 - `GameShell` (classic engines): the same back guard once something was answered.
 - `GameFeedback`: `muted` is the sound, `hapticsOn` the vibration (`setHaptics`), both kept on the device;
   `vibrate(GameHaptic, {calm})`. A sacred / calm round never gets the wrong sound, the wrong buzz or the heavy buzz.

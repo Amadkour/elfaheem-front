@@ -79,6 +79,8 @@ class SoldierViewState extends State<SoldierView> {
     final look = _look = SoldierLook.from(palette,
         primary: c.primary, danger: s.calm ? palette.gold : c.danger, success: c.success, outline: theme.outline.clamp(0.55, 1.0));
     final round = translate('v5_game_soldier_round'), level = translate('v5_game_soldier_level');
+    // the game keeps and draws the hearts: the session mirrors them (loseLife) and the shell draws no second row
+    s.ownLives = true;
     _game = SoldierGame(
       input: _input,
       session: s,
@@ -88,7 +90,11 @@ class SoldierViewState extends State<SoldierView> {
       speed: s.settings.speed,
       seed: s.seed,
       textScale: MediaQuery.textScalerOf(context).scale(1),
-      rounds: planSoldierRounds(s.items, lang: AppConfig.lang, yes: translate('v5_game_soldier_true'), no: translate('v5_game_soldier_false')),
+      rounds: planSoldierRounds(s.items,
+          lang: AppConfig.lang,
+          yes: translate('v5_game_soldier_true'),
+          no: translate('v5_game_soldier_false'),
+          bossEvery: s.settings.bossEvery),
       labels: SoldierLabels(
         round: (n) => '$round ${appDigits('$n')}',
         level: (n) => '$level ${appDigits('$n')}',
@@ -152,6 +158,9 @@ class SoldierViewState extends State<SoldierView> {
       // the bar floats on the grass round the yard
       onScene: look.paper,
       overlay: true,
+      // the yard draws its own hearts, bursts and shake
+      showLives: false,
+      fx: false,
       child: LayoutBuilder(builder: (context, box) {
         final pad = MediaQuery.paddingOf(context);
         final rtl = Directionality.of(context) == TextDirection.rtl;

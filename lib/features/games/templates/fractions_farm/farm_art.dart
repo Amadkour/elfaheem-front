@@ -5,6 +5,7 @@
 library;
 
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -157,6 +158,51 @@ class FarmMotion {
   final int popIndex;
 }
 
+/// What the field keeps between frames (review G0-12): the tilled plots, recorded once per geometry and colours.
+/// The board owns one and disposes it.
+class FarmPaintCache {
+  FarmGeometry? _geo;
+  FarmColors? _colors;
+  ui.Picture? _plots;
+
+  ui.Picture plots(FarmGeometry geo, FarmColors colors, void Function(Canvas canvas) record) {
+    if (_plots != null && identical(geo, _geo) && identical(colors, _colors)) return _plots!;
+    _plots?.dispose();
+    final rec = ui.PictureRecorder();
+    record(Canvas(rec));
+    _geo = geo;
+    _colors = colors;
+    return _plots = rec.endRecording();
+  }
+
+  void dispose() {
+    _plots?.dispose();
+    _plots = null;
+  }
+}
+
+/// The table or the lawn under the board: it never moves, so it sits in its own layer and is painted again only
+/// when the shape, the size or the colours change (review G0-12).
+class FarmGroundPainter extends CustomPainter {
+  FarmGroundPainter({required this.shape, required this.geo, required this.colors});
+  final String shape;
+  final FarmGeometry geo;
+  final FarmColors colors;
+
+  @override
+  void paint(Canvas canvas, Size size) => FarmBoardPainter(
+        scene: FarmScene(shape: shape, d: geo.d, picked: const {}),
+        geo: geo,
+        colors: colors,
+        motion: () => const FarmMotion(),
+        onSlice: (_) {},
+        labelOf: (_, _) => '',
+      ).paintGround(canvas, size);
+
+  @override
+  bool shouldRepaint(FarmGroundPainter old) => old.shape != shape || !identical(old.geo, geo) || !identical(old.colors, colors);
+}
+
 class FarmBoardPainter extends CustomPainter {
   FarmBoardPainter({
     required this.scene,
@@ -165,8 +211,16 @@ class FarmBoardPainter extends CustomPainter {
     required this.motion,
     required this.onSlice,
     required this.labelOf,
+    this.ground = true,
+    this.cache,
     super.repaint,
   });
+
+  /// False: the table / lawn is drawn by a [FarmGroundPainter] below (the board does).
+  final bool ground;
+
+  /// The tilled plots of the field as a picture (null = drawn every frame, the tests' plain painter).
+  final FarmPaintCache? cache;
 
   final FarmScene scene;
   final FarmGeometry geo;
@@ -178,18 +232,31 @@ class FarmBoardPainter extends CustomPainter {
   FarmColors get k => colors;
   double get _lw => 1.5 + 2.5 * colors.outline;
 
-  Paint _fill(Color c) => Paint()..color = c;
-  Paint _stroke(Color c, double w) => Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = w
-    ..strokeCap = StrokeCap.round
-    ..strokeJoin = StrokeJoin.round
-    ..color = c;
+  // the Paints of one painter, made once per colour and width (a pulsing alpha adds a few: the map is capped)
+  final Map<int, Paint> _fills = {};
+  final Map<(int, double), Paint> _strokes = {};
+
+  Paint _fill(Color c) {
+    if (_fills.length > 96) _fills.clear();
+    return _fills.putIfAbsent(c.toARGB32(), () => Paint()..color = c);
+  }
+
+  Paint _stroke(Color c, double w) {
+    if (_strokes.length > 96) _strokes.clear();
+    return _strokes.putIfAbsent(
+        (c.toARGB32(), w),
+        () => Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = c);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final m = motion();
-    _ground(canvas, size);
+    if (ground) paintGround(canvas, size);
     switch (scene.shape) {
       case 'bar':
         _bar(canvas, m);
@@ -202,7 +269,8 @@ class FarmBoardPainter extends CustomPainter {
 
   // ───────────────────────────── the table and the lawn ─────────────────────────────
 
-  void _ground(Canvas canvas, Size size) {
+  /// The table or the lawn (a [FarmGroundPainter] calls it on its own layer).
+  void paintGround(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     if (scene.shape == 'field') {
       canvas.drawRect(
@@ -410,23 +478,26 @@ class FarmBoardPainter extends CustomPainter {
     canvas.drawRRect(RRect.fromRectAndRadius(body.deflate(2.5), const Radius.circular(14)), _stroke(k.woodLight.withValues(alpha: 0.5), 1.2));
     final harvesting = scene.phase == FarmPhase.right;
     final sway = math.sin(m.loop * 2 * math.pi);
+    // once tilled the plots stand still: one recorded picture, the plants are drawn over it
+    final tilled = cache != null && m.cut >= 1;
+    if (tilled) {
+      canvas.drawPicture(cache!.plots(geo, colors, (c) {
+        for (var i = 0; i < scene.d; i++) {
+          _plot(c, geo.cells[i]);
+        }
+      }));
+    }
     for (var i = 0; i < scene.d; i++) {
       final r = geo.cells[i];
       final sel = scene.picked.contains(i);
       final f = ((m.cut * (scene.d + 2)) - i * 0.5).clamp(0.0, 1.0); // plots till in one after another
-      final rr = RRect.fromRectAndRadius(r.deflate(r.width * 0.02), Radius.circular(r.width * 0.16));
       canvas.save();
-      canvas.translate(r.center.dx, r.center.dy);
-      canvas.scale(0.6 + 0.4 * Curves.easeOutBack.transform(f).clamp(0.0, 1.1));
-      canvas.translate(-r.center.dx, -r.center.dy);
-      canvas.drawRRect(rr, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [k.soilLight, k.soil]).createShader(r));
-      // furrows
-      final fr = _stroke(k.soilDark.withValues(alpha: 0.75), math.max(1.5, r.height * 0.035));
-      for (var l = 0; l < 3; l++) {
-        final y = r.top + r.height * (0.3 + 0.22 * l);
-        canvas.drawLine(Offset(r.left + r.width * 0.14, y), Offset(r.right - r.width * 0.14, y), fr);
+      if (!tilled) {
+        canvas.translate(r.center.dx, r.center.dy);
+        canvas.scale(0.6 + 0.4 * Curves.easeOutBack.transform(f).clamp(0.0, 1.1));
+        canvas.translate(-r.center.dx, -r.center.dy);
+        _plot(canvas, r);
       }
-      if (k.outline > 0.1) canvas.drawRRect(rr, _stroke(k.ink.withValues(alpha: 0.6), _lw * 0.7));
       if (sel) {
         if (harvesting) {
           final t = _harvestT(i, m);
@@ -442,6 +513,18 @@ class FarmBoardPainter extends CustomPainter {
       canvas.restore();
     }
     _hintRings(canvas, m, (i) => Path()..addRRect(RRect.fromRectAndRadius(geo.cells[i], Radius.circular(geo.cells[i].width * 0.16))));
+  }
+
+  /// One soil plot with its furrows.
+  void _plot(Canvas canvas, Rect r) {
+    final rr = RRect.fromRectAndRadius(r.deflate(r.width * 0.02), Radius.circular(r.width * 0.16));
+    canvas.drawRRect(rr, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [k.soilLight, k.soil]).createShader(r));
+    final fr = _stroke(k.soilDark.withValues(alpha: 0.75), math.max(1.5, r.height * 0.035));
+    for (var l = 0; l < 3; l++) {
+      final y = r.top + r.height * (0.3 + 0.22 * l);
+      canvas.drawLine(Offset(r.left + r.width * 0.14, y), Offset(r.right - r.width * 0.14, y), fr);
+    }
+    if (k.outline > 0.1) canvas.drawRRect(rr, _stroke(k.ink.withValues(alpha: 0.6), _lw * 0.7));
   }
 
   void _plant(Canvas canvas, Rect r, double g, double sway) {
@@ -537,8 +620,10 @@ class FarmBoardPainter extends CustomPainter {
     }
   }
 
+  // the animations repaint through `repaint`; a rebuild repaints only when what is drawn changed
   @override
-  bool shouldRepaint(FarmBoardPainter oldDelegate) => true;
+  bool shouldRepaint(FarmBoardPainter old) =>
+      old.scene != scene || !identical(old.geo, geo) || !identical(old.colors, colors) || old.ground != ground;
 
   @override
   SemanticsBuilderCallback get semanticsBuilder => (size) => [
