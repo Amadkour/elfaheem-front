@@ -216,7 +216,15 @@ void main() {
     expect(find.text(keptOnDeviceText()), findsOneWidget);
     final rows = await db.outboxRows();
     expect(rows.single.kind, 'nahw_attempt');
-    expect(jsonDecode(rows.single.payload), {'lesson_id': 7, 'score': 1, 'max_score': 1, 'answers': [{'index': 1}]});
+    expect(jsonDecode(rows.single.payload), {
+      'lesson_id': 7,
+      'stage': 'practice',
+      'score': 1,
+      'max_score': 1,
+      'answers': [
+        {'exercise_id': 2, 'index': 1},
+      ],
+    });
 
     answer = (o) => {
           'results': [

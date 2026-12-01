@@ -4,6 +4,11 @@
 //   GET  /api/v1/nahw/levels?stage_id&grade_id        levels with their lessons and my progress (signed in)
 //   GET  /api/v1/nahw/lessons/{id}                    the lesson, its exercises WITH the answers, my progress
 //   POST /api/v1/nahw/lessons/{id}/attempts           {client_id, score, max_score, answers} → {progress, duplicate}
+//                                                     V5 G8: {client_id, stage: practice|test, answers: [{exercise_id,
+//                                                     …}]} → {…, stage, score, max_score, passed, results,
+//                                                     stage_reached, stages}; 403 stage_locked, 422 nahw_bad_answers
+//   POST /api/v1/nahw/lessons/{id}/stages/example/done  the worked examples were viewed → {progress, stage_reached,
+//                                                     stages}
 //   GET  /api/v1/parent/children/{id}/nahw            the levels shape for a linked child (404 LINK_NOT_FOUND)
 //
 // Kill switch: `student_tab_nahw` (the tab and the student routes; the server answers 403 feature_disabled too).
@@ -34,7 +39,7 @@ String? nahwCodeText(String? code) => switch (code) {
       'nahw_lesson_not_found' => t('هذا الدرس غير متاح', 'This lesson is not available'),
       'nahw_bad_score' => t('تعذّر حفظ هذه النتيجة. أعد حل التمارين.', 'This result could not be saved. Do the exercises again.'),
       'LINK_NOT_FOUND' => t('هذا الطالب غير مرتبط بحسابك', 'This student is not linked to your account'),
-      _ => null,
+      _ => lessonPathErrorText(code),
     };
 
 String nahwErrorText(Object e) {
@@ -52,6 +57,47 @@ class NahwAttemptResult {
   const NahwAttemptResult({this.progress, this.duplicate = false});
   final NahwProgress? progress;
   final bool duplicate;
+}
+
+/// The server's answer to a stage (an attempt with `stage`, or example/done): the path as it now stands and, for an
+/// attempt, the score and one result per exercise.
+class NahwStageAnswer {
+  const NahwStageAnswer({
+    this.progress,
+    this.duplicate = false,
+    this.stage,
+    this.score,
+    this.maxScore,
+    this.passed,
+    this.results = const [],
+    this.stageReached,
+    this.stages = const [],
+  });
+
+  final NahwProgress? progress;
+  final bool duplicate;
+  final String? stage;
+  final int? score, maxScore;
+  final bool? passed;
+  final List<NahwResult> results;
+  final int? stageReached;
+  final List<NahwStage> stages;
+
+  static NahwStageAnswer from(dynamic v) {
+    final m = v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+    int? n(Object? x) => x is num ? x.toInt() : null;
+    return NahwStageAnswer(
+      progress: NahwProgress.from(m['progress']),
+      duplicate: m['duplicate'] == true,
+      stage: m['stage'] is String ? m['stage'] as String : null,
+      score: n(m['score']),
+      maxScore: n(m['max_score']),
+      passed: m['passed'] is bool ? m['passed'] as bool : null,
+      results: NahwResult.listFrom(m['results']),
+      stageReached: n(m['stage_reached']),
+      stages: NahwStage.listFrom(m['stages']),
+    );
+  }
 }
 
 class NahwApi {
@@ -77,6 +123,21 @@ class NahwApi {
     final m = r is Map ? r : const {};
     return NahwAttemptResult(progress: NahwProgress.from(m['progress']), duplicate: m['duplicate'] == true);
   }
+
+  /// V5 G8: one stage's answers, graded by the server.
+  Future<NahwStageAnswer> submitStage(int lessonId,
+          {required String clientId, required String stage, required List<Map<String, dynamic>> answers, int? score, int? maxScore}) async =>
+      NahwStageAnswer.from(await _api.post('/api/v1/nahw/lessons/$lessonId/attempts', body: {
+        'client_id': clientId,
+        'stage': stage,
+        'answers': answers,
+        'score': ?score,
+        'max_score': ?maxScore,
+      }));
+
+  /// V5 G8: the worked examples were viewed (idempotent).
+  Future<NahwStageAnswer> exampleDone(int lessonId) async =>
+      NahwStageAnswer.from(await _api.post('/api/v1/nahw/lessons/$lessonId/stages/example/done'));
 
   Future<List<NahwLevel>> child(int studentId) async =>
       NahwLevel.listFrom(await _api.get('/api/v1/parent/children/$studentId/nahw'));
