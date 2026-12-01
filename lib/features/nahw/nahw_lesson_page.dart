@@ -76,6 +76,11 @@ NahwLesson nahwPassedLocally(NahwLesson l, String key, {int stars = 0}) {
   return l.withStages(r, next);
 }
 
+/// Keeps "the examples of [lessonId] were viewed" in the outbox (offline). [EnqueueResult.postDirectly] = no outbox
+/// here: the caller tells the server itself.
+Future<EnqueueResult> nahwQueueExampleDone(int lessonId, {Outbox? outbox}) =>
+    (outbox ?? Outbox.instance).enqueue(id: nahwClientId(), kind: SyncKinds.nahwExampleDone, payload: {'lesson_id': lessonId});
+
 class NahwLessonPage extends StatefulWidget {
   const NahwLessonPage({super.key, required this.lessonId, this.title = '', this.api, this.initialStage});
 
@@ -125,7 +130,9 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
   bool _exampleBusy = false;
   String? _exampleError;
 
-  /// The examples were finished offline: told to the server before the next attempt.
+  /// The examples were finished offline with no outbox to keep it (the web): told to the server before the next
+  /// attempt. With an outbox the op is queued instead (its order puts it ahead of the attempt), and the server also
+  /// counts a practice attempt as the examples done, so nothing hangs on this page's state.
   bool _exampleOwed = false;
 
   @override
@@ -359,10 +366,13 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
         });
         return;
       }
-      // offline: the examples count on the device, the server hears it before the next attempt
+      // offline: the examples count on the device; the outbox keeps the op (sent before the next attempt, even
+      // after this page is gone), else the page tells the server before the next attempt
+      final q = await nahwQueueExampleDone(l.id);
+      if (!mounted) return;
       setState(() {
         _exampleBusy = false;
-        _exampleOwed = true;
+        _exampleOwed = q == EnqueueResult.postDirectly;
         _lesson = nahwPassedLocally(l, 'example');
       });
     }

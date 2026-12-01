@@ -2,9 +2,14 @@
 // two new kinds and grade them like the server (nahw_grade.py), the page keeps a locked stage locked and says why,
 // "Got it" finishes the examples, a stage is sent as `answers: [{exercise_id, …}]`, every wrong answer shows the right
 // one and its explanation, and every new widget lays out on a phone and a desktop in both languages.
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/offline/sync/local_db.dart';
 import 'package:flutter_education_app/core/offline/sync/outbox.dart';
+import 'package:flutter_education_app/core/offline/sync/sync_status.dart';
 import 'package:flutter_education_app/features/nahw/nahw_api.dart';
 import 'package:flutter_education_app/features/nahw/nahw_exercise_view.dart';
 import 'package:flutter_education_app/features/nahw/nahw_harakat.dart';
@@ -107,6 +112,9 @@ class _FakeNahw extends NahwApi {
 
   final Map<String, dynamic> json;
   int exampleCalls = 0;
+
+  /// The examples call gets no answer (offline).
+  bool offline = false;
   final submits = <Map<String, dynamic>>[];
   Map<String, dynamic>? answer;
 
@@ -116,6 +124,7 @@ class _FakeNahw extends NahwApi {
   @override
   Future<NahwStageAnswer> exampleDone(int lessonId) async {
     exampleCalls++;
+    if (offline) throw const ApiException(statusCode: 0, message: 'offline', type: ApiErrorType.network);
     return NahwStageAnswer.from({'stage_reached': 1, 'stages': _stages(1)});
   }
 
@@ -206,6 +215,51 @@ void main() {
       expect(v.selection.baseOffset, 2);
       final end = nahwInsertMark(const TextEditingValue(text: 'كتب'), 0x064F);
       expect(end.text, 'كتب$_damma');
+    });
+  });
+
+  group('V5 fix round (nahw)', () {
+    test('the result lines carry no arrow: a colon for a sort, words for a fix', () {
+      final l = NahwLesson.from(_lessonJson(1));
+      final fx = l.exercises.firstWhere((e) => e.kind == 'fix');
+      for (final lang in ['ar', 'en']) {
+        AppConfig.lang = lang;
+        final sorted = nahwGivenText(_classify, const NahwResponse(items: ['ism', 'fil']));
+        final fixed = nahwGivenText(fx, NahwResponse(wrongIndex: 1, text: 'الطالب$_damma'));
+        for (final s in [sorted, fixed, nahwAnswerText(_classify)]) {
+          expect(s, isNot(contains('←')), reason: '$lang: $s');
+          expect(s, isNot(contains('→')), reason: '$lang: $s');
+        }
+        expect(sorted, contains(':'));
+        expect(fixed, contains('الطالب$_damma'));
+      }
+      AppConfig.lang = 'en';
+      expect(nahwFixGivenText('a', 'b'), 'a, corrected to: b');
+    });
+
+    test('with no outbox the examples are told by the page', () async {
+      expect(await nahwQueueExampleDone(9), EnqueueResult.postDirectly);
+    });
+
+    testWidgets('"Got it" offline queues example/done in the outbox, ahead of any attempt', (tester) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      final db = MemoryLocalDb();
+      Outbox.instance = Outbox(open: () async => db, userId: () async => 7, available: () => true, status: SyncStatus());
+      final api = _FakeNahw(_lessonJson(0))..offline = true;
+      await tester.pumpWidget(layoutHost(NahwLessonPage(lessonId: 9, api: api), scaffold: false));
+      await _pumps(tester);
+      await _tap(tester, find.byKey(const ValueKey('nahw.start')));
+      await _tap(tester, find.byKey(const ValueKey('nahw.example.done')));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await _pumps(tester);
+      expect(api.exampleCalls, 1);
+      final rows = await tester.runAsync(db.outboxRows);
+      expect(rows!.single.kind, SyncKinds.nahwExampleDone);
+      expect(jsonDecode(rows.single.payload), {'lesson_id': 9});
+      expect(find.byKey(const ValueKey('nahw.case.12.0')), findsOneWidget, reason: 'the practice opens on the device');
+      await tester.pumpWidget(const SizedBox());
     });
   });
 

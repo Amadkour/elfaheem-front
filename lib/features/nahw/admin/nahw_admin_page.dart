@@ -933,8 +933,18 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
   late final _correct = TextEditingController(text: d.correct);
   late final _sort = TextEditingController(text: '${d.sort}');
 
-  /// The Arabic field the harakat row writes into (the last one focused).
+  /// The Arabic field the harakat row writes into (the last one focused). Cleared when that field's controller is
+  /// disposed (an option removed, the endings suggested) or its field hidden (another kind), so the row never
+  /// writes into a dead or invisible controller.
   TextEditingController? _harakaTarget;
+
+  /// Test hook: the harakat row's current target.
+  @visibleForTesting
+  TextEditingController? get harakaTarget => _harakaTarget;
+
+  void _dropTarget(TextEditingController c) {
+    if (identical(_harakaTarget, c)) _harakaTarget = null;
+  }
   late final List<TextEditingController> _options = [for (final o in d.options) TextEditingController(text: o)];
   late final List<(TextEditingController, TextEditingController)> _cats = [
     for (final c in d.categories) (TextEditingController(text: c.labelAr), TextEditingController(text: c.labelEn)),
@@ -996,7 +1006,9 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
       });
 
   void _removeOption(int i) => _reshaped(() {
-        _options.removeAt(i).dispose();
+        final c = _options.removeAt(i);
+        _dropTarget(c);
+        c.dispose();
         d.options.removeAt(i);
         final a = d.answerIndex;
         if (a != null) d.answerIndex = a == i ? null : (a > i ? a - 1 : a);
@@ -1069,6 +1081,7 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
     if (s.isEmpty) return;
     _reshaped(() {
       for (final c in _options) {
+        _dropTarget(c);
         c.dispose();
       }
       _options
@@ -1329,7 +1342,12 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
             for (final k in kNahwEditableKinds) DropdownMenuItem(value: k, child: Text(nahwKindName(k), overflow: TextOverflow.ellipsis)),
           ],
           onChanged: (v) {
-            if (v != null && v != d.kind) _reshaped(() => d.kind = v);
+            if (v != null && v != d.kind) {
+              _reshaped(() {
+                d.kind = v;
+                _harakaTarget = null; // the focused field may not be drawn for the new kind
+              });
+            }
           },
         ),
         AppSpace.gapSm,
