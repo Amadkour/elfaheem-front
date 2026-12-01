@@ -21,7 +21,7 @@ Each task runs in a sub-worktree _wt/v5-{f,b}-<task> on branch v5/<task>; the le
 
 | G8 Nahw stages (back) | done | back 03ed36e1 | POST /nahw/lessons/{id}/stages/example/done; attempts take stage + answers (server grades); kinds case_ending {index|text}, fix {wrong_index, correct}|{sentence} |
 
-| G2 lane runner + car race | running | | |
+| G2 lane runner + car race | done | front 912b6c41 + garage reset on sign-out | guide entry for the car showroom (R) |
 | G3 rocket shooter | done | front 2c3185c0; back select_all accepted | core follow-up (G1b): GameSettings.bossEvery, shell showLives:false / session.loseLife(), GameFxLayer origin/off switch; no hint button |
 
 | G9+G10 back | done | back 1a5f8593 | item_source mode course; GET /games/daily; isl_* badges (icons book, school, flame need gameBadgeIcon); suggest ?course_id&arcade=true |
