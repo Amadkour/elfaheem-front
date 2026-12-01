@@ -83,6 +83,8 @@ import 'package:flutter_education_app/design/app_kit.dart' show AppAccent, AppAr
 import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/profile/student_profile_view.dart';
+import 'package:flutter_education_app/features/profile/course_book_shelf.dart';
+import 'package:flutter_education_app/features/engagement/nudges_tile.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -775,6 +777,8 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       ),
+      // V5 E4c: "Reminders to come back and play" (kill switch engage.nudges hides the row)
+      const SdAccentRow(accent: AppAccent.pink, child: ParentComponent(featureKey: 'profile.settings', child: EngagementNudgesTile())),
       const SdAccentRow(accent: AppAccent.sky, child: ParentComponent(featureKey: 'profile.settings', child: DisplaySettingsTile())),
       SdAccentRow(
         accent: AppAccent.mint,
@@ -907,7 +911,11 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
           menuB: menuB,
           advanced: advanced,
           exits: exits,
-          extra: ProfileRecommendations(role: auth.currentUser?.role, padding: const EdgeInsets.only(top: AppSpace.lg)),
+          extra: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // V5 B3: the course books shelf (hidden while empty)
+            const ProfileCourseBookShelf(padding: EdgeInsets.only(top: AppSpace.lg)),
+            ProfileRecommendations(role: auth.currentUser?.role, padding: const EdgeInsets.only(top: AppSpace.lg)),
+          ]),
           footer: const AppVersionLine(),
         ),
       ),

@@ -39,6 +39,7 @@ import 'package:flutter_education_app/features/courses/course_space/course_space
     show CourseSpaceAction, CourseSpaceTopAction;
 import 'package:flutter_education_app/features/courses/course_space/subject_space_parts.dart';
 import 'package:flutter_education_app/utils/top_route_observer.dart' show topRouteObserver;
+import 'package:flutter_education_app/features/engagement/milestone_share.dart' show offerMilestoneShare; // V5 E4b
 
 export 'package:flutter_education_app/features/courses/course_space/subject_space_parts.dart';
 
@@ -256,6 +257,7 @@ class _SubjectSpaceState extends State<SubjectSpace> {
     // a refresh that fails keeps the page already drawn
     if (!mounted || n != _markLoad || m == null) return;
     setState(() => _mark = m);
+    if (w.bookmarkLoader == null) offerMilestoneShare(context, id, m.progress, courseTitle: w.title); // V5 E4b
   }
 
   /// The page is on top again after a lesson (or any page over it) was closed: the bookmark may have moved.

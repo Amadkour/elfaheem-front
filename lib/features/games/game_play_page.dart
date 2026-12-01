@@ -75,6 +75,7 @@ import 'package:flutter_education_app/features/games/learner/challenges.dart' sh
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
+import 'package:flutter_education_app/features/engagement/next_lesson_card.dart' show GameNextLessonCard; // V5 E4a
 
 /// Bumps after a play the server saved.
 abstract final class GamesBus {
@@ -844,6 +845,7 @@ class GamePlayView extends StatelessWidget {
           rankToday: rankToday,
         ),
         ?extras,
+        if (!guest) const GameNextLessonCard(), // V5 E4a: the next lesson of the latest course (next_lesson_card.dart)
         if (leaderboard != null) ...[const SizedBox(height: AppSpace.lg), leaderboard!],
       ]);
     } else if (v4Session != null && kGameTemplates[game.engine] != null) {
