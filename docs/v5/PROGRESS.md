@@ -34,7 +34,7 @@ Each task runs in a sub-worktree _wt/v5-{f,b}-<task> on branch v5/<task>; the le
 | G8 Nahw front | done | front 9800843a | strings via t(ar,en) |
 | E4/E5/B3/G9-G10 front | done | front d4c18571..0b68e615 | next lesson opens the lessons list (not the exact lesson) |
 | Final review (Fable, back + front) | done | | back: 1 high (nudge signals) + 12; front: 5 high + 17 |
-| Fix round: v5/fixb, v5/fixg, v5/fixt + review of e45 | running | | |
+| Fix round | back fixb + sync kind merged; front fixt, fixe merged; fixg running | | Postgres (nb-pg): alembic 0192↔0199 + nudges 98, nahw 217, milestone 44, package review 219, paths 9689 all pass |
 
 ## Registry needs (for the R gate)
 - games.daily (G10), games.paths (G6), engage.nudges (E2), course.book + engage.share_reward (B1/E3), packages.review (T2)
