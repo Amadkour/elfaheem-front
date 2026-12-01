@@ -9,11 +9,25 @@
 //                   locked with its unlock rule. A tap on a card tries the item on the character; the one button of a
 //                   card buys or equips. The character always wears the TRY-ON first, then what is equipped.
 //
+//   WardrobeShowroom  the `vehicle` tab (v5 G2): a car showroom instead of a grid. One large car on a turntable under
+//                   two spotlights, the same rear view the road shows (bases/runner_art.dart), with the learner at the
+//                   wheel; swipe, the two arrows, the arrow keys or the thumbnails browse; under it the name, the state
+//                   (driving it / in the garage / price / locked with its rule) and ONE kit button (drive, buy). The
+//                   first car is the free city car: driving it means no vehicle is equipped.
+//
+// What is equipped is handed to RunnerGarage, so Car Race and Space Rocket draw it in the next round.
+//
 // Never real money: a price is coins earned by playing. Calm / sacred rounds ignore the wardrobe on purpose
 // (GameCharacter draws the default look there); this screen is not a sacred round.
 library;
 
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
+import 'package:flutter_education_app/features/games/bases/runner_art.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -204,6 +218,7 @@ class _WardrobePageState extends State<WardrobePage> {
         _ageBand ??= p?.ageBand;
         _equipped = {for (final i in d.items) if (i.equipped) i.slot: i.key};
       });
+      RunnerGarage.instance.remember(_equipped);
     } catch (e) {
       if (mounted) setState(() => _error = gamesErrorText(e));
     }
@@ -272,6 +287,8 @@ class _WardrobePageState extends State<WardrobePage> {
       _equipped = next;
       _tryOn.remove(i.slot);
     });
+    // the road draws it from the next round on
+    RunnerGarage.instance.remember(next);
     try {
       await _api.saveProfile(equipped: {for (final s in kWardrobeSlots) s: next[s]});
     } catch (e) {
@@ -361,6 +378,25 @@ class WardrobeView extends StatelessWidget {
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 900;
       final gutter = AppSpace.gutter(box.maxWidth);
+      if (slot == 'vehicle') {
+        return WardrobeShowroom(
+          items: shown,
+          equipped: equipped,
+          coins: coins,
+          busy: busy,
+          theme: theme,
+          wide: wide,
+          gutter: gutter,
+          height: box.maxHeight,
+          tabs: AppTabs(
+            items: [for (final s in kWardrobeSlots) AppTabItem(slotName(s), icon: slotIcon(s))],
+            index: tab,
+            onChanged: (v) => onTab?.call(v),
+          ),
+          onBuy: onBuy,
+          onEquip: onEquip,
+        );
+      }
       final stage = _Stage(coins: coins, worn: worn, theme: theme, compact: !wide && box.maxHeight < 700);
       final tabs = AppTabs(
         items: [for (final s in kWardrobeSlots) AppTabItem(slotName(s), icon: slotIcon(s))],
@@ -598,4 +634,572 @@ class _Status extends StatelessWidget {
       Text('${item.priceCoins}', style: AppType.meta(context)),
     ]);
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// the car showroom (the `vehicle` tab)
+
+/// The vehicles as a showroom. Plain values; the page it sits on owns the buying and the equipping.
+class WardrobeShowroom extends StatefulWidget {
+  const WardrobeShowroom({
+    super.key,
+    required this.items,
+    required this.equipped,
+    required this.coins,
+    required this.theme,
+    required this.tabs,
+    this.busy = false,
+    this.wide = false,
+    this.gutter = AppSpace.md,
+    this.height = double.infinity,
+    this.onBuy,
+    this.onEquip,
+  });
+
+  /// The `vehicle` items, in the server's order. The free city car is added in front.
+  final List<V4CosmeticItem> items;
+
+  /// slot → the worn key (the driver wears the hat and the outfit).
+  final Map<String, String?> equipped;
+  final int coins;
+  final AgeTheme theme;
+
+  /// The slot tabs of the wardrobe (the showroom lays them out with its own parts).
+  final Widget tabs;
+  final bool busy, wide;
+  final double gutter, height;
+
+  /// [onEquip] with the worn vehicle takes it off (= back to the city car).
+  final ValueChanged<V4CosmeticItem>? onBuy, onEquip;
+
+  @override
+  State<WardrobeShowroom> createState() => _WardrobeShowroomState();
+}
+
+class _WardrobeShowroomState extends State<WardrobeShowroom> with SingleTickerProviderStateMixin {
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 9));
+  late final PageController _pages = PageController(initialPage: _index);
+  final Map<String, ui.Picture> _pictures = {};
+  late int _index = _wornIndex();
+
+  /// null = the city car.
+  List<V4CosmeticItem?> get _cars => [null, ...widget.items];
+  String? get _wornKey {
+    final k = widget.equipped['vehicle'];
+    return k == null || k.isEmpty ? null : k;
+  }
+
+  int _wornIndex() {
+    final i = widget.items.indexWhere((e) => e.key == _wornKey);
+    return i < 0 ? 0 : i + 1;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    syncMotionLoop(context, _spin, rest: 0);
+  }
+
+  @override
+  void didUpdateWidget(WardrobeShowroom old) {
+    super.didUpdateWidget(old);
+    // another hat or outfit, another age: the driver and the paint change
+    if (old.theme != widget.theme || old.equipped['hat'] != widget.equipped['hat'] || old.equipped['outfit'] != widget.equipped['outfit']) {
+      _dropPictures();
+    }
+    if (_index >= _cars.length) _index = _cars.length - 1;
+  }
+
+  void _dropPictures() {
+    for (final p in _pictures.values) {
+      p.dispose();
+    }
+    _pictures.clear();
+  }
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    _pages.dispose();
+    _dropPictures();
+    super.dispose();
+  }
+
+  /// The rear view of [car] with the learner at the wheel, 100 x 80, drawn once.
+  ui.Picture _picture(V4CosmeticItem? car) => _pictures.putIfAbsent(car?.key ?? '', () {
+        final wear = {...widget.equipped}..remove('vehicle')..remove('trail');
+        final dr = ui.PictureRecorder();
+        CharacterPainter(widget.theme, wear, GameMood.idle, const AlwaysStoppedAnimation<double>(0)).paint(Canvas(dr), const Size(100, 100));
+        final driver = dr.endRecording();
+        final r = ui.PictureRecorder();
+        paintRunnerCar(Canvas(r, const Rect.fromLTWH(0, 0, 100, 80)), widget.theme.palette, runnerVehicleOf(car?.key), outline: widget.theme.outline, driver: driver);
+        driver.dispose();
+        return r.endRecording();
+      });
+
+  void _go(int i) {
+    final next = i.clamp(0, _cars.length - 1);
+    if (next == _index || !_pages.hasClients) return;
+    _pages.animateToPage(next, duration: AppMotion.of(context).slow, curve: AppMotion.emphasized);
+  }
+
+  String _name(V4CosmeticItem? car) => car == null ? 'v5_game_car_classic'.tr : cosmeticName(car);
+  bool _worn(V4CosmeticItem? car) => car == null ? _wornKey == null : car.key == _wornKey;
+  bool _locked(V4CosmeticItem? car) => car != null && car.locked != null && !car.owned;
+
+  @override
+  Widget build(BuildContext context) {
+    final cars = _cars;
+    final car = cars[_index.clamp(0, cars.length - 1)];
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final finite = widget.height.isFinite;
+    final stageH = widget.wide
+        ? (finite ? (widget.height - AppSpace.md * 2).clamp(300.0, 520.0) : 440.0)
+        : (finite && widget.height < 700 ? 230.0 : 320.0);
+    final stage = CallbackShortcuts(
+      bindings: {
+        // the arrow keys follow the screen: the pages run right to left in Arabic
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _go(_index + (rtl ? 1 : -1)),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _go(_index + (rtl ? -1 : 1)),
+      },
+      child: _stage(context, cars, car, stageH),
+    );
+    final panel = _panel(context, cars, car);
+    if (widget.wide) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(widget.gutter, AppSpace.md, widget.gutter, AppSpace.md),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(flex: 6, child: stage),
+          const SizedBox(width: AppSpace.lg),
+          Expanded(
+            flex: 5,
+            child: ListView(children: [widget.tabs, const SizedBox(height: AppSpace.lg), panel]),
+          ),
+        ]),
+      );
+    }
+    return ListView(
+      padding: EdgeInsets.fromLTRB(widget.gutter, AppSpace.md, widget.gutter, AppSpace.xl),
+      children: [stage, const SizedBox(height: AppSpace.md), widget.tabs, const SizedBox(height: AppSpace.md), panel],
+    );
+  }
+
+  Widget _stage(BuildContext context, List<V4CosmeticItem?> cars, V4CosmeticItem? car, double h) {
+    final theme = widget.theme;
+    final p = theme.palette;
+    final kids = theme.age == GameAge.kids;
+    final ink = theme.onSky;
+    final arrowStyle = IconButton.styleFrom(
+      backgroundColor: p.paper.withValues(alpha: 0.92),
+      foregroundColor: p.ink,
+      disabledBackgroundColor: p.paper.withValues(alpha: 0.35),
+      disabledForegroundColor: p.ink.withValues(alpha: 0.35),
+      minimumSize: const Size.square(AppTouch.min),
+    );
+    return Semantics(
+      container: true,
+      label: 'v5_game_car_preview'.tr.replaceAll('{name}', _name(car)),
+      value: 'v5_game_car_of'.tr.replaceAll('{n}', '${_index + 1}').replaceAll('{total}', '${cars.length}'),
+      child: Container(
+        key: const ValueKey('games.wardrobe.showroom'),
+        height: h,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.hero),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [p.skyTop, p.skyMid, p.skyBottom]),
+          border: Border.all(color: p.ink.withValues(alpha: kids ? 0.5 : 0.14), width: kids ? AppBorder.strong : AppBorder.hairline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(children: [
+          Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _PodiumPainter(theme, _spin)))),
+          Positioned.fill(
+            child: ExcludeSemantics(
+              child: PageView.builder(
+                key: const ValueKey('games.wardrobe.cars'),
+                controller: _pages,
+                itemCount: cars.length,
+                onPageChanged: (i) => setState(() => _index = i),
+                itemBuilder: (context, i) => RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _ShowCarPainter(
+                      theme: theme,
+                      picture: _picture(cars[i]),
+                      floats: runnerVehicleOf(cars[i]?.key) == RunnerVehicle.pod,
+                      locked: _locked(cars[i]),
+                      spin: _spin,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          PositionedDirectional(top: AppSpace.sm, start: AppSpace.sm, child: CoinsPill(coins: widget.coins, theme: theme)),
+          PositionedDirectional(
+            top: AppSpace.sm,
+            end: AppSpace.sm,
+            child: ExcludeSemantics(
+              child: Text('${_index + 1} / ${cars.length}', textDirection: TextDirection.ltr, style: AppType.label(context).copyWith(color: ink)),
+            ),
+          ),
+          if (_locked(car))
+            Align(
+              alignment: const Alignment(0, 0.1),
+              child: ExcludeSemantics(
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpace.sm),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: p.paper.withValues(alpha: 0.94), border: Border.all(color: p.gold, width: AppBorder.line)),
+                  child: Icon(Icons.lock_rounded, color: p.ink, size: AppIconSize.xl),
+                ),
+              ),
+            ),
+          PositionedDirectional(
+            start: AppSpace.xs,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: IconButton(
+                key: const ValueKey('games.wardrobe.car.prev'),
+                tooltip: 'v5_game_car_prev'.tr,
+                style: arrowStyle,
+                onPressed: _index > 0 ? () => _go(_index - 1) : null,
+                icon: const Icon(Icons.chevron_left_rounded),
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            end: AppSpace.xs,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: IconButton(
+                key: const ValueKey('games.wardrobe.car.next'),
+                tooltip: 'v5_game_car_next'.tr,
+                style: arrowStyle,
+                onPressed: _index < cars.length - 1 ? () => _go(_index + 1) : null,
+                icon: const Icon(Icons.chevron_right_rounded),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: AppSpace.sm,
+            child: ExcludeSemantics(
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                for (var i = 0; i < cars.length; i++)
+                  AnimatedContainer(
+                    duration: AppMotion.of(context).fast,
+                    margin: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+                    width: i == _index ? AppSpace.lg : AppSpace.xs,
+                    height: AppSpace.xs,
+                    decoration: BoxDecoration(color: ink.withValues(alpha: i == _index ? 0.95 : 0.4), borderRadius: BorderRadius.circular(AppRadius.pill)),
+                  ),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _panel(BuildContext context, List<V4CosmeticItem?> cars, V4CosmeticItem? car) {
+    final c = context.colors;
+    final p = widget.theme.palette;
+    final worn = _worn(car);
+    final locked = _locked(car);
+    final owned = car == null || car.owned;
+    final short = car == null ? 0 : car.priceCoins - widget.coins;
+
+    final (IconData icon, String text, Color tone) = worn
+        ? (Icons.check_circle_rounded, 'v5_game_car_driving'.tr, c.success)
+        : owned
+            ? (Icons.garage_rounded, 'v5_game_car_owned'.tr, c.textMedium)
+            : locked
+                ? (Icons.lock_rounded, unlockText(car.locked!), c.textMedium)
+                : (Icons.monetization_on_rounded, '${car.priceCoins}', p.gold);
+
+    Widget? action;
+    if (worn) {
+      action = null;
+    } else if (owned) {
+      // the city car: take the worn vehicle off; a bought car: wear it
+      final target = car ?? widget.items.where((e) => e.key == _wornKey).firstOrNull;
+      action = AppButton(
+        key: ValueKey('games.wardrobe.equip.${car?.key ?? 'classic'}'),
+        label: 'v5_game_car_drive'.tr,
+        icon: Icons.directions_car_rounded,
+        expand: true,
+        onPressed: widget.busy || target == null ? null : () => widget.onEquip?.call(target),
+      );
+    } else if (!locked) {
+      final item = car;
+      action = AppButton(
+        key: ValueKey('games.wardrobe.buy.${item.key}'),
+        label: short <= 0 ? 'v5_game_car_buy'.tr.replaceAll('{n}', '${item.priceCoins}') : 'v5_game_car_need'.tr.replaceAll('{n}', '$short'),
+        icon: Icons.monetization_on_rounded,
+        expand: true,
+        onPressed: widget.busy || short > 0 ? null : () => widget.onBuy?.call(item),
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Text('v5_game_car_showroom'.tr, style: AppType.overline(context)),
+      const SizedBox(height: AppSpace.xxs),
+      Text(_name(car), key: const ValueKey('games.wardrobe.car.name'), style: AppType.headline(context), maxLines: 2, overflow: TextOverflow.ellipsis),
+      const SizedBox(height: AppSpace.xs),
+      Row(children: [
+        Icon(icon, size: AppIconSize.md, color: tone),
+        const SizedBox(width: AppSpace.xs),
+        Expanded(
+          child: Text(text,
+              key: const ValueKey('games.wardrobe.car.state'),
+              style: AppType.bodyStrong(context).copyWith(color: worn ? c.success : c.textDark),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis),
+        ),
+      ]),
+      if (car == null) ...[
+        const SizedBox(height: AppSpace.xs),
+        Text('v5_game_car_classic_d'.tr, style: AppType.meta(context)),
+      ],
+      if (action != null) ...[const SizedBox(height: AppSpace.md), action],
+      const SizedBox(height: AppSpace.lg),
+      Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
+        for (var i = 0; i < cars.length; i++)
+          _CarThumb(
+            key: ValueKey('games.wardrobe.item.${cars[i]?.key ?? 'classic'}'),
+            name: _name(cars[i]),
+            picture: _picture(cars[i]),
+            theme: widget.theme,
+            selected: i == _index,
+            worn: _worn(cars[i]),
+            locked: _locked(cars[i]),
+            price: cars[i] == null || cars[i]!.owned || _locked(cars[i]) ? null : cars[i]!.priceCoins,
+            onTap: () => _go(i),
+          ),
+      ]),
+    ]);
+  }
+}
+
+/// One car of the strip under the showroom: a small rear view and what it is (driving it, locked, its price).
+class _CarThumb extends StatelessWidget {
+  const _CarThumb({
+    super.key,
+    required this.name,
+    required this.picture,
+    required this.theme,
+    required this.selected,
+    required this.worn,
+    required this.locked,
+    required this.onTap,
+    this.price,
+  });
+  final String name;
+  final ui.Picture picture;
+  final AgeTheme theme;
+  final bool selected, worn, locked;
+  final int? price;
+  final VoidCallback onTap;
+
+  static const double size = AppTouch.primary + AppSpace.xl;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final p = theme.palette;
+    final state = worn
+        ? 'v5_game_car_driving'.tr
+        : locked
+            ? 'v5_game_car_locked'.tr
+            : price == null
+                ? 'v5_game_car_owned'.tr
+                : t('$price عملة', '$price coins');
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$name. $state',
+      excludeSemantics: true,
+      child: Material(
+        color: Color.alphaBlend(p.skyMid.withValues(alpha: 0.35), c.cardBg),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: BorderSide(color: selected ? p.accent : c.cardEdge, width: selected ? AppBorder.focus : AppBorder.hairline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Stack(children: [
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.xs, AppSpace.xs, AppSpace.md),
+                  child: CustomPaint(painter: _ThumbPainter(picture, locked ? p.ink : null)),
+                ),
+              ),
+              PositionedDirectional(
+                end: AppSpace.xxs,
+                bottom: AppSpace.xxs,
+                child: worn
+                    ? Icon(Icons.check_circle_rounded, size: AppIconSize.md, color: c.success)
+                    : locked
+                        ? Icon(Icons.lock_rounded, size: AppIconSize.sm, color: c.textMedium)
+                        : price == null
+                            ? const SizedBox.shrink()
+                            : Row(mainAxisSize: MainAxisSize.min, children: [
+                                Icon(Icons.monetization_on_rounded, size: AppIconSize.xs, color: p.gold),
+                                const SizedBox(width: AppSpace.xxs),
+                                Text('$price', textScaler: TextScaler.noScaling, style: AppType.meta(context).copyWith(color: c.textDark)),
+                              ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThumbPainter extends CustomPainter {
+  _ThumbPainter(this.picture, this.veil);
+  final ui.Picture picture;
+
+  /// A locked car is drawn as its silhouette in this colour.
+  final Color? veil;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = math.min(size.width / 100, size.height / 80);
+    canvas.save();
+    canvas.translate((size.width - 100 * k) / 2, (size.height - 80 * k) / 2);
+    canvas.scale(k);
+    if (veil != null) {
+      canvas.saveLayer(const Rect.fromLTWH(0, 0, 100, 80), Paint()..colorFilter = ColorFilter.mode(veil!.withValues(alpha: 0.72), BlendMode.srcATop));
+      canvas.drawPicture(picture);
+      canvas.restore();
+    } else {
+      canvas.drawPicture(picture);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ThumbPainter old) => old.picture != picture || old.veil != veil;
+}
+
+/// The showroom floor: two spotlights, the turntable and its running lights. Only the lights move.
+class _PodiumPainter extends CustomPainter {
+  _PodiumPainter(this.theme, this.spin) : super(repaint: spin);
+  final AgeTheme theme;
+  final Animation<double> spin;
+  final Paint _fill = Paint();
+  final Paint _line = Paint()..style = PaintingStyle.stroke;
+  final Path _path = Path();
+
+  /// The centre of the turntable's top and its radii, for a stage of [size] (the car stands on it).
+  static (Offset, double, double) table(Size size) {
+    final rx = math.min(size.width * 0.4, size.height * 0.62);
+    return (Offset(size.width / 2, size.height * 0.76), rx, rx * 0.24);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = theme.palette;
+    final (c, rx, ry) = table(size);
+    // the floor
+    final floorTop = c.dy - ry * 0.9;
+    _fill
+      ..shader = ui.Gradient.linear(Offset(0, floorTop), Offset(0, size.height), [Color.lerp(p.mid, p.skyBottom, 0.35)!, p.near])
+      ..color = p.near;
+    canvas.drawRect(Rect.fromLTRB(0, floorTop, size.width, size.height), _fill);
+    _fill.shader = null;
+    // two spotlights from the top corners
+    for (final s in const [-1.0, 1.0]) {
+      final x0 = size.width / 2 + s * size.width * 0.36;
+      _path
+        ..reset()
+        ..moveTo(x0 - 10, -4)
+        ..lineTo(x0 + 10, -4)
+        ..lineTo(c.dx + rx * 0.95, c.dy)
+        ..lineTo(c.dx - rx * 0.95, c.dy)
+        ..close();
+      _fill.color = p.paper.withValues(alpha: theme.night ? 0.07 : 0.13);
+      canvas.drawPath(_path, _fill);
+    }
+    // the turntable: a shadow, the drum, the top, a rim of light
+    final drum = ry * 0.55;
+    _fill.color = p.ink.withValues(alpha: 0.22);
+    canvas.drawOval(Rect.fromCenter(center: c.translate(0, drum + ry * 0.3), width: rx * 2.25, height: ry * 2.3), _fill);
+    _fill.color = Color.lerp(p.ink, p.accent, 0.3)!;
+    canvas.drawOval(Rect.fromCenter(center: c.translate(0, drum), width: rx * 2, height: ry * 2), _fill);
+    canvas.drawRect(Rect.fromLTRB(c.dx - rx, c.dy, c.dx + rx, c.dy + drum), _fill);
+    _fill.color = Color.lerp(p.paper, p.accent, 0.16)!;
+    canvas.drawOval(Rect.fromCenter(center: c, width: rx * 2, height: ry * 2), _fill);
+    _fill.color = p.paper.withValues(alpha: 0.45);
+    canvas.drawOval(Rect.fromCenter(center: c, width: rx * 1.3, height: ry * 1.3), _fill);
+    _line
+      ..strokeWidth = math.max(1.5, ry * 0.09)
+      ..color = p.gold;
+    canvas.drawOval(Rect.fromCenter(center: c, width: rx * 2, height: ry * 2), _line);
+    _line
+      ..strokeWidth = 1
+      ..color = p.ink.withValues(alpha: 0.16);
+    canvas.drawOval(Rect.fromCenter(center: c, width: rx * 1.6, height: ry * 1.6), _line);
+    // the running lights on the drum: they go round with the table (only the front half is seen)
+    const n = 14;
+    final turn = spin.value * math.pi * 2;
+    for (var i = 0; i < n; i++) {
+      final a = turn + i * math.pi * 2 / n;
+      final depth = math.sin(a);
+      if (depth < 0.05) continue;
+      _fill.color = (i.isEven ? p.gold : p.paper).withValues(alpha: 0.35 + 0.6 * depth);
+      canvas.drawCircle(Offset(c.dx + math.cos(a) * rx * 0.985, c.dy + depth * ry + drum * 0.55), math.max(1.5, ry * 0.11) * (0.6 + 0.4 * depth), _fill);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PodiumPainter old) => old.theme != theme;
+}
+
+/// One car on the turntable: its shadow and the cached rear view; it idles gently (a hover pod floats). A locked
+/// car is a silhouette.
+class _ShowCarPainter extends CustomPainter {
+  _ShowCarPainter({required this.theme, required this.picture, required this.floats, required this.locked, required this.spin})
+      : super(repaint: spin);
+  final AgeTheme theme;
+  final ui.Picture picture;
+  final bool floats, locked;
+  final Animation<double> spin;
+  final Paint _fill = Paint();
+  late final Paint _veil = Paint()..colorFilter = ColorFilter.mode(theme.palette.ink.withValues(alpha: 0.72), BlendMode.srcATop);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = theme.palette;
+    final (c, rx, ry) = _PodiumPainter.table(size);
+    final cw = rx * 1.36;
+    final k = cw / 100;
+    final turn = spin.value * math.pi * 2;
+    // three idle breaths per turn of the table
+    final bob = math.sin(turn * 3) * (floats ? cw * 0.022 : cw * 0.006) * theme.bounce;
+    final ground = c.dy + ry * 0.18;
+    _fill.color = p.ink.withValues(alpha: 0.26);
+    canvas.drawOval(Rect.fromCenter(center: Offset(c.dx, ground), width: cw * (floats ? 0.8 : 1.02), height: cw * 0.16), _fill);
+    canvas.save();
+    canvas.translate(c.dx - cw / 2, ground - 78 * k + bob - (floats ? cw * 0.03 : 0));
+    canvas.scale(k);
+    if (locked) {
+      canvas.saveLayer(const Rect.fromLTWH(-4, -4, 108, 88), _veil);
+      canvas.drawPicture(picture);
+      canvas.restore();
+    } else {
+      canvas.drawPicture(picture);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ShowCarPainter old) =>
+      old.picture != picture || old.locked != locked || old.floats != floats || old.theme != theme;
 }

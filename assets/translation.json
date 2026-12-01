@@ -1851,6 +1851,62 @@
     "en": "Move down",
     "ar": "تحرك للأسفل"
   },
+  "v5_game_lane_pick": {
+    "en": "Tap the road you choose",
+    "ar": "اضغط على الطريق الذي تختاره"
+  },
+  "v5_game_car_showroom": {
+    "en": "Car showroom",
+    "ar": "معرض السيارات"
+  },
+  "v5_game_car_classic": {
+    "en": "City car",
+    "ar": "سيارة المدينة"
+  },
+  "v5_game_car_classic_d": {
+    "en": "Your first car. It is always yours.",
+    "ar": "سيارتك الأولى، وهي لك دائمًا."
+  },
+  "v5_game_car_drive": {
+    "en": "Drive this one",
+    "ar": "اركب هذه"
+  },
+  "v5_game_car_driving": {
+    "en": "You drive this one",
+    "ar": "تركبها الآن"
+  },
+  "v5_game_car_owned": {
+    "en": "In your garage",
+    "ar": "في مرآبك"
+  },
+  "v5_game_car_locked": {
+    "en": "Locked",
+    "ar": "مقفلة"
+  },
+  "v5_game_car_prev": {
+    "en": "Previous car",
+    "ar": "السيارة السابقة"
+  },
+  "v5_game_car_next": {
+    "en": "Next car",
+    "ar": "السيارة التالية"
+  },
+  "v5_game_car_of": {
+    "en": "Car {n} of {total}",
+    "ar": "السيارة {n} من {total}"
+  },
+  "v5_game_car_buy": {
+    "en": "Buy for {n}",
+    "ar": "اشترِ بـ {n}"
+  },
+  "v5_game_car_need": {
+    "en": "{n} more coins to go",
+    "ar": "تحتاج {n} عملة أخرى"
+  },
+  "v5_game_car_preview": {
+    "en": "Car preview: {name}",
+    "ar": "معاينة السيارة: {name}"
+  },
   "quran": {
     "en": "Quran",
     "ar": "القرآن"

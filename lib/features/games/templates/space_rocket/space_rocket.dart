@@ -3,7 +3,10 @@
 //   choose    mcq / true_false: a planet hangs in every lane with an answer on it, fly the rocket through the right one
 //
 // It is Car Race's lane-runner base with the `space` skin: a starfield, a planet per lane, a rocket with a flame (the flame
-// grows with every right answer). Controls: swipe (steer), tap a lane (go there), tilt (setting `tilt`).
+// grows with every right answer). Controls (v5 G2, the shared GameInput): arrows / A D steer, a drag steers
+// continuously, a tap picks the lane under the finger, Enter / Space fly through waiting planets, tilt (setting `tilt`).
+// The scene and the round's clock stop together behind the pause sheet; the learner's bought vehicle and trail change
+// the rocket (not in a calm round).
 //
 // A calm round (sacred text, `session.calm`): the dawn palette, no speed lines, no shake, no red, no speed bonus (the planets
 // wait for a tap on the lane), a quieter flame; a wrong planet dims, the ayah plays AGAIN and the same lanes wait for another try
@@ -22,6 +25,7 @@ import 'package:flutter_education_app/design/app_kit.dart' show appText;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/bases/lane_runner.dart';
+import 'package:flutter_education_app/features/games/bases/runner_art.dart';
 import 'package:flutter_education_app/features/games/bases/stage_kit.dart' show quranFontGate, quranTextStyle;
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
@@ -145,6 +149,9 @@ class SpaceRocketViewState extends State<SpaceRocketView> {
   int _item = -1;
   bool _hint = false, _retrying = false, _ready = false;
 
+  /// A planet was flown through while the round was paused: the same planets are shown again when it runs.
+  bool _again = false;
+
   GameSession get s => widget.session;
 
   /// The game (tests drive it).
@@ -164,15 +171,23 @@ class SpaceRocketViewState extends State<SpaceRocketView> {
     _theme = (scope.age == age && scope.calm == calm)
         ? scope
         : AgeTheme.build(age, calm: calm, night: scope.night, primary: context.colors.primary);
-    _game = LaneRunnerGame(theme: _theme!, speed: s.settings.speed, lanes: 3, skin: RunnerSkin.space)
+    final c = context.colors;
+    _game = LaneRunnerGame(theme: _theme!, speed: s.settings.speed, lanes: 3, skin: RunnerSkin.space, good: c.success, bad: c.danger, equipped: _wear())
       ..onChosen = _onChosen
       ..onResolved = _onResolved;
+    RunnerGarage.instance.equipped.addListener(_onWear);
+    if (!widget.silent && !calm) unawaited(RunnerGarage.instance.load());
     s.addListener(_onSession);
     _nextItem();
   }
 
+  Map<String, String?> _wear() => RunnerGarage.instance.off ? const {} : RunnerGarage.instance.equipped.value;
+
+  void _onWear() => _game?.equipped = _wear();
+
   @override
   void dispose() {
+    RunnerGarage.instance.equipped.removeListener(_onWear);
     s.removeListener(_onSession);
     unawaited(_stopAudio());
     super.dispose();
@@ -188,6 +203,9 @@ class SpaceRocketViewState extends State<SpaceRocketView> {
     if (s.finished) {
       _game?.pauseEngine();
       unawaited(_stopAudio());
+    } else if (_again && !s.paused) {
+      _again = false;
+      _present();
     }
   }
 
@@ -233,8 +251,15 @@ class SpaceRocketViewState extends State<SpaceRocketView> {
     if (g == null || _item >= s.items.length) return;
     final r = s.answer(_item, g.answer(lane), hint: _hint);
     if (r == null) {
-      // the round is over or paused: nothing was recorded; show the same planets again
-      if (!s.finished) _game!.showGate(_runnerGate(g));
+      // the round is over or paused: nothing was recorded. The same planets come again once the round runs (never
+      // while it is held: that was the loop behind the pause sheet)
+      if (!s.finished) {
+        if (s.paused) {
+          _again = true;
+        } else {
+          _game!.showGate(_runnerGate(g));
+        }
+      }
       return;
     }
     _hint = false;
@@ -331,6 +356,8 @@ class SpaceRocketViewState extends State<SpaceRocketView> {
         Positioned.fill(
           child: LaneRunnerView(
             game: _game!,
+            session: s,
+            silent: widget.silent,
             tilt: s.settings.tilt,
             tiltEvents: widget.tiltEvents,
             semanticLabel: t('صاروخ الفضاء: مرّ عبر الكوكب الصحيح', 'Space rocket: fly through the right planet'),
@@ -355,10 +382,12 @@ class SpaceRocketViewState extends State<SpaceRocketView> {
         if (theme.calm)
           Align(
             alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.xs),
-              child: Text(t('اضغط على الكوكب الذي تختاره', 'Tap the planet you choose'),
-                  style: appText(13, w: FontWeight.w600, c: theme.palette.paper.withValues(alpha: 0.9))),
+            child: IgnorePointer(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                child: Text(t('اضغط على الكوكب الذي تختاره', 'Tap the planet you choose'),
+                    style: appText(13, w: FontWeight.w600, c: theme.palette.paper.withValues(alpha: 0.9))),
+              ),
             ),
           ),
       ]),
