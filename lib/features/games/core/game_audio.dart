@@ -31,6 +31,7 @@
 //     (it is not a [RatedVoice]) simply plays at 1.
 //   - REPEAT: `playRecitation(..., repeat: n)` or `setRecitationRepeat(n)` plays EACH ayah n times (1..
 //     [GameAudio.maxRepeat]) before the next; `currentRepeat` says which pass is playing (0-based).
+// v5 G7: `recitationIndex` notifies the playlist entry being played (the Quran path's highlight follows it).
 library;
 
 import 'dart:async';
@@ -325,6 +326,9 @@ class GameAudio {
   /// How many times each ayah plays before the next (1 = once).
   final ValueNotifier<int> recitationRepeat = ValueNotifier<int>(1);
 
+  /// The entry of the playlist that is playing (v5 G7: the Quran path highlights its ayah).
+  final ValueNotifier<int> recitationIndex = ValueNotifier<int>(0);
+
   /// The pass of the current ayah that is playing (0 = the first).
   int get currentRepeat => _pass;
   int _pass = 0;
@@ -392,6 +396,7 @@ class GameAudio {
     _pass = 0;
     recitationSpeed.value = 1.0;
     recitationRepeat.value = 1;
+    recitationIndex.value = 0;
   }
 
   /// Wraps the SFX seam: every SFX is silent while a recitation plays. Safe to call again.
@@ -479,6 +484,7 @@ class GameAudio {
     if (segments.isEmpty) return;
     _playlist = List.of(segments);
     _index = from.clamp(0, segments.length - 1);
+    recitationIndex.value = _index;
     if (reciter != null) reciterKey = reciter;
     final gen = _gen;
     if (!recitationActive.value) {
@@ -491,6 +497,7 @@ class GameAudio {
 
   Future<void> _playFrom(int gen) async {
     while (gen == _gen && _index < _playlist.length) {
+      recitationIndex.value = _index;
       final done = Completer<void>();
       _curDone = done;
       try {

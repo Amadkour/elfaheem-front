@@ -2031,6 +2031,370 @@
     "en": "False",
     "ar": "خطأ"
   },
+  "v5_path_title": {
+    "en": "Learning paths",
+    "ar": "مسارات التعلّم"
+  },
+  "v5_path_tab_quran": {
+    "en": "Quran",
+    "ar": "القرآن"
+  },
+  "v5_path_tab_nahw": {
+    "en": "Nahw",
+    "ar": "النحو"
+  },
+  "v5_path_card_quran": {
+    "en": "Quran path",
+    "ar": "مسار القرآن"
+  },
+  "v5_path_card_quran_hint": {
+    "en": "Listen, memorise, recite and master, surah by surah",
+    "ar": "استمع واحفظ وسمِّع وأتقِن، سورةً بعد سورة"
+  },
+  "v5_path_card_nahw": {
+    "en": "Nahw path",
+    "ar": "مسار النحو"
+  },
+  "v5_path_card_nahw_hint": {
+    "en": "Example, practice, then test in every lesson",
+    "ar": "مثال ثم تدريب ثم اختبار في كل درس"
+  },
+  "v5_path_off": {
+    "en": "Learning paths are not available right now",
+    "ar": "مسارات التعلّم غير متاحة الآن"
+  },
+  "v5_path_empty": {
+    "en": "No passages yet",
+    "ar": "لا توجد مقاطع بعد"
+  },
+  "v5_path_empty_hint": {
+    "en": "The passages will show here once they are added.",
+    "ar": "ستظهر المقاطع هنا بعد إضافتها."
+  },
+  "v5_path_nahw_empty": {
+    "en": "No Nahw lessons yet",
+    "ar": "لا توجد دروس نحو بعد"
+  },
+  "v5_path_nahw_hint": {
+    "en": "Every lesson has three steps: an example, practice, then a test.",
+    "ar": "في كل درس ثلاث خطوات: مثال، ثم تدريب، ثم اختبار."
+  },
+  "v5_path_summary": {
+    "en": "Your Quran path",
+    "ar": "مسارك في القرآن"
+  },
+  "v5_path_done_of": {
+    "en": "{n} complete out of {m}",
+    "ar": "أتممت {n} من {m}"
+  },
+  "v5_path_progress": {
+    "en": "Progress",
+    "ar": "التقدّم"
+  },
+  "v5_path_stars_of": {
+    "en": "{n} of {m} stars",
+    "ar": "{n} من {m} نجمة"
+  },
+  "v5_path_juz": {
+    "en": "Juz {n}",
+    "ar": "الجزء {n}"
+  },
+  "v5_path_juz_done": {
+    "en": "{n} of {m} complete",
+    "ar": "اكتمل {n} من {m}"
+  },
+  "v5_path_completed": {
+    "en": "Completed",
+    "ar": "مكتمل"
+  },
+  "v5_path_next": {
+    "en": "Next",
+    "ar": "التالي"
+  },
+  "v5_path_next_review": {
+    "en": "Next review: {d}",
+    "ar": "المراجعة القادمة: {d}"
+  },
+  "v5_path_review_title": {
+    "en": "Due for review",
+    "ar": "حان وقت المراجعة"
+  },
+  "v5_path_review_hint": {
+    "en": "Recite these again so they stay with you.",
+    "ar": "سمِّع هذه المقاطع مرة أخرى ليثبت حفظها."
+  },
+  "v5_path_review_since": {
+    "en": "Due since {d}",
+    "ar": "مستحقة منذ {d}"
+  },
+  "v5_path_review_go": {
+    "en": "Review",
+    "ar": "راجِع"
+  },
+  "v5_path_stage": {
+    "en": "Stage",
+    "ar": "المرحلة"
+  },
+  "v5_path_stage_memorize": {
+    "en": "Memorise",
+    "ar": "الحفظ"
+  },
+  "v5_path_stage_recite": {
+    "en": "Recite",
+    "ar": "التسميع"
+  },
+  "v5_path_stage_complete": {
+    "en": "Complete",
+    "ar": "الإكمال"
+  },
+  "v5_path_stage_mastery": {
+    "en": "Master",
+    "ar": "الإتقان"
+  },
+  "v5_path_stage_example": {
+    "en": "Example",
+    "ar": "المثال"
+  },
+  "v5_path_stage_practice": {
+    "en": "Practice",
+    "ar": "التدريب"
+  },
+  "v5_path_stage_test": {
+    "en": "Test",
+    "ar": "الاختبار"
+  },
+  "v5_path_state_done": {
+    "en": "done",
+    "ar": "مكتملة"
+  },
+  "v5_path_state_open": {
+    "en": "open",
+    "ar": "متاحة"
+  },
+  "v5_path_state_locked": {
+    "en": "locked",
+    "ar": "مقفلة"
+  },
+  "v5_path_state_skipped": {
+    "en": "not in this lesson",
+    "ar": "غير موجودة في هذا الدرس"
+  },
+  "v5_path_locked": {
+    "en": "Finish the stage before it first",
+    "ar": "أكمل المرحلة السابقة أولًا"
+  },
+  "v5_path_gone": {
+    "en": "This passage is not available right now",
+    "ar": "هذا المقطع غير متاح الآن"
+  },
+  "v5_path_save_failed": {
+    "en": "This could not be saved. Try again.",
+    "ar": "تعذّر الحفظ. حاول مرة أخرى."
+  },
+  "v5_path_memorize_hint": {
+    "en": "Listen, repeat after the reciter, then test yourself by hiding words.",
+    "ar": "استمع وردِّد مع القارئ، ثم اختبر حفظك بإخفاء الكلمات."
+  },
+  "v5_path_ayah_n": {
+    "en": "Ayah {n}",
+    "ar": "الآية {n}"
+  },
+  "v5_path_ayah_of": {
+    "en": "Ayah {n} of {m}",
+    "ar": "الآية {n} من {m}"
+  },
+  "v5_path_hidden_words": {
+    "en": "words hidden",
+    "ar": "الكلمات مخفاة"
+  },
+  "v5_path_tap_listen": {
+    "en": "Tap to listen",
+    "ar": "اضغط للاستماع"
+  },
+  "v5_path_tap_change": {
+    "en": "Tap to change",
+    "ar": "اضغط للتغيير"
+  },
+  "v5_path_play": {
+    "en": "Play",
+    "ar": "تشغيل"
+  },
+  "v5_path_pause": {
+    "en": "Pause",
+    "ar": "إيقاف مؤقت"
+  },
+  "v5_path_prev": {
+    "en": "Previous ayah",
+    "ar": "الآية السابقة"
+  },
+  "v5_path_next_ayah": {
+    "en": "Next ayah",
+    "ar": "الآية التالية"
+  },
+  "v5_path_repeat": {
+    "en": "Repeat",
+    "ar": "التكرار"
+  },
+  "v5_path_speed": {
+    "en": "Speed",
+    "ar": "السرعة"
+  },
+  "v5_path_hide": {
+    "en": "Hide words",
+    "ar": "إخفاء الكلمات"
+  },
+  "v5_path_hide_0": {
+    "en": "Off",
+    "ar": "لا"
+  },
+  "v5_path_hide_1": {
+    "en": "Some",
+    "ar": "قليل"
+  },
+  "v5_path_hide_2": {
+    "en": "Most",
+    "ar": "أكثر"
+  },
+  "v5_path_hide_3": {
+    "en": "All",
+    "ar": "الكل"
+  },
+  "v5_path_no_audio": {
+    "en": "The recitation is not available for this passage yet.",
+    "ar": "التلاوة غير متاحة لهذا المقطع بعد."
+  },
+  "v5_path_offline": {
+    "en": "Download for offline",
+    "ar": "تنزيل للاستماع دون إنترنت"
+  },
+  "v5_path_offline_saved": {
+    "en": "Saved on this device",
+    "ar": "محفوظة على هذا الجهاز"
+  },
+  "v5_path_offline_ok": {
+    "en": "The recitation is saved on this device",
+    "ar": "حُفظت التلاوة على هذا الجهاز"
+  },
+  "v5_path_offline_failed": {
+    "en": "The download did not finish. Check your connection and try again.",
+    "ar": "لم يكتمل التنزيل. تحقّق من الاتصال وحاول مرة أخرى."
+  },
+  "v5_path_memorized": {
+    "en": "I've memorised it",
+    "ar": "حفظتها"
+  },
+  "v5_path_memorized_ok": {
+    "en": "Well done. The recitation stage is open.",
+    "ar": "أحسنت. فُتحت مرحلة التسميع."
+  },
+  "v5_path_text_source": {
+    "en": "Quran text: {s}",
+    "ar": "نص القرآن: {s}"
+  },
+  "v5_path_reciter": {
+    "en": "Reciter: {s}",
+    "ar": "القارئ: {s}"
+  },
+  "v5_path_recite_hint": {
+    "en": "Listen to the reciter, recite the ayah aloud, then judge yourself honestly.",
+    "ar": "استمع إلى القارئ، ثم سمِّع الآية بصوتك، ثم قيِّم نفسك بصدق."
+  },
+  "v5_path_recite_hint_mic": {
+    "en": "Listen to the reciter, record your recitation, compare the two, then judge yourself.",
+    "ar": "استمع إلى القارئ، ثم سجِّل تسميعك وقارن بينهما، ثم قيِّم نفسك."
+  },
+  "v5_path_listen_reciter": {
+    "en": "Listen to the reciter",
+    "ar": "استمع إلى القارئ"
+  },
+  "v5_path_record": {
+    "en": "Record my recitation",
+    "ar": "سجِّل تسميعي"
+  },
+  "v5_path_record_again": {
+    "en": "Record again",
+    "ar": "سجِّل مرة أخرى"
+  },
+  "v5_path_recording": {
+    "en": "Recording",
+    "ar": "جارٍ التسجيل"
+  },
+  "v5_path_stop": {
+    "en": "Stop",
+    "ar": "إيقاف"
+  },
+  "v5_path_play_mine": {
+    "en": "Play my recording",
+    "ar": "استمع إلى تسجيلي"
+  },
+  "v5_path_mic_off": {
+    "en": "The microphone is not available. Recite aloud and judge yourself.",
+    "ar": "الميكروفون غير متاح. سمِّع بصوتك وقيِّم نفسك."
+  },
+  "v5_path_hide_text": {
+    "en": "Hide the text",
+    "ar": "إخفاء النص"
+  },
+  "v5_path_show_text": {
+    "en": "Show the text",
+    "ar": "إظهار النص"
+  },
+  "v5_path_check_q": {
+    "en": "How did it go?",
+    "ar": "كيف كان تسميعك؟"
+  },
+  "v5_path_got_it": {
+    "en": "I got it",
+    "ar": "أتقنتها"
+  },
+  "v5_path_needs_work": {
+    "en": "Needs work",
+    "ar": "تحتاج مراجعة"
+  },
+  "v5_path_summary_title": {
+    "en": "Your recitation",
+    "ar": "تسميعك"
+  },
+  "v5_path_summary_all": {
+    "en": "You marked every ayah as known.",
+    "ar": "قيّمت كل الآيات بأنك أتقنتها."
+  },
+  "v5_path_summary_some": {
+    "en": "These need another look. Open one to go over it again, or finish now.",
+    "ar": "هذه الآيات تحتاج مراجعة. افتح آية لتعيدها، أو أنهِ الآن."
+  },
+  "v5_path_finish": {
+    "en": "Finish",
+    "ar": "إنهاء"
+  },
+  "v5_path_result_pass": {
+    "en": "Stage complete",
+    "ar": "اكتملت المرحلة"
+  },
+  "v5_path_result_pass_hint": {
+    "en": "The next stage is open.",
+    "ar": "فُتحت المرحلة التالية."
+  },
+  "v5_path_result_done_hint": {
+    "en": "Your review is counted.",
+    "ar": "احتُسبت مراجعتك."
+  },
+  "v5_path_result_retry": {
+    "en": "Keep going",
+    "ar": "واصل المحاولة"
+  },
+  "v5_path_result_retry_hint": {
+    "en": "Listen again, then recite once more. The next stage opens when you know more of it.",
+    "ar": "استمع مرة أخرى ثم سمِّع من جديد. تُفتح المرحلة التالية حين تتقن أكثر."
+  },
+  "v5_path_back_to_path": {
+    "en": "Back to the path",
+    "ar": "العودة إلى المسار"
+  },
+  "v5_path_try_again": {
+    "en": "Recite again",
+    "ar": "سمِّع مرة أخرى"
+  },
   "quran": {
     "en": "Quran",
     "ar": "القرآن"

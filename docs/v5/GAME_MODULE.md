@@ -112,7 +112,21 @@ A widget game uses the same parts: `GameInputSurface` + `input.addEventListener`
 - `setRecitationSpeed(0.75 | 1 | 1.25)` (`GameAudio.recitationSpeeds`, snaps), `recitationSpeed` notifier.
 - `setRecitationRepeat(n)` / `playRecitation(..., repeat: n, speed: v)`: each ayah plays n times (1..10);
   `recitationRepeat` notifier, `currentRepeat` (0-based pass).
+- `recitationIndex` notifier (G7): the playlist entry being played; a page highlights its ayah from it.
+
+## paths/ (v5 G7: the Quran and Nahw learning paths)
+
+- `paths_entry.dart` is the eager half (`PathEntryCards` on the Games home, `openLearningPaths`); the pages are a
+  deferred library (`quran_path_page.dart` → `memorize_stage.dart`, `recite_stage.dart`). Kill switch `games.paths`.
+- `PathPlayer` (`path_player.dart`) maps `GameAudio`'s playlist to the ayah on screen: pause / resume from the ayah,
+  repeat 1 · 3 · 5 · ∞ (∞ = the one ayah until another is picked), `playOne` (the recite stage).
+- `AyahText` (`path_kit.dart`) is the ONLY widget that draws an ayah of a path: the server's string in
+  `quranTextStyle`, read-only, cut at its own spaces only (the hide-words mode makes a word's ink transparent), the
+  end-of-ayah mark a drawn widget. Never build a Quran string in the app.
+- `PathRecorder` (`path_recorder.dart`) is the only import of the `record` package: a phone or the browser; no
+  recorder (a desktop build, a refused permission) = the plain self-check. A take never leaves the device.
+- Stages 3 and 4 are normal levels: `GamePlayPage` with the stage's `game_id`; the map reloads on return.
 
 ## Text keys
 
-`v5_game_*` in `assets/translation.json`, right after `games`.
+`v5_game_*` in `assets/translation.json`, right after `games`; the paths' are `v5_path_*`, after `v5_game_car_preview`.
