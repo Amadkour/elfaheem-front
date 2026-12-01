@@ -244,6 +244,10 @@ IconData gameBadgeIcon(String name) => switch (name) {
       'star' => Icons.star_rounded,
       'bolt' => Icons.bolt_rounded,
       'medal' => Icons.military_tech_rounded,
+      // V5 G10: the Islamic badges (isl_*)
+      'book' => Icons.menu_book_rounded,
+      'school' => Icons.school_rounded,
+      'flame' => Icons.local_fire_department_rounded,
       _ => Icons.workspace_premium_rounded,
     };
 

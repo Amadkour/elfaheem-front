@@ -4,6 +4,9 @@
 // music; a sacred subject locks what its texts forbid) · 5 try it, then publish. "Try it" saves the level as a draft and
 // plays it in the app with the real template through `POST /games/{id}/draw {mode: "preview"}`: unranked, no play is
 // saved, and a question that is not approved yet is badged. Nothing is public until Publish.
+// V5 G9: the arcade templates (rocket_shooter, soldier) take `boss_every` (0-20, a boss wave after n questions) beside
+// speed and lives, and a level may draw from a course (`item_source.mode: course`, the approved items of the game
+// subjects linked to the course; enrolled students only).
 library;
 
 import 'package:flutter/material.dart';
@@ -11,6 +14,8 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/admin/admin_page.dart';
+import 'package:flutter_education_app/features/admin/rewards/admin_rewards_api.dart' show AdminRewardsApi, RewardsCourse;
+import 'package:flutter_education_app/features/admin/rewards/reward_course_picker.dart' show RewardCourseSearchSheet;
 import 'package:flutter_education_app/features/games/admin/v4/hub_api.dart';
 import 'package:flutter_education_app/features/games/admin/v4/items_api.dart';
 import 'package:flutter_education_app/features/games/admin/v4/levels_api.dart';
@@ -18,6 +23,9 @@ import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/game_play_page.dart' show GamePlayView;
 import 'package:flutter_education_app/features/games/games_models.dart' show GameSummary;
 import 'package:flutter_education_app/features/games/templates/register_all.dart';
+
+/// The templates with a boss wave (V5 G9; the server's ARCADE_TEMPLATES).
+const kBossTemplates = {'rocket_shooter', 'soldier'};
 
 /// The height of the live preview in the last wizard step.
 const double _kPreviewH = 520;
@@ -46,6 +54,8 @@ class LevelDraft {
     String titleEn = '',
     String topic = '',
     this.key,
+    this.courseId,
+    this.courseName = '',
   })  : itemIds = itemIds ?? [],
         types = types ?? {},
         settings = settings ?? {},
@@ -62,7 +72,8 @@ class LevelDraft {
       key: '${r.raw['key'] ?? ''}',
       template: r.template,
       subjectId: r.subjectId,
-      mode: src['mode'] == 'fixed' ? 'fixed' : 'pool',
+      mode: src['mode'] == 'fixed' || src['mode'] == 'course' ? '${src['mode']}' : 'pool',
+      courseId: num0(src['course_id']),
       itemIds: [if (src['item_ids'] is List) for (final x in src['item_ids'] as List) if (x is num) x.toInt()],
       types: {if (src['types'] is List) for (final x in src['types'] as List) '$x'},
       diffLo: diff is List && diff.isNotEmpty ? num0(diff.first) ?? 1 : 1,
@@ -87,8 +98,12 @@ class LevelDraft {
   String? template;
   int? subjectId;
 
-  /// `fixed` (picked questions) or `pool` (a rule).
+  /// `fixed` (picked questions), `pool` (a rule) or `course` (a course's linked subjects, V5 G9).
   String mode;
+
+  /// The course of a `course` level, and its name once picked (an edited level shows "Course #id").
+  int? courseId;
+  String courseName;
   final List<int> itemIds;
   final Set<String> types;
   int diffLo, diffHi, count, ageMin, ageMax, minStars, coins;
@@ -106,7 +121,9 @@ class LevelDraft {
 
   Map<String, dynamic> itemSource() => mode == 'fixed'
       ? {'mode': 'fixed', 'item_ids': List<int>.of(itemIds)}
-      : {
+      : mode == 'course'
+          ? {'mode': 'course', 'course_id': courseId, if (types.isNotEmpty) 'types': types.toList()..sort(), 'count': count}
+          : {
           'mode': 'pool',
           'subject_id': subjectId,
           if (topicC.text.trim().isNotEmpty) 'topic': topicC.text.trim(),
@@ -147,6 +164,7 @@ class LevelDraft {
           return t('هذه اللعبة لا تقبل نصوص القرآن والحديث: اختر مادة أخرى', 'This game never takes Quran or Hadith texts: choose another subject');
         }
         if (mode == 'fixed' && itemIds.isEmpty) return t('اختر سؤالاً واحداً على الأقل', 'Pick at least one question');
+        if (mode == 'course' && courseId == null) return t('اختر الدورة', 'Choose the course');
       case 2:
         if (diffLo > diffHi) return t('أصعب مستوى أقل من أسهل مستوى', 'The hardest level is below the easiest');
         if (ageMin > ageMax) return t('العمر الأعلى أقل من الأدنى', 'The oldest age is below the youngest');
@@ -226,7 +244,7 @@ class _LevelWizardPageState extends State<LevelWizardPage> {
   void _applyDefaults() {
     final tp = _tpl;
     if (tp == null || widget.level != null || _d.settings.isNotEmpty) return;
-    for (final k in const ['timer_s', 'lives', 'speed', 'penalty', 'theme', 'music']) {
+    for (final k in const ['timer_s', 'lives', 'speed', 'penalty', 'theme', 'music', 'boss_every']) {
       final v = tp.setting(k);
       if (v != null) _d.settings[k] = v;
     }
@@ -327,6 +345,23 @@ class _LevelWizardPageState extends State<LevelWizardPage> {
     }
   }
 
+  /// V5 G9: the course of a `course` level (the rewards' course search; the last one picked wins).
+  Future<void> _pickCourse() async {
+    final r = await showAppSheet<List<RewardsCourse>>(
+      context,
+      (ctx) => RewardCourseSearchSheet(
+        search: (q) => AdminRewardsApi().searchCourses(q),
+        selected: [if (_d.courseId != null) RewardsCourse(id: _d.courseId!, nameAr: _d.courseName, nameEn: _d.courseName)],
+      ),
+    );
+    if (r == null || r.isEmpty || !mounted) return;
+    setState(() {
+      _d.courseId = r.last.id;
+      _d.courseName = r.last.name;
+      _stepError = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final tp = _templates;
@@ -352,6 +387,7 @@ class _LevelWizardPageState extends State<LevelWizardPage> {
                       onChanged: () => setState(() => _stepError = null),
                       onTemplate: _chooseTemplate,
                       onPickItems: _pickItems,
+                      onPickCourse: _pickCourse,
                       preview: PreviewPanel(
                         session: _session,
                         round: _previewRound,
@@ -440,6 +476,7 @@ class LevelStepBody extends StatelessWidget {
     required this.onChanged,
     this.onTemplate,
     this.onPickItems,
+    this.onPickCourse,
     this.preview,
   });
 
@@ -450,6 +487,9 @@ class LevelStepBody extends StatelessWidget {
   final VoidCallback onChanged;
   final ValueChanged<String>? onTemplate;
   final VoidCallback? onPickItems;
+
+  /// Opens the course search of a `course` level (V5 G9).
+  final VoidCallback? onPickCourse;
   final Widget? preview;
 
   GameTemplateRow? get _tpl => templates.where((x) => x.key == draft.template).firstOrNull;
@@ -553,6 +593,7 @@ class LevelStepBody extends StatelessWidget {
         items: [
           DropdownMenuItem(value: 'pool', child: Text(t('تلقائياً بشروط أحددها', 'Automatically, by a rule'))),
           DropdownMenuItem(value: 'fixed', child: Text(t('أسئلة أختارها بنفسي', 'Questions I pick myself'))),
+          DropdownMenuItem(value: 'course', child: Text(t('من دروس دورة', 'From a course\'s lessons'))),
         ],
         onChanged: (v) {
           draft.mode = v ?? draft.mode;
@@ -570,6 +611,32 @@ class LevelStepBody extends StatelessWidget {
             label: t('اختيار من بنك الأسئلة', 'Pick from the question bank'),
             icon: Icons.library_add_check_rounded,
             onPressed: draft.subjectId == null ? null : onPickItems,
+          ),
+        ),
+      ] else if (draft.mode == 'course') ...[
+        Text(
+          draft.courseId == null
+              ? t('لم تُختر دورة بعد', 'No course chosen yet')
+              : draft.courseName.isNotEmpty
+                  ? draft.courseName
+                  : t('دورة رقم #${draft.courseId}', 'Course #${draft.courseId}'),
+          key: const ValueKey('games.wiz.course_name'),
+          style: AppType.row(context).copyWith(color: c.textDark),
+        ),
+        AppSpace.gapXs,
+        Text(
+          t('الأسئلة المعتمدة من مواد الألعاب المرتبطة بمادة الدورة، لطلابها فقط. تزيد الصعوبة مع رقم المستوى.',
+              'The approved questions of the game subjects linked to the course\'s subject, for its students only. The difficulty rises with the level number.'),
+          style: AppType.meta(context).copyWith(color: c.textMedium),
+        ),
+        AppSpace.gapSm,
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.secondary(
+            key: const ValueKey('games.wiz.course'),
+            label: draft.courseId == null ? t('اختيار الدورة', 'Choose the course') : t('تغيير الدورة', 'Change the course'),
+            icon: Icons.school_rounded,
+            onPressed: onPickCourse,
           ),
         ),
       ] else ...[
@@ -717,6 +784,20 @@ class LevelStepBody extends StatelessWidget {
           onChanged();
         },
       ),
+      if (kBossTemplates.contains(draft.template) || _tpl?.setting('boss_every') != null) ...[
+        AppSpace.gapSm,
+        AppNumberField(
+          key: const ValueKey('games.wiz.boss_every'),
+          initialValue: n('boss_every') ?? 5,
+          label: t('موجة الزعيم بعد كل (0-20 سؤالاً، 0 = بلا زعيم)', 'A boss wave every (0-20 questions, 0 = none)'),
+          min: 0,
+          max: 20,
+          onChanged: (v) {
+            s['boss_every'] = (v?.toInt() ?? 5).clamp(0, 20);
+            onChanged();
+          },
+        ),
+      ],
       AppSpace.gapSm,
       AppDropdown<String>(
         key: const ValueKey('games.wiz.theme'),

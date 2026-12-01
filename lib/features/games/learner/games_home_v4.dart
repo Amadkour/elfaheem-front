@@ -32,6 +32,7 @@ import 'package:flutter_education_app/features/games/learner/challenges.dart';
 import 'package:flutter_education_app/features/games/learner/level_map.dart';
 import 'package:flutter_education_app/features/games/learner/nickname_sheet.dart';
 import 'package:flutter_education_app/features/games/learner/wardrobe.dart';
+import 'package:flutter_education_app/features/games/learner/daily_challenge_card.dart'; // V5 G10 (E45 hook)
 
 /// The side column of the wide home (the rail and the strip) and the compact progress tile.
 const double _kRailW = 300;
@@ -384,6 +385,7 @@ class GamesHomeV4View extends StatelessWidget {
             (key: 'games.v4.challenges', icon: Icons.bolt_rounded, accent: AppAccent.sun, label: t('التحدّيات', 'Challenges'), onTap: onChallenges!),
         ];
         return SdHeroList(hero: hero, width: AppWidth.wide, children: [
+          const GamesDailyCard(), // V5 G10 (E45 hook): today's challenge, draws nothing without one (daily_challenge_card.dart)
           if (contCard != null) ...[contCard, const SizedBox(height: AppSpace.sm)],
           if (reviewDue > 0) ...[_ReviewCard(due: reviewDue, onTap: onReview), const SizedBox(height: AppSpace.sm)],
           if (strip != null) ...[strip, const SizedBox(height: AppSpace.sm)],
