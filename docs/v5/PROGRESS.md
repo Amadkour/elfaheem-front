@@ -7,14 +7,21 @@ Each task runs in a sub-worktree _wt/v5-{f,b}-<task> on branch v5/<task>; the le
 |---|---|---|---|
 | P0 plan | done | | |
 | M1 schema 0194–0199 | done | back 1ac8dca1 (merged 911a4c14) | games.stage int 1-based; nahw stage_reached string; specialty keys ≤10 chars (packages.subject String(10)) |
-| B1+E3 bookmark + milestones (back) | running | | |
-| E2 nudges (back) | running | | |
-| T1 specialties (back) | running | | |
-| T2 package review (back) | running | | |
+| B1+E3 bookmark + milestones (back) | done | back 8bd15be5 | milestone rule created lazily inactive (seed_key v5_milestone_share); settings milestones = string "50,100" |
+| E2 nudges (back) | done | back 1544c3c9 | AppNavigator needs case games (E4); kill key engage.nudges |
+| T1 specialties (back) | done | back e0457346 + 8f0c39fa badge text | front needs AppNavigator teacher_review + error texts |
+| T2 package review (back) | done | back dea62b90, merge 7fbd8467 | commission = platform_fee_percent (10 %); no ledger posting for packages; old cover not deleted |
 | G6 game paths (back) | running | | |
 | C1–C3 colours (+0193) | running | | |
 | G0 game review | done | | 18 findings in docs/v5/GAME_REVIEW.md; G0-5, G0-13, G0-18 sent to G1; rest = task G11 (wave 2) |
 | G1 shared game module | running | | |
 | E1 remove play break | running | | |
 
+| B2 course book front | running | | |
+
 ## Registry needs (for the R gate)
+- engage.nudges (E2), course.book + engage.share_reward (B1/E3), packages.review (T2)
+- routes: /teachers/specialties, /admin/teachers/specialties[/{key}], /admin/teachers/{id}/history (T1); package review/cover/dashboard (T2); bookmark, course-bookmarks, milestones share (B1/E3); /me/engagement, /admin/engagement/settings (E2)
+- features guide entries: specialties + verified badge, package review, nudges, milestone share, course book
+- lint-imports: features.org.governance.councils_setup → org_council_router (pre-existing)
+- pre-existing async_routes --strict finding: features/games/api/admin_items_router.py:129 import_items — fix in R
