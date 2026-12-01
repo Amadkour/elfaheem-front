@@ -29,7 +29,7 @@ Each task runs in a sub-worktree _wt/v5-{f,b}-<task> on branch v5/<task>; the le
 | T3+T5 teacher front | done | front bc034038 | strings via t(ar,en) like the rest of teachers/; hub entry uses packages key until packages.review is cataloged |
 | T4 package wizard + teacher dashboard | done | front e3968a54 | R: drop stale knownMissing bookmark; full snapshot regen; dashboard currency = majority |
 | G4 soldier | done | front c9b3e3ba | boss_every constant 5 until G1b; guide entry (R) |
-| G1b core follow-ups for arcade games | queued | | |
+| G1b+G5+G11 games fixes | done | front 5067d614..bc38ea80; back same_typed | 424 games tests green; admin hub layout bug fixed |
 | E4/E5, G5, G7, G8-front, G9/G10-front, B3 | queued | | |
 
 ## Registry needs (for the R gate)
