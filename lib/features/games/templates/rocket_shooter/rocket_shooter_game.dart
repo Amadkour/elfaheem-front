@@ -1430,6 +1430,12 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
       p.tp = null;
       p.on = false;
     }
+    _banner?.dispose();
+    _banner = null;
+    _comboTp?.dispose();
+    _comboTp = null;
+    _comboLabel?.dispose();
+    _comboLabel = null;
     super.onRemove();
   }
 }

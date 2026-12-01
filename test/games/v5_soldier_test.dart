@@ -717,6 +717,25 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('v5 fix 17 + 18: a calm round never shakes; the game lets its painters go when it closes', (tester) async {
+      final s = GameSession(items: [mcq(0), mcq(1)], settings: const GameSettings(speed: 3, lives: 3, calm: true));
+      final v = await open(tester, s);
+      final g = v.game;
+      expect(g.quiet, isTrue);
+      await shoot(tester, v, right: false);
+      expect(g.lives, 2);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 25));
+        expect(g.shake, 0);
+      }
+      // the shell's calm retry line goes away on its own
+      await tester.pump(const Duration(seconds: 2));
+      // the view closes the game, then Flame removes it: closing twice is safe
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isNull);
+      g.close();
+    });
+
     testWidgets('the trace is the contract\'s, the grader takes it', (tester) async {
       final items = [mcq(0), tf(1, answer: false), mcq(2, answer: 0), mcq(3), multi(4)];
       final s = GameSession(items: items, settings: const GameSettings(speed: 1, lives: 3));

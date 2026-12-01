@@ -375,16 +375,35 @@ class SoldierGame extends FlameGame with GuardedFlame {
     _pose.facing = soldierFacingOf(_aimX, _aimY, _pose.facing);
   }
 
+  /// Lets go of the input and every painter and picture. Safe to call again (the view calls it, then Flame's
+  /// [onRemove]).
   void close() {
     input.removeEventListener(_onInput);
     onCue = null;
     for (final t in _targets) {
       t.label?.dispose();
+      t.label = null;
     }
     _banner.tp?.dispose();
+    _banner.tp = null;
     for (final p in _pops) {
       p.tp?.dispose();
+      p.tp = null;
     }
+    _ground?.dispose();
+    _ground = null;
+    _fence?.dispose();
+    _fence = null;
+    for (final pic in _obstaclePics.values) {
+      pic.dispose();
+    }
+    _obstaclePics.clear();
+  }
+
+  @override
+  void onRemove() {
+    close();
+    super.onRemove();
   }
 
   void _onInput(GameInputEvent e) {
@@ -1126,7 +1145,8 @@ class SoldierGame extends FlameGame with GuardedFlame {
   void _loseLife(SoldierCue cue) {
     _combo = 0;
     _pose.hurt = 1;
-    if (!reduced) {
+    // a calm round never shakes
+    if (!reduced && !quiet) {
       _shakeT = 0.3;
       _shakeAmp = _cell * 0.09;
     }
@@ -1448,7 +1468,7 @@ class SoldierGame extends FlameGame with GuardedFlame {
         }
       case SoldierTargetState.dud:
         mark = SoldierMark.wrong;
-        if (!reduced && t.t < 0.4) dx = math.sin(t.t * 46) * c * 0.07 * (1 - t.t / 0.4);
+        if (!reduced && !quiet && t.t < 0.4) dx = math.sin(t.t * 46) * c * 0.07 * (1 - t.t / 0.4);
         if (t.t > 0.8) sy = 1 - ((t.t - 0.8) / 0.2).clamp(0.0, 1.0);
       case SoldierTargetState.reveal:
         mark = SoldierMark.reveal;
