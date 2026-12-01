@@ -207,7 +207,8 @@ void main() {
         expect(side, findsOneWidget);
         final stops = shellSideSurfaces(tester.element(side));
         // a tappable text (a tab, the person box) is also checked hovered, and the open tab's ink on the glass
-        final hovered = [for (final s in stops) ...[s, Color.alphaBlend(t.heroDivider, s)]];
+        // D-1930: the hover wash is the orange one when the palette has it; the open tab is the orange tile
+        final hovered = [for (final s in stops) ...[s, Color.alphaBlend(t.navHover, s)]];
         final glass = [...hovered, for (final s in stops) Color.alphaBlend(t.heroGlass, s)];
         var checked = 0;
         for (final e in find.descendant(of: side, matching: find.byType(Text)).evaluate()) {
@@ -216,7 +217,8 @@ void main() {
           if (ink == null) continue;
           if (RegExp(r'^[0-9+]+$').hasMatch(w.data ?? '')) continue; // the count pills (their own fill)
           final onTap = find.ancestor(of: find.byWidget(w), matching: find.byType(InkWell)).evaluate().isNotEmpty;
-          for (final s in !onTap ? stops : (ink == t.onHero ? glass : hovered)) {
+          final open = t.navSel != null && ink == t.navSelFg ? [t.navSel!] : null;
+          for (final s in !onTap ? stops : (open ?? (ink == t.onHero ? glass : hovered))) {
             final ratio = contrastRatio(Color.alphaBlend(ink, s), s);
             if (ratio < low) low = ratio;
             expect(ratio, greaterThanOrEqualTo(4.5), reason: '"${w.data}" (${dark ? 'dark' : 'light'} $lang)');

@@ -36,7 +36,7 @@ class AppProgressRing extends StatelessWidget {
   final double size;
   final double stroke;
 
-  /// Default: the area set's tone.
+  /// Default: the area set's tone (the orange accent on the brand's own areas, D-1930).
   final KitTone? tone;
 
   /// Replaces the percent in the centre.
@@ -46,7 +46,8 @@ class AppProgressRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = tone ?? AppAreaScope.of(context).tone;
+    final set = AppAreaScope.of(context);
+    final t = tone ?? context.colors.kit.sparkFor(set) ?? set.tone;
     final v = value.isNaN ? 0.0 : value.clamp(0.0, 1.0);
     final percent = '${(v * 100).round()}%';
     final style = AppType.overline(context).copyWith(color: t.ink, letterSpacing: 0);

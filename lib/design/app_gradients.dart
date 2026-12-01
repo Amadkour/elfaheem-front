@@ -42,6 +42,9 @@
 //     the card by 75 % — a wash, so the card's normal ink stays on it
 //   ✓ the ONE main card of a screen (AppCard(highlight: true), e.g. Needs attention) gets a thin primary edge that fades into the line
 //   ✗ still never a wash behind a list, a form, a table or a settings row, and never two highlighted cards on a screen
+// D-1930 (orange on the petrol, optional kit keys glow_a / glow_b): heroes stay flat (D-1920); the petrol -> orange
+// blend is only a LINE (the chosen tab's rule and a header's accent strip, [AppGradients.spark]) and the 1-2 px
+// ring of a selected card with its hover / focus glow ([AppGlowRing]). A palette without the keys draws what it drew.
 library;
 
 import 'dart:math' as math;
@@ -91,6 +94,16 @@ abstract final class AppGradients {
     );
   }
 
+  /// The petrol -> orange accent line from the reading start (D-1930): the chosen tab's rule, a header's accent strip.
+  /// Both stops keep 3:1 on this mode's card. Null when the palette has no glow keys (draw the old solid line).
+  static LinearGradient? spark(BuildContext context) {
+    final k = context.colors.kit;
+    final s = k.spark;
+    if (s == null) return null;
+    return LinearGradient(
+        begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd, colors: [k.primaryTone.color, s.color]);
+  }
+
   /// A chart series fill: [color] (the brand primary by default) fading downward, for bars and areas.
   static LinearGradient chart(BuildContext context, [Color? color]) {
     final c = color ?? context.colors.primary;
@@ -100,6 +113,118 @@ abstract final class AppGradients {
       colors: [c, c.withValues(alpha: context.colors.isDark ? 0.45 : 0.55)],
     );
   }
+}
+
+/// A card's selection ring and its hover / focus glow (D-1930): when [selected], a [width] ring (1-2 px) in the
+/// petrol -> orange blend from the reading start; while the pointer is over it or focus is inside it, a soft glow in
+/// the orange. Both fade in (Reduce motion: they simply appear; nothing loops). A palette without the glow keys draws
+/// the ring in the primary and the glow in the shadow tone. Give the ring the child's corner [radius].
+class AppGlowRing extends StatefulWidget {
+  const AppGlowRing({
+    super.key,
+    required this.child,
+    this.selected = false,
+    this.radius = AppRadius.card,
+    this.width = AppBorder.strong,
+  });
+
+  final Widget child;
+  final bool selected;
+  final double radius;
+
+  /// The ring's width: 1-2 px.
+  final double width;
+
+  /// The glow's blur.
+  static const double glowBlur = AppSpace.md;
+
+  @override
+  State<AppGlowRing> createState() => _AppGlowRingState();
+}
+
+class _AppGlowRingState extends State<AppGlowRing> {
+  bool _hover = false;
+  bool _focus = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ring = c.kit.glowRing;
+    final tone = c.kit.primaryTone.color;
+    final glow = ring?.last ?? c.shadowTone;
+    final lit = _hover || _focus;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (v) => setState(() => _focus = v),
+        child: AnimatedContainer(
+          key: const ValueKey('app.glow'),
+          duration: AppMotion.of(context).fast,
+          curve: AppMotion.curve,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.radius),
+            boxShadow: [
+              BoxShadow(
+                color: glow.withValues(alpha: lit ? (c.isDark ? 0.40 : 0.28) : 0),
+                blurRadius: AppGlowRing.glowBlur,
+              ),
+            ],
+          ),
+          child: CustomPaint(
+            foregroundPainter: _RingPainter(
+              colors: ring ?? [tone, tone],
+              width: widget.width,
+              radius: widget.radius,
+              show: widget.selected,
+              textDirection: Directionality.of(context),
+            ),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter({
+    required this.colors,
+    required this.width,
+    required this.radius,
+    required this.show,
+    required this.textDirection,
+  });
+
+  final List<Color> colors;
+  final double width, radius;
+  final bool show;
+  final TextDirection textDirection;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!show) return;
+    final rect = Offset.zero & size;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..shader = LinearGradient(
+        begin: AlignmentDirectional.topStart,
+        end: AlignmentDirectional.bottomEnd,
+        colors: colors,
+      ).createShader(rect, textDirection: textDirection);
+    canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(width / 2), Radius.circular(radius)), paint);
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      !listEquals(old.colors, colors) ||
+      old.width != width ||
+      old.radius != radius ||
+      old.show != show ||
+      old.textDirection != textDirection;
 }
 
 /// A brand surface (the mesh, one emerald family): for ONE highlighted KPI, a banner, a page hero that is not a role

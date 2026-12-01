@@ -6175,3 +6175,19 @@ Book geometry is in proportions of the page width (`AppBookMetrics`), not spacin
   cover's back lands beside the spine, over the text if need be; the stage keeps the closed size so nothing moves.
 - A public course hides who rated (`student_id` null); `RateResponse` read it as int and every rated course failed
   to open ("تعذر فتح الدورة"). The id is nullable now and one unreadable rating is skipped.
+## D-1930 — orange accents on petrol (2026-12-01)
+- The owner (v5): on the petrol surfaces the SELECTED item turns orange, hover is a soft orange, and orange marks the
+  active tab, the brand badges, the progress ring and the header line. Heroes and buttons stay flat (D-1920): the
+  petrol -> orange blend is only a line (the chosen underline tab's rule, a header's accent strip, `AppGradients.spark`)
+  and the 1–2 px ring of a selected card with its hover / focus glow (`AppGlowRing`, no loop).
+- Five OPTIONAL kit keys (`kit.brand.*`, `tool/redesign/kit_palette.py`): `nav_sel` #FFAC68 = the orange #FF8A2B
+  lifted until it keeps 3:1 on every side / hero surface (3.11:1 on the flat field #13707E, 2.45:1 before the lift),
+  `nav_sel_fg` #052A33 (8.19:1 on it), `nav_hover` #FF8A2B drawn at 14 % (`KitColors.navHoverAlpha`; the on-hero ink
+  keeps 5.40:1 over it, the muted one 4.73:1), `glow_a` #0E5E6B and `glow_b` #FF8A2B. `--check` and the back's
+  `theme_contrast_unit.py` hold the pairs.
+- A palette WITHOUT the keys draws exactly what it drew (the glass tile, the area set's tones): the app reads a missing
+  key as null, a stored kit that sets its own primary without them gets none (`merge_kit`, like `hero_flat` in
+  D-1920), so the second product (which syncs this code with its own palette) keeps its look. Migration 0193 adds the
+  keys only where the stored kit still equals 0192's default.
+- The orange accents apply to the brand's own sets (home, me, the admin role, `KitColors.sparkFor`): an exam's purple
+  or a game's pink keeps its own accent. The shell's selected edge bar stays.

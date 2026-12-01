@@ -1591,6 +1591,9 @@ class UserChipButton extends StatelessWidget {
 /// The open tab's icon on the panel: the partner colour, lifted until it keeps 3:1 on the glass everywhere.
 Color _activeGlyph(BuildContext context) {
   final c = context.colors;
+  // D-1930: on the orange tile the glyph is the tile's deep ink
+  final fg = c.navSelFg;
+  if (fg != null) return fg;
   return ensureContrast(
       c.kit.partner, [for (final s in shellSideSurfaces(context)) Color.alphaBlend(c.heroGlass, s)], min: 3);
 }
@@ -1614,6 +1617,73 @@ class _EdgeBar extends StatelessWidget {
   }
 }
 
+/// A side-panel tab's box (sidebar and rail): the open one an orange tile (D-1930, [fill] = the kit's `nav_sel`) or,
+/// without one, the glass tile with a hairline inside; the idle one bare.
+BoxDecoration _navTileDecoration(ThemeConfigProvider c, bool selected, BorderRadius radius, Color? fill) {
+  if (fill != null) {
+    return BoxDecoration(
+      color: selected ? fill : fill.withValues(alpha: 0),
+      borderRadius: radius,
+      border: Border.all(color: c.heroGlassBorder.withValues(alpha: 0), width: AppBorder.hairline),
+    );
+  }
+  return BoxDecoration(
+    color: selected ? c.heroGlass : c.heroGlass.withValues(alpha: 0),
+    borderRadius: radius,
+    border: Border.all(
+        color: selected ? c.heroGlassBorder : c.heroGlassBorder.withValues(alpha: 0), width: AppBorder.hairline),
+  );
+}
+
+/// Tracks the pointer over a side-panel tab (D-1930): [builder] gets whether it is hovered and the callback to hand
+/// the tab's InkWell.
+class _NavHover extends StatefulWidget {
+  const _NavHover({required this.builder});
+
+  final Widget Function(BuildContext context, bool hovered, ValueChanged<bool> onHover) builder;
+
+  @override
+  State<_NavHover> createState() => _NavHoverState();
+}
+
+class _NavHoverState extends State<_NavHover> {
+  bool _hovered = false;
+
+  void _set(bool v) {
+    if (v != _hovered && mounted) setState(() => _hovered = v);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _hovered, _set);
+}
+
+/// The hover hint on a side-panel tab's start edge (D-1930): a short bar in the orange, at the selected tab's edge
+/// bar place (it mirrors in Arabic). Nothing without the kit key `nav_hover`.
+Widget _hoverEdge(BuildContext context, bool show) {
+  final edge = context.colors.kit.navHoverEdge;
+  if (edge == null) return const SizedBox.shrink();
+  return PositionedDirectional(
+    start: -AppSpace.sm,
+    top: _ShellMetrics.edgeBarInset * 1.6,
+    bottom: _ShellMetrics.edgeBarInset * 1.6,
+    width: _ShellMetrics.edgeBar,
+    child: ExcludeSemantics(
+      child: AnimatedOpacity(
+        opacity: show ? 1 : 0,
+        duration: AppMotion.of(context).fast,
+        curve: AppMotion.curve,
+        child: DecoratedBox(
+          key: const ValueKey('app.shell.hover_edge'),
+          decoration: BoxDecoration(
+            color: edge,
+            borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(_ShellMetrics.edgeBarRadius)),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// One tab of the sidebar (KIT_SPEC §6.2): a 48 px row, the idle one in the muted on-hero ink with a faint wash on
 /// hover; the open one a glass tile with a hairline inside, the on-hero ink, its icon in the partner colour and the
 /// gradient bar on the window edge (it mirrors in Arabic). Counts in the live red at the end.
@@ -1626,9 +1696,13 @@ class _SidebarTile extends StatelessWidget {
   const _SidebarTile({required this.item, required this.selected, required this.onTap, this.onLongPress});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _NavHover(builder: _build);
+
+  Widget _build(BuildContext context, bool hovered, ValueChanged<bool> onHover) {
     final c = context.colors;
-    final ink = selected ? c.onHero : c.onHeroMuted;
+    // D-1930: the open tab is an orange tile with the deep ink when the palette has one; else the glass tile
+    final fill = c.navSel;
+    final ink = selected ? (c.navSelFg ?? c.onHero) : c.onHeroMuted;
     final radius = AppRadius.controlAll;
     // a real button for screen readers and the keyboard (H12): focusable, Enter / Space, selected state read out
     return Padding(
@@ -1641,26 +1715,22 @@ class _SidebarTile extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             onLongPress: onLongPress,
+            onHover: onHover,
             customBorder: RoundedRectangleBorder(borderRadius: radius),
-            hoverColor: c.heroDivider,
-            focusColor: c.heroDivider,
-            highlightColor: c.heroDivider,
+            hoverColor: c.navHover,
+            focusColor: c.navHover,
+            highlightColor: c.navHover,
             splashColor: c.heroDivider,
             child: Stack(
               clipBehavior: Clip.none,
               children: [
                 AnimatedContainer(
+                  key: const ValueKey('app.shell.tile'),
                   duration: AppMotion.of(context).fast,
                   curve: AppMotion.curve,
                   constraints: const BoxConstraints(minHeight: AppTouch.min),
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-                  decoration: BoxDecoration(
-                    color: selected ? c.heroGlass : c.heroGlass.withValues(alpha: 0),
-                    borderRadius: radius,
-                    border: Border.all(
-                        color: selected ? c.heroGlassBorder : c.heroGlassBorder.withValues(alpha: 0),
-                        width: AppBorder.hairline),
-                  ),
+                  decoration: _navTileDecoration(c, selected, radius, fill),
                   child: Row(
                     children: [
                       // a tab the person coloured sits on its colour box instead (D-1170)
@@ -1699,7 +1769,9 @@ class _SidebarTile extends StatelessWidget {
                     bottom: _ShellMetrics.edgeBarInset,
                     width: _ShellMetrics.edgeBar,
                     child: _EdgeBar(),
-                  ),
+                  )
+                else
+                  _hoverEdge(context, hovered),
               ],
             ),
           ),
@@ -2219,7 +2291,9 @@ class _RailTile extends StatelessWidget {
   final VoidCallback? onLongPress;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _NavHover(builder: _build);
+
+  Widget _build(BuildContext context, bool hovered, ValueChanged<bool> onHover) {
     final c = context.colors;
     final radius = AppRadius.controlAll;
     return Tooltip(
@@ -2236,22 +2310,18 @@ class _RailTile extends StatelessWidget {
             child: InkWell(
               onTap: onTap,
               onLongPress: onLongPress,
+              onHover: onHover,
               customBorder: RoundedRectangleBorder(borderRadius: radius),
-              hoverColor: c.heroDivider,
-              focusColor: c.heroDivider,
+              hoverColor: c.navHover,
+              focusColor: c.navHover,
               child: Stack(clipBehavior: Clip.none, children: [
                 AnimatedContainer(
+                  key: const ValueKey('app.shell.rail_tile'),
                   duration: AppMotion.of(context).fast,
                   curve: AppMotion.curve,
                   height: AppTouch.min,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: selected ? c.heroGlass : c.heroGlass.withValues(alpha: 0),
-                    borderRadius: radius,
-                    border: Border.all(
-                        color: selected ? c.heroGlassBorder : c.heroGlassBorder.withValues(alpha: 0),
-                        width: AppBorder.hairline),
-                  ),
+                  decoration: _navTileDecoration(c, selected, radius, c.navSel),
                   child: _ColorOr(
                     item: item,
                     selected: selected,
@@ -2267,7 +2337,9 @@ class _RailTile extends StatelessWidget {
                     bottom: _ShellMetrics.edgeBarInset,
                     width: _ShellMetrics.edgeBar,
                     child: _EdgeBar(),
-                  ),
+                  )
+                else
+                  _hoverEdge(context, hovered),
                 PositionedDirectional(
                   top: 0,
                   end: 0,
@@ -2753,14 +2825,17 @@ class _GroupRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final hint = item.hint;
-    final ink = selected ? c.blockAccentInk(c.primary, c.primaryTint) : c.textDark;
+    // D-1930: the open row in the orange tone when the palette has one; else the primary tint
+    final warm = c.navSel != null ? c.kit.warmTone : null;
+    final selFill = warm?.tint ?? c.primaryTint;
+    final ink = selected ? (warm?.ink ?? c.blockAccentInk(c.primary, c.primaryTint)) : c.textDark;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.xxs),
       child: Semantics(
         button: true,
         selected: selected,
         child: Material(
-          color: selected ? c.primaryTint : Colors.transparent,
+          color: selected ? selFill : Colors.transparent,
           borderRadius: BorderRadius.circular(AppRadius.card),
           child: InkWell(
             borderRadius: BorderRadius.circular(AppRadius.card),
@@ -2784,7 +2859,10 @@ class _GroupRow extends StatelessWidget {
                         ),
                         alignment: Alignment.center,
                         child: Icon(selected ? item.selectedIcon : item.icon,
-                            size: AppIconSize.md, color: c.blockAccentInk(c.primary, selected ? c.cardBg : c.primaryTint)),
+                            size: AppIconSize.md,
+                            color: selected && warm != null
+                                ? c.blockAccentInk(warm.ink, c.cardBg)
+                                : c.blockAccentInk(c.primary, selected ? c.cardBg : c.primaryTint)),
                       ),
                     ),
                     const SizedBox(width: AppSpace.sm),
@@ -2803,7 +2881,7 @@ class _GroupRow extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppType.meta(context)
-                                    .copyWith(color: selected ? c.blockAccentInk(c.textMedium, c.primaryTint) : c.textMedium)),
+                                    .copyWith(color: selected ? c.blockAccentInk(c.textMedium, selFill) : c.textMedium)),
                         ],
                       ),
                     ),
@@ -2873,10 +2951,13 @@ class _BottomTab extends StatelessWidget {
                       height: AppHeroMetrics.navPillH,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: active ? c.onHero.withValues(alpha: 0.18) : c.onHero.withValues(alpha: 0),
+                        // D-1930: the orange pill with the deep ink when the palette has one
+                        color: c.navSel != null
+                            ? (active ? c.navSel! : c.navSel!.withValues(alpha: 0))
+                            : (active ? c.onHero.withValues(alpha: 0.18) : c.onHero.withValues(alpha: 0)),
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                         border: Border.all(
-                            color: active ? c.heroGlassBorder : c.heroGlassBorder.withValues(alpha: 0),
+                            color: active && c.navSel == null ? c.heroGlassBorder : c.heroGlassBorder.withValues(alpha: 0),
                             width: AppBorder.hairline),
                       ),
                       child: _ColorOr(
@@ -2884,7 +2965,7 @@ class _BottomTab extends StatelessWidget {
                         selected: active,
                         box: AppIconSize.lg,
                         fallback: Icon(active ? item.selectedIcon : item.icon,
-                            size: AppIconSize.lg, color: active ? c.onHero : c.onHeroMuted),
+                            size: AppIconSize.lg, color: active ? (c.navSelFg ?? c.onHero) : c.onHeroMuted),
                       ),
                     )
                   else
