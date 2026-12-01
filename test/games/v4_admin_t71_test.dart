@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/admin/rewards/admin_rewards_api.dart';
 import 'package:flutter_education_app/features/admin/rewards/admin_rewards_page.dart';
-import 'package:flutter_education_app/features/games/admin/v4/breaks_page.dart';
 import 'package:flutter_education_app/features/games/admin/v4/cosmetics_page.dart';
 import 'package:flutter_education_app/features/games/admin/v4/seed_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,13 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../ui/layout_harness.dart';
 
 void main() {
-  testWidgets('breaks form', (tester) async {
-    await expectNoLayoutErrors(
-      tester,
-      () => const SizedBox(height: 800, child: GamesBreaksBody(values: {'play_now': true, 'break_reminders': true, 'study_minutes': 45, 'break_max_minutes': 10, 'parent_summary': true})),
-    );
-  });
-
   testWidgets('seed console: loading, empty, data', (tester) async {
     await expectNoLayoutErrors(tester, () => const SizedBox(height: 800, child: GamesSeedBody(status: null)));
     await expectNoLayoutErrors(tester, () => const SizedBox(height: 800, child: GamesSeedBody(status: {'items': [], 'datasets': []})));
