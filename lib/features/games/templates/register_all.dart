@@ -18,6 +18,7 @@ import 'package:flutter_education_app/features/games/templates/robot_coding/robo
 import 'package:flutter_education_app/features/games/templates/rocket_shooter/rocket_shooter.dart';
 import 'package:flutter_education_app/features/games/templates/space_rocket/space_rocket.dart';
 import 'package:flutter_education_app/features/games/templates/science_lab/science_lab.dart';
+import 'package:flutter_education_app/features/games/templates/soldier/soldier.dart';
 import 'package:flutter_education_app/features/games/templates/verse_builder/verse_builder.dart';
 import 'package:flutter_education_app/features/games/templates/word_fishing/word_fishing.dart';
 import 'package:flutter_education_app/features/games/templates/word_train/word_train.dart';
@@ -42,6 +43,7 @@ final List<GameTemplate> kReadyTemplates = [
   const RobotCodingTemplate(),
   const GhostDuelTemplate(),
   const RocketShooterTemplate(),
+  const SoldierTemplate(),
 ];
 
 /// Registers every ready template (idempotent).
