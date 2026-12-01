@@ -1851,6 +1851,66 @@
     "en": "Move down",
     "ar": "تحرك للأسفل"
   },
+  "v5_game_shooter_label": {
+    "en": "Rocket shooter: steer the rocket and shoot the right answer",
+    "ar": "رامي الصواريخ: وجّه الصاروخ وأصب الإجابة الصحيحة"
+  },
+  "v5_game_shooter_wave": {
+    "en": "Wave",
+    "ar": "الموجة"
+  },
+  "v5_game_shooter_boss": {
+    "en": "Boss",
+    "ar": "الزعيم"
+  },
+  "v5_game_shooter_boss_hint": {
+    "en": "Several answers are right: hit them all",
+    "ar": "أكثر من إجابة صحيحة: أصبها كلها"
+  },
+  "v5_game_shooter_combo": {
+    "en": "Combo",
+    "ar": "سلسلة"
+  },
+  "v5_game_shooter_true": {
+    "en": "True",
+    "ar": "صح"
+  },
+  "v5_game_shooter_false": {
+    "en": "False",
+    "ar": "خطأ"
+  },
+  "v5_game_shooter_lives": {
+    "en": "Lives",
+    "ar": "المحاولات"
+  },
+  "v5_game_shooter_points": {
+    "en": "Points",
+    "ar": "النقاط"
+  },
+  "v5_game_shooter_accuracy": {
+    "en": "Accuracy",
+    "ar": "الدقة"
+  },
+  "v5_game_shooter_best_combo": {
+    "en": "Best combo",
+    "ar": "أفضل سلسلة"
+  },
+  "v5_game_shooter_won": {
+    "en": "Mission complete",
+    "ar": "اكتملت المهمة"
+  },
+  "v5_game_shooter_lost": {
+    "en": "Out of lives",
+    "ar": "انتهت المحاولات"
+  },
+  "v5_game_shooter_keys": {
+    "en": "Arrows or A / D to move · Space or Enter to shoot",
+    "ar": "الأسهم أو A / D للحركة · المسافة أو Enter للإطلاق"
+  },
+  "v5_game_shooter_touch": {
+    "en": "Drag to move · press the button to shoot",
+    "ar": "اسحب للحركة · اضغط الزر للإطلاق"
+  },
   "quran": {
     "en": "Quran",
     "ar": "القرآن"
