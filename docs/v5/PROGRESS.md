@@ -14,12 +14,15 @@ Each task runs in a sub-worktree _wt/v5-{f,b}-<task> on branch v5/<task>; the le
 | G6 game paths (back) | done | back fba13816 | 100 Quran paths, 400 stage games, 570 items (seed via /admin/games/v4/seed/run {subjects:[quran], paths:true}); stage 3 verse_builder (next_word), stage 4 car_race (next_ayah + identify_surah mcq with body.quote.text); front grader needs back docs/games_v5/reference_grader_v5.py + vectors |
 | C1–C3 colours (+0193) | running | | |
 | G0 game review | done | | 18 findings in docs/v5/GAME_REVIEW.md; G0-5, G0-13, G0-18 sent to G1; rest = task G11 (wave 2) |
-| G1 shared game module | running | | |
+| G1 shared game module | done | front f2de9d5d, 900b71b9 | API in docs/v5/GAME_MODULE.md; new Flame games use GuardedFlame step/paint; MemoryCardTile red in calm left; editor sacred flag write left |
 | E1 remove play break | done | front 4997502a, back 0726c8ea | parent_summary admin toggle lost its page → add to E5 engagement page; test/games/admin_v4_hub_layout_test.dart fails (LayoutBuilder intrinsic in admin_grid.dart) — check on base at R |
 
 | B2 course book front | running | | |
 
 | G8 Nahw stages (back) | done | back 03ed36e1 | POST /nahw/lessons/{id}/stages/example/done; attempts take stage + answers (server grades); kinds case_ending {index|text}, fix {wrong_index, correct}|{sentence} |
+
+| G2 lane runner + car race | running | | |
+| G3 rocket shooter | running | | |
 
 ## Registry needs (for the R gate)
 - games.paths (G6), engage.nudges (E2), course.book + engage.share_reward (B1/E3), packages.review (T2)
