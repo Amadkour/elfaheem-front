@@ -35,7 +35,7 @@ import 'reward_course_picker.dart';
 //  Labels
 // ═════════════════════════════════════════════════════════════════════════════
 
-const kRewardTriggers = ['champion_daily', 'champion_weekly', 'referrals', 'shares', 'referee_welcome'];
+const kRewardTriggers = ['champion_daily', 'champion_weekly', 'referrals', 'shares', 'referee_welcome', 'milestone', 'lesson_complete'];
 const kRewardScopes = <String?>[null, 'platform', 'age', 'category', 'org'];
 const kRewardWindows = ['month', 'lifetime'];
 const kRewardKinds = ['coupon_percent', 'coupon_fixed', 'points'];
@@ -47,6 +47,9 @@ String rewardTriggerName(String v) => switch (v) {
       'referrals' => t('دعوات مؤهلة', 'Qualified referrals'),
       'shares' => t('فتحات رابط المشاركة', 'Share link opens'),
       'referee_welcome' => t('ترحيب بالمدعو', 'Welcome for the invited'),
+      // V5 E3: a shared course milestone (50 % / 100 %) and a finished lesson
+      'milestone' => t('مشاركة إنجاز في دورة', 'A shared course milestone'),
+      'lesson_complete' => t('إنهاء درس', 'A finished lesson'),
       _ => v,
     };
 

@@ -527,6 +527,7 @@ class AppNavigator {
         return;
       case 'profile': // the account tab (N10: '/profile' used to open the edit-account form)
       case 'my_courses':
+      case 'games': // V5 E4d: a come-back nudge (link {module: games}) → the student's Games tab
       // These are tabs inside the dashboards: pop to the root and ask the AppShell to switch (the shell then shows
       // that tab's root page, D-081).
         root.popUntil((r) => r.isFirst);
@@ -672,6 +673,7 @@ class AppNavigator {
     final timetable = data['type'] == 'org_timetable';        // a draft timetable is ready (schedule_auto / autopilot)
     // the wallet and the plan push {type: points | live_plan | live_plan_expiring | live_plan_renewed | …} (spec §9, §15)
     final module = data['module']?.toString() ??
+        (data['type'] == 'engagement_nudge' ? 'games' : null) ?? // V5 E4d: a nudge push without its module
         _teachersModule(data['type']) ??
         (profile ? 'course_profile' : (timetable ? 'org_timetable' : (data['type'] == 'exam_notice' ? 'exam_notice' : data['type'] == 'org_invitation' ? 'org_invitation' : data['type'] == 'org_onboarding' ? 'org_onboarding' : pointsModuleFor(data['type']?.toString()))));
     final govPush = (module ?? '').startsWith('org_');        // governance pushes carry {module, id}
