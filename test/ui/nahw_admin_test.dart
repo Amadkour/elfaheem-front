@@ -3,6 +3,7 @@
 // on a phone and a desktop in both languages.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/nahw/admin/nahw_admin_api.dart';
 import 'package:flutter_education_app/features/nahw/admin/nahw_admin_page.dart';
 import 'package:flutter_education_app/features/nahw/admin/nahw_exercise_draft.dart';
@@ -58,9 +59,41 @@ final _fill = {
     'hint_ar': 'kept',
   },
   'answer': {'text': 'حرف'},
-  'explanation': '',
+  'explanation': 'الحرف هو القسم الثالث.',
   'sort': 2,
+  'stage': 'example',
 };
+
+final _damma = String.fromCharCode(0x064F), _fatha = String.fromCharCode(0x064E), _kasra = String.fromCharCode(0x0650);
+
+Map<String, dynamic> _caseEnding() => {
+      'id': 5,
+      'kind': 'case_ending',
+      'prompt': 'اضبط آخر كلمة الطالب',
+      'data': {
+        'sentence': 'نجح الطالب',
+        'word': 'الطالب',
+        'options': ['الطالب$_damma', 'الطالب$_fatha', 'الطالب$_kasra'],
+      },
+      'answer': {'index': 0},
+      'explanation': 'فاعل مرفوع.',
+      'sort': 3,
+      'stage': 'practice',
+    };
+
+Map<String, dynamic> _fix() => {
+      'id': 6,
+      'kind': 'fix',
+      'prompt': 'صحّح الخطأ',
+      'data': {
+        'sentence': 'ذهب الطالب$_fatha إلى المدرسة',
+        'words': ['ذهب', 'الطالب$_fatha', 'إلى', 'المدرسة'],
+      },
+      'answer': {'wrong_index': 1, 'correct': 'الطالب$_damma'},
+      'explanation': 'الفاعل مرفوع.',
+      'sort': 4,
+      'stage': 'test',
+    };
 
 final _levels = NahwAdminLevel.listFrom({
   'levels': [
@@ -103,11 +136,12 @@ void main() {
 
   group('draft', () {
     test('each kind reads and writes the server shape', () {
-      for (final raw in [_classify, _choose, _fill]) {
+      for (final raw in [_classify, _choose, _fill, _caseEnding(), _fix()]) {
         final d = NahwExerciseDraft.from(raw);
         expect(d.problem(), isNull, reason: '${raw['kind']}');
         final out = d.toJson();
         expect(out['kind'], raw['kind']);
+        expect(out['stage'], raw['stage'] ?? 'practice');
         expect(out['prompt'], raw['prompt']);
         expect(out['data'], raw['data'], reason: '${raw['kind']} data');
         expect(out['answer'], raw['answer'], reason: '${raw['kind']} answer');
@@ -124,8 +158,24 @@ void main() {
       d.options = ['قلم', 'كتبَ'];
       expect(d.problem(), contains('الإجابة الصحيحة'));
       d.answerIndex = 0;
+      expect(d.problem(), contains('الشرح'), reason: 'the explanation is required (server: explanation_required)');
+      d.explanation = 'القلم اسم.';
       expect(d.problem(), isNull);
       expect(d.toJson()['answer'], {'index': 0});
+
+      final ce = NahwExerciseDraft.from(_caseEnding())..options = ['الطالب$_damma', 'المعلم$_fatha'];
+      expect(ce.problem(), contains('كلمة واحدة'), reason: 'the options are one word, only the ending differs');
+      expect(nahwSuggestEndings('الطالب$_damma'), ['الطالب$_damma', 'الطالب$_fatha', 'الطالب$_kasra']);
+
+      final fx = NahwExerciseDraft.from(_fix())..correct = 'الطالب$_fatha';
+      expect(fx.problem(), contains('نفس'));
+      fx
+        ..correct = 'الطالب$_damma'
+        ..options = ['الطالب$_damma', ''];
+      expect(fx.problem(), contains('خيارين'));
+      fx.options = ['', ''];
+      expect(fx.problem(), isNull, reason: 'no options: the student types the word');
+      expect(fx.toJson()['data'], isNot(contains('options')));
 
       final c = NahwExerciseDraft.from(_classify)..items.first.category = null;
       expect(c.problem(), isNotNull);
@@ -166,7 +216,7 @@ void main() {
     await expectNoLayoutErrors(tester, () => NahwLevelForm(onSave: _noSave));
     await expectNoLayoutErrors(tester, () => NahwLevelForm(initial: _levels.first, onSave: _noSave));
     await expectNoLayoutErrors(tester, () => NahwLessonForm(levelId: 1, initial: _lesson, onSave: _noSave));
-    for (final raw in [_classify, _choose, _fill]) {
+    for (final raw in [_classify, _choose, _fill, _caseEnding(), _fix()]) {
       await expectNoLayoutErrors(tester, () => NahwExerciseEditor(draft: NahwExerciseDraft.from(raw), onSave: _noSave));
     }
     await expectNoLayoutErrors(tester, () => NahwExerciseEditor(draft: NahwExerciseDraft(), onSave: _noSave));
@@ -196,5 +246,83 @@ void main() {
     expect(sent?['data']['options'], ['قلمٌ', 'جلسَ', 'إلى', 'بيت']);
     expect(sent?['answer'], {'index': 1});
     expect(sent?['data']['prompt_en'], 'Which word is a verb?');
+  });
+
+  testWidgets('the explanation is required: Save waits for it, and the server code has its own text', (tester) async {
+    tester.view.physicalSize = const Size(1000, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    var saves = 0;
+    await tester.pumpWidget(layoutHost(
+      NahwExerciseEditor(
+        draft: NahwExerciseDraft.from({..._choose, 'explanation': ''}),
+        onSave: (b) async {
+          saves++;
+          return null;
+        },
+      ),
+      scale: 1,
+    ));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('nahw.admin.save')), warnIfMissed: false);
+    await tester.pump();
+    expect(saves, 0);
+    expect(find.textContaining('اكتب الشرح'), findsOneWidget);
+    await tester.enterText(find.descendant(of: find.byKey(const ValueKey('nahw.admin.explanation')), matching: find.byType(TextField)), 'جلس فعل.');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('nahw.admin.save')));
+    await tester.pump();
+    expect(saves, 1);
+    expect(nahwAdminErrorText(const ApiException(statusCode: 400, message: '', code: 'explanation_required')), contains('شرح'));
+    expect(nahwAdminErrorText(const ApiException(statusCode: 422, message: '', code: 'nahw_bad_stage')), contains('المرحلة'));
+  });
+
+  testWidgets('case_ending and fix editors: stage, harakat row, the wrong word tapped, live preview, payload', (tester) async {
+    tester.view.physicalSize = const Size(1000, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    Map<String, dynamic>? sent;
+    await tester.pumpWidget(layoutHost(
+      NahwExerciseEditor(
+        draft: NahwExerciseDraft.from(_fix()),
+        onSave: (b) async {
+          sent = b;
+          return null;
+        },
+      ),
+      scale: 1,
+    ));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('nahw.admin.preview')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('nahw.admin.fixword.3')));
+    await tester.pump();
+    final correct = find.descendant(of: find.byKey(const ValueKey('nahw.admin.correct')), matching: find.byType(TextField));
+    await tester.enterText(correct, 'المدرسة');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('nahw.admin.haraka.650')));
+    await tester.pump();
+    expect(tester.widget<TextField>(correct).controller!.text, 'المدرسة$_kasra');
+    await tester.tap(find.byKey(const ValueKey('nahw.admin.save')));
+    await tester.pump();
+    expect(sent?['answer'], {'wrong_index': 3, 'correct': 'المدرسة$_kasra'});
+    expect(sent?['stage'], 'test');
+    expect(sent?['data']['words'], ['ذهب', 'الطالب$_fatha', 'إلى', 'المدرسة']);
+    await tester.pumpWidget(const SizedBox());
+
+    await tester.pumpWidget(layoutHost(
+      NahwExerciseEditor(
+        draft: NahwExerciseDraft.from({..._caseEnding(), 'data': {'sentence': 'نجح الطالب', 'word': 'الطالب', 'options': ['', '']}, 'answer': {}}),
+        onSave: (b) async {
+          sent = b;
+          return null;
+        },
+      ),
+      scale: 1,
+    ));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('nahw.admin.suggest')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('nahw.admin.option.2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nahw.admin.preview')), findsNothing, reason: 'no right ending chosen yet');
   });
 }

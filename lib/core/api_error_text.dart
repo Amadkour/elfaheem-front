@@ -99,6 +99,17 @@ String? couponErrorText(String? code, [Map<String, dynamic> d = const {}]) {
   return null;
 }
 
+/// A lesson path / Nahw exercise refusal (V5 G8), null = not one of these codes. `stage_locked` is said in general
+/// words: the Quran / Nahw game paths send it too.
+String? lessonPathErrorText(String? code) => switch (code) {
+      'stage_locked' => _t('أكمل المرحلة السابقة أولاً، ثم تفتح هذه المرحلة.', 'Finish the previous stage first, then this one opens.'),
+      'nahw_bad_stage' => _t('هذه المرحلة غير معروفة. حدّث الصفحة ثم حاول مرة أخرى.', 'This stage is not known. Reload the page and try again.'),
+      'nahw_bad_answers' => _t('تغيّرت تمارين هذه المرحلة. حدّث الدرس ثم أعد الحل.', 'The exercises of this stage changed. Reload the lesson and answer again.'),
+      'explanation_required' => _t('اكتب شرح الإجابة: يظهر للطالب بعد كل إجابة.', 'Write the explanation of the answer: the student sees it after every answer.'),
+      'nahw_bad_exercise' => _t('بيانات التمرين ناقصة أو لا تطابق نوعه', 'The exercise is incomplete or does not fit its kind'),
+      _ => null,
+    };
+
 /// A short sentence in the user's language for any [ApiException]; the server's own text when the code is unknown.
 String apiErrorText(ApiException e) {
   final d = apiErrorDetail(e);
@@ -331,6 +342,8 @@ String apiErrorText(ApiException e) {
   }
   final coupon = couponErrorText(e.code, d);
   if (coupon != null) return coupon;
+  final path = lessonPathErrorText(e.code);
+  if (path != null) return path;
   if (e.type == ApiErrorType.rateLimited) {
     return _t('طلبات كثيرة — انتظر قليلاً ثم حاول مجدداً', 'Too many requests — wait a moment and try again') + _wait(apiRetryAfter(e));
   }

@@ -8,10 +8,11 @@
 //   GET    /api/v1/admin/nahw/lessons/{id}              the lesson with body_ar and every exercise (any kind)
 //   POST   /api/v1/admin/nahw/lessons                   {level_id, title_ar, title_en, body_ar?, sort?, active?}
 //   PUT    /api/v1/admin/nahw/lessons/{id} · DELETE …
-//   POST   /api/v1/admin/nahw/lessons/{id}/exercises    {kind, prompt, data, answer, explanation?, sort?}
+//   POST   /api/v1/admin/nahw/lessons/{id}/exercises    {kind, prompt, data, answer, explanation, sort?, stage?}
 //   PUT    /api/v1/admin/nahw/exercises/{id} · DELETE …
 //
-// Server codes: 409 nahw_key_taken · 422 nahw_bad_kind | nahw_bad_exercise · 404 nahw_level_not_found |
+// Server codes: 409 nahw_key_taken · 400 explanation_required · 422 nahw_bad_kind | nahw_bad_exercise |
+// nahw_bad_stage (their texts: lessonPathErrorText in api_error_text.dart) · 404 nahw_level_not_found |
 // nahw_lesson_not_found | nahw_exercise_not_found · 403 admin_required | feature_disabled.
 library;
 
@@ -133,7 +134,6 @@ String nahwAdminErrorText(Object e) {
   final own = switch (x.code) {
     'nahw_key_taken' => t('هذا المفتاح مستخدم لمستوى آخر', 'Another level already uses this key'),
     'nahw_bad_kind' => t('نوع التمرين غير مدعوم', 'This exercise kind is not supported'),
-    'nahw_bad_exercise' => t('بيانات التمرين ناقصة أو لا تطابق نوعه', 'The exercise is incomplete or does not fit its kind'),
     'nahw_level_not_found' => t('المستوى غير موجود', 'Level not found'),
     'nahw_exercise_not_found' => t('التمرين غير موجود', 'Exercise not found'),
     'admin_required' => t('للمدير العام فقط', 'Super admin only'),

@@ -1,12 +1,19 @@
-// lib/features/nahw/nahw_lesson_page.dart — one nahw lesson (D-1349): the reading text, then its exercises one at a
-// time with instant feedback (graded on the device: the lesson carries the answers), then the result, which is
-// saved as ONE attempt with a `client_id`. With the device's outbox (D-1351) the attempt is an op: the result shows
-// at once and the server's progress replaces the note when the sync engine brings it; without one it is posted and
-// the `client_id` kept until the server answers (a retry is the same attempt).
+// lib/features/nahw/nahw_lesson_page.dart — one nahw lesson as a path (D-1349, V5 G8): Explanation (the reading
+// text) → Examples (worked, answer and explanation shown; "Got it" = POST …/stages/example/done) → Practice (one
+// exercise at a time, checked at once with its explanation) → Test (locked until the practice is passed; no answers
+// shown until the end). A stage with no exercises is skipped and not drawn. After Practice / Test the page lists every
+// exercise with its verdict, the right answer and the explanation (NahwStageResultView).
 //
-//   NahwLessonPage     loads GET /api/v1/nahw/lessons/{id}, runs the round, posts the attempt
-//   NahwReadingView    the lesson text + "Start the exercises" (plain values)
-//   NahwRoundView      one exercise with its progress strip, Check, and the feedback panel (plain values)
+// A finished stage is ONE attempt `{client_id, stage, answers: [{exercise_id, …}]}`: the server grades it and answers
+// with the results and the path. The device grades the same way first, so the result shows at once (and offline);
+// with the device's outbox (D-1351) the attempt is an op (payload + stage) and the server's answer replaces the note
+// when the sync engine brings it; without one it is posted and the `client_id` kept until the server answers (a retry
+// is the same attempt). A passed stage opens the next one on the device at once; the server's `stages` then win.
+//
+//   NahwLessonPage     loads GET /api/v1/nahw/lessons/{id}, runs the path, posts the stages. `initialStage`
+//                      (explain | example | practice | test) opens that step when it is open (the path maps link here)
+//   NahwReadingView    the lesson text + the button to the first stage (plain values)
+//   NahwRoundView      one exercise with its progress strip, Check (practice) or Next (test), and the feedback panel
 library;
 
 import 'package:flutter/material.dart';
@@ -26,6 +33,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'nahw_api.dart';
 import 'nahw_exercise_view.dart';
 import 'nahw_models.dart';
+import 'nahw_path_views.dart';
 
 /// Bumped after a saved attempt so the levels list reloads its progress.
 class NahwBus {
@@ -47,14 +55,37 @@ class NahwBus {
 String nahwExercisesText(int n) => countText(n,
     ar1: 'تمرين واحد', ar2: 'تمرينان', arFew: '$n تمارين', arMany: '$n تمريناً', en1: '1 exercise', en: '$n exercises');
 
-enum _Phase { reading, round, result }
+/// The path after [key] was passed on the device: that stage (and the empty ones after it) done, the next one open.
+NahwLesson nahwPassedLocally(NahwLesson l, String key, {int stars = 0}) {
+  final counts = {for (final s in l.stages) s.key: s.count};
+  final reached = nahwReachedFrom(key, false, counts);
+  final r = reached > l.stageReached ? reached : l.stageReached;
+  final old = {for (final s in l.stages) s.key: s.stars};
+  final next = [
+    for (final s in NahwStage.derive(counts, r))
+      NahwStage(
+        stage: s.stage,
+        key: s.key,
+        count: s.count,
+        skipped: s.skipped,
+        locked: s.locked,
+        passed: s.passed,
+        stars: s.key == key ? (stars > (old[s.key] ?? 0) ? stars : old[s.key] ?? 0) : old[s.key] ?? 0,
+      ),
+  ];
+  return l.withStages(r, next);
+}
 
 class NahwLessonPage extends StatefulWidget {
-  const NahwLessonPage({super.key, required this.lessonId, this.title = '', this.api});
+  const NahwLessonPage({super.key, required this.lessonId, this.title = '', this.api, this.initialStage});
 
   final int lessonId;
   final String title;
   final NahwApi? api;
+
+  /// `explain` | `example` | `practice` | `test`: the step to open first (when it is shown and open); null = where the
+  /// student left off.
+  final String? initialStage;
 
   @override
   State<NahwLessonPage> createState() => _NahwLessonPageState();
@@ -65,12 +96,23 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
   NahwLesson? _lesson;
   String? _error;
 
-  _Phase _phase = _Phase.reading;
+  /// The step on screen.
+  String _step = kNahwExplainStep;
+
+  // the round of the open practice / test
+  bool _inRound = false;
   int _index = 0;
   NahwResponse _response = const NahwResponse();
   bool _checked = false;
   int _score = 0;
-  final List<Object?> _answers = [];
+  final Map<int, NahwResponse> _responses = {};
+
+  // its result
+  bool _showResult = false;
+  String _resStage = 'practice';
+  List<NahwResult> _results = const [];
+  int _resScore = 0, _resMax = 0;
+  int? _resStars;
 
   String? _clientId;
 
@@ -79,6 +121,12 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
   bool _saving = false;
   String? _saveError;
   NahwProgress? _saved;
+
+  bool _exampleBusy = false;
+  String? _exampleError;
+
+  /// The examples were finished offline: told to the server before the next attempt.
+  bool _exampleOwed = false;
 
   @override
   void initState() {
@@ -100,7 +148,7 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
     setState(() {
       _queuedId = null;
       if (r.accepted) {
-        _saved = NahwProgress.from(r.entity?['progress']) ?? _saved;
+        _apply(NahwStageAnswer.from(r.entity));
       } else if (r.rejected) {
         _saveError = nahwCodeText(r.code) ?? syncRejectedText(r.code);
       }
@@ -111,40 +159,77 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
     setState(() => _error = null);
     try {
       final l = await _api.lesson(widget.lessonId);
-      if (mounted) setState(() => _lesson = l);
+      if (!mounted) return;
+      setState(() {
+        _lesson = l;
+        _step = _firstStep(l);
+        if (_step != kNahwExplainStep && _step != 'example') _startRound(_step);
+      });
     } catch (e) {
       if (mounted) setState(() => _error = nahwErrorText(e));
     }
   }
 
-  void _start() => setState(() {
-        _phase = _Phase.round;
-        _index = 0;
-        _score = 0;
-        _answers.clear();
-        _response = const NahwResponse();
-        _checked = false;
-        _saveError = null;
-        _saved = null;
-        _clientId = null;
-        _queuedId = null;
-      });
+  String _firstStep(NahwLesson l) {
+    final want = widget.initialStage;
+    final shown = {kNahwExplainStep, for (final s in l.visibleStages) s.key};
+    if (want != null && shown.contains(want) && !(l.stage(want)?.locked ?? false)) return want;
+    // nothing done yet (an empty stage counts as passed by itself): the lesson starts with its explanation
+    if (l.exercises.isEmpty || !l.visibleStages.any((s) => s.passed)) return kNahwExplainStep;
+    return l.nextStage?.key ?? kNahwExplainStep;
+  }
+
+  bool get _midRound => _inRound && !_showResult && (_index > 0 || _checked || _responses.isNotEmpty);
+
+  Future<void> _open(String step) async {
+    if (step == _step && !_showResult) return;
+    if (_midRound && !await _leaveOk()) return;
+    if (!mounted) return;
+    setState(() {
+      _step = step;
+      _inRound = false;
+      _showResult = false;
+      final s = _lesson?.stage(step);
+      if (s != null && step != 'example' && !s.locked) _startRound(step);
+    });
+  }
+
+  /// The step after the explanation: the first open stage not passed, else the first one.
+  String? _afterExplain(NahwLesson l) => l.nextStage?.key ?? l.visibleStages.firstOrNull?.key;
+
+  void _startRound(String key) {
+    _inRound = true;
+    _showResult = false;
+    _index = 0;
+    _score = 0;
+    _responses.clear();
+    _response = const NahwResponse();
+    _checked = false;
+    _saveError = null;
+    _saved = null;
+    _clientId = null;
+    _queuedId = null;
+    _resStars = null;
+  }
+
+  List<NahwExercise> get _round => _lesson?.stageExercises(_step) ?? const [];
 
   void _check() {
-    final e = _lesson!.exercises[_index];
+    final e = _round[_index];
     final g = nahwGrade(e, _response);
     setState(() {
       _checked = true;
-      _score += g.score;
-      _answers.add(_response.toJson(e));
+      if (g.correct) _score++;
+      _responses[e.id] = _response;
     });
   }
 
   void _next() {
-    final l = _lesson!;
-    if (_index + 1 >= l.exercises.length) {
-      setState(() => _phase = _Phase.result);
-      _save();
+    final list = _round;
+    final e = list[_index];
+    _responses[e.id] = _response;
+    if (_index + 1 >= list.length) {
+      _finish();
       return;
     }
     setState(() {
@@ -154,18 +239,66 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
     });
   }
 
+  void _finish() {
+    final list = _round;
+    final results = nahwLocalResults(list, _responses);
+    final score = results.where((r) => r.correct).length;
+    setState(() {
+      _showResult = true;
+      _resStage = _step;
+      _results = results;
+      _resScore = score;
+      _resMax = list.length;
+      _resStars = learnStars(score, list.length);
+      if (nahwPassed(score, list.length)) _lesson = nahwPassedLocally(_lesson!, _step, stars: _resStars!);
+    });
+    _save();
+  }
+
+  /// The server's answer to a stage: its results and score win, and the path is the server's.
+  void _apply(NahwStageAnswer a) {
+    final l = _lesson;
+    if (l == null) return;
+    if (a.results.isNotEmpty) _results = a.results;
+    if (a.score != null && a.maxScore != null && a.maxScore! > 0) {
+      _resScore = a.score!;
+      _resMax = a.maxScore!;
+    }
+    final stage = a.stages.where((s) => s.key == _resStage).firstOrNull;
+    if (stage != null && stage.stars > 0) _resStars = stage.stars;
+    _lesson = l.withStages(a.stageReached ?? l.stageReached, a.stages, progress: a.progress);
+    _saved = a.progress ?? _saved;
+  }
+
+  Future<void> _tellExampleDone() async {
+    if (!_exampleOwed) return;
+    try {
+      await _api.exampleDone(_lesson!.id);
+      _exampleOwed = false;
+    } catch (_) {
+      // still owed: the next attempt tries again
+    }
+  }
+
   Future<void> _save() async {
     final l = _lesson!;
+    final stage = _resStage;
+    final list = l.stageExercises(stage);
+    final answers = [for (final e in list) if (_responses[e.id] != null) _responses[e.id]!.toAnswer(e)];
     _clientId ??= nahwClientId();
     final id = _clientId!;
     setState(() {
       _saving = true;
       _saveError = null;
     });
-    final q = await Outbox.instance.enqueue(
-        id: id,
-        kind: SyncKinds.nahwAttempt,
-        payload: {'lesson_id': l.id, 'score': _score, 'max_score': l.maxScore, 'answers': [..._answers]});
+    await _tellExampleDone();
+    final q = await Outbox.instance.enqueue(id: id, kind: SyncKinds.nahwAttempt, payload: {
+      'lesson_id': l.id,
+      'stage': stage,
+      'score': _resScore,
+      'max_score': list.length,
+      'answers': answers,
+    });
     if (q != EnqueueResult.postDirectly) {
       // the outbox owns it now: the engine sends it and [_onSync] takes the answer
       _clientId = null;
@@ -178,13 +311,13 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
       return;
     }
     try {
-      final r = await _api.attempt(l.id, clientId: _clientId!, score: _score, maxScore: l.maxScore, answers: [..._answers]);
+      final r = await _api.submitStage(l.id, clientId: id, stage: stage, answers: answers, score: _resScore, maxScore: list.length);
       _clientId = null;
       NahwBus.revision.value++;
       if (mounted) {
         setState(() {
           _saving = false;
-          _saved = r.progress;
+          _apply(r);
         });
       }
     } catch (e) {
@@ -198,11 +331,138 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
     }
   }
 
+  Future<void> _exampleDone() async {
+    final l = _lesson!;
+    final after = l.stage('practice')?.skipped == false ? 'practice' : (l.stage('test')?.skipped == false ? 'test' : null);
+    if (l.stage('example')?.passed ?? false) {
+      if (after != null) await _open(after);
+      return;
+    }
+    setState(() {
+      _exampleBusy = true;
+      _exampleError = null;
+    });
+    try {
+      final a = await _api.exampleDone(l.id);
+      NahwBus.revision.value++;
+      if (!mounted) return;
+      setState(() {
+        _exampleBusy = false;
+        _lesson = l.withStages(a.stageReached ?? l.stageReached, a.stages, progress: a.progress);
+      });
+    } catch (e) {
+      if (!mounted) return;
+      if (nahwDefiniteAnswer(e)) {
+        setState(() {
+          _exampleBusy = false;
+          _exampleError = nahwErrorText(e);
+        });
+        return;
+      }
+      // offline: the examples count on the device, the server hears it before the next attempt
+      setState(() {
+        _exampleBusy = false;
+        _exampleOwed = true;
+        _lesson = nahwPassedLocally(l, 'example');
+      });
+    }
+    if (after != null && mounted) await _open(after);
+  }
+
   Future<bool> _leaveOk() async {
-    if (_phase != _Phase.round || _index == 0 && !_checked) return true;
+    if (!_midRound) return true;
     return appConfirm(context,
-        message: t('ستضيع إجاباتك في هذه الجولة. هل تريد الخروج؟', 'Your answers in this round will be lost. Leave?'),
+        message: t('ستضيع إجاباتك في هذه المرحلة. هل تريد الخروج؟', 'Your answers in this stage will be lost. Leave?'),
         confirmLabel: t('خروج', 'Leave'));
+  }
+
+  String? _note(NahwLesson l) {
+    final best = _saved;
+    if (best == null) return _queuedId != null ? keptOnDeviceText() : null;
+    if (best.completed) return t('أتممت الدرس · أفضل نتيجة ${best.percent}%', 'Lesson complete · best ${best.percent}%');
+    return null;
+  }
+
+  Widget _resultView(NahwLesson l) {
+    final passed = nahwPassed(_resScore, _resMax);
+    final test = l.stage('test');
+    final toTest = _resStage == 'practice' && passed && test != null && !test.skipped && !test.locked;
+    return NahwStageResultView(
+      stage: _resStage,
+      score: _resScore,
+      max: _resMax,
+      stars: _resStars,
+      exercises: l.stageExercises(_resStage),
+      results: _results,
+      responses: Map.of(_responses),
+      saving: _saving,
+      saveError: _saveError,
+      onRetrySave: _save,
+      note: _note(l),
+      onReplay: _saving ? null : () => setState(() => _startRound(_resStage)),
+      onNext: !passed || _saving
+          ? null
+          : toTest
+              ? () => _open('test')
+              : () => Navigator.of(context).maybePop(),
+      nextLabel: toTest ? t('إلى الاختبار', 'On to the test') : t('تم، أنهيت الدرس', 'Done: lesson finished'),
+      onDone: _saving ? null : () => Navigator.of(context).maybePop(),
+    );
+  }
+
+  Widget _stepBody(NahwLesson l) {
+    if (_step == kNahwExplainStep) {
+      final next = _afterExplain(l);
+      return NahwReadingView(
+        lesson: l,
+        onStart: next == null ? null : () => _open(next),
+        startLabel: next == null ? null : _startLabel(l, next),
+      );
+    }
+    final s = l.stage(_step);
+    if (s == null) return const SizedBox.shrink();
+    if (s.locked) {
+      final need = l.nextStage;
+      return NahwLockedView(
+        stage: _step,
+        goLabel: need == null ? null : t('افتح ${nahwStepName(need.key)}', 'Open ${nahwStepName(need.key)}'),
+        onGo: need == null ? null : () => _open(need.key),
+      );
+    }
+    if (_step == 'example') {
+      return NahwExamplesView(
+        exercises: l.stageExercises('example'),
+        passed: s.passed,
+        busy: _exampleBusy,
+        error: _exampleError,
+        onDone: _exampleDone,
+      );
+    }
+    if (_showResult) return _resultView(l);
+    final list = _round;
+    if (!_inRound || list.isEmpty) return const SizedBox.shrink();
+    return NahwRoundView(
+      exercise: list[_index],
+      index: _index,
+      total: list.length,
+      score: _step == 'test' ? null : _score,
+      label: nahwStepName(_step),
+      reveal: _step != 'test',
+      response: _response,
+      checked: _checked,
+      onChanged: (r) => setState(() => _response = r),
+      onCheck: _check,
+      onNext: _next,
+    );
+  }
+
+  String _startLabel(NahwLesson l, String key) {
+    final n = l.stageExercises(key).length;
+    return switch (key) {
+      'example' => t('التالي: أمثلة محلولة (${nahwExampleCountText(n)})', 'Next: worked examples (${nahwExampleCountText(n)})'),
+      'practice' => t('ابدأ التدريب (${nahwExercisesText(n)})', 'Start the practice (${nahwExercisesText(n)})'),
+      _ => t('ابدأ الاختبار (${nahwExercisesText(n)})', 'Start the test (${nahwExercisesText(n)})'),
+    };
   }
 
   @override
@@ -213,42 +473,18 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
       body = _error != null
           ? AppErrorState(message: _error!, onRetry: _load)
           : const Padding(padding: AppSpace.card, child: AppListSkeleton(items: 4));
-    } else if (_phase == _Phase.reading) {
-      body = NahwReadingView(lesson: l, onStart: l.exercises.isEmpty ? null : _start);
-    } else if (_phase == _Phase.round) {
-      body = NahwRoundView(
-        exercise: l.exercises[_index],
-        index: _index,
-        total: l.exercises.length,
-        score: _score,
-        response: _response,
-        checked: _checked,
-        onChanged: (r) => setState(() => _response = r),
-        onCheck: _check,
-        onNext: _next,
-      );
     } else {
-      final best = _saved;
-      body = ListView(padding: AppSpace.card, children: [
-        LearnResultView(
-          score: _score,
-          max: l.maxScore,
-          saving: _saving,
-          saveError: _saveError,
-          onRetrySave: _save,
-          note: best == null
-              ? (_queuedId != null ? keptOnDeviceText() : null)
-              : best.completed
-                  ? t('أتممت الدرس · أفضل نتيجة ${best.percent}%', 'Lesson complete · best ${best.percent}%')
-                  : t('يكتمل الدرس عند 60% · أفضل نتيجة ${best.percent}%', 'The lesson completes at 60% · best ${best.percent}%'),
-          onReplay: _saving ? null : _start,
-          replayLabel: t('تدرّب مرة أخرى', 'Practise again'),
-          onDone: _saving ? null : () => Navigator.of(context).maybePop(),
-        ),
+      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (l.visibleStages.isNotEmpty)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.md, 0),
+            child: NahwStagePath(lesson: l, current: _step, onOpen: _open),
+          ),
+        Expanded(child: _stepBody(l)),
       ]);
     }
     return PopScope(
-      canPop: _phase != _Phase.round,
+      canPop: !_midRound,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
         final nav = Navigator.of(context);
@@ -264,10 +500,13 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
 }
 
 class NahwReadingView extends StatelessWidget {
-  const NahwReadingView({super.key, required this.lesson, this.onStart});
+  const NahwReadingView({super.key, required this.lesson, this.onStart, this.startLabel});
 
   final NahwLesson lesson;
   final VoidCallback? onStart;
+
+  /// The button's words (null = "Start the exercises (n)").
+  final String? startLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -352,8 +591,9 @@ class NahwReadingView extends StatelessWidget {
         key: const ValueKey('nahw.start'),
         label: onStart == null
             ? t('لا توجد تمارين بعد', 'No exercises yet')
-            : t('ابدأ التمارين (${nahwExercisesText(lesson.exercises.length)})',
-                'Start the exercises (${nahwExercisesText(lesson.exercises.length)})'),
+            : startLabel ??
+                t('ابدأ التمارين (${nahwExercisesText(lesson.exercises.length)})',
+                    'Start the exercises (${nahwExercisesText(lesson.exercises.length)})'),
         icon: Icons.play_arrow_rounded,
         expand: true,
         onPressed: onStart,
@@ -374,28 +614,51 @@ class NahwRoundView extends StatelessWidget {
     this.checked = false,
     this.onCheck,
     this.onNext,
+    this.reveal = true,
+    this.label,
   });
 
   final NahwExercise exercise;
   final int index;
   final int total;
-  final int score;
+
+  /// Null: not shown (a test keeps its score for the end).
+  final int? score;
   final NahwResponse response;
   final bool checked;
   final ValueChanged<NahwResponse> onChanged;
   final VoidCallback? onCheck;
   final VoidCallback? onNext;
 
+  /// Practice: Check, then the verdict and its explanation. Test (false): Next, nothing shown until the end.
+  final bool reveal;
+
+  /// The stage's name over the progress strip.
+  final String? label;
+
   @override
   Widget build(BuildContext context) {
     final g = checked ? nahwGrade(exercise, response) : null;
     final last = index + 1 >= total;
+    final why = exercise.explanation.trim();
     return ListView(padding: AppSpace.card, children: [
-      LearnProgressHeader(current: index + 1, total: total, score: score),
+      LearnProgressHeader(current: index + 1, total: total, score: score, label: label),
+      if (!reveal) ...[
+        AppSpace.gapXs,
+        Text(t('لن تظهر الإجابات حتى تنهي الاختبار.', 'The answers show once you finish the test.'), style: AppType.meta(context)),
+      ],
       AppSpace.gapMd,
       NahwExerciseView(exercise: exercise, response: response, checked: checked, onChanged: onChanged),
       AppSpace.gapMd,
-      if (g == null)
+      if (!reveal)
+        AppButton.primary(
+          key: const ValueKey('nahw.next'),
+          label: last ? t('أنهِ الاختبار', 'Finish the test') : t('التالي', 'Next'),
+          icon: last ? Icons.flag_rounded : Icons.arrow_forward_rounded,
+          expand: true,
+          onPressed: response.complete(exercise) ? onNext : null,
+        )
+      else if (g == null)
         AppButton.primary(
           key: const ValueKey('nahw.check'),
           label: t('تحقّق', 'Check'),
@@ -404,15 +667,24 @@ class NahwRoundView extends StatelessWidget {
           onPressed: response.complete(exercise) ? onCheck : null,
         )
       else
-        // the feedback rises in once and a right answer gets the light celebration (D-1611); grading unchanged
+        // the feedback rises in once and a right answer gets the light celebration (D-1611); a wrong one is the calm
+        // primary panel with the right answer and why, never the error red
         SlFeedbackIn(
           key: ValueKey('nahw.feedback.in.${exercise.id}'),
           child: Stack(clipBehavior: Clip.none, children: [
             LearnFeedback(
               key: const ValueKey('nahw.feedback'),
               correct: g.correct,
-              title: g.correct || exercise.kind != 'classify' || g.score == 0 ? null : nahwPartText(g),
-              explanation: exercise.explanation,
+              neutral: !g.correct,
+              title: g.correct
+                  ? null
+                  : exercise.kind == 'classify' && g.score > 0
+                      ? nahwPartText(g)
+                      : t('ليست هذه، وإليك السبب', 'Not this one: here is why'),
+              explanation: g.correct
+                  ? why
+                  : [t('الإجابة الصحيحة: ${nahwAnswerText(exercise)}', 'The right answer: ${nahwAnswerText(exercise)}'), if (why.isNotEmpty) why]
+                      .join('\n'),
               actionLabel: last ? t('النتيجة', 'See the result') : t('التالي', 'Next'),
               onAction: onNext,
             ),
