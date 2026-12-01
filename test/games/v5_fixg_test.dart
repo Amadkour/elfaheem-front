@@ -6,7 +6,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/games/core/deferred_hold.dart';
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
+import 'package:flutter_education_app/features/games/core/game_guard.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/shell/game_shell.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +30,29 @@ const _seg = [
   RecitationSegment(url: 'https://cdn.example/r/1.mp3', startMs: 0, endMs: 3900),
   RecitationSegment(url: 'https://cdn.example/r/1.mp3', startMs: 4000, endMs: 7900),
 ];
+
+/// A loader of a deferred part that the test completes by hand.
+class _Loader extends StatefulWidget {
+  const _Loader({required this.session, required this.id, required this.load});
+  final GameSession session;
+  final String id;
+  final Future<void> Function() load;
+  @override
+  State<_Loader> createState() => _LoaderState();
+}
+
+class _LoaderState extends State<_Loader> with DeferredRoundHold<_Loader> {
+  @override
+  GameSession get holdSession => widget.session;
+  @override
+  void initState() {
+    super.initState();
+    loadHeld(widget.id, widget.load);
+  }
+
+  @override
+  Widget build(BuildContext context) => Text(ready ? 'ready' : (failed ? 'failed' : 'loading'));
+}
 
 Future<void> idle() => Future<void>.delayed(const Duration(milliseconds: 10));
 
@@ -144,6 +169,58 @@ void main() {
       await tester.pump();
       expect(audio.paused, isFalse);
       await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('fix 13: the round waits for the deferred part', () {
+    testWidgets('held while it loads: no second counted; it runs once loaded', (tester) async {
+      final done = Completer<void>();
+      final s = GameSession(items: const [], settings: const GameSettings(timerS: 5));
+      await tester.pumpWidget(layoutHost(_Loader(session: s, id: 'test.fix13.a', load: () => done.future)));
+      s.start();
+      await tester.pump();
+      expect(s.pausedBy(GamePauseReason.loading), isTrue);
+      await tester.pump(const Duration(seconds: 10));
+      expect(s.finished, isFalse, reason: 'a slow download never ends the round by its timer');
+      expect(s.remainingS, 5);
+      done.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('ready'), findsOneWidget);
+      expect(s.running, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    });
+
+    testWidgets('a failed download is the guard crash view; the round stays held', (tester) async {
+      final s = GameSession(items: const [], settings: const GameSettings(timerS: 5));
+      addTearDown(s.dispose);
+      await tester.pumpWidget(layoutHost(GameGuard(
+        session: s,
+        name: 'test',
+        child: _Loader(session: s, id: 'test.fix13.b', load: () async => throw StateError('offline')),
+      )));
+      s.start();
+      await tester.pump();
+      await tester.pump();
+      expect(tester.takeException(), isA<StateError>());
+      await tester.pump();
+      expect(find.byType(GameCrashView), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+      expect(s.finished, isFalse);
+      expect(s.paused, isTrue);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('without a guard the loader draws its own error', (tester) async {
+      final s = GameSession(items: const []);
+      addTearDown(s.dispose);
+      await tester.pumpWidget(layoutHost(_Loader(session: s, id: 'test.fix13.c', load: () async => throw StateError('offline'))));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('failed'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      expect(s.pausedBy(GamePauseReason.loading), isFalse, reason: 'a loader that went away holds nothing');
     });
   });
 }

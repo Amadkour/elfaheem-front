@@ -106,7 +106,8 @@ class GameSettings {
 ///   user        the pause sheet is open (the pause button, Esc / P, or the back guard's question)
 ///   background  the app is not in front (set and lifted by the session itself)
 ///   guard       the template crashed and the guard's "try again" view is shown
-enum GamePauseReason { user, background, guard }
+///   loading     the template's deferred part is still downloading (core/deferred_hold.dart)
+enum GamePauseReason { user, background, guard, loading }
 
 /// One round in progress. Create it from a draw ([GameSession.fromDraw]) or from parts (tests, preview).
 class GameSession extends ChangeNotifier with WidgetsBindingObserver {
@@ -243,6 +244,8 @@ class GameSession extends ChangeNotifier with WidgetsBindingObserver {
   void start() {
     if (_startedAt >= 0 || _finished) return;
     _startedAt = _now();
+    // a reason given before the start (a part still loading, a crash shown) holds the round from its first moment
+    if (_pauses.isNotEmpty) _pausedAt = _startedAt;
     _watch();
     _armTimer();
     notifyListeners();
@@ -310,10 +313,11 @@ class GameSession extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Holds the round for [by]: the countdown and [elapsedMs] stop, [answer] records nothing. Safe to call again.
+  /// Before [start] the reason is kept and the round starts held.
   void pause([GamePauseReason by = GamePauseReason.user]) {
-    if (_disposed || _finished || _startedAt < 0) return;
+    if (_disposed || _finished) return;
     _pauses.add(by);
-    if (_pausedAt >= 0) return;
+    if (_pausedAt >= 0 || _startedAt < 0) return;
     _pausedAt = _now();
     if (_timer != null) {
       _tickCarry = (_pausedAt - _tickAt).clamp(0, 999);

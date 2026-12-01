@@ -16,9 +16,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show translate;
-import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferred;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
+import 'package:flutter_education_app/features/games/core/deferred_hold.dart';
 import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart';
@@ -68,8 +68,9 @@ class RocketShooterLoader extends StatefulWidget {
   State<RocketShooterLoader> createState() => _RocketShooterLoaderState();
 }
 
-class _RocketShooterLoaderState extends State<RocketShooterLoader> {
-  bool _ready = false, _failed = false;
+class _RocketShooterLoaderState extends State<RocketShooterLoader> with DeferredRoundHold<RocketShooterLoader> {
+  @override
+  GameSession get holdSession => widget.session;
 
   @override
   void initState() {
@@ -77,24 +78,17 @@ class _RocketShooterLoaderState extends State<RocketShooterLoader> {
     _load();
   }
 
-  void _load() {
-    _failed = false;
-    loadDeferred('games.$kRocketShooterKey', view.loadLibrary).then((_) {
-      if (mounted) setState(() => _ready = true);
-    }, onError: (Object _) {
-      if (mounted) setState(() => _failed = true);
-    });
-  }
+  void _load() => loadHeld('games.$kRocketShooterKey', view.loadLibrary);
 
   @override
   Widget build(BuildContext context) {
-    if (_ready) return view.RocketShooterView(session: widget.session, silent: widget.silent, touch: widget.touch);
+    if (ready) return view.RocketShooterView(session: widget.session, silent: widget.silent, touch: widget.touch);
     final p = AgeThemeScope.of(context).palette;
     // the night the game opens on, so the part's download never flashes the page behind it
     return ColoredBox(
       color: p.ink,
       child: SizedBox.expand(
-        child: !_failed
+        child: !failed
             ? null
             : Center(
                 child: Padding(
