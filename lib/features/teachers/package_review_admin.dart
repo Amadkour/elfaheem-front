@@ -4,8 +4,12 @@
 //
 //   GET  /api/v1/admin/packages/review?status=pending|approved|rejected&page=   {items, total, page, size, has_more,
 //                                                                               review_on}
-//   POST /api/v1/admin/packages/{id}/approve          409 not_pending · 409 package_locked {fields}
-//   POST /api/v1/admin/packages/{id}/reject {reason}  3 – 500 characters (400 reason_required)
+//   POST /api/v1/admin/packages/{id}/approve {review_submitted_at?}   409 not_pending · 409 package_locked {fields}
+//                                                     · 409 changed_since_review (the teacher edited it since the
+//                                                     queue was read: the opened package reloads)
+//   POST /api/v1/admin/packages/{id}/reject {reason, review_submitted_at?}  3 – 500 characters (400 reason_required)
+//   GET  /api/v1/packages/{id}                        one package (a notification for a package past page 1, and
+//                                                     the reload after changed_since_review)
 //
 //   PackageReviewPage    the queue: three status tabs, "Load more", a banner while the review is switched off
 //   PackageReviewCard    one package in the queue (plain values): new or changes, its teacher, when it was sent
@@ -64,6 +68,7 @@ class PackageReviewItem {
     this.reviewStatus,
     this.reviewReason,
     this.submittedAt,
+    this.submittedAtRaw,
     this.decidedAt,
     this.coverUrl,
     this.durationWeeks,
@@ -82,6 +87,7 @@ class PackageReviewItem {
       reviewStatus: str(j['review_status']),
       reviewReason: str(j['review_reason']),
       submittedAt: teachersParseUtc(j['review_submitted_at']),
+      submittedAtRaw: str(j['review_submitted_at']),
       decidedAt: teachersParseUtc(j['review_decided_at']),
       coverUrl: str(j['cover_url']),
       durationWeeks: j['duration_weeks'] is num ? (j['duration_weeks'] as num).toInt() : int.tryParse('${j['duration_weeks'] ?? ''}'),
@@ -97,6 +103,10 @@ class PackageReviewItem {
   final String? kind;
   final String? reviewStatus, reviewReason;
   final DateTime? submittedAt, decidedAt;
+
+  /// `review_submitted_at` exactly as the server sent it: echoed with a decision so the server can tell the admin
+  /// decided on what the teacher sent (409 `changed_since_review` otherwise).
+  final String? submittedAtRaw;
   final String? coverUrl;
   final int? durationWeeks;
   final List<PackageOutlineItem> outline;
@@ -135,10 +145,16 @@ class PackageReviewApi {
   Future<PackageReviewPage> queue({String status = 'pending', int page = 1}) async =>
       PackageReviewPage.fromJson(await _api.get('/api/v1/admin/packages/review', queryParams: {'status': status, 'page': page}));
 
-  Future<PackageReviewItem> approve(int id) async => PackageReviewItem.fromJson(await _api.post('/api/v1/admin/packages/$id/approve'));
+  Future<PackageReviewItem> approve(int id, {String? submittedAt}) async => PackageReviewItem.fromJson(await _api.post(
+      '/api/v1/admin/packages/$id/approve',
+      body: {'review_submitted_at': ?submittedAt}));
 
-  Future<PackageReviewItem> reject(int id, String reason) async =>
-      PackageReviewItem.fromJson(await _api.post('/api/v1/admin/packages/$id/reject', body: {'reason': reason.trim()}));
+  Future<PackageReviewItem> reject(int id, String reason, {String? submittedAt}) async => PackageReviewItem.fromJson(await _api.post(
+      '/api/v1/admin/packages/$id/reject',
+      body: {'reason': reason.trim(), 'review_submitted_at': ?submittedAt}));
+
+  /// One package as a review row (the super admin's view of GET /packages/{id} carries the review fields).
+  Future<PackageReviewItem> item(int id) async => PackageReviewItem.fromJson(await _api.get('/api/v1/packages/$id'));
 }
 
 // ── the field labels and values of a change ──────────────────────────────────
@@ -170,8 +186,8 @@ String packageFieldLabel(String f) => switch (f) {
 String weeksText(int n) =>
     plural.countText(n, ar1: 'أسبوع واحد', ar2: 'أسبوعان', arFew: '{n} أسابيع', arMany: '{n} أسبوعاً', en1: '1 week', en: '{n} weeks');
 
-/// One field's value in the reader's words ("—" when empty).
-String packageFieldValue(String f, Object? v, {int sessions = 0}) {
+/// One field's value in the reader's words ("—" when empty); a price is printed in [currency].
+String packageFieldValue(String f, Object? v, {int sessions = 0, String currency = ''}) {
   if (v == null || (v is String && v.trim().isEmpty) || (v is List && v.isEmpty)) return '—';
   int? n() => v is num ? v.toInt() : int.tryParse('$v');
   switch (f) {
@@ -191,8 +207,13 @@ String packageFieldValue(String f, Object? v, {int sessions = 0}) {
       return n() == null ? '$v' : studentsText(n()!);
     case 'duration_weeks':
       return n() == null ? '$v' : weeksText(n()!);
+    case 'price':
+      final price = v is num ? v.toDouble() : double.tryParse('$v');
+      return price == null ? '$v' : packagePriceLabel(price, currency);
     case 'discount_percent':
-      return '${n() ?? v}%';
+      final pct = v is num ? v : num.tryParse('$v');
+      if (pct == null) return '$v';
+      return '${pct == pct.roundToDouble() ? pct.toInt() : pct}%';
     case 'start_date':
       final d = parseYmd(v);
       return d == null ? '$v' : packageDayLabel(d);
@@ -267,7 +288,16 @@ class _PackageReviewQueuePageState extends State<PackageReviewQueuePage> {
       if (want != null) {
         _openId = null;
         final hit = _items.where((x) => x.package.id == want).firstOrNull;
-        if (hit != null) unawaited(_open(hit));
+        if (hit != null) {
+          unawaited(_open(hit));
+        } else {
+          // past page 1 (or another tab): the package itself is read
+          unawaited(_api.item(want).then((it) {
+            if (mounted && it.package.id == want) unawaited(_open(it));
+          }).catchError((Object e) {
+            showAppNotice(teachersErrorText(e), error: true);
+          }));
+        }
       }
     } catch (e) {
       if (!mounted) return;
@@ -436,32 +466,44 @@ class _PackageReviewDetailPage extends StatefulWidget {
 }
 
 class _PackageReviewDetailPageState extends State<_PackageReviewDetailPage> {
+  late PackageReviewItem _item = widget.item;
   bool _busy = false;
   String? _error;
 
+  /// Reads the package again (after `changed_since_review`): the admin then decides on what the teacher sent.
+  Future<void> _reload() async {
+    try {
+      final r = await widget.api.item(_item.package.id);
+      if (mounted && r.package.id == _item.package.id) setState(() => _item = r);
+    } catch (e) {
+      if (mounted) showAppNotice(teachersErrorText(e), error: true);
+    }
+  }
+
   Future<void> _approve() async {
-    final it = widget.item;
+    final it = _item;
     final ok = await appConfirm(context,
         message: it.isChanges
             ? t('اعتماد التعديلات؟ تظهر للطلاب فوراً ويصل المعلمَ إشعار.', 'Approve the changes? Students see them at once and the teacher is notified.')
             : t('اعتماد «${it.package.title}»؟ تُنشر للطلاب ويصل المعلمَ إشعار.', 'Approve "${it.package.title}"? It is published to students and the teacher is notified.'),
         confirmLabel: t('اعتمد', 'Approve'));
     if (!ok || !mounted) return;
-    await _decide(() => widget.api.approve(it.package.id), t('اعتُمدت', 'Approved'));
+    await _decide(() => widget.api.approve(it.package.id, submittedAt: it.submittedAtRaw), t('اعتُمدت', 'Approved'));
   }
 
   Future<void> _reject() async {
     final reason = await showAppSheet<String>(
       context,
       (ctx) => AppSheetContent(
-        title: widget.item.isChanges ? t('رفض التعديلات', 'Reject the changes') : t('رفض الباقة', 'Reject the package'),
+        title: _item.isChanges ? t('رفض التعديلات', 'Reject the changes') : t('رفض الباقة', 'Reject the package'),
         icon: Icons.undo_rounded,
         tone: AppTone.danger,
         children: const [PackageRejectForm()],
       ),
     );
     if (reason == null || !mounted) return;
-    await _decide(() => widget.api.reject(widget.item.package.id, reason), t('أُعيدت للمعلم مع السبب', 'Sent back to the teacher with the reason'));
+    final it = _item;
+    await _decide(() => widget.api.reject(it.package.id, reason, submittedAt: it.submittedAtRaw), t('أُعيدت للمعلم مع السبب', 'Sent back to the teacher with the reason'));
   }
 
   Future<void> _decide(Future<Object?> Function() fn, String done) async {
@@ -488,12 +530,13 @@ class _PackageReviewDetailPageState extends State<_PackageReviewDetailPage> {
       });
       if (code == 'not_pending') Navigator.of(context).pop(true); // another super admin decided it
       showAppNotice(text, error: true);
+      if (code == 'changed_since_review') unawaited(_reload());
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final it = widget.item;
+    final it = _item;
     return SupPage(
       role: admRole(context),
       width: AppWidth.content,
@@ -568,6 +611,9 @@ class PackageReviewDetail extends StatelessWidget {
                 live: it.live[f],
                 proposed: it.pending[f],
                 sessions: p.sessionsCount,
+                currency: p.currency,
+                proposedCurrency: '${it.pending['currency'] ?? p.currency}',
+                liveCurrency: '${it.live['currency'] ?? p.currency}',
               ),
               const SizedBox(height: AppSpace.xs),
             ],
@@ -641,16 +687,30 @@ class PackageReviewDetail extends StatelessWidget {
 
 /// One changed field: the live value and the proposed one, side by side when there is room, else stacked.
 class PackageChangeRow extends StatelessWidget {
-  const PackageChangeRow({super.key, required this.field, this.live, this.proposed, this.sessions = 0});
+  const PackageChangeRow({
+    super.key,
+    required this.field,
+    this.live,
+    this.proposed,
+    this.sessions = 0,
+    this.currency = '',
+    this.liveCurrency,
+    this.proposedCurrency,
+  });
 
   final String field;
   final Object? live, proposed;
   final int sessions;
 
+  /// The package's currency; a change of currency itself prints each side's price in that side's currency.
+  final String currency;
+  final String? liveCurrency, proposedCurrency;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     Widget side(String label, Object? v, bool isNew) {
+      final cur = (isNew ? proposedCurrency : liveCurrency) ?? currency;
       final cover = field == 'cover_url' && v is String && v.isNotEmpty;
       return Container(
         padding: const EdgeInsets.all(AppSpace.sm),
@@ -668,7 +728,7 @@ class PackageChangeRow extends StatelessWidget {
               child: AspectRatio(aspectRatio: 16 / 9, child: AppNetworkImage(url: v, fit: BoxFit.cover)),
             )
           else
-            UserText(packageFieldValue(field, v, sessions: sessions), style: AppType.body(context).copyWith(color: c.textDark)),
+            UserText(packageFieldValue(field, v, sessions: sessions, currency: cur), style: AppType.body(context).copyWith(color: c.textDark)),
         ]),
       );
     }

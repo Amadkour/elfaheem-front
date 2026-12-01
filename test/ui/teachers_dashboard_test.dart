@@ -163,6 +163,16 @@ void main() {
       expect(tapped, 1);
     });
 
+    testWidgets('a rejected package keeps Edit on its card when the review is switched off', (tester) async {
+      final p = _pkg(review: 'rejected', reason: 'Add the weekly sessions');
+      await pump(tester, MyPackageCard(package: p, reviewOn: false, onEdit: () {}));
+      expect(find.byKey(ValueKey('mypackage.edit.${p.id}')), findsOneWidget);
+      // with the review on, "Edit and resubmit" in the panel is the way in
+      await pump(tester, MyPackageCard(package: p, onEdit: () {}));
+      expect(find.byKey(ValueKey('mypackage.edit.${p.id}')), findsNothing);
+      expect(find.byKey(const ValueKey('package.review.resubmit')), findsOneWidget);
+    });
+
     testWidgets('an approved package with changes shows the waiting banner', (tester) async {
       await pump(tester, PackageReviewPanel(package: _pkg(status: 'published', review: 'approved', pending: {'price': 500})));
       expect(find.byKey(const ValueKey('package.review.changes_waiting')), findsOneWidget);

@@ -171,6 +171,9 @@ String apiErrorText(ApiException e) {
       if (accept.isNotEmpty) {
         return _t('هذا المستند يقبل: ${accept.join('، ')}. اختر ملفاً آخر.', 'This document takes: ${accept.join(', ')}. Choose another file.');
       }
+      // no `accept`: the server's own sentence says what was wrong (a damaged file, a page count, ...)
+      final said = '${d['message'] ?? ''}'.trim();
+      if (said.isNotEmpty) return said;
       return _t('الملف ليس صورة ولا PDF صالحاً. اختر ملفاً آخر.', 'The file is not a valid image or PDF. Choose another file.');
     case 'file_too_large':
       final mb = int.tryParse('${d['max_mb'] ?? ''}') ?? 10;
@@ -235,6 +238,9 @@ String apiErrorText(ApiException e) {
       return _t('رُوجع هذا الطلب بالفعل — حدّث الصفحة', 'This was already reviewed — refresh the page');
     case 'reason_required':
       return _t('اكتب السبب أولاً', 'Write the reason first');
+    // V5: the package changed after the super admin opened it (`review_submitted_at` no longer matches)
+    case 'changed_since_review':
+      return _t('عدّل المعلم هذه الباقة بعد أن فتحتها — أعد التحميل', 'The teacher changed this package since you opened it — reload');
     case 'not_enrolled':
       return _t('لست مسجلاً هنا', 'You are not enrolled here');
     case 'card_unavailable':
