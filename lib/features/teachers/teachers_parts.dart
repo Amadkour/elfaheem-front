@@ -243,6 +243,47 @@ class TeacherSubjectBadges extends StatelessWidget {
       ]);
 }
 
+/// V5: one "معلم قرآن موثّق / Verified Quran Teacher" badge per verified specialty (the server's own words). Nothing
+/// when the card has none. [onHero] draws them on a hero (the on-hero roles).
+class TeacherVerifiedBadges extends StatelessWidget {
+  const TeacherVerifiedBadges({super.key, required this.badges, this.onHero = false});
+
+  final List<TeacherBadge> badges;
+  final bool onHero;
+
+  @override
+  Widget build(BuildContext context) {
+    if (badges.isEmpty) return const SizedBox.shrink();
+    final c = context.colors;
+    return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+      for (final b in badges)
+        onHero
+            ? Semantics(
+                key: ValueKey('teacher.badge.${b.key}'),
+                label: b.label,
+                child: ExcludeSemantics(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+                    decoration: BoxDecoration(
+                      color: c.heroGlass,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.verified_rounded, size: AppIconSize.sm, color: c.onHero),
+                      const SizedBox(width: AppSpace.xxs),
+                      Flexible(
+                        child: Text(b.label,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
+                      ),
+                    ]),
+                  ),
+                ),
+              )
+            : AppStatusBadge(key: ValueKey('teacher.badge.${b.key}'), label: b.label, tone: AppTone.success, icon: Icons.verified_rounded, dense: true),
+    ]);
+  }
+}
+
 /// "★ 4.8 · 12 reviews" (or "No reviews yet").
 class TeacherRatingLine extends StatelessWidget {
   const TeacherRatingLine({super.key, required this.rating, required this.count, this.color});

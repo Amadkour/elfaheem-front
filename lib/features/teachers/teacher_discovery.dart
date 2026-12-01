@@ -482,6 +482,11 @@ class TeacherListCard extends StatelessWidget {
             ]),
           ),
         ]),
+        // V5: one badge per verified specialty ("Verified Quran Teacher")
+        if (p.verified.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.sm),
+          TeacherVerifiedBadges(badges: p.verified),
+        ],
         if (tags.isNotEmpty) ...[
           const SizedBox(height: AppSpace.sm),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -613,7 +618,14 @@ class TeacherProfileView extends StatelessWidget {
               child: Text(initial.isEmpty ? '؟' : initial.characters.first, style: AppType.headline(context).copyWith(color: sub.fg)),
             ),
       icon: Icons.person_outline_rounded,
-      bottom: Align(alignment: AlignmentDirectional.centerStart, child: TeacherRatingLine(rating: p.rating, count: p.reviewsCount, color: c.onHeroMuted)),
+      bottom: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        TeacherRatingLine(rating: p.rating, count: p.reviewsCount, color: c.onHeroMuted),
+        // V5: the verified specialties, each with its own badge
+        if (p.verified.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.xs),
+          TeacherVerifiedBadges(badges: p.verified, onHero: true),
+        ],
+      ]),
     );
     final about = AppSection(
       title: teacherG(p.gender, 'عن المعلم', 'عن المعلمة', 'About'),

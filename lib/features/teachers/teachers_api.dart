@@ -2,14 +2,18 @@
 // D-1620 .. D-1639). Every path is a literal `/api/v1/…` so test/contract/ checks it against the server's routes.
 //
 //   GET|PUT /api/v1/me/teacher-profile                    my profile (404 `no_profile` → TeacherProfile.empty)
-//   POST    /api/v1/me/teacher-profile/documents          multipart `file` + `doc_type`
+//   POST    /api/v1/me/teacher-profile/documents          multipart `file` + `doc_type` | `required_document_type_id`
+//                                                          + `specialty_key` (V5: per specialty, its accept / max_mb)
+//   GET     /api/v1/teachers/specialties?lang=            the catalogue with each specialty's required documents (V5)
 //   DELETE  /api/v1/me/teacher-profile/documents/{id}     while not approved
 //   POST    /api/v1/me/teacher-profile/submit             → pending (400 `profile_incomplete`)
 //   POST    /api/v1/auth/me/image                         the profile photo (the account picture, cropped first)
 //   GET     /api/v1/teachers?…  /teachers/{id}  /me/teachers
 //   GET     /api/v1/admin/teachers?status&subject&page    the review queue
 //   GET     /api/v1/admin/teachers/{uid}/documents/{id}/url   a 60 s signed link
-//   POST    /api/v1/admin/teachers/{uid}/approve | /reject {reason}
+//   POST    /api/v1/admin/teachers/{uid}/approve {specialties} | /reject {reason}
+//   GET     /api/v1/admin/teachers/{uid}/history          the card's review events (V5)
+//   GET|POST /api/v1/admin/teachers/specialties · PUT …/specialties/{key}   super admin (V5)
 //   GET     /api/v1/packages?…  /packages/{id}  /me/packages
 //   POST    /api/v1/packages · PUT /packages/{id} · POST /packages/{id}/duplicate · /status {status}
 //   POST    /api/v1/packages/{id}/enroll | /leave · GET /packages/{id}/enrollments
@@ -64,12 +68,38 @@ class TeachersApi {
   Future<TeacherProfile> saveProfile(TeacherProfileDraft d) async =>
       TeacherProfile.fromJson(await _api.put('/api/v1/me/teacher-profile', body: d.toJson()));
 
-  Future<TeacherDoc> uploadDocument({required String docType, required String fileName, required Uint8List bytes}) async {
+  /// [typeId] = the required document this file fulfils (its accept list and size apply), [specialtyKey] = the
+  /// specialty it is for (null for a type asked of every specialty). Without [typeId] it is a free [docType] file.
+  Future<TeacherDoc> uploadDocument({
+    String docType = 'other',
+    required String fileName,
+    required Uint8List bytes,
+    int? typeId,
+    String? specialtyKey,
+  }) async {
     final r = await _api.postMultipart('/api/v1/me/teacher-profile/documents',
-        fields: {'doc_type': docType}, fileField: 'file', fileName: fileName, fileBytes: bytes);
+        fields: {
+          'doc_type': docType,
+          if (typeId != null) 'required_document_type_id': '$typeId',
+          'specialty_key': ?specialtyKey,
+        },
+        fileField: 'file',
+        fileName: fileName,
+        fileBytes: bytes);
     final m = r is Map ? Map<String, dynamic>.from(r) : <String, dynamic>{};
-    return TeacherDoc.fromJson({'file_name': fileName, 'doc_type': docType, 'size': bytes.length, ...m});
+    return TeacherDoc.fromJson({
+      'file_name': fileName,
+      'doc_type': docType,
+      'size': bytes.length,
+      'required_document_type_id': typeId,
+      'specialty_key': specialtyKey,
+      ...m,
+    });
   }
+
+  /// The specialty catalogue with the documents each asks for (public).
+  Future<List<TeacherSpecialty>> specialties() async =>
+      teacherSpecialtiesFromJson(await _api.get('/api/v1/teachers/specialties', queryParams: {'lang': AppConfig.lang == 'en' ? 'en' : 'ar'}));
 
   Future<void> deleteDocument(int id) => _api.delete('/api/v1/me/teacher-profile/documents/$id');
 
@@ -105,7 +135,22 @@ class TeachersApi {
     return r is Map ? '${r['url'] ?? ''}' : '';
   }
 
-  Future<void> approve(int userId) => _api.post('/api/v1/admin/teachers/$userId/approve');
+  /// [specialties] = the ones to verify (each gets its badge), from the subjects the teacher applied with.
+  Future<void> approve(int userId, {List<String>? specialties}) =>
+      _api.post('/api/v1/admin/teachers/$userId/approve', body: specialties == null ? null : {'specialties': specialties});
+
+  Future<List<TeacherCardEvent>> history(int userId) async => teacherHistoryFromJson(await _api.get('/api/v1/admin/teachers/$userId/history'));
+
+  // ── specialties (super admin) ──────────────────────────────────────────────
+
+  Future<List<TeacherSpecialty>> adminSpecialties() async => teacherSpecialtiesFromJson(await _api.get('/api/v1/admin/teachers/specialties'));
+
+  Future<TeacherSpecialty> createSpecialty(TeacherSpecialty s) async =>
+      TeacherSpecialty.fromJson(Map<String, dynamic>.from(await _api.post('/api/v1/admin/teachers/specialties', body: s.toAdminJson()) as Map));
+
+  /// The key never changes (cards and packages hold it).
+  Future<TeacherSpecialty> updateSpecialty(TeacherSpecialty s) async => TeacherSpecialty.fromJson(
+      Map<String, dynamic>.from(await _api.put('/api/v1/admin/teachers/specialties/${s.key}', body: s.toAdminJson()) as Map));
 
   Future<void> reject(int userId, String reason) => _api.post('/api/v1/admin/teachers/$userId/reject', body: {'reason': reason.trim()});
 
