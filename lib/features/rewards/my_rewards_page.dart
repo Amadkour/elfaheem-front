@@ -41,6 +41,7 @@ import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/view_as_state.dart';
+import '../../design/app_async.dart';
 
 String couponsCountText(int n) => countText(n,
     ar1: 'قسيمة واحدة', ar2: 'قسيمتان', arFew: '$n قسائم', arMany: '$n قسيمة', en1: '1 coupon', en: '$n coupons');
@@ -442,13 +443,13 @@ class CouponCard extends StatelessWidget {
                 borderRadius: AppRadius.controlAll,
                 side: BorderSide(color: kit.fieldEdge, width: AppBorder.strong),
               ),
-              child: InkWell(
-                key: ValueKey('rewards.coupon.${coupon.id}.copy'),
-                borderRadius: AppRadius.controlAll,
-                onTap: () async {
+              child: AppAsyncTap(onTap: () async {
                   await Clipboard.setData(ClipboardData(text: coupon.code));
                   showAppNotice(t('نُسخ الرمز', 'Code copied'));
-                },
+                }, builder: (busy, run) => InkWell(
+                key: ValueKey('rewards.coupon.${coupon.id}.copy'),
+                borderRadius: AppRadius.controlAll,
+                onTap: run,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: AppTouch.min),
                   child: Padding(
@@ -466,7 +467,7 @@ class CouponCard extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
+              )),
             ),
           ),
           if (active && onUse != null)

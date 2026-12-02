@@ -48,6 +48,7 @@ import 'org_page_header.dart' show OrgPageRefresh;
 import 'org_page_kit.dart' show OrgFab, OrgPrimaryAction;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
+import '../../design/app_async.dart';
 
 class OrgSchedulePage extends StatelessWidget {
   const OrgSchedulePage({super.key});
@@ -186,12 +187,12 @@ class _SetupTab extends StatelessWidget {
                           children: [
                             if (s.can('schedule', 'update')) IconButton(tooltip: t('تعديل', 'Edit'), icon: const Icon(Icons.edit_rounded, size: AppIconSize.md), onPressed: () => showPeriodForm(context, p, x)),
                             if (s.can('schedule', 'delete'))
-                              IconButton(tooltip: t('حذف', 'Delete'), 
-                                icon: Icon(Icons.delete_outline_rounded, size: AppIconSize.md, color: c.danger),
-                                onPressed: () async {
+                              AppAsyncTap(onTap: () async {
                                   if (await confirm(context, message: t('حذف الفترة؟', 'Delete this period?'), danger: true)) p.deletePeriod(asInt(x['id']));
-                                },
-                              ),
+                                }, builder: (busy, run) => IconButton(tooltip: t('حذف', 'Delete'), 
+                                icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.delete_outline_rounded, size: AppIconSize.md, color: c.danger),
+                                onPressed: run,
+                              )),
                           ],
                         ),
                       ),
@@ -785,12 +786,12 @@ class _TimetablesTab extends StatelessWidget {
                                 onPressed: () => _wizard(context, p, id: asInt(x['id'])),
                               ),
                             if (s.can('schedule', 'delete') && x['status'] != 'active')
-                              IconButton(tooltip: t('حذف', 'Delete'), 
-                                icon: Icon(Icons.delete_outline_rounded, color: c.danger),
-                                onPressed: () async {
+                              AppAsyncTap(onTap: () async {
                                   if (await confirm(context, message: t('حذف الجدول؟', 'Delete this timetable?'), danger: true)) p.deleteSchedule(asInt(x['id']));
-                                },
-                              ),
+                                }, builder: (busy, run) => IconButton(tooltip: t('حذف', 'Delete'), 
+                                icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.delete_outline_rounded, color: c.danger),
+                                onPressed: run,
+                              )),
                           ],
                         ),
                       ),
@@ -1317,10 +1318,7 @@ Future<void> _revisionsSheet(BuildContext context, OrgScheduleProvider p) async 
         if (draft && context.read<OrgSession>().can('schedule', 'update'))
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              icon: const Icon(Icons.save_rounded),
-              label: Text(t('حفظ الوضع الحالي كنسخة', 'Save the current state as a version')),
-              onPressed: () async {
+            child: AppAsyncTap(onTap: () async {
                 final r = await p.saveSnapshot(null);
                 if (r.ok) {
                   toast(t('حُفظت النسخة', 'Version saved'));
@@ -1328,8 +1326,11 @@ Future<void> _revisionsSheet(BuildContext context, OrgScheduleProvider p) async 
                 } else {
                   toast(r.endpointMissing ? t('حفظ النسخ يدوياً يحتاج تحديثاً في الخادم.', 'Saving versions by hand needs a server update.') : orgErrorText(r.error!), error: true);
                 }
-              },
-            ),
+              }, builder: (busy, run) => TextButton.icon(
+              icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.save_rounded),
+              label: Text(t('حفظ الوضع الحالي كنسخة', 'Save the current state as a version')),
+              onPressed: run,
+            )),
           ),
         if (items.isEmpty)
           Padding(
@@ -1346,13 +1347,13 @@ Future<void> _revisionsSheet(BuildContext context, OrgScheduleProvider p) async 
               style: AppType.meta(ctx).copyWith(color: c.textMedium),
             ),
             trailing: draft
-                ? TextButton(
-                    onPressed: () async {
+                ? AppAsyncTap(onTap: () async {
                       if (!await confirm(ctx, message: t('استعادة هذه النسخة؟ تحل محل الحصص الحالية للمسودة.', 'Restore this version? It replaces the draft\'s current slots.'))) return;
                       if (await p.restoreRevision(asInt(r['id'])) && ctx.mounted) Navigator.pop(ctx);
-                    },
-                    child: Text(t('استعادة', 'Restore')),
-                  )
+                    }, builder: (busy, run) => TextButton(
+                    onPressed: run,
+                    child: busy ? const AppBusySpinner(size: AppIconSize.sm) : Text(t('استعادة', 'Restore')),
+                  ))
                 : null,
           ),
         if (!draft) Text(t('الاستعادة متاحة للمسودات فقط.', 'Restoring is for drafts only.'), style: AppType.meta(ctx).copyWith(color: c.textLight)),
@@ -1877,16 +1878,16 @@ Future<void> _slotSheet(BuildContext context, OrgScheduleProvider p, Map<String,
                   icon: Icon(slot['locked'] == true ? Icons.push_pin_outlined : Icons.push_pin_rounded, color: c.primary),
                   label: Text(slot['locked'] == true ? t('إلغاء تثبيت الحصة', 'Unpin the session') : t('تثبيت الحصة', 'Pin the session'), style: TextStyle(color: c.primary)),
                 ),
-                TextButton.icon(
-                  onPressed: () async {
+                AppAsyncTap(onTap: () async {
                     if (await confirm(ctx, message: t('حذف هذه الحصة؟', 'Delete this slot?'), danger: true)) {
                       await p.deleteSlot(asInt(slot['id']));
                       if (ctx.mounted) Navigator.pop(ctx);
                     }
-                  },
-                  icon: Icon(Icons.delete_outline_rounded, color: c.danger),
+                  }, builder: (busy, run) => TextButton.icon(
+                  onPressed: run,
+                  icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.delete_outline_rounded, color: c.danger),
                   label: Text(t('حذف الحصة', 'Delete slot'), style: TextStyle(color: c.danger)),
-                ),
+                )),
               ],
             ],
           ),
@@ -1943,14 +1944,14 @@ Future<void> _extrasSheet(BuildContext context, OrgScheduleProvider p, Map<int, 
                             ],
                           ),
                         ),
-                        IconButton(tooltip: t('إلغاء هذه الفترة', 'Cancel this period'), 
-                          icon: Icon(Icons.event_busy_rounded, color: c.danger),
-                          onPressed: () async {
+                        AppAsyncTap(onTap: () async {
                             if (await confirm(ctx, message: t('إلغاء هذه الفترة وإبلاغ الطلاب؟', 'Cancel it and tell the students?'), danger: true)) {
                               await p.deleteExtra(asInt(e['id']));
                             }
-                          },
-                        ),
+                          }, builder: (busy, run) => IconButton(tooltip: t('إلغاء هذه الفترة', 'Cancel this period'), 
+                          icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.event_busy_rounded, color: c.danger),
+                          onPressed: run,
+                        )),
                       ],
                     ),
                   ),
@@ -1991,34 +1992,34 @@ Future<void> _newExtra(BuildContext context, OrgScheduleProvider p, Map<int, Str
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.event_rounded),
-                      label: Text(date == null ? t('التاريخ', 'Date') : calendarDate(date!.toIso8601String())),
-                      onPressed: () async {
+                    child: AppAsyncTap(onTap: () async {
                         final d = await showDatePicker(context: ctx, firstDate: DateTime.now().subtract(const Duration(days: 1)), lastDate: DateTime(2100), initialDate: date ?? DateTime.now());
                         if (d != null) set(() => date = d);
-                      },
-                    ),
+                      }, builder: (busy, run) => OutlinedButton.icon(
+                      icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.event_rounded),
+                      label: Text(date == null ? t('التاريخ', 'Date') : calendarDate(date!.toIso8601String())),
+                      onPressed: run,
+                    )),
                   ),
                   const SizedBox(width: AppSpace.xs),
                   Expanded(
-                    child: OutlinedButton(
-                      child: Text(from == null ? t('من', 'From') : AppTime.clock(hm(from!)), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      onPressed: () async {
+                    child: AppAsyncTap(onTap: () async {
                         final x = timeOfDayOf(await pickClock(ctx, from == null ? '10:00' : hm(from!)));
                         if (x != null) set(() => from = x);
-                      },
-                    ),
+                      }, builder: (busy, run) => OutlinedButton(
+                      child: busy ? const AppBusySpinner(size: AppIconSize.sm) : Text(from == null ? t('من', 'From') : AppTime.clock(hm(from!)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      onPressed: run,
+                    )),
                   ),
                   const SizedBox(width: AppSpace.xs),
                   Expanded(
-                    child: OutlinedButton(
-                      child: Text(to == null ? t('إلى', 'To') : AppTime.clock(hm(to!)), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      onPressed: () async {
+                    child: AppAsyncTap(onTap: () async {
                         final x = timeOfDayOf(await pickClock(ctx, to == null ? '11:30' : hm(to!)));
                         if (x != null) set(() => to = x);
-                      },
-                    ),
+                      }, builder: (busy, run) => OutlinedButton(
+                      child: busy ? const AppBusySpinner(size: AppIconSize.sm) : Text(to == null ? t('إلى', 'To') : AppTime.clock(hm(to!)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      onPressed: run,
+                    )),
                   ),
                 ],
               ),

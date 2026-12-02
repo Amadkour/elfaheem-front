@@ -29,6 +29,7 @@ import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton,
 import 'package:flutter_education_app/design/context_switcher.dart' show ContextExitButton;
 import 'org_page_header.dart' show OrgPageRefresh, OrgPushedPage, orgUsesDashboardHeader;
 import 'package:flutter_education_app/design/app_tokens.dart';
+import '../../design/app_async.dart';
 
 const bool kOrgSchedulingMocks = !kReleaseMode && bool.fromEnvironment('ORG_SCHEDULING_MOCKS');
 
@@ -498,14 +499,14 @@ class _CoursePlansPageState extends State<TimetableCoursesView> {
         Row(children: [
           Expanded(child: Text(courseName(l), style: AppType.bodyStrong(context))),
           if (widget.canEdit)
-            IconButton(
+            AppAsyncTap(onTap: () async {
+                if (await showLoadForm(context, widget.p, l) && mounted) setState(() {});
+              }, builder: (busy, run) => IconButton(
               tooltip: t('تعديل متطلبات المقرر', 'Edit the course requirements'),
               visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.edit_note_rounded),
-              onPressed: () async {
-                if (await showLoadForm(context, widget.p, l) && mounted) setState(() {});
-              },
-            ),
+              icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.edit_note_rounded),
+              onPressed: run,
+            )),
           if (editable) const Icon(Icons.chevron_right_rounded),
         ]),
         const SizedBox(height: AppSpace.xxs),

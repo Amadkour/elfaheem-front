@@ -38,6 +38,7 @@ import 'package:flutter_education_app/design/app_refresh.dart';
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_username.dart';
+import '../../design/app_async.dart';
 
 String unitKindLabel(String type) => type == 'program' ? t('قسم علمي', 'Academic department') : t('إدارة خدمية', 'Service department');
 
@@ -559,14 +560,14 @@ class _CodesTabState extends State<_CodesTab> {
                 textDirection: TextDirection.ltr,
                 style: TextStyle(fontFamily: AppFonts.display, fontSize: 30, letterSpacing: 5, fontWeight: FontWeight.w600, color: c.primary)),
             const SizedBox(height: AppSpace.sm),
-            OutlinedButton.icon(
-              onPressed: () async {
+            AppAsyncTap(onTap: () async {
                 await Clipboard.setData(ClipboardData(text: code));
                 toast(t('نُسخ الكود', 'Code copied'));
-              },
-              icon: const Icon(Icons.copy_rounded),
+              }, builder: (busy, run) => OutlinedButton.icon(
+              onPressed: run,
+              icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.copy_rounded),
               label: Text(t('نسخ', 'Copy')),
-            ),
+            )),
             const SizedBox(height: AppSpace.sm),
             Text(
                 t('يظهر الكود مرة واحدة فقط — انسخه الآن. يصلح للانضمام إلى «${widget.unitName}» فقط في هذه المؤسسة، ولا يتجاوز شروط الأهلية أو السعة.',
@@ -990,15 +991,15 @@ class _UnitMembersTabState extends State<_UnitMembersTab> {
                               ]),
                             ),
                             if (widget.canRemove)
-                              IconButton(
-                                tooltip: t('إخراج', 'Remove'),
-                                icon: Icon(Icons.person_remove_rounded, color: c.danger),
-                                onPressed: () async {
+                              AppAsyncTap(onTap: () async {
                                   if (!await confirm(context, message: t('إخراج ${asMap(r['user'])['name']} من الوحدة؟', 'Remove ${asMap(r['user'])['name']} from the unit?'), danger: true)) return;
                                   final res = await orgCall(() => context.read<OrgSession>().api.delete('$_url/${asMap(r['user'])['id']}'), ok: t('تم', 'Done'));
                                   if (res.ok) _load();
-                                },
-                              ),
+                                }, builder: (busy, run) => IconButton(
+                                tooltip: t('إخراج', 'Remove'),
+                                icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.person_remove_rounded, color: c.danger),
+                                onPressed: run,
+                              )),
                           ]),
                         ),
                       ),
@@ -1291,15 +1292,15 @@ class _OrgJoinUnitsTabState extends State<OrgJoinUnitsTab> {
                   ),
                   StatusChip(requestStatusLabels()['${r['status']}'] ?? '${r['status']}', statusColor(context, '${r['status']}')),
                   if (r['status'] == 'pending')
-                    IconButton(
-                      tooltip: t('إلغاء الطلب', 'Cancel request'),
-                      icon: Icon(Icons.cancel_outlined, color: c.danger),
-                      onPressed: () async {
+                    AppAsyncTap(onTap: () async {
                         if (!await confirm(context, message: t('إلغاء طلب الانضمام؟', 'Cancel this join request?'), danger: true)) return;
                         final res = await orgCall(() => OrgApi.i.api.post('$_pub/me/unit-requests/${r['id']}/cancel'), ok: t('أُلغي الطلب', 'Request cancelled'));
                         if (res.ok || res.code == 'not_pending') _load();
-                      },
-                    ),
+                      }, builder: (busy, run) => IconButton(
+                      tooltip: t('إلغاء الطلب', 'Cancel request'),
+                      icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.cancel_outlined, color: c.danger),
+                      onPressed: run,
+                    )),
                 ]),
               ),
             ),
