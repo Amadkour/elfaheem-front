@@ -115,7 +115,9 @@ class AppBusySpinner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final still = AppMotion.of(context).off;
+    // Still under Reduce motion, and while a dialog or page covers this one: a handler that awaits a confirm
+    // dialog keeps its control locked, but nothing spins behind the dialog (and the frame pipeline stays idle).
+    final still = AppMotion.of(context).off || !(ModalRoute.of(context)?.isCurrent ?? true);
     return SizedBox(
       width: size,
       height: size,
