@@ -22,6 +22,8 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton;
+import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace;
+import 'package:flutter_education_app/main.dart' show navigatorKey;
 import 'package:flutter_education_app/design/boot_splash.dart' show BootSplash;
 import 'package:flutter_education_app/utils/widget/url_strategy.dart' show reloadPage;
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_hub.dart' show CourseProfileHub;
@@ -97,10 +99,101 @@ Future<void> loadDeferred(String id, Future<void> Function() load) {
   });
 }
 
+final Set<String> _shown = {};
+
+/// Loads the part [id] for a TAP (D-1936): the person sees it working. After [kDeferredQuietTime] a thin progress
+/// bar runs along the top of the app (the root overlay, above every page and sheet) until the part is there. True =
+/// go on; false = a load of [id] started by an earlier tap is still running, so this tap is ignored (a second tap
+/// would open the page twice). A download error is rethrown, like [loadDeferred].
+Future<bool> loadDeferredShown(String id, Future<void> Function() load) async {
+  if (_loaded.contains(id)) return true;
+  if (!_shown.add(id)) return false;
+  OverlayEntry? bar;
+  final timer = Timer(kDeferredQuietTime, () {
+    final overlay = navigatorKey.currentState?.overlay;
+    if (overlay == null || !overlay.mounted) return;
+    bar = OverlayEntry(builder: (_) => const _DeferredProgressBar());
+    overlay.insert(bar!);
+  });
+  try {
+    await loadDeferred(id, load);
+    return true;
+  } finally {
+    timer.cancel();
+    bar?.remove();
+    _shown.remove(id);
+  }
+}
+
+class _DeferredProgressBar extends StatelessWidget {
+  const _DeferredProgressBar();
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+        top: 0,
+        left: 0,
+        right: 0,
+        child: IgnorePointer(
+          child: SafeArea(
+            bottom: false,
+            child: Semantics(
+              liveRegion: true,
+              label: AppConfig.lang == 'ar' ? 'جارٍ التحميل' : 'Loading',
+              child: LinearProgressIndicator(
+                minHeight: AppSpace.xxs,
+                color: context.colors.primary,
+                backgroundColor: Colors.transparent,
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// True once the part [id] is loaded (a second open needs no feedback).
+bool isDeferredLoaded(String id) => _loaded.contains(id);
+
 /// Forgets what was loaded (tests).
 void resetDeferredLoads() {
   _loading.clear();
   _loaded.clear();
+  _shown.clear();
+  _prefetched = false;
+}
+
+bool _prefetched = false;
+
+/// How long after the first home frame the prefetch waits, so it never competes with the home's own requests.
+const Duration kDeferredPrefetchDelay = Duration(seconds: 4);
+
+/// The parts a signed-in [role] most likely opens next, fetched one by one while the home is idle (D-1936), so its
+/// first tap does not wait for a download. Web only (a phone has every part already); once per app run; a failure
+/// is dropped (the tap loads it again). Phones on a slow link pay a few hundred KB in the background, accepted.
+void prefetchRoleParts(String? role) {
+  if (!kIsWeb || _prefetched || role == null) return;
+  _prefetched = true;
+  final parts = <(String, Future<void> Function())>[
+    ('chat', chat_page.loadLibrary),
+    if (role == 'teacher') ...[
+      ('sessions', sessions.loadLibrary),
+      ('exam_hub_screen', exam_hub_screen.loadLibrary),
+      ('teacher_todo', teacher_todo.loadLibrary),
+      ('course_form', course_form.loadLibrary),
+    ],
+    if (role == 'student') ('exam_all', exam_all.loadLibrary),
+    if (role == 'admin' || role == 'super-admin' || role == 'developer') ('entity_page', entity_page.loadLibrary),
+    if (role == 'org-admin' || role == 'org-staff') ...[
+      ('org_report_page', org_report_page.loadLibrary),
+      ('entity_page', entity_page.loadLibrary),
+    ],
+  ];
+  Timer(kDeferredPrefetchDelay, () async {
+    for (final (id, load) in parts) {
+      try {
+        await loadDeferred(id, load);
+      } catch (_) {/* the tap loads it again */}
+    }
+  });
 }
 
 /// Builds [builder] once the part [id] is loaded. [load] is the library's `loadLibrary`.
@@ -349,8 +442,7 @@ Widget deferredChatReports() => DeferredPage(id: 'chat_sheets', load: chat_sheet
 
 /// Opens where a to-do item is done (teacher_todo_actions.dart, in the to-do part); false = nothing to open.
 Future<bool> deferredOpenTodoAction(BuildContext context, TodoItem item) async {
-  await loadDeferred('teacher_todo', teacher_todo.loadLibrary);
-  if (!context.mounted) return false;
+  if (!await loadDeferredShown('teacher_todo', teacher_todo.loadLibrary) || !context.mounted) return false;
   return teacher_todo.openTodoAction(context, item);
 }
 
@@ -450,8 +542,7 @@ Widget deferredMyExams({int? orgId}) =>
 
 /// The approval sheet of the member home (needs the organization entry): loads the member dashboard part first.
 Future<void> openOrgApprovalDeferred(BuildContext context, int orgId, String what) async {
-  await loadDeferred('org_member_dashboard', org_member_dashboard.loadLibrary);
-  if (!context.mounted) return;
+  if (!await loadDeferredShown('org_member_dashboard', org_member_dashboard.loadLibrary) || !context.mounted) return;
   return org_member_dashboard.openOrgApproval(context, orgId, what);
 }
 

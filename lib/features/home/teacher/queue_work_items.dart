@@ -56,6 +56,7 @@ import 'package:flutter_education_app/features/live/room/join_args.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
+import 'package:flutter_education_app/design/motion/motion_budget.dart' show ScreenLoop;
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 /// Parses 'HH:MM' from [session] fields and combines with [session.scheduledDate]
@@ -984,7 +985,7 @@ class _LiveDot extends StatefulWidget {
 }
 
 class _LiveDotState extends State<_LiveDot>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, ScreenLoop {
   late final AnimationController _ctrl;
   late final Animation<double> _anim;
 
@@ -1001,7 +1002,7 @@ class _LiveDotState extends State<_LiveDot>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    syncMotionLoop(context, _ctrl, reverse: true); // reduce motion parks this decorative loop
+    syncMotionLoop(context, _ctrl, reverse: true, granted: loopGranted); // reduce motion parks this decorative loop
   }
 
   @override
@@ -1011,7 +1012,7 @@ class _LiveDotState extends State<_LiveDot>
   }
 
   @override
-  Widget build(BuildContext context) => FadeTransition(
+  Widget build(BuildContext context) => RepaintBoundary(child: FadeTransition(
     opacity: _anim,
     child: Container(
       width: 7,
@@ -1021,7 +1022,7 @@ class _LiveDotState extends State<_LiveDot>
         shape: BoxShape.circle,
       ),
     ),
-  );
+  ));
 }
 
 // ── Empty state ───────────────────────────────────────────────────────────────

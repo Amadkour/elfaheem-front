@@ -56,6 +56,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
 import 'package:flutter_education_app/design/app_gradients.dart' show AppGradientIcon;
+import 'package:flutter_education_app/design/motion/motion_budget.dart' show ScreenLoop;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_shell_nav.dart' show ShellScope;
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
@@ -1925,13 +1926,13 @@ class HomePulseDot extends StatefulWidget {
   State<HomePulseDot> createState() => _HomePulseDotState();
 }
 
-class _HomePulseDotState extends State<HomePulseDot> with SingleTickerProviderStateMixin {
+class _HomePulseDotState extends State<HomePulseDot> with SingleTickerProviderStateMixin, ScreenLoop {
   late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    syncMotionLoop(context, _a); // at rest (1.0) the ring is fully faded
+    syncMotionLoop(context, _a, granted: loopGranted); // at rest (1.0) the ring is fully faded
   }
 
   @override
@@ -1946,7 +1947,7 @@ class _HomePulseDotState extends State<HomePulseDot> with SingleTickerProviderSt
     return SizedBox(
       width: s * 2.4,
       height: s * 2.4,
-      child: AnimatedBuilder(
+      child: RepaintBoundary(child: AnimatedBuilder(
         animation: _a,
         builder: (context, _) {
           final t = Curves.easeOut.transform(_a.value);
@@ -1960,7 +1961,7 @@ class _HomePulseDotState extends State<HomePulseDot> with SingleTickerProviderSt
             Container(width: s, height: s, decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
           ]);
         },
-      ),
+      )),
     );
   }
 }

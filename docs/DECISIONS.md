@@ -6221,3 +6221,19 @@ meanwhile (no duplicate requests). `lib/design/app_async.dart`: `AppAsyncGuard` 
   exactly like an `async` VoidCallback did). Screen readers hear "Loading..." as the control's value (live region).
 - A handler that returns `Navigator.push(…)` / `showDialog(…)` now stays busy until that route closes: a second
   push is impossible, which is the point.
+
+## D-1936 — taps answer at once: no idle repaint, feedback while a web part downloads (2026-12-02)
+Owner: "every button takes time, I press many times until it opens". Two causes on this side (v6 plan §1.2-1.4):
+- Idle repaint. The sidebar glow (`_SideGlow`) drifted for 18 s after every shell mount: it now stands where it
+  rested. Decorative loops (`syncMotionLoop`) also rest while their page is not the current route (a page or a
+  dialog on top; `ModalRoute.isCurrentOf` is a dependency, so they start again on the way back) and the motion
+  budget allows ONE loop per screen (`ScreenLoop` mixin, `granted:`; was 3). The loops left (live dots and halos)
+  sit in a `RepaintBoundary`; the discount badge's pulsing fire (one per card in a list) is gone, its tone says it;
+  `AppDriftShapes` no longer holds the screen's loop since it stopped moving (D-1931). The look at rest is unchanged.
+- Deferred web parts. A tap that needs one goes through `loadDeferredShown` (deferred_screens.dart): a thin progress
+  bar on the root overlay after 150 ms, and a second tap for the same part while it downloads is dropped
+  (AppNavigator's `_deferred` returns a future that never completes then). Once the home has drawn, the web fetches
+  the role's likely next parts one by one after 4 s (`prefetchRoleParts`, ≤ 5 parts: not D-1923's sign-in warm-up).
+- Guards: `test/perf/idle_frames_test.dart` (every role home on a phone, the desktop shell once, and the course page: no scheduled
+  frame for 3 s once settled; a failure names where the running tickers started; allowlist with reasons) and
+  `test/perf/deferred_tap_guard_test.dart` (no direct `loadLibrary()`, no `await loadDeferred(` in tap code).
