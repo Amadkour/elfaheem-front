@@ -79,8 +79,40 @@ TeacherDashboard _dashboard() => TeacherDashboard.fromJson({
       },
     });
 
+TeacherDashboard _multiCurrency(int n) => TeacherDashboard.fromJson({
+      'packages': [_dashRow(1)],
+      'students': 4,
+      'earnings': {
+        'total': 5000,
+        'pending': 100,
+        'packages_total': 4000,
+        'currency': 'EGP',
+        'by_currency': [
+          for (final (i, c) in ['EGP', 'USD', 'SAR'].take(n).indexed)
+            {'currency': c, 'total': 5000.0 / (i + 1), 'pending': 100, 'packages_total': 4000, 'paid_seats': 3},
+        ],
+        'by_package': <Object>[],
+      },
+    });
+
 void main() {
   setUp(() => AppConfig.lang = 'ar');
+
+  test('by_currency parses; an old payload falls back to its single totals', () {
+    final d = _multiCurrency(3);
+    expect(d.earningsByCurrency.map((r) => r.currency).toList(), ['EGP', 'USD', 'SAR']);
+    expect(d.earningsByCurrency[1].total, 2500);
+    final old = _dashboard();
+    expect(old.byCurrency, isEmpty);
+    expect(old.earningsByCurrency, hasLength(1));
+    expect(old.earningsByCurrency.first.total, 98765.25);
+  });
+
+  testWidgets('dashboard shows one earnings row per currency, no overflow', (tester) async {
+    for (final n in [1, 3]) {
+      await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: TeacherDashboardBody(data: _multiCurrency(n), onNew: () {})));
+    }
+  });
 
   group('layout', () {
     testWidgets('wizard: the cover step, empty and with a new image', (tester) async {
