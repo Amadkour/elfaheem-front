@@ -26088,6 +26088,7 @@
   "sb_subj_meta_exam": {"en": "Quiz", "ar": "اختبار"},
   "sb_subj_live_with": {"en": "Live now with {teacher}", "ar": "حصة مباشرة الحين مع {teacher}"},
   "sb_subj_locked": {"en": "Opens after the lesson before it", "ar": "يفتح بعد الدرس اللي قبله"},
+  "v6_book_material_gone": {"en": "That lesson part is no longer here, here is the lesson", "ar": "الجزء ده من الدرس اتشال، ده الدرس كله"},
   "sb_subj_message_teacher": {"en": "Message the teacher", "ar": "راسل المعلم"},
   "sb_subj_bot": {"en": "Ask the smart assistant", "ar": "اسأل المساعد الذكي"},
   "sb_subj_notes": {"en": "Subject notebook", "ar": "دفتر المادة"},

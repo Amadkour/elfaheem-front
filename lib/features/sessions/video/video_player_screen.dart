@@ -76,9 +76,14 @@ class VideoPlayerScreen extends StatefulWidget {
     this.resume,
     this.actions = const [],
     this.actionsFor,
+    this.startAt,
   });
 
   final SessionMaterialModel material;
+
+  /// Where [material] starts when this device saved no position of its own (the course book's Continue, D-1938:
+  /// the server's view). The local position wins; the usual resume rules apply (not in the first 10 s or last 15 s).
+  final Duration? startAt;
 
   /// Like [actions], for the material playing NOW (lectures switch in place): the teacher's Open in Studio (D-315).
   final List<VodAction> Function(SessionMaterialModel current)? actionsFor;
@@ -620,7 +625,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       var at = seekTo;
       if (at == Duration.zero && !_resumeChecked) {
         _resumeChecked = true;
-        final saved = await VodResume.load(_mat.sessionId, _mat.id);
+        final saved = await VodResume.load(_mat.sessionId, _mat.id) ?? (_mat.id == widget.material.id ? widget.startAt : null);
         if (token != _initToken || !mounted) {
           await next.dispose();
           return;

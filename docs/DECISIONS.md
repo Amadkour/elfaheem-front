@@ -6209,3 +6209,12 @@ their home positions. The look is the same still frame; only the endless movemen
 - `MyProfileScreen` showed "Profile not found" to a student with no username: `/me/public-profile` sends the
   preview with `username: null` and `PublicProfile.fromJson` dropped it. The owner's preview now reads without one
   (`fromJson(owner: true)`), and the hero leaves out the empty @handle.
+## D-1938 — the course book's Continue opens the exact material (2026-12-02)
+`SubjectSpace.onBookStep` was never wired, so Continue fell back to the lesson panel. The server's bookmark steps now
+carry `material_type`, `position_seconds` (the session view's position) and `locked`, plus `resume` (the last step
+while unfinished). Continue opens `resume`, else `next`, through `openCourseMaterial`
+(`course_space/course_material_open.dart`): one materials load, then the material itself — a video in the one player
+at the saved position (`VideoPlayerScreen.startAt`; this device's own saved position wins), an image in the viewer, a
+pdf / file outside. Fallbacks: locked or a whole-session step → the lesson panel (an exam-only lesson opens on its
+exams); a gone material → a notice + the lesson panel; a session the page does not know → the lessons page. The
+grid's and the lesson panel's openers were EXTRACTED into `openSessionMaterial`, the one place that opens a material.
