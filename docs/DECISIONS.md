@@ -6247,3 +6247,11 @@ at the saved position (`VideoPlayerScreen.startAt`; this device's own saved posi
 pdf / file outside. Fallbacks: locked or a whole-session step → the lesson panel (an exam-only lesson opens on its
 exams); a gone material → a notice + the lesson panel; a session the page does not know → the lessons page. The
 grid's and the lesson panel's openers were EXTRACTED into `openSessionMaterial`, the one place that opens a material.
+
+## D-1940 — orange primary buttons, NextBrain only (2026-12-02)
+
+The kit gains the optional brand keys `cta`, `cta_hover`, `cta_fg` (`#FF8A2B` / `#FFAC68` / `#052A33`, AA on both fills),
+parsed with `_optional` like `nav_sel`: a palette without them (Alfaheem, an older server, an edited palette) keeps its
+own button fill, and widgets read only `c.cta` / `c.ctaHover` / `c.ctaFg`, never a colour. Orange: `AppButton.primary`,
+`PrimaryButton` with no own `background`, the Filled / Elevated / FAB themes. Not orange: danger, live, secondary,
+tonal, ghost / text, icon buttons, switches, buttons on a hero; `hot` keeps its own `hot_*` keys. Back: migration 0201.

@@ -43,7 +43,10 @@
     "nav_sel_fg": "#052A33",
     "nav_hover": "#FF8A2B",
     "glow_a": "#0E5E6B",
-    "glow_b": "#FF8A2B"
+    "glow_b": "#FF8A2B",
+    "cta": "#FF8A2B",
+    "cta_hover": "#FFAC68",
+    "cta_fg": "#052A33"
   },
   "accents": {
     "sun": {

@@ -670,6 +670,11 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   /// The selected tab's text and icon on [navSel] (the deep petrol), null with [navSel].
   Color? get navSelFg => kit.navSelFg;
 
+  /// D-1940: the primary button's orange fill, its hover and its ink; null = the button's own fill of before.
+  Color? get cta => kit.cta;
+  Color? get ctaHover => kit.ctaHover;
+  Color? get ctaFg => kit.ctaFg;
+
   /// The side panel's hover wash (a soft orange), else [heroDivider].
   Color get navHover => kit.navHover ?? heroDivider;
 
@@ -1056,6 +1061,9 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
     final ink = m?.charcoal ?? AppTheme.charcoal;
     final shadow = dark ? (m?.cardShadowColorDark ?? AppTheme.cardShadowColorDark) : (m?.cardShadowColor ?? AppTheme.cardShadowColor);
     final heroInk = onHero;
+    // D-1940: the orange primary button (null = the brand fill of before: Alfaheem, an older palette)
+    final cta = kit.cta;
+    final ctaFg = kit.ctaFg ?? heroInk;
     // The primary as TEXT on the page / card / sheet surfaces (text and outlined buttons, the focus ring, the selected
     // tab): the raw primary is about 2:1 on the dark surfaces, so its lightness is moved until it reaches WCAG AA
     // (4.5:1) on all of them, hue kept. A primary that already passes (the light theme) is unchanged. Fills keep
@@ -1202,6 +1210,18 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
             ),
           );
         }
+        if (cta != null) {
+          final hot = states.contains(WidgetState.hovered);
+          return Ink(
+            decoration: ShapeDecoration(
+              shape: shape is OutlinedBorder ? shape.copyWith(side: BorderSide.none) : (shape ?? const RoundedRectangleBorder()),
+              color: states.contains(WidgetState.pressed)
+                  ? Color.lerp(cta, text, 0.18)
+                  : hot ? (kit.ctaHover ?? cta) : cta,
+            ),
+            child: child ?? const SizedBox.shrink(),
+          );
+        }
         return Ink(
           decoration: ShapeDecoration(
             shape: shape is OutlinedBorder ? shape.copyWith(side: BorderSide.none) : (shape ?? const RoundedRectangleBorder()),
@@ -1257,7 +1277,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: (base.elevatedButtonTheme.style ?? const ButtonStyle()).copyWith(
           backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? divider : p),
-          foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? faint : heroInk),
+          foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? faint : ctaFg),
           shape: WidgetStatePropertyAll(control),
           textStyle: WidgetStatePropertyAll(buttonText),
           minimumSize: const WidgetStatePropertyAll(buttonSize),
@@ -1270,7 +1290,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: p,
-          foregroundColor: heroInk,
+          foregroundColor: ctaFg,
           disabledBackgroundColor: divider,
           disabledForegroundColor: faint,
           shape: control,
@@ -1301,8 +1321,8 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
       iconButtonTheme: IconButtonThemeData(
           style: IconButton.styleFrom(foregroundColor: text, minimumSize: const Size(48, 48))),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: p,
-        foregroundColor: heroInk,
+        backgroundColor: cta ?? p,
+        foregroundColor: ctaFg,
         elevation: 3,
         focusElevation: 3,
         hoverElevation: 4,

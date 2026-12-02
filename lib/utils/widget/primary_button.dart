@@ -65,16 +65,18 @@ class _PrimaryButtonState extends State<PrimaryButton> with AppAsyncGuardMixin {
     final loading = widget.isLoading || guardBusy;
     final off = disabled && !loading;
     final active = !off && !loading;
-    final own = widget.background ?? c.primary;
-    final brand = widget.background == null && !off;
+    // D-1940: with no background of its own, the orange kit button (null cta = the brand fill of before)
+    final cta = widget.background == null ? c.cta : null;
+    final own = widget.background ?? cta ?? c.primary;
+    final brand = widget.background == null && !off && cta == null;
     final deep = own == c.primary ? c.primaryDark : Color.lerp(own, c.textDark, 0.35)!;
-    final ink = off ? c.textMedium : c.onHero;
+    final ink = off ? c.textMedium : (cta != null ? c.ctaFg! : c.onHero);
     final fill = off
         ? c.inputBg
         : _pressed && active
             ? Color.lerp(own, deep, 0.5)
             : _hover && active
-                ? Color.lerp(own, deep, 0.22)
+                ? (cta != null ? c.ctaHover : Color.lerp(own, deep, 0.22))
                 : own;
     final r = AppRadius.controlAll;
     final motion = AppMotion.of(context);

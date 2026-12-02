@@ -192,6 +192,8 @@ def brand():
     b["nav_sel_fg"] = deep if cr(deep, b["nav_sel"]) >= AA + 0.1 else darken_until(deep, [b["nav_sel"]])
     b["nav_hover"] = GOLD
     b["glow_a"], b["glow_b"] = GREEN, GOLD
+    # D-1940: orange primary buttons (optional keys): fill, hover, deep petrol ink
+    b["cta"], b["cta_hover"], b["cta_fg"] = GOLD, b["nav_sel"], deep
     return b
 
 
@@ -336,7 +338,8 @@ def checks(k):
                  (f"on-hero muted (90 %) on the nav_hover wash over {v}",
                   mix(mix(v, br["nav_hover"], NAV_HOVER_ALPHA), WHITE, 0.9), mix(v, br["nav_hover"], NAV_HOVER_ALPHA), AA)]
     rows += [("nav_sel_fg on nav_sel", br["nav_sel_fg"], br["nav_sel"], AA),
-             ("glow_a (ring) on white (3:1)", br["glow_a"], WHITE, 3.0)]
+             ("glow_a (ring) on white (3:1)", br["glow_a"], WHITE, 3.0),
+             ("cta_fg on cta", br["cta_fg"], br["cta"], AA), ("cta_fg on cta_hover", br["cta_fg"], br["cta_hover"], AA)]
     rows += [("text on dark card", DARK_TEXT, DARK_CARD, 7.0), ("text on page (body 7:1)", br["text"], br["page"], 7.0),
              ("primary_ink_dark on dark card (rings)", br["primary_ink_dark"], DARK_CARD, AA),
              ("primary ink on white (petrol button text)", br["primary_ink"], WHITE, AA),
@@ -373,7 +376,7 @@ def md(k):
     for key in ("ink", "deep", "primary", "primary_tint", "primary_ink", "partner", "partner_tint", "partner_ink", "warm",
                 "warm_tint", "warm_ink", "hot", "hot_tint", "hot_ink", "hot_a", "hot_b", "hot_fg", "page", "text", "muted",
                 "line", "well", "track", "field_edge", "top_bar", "warm_on_dark", "nav_sel", "nav_sel_fg", "nav_hover",
-                "glow_a", "glow_b"):
+                "glow_a", "glow_b", "cta", "cta_hover", "cta_fg"):
         out.append(f"| `{key}` | `{br[key]}` |" + (f" `{ref['brand'].get(key, '')}` |" if ref else ""))
     out.append("\n#### Brand roles, dark mode\n")
     out.append("| Key | Value |\n|---|---|")
