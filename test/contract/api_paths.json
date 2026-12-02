@@ -1156,6 +1156,7 @@
   "POST /api/v1/admin/orgs/{org_id:int}/restore",
   "POST /api/v1/admin/orgs/{org_id:int}/suspend",
   "POST /api/v1/admin/orgs/{org_id:int}/transfer-admin",
+  "POST /api/v1/admin/packages/payments/{payment_id:int}/refund",
   "POST /api/v1/admin/packages/refunds-due/{payment_id:int}/done",
   "POST /api/v1/admin/packages/{package_id:int}/approve",
   "POST /api/v1/admin/packages/{package_id:int}/reject",
