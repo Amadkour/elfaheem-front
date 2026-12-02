@@ -30,6 +30,7 @@ import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_chip.dart' show EntityLink;
 import 'package:flutter_education_app/design/master_detail/entity_navigator.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppOdometer;
+import '../../design/app_async.dart';
 
 const _periods = ['daily', 'weekly', 'monthly'];
 
@@ -135,12 +136,12 @@ class _ReportsBodyState extends State<_ReportsBody> {
             child: Semantics(
               button: true,
               label: 'pa_pick_date'.tr,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                onTap: () async {
+              child: AppAsyncTap(onTap: () async {
                   final d = await showDatePicker(context: context, initialDate: p.refDate, firstDate: DateTime(2020), lastDate: DateTime.now());
                   if (d != null) p.setDate(d);
-                },
+                }, builder: (busy, run) => InkWell(
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                onTap: run,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: AppTouch.min),
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -152,7 +153,7 @@ class _ReportsBodyState extends State<_ReportsBody> {
                     ),
                   ]),
                 ),
-              ),
+              )),
             ),
           ),
           AppIconButton(

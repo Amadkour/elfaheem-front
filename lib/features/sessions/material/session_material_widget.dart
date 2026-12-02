@@ -48,6 +48,7 @@ import 'package:flutter_education_app/features/sessions/material/components/sess
 import 'package:flutter_education_app/features/sessions/material/components/session_shared_widgets.dart';
 import 'package:flutter_education_app/features/sessions/material/lesson_material_page.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_attendance_flag.dart' show courseAttendanceFlagAvailable, setSessionAttendanceFlag;
+import '../../../design/app_async.dart';
 
 class SessionMaterialCard extends StatefulWidget {
   final TeacherSessionItem session;
@@ -569,15 +570,15 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
       SessionOption(id: 'edit', icon: Icons.tune_rounded, label: 'edit_session'.tr),
       SessionOption(id: 'delete', icon: Icons.delete_outline_rounded, label: 'delete_session'.tr, danger: true),
     ];
-    return IconButton(
-      tooltip: _tt('خيارات الحصة', 'Session options'),
-      constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-      icon: Icon(Icons.more_vert_rounded, color: c.textLight, size: AppIconSize.md),
-      onPressed: () async {
+    return AppAsyncTap(onTap: () async {
         final v = await showSessionOptionsSheet(context, title: _session.name, options: options);
         if (v != null && mounted) act(v);
-      },
-    );
+      }, builder: (busy, run) => IconButton(
+      tooltip: _tt('خيارات الحصة', 'Session options'),
+      constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+      icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.more_vert_rounded, color: c.textLight, size: AppIconSize.md),
+      onPressed: run,
+    ));
   }
 
   // ── Build ──────────────────────────────────────────────────────────────────
