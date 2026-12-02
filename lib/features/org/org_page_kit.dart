@@ -26,6 +26,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppChoiceChip, AppField, AppNumberField, AppSheetHeader, showAppSheet;
+import 'package:flutter_education_app/design/app_async.dart' show AppAsyncCallback, AppAsyncTap, AppBusySpinner;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
 
@@ -36,7 +37,9 @@ class OrgPrimaryAction {
   const OrgPrimaryAction({required this.icon, required this.label, required this.onTap, this.id = 'primary'});
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+
+  /// A returned Future makes the button / FAB busy until it completes (D-1937).
+  final AppAsyncCallback onTap;
 
   /// Keys the button / FAB (`org.page.<id>`) and the FAB's hero tag.
   final String id;
@@ -47,7 +50,9 @@ class OrgMenuItem {
   const OrgMenuItem({required this.icon, required this.label, required this.onTap, this.danger = false});
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+
+  /// The menu closes on select; the caller's Future (if any) just runs on, no busy look.
+  final AppAsyncCallback onTap;
   final bool danger;
 }
 
@@ -235,9 +240,11 @@ class OrgPrimaryButton extends StatelessWidget {
     final c = context.colors;
     // on the green head (D-1900) the one primary action is the paper button, so it stands out of the field
     final bar = ChromeBar.of(context);
-    return FilledButton.icon(
+    return AppAsyncTap(
+      onTap: action.onTap,
+      builder: (busy, run) => FilledButton.icon(
       key: ValueKey('org.page.${action.id}'),
-      onPressed: action.onTap,
+      onPressed: run,
       style: FilledButton.styleFrom(
         backgroundColor: bar ? c.cardBg : c.primaryFill,
         foregroundColor: bar ? c.primary : c.onHero,
@@ -246,8 +253,9 @@ class OrgPrimaryButton extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
         textStyle: AppType.bodyStrong(context),
       ),
-      icon: Icon(action.icon, size: AppIconSize.md),
+      icon: busy ? const AppBusySpinner() : Icon(action.icon, size: AppIconSize.md),
       label: Text(action.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    ),
     );
   }
 }
@@ -267,7 +275,9 @@ class OrgFab extends StatelessWidget {
     final r = BorderRadius.circular(AppRadius.card);
     return DecoratedBox(
       decoration: BoxDecoration(borderRadius: r, color: c.primaryFill, boxShadow: c.primaryButtonShadow),
-      child: FloatingActionButton.extended(
+      child: AppAsyncTap(
+        onTap: action.onTap,
+        builder: (busy, run) => FloatingActionButton.extended(
         key: ValueKey('org.page.${action.id}'),
         heroTag: 'org.page.${action.id}',
         backgroundColor: Colors.transparent,
@@ -277,9 +287,10 @@ class OrgFab extends StatelessWidget {
         hoverElevation: 0,
         highlightElevation: 0,
         shape: RoundedRectangleBorder(borderRadius: r),
-        onPressed: action.onTap,
-        icon: Icon(action.icon, size: AppIconSize.md),
+        onPressed: run,
+        icon: busy ? const AppBusySpinner() : Icon(action.icon, size: AppIconSize.md),
         label: Text(action.label, style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
+      ),
       ),
     );
   }

@@ -58,6 +58,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/design/app_async.dart' show AppAsyncCallback, AppAsyncTap, AppBusySpinner;
 import 'package:flutter_education_app/design/app_back_button.dart';
 import 'package:flutter_education_app/config/app_config.dart' show AppConfig, translate;
 import 'package:flutter_education_app/design/app_focus_mode.dart' show AppFocusExitButton, AppFocusMode, AppFocusToggle;
@@ -852,7 +853,7 @@ class OrgHeaderButton extends StatelessWidget {
   const OrgHeaderButton({super.key, required this.icon, required this.label, required this.onTap, this.tooltip});
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  final AppAsyncCallback onTap;
   final String? tooltip;
 
   @override
@@ -869,20 +870,25 @@ class OrgHeaderButton extends StatelessWidget {
         child: Material(
           color: bar ? c.heroGlass : c.cardBg,
           shape: RoundedRectangleBorder(borderRadius: AppRadius.chipAll, side: BorderSide(color: bar ? c.heroGlassBorder : c.divider)),
-          child: InkWell(
-            borderRadius: AppRadius.chipAll,
+          child: AppAsyncTap(
             onTap: onTap,
+            builder: (busy, run) => InkWell(
+            borderRadius: AppRadius.chipAll,
+            onTap: run,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: AppTouch.min),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, size: AppIconSize.md, color: bar ? c.onHero : c.textMedium),
+                  busy
+                      ? AppBusySpinner(size: AppIconSize.md, color: bar ? c.onHero : c.textMedium)
+                      : Icon(icon, size: AppIconSize.md, color: bar ? c.onHero : c.textMedium),
                   const SizedBox(width: AppSpace.xs),
                   Text(label, style: AppType.row(context).copyWith(color: bar ? c.onHero : c.textDark)),
                 ]),
               ),
             ),
+          ),
           ),
         ),
       ),

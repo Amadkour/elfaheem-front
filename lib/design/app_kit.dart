@@ -498,7 +498,7 @@ class AppActionCard extends StatelessWidget {
 
   /// A count over the icon (0 = none).
   final int badge;
-  final VoidCallback? onTap;
+  final AppAsyncCallback? onTap;
 
   /// Replaces the chevron (a pill, a switch); at most 150 px wide.
   final Widget? trailing;
