@@ -28,6 +28,7 @@ import '../org_v3.dart' show orgCall, orgCodeText, orgErrorText;
 import 'gov_api.dart';
 import 'gov_council_ui.dart' show govOrgId, pickOrgMember;
 import 'gov_models.dart' show GovUser;
+import '../../../design/app_async.dart';
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  Payload
@@ -456,14 +457,14 @@ class CouncilsChoiceView extends StatelessWidget {
                   onDeleted: () => onChanged(draft.copyWith(members: [for (final x in draft.members) if (x.id != u.id) x])),
                   deleteButtonTooltipMessage: t('إزالة', 'Remove')),
             if (pick != null)
-              TextButton.icon(
-                  key: const ValueKey('councils.member.add'),
-                  icon: const Icon(Icons.person_add_alt_1_rounded),
-                  label: Text(t('إضافة عضو', 'Add member')),
-                  onPressed: () async {
+              AppAsyncTap(onTap: () async {
                     final u = await pick(t('عضو في مجلس الكلية', 'Faculty Council member'), taken);
                     if (u != null) onChanged(draft.copyWith(members: [...draft.members, u]));
-                  }),
+                  }, builder: (busy, run) => TextButton.icon(
+                  key: const ValueKey('councils.member.add'),
+                  icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.person_add_alt_1_rounded),
+                  label: Text(t('إضافة عضو', 'Add member')),
+                  onPressed: run)),
           ]),
           HeadErrorText(errors?.errorFor('members')),
           const SizedBox(height: AppSpace.xxs),

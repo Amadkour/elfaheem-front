@@ -26,6 +26,7 @@ import 'org_schedule_planning.dart' show orgStudioPage;
 import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
+import '../../design/app_async.dart';
 
 Map<String, String> _days() => {
       'saturday': t('السبت', 'Sat'), 'sunday': t('الأحد', 'Sun'), 'monday': t('الاثنين', 'Mon'), 'tuesday': t('الثلاثاء', 'Tue'),
@@ -111,18 +112,18 @@ class _OrgAvailabilityRequestsPageState extends State<OrgAvailabilityRequestsPag
                 const SizedBox(width: AppSpace.sm),
                 Expanded(child: OrgNumberField(controller: maxC, label: t('أقصى عدد (اختياري)', 'Maximum (optional)'))),
               ]),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.event_rounded, color: c.primary),
-                title: Text(t('آخر موعد للإرسال', 'Deadline')),
-                subtitle: Text(AppTime.dateTime(deadline.toUtc())),
-                onTap: () async {
+              AppAsyncTap(onTap: () async {
                   final d = await showDatePicker(context: ctx, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365)), initialDate: deadline);
                   if (d == null || !ctx.mounted) return;
                   final tm = timeOfDayOf(await pickClock(ctx, '23:59'));
                   set(() => deadline = DateTime(d.year, d.month, d.day, tm?.hour ?? 23, tm?.minute ?? 59));
-                },
-              ),
+                }, builder: (busy, run) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.event_rounded, color: c.primary),
+                title: Text(t('آخر موعد للإرسال', 'Deadline')),
+                subtitle: Text(AppTime.dateTime(deadline.toUtc())),
+                onTap: run,
+              )),
               const SizedBox(height: AppSpace.xs),
               PrimaryButton(
                 isLoading: busy,

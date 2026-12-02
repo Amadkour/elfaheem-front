@@ -19,6 +19,7 @@ import 'org_page_header.dart' show OrgPageRefresh;
 import 'org_ui.dart';
 import 'package:flutter_education_app/design/app_refresh.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
+import '../../design/app_async.dart';
 
 Map<String, String> _kinds() => {'text': t('نص', 'Text'), 'image': t('صورة', 'Image'), 'document': t('مستند', 'Document')};
 const _kindIcons = {'text': Icons.article_rounded, 'image': Icons.image_rounded, 'document': Icons.description_rounded};
@@ -80,8 +81,7 @@ class _OrgTermsAdminPageState extends State<OrgTermsAdminPage> {
               Field(controller: title, label: t('العنوان — مثلاً: لائحة الحضور والغياب', 'Title — e.g. Attendance policy')),
               if (kind == 'text') Field(controller: body, label: t('نص البند', 'Text'), maxLines: 8),
               if (kind != 'text') ...[
-                OutlinedButton.icon(
-                  onPressed: () async {
+                AppAsyncTap(onTap: () async {
                     final f = await orgPickAndUpload('${s.base}/uploads',
                         extensions: kind == 'image' ? const ['png', 'jpg', 'jpeg', 'webp'] : null,
                         context: ctx, cropShape: CropShape.wide, allowBackground: false); // part of a legal text
@@ -89,11 +89,12 @@ class _OrgTermsAdminPageState extends State<OrgTermsAdminPage> {
                       fileUrl = '${f['url']}';
                       fileName = '${f['name']}';
                     });
-                  },
-                  icon: Icon(fileUrl == null ? Icons.upload_file_rounded : Icons.check_circle_rounded,
+                  }, builder: (busy, run) => OutlinedButton.icon(
+                  onPressed: run,
+                  icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(fileUrl == null ? Icons.upload_file_rounded : Icons.check_circle_rounded,
                       color: fileUrl == null ? null : c.success),
                   label: Text(fileUrl == null ? (kind == 'image' ? t('رفع صورة', 'Upload image') : t('رفع مستند', 'Upload document')) : '${fileName ?? ''}'),
-                ),
+                )),
                 const SizedBox(height: AppSpace.xs),
                 Field(controller: body, label: t('وصف قصير (اختياري)', 'Short description (optional)'), maxLines: 3),
               ],
@@ -169,15 +170,15 @@ class _OrgTermsAdminPageState extends State<OrgTermsAdminPage> {
                               ]),
                             ),
                             if (s.can('terms', 'delete'))
-                              IconButton(tooltip: t('حذف', 'Delete'), 
-                                icon: Icon(Icons.delete_outline_rounded, color: c.danger),
-                                onPressed: () async {
+                              AppAsyncTap(onTap: () async {
                                   if (await confirm(context, message: t('حذف البند؟', 'Delete this item?'), danger: true) &&
                                       await OrgApi.i.del('$_base/${it['id']}', t('تم الحذف', 'Deleted')) != null) {
                                     _load();
                                   }
-                                },
-                              ),
+                                }, builder: (busy, run) => IconButton(tooltip: t('حذف', 'Delete'), 
+                                icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.delete_outline_rounded, color: c.danger),
+                                onPressed: run,
+                              )),
                           ]),
                         ),
                       ),

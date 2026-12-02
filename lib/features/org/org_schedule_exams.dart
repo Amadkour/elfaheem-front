@@ -29,6 +29,7 @@ import 'org_schedule_planning.dart' show kOrgSchedulingMocks, orgStudioPage;
 import 'org_schedule_versions.dart';
 import 'org_timetable_time.dart';
 import 'org_v3.dart';
+import '../../design/app_async.dart';
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  Pure
@@ -631,17 +632,17 @@ class _ExamPageState extends State<_ExamPage> {
             padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xxs, AppSpace.lg, AppSpace.lg),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               AppSheetHeader('${t('نقل امتحان', 'Move the exam of')} ${names.course(x['course_id'])}'),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.event_rounded),
-                label: Text(calendarDate(_iso(date))),
-                onPressed: () async {
+              AppAsyncTap(onTap: () async {
                   final d = await showDatePicker(context: ctx, firstDate: DateTime.parse('${ex['start_date']}'), lastDate: DateTime.parse('${ex['end_date']}'), initialDate: date);
                   if (d != null) {
                     set(() => date = d);
                     await check();
                   }
-                },
-              ),
+                }, builder: (busy, run) => OutlinedButton.icon(
+                icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.event_rounded),
+                label: Text(calendarDate(_iso(date))),
+                onPressed: run,
+              )),
               const SizedBox(height: AppSpace.sm),
               Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
                 for (var i = 0; i < sittings.length; i++)

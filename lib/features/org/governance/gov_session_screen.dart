@@ -29,6 +29,7 @@ import 'gov_council_ui.dart';
 import 'gov_institutions_s3.dart' show DecisionTemplate, decisionTemplatesOf;
 import 'gov_models.dart';
 import 'package:flutter_education_app/design/app_icons.dart';
+import '../../../design/app_async.dart';
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  Vote result
@@ -612,14 +613,14 @@ class GovMinutesView extends StatelessWidget {
         const SizedBox(width: AppSpace.xs),
         Expanded(child: Text(title ?? t('محضر الجلسة', 'Session minutes'), style: AppType.section(context))),
         if (copyText.isNotEmpty)
-          IconButton(
-            tooltip: t('نسخ النص', 'Copy the text'),
-            onPressed: () async {
+          AppAsyncTap(onTap: () async {
               await Clipboard.setData(ClipboardData(text: copyText));
               appToast(t('نُسخ المحضر', 'Minutes copied'));
-            },
-            icon: Icon(Icons.copy_rounded, color: c.primary),
-          ),
+            }, builder: (busy, run) => IconButton(
+            tooltip: t('نسخ النص', 'Copy the text'),
+            onPressed: run,
+            icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.copy_rounded, color: c.primary),
+          )),
       ]),
       const SizedBox(height: AppSpace.xs),
       AppCard(

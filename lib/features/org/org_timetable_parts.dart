@@ -26,6 +26,7 @@ import 'org_ui.dart';
 import 'org_v3.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
+import '../../design/app_async.dart';
 
 Widget _errorBox(BuildContext context, String text) => Container(
       margin: const EdgeInsets.only(bottom: AppSpace.sm),
@@ -151,14 +152,14 @@ Future<bool> showRoomForm(BuildContext context, OrgScheduleProvider p, Map<Strin
                   ),
                 ),
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
+                child: AppAsyncTap(onTap: () async {
                     final r = await orgPickAndUpload('/api/v1/org/logo', extensions: const ['png', 'jpg', 'jpeg', 'webp'], context: ctx);
                     if (r != null) set(() => image.text = '${r['url']}');
-                  },
-                  icon: const Icon(Icons.add_photo_alternate_rounded),
+                  }, builder: (busy, run) => OutlinedButton.icon(
+                  onPressed: run,
+                  icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.add_photo_alternate_rounded),
                   label: Text(image.text.trim().isEmpty ? t('صورة المكان', 'Facility photo') : t('تغيير الصورة', 'Change photo')),
-                ),
+                )),
               ),
               if (image.text.trim().isNotEmpty) IconButton(tooltip: t('مسح', 'Clear'), onPressed: () => set(image.clear), icon: Icon(Icons.close_rounded, color: c.textLight)),
             ]),
@@ -603,14 +604,14 @@ Future<bool> showLoadForm(BuildContext context, OrgScheduleProvider p, Map<Strin
                   onChanged: (v) => set(() => teacher = v),
                 ),
               ),
-              IconButton(
-                tooltip: t('مرشحون مؤهلون', 'Eligible candidates'),
-                icon: Icon(Icons.auto_awesome_rounded, color: c.primary),
-                onPressed: () async {
+              AppAsyncTap(onTap: () async {
                   final id = await showStaffCandidates(ctx, p, cid, 'lecture', current: {?teacher});
                   if (id != null) set(() => teacher = id);
-                },
-              ),
+                }, builder: (busy, run) => IconButton(
+                tooltip: t('مرشحون مؤهلون', 'Eligible candidates'),
+                icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.auto_awesome_rounded, color: c.primary),
+                onPressed: run,
+              )),
             ]),
             stepper(t('عدد المحاضرات أسبوعياً', 'Lectures per week'), sessions, 1, 14, (v) => sessions = v),
             stepper(t('فترات المحاضرة الواحدة', 'Periods per lecture'), span, 1, 6, (v) => span = v),
@@ -660,16 +661,16 @@ Future<bool> showLoadForm(BuildContext context, OrgScheduleProvider p, Map<Strin
                   const SizedBox(height: AppSpace.xs),
                   Row(children: [
                     Expanded(child: Text(t('المعيدون', 'Teaching assistants'), style: AppType.label(ctx).copyWith(fontWeight: FontWeight.w600, color: c.textMedium))),
-                    TextButton.icon(
-                      onPressed: () async {
+                    AppAsyncTap(onTap: () async {
                         final id = await showStaffCandidates(ctx, p, cid, 'lab', current: assistants);
                         if (id == null) return;
                         final isTeacher = p.staff.any((m) => asInt(asMap(m['user'])['id']) == id && m['role'] == 'teacher');
                         set(() => isTeacher ? teacher = id : assistants.add(id));
-                      },
-                      icon: const Icon(Icons.auto_awesome_rounded, size: AppIconSize.md),
+                      }, builder: (busy, run) => TextButton.icon(
+                      onPressed: run,
+                      icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.auto_awesome_rounded, size: AppIconSize.md),
                       label: Text(t('اقتراح', 'Suggest')),
-                    ),
+                    )),
                   ]),
                   Wrap(spacing: AppSpace.xs, children: [
                     for (final u in p.staffOf('teacher_assistant'))

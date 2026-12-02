@@ -53,6 +53,7 @@ import 'students/students_api.dart' show StudentsApi;
 import 'students/students_models.dart' show StudentChip, StudentUser;
 import 'students/students_parts.dart' show StudentAvatar, StudentStatusChip;
 import 'students/students_wiring.dart' show openStudentFile;
+import '../../design/app_async.dart';
 
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -786,9 +787,7 @@ Future<void> _addMaterial(BuildContext context, int? deptId, List<String> folder
           padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xxs, AppSpace.lg, AppSpace.lg),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SheetHeader(t('إضافة للمكتبة', 'Add to the library')),
-            InkWell(
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              onTap: () async {
+            AppAsyncTap(onTap: () async {
                 set(() => busy = true);
                 final f = await orgPickAndUpload('${s.base}/uploads');
                 set(() {
@@ -798,7 +797,9 @@ Future<void> _addMaterial(BuildContext context, int? deptId, List<String> folder
                     if (title.text.isEmpty) title.text = '${f['name']}'.replaceAll(RegExp(r'\.[^.]+$'), '');
                   }
                 });
-              },
+              }, builder: (busy, run) => InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              onTap: run,
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(AppSpace.lg),
@@ -815,7 +816,7 @@ Future<void> _addMaterial(BuildContext context, int? deptId, List<String> folder
                       style: AppType.bodyStrong(ctx)),
                 ]),
               ),
-            ),
+            )),
             const SizedBox(height: AppSpace.sm),
             if (file == null) Field(controller: link, label: t('أو ضع رابطاً', 'or paste a link'), ltr: true),
             Field(controller: title, label: t('اسم واضح للملف', 'A clear title')),
@@ -1204,7 +1205,7 @@ class _OrgComplaintThreadScreenState extends State<OrgComplaintThreadScreen> {
                           const Divider(height: 22),
                           OrgPersonFrom(t('من', 'From'), asMap(d['user'])),
                           if (canAct && d['is_anonymous'] != true && d['status'] != 'closed')
-                            Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(onPressed: () async { if (await showComplaintMeetingSheet(context, orgId: widget.orgId ?? s.currentId!, complaintId: widget.id, subject: '${d['subject']}')) _load(); }, icon: const Icon(Icons.event_available_rounded), label: Text(t('تحويل إلى اجتماع', 'Turn into a meeting')))),
+                            Align(alignment: AlignmentDirectional.centerStart, child: AppAsyncTap(onTap: () async { if (await showComplaintMeetingSheet(context, orgId: widget.orgId ?? s.currentId!, complaintId: widget.id, subject: '${d['subject']}')) _load(); }, builder: (busy, run) => TextButton.icon(onPressed: run, icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.event_available_rounded), label: Text(t('تحويل إلى اجتماع', 'Turn into a meeting'))))),
                           if (d['assigned_to'] != null) KeyValue(t('المسؤول', 'Handled by'), '${asMap(d['assigned_to'])['name']}'),
                           if (d['rating'] != null) KeyValue(t('التقييم', 'Rating'), '${'★' * asInt(d['rating'])} ${d['rating_note'] ?? ''}'),
                           if (canAct && asMapList(d['assignable']).isNotEmpty) ...[

@@ -32,6 +32,7 @@ import '../org_v3.dart';
 import 'report_model.dart';
 import 'report_render.dart';
 import 'package:flutter_education_app/design/context_switcher.dart' show ContextExitButton;
+import '../../../design/app_async.dart';
 
 // The page preview is the printed sheet: paper and ink are document colours, not theme colours.
 const _paper = Color(0xFFFFFFFF), _ink = Color(0xFF1F2933);
@@ -298,14 +299,14 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
           const SizedBox(height: AppSpace.sm),
           Field(controller: body, label: t('التفاصيل (اختياري)', 'Details (optional)'), maxLines: 4),
           const SizedBox(height: AppSpace.sm),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.event_rounded),
-            label: Text(reportDay(date)),
-            onPressed: () async {
+          AppAsyncTap(onTap: () async {
               final d = await showDatePicker(context: ctx, firstDate: DateTime(date.year - 5), lastDate: DateTime.now(), initialDate: date);
               if (d != null) set(() => date = d);
-            },
-          ),
+            }, builder: (busy, run) => OutlinedButton.icon(
+            icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.event_rounded),
+            label: Text(reportDay(date)),
+            onPressed: run,
+          )),
           const SizedBox(height: AppSpace.md),
           PrimaryButton(
             isLoading: false,

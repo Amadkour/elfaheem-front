@@ -49,6 +49,7 @@ import 'governance/gov_dashboard.dart' show GovDashboardCard;
 import 'governance/gov_delegations_page.dart' show GovDelegationsPage;
 import 'governance/gov_wiring.dart' show govDeptItemsTab, govEnabled, govOpenCouncilOfDept;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
+import '../../design/app_async.dart';
 
 /// Opens the dashboard of one department, carrying the current organization session. Its tabs come from the
 /// [seed] (a row of the organization dashboard), else from the dashboard on screen (OrgDashController), else the
@@ -982,10 +983,7 @@ class _UsersTab extends StatelessWidget {
             if (orgParseUtc(r['joined_at']) != null) t('منذ ${AppTime.date(orgParseUtc(r['joined_at'])!.toUtc())}', 'since ${AppTime.date(orgParseUtc(r['joined_at'])!.toUtc())}'),
           ].join(' · '),
           trailing: canRemove && isDept
-              ? IconButton(
-                  tooltip: t('إنهاء العضوية', 'Remove'),
-                  icon: Icon(Icons.person_remove_rounded, color: c.danger),
-                  onPressed: () async {
+              ? AppAsyncTap(onTap: () async {
                     final uid = asInt(asMap(r['user'])['id']);
                     if (!await appConfirm(context,
                         message: t('إنهاء عضوية ${asMap(r['user'])['name']} في هذه الإدارة؟', 'End ${asMap(r['user'])['name']}\'s membership here?'),
@@ -995,8 +993,11 @@ class _UsersTab extends StatelessWidget {
                     final res = await orgCall(() => ApiClient().delete('${s.base}/units/$unitType/$unitId/members/$uid'),
                         ok: t('تم', 'Done'));
                     if (res.ok) await onChanged();
-                  },
-                )
+                  }, builder: (busy, run) => IconButton(
+                  tooltip: t('إنهاء العضوية', 'Remove'),
+                  icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.person_remove_rounded, color: c.danger),
+                  onPressed: run,
+                ))
               : null,
         ),
       if (total > rows.length)

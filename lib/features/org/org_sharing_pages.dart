@@ -25,6 +25,7 @@ import 'org_sharing.dart';
 import 'org_ui.dart';
 import 'org_v3.dart';
 import 'package:flutter_education_app/design/app_icons.dart';
+import '../../design/app_async.dart';
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  Presentational pieces (plain values → tested by the layout harness)
@@ -311,15 +312,15 @@ class _DateButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return OutlinedButton.icon(
-      onPressed: () async {
+    return AppAsyncTap(onTap: () async {
         final now = DateTime.now();
         final d = await showDatePicker(context: context, initialDate: value ?? now, firstDate: DateTime(now.year - 1), lastDate: DateTime(now.year + 10));
         onPick(d);
-      },
-      icon: Icon(Icons.event_rounded, size: AppIconSize.md, color: c.primary),
+      }, builder: (busy, run) => OutlinedButton.icon(
+      onPressed: run,
+      icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.event_rounded, size: AppIconSize.md, color: c.primary),
       label: Text(value == null ? label : '$label: ${AppTime.date(value!.toUtc())}', maxLines: 1, overflow: TextOverflow.ellipsis),
-    );
+    ));
   }
 }
 
@@ -595,29 +596,29 @@ class _OrgSharingPageState extends State<OrgSharingPage> with SingleTickerProvid
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             if (_canEdit && active) OutlinedButton.icon(onPressed: () { Navigator.pop(ctx); _shareForm(existing: share); }, icon: const Icon(Icons.edit_rounded, size: AppIconSize.md), label: Text(t('تعديل', 'Edit'))),
             if (_canEdit && active && (share['methods'] as List? ?? const []).contains('invite'))
-              OutlinedButton.icon(
-                onPressed: () async {
+              AppAsyncTap(onTap: () async {
                   if (!await appConfirm(ctx, message: t('الكود الحالي سيتوقف فوراً. تجديده؟', 'The current code stops working at once. Regenerate?'))) return;
                   final r = await orgCall(() => ApiClient().post('$_base/shares/$sid/code/regenerate'));
                   if (r.ok && ctx.mounted) _showCode(ctx, '${r.map['code']}');
-                },
-                icon: const Icon(Icons.autorenew_rounded, size: AppIconSize.md),
+                }, builder: (busy, run) => OutlinedButton.icon(
+                onPressed: run,
+                icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.autorenew_rounded, size: AppIconSize.md),
                 label: Text(t('تجديد الكود', 'Regenerate code')),
-              ),
+              )),
             if (_s.can('sharing', 'delete') && active)
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(foregroundColor: c.danger),
-                onPressed: () async {
+              AppAsyncTap(onTap: () async {
                   if (!await appConfirm(ctx, danger: true, message: t('إلغاء المشاركة ينهي وصول كل المؤسسات إليها. متابعة؟', 'Revoking ends every organization\'s access to it. Continue?'))) return;
                   final r = await orgCall(() => ApiClient().post('$_base/shares/$sid/revoke', body: {}), ok: t('أُلغيت المشاركة', 'Share revoked'));
                   if (r.ok && ctx.mounted) {
                     Navigator.pop(ctx);
                     _loadAll();
                   }
-                },
-                icon: const Icon(Icons.block_rounded, size: AppIconSize.md),
+                }, builder: (busy, run) => OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(foregroundColor: c.danger),
+                onPressed: run,
+                icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.block_rounded, size: AppIconSize.md),
                 label: Text(t('إلغاء المشاركة', 'Revoke')),
-              ),
+              )),
           ]),
           const SizedBox(height: AppSpace.md),
           AppSectionTitle(t('المؤسسات', 'Organizations'), subtitle: t('${grants.length} سجل', '${grants.length} records')),
@@ -627,17 +628,17 @@ class _OrgSharingPageState extends State<OrgSharingPage> with SingleTickerProvid
               padding: const EdgeInsets.only(bottom: AppSpace.xs),
               child: GrantCard(grant: g, actions: [
                 if (_canEdit && ('${g['status']}' == 'active' || '${g['status']}' == 'pending'))
-                  TextButton.icon(
-                    onPressed: () async {
+                  AppAsyncTap(onTap: () async {
                       final r = await orgCall(() => ApiClient().post('$_base/grants/${g['id']}/revoke', body: {}), ok: t('أُنهي الوصول', 'Access ended'));
                       if (r.ok && ctx.mounted) {
                         Navigator.pop(ctx);
                         _loadAll();
                       }
-                    },
-                    icon: const Icon(Icons.person_off_rounded, size: AppIconSize.md),
+                    }, builder: (busy, run) => TextButton.icon(
+                    onPressed: run,
+                    icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.person_off_rounded, size: AppIconSize.md),
                     label: Text(t('إنهاء الوصول', 'End access')),
-                  ),
+                  )),
               ]),
             ),
           const SizedBox(height: AppSpace.sm),
@@ -724,17 +725,17 @@ class _OrgSharingPageState extends State<OrgSharingPage> with SingleTickerProvid
         Row(children: [
           Expanded(child: AppField(controller: _codeCtl, label: t('كود الدعوة', 'Invite code'), ltr: true)),
           const SizedBox(width: AppSpace.xs),
-          FilledButton(
-            key: const ValueKey('sharing.redeem'),
-            onPressed: () async {
+          AppAsyncTap(onTap: () async {
               final r = await orgCall(() => ApiClient().post('$_base/redeem', body: {'code': _codeCtl.text.trim()}), ok: t('حصلت مؤسستك على الوصول', 'Your organization now has access'));
               if (r.ok) {
                 _codeCtl.clear();
                 _loadAll();
               }
-            },
-            child: Text(t('استخدام', 'Redeem')),
-          ),
+            }, builder: (busy, run) => FilledButton(
+            key: const ValueKey('sharing.redeem'),
+            onPressed: run,
+            child: busy ? const AppBusySpinner(size: AppIconSize.sm) : Text(t('استخدام', 'Redeem')),
+          )),
         ]),
         const SizedBox(height: AppSpace.md),
       ],
@@ -753,15 +754,15 @@ class _OrgSharingPageState extends State<OrgSharingPage> with SingleTickerProvid
               if ('${g['state']}' == 'active' && '${asMap(g['share'])['resource_type']}' == 'graduates')
                 TextButton.icon(onPressed: () => _tabs.animateTo(3), icon: const Icon(Icons.fact_check_rounded, size: AppIconSize.md), label: Text(t('تحقّق', 'Verify'))),
               if (_canEdit && ('${g['status']}' == 'active' || '${g['status']}' == 'pending'))
-                TextButton.icon(
-                  onPressed: () async {
+                AppAsyncTap(onTap: () async {
                     if (!await appConfirm(context, danger: true, message: t('التخلي عن هذا الوصول؟', 'Give up this access?'))) return;
                     final r = await orgCall(() => ApiClient().post('$_base/grants/${g['id']}/revoke', body: {}), ok: t('تم', 'Done'));
                     if (r.ok) _loadAll();
-                  },
-                  icon: const Icon(DirIcons.logout, size: AppIconSize.md),
+                  }, builder: (busy, run) => TextButton.icon(
+                  onPressed: run,
+                  icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(DirIcons.logout, size: AppIconSize.md),
                   label: Text(t('تخلٍّ', 'Give up')),
-                ),
+                )),
             ],
           ),
         ),
@@ -789,15 +790,15 @@ class _OrgSharingPageState extends State<OrgSharingPage> with SingleTickerProvid
                 if (s['readable'] == true && '${s['resource_type']}' != 'graduates')
                   TextButton.icon(onPressed: () => _openContent(asInt(s['id'])), icon: const Icon(Icons.open_in_new_rounded, size: AppIconSize.md), label: Text(t('عرض', 'Open'))),
                 if (_canEdit && enabled && s['my_grant'] == null && ((s['methods'] as List? ?? const []).contains('auto') || (s['methods'] as List? ?? const []).contains('request')))
-                  FilledButton.tonalIcon(
-                    key: ValueKey('discover.request.${s['id']}'),
-                    onPressed: () async {
+                  AppAsyncTap(onTap: () async {
                       final r = await orgCall(() => ApiClient().post('$_base/request', body: {'share_id': s['id']}), ok: t('تم الإرسال', 'Sent'));
                       if (r.ok) _loadAll();
-                    },
-                    icon: const Icon(Icons.how_to_reg_rounded, size: AppIconSize.md),
+                    }, builder: (busy, run) => FilledButton.tonalIcon(
+                    key: ValueKey('discover.request.${s['id']}'),
+                    onPressed: run,
+                    icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.how_to_reg_rounded, size: AppIconSize.md),
                     label: Text((s['methods'] as List? ?? const []).contains('auto') ? t('الحصول على الوصول', 'Get access') : t('طلب الوصول', 'Request access')),
-                  ),
+                  )),
                 if (s['my_grant'] != null) OrgPill(grantStateText('${asMap(s['my_grant'])['state'] ?? ''}'), color: c.textMedium),
               ]),
             ),
@@ -959,15 +960,15 @@ class _OrgSharingPageState extends State<OrgSharingPage> with SingleTickerProvid
                 ]),
               ),
               if (k['active'] == true)
-                TextButton(
-                  style: TextButton.styleFrom(foregroundColor: c.danger),
-                  onPressed: () async {
+                AppAsyncTap(onTap: () async {
                     if (!await appConfirm(context, danger: true, message: t('إلغاء هذا المفتاح نهائي.', 'Revoking this key is final.'))) return;
                     final r = await orgCall(() => ApiClient().post('$_base/api-keys/${k['id']}/revoke'), ok: t('أُلغي المفتاح', 'Key revoked'));
                     if (r.ok) _loadKeys();
-                  },
-                  child: Text(t('إلغاء', 'Revoke')),
-                )
+                  }, builder: (busy, run) => TextButton(
+                  style: TextButton.styleFrom(foregroundColor: c.danger),
+                  onPressed: run,
+                  child: busy ? const AppBusySpinner(size: AppIconSize.sm) : Text(t('إلغاء', 'Revoke')),
+                ))
               else
                 OrgPill(t('ملغى', 'Revoked'), color: c.textLight),
             ]),

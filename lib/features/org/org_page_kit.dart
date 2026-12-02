@@ -30,6 +30,7 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
 
 import '../admin/admin_common.dart' show Field, SearchBox, t;
+import '../../design/app_async.dart';
 
 /// The page's ONE primary action.
 class OrgPrimaryAction {
@@ -601,10 +602,7 @@ class OrgPartPicker extends StatelessWidget {
         label: '${t('القسم', 'Part')}: ${cur.$1}',
         excludeSemantics: true,
         // a bottom sheet (thumb-friendly on a phone; a full-width anchored menu was placed off-screen)
-        child: InkWell(
-          key: const ValueKey('org.part.picker'),
-          borderRadius: AppRadius.chipAll,
-          onTap: () async {
+        child: AppAsyncTap(onTap: () async {
             final picked = await showAppSheet<int>(
               context,
               (ctx) => SafeArea(
@@ -632,7 +630,10 @@ class OrgPartPicker extends StatelessWidget {
               ),
             );
             if (picked != null && picked != index) onChanged(picked);
-          },
+          }, builder: (busy, run) => InkWell(
+          key: const ValueKey('org.part.picker'),
+          borderRadius: AppRadius.chipAll,
+          onTap: run,
           child: _ToolSurface(
             child: Row(children: [
               Icon(cur.$2, size: 20, color: orgInk(context)),
@@ -645,7 +646,7 @@ class OrgPartPicker extends StatelessWidget {
               Icon(Icons.expand_more_rounded, size: 22, color: c.textMedium),
             ]),
           ),
-        ),
+        )),
       );
     });
   }

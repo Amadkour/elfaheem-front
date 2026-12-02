@@ -28,6 +28,7 @@ import 'org_ui.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppCard, AppIconSize, AppListSkeleton, AppRefresh, AppSpace, AppStatusBadge, AppTone, AppType;
 import 'package:flutter_education_app/design/context_switcher.dart' show ContextExitButton;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
+import '../../design/app_async.dart';
 
 /// The catalog (modules, actions, groups) is fetched on every open and Refresh: a server update that adds a module
 /// shows up without restarting the app. The last answer of each organization is kept only as the fallback when the
@@ -470,14 +471,14 @@ class _OrgPersonAccessState extends State<OrgPersonAccess> {
                 leading: const Icon(Icons.event_busy_rounded),
                 title: Text(until == null ? t('بدون تاريخ انتهاء', 'No end date') : '${t('تنتهي في', 'Ends on')} ${until!.toString().substring(0, 10)}',
                     style: TextStyle(fontFamily: AppFonts.family)),
-                trailing: TextButton(
-                  onPressed: () async {
+                trailing: AppAsyncTap(onTap: () async {
                     final d = await showDatePicker(context: ctx, firstDate: DateTime.now().add(const Duration(days: 1)),
                         lastDate: DateTime.now().add(const Duration(days: 730)));
                     if (d != null) set(() => until = d);
-                  },
-                  child: Text(t('اختر', 'Pick')),
-                ),
+                  }, builder: (busy, run) => TextButton(
+                  onPressed: run,
+                  child: busy ? const AppBusySpinner(size: AppIconSize.sm) : Text(t('اختر', 'Pick')),
+                )),
               ),
               Text(t('مسموح', 'Allow'), style: AppType.bodyStrong(ctx).copyWith(color: c.success)),
               OrgPermissionMatrix(catalog: _catalog!, value: allow, deptOnly: scope != 0, onChanged: (v) => set(() => allow = v)),
@@ -567,11 +568,11 @@ class _OrgPersonAccessState extends State<OrgPersonAccess> {
                                     ].join('   '),
                                     style: AppType.meta(context).copyWith(color: c.textMedium)),
                                 trailing: canEdit && g['inherited'] != true
-                                    ? IconButton(tooltip: t('حذف', 'Delete'), 
-                                        icon: Icon(Icons.delete_outline_rounded, color: c.danger),
-                                        onPressed: () async {
+                                    ? AppAsyncTap(onTap: () async {
                                           if (await OrgApi.i.del('$_base/access/grants/${g['id']}', t('تم', 'Done')) != null) _load();
-                                        })
+                                        }, builder: (busy, run) => IconButton(tooltip: t('حذف', 'Delete'), 
+                                        icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.delete_outline_rounded, color: c.danger),
+                                        onPressed: run))
                                     : null,
                               ),
                           ]),

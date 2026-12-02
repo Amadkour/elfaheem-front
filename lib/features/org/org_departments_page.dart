@@ -32,6 +32,7 @@ import 'package:flutter_education_app/design/app_image_cropper.dart';
 import 'org_page_header.dart' show OrgHeaderButton, OrgPushedPage;
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
+import '../../design/app_async.dart';
 
 const _featureIcons = {
   'announcements': Icons.campaign_rounded,
@@ -484,15 +485,15 @@ Future<bool> showDepartmentWizard(BuildContext context, {Map<String, dynamic>? e
                           errorBuilder: (_, _, _) => const SizedBox(width: 52, height: 52))),
                 ),
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
+                child: AppAsyncTap(onTap: () async {
                     final r = await orgPickAndUpload('/api/v1/org/logo', extensions: const ['png', 'jpg', 'jpeg', 'webp'],
                         context: ctx, cropShape: CropShape.square);
                     if (r != null) set(() => logo = '${r['url']}');
-                  },
-                  icon: const Icon(Icons.add_photo_alternate_rounded),
+                  }, builder: (busy, run) => OutlinedButton.icon(
+                  onPressed: run,
+                  icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.add_photo_alternate_rounded),
                   label: Text((logo ?? '').isEmpty ? t('رفع شعار الإدارة', 'Upload department logo') : t('تغيير الشعار', 'Change logo')),
-                ),
+                )),
               ),
               if ((logo ?? '').isNotEmpty)
                 IconButton(tooltip: t('إزالة', 'Remove'), onPressed: () => set(() => logo = null), icon: Icon(Icons.close_rounded, color: c.textLight)),
