@@ -6209,3 +6209,15 @@ their home positions. The look is the same still frame; only the endless movemen
 - `MyProfileScreen` showed "Profile not found" to a student with no username: `/me/public-profile` sends the
   preview with `username: null` and `PublicProfile.fromJson` dropped it. The owner's preview now reads without one
   (`fromJson(owner: true)`), and the hero leaves out the empty @handle.
+## D-1937 — loading from the first press (2026-12-02)
+The owner: every control that calls an API shows it is working from the first press until the answer, and is locked
+meanwhile (no duplicate requests). `lib/design/app_async.dart`: `AppAsyncGuard` / `AppAsyncGuardMixin.runGuarded`,
+`AppAsyncTap(onTap:, builder: (busy, run) => …)` for raw widgets, `AppBusySpinner` (still under Reduce motion).
+- `AppButton` / `AppIconButton` / `PrimaryButton` take `onPressed: AppAsyncCallback?` (`FutureOr<void> Function()`):
+  a VoidCallback compiles unchanged and never shows busy; a returned Future is busy (spinner over the kept label, taps
+  ignored) until it completes; `busy:` / `isLoading:` are ORed in. `AppCard`, `AppTile`, `AppSettingsTile`: the same
+  for `onTap`, busy = a thin ring at the end (the card: its top-end corner), the size never changes.
+- Errors are not swallowed: busy clears, then the Future fails as before (an unawaited tap reports it to the zone,
+  exactly like an `async` VoidCallback did). Screen readers hear "Loading..." as the control's value (live region).
+- A handler that returns `Navigator.push(…)` / `showDialog(…)` now stays busy until that route closes: a second
+  push is impossible, which is the point.

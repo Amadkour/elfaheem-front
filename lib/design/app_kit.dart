@@ -62,6 +62,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import 'app_area.dart';
+import 'app_async.dart';
 import 'app_badges.dart';
 import 'app_buttons.dart';
 import 'app_contrast.dart' show ensureContrast;
@@ -83,6 +84,7 @@ import 'package:flutter_education_app/features/data_lab/data_lab_widgets.dart' a
 // The design system (D-180, lib/design/README.md): tokens, the gradient rules and the components added on top of
 // the Data Lab / org kits below.
 export 'app_tokens.dart';
+export 'app_async.dart';
 export 'app_hero.dart';
 export 'app_live.dart';
 export 'app_blocks.dart';
@@ -316,7 +318,8 @@ enum AppCardVariant { raised, flat, tint, dark }
 /// The card: radius 20 on phones, 24 from 700 px (`AppRadius.cardFor`); padding `AppSpace.card` / `cardWide` unless
 /// [padding] is given. [title] / [action] draw a head row above [child]. A tappable card presses in (AppJelly under
 /// a student area, AppPressScale otherwise) and rises under the mouse. [highlight] (D-1081) gives the ONE main card
-/// of a screen a thin primary → gold edge — never two per screen.
+/// of a screen a thin primary → gold edge — never two per screen. An [onTap] that returns a Future (or [busy]) draws
+/// a thin ring in the top-end corner and ignores taps until it completes (D-1937).
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
@@ -324,6 +327,7 @@ class AppCard extends StatelessWidget {
     this.padding,
     this.margin,
     this.onTap,
+    this.busy = false,
     this.onLongPress,
     this.highlight = false,
     this.variant = AppCardVariant.raised,
@@ -337,7 +341,12 @@ class AppCard extends StatelessWidget {
   /// Null: `AppSpace.card` below 700 px, `AppSpace.cardWide` from it.
   final EdgeInsetsGeometry? padding;
   final EdgeInsetsGeometry? margin;
-  final VoidCallback? onTap;
+
+  /// A returned Future = busy until it completes (D-1937).
+  final AppAsyncCallback? onTap;
+
+  /// ORed with a running onTap Future.
+  final bool busy;
 
   /// D-1081: the screen's ONE main card: a primary → gold edge.
   final bool highlight;
@@ -355,6 +364,11 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (onTap == null) return _card(context, busy, null);
+    return AppAsyncTap(onTap: onTap, busy: busy, builder: (b, run) => _card(context, b, run));
+  }
+
+  Widget _card(BuildContext context, bool busy, VoidCallback? tap) {
     final c = context.colors;
     final kit = c.kit;
     final width = MediaQuery.sizeOf(context).width;
@@ -391,7 +405,19 @@ class AppCard extends StatelessWidget {
       );
     }
     final pad = padding ?? (width < Breakpoints.mobile ? AppSpace.card : AppSpace.cardWide);
-    final body = Padding(padding: pad, child: content);
+    Widget body = Padding(padding: pad, child: content);
+    if (busy) {
+      // D-1937: a thin ring in the top-end corner; the content keeps its place
+      body = Stack(children: [
+        body,
+        PositionedDirectional(
+          top: AppSpace.xs,
+          end: AppSpace.xs,
+          child: AppBusySpinner(size: AppIconSize.sm, strokeWidth: 2, color: dark ? c.onHero : set.ink),
+        ),
+      ]);
+      body = Semantics(value: appBusyText(), liveRegion: true, child: body);
+    }
 
     final Decoration deco;
     final t = tone ?? set.tone;
@@ -429,7 +455,9 @@ class AppCard extends StatelessWidget {
       type: MaterialType.transparency,
       child: Ink(
         decoration: deco,
-        child: tappable ? InkWell(onTap: onTap, onLongPress: onLongPress, borderRadius: radius, child: body) : body,
+        child: tappable
+            ? InkWell(onTap: busy ? null : tap, onLongPress: busy ? null : onLongPress, borderRadius: radius, child: body)
+            : body,
       ),
     );
     card = ClipRRect(borderRadius: radius, child: card);
