@@ -143,9 +143,14 @@ List<CourseSpaceStat> courseHeroStudentsStat(int? count) => [
 // ═════════════════════════════════════════════════════════════════════════════
 
 class CourseDetailScreen extends StatefulWidget {
-  const CourseDetailScreen({super.key, required this.course, this.profileHub, this.initialTab, this.openCheckout = false});
+  const CourseDetailScreen(
+      {super.key, required this.course, this.profileHub, this.initialTab, this.openCheckout = false, this.prefetched});
 
   final CourseModel course;
+
+  /// The course payload [course] was built from, when the opener just fetched it (GET /courses/{id}): the page
+  /// does not fetch it again. Null → the page fetches it.
+  final Map<String, dynamic>? prefetched;
 
   /// Opens the checkout once the course has loaded (a resumed [PendingIntent], D-1324).
   final bool openCheckout;
@@ -187,7 +192,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     _provider.addListener(_seedHub);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await _provider.init(widget.course);
+      await _provider.init(widget.course, prefetched: widget.prefetched);
       // a guest's "book this course" resumed after the sign-in (D-1324): its checkout, unless already enrolled
       final c = _provider.course;
       if (widget.openCheckout && mounted && _provider.block == null && !c.isEnrolled && c.id == widget.course.id) {

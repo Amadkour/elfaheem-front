@@ -42,6 +42,9 @@ class _CourseLinkLoaderState extends State<CourseLinkLoader> {
     if (mounted) setState(() => _error = null);
     final api = ApiClient();
     try {
+      // The access check and the course in ONE round trip: a locked private course answers 403 on the course, so
+      // that answer is kept apart and the course is asked again once the code sheet unlocked it.
+      final course = api.get('/api/v1/courses/${widget.courseId}').then<Object?>((v) => v, onError: (Object e) => e);
       final access = await api.get('/api/v1/courses/${widget.courseId}/access');
       if (access is Map && access['is_private'] == true && access['has_access'] != true) {
         if (!mounted) return;
@@ -56,8 +59,10 @@ class _CourseLinkLoaderState extends State<CourseLinkLoader> {
       // Only links carry a `ref`; opens from notifications aren't "shares".
       if (widget.ref != null) DeepLinkService.instance.recordClick(widget.courseId, widget.ref);
 
-      final json = await api.get('/api/v1/courses/${widget.courseId}');
-      if (json is! Map<String, dynamic> || !mounted) return;
+      var fetched = await course;
+      if (fetched is! Map<String, dynamic>) fetched = await api.get('/api/v1/courses/${widget.courseId}');
+      if (fetched is! Map<String, dynamic> || !mounted) return;
+      final json = fetched;
 
       final role = context.read<MyAuthProvider>().currentUser?.role;
       final teacherView = (role == 'teacher' || role == 'admin' || role == 'super-admin') &&
@@ -67,7 +72,9 @@ class _CourseLinkLoaderState extends State<CourseLinkLoader> {
       // `arguments: model` keeps topRouteObserver.activeCourseId working (live-session refresh).
       Navigator.of(context).pushReplacement(MaterialPageRoute(
         settings: RouteSettings(name: '/course-detail', arguments: teacherView ? null : model),
-        builder: (_) => teacherView ? AppNavigator.teacherCourseBuilder!(json) : CourseDetailScreen(course: model),
+        builder: (_) => teacherView
+            ? AppNavigator.teacherCourseBuilder!(json)
+            : CourseDetailScreen(course: model, prefetched: json),
       ));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.statusCode == 404 ? gt('الدورة غير موجودة', 'Course not found') : e.message);

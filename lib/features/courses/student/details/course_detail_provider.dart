@@ -69,14 +69,12 @@ class CourseDetailProvider extends BaseProvider {
 
   // ── Init ──────────────────────────────────────────────────────────────────
 
-  Future<void> init(CourseModel c) async {
+  /// [prefetched]: the course payload the opener already fetched (GET /courses/{id}, a course link or a course id
+  /// from the home): the page starts on its sessions instead of asking for the same course a second time.
+  Future<void> init(CourseModel c, {Map<String, dynamic>? prefetched}) async {
     course = c;
     makeLoading();
-    // Run sessions + optional progress fetch in parallel for speed
-    await Future.wait([
-      fetchFull(c.id),
-      // fetchProgress(c.id),
-    ]);
+    await fetchFull(c.id, prefetched: prefetched);
     stopLoading();
   }
 
@@ -103,12 +101,13 @@ class CourseDetailProvider extends BaseProvider {
     }
   }
 
-  Future<void> fetchFull(String courseId) async {
+  Future<void> fetchFull(String courseId, {Map<String, dynamic>? prefetched}) async {
     block = null;
     offline = false;
-    final r = await run(
+    final dynamic r = prefetched ??
+        await run<dynamic>(
           () => _guarded(() => _api.get('/api/v1/courses/$courseId', auth: true)),
-    );
+        );
     if (r is Map<String, dynamic>) {
       course = CourseModel.fromJson(r);
       final reel = (r['reel_url'] as String?)?.trim();
