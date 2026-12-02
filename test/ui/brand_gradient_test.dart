@@ -67,7 +67,7 @@ void main() {
     expect(contrastRatio(t.onHero, lift), greaterThanOrEqualTo(kWcagAaText));
   });
 
-  testWidgets('a primary Filled button is painted with the gradient, a danger one keeps its colour', (tester) async {
+  testWidgets('a primary Filled button is painted with the cta or the gradient, a danger one keeps its colour', (tester) async {
     final t = ThemeConfigProvider(api: ApiClient())..debugUseColors(_prod());
     await tester.pumpWidget(ThemeConfigScope(
       provider: t,
@@ -91,7 +91,13 @@ void main() {
         tester.widgetList<Ink>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(Ink)));
     final brand = inks('brand');
     expect(brand, hasLength(1));
-    expect((brand.single.decoration! as ShapeDecoration).gradient, isA<LinearGradient>());
+    final deco = brand.single.decoration! as ShapeDecoration;
+    // A kit with an orange cta (D-1940) fills the primary button flat with it; otherwise the brand gradient.
+    if (t.cta != null) {
+      expect(deco.color, t.cta);
+    } else {
+      expect(deco.gradient, isA<LinearGradient>());
+    }
     expect(inks('danger'), isEmpty);
     expect(inks('off'), isEmpty);
   });
