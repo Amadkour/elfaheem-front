@@ -181,6 +181,9 @@ class KitBrand {
     this.navHover,
     this.glowA,
     this.glowB,
+    this.cta,
+    this.ctaHover,
+    this.ctaFg,
   });
 
   /// A map without the dark stops (an older server, a palette saved before D-1910) keeps its own light stops in dark
@@ -240,6 +243,10 @@ class KitBrand {
         navHover: _optional(j, 'nav_hover', fb.navHover),
         glowA: _optional(j, 'glow_a', fb.glowA),
         glowB: _optional(j, 'glow_b', fb.glowB),
+        // D-1940: optional; null = the button fill of before
+        cta: _optional(j, 'cta', fb.cta),
+        ctaHover: _optional(j, 'cta_hover', fb.ctaHover),
+        ctaFg: _optional(j, 'cta_fg', fb.ctaFg),
       );
 
   /// An optional leaf (D-1935): its own value; else, when the map sets its own primary, none (the palette predates
@@ -257,6 +264,7 @@ class KitBrand {
         well: well, track: track, fieldEdge: fieldEdge, topBar: topBar, heroFlat: heroFlat, warmOnDark: warmOnDark, hotA: hotA,
         hotB: hotB, hotFg: hotFg, heroDarkA: heroDarkA, heroDarkMid: heroDarkMid, deepDark: deepDark,
         navSel: navSel, navSelFg: navSelFg, navHover: navHover, glowA: glowA, glowB: glowB,
+        cta: cta, ctaHover: ctaHover, ctaFg: ctaFg,
       );
 
   final Color ink;
@@ -311,6 +319,11 @@ class KitBrand {
   final Color? glowA;
   final Color? glowB;
 
+  /// D-1940 (optional, null = the button fill of before): the primary button's orange fill, its hover and its ink.
+  final Color? cta;
+  final Color? ctaHover;
+  final Color? ctaFg;
+
   Map<String, dynamic> toJson() => {
         'ink': kitHex(ink),
         'deep': kitHex(deep),
@@ -355,6 +368,9 @@ class KitBrand {
         if (navHover != null) 'nav_hover': kitHex(navHover!),
         if (glowA != null) 'glow_a': kitHex(glowA!),
         if (glowB != null) 'glow_b': kitHex(glowB!),
+        if (cta != null) 'cta': kitHex(cta!),
+        if (ctaHover != null) 'cta_hover': kitHex(ctaHover!),
+        if (ctaFg != null) 'cta_fg': kitHex(ctaFg!),
       };
 }
 
@@ -659,6 +675,16 @@ class KitColors {
 
   /// The selected tab's text and icon on [navSel].
   Color? get navSelFg => navSel == null ? null : _b.navSelFg;
+
+  /// D-1940: the primary button's fill (orange on the petrol), null = the button's own fill (a palette without `cta`
+  /// or without its ink).
+  Color? get cta => _b.cta == null || _b.ctaFg == null ? null : _b.cta;
+
+  /// The primary button's hover fill, null with [cta].
+  Color? get ctaHover => cta == null ? null : (_b.ctaHover ?? _b.cta);
+
+  /// The primary button's text and icon on [cta] (and [ctaHover]), null with [cta].
+  Color? get ctaFg => cta == null ? null : _b.ctaFg;
 
   /// The hover wash on the side panel (already at [navHoverAlpha]); null = the on-hero divider.
   Color? get navHover => _b.navHover?.withValues(alpha: navHoverAlpha);

@@ -328,7 +328,7 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
     final error = kit.error;
 
     Color ink = switch (v) {
-      AppButtonVariant.primary => set.btnFg,
+      AppButtonVariant.primary => c.ctaFg ?? set.btnFg,
       AppButtonVariant.danger => outlineDanger ? error.ink : c.onHero,
       AppButtonVariant.live => c.onHero,
       AppButtonVariant.secondary || AppButtonVariant.tonal || AppButtonVariant.ghost => set.ink,
@@ -342,8 +342,13 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
     BoxBorder? border;
     switch (v) {
       case AppButtonVariant.primary:
-        gradient = set.button;
-        shadow = down ? null : AppShadow.button(context, set.btnA);
+        final cta = c.cta; // D-1940: the orange fill (lighter on hover); null = the area's own gradient
+        if (cta != null) {
+          fill = down ? Color.lerp(cta, c.textDark, 0.18) : hover ? c.ctaHover : cta;
+        } else {
+          gradient = set.button;
+        }
+        shadow = down ? null : AppShadow.button(context, cta ?? set.btnA);
       case AppButtonVariant.danger:
         if (outlineDanger) {
           fill = lit ? error.tint : c.cardBg;

@@ -51,6 +51,9 @@ const KitPalette kKitPaletteDefaults = KitPalette(
     navHover: Color(0xFFFF8A2B),
     glowA: Color(0xFF0E5E6B),
     glowB: Color(0xFFFF8A2B),
+    cta: Color(0xFFFF8A2B),
+    ctaHover: Color(0xFFFFAC68),
+    ctaFg: Color(0xFF052A33),
   ),
   accents: {
     'sun': KitTriple(
