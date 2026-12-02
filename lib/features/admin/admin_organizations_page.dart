@@ -704,13 +704,16 @@ class AdminOrgAdminsPage extends StatelessWidget {
           useWebCard: true,
           width: AppWidth.wide,
           appBar: ScreenAppBar(title: t('مديرو المؤسسات', 'Organization admins'), actions: [
-            IconButton(
-              tooltip: t('حساب جديد', 'New account'),
-              onPressed: () async {
+            AppAsyncTap(
+              onTap: () async {
                 await _createOrgAdmin(context);
                 p.refresh();
               },
-              icon: const Icon(Icons.person_add_alt_1_rounded),
+              builder: (busy, run) => IconButton(
+                tooltip: t('حساب جديد', 'New account'),
+                onPressed: run,
+                icon: busy ? const AppBusySpinner() : const Icon(Icons.person_add_alt_1_rounded),
+              ),
             ),
           ]),
           child: Column(children: [
@@ -817,8 +820,8 @@ Future<void> _manageOrgAdmin(BuildContext context, Map<String, dynamic> row) asy
             const SizedBox(height: AppSpace.sm),
             Row(children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
+                child: AppAsyncTap(
+                  onTap: () async {
                     // type a password, or leave it empty to generate a strong one — they are signed out everywhere
                     final pwd = TextEditingController();
                     final go = await showDialog<bool>(
@@ -841,16 +844,18 @@ Future<void> _manageOrgAdmin(BuildContext context, Map<String, dynamic> row) asy
                     final r = await OrgApi.i.post('$url/reset-password', {if (pwd.text.isNotEmpty) 'password': pwd.text});
                     if (r is Map && ctx.mounted) await showPassword('${r['generated_password']}');
                   },
-                  icon: const Icon(Icons.key_rounded),
-                  label: Text(t('كلمة مرور جديدة', 'New password')),
+                  builder: (busy, run) => OutlinedButton.icon(
+                    onPressed: run,
+                    icon: busy ? const AppBusySpinner() : const Icon(Icons.key_rounded),
+                    label: Text(t('كلمة مرور جديدة', 'New password')),
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpace.xs),
               if (row['email_verified'] != true)
                 Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(foregroundColor: c.warning),
-                    onPressed: () async {
+                  child: AppAsyncTap(
+                    onTap: () async {
                       final r = await OrgApi.i.post('$url/send-verification');
                       if (r is Map) {
                         toast(r['sent'] == true
@@ -858,8 +863,12 @@ Future<void> _manageOrgAdmin(BuildContext context, Map<String, dynamic> row) asy
                             : t('تعذّر الإرسال الآن — حاول لاحقاً', 'Could not send now — try later'), error: r['sent'] != true);
                       }
                     },
-                    icon: const Icon(Icons.mark_email_read_rounded),
-                    label: Text(t('إرسال تأكيد البريد', 'Send e-mail verification')),
+                    builder: (busy, run) => OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(foregroundColor: c.warning),
+                      onPressed: run,
+                      icon: busy ? const AppBusySpinner() : const Icon(Icons.mark_email_read_rounded),
+                      label: Text(t('إرسال تأكيد البريد', 'Send e-mail verification')),
+                    ),
                   ),
                 ),
             ]),

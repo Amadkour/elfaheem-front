@@ -5,6 +5,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_async.dart';
 import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_number_field.dart';
@@ -391,15 +392,18 @@ class _SubTile extends StatelessWidget {
         ] else if (s.status == 'active')
           Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: c.danger),
-              icon: const Icon(Icons.block_rounded, size: 18),
-              label: Text('admin_cancel_subscription'.tr),
-              onPressed: () async {
+            child: AppAsyncTap(
+              onTap: () async {
                 final ok = await confirm(context,
                     message: 'admin_cancel_this_subscription_now'.tr, danger: true);
                 if (ok) await p.cancel(s.id);
               },
+              builder: (busy, run) => TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: c.danger),
+                icon: busy ? const AppBusySpinner(size: 18) : const Icon(Icons.block_rounded, size: 18),
+                label: Text('admin_cancel_subscription'.tr),
+                onPressed: run,
+              ),
             ),
           ),
       ]),
