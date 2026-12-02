@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_area.dart';
+import 'package:flutter_education_app/design/app_async.dart';
 import 'package:flutter_education_app/design/app_gradients.dart';
 import 'package:flutter_education_app/utils/helpers.dart';
 import 'package:provider/provider.dart';
@@ -566,13 +567,15 @@ class _StatRow extends StatelessWidget {
 
 class _RetryButton extends StatelessWidget {
   final int? remaining;
-  final VoidCallback onTap;
+  final AppAsyncCallback onTap;
 
   const _RetryButton({required this.remaining, required this.onTap});
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => AppAsyncTap(
     onTap: onTap,
+    builder: (busy, run) => GestureDetector(
+    onTap: run,
     child: Container(
       height: 56,
       decoration: BoxDecoration(
@@ -589,7 +592,9 @@ class _RetryButton extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.replay_rounded, color: context.colors.onHero, size: 20),
+          busy
+              ? AppBusySpinner(size: 20, color: context.colors.onHero)
+              : Icon(Icons.replay_rounded, color: context.colors.onHero, size: 20),
           const SizedBox(width: 10),
           Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -617,7 +622,7 @@ class _RetryButton extends StatelessWidget {
         ],
       ),
     ),
-  );
+  ));
 }
 
 // ── Question breakdown tile ───────────────────────────────────────────────────
