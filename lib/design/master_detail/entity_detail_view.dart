@@ -44,7 +44,7 @@ class EntityPanelAction {
 
   final IconData icon;
   final String label;
-  final VoidCallback onPressed;
+  final AppAsyncCallback onPressed;
   final Key? key;
 
   /// Drawn as a danger action where one is possible.

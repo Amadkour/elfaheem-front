@@ -9,15 +9,18 @@
 //   AppChip(label: 'Sara', leading: avatar, onHero: true, selected: true)
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 
 import 'app_area.dart';
+import 'app_async.dart';
 import 'app_motion_kit.dart';
 import 'app_tokens.dart';
 
-class AppChip extends StatelessWidget {
+class AppChip extends StatefulWidget {
   const AppChip({
     super.key,
     required this.label,
@@ -31,7 +34,8 @@ class AppChip extends StatelessWidget {
 
   final String label;
   final bool selected;
-  final VoidCallback? onTap;
+  /// A returned Future makes the chip busy (a ring in place of the icon / avatar) until it completes (D-1937).
+  final AppAsyncCallback? onTap;
   final IconData? icon;
 
   /// The glass chip of a top bar or a hero.
@@ -47,7 +51,16 @@ class AppChip extends StatelessWidget {
   static const double avatar = 26;
 
   @override
+  State<AppChip> createState() => _AppChipState();
+}
+
+class _AppChipState extends State<AppChip> with AppAsyncGuardMixin {
+  @override
   Widget build(BuildContext context) {
+    final w = widget;
+    final label = w.label, selected = w.selected, onHero = w.onHero, leading = w.leading, icon = w.icon, count = w.count;
+    final busy = guardBusy;
+    const height = AppChip.height, avatar = AppChip.avatar;
     final c = context.colors;
     final kit = c.kit;
     final set = AppAreaScope.of(context);
@@ -67,7 +80,7 @@ class AppChip extends StatelessWidget {
     }
     final style = AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600, height: 1.2);
     final radius = BorderRadius.circular(AppRadius.pill);
-    final chip = AnimatedContainer(
+    final chipBody = AnimatedContainer(
       duration: AppMotion.of(context).fast,
       constraints: const BoxConstraints(minHeight: height),
       padding: EdgeInsetsDirectional.only(
@@ -77,32 +90,46 @@ class AppChip extends StatelessWidget {
       decoration: BoxDecoration(color: fill, borderRadius: radius, border: Border.all(color: edge, width: AppBorder.strong)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (leading != null) ...[
-          SizedBox.square(dimension: avatar, child: ClipOval(child: leading)),
+          SizedBox.square(
+              dimension: avatar,
+              child: busy ? Center(child: AppBusySpinner(size: AppIconSize.sm, color: ink)) : ClipOval(child: leading)),
           AppSpace.gapXs,
         ] else if (icon != null) ...[
-          Icon(icon, size: AppIconSize.sm, color: ink),
+          busy ? AppBusySpinner(size: AppIconSize.sm, color: ink) : Icon(icon, size: AppIconSize.sm, color: ink),
           const SizedBox(width: AppSpace.xxs + AppSpace.xxs / 2),
         ],
-        Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+        Flexible(
+            child: Opacity(
+                opacity: busy && leading == null && icon == null ? 0 : 1,
+                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: style))),
         if (count != null) ...[
           const SizedBox(width: AppSpace.xxs + AppSpace.xxs / 2),
           Text(appDigits('$count'), maxLines: 1, style: style.copyWith(color: ink.withValues(alpha: .75))),
         ],
       ]),
     );
-    final tappable = onTap != null;
+    // no icon / avatar to swap: the ring sits over the hidden label so the chip keeps its width
+    final chip = busy && leading == null && icon == null
+        ? Stack(alignment: Alignment.center, children: [
+            chipBody,
+            Positioned.fill(child: Center(child: AppBusySpinner(size: AppIconSize.sm, color: ink))),
+          ])
+        : chipBody;
+    final tappable = w.onTap != null;
+    final VoidCallback? run = tappable && !busy ? () { final f = runGuarded(w.onTap); if (f != null) unawaited(f); } : null;
     return Semantics(
       button: tappable,
       selected: selected,
       label: count == null ? label : '$label, ${appDigits('$count')}',
+      hint: busy ? appBusyText() : null,
       excludeSemantics: true,
-      onTap: onTap,
+      onTap: run,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppTouch.min, minWidth: AppTouch.min),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            onTap: onTap,
+            onTap: run,
             borderRadius: radius,
             splashFactory: NoSplash.splashFactory,
             highlightColor: Colors.transparent,

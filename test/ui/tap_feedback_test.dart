@@ -6,6 +6,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/org/org_page_header.dart' show OrgHeaderButton;
+import 'package:flutter_education_app/features/org/org_page_kit.dart' show OrgPrimaryAction, OrgPrimaryButton;
+import 'package:flutter_education_app/utils/widget/outline_button.dart';
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 import 'package:flutter_education_app/utils/widget/primary_button.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -101,6 +104,70 @@ void main() {
   testWidgets('AppSettingsTile', (tester) async {
     await _check(tester, (f) => SizedBox(width: 300, child: AppSettingsTile(icon: Icons.lock, label: 'Password', onTap: f)),
         find.text('Password'), find.byType(AppBusySpinner), box: find.byType(AppSettingsTile));
+  });
+
+  testWidgets('AppChip', (tester) async {
+    await _check(tester, (f) => AppChip(label: 'Math', icon: Icons.book, onTap: f), find.text('Math'),
+        find.byType(AppBusySpinner), box: find.byType(AppChip));
+  });
+
+  testWidgets('AppChip without an icon keeps its width', (tester) async {
+    await _check(tester, (f) => AppChip(label: 'Math', onTap: f), find.text('Math'), find.byType(AppBusySpinner),
+        box: find.byType(AppChip));
+  });
+
+  testWidgets('AppActionCard', (tester) async {
+    await _check(tester, (f) => SizedBox(width: 300, child: AppActionCard(icon: Icons.book, title: 'Plans', onTap: f)),
+        find.text('Plans'), find.byType(AppBusySpinner), box: find.byType(AppActionCard));
+  });
+
+  testWidgets('OutlineButton', (tester) async {
+    await _check(
+        tester,
+        (f) => SizedBox(
+            width: 300, child: Row(children: [OutlineButton(label: 'Code', color: Colors.teal, icon: Icons.lock, onPressed: f)])),
+        find.text('Code'),
+        find.byType(AppBusySpinner),
+        box: find.byType(OutlinedButton));
+  });
+
+  testWidgets('OrgPrimaryAction (button)', (tester) async {
+    await _check(
+        tester,
+        (f) => OrgPrimaryButton(action: OrgPrimaryAction(icon: Icons.add, label: 'Add', onTap: f)),
+        find.text('Add'),
+        find.byType(AppBusySpinner),
+        box: find.byType(FilledButton));
+  });
+
+  testWidgets('OrgHeaderButton', (tester) async {
+    await _check(tester, (f) => OrgHeaderButton(icon: Icons.edit, label: 'Edit', onTap: f), find.text('Edit'),
+        find.byType(AppBusySpinner), box: find.byType(OrgHeaderButton));
+  });
+
+  testWidgets('AppRowAction in a table row', (tester) async {
+    var calls = 0;
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final never = Completer<void>();
+    await tester.pumpWidget(layoutHost(SizedBox(
+      width: 1000,
+      height: 400,
+      child: AppDataTable<String>(
+        rows: const ['a'],
+        rowId: (r) => r,
+        columns: [AppTableColumn<String>.text(key: 'n', label: 'Name', text: (r) => r, primary: true)],
+        rowActions: (r) => [AppRowAction(icon: Icons.delete, label: 'Del', onTap: () { calls++; return never.future; })],
+      ),
+    )));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.delete));
+    await tester.pump();
+    expect(find.byType(AppBusySpinner), findsOneWidget);
+    await tester.tap(find.byType(AppBusySpinner), warnIfMissed: false);
+    await tester.pump();
+    expect(calls, 1);
   });
 
   testWidgets('AppAsyncTap on a raw button', (tester) async {
