@@ -12,7 +12,6 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_education_app/core/share/external_link.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -23,10 +22,10 @@ import 'package:flutter_education_app/design/app_kit.dart' show showAppSheet, Ap
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/utils/helpers.dart';
 import 'package:flutter_education_app/utils/widget/rating_widget.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_material_open.dart' show openSessionMaterial;
 import 'package:flutter_education_app/features/courses/student/details/course_detail_provider.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
-import 'package:flutter_education_app/features/sessions/video/video_player_screen.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_player_parts.dart' show VodAction, VodInk, VodGlassButton, vodText;
 import 'package:flutter_education_app/core/offline/offline_strings.dart' show offlineT;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale, AppEase;
@@ -598,53 +597,17 @@ class SessionMaterialGrid extends StatelessWidget {
       );
       return;
     }
-    // Protected videos arrive WITHOUT a url (m.requiresPlay): the player fetches
-    // a device-bound stream link via POST .../play, which also counts the view.
-    if (!m.requiresPlay && (m.urlLow == null || m.urlLow!.isEmpty)) {
-      Helpers.showMessage('video_not_available'.tr);
-      return;
-    }
-    final uri = Uri.parse(m.urlLow ?? m.urlHigh ?? '');
-
-    if ([
-      SessionMaterialType.video,
-      SessionMaterialType.recorded,
-    ].contains(m.type)) {
-      final nav = Navigator.of(context); // read now: the tile under the player may be rebuilt or gone later
-      final reload = _reloader(context);
-      nav.push(
-        MaterialPageRoute<void>(
-          builder: (_) => VideoPlayerScreen(
-            autoPlay: true,
-            startFullScreen: false,
-            material: m,
-            playlist: materials,
-            actionsFor: isTeacher && materialStudioOn ? (cur) => _studioActions(nav, reload, cur) : null,
-          ),
-        ),
-      );
-    } else if (m.type == SessionMaterialType.image) {
-      await showDialog<void>(
-        context: context,
-        builder: (_) =>
-            MaterialImageViewerDialog(url: m.urlLow!, title: m.name),
-      );
-      if (!isTeacher && context.mounted) {
-        await context.read<CourseDetailProvider>().markMaterialComplete(
-          session.id,
-          m.id,
-        );
-      }
-    } else {
-      if (await openExternalLink(uri.toString())) {
-        if (!isTeacher && context.mounted) {
-          await context.read<CourseDetailProvider>().markMaterialComplete(
-            session.id,
-            m.id,
-          );
-        }
-      }
-    }
+    // the one opener (D-1938): player, image viewer or outside the app
+    final nav = Navigator.of(context); // read now: the tile under the player may be rebuilt or gone later
+    final reload = _reloader(context);
+    final progress = isTeacher ? null : context.read<CourseDetailProvider>();
+    await openSessionMaterial(
+      context,
+      m,
+      playlist: materials,
+      actionsFor: isTeacher && materialStudioOn ? (cur) => _studioActions(nav, reload, cur) : null,
+      onViewed: progress == null ? null : () => progress.markMaterialComplete(session.id, m.id),
+    );
   }
 
   // ── Studio (D-315) ─────────────────────────────────────────────────────────

@@ -27,6 +27,9 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/attendance/attendance_course_entry.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_bookmark_api.dart' show CourseBookmarkStep;
+import 'package:flutter_education_app/features/courses/course_space/course_material_open.dart';
+import 'package:flutter_education_app/features/courses/course_space/subject_lesson_panel.dart' show SubjectLessonTab;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart' show kRoadmapTab;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_tab.dart';
 import 'package:flutter_education_app/utils/widget/app_navigator.dart' show AppNavigator;
@@ -998,7 +1001,7 @@ class _CoursePageState extends State<_CoursePage> {
   Future<void> _openSubjectExam(CourseDetailProvider p, int id) =>
       openSubjectExam(context, p, id, onExamsPage: () => _openSubjectTab('exam'));
 
-  void _openSubjectLesson(CourseDetailProvider p, SessionModel s, int number) {
+  void _openSubjectLesson(CourseDetailProvider p, SessionModel s, int number, {SubjectLessonTab? initialTab}) {
     if (s.isLive && !s.hasRecording && s.totalMaterial == 0) {
       // a class still to come: nothing to open yet
       showAppNotice('sb_subj_opens_before'.tr);
@@ -1015,8 +1018,33 @@ class _CoursePageState extends State<_CoursePage> {
       onNext: after == null || !p.isSessionUnlockedById(after.id) || after.isLiveActive
           ? null
           : () => _openSubjectLesson(p, after, number + 1),
+      initialTab: initialTab,
     );
   }
+
+  /// The book's Continue (D-1938): the exact material where the student stopped (a video at its position), else
+  /// that lesson's panel — on its exams when the lesson is only an exam — else the lessons page.
+  Future<void> _openBookStep(CourseDetailProvider p, CourseBookmarkStep step, String title, String teacher) =>
+      openCourseMaterial(
+        context,
+        sessionId: step.sessionId,
+        materialId: step.materialId,
+        positionSeconds: step.positionSeconds,
+        locked: step.locked || !p.isSessionUnlockedById(step.sessionId),
+        links: CourseMaterialLinks(
+          loadMaterials: (sid) => loadSubjectMaterials(context, p, sid),
+          openLesson: (sid) {
+            final i = p.sessions.indexWhere((s) => s.id == sid);
+            if (i < 0) return false;
+            final s = p.sessions[i];
+            final examOnly = s.totalMaterial == 0 && p.examGates[s.id]?.firstPending != null;
+            _openSubjectLesson(p, s, i + 1, initialTab: examOnly ? SubjectLessonTab.quiz : null);
+            return true;
+          },
+          openLessons: () => _openSubjectLessons(p, title, teacher),
+          onViewed: (sid, mid) => p.markMaterialComplete(sid, mid),
+        ),
+      );
 
   List<SubjectStep> _subjectSteps(CourseDetailProvider p, String teacher) => subjectStepsOf(
         p,
@@ -1113,6 +1141,7 @@ class _CoursePageState extends State<_CoursePage> {
       courseId: int.tryParse(c.id),
       imageUrl: c.imageUrl.isNotEmpty ? c.imageUrl : null,
       onCertificate: (_) => openCourseCertificates(context),
+      onBookStep: (step) => _openBookStep(p, step, title, teacherName),
       title: title,
       subject: c.setup.subject?.nameEn ?? c.setup.subject?.nameAr ?? c.category?.nameEn ?? c.category?.nameAr,
       grade: _subjectGrade(c),

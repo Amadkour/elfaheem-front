@@ -26,6 +26,7 @@ import 'package:flutter_education_app/features/courses/student/details/course_de
 import 'package:flutter_education_app/features/exams/legacy/student/student_course_exams_widget.dart' show openStudentExam;
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_provider.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
+import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
 
 /// Wraps [child] in the course screen's own providers (read from [context]), so a pushed route or a sheet keeps them.
@@ -165,6 +166,7 @@ Future<void> openSubjectLessonPanel(
   required int number,
   Future<void> Function(int examId)? onOpenExam,
   VoidCallback? onNext,
+  SubjectLessonTab? initialTab,
 }) {
   if (!p.isSessionUnlockedById(s.id)) {
     showAppNotice('sb_subj_locked'.tr);
@@ -183,10 +185,21 @@ Future<void> openSubjectLessonPanel(
           gate: p.examGates[s.id],
           onOpenExam: onOpenExam,
           onNext: onNext,
+          initialTab: initialTab,
         ),
       ),
     ),
   );
+}
+
+/// The materials of session [sessionId] in order (the course screen's TeacherCourseScreenProvider cache, one
+/// request when not loaded yet); null when the page does not know the session or the load failed (D-1938).
+Future<List<SessionMaterialModel>?> loadSubjectMaterials(BuildContext context, CourseDetailProvider p, int sessionId) async {
+  final s = p.sessions.where((x) => x.id == sessionId).firstOrNull;
+  if (s == null) return null;
+  final tp = context.read<TeacherCourseScreenProvider>();
+  await tp.fetchMaterials(s.toTeacher);
+  return (tp.materialLoaded[sessionId] ?? false) ? tp.materialsFor(sessionId) : null;
 }
 
 /// "دروس المادة": the path on its own page, rebuilt from the provider as sessions page in.

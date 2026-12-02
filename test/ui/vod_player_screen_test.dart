@@ -286,6 +286,30 @@ void main() {
     expect(ScreenSecurity.instance.isProtected, isFalse);
   }, variant: _ios);
 
+  group('startAt (the course book\'s Continue, D-1938)', () {
+    _FakeVc? vc;
+    setUp(() {
+      vc = null;
+      VideoPlayerScreen.debugController = (url) {
+        made.add(url.toString());
+        return vc = _FakeVc(url);
+      };
+    });
+
+    testWidgets('no position saved on this device: the lecture starts at the server\'s position', (tester) async {
+      await open(tester, VideoPlayerScreen(material: _one, startAt: const Duration(minutes: 5)));
+      expect(vc!.value.position, const Duration(minutes: 5));
+      await back(tester);
+    }, variant: _ios);
+
+    testWidgets('this device\'s own saved position wins over startAt', (tester) async {
+      SharedPreferences.setMockInitialValues({'vod_pos_4_11': const Duration(minutes: 12).inMilliseconds});
+      await open(tester, VideoPlayerScreen(material: _one, startAt: const Duration(minutes: 5)));
+      expect(vc!.value.position, const Duration(minutes: 12));
+      await back(tester);
+    }, variant: _ios);
+  });
+
   testWidgets('another protected screen closing never switches the player\'s protection off', (tester) async {
     final exam = Object();
     await ScreenSecurity.instance.protect(exam);

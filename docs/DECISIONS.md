@@ -6237,3 +6237,13 @@ Owner: "every button takes time, I press many times until it opens". Two causes 
 - Guards: `test/perf/idle_frames_test.dart` (every role home on a phone, the desktop shell once, and the course page: no scheduled
   frame for 3 s once settled; a failure names where the running tickers started; allowlist with reasons) and
   `test/perf/deferred_tap_guard_test.dart` (no direct `loadLibrary()`, no `await loadDeferred(` in tap code).
+
+## D-1938 — the course book's Continue opens the exact material (2026-12-02)
+`SubjectSpace.onBookStep` was never wired, so Continue fell back to the lesson panel. The server's bookmark steps now
+carry `material_type`, `position_seconds` (the session view's position) and `locked`, plus `resume` (the last step
+while unfinished). Continue opens `resume`, else `next`, through `openCourseMaterial`
+(`course_space/course_material_open.dart`): one materials load, then the material itself — a video in the one player
+at the saved position (`VideoPlayerScreen.startAt`; this device's own saved position wins), an image in the viewer, a
+pdf / file outside. Fallbacks: locked or a whole-session step → the lesson panel (an exam-only lesson opens on its
+exams); a gone material → a notice + the lesson panel; a session the page does not know → the lessons page. The
+grid's and the lesson panel's openers were EXTRACTED into `openSessionMaterial`, the one place that opens a material.

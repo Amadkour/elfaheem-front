@@ -79,7 +79,7 @@ Widget demoSubjectSpace({
   bool bookAuto = true,
   CourseBookmarkState? bookmark,
   ImageProvider? image,
-  void Function(int sessionId, int? materialId)? onBookStep,
+  void Function(CourseBookmarkStep step)? onBookStep,
   void Function(int certificateId)? onCertificate,
 }) =>
     SubjectSpace(
