@@ -44,7 +44,22 @@ void main() {
     });
   }
 
-  testWidgets('a 4th loop under one budget is parked', (tester) async {
+  testWidgets('a loop rests while another route covers its page, and starts again on the way back', (tester) async {
+    await tester.pumpWidget(kitHost(const AppBreathe(child: _dot), area: AppArea.home));
+    await tester.pump(const Duration(milliseconds: 100));
+    final c = _controllers(tester).single;
+    expect(c.isAnimating, isTrue);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.push(PageRouteBuilder<void>(opaque: false, pageBuilder: (_, _, _) => const SizedBox()));
+    await tester.pump();
+    expect(c.isAnimating, isFalse);
+    nav.pop();
+    await tester.pump();
+    expect(c.isAnimating, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a 2nd loop under one budget is parked (D-1936: one loop per screen)', (tester) async {
     await tester.pumpWidget(kitHost(
         const Row(mainAxisSize: MainAxisSize.min, children: [
           AppBreathe(child: _dot),
@@ -55,7 +70,7 @@ void main() {
         area: AppArea.home));
     await tester.pump(const Duration(milliseconds: 100));
     final running = _controllers(tester).where((c) => c.isAnimating).length;
-    expect(running, 3);
+    expect(running, 1);
     await tester.pumpWidget(const SizedBox());
   });
 }

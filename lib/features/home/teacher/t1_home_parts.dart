@@ -19,6 +19,7 @@ import 'package:flutter_education_app/core/home/me_home.dart' show MeLiveRoom;
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
+import 'package:flutter_education_app/design/motion/motion_budget.dart' show ScreenLoop;
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppOdometer, AppPressScale;
@@ -202,13 +203,13 @@ class T1LiveCard extends StatefulWidget {
   State<T1LiveCard> createState() => _T1LiveCardState();
 }
 
-class _T1LiveCardState extends State<T1LiveCard> with SingleTickerProviderStateMixin {
+class _T1LiveCardState extends State<T1LiveCard> with SingleTickerProviderStateMixin, ScreenLoop {
   late final AnimationController _halo = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat(reverse: true);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    syncMotionLoop(context, _halo); // M8 halo: parked under Reduce motion
+    syncMotionLoop(context, _halo, granted: loopGranted); // M8 halo: parked under Reduce motion
   }
 
   @override
@@ -234,7 +235,7 @@ class _T1LiveCardState extends State<T1LiveCard> with SingleTickerProviderStateM
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          AnimatedBuilder(
+          RepaintBoundary(child: AnimatedBuilder(
             animation: _halo,
             builder: (context, _) => Container(
               width: AppSpace.sm,
@@ -243,7 +244,7 @@ class _T1LiveCardState extends State<T1LiveCard> with SingleTickerProviderStateM
                 BoxShadow(color: c.onHero.withValues(alpha: .45 * (1 - _halo.value)), blurRadius: AppSpace.xs + AppSpace.xs * _halo.value, spreadRadius: AppSpace.xxs * _halo.value),
               ]),
             ),
-          ),
+          )),
           const SizedBox(width: AppSpace.xs),
           Expanded(
             child: Text(

@@ -125,8 +125,14 @@ ThemeData displayTheme(ThemeData theme, DisplayPrefs p) {
 /// [rest] while the person (or the system) asked for less motion. Call it from didChangeDependencies — it sees the
 /// MediaQuery change, so turning the setting on stops loops already on screen. Loops that tell something (a
 /// spinner, a recording indicator, a typing cursor) keep moving.
-void syncMotionLoop(BuildContext context, AnimationController c, {bool reverse = false, double rest = 1}) {
-  if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+///
+/// D-1936: it also rests while its page is not the current route (another page or a dialog on top: the route's
+/// status is a dependency, so it starts again on the way back) and when [granted] is false (the screen's one loop
+/// went to another widget, see [ScreenLoop]). A loop repainting every frame kept taps waiting.
+void syncMotionLoop(BuildContext context, AnimationController c,
+    {bool reverse = false, double rest = 1, bool granted = true}) {
+  final covered = !(ModalRoute.isCurrentOf(context) ?? true);
+  if ((MediaQuery.maybeDisableAnimationsOf(context) ?? false) || covered || !granted) {
     c.stop();
     c.value = rest;
   } else if (!c.isAnimating) {

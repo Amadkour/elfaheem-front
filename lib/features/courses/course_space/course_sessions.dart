@@ -31,6 +31,7 @@ import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart' show arabicPluralForm;
 import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
+import 'package:flutter_education_app/design/motion/motion_budget.dart' show ScreenLoop;
 import 'package:flutter_education_app/design/app_kit.dart'
     show AppCard, AppSpace, AppRadius, AppType, AppIconSize, AppBorder, AppShadow, AppTouch, AppMotion, AppBlockColors, AppBlockTone,
         appInk, appInkOn, appInkOnFill, appTintOn;
@@ -659,14 +660,14 @@ class _Halo extends StatefulWidget {
   State<_Halo> createState() => _HaloState();
 }
 
-class _HaloState extends State<_Halo> with SingleTickerProviderStateMixin {
+class _HaloState extends State<_Halo> with SingleTickerProviderStateMixin, ScreenLoop {
   late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))
     ..repeat();
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    syncMotionLoop(context, _a);
+    syncMotionLoop(context, _a, granted: loopGranted);
   }
 
   @override
@@ -676,7 +677,7 @@ class _HaloState extends State<_Halo> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
+  Widget build(BuildContext context) => RepaintBoundary(child: AnimatedBuilder(
     animation: _a,
     builder: (_, child) {
       final t = Curves.easeOut.transform(_a.value);
@@ -691,7 +692,7 @@ class _HaloState extends State<_Halo> with SingleTickerProviderStateMixin {
       );
     },
     child: widget.child,
-  );
+  ));
 }
 
 /// The kind of a session as a soft tile at the card's start: live · recorded · section.
@@ -1172,14 +1173,14 @@ class _Pulse extends StatefulWidget {
   State<_Pulse> createState() => _PulseState();
 }
 
-class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin, ScreenLoop {
   late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))
     ..repeat(reverse: true);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    syncMotionLoop(context, _a, reverse: true);
+    syncMotionLoop(context, _a, reverse: true, granted: loopGranted);
   }
 
   @override
@@ -1189,10 +1190,10 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => FadeTransition(
+  Widget build(BuildContext context) => RepaintBoundary(child: FadeTransition(
     opacity: Tween(begin: 0.35, end: 1.0).animate(_a),
     child: Container(width: 6, height: 6, decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle)),
-  );
+  ));
 }
 
 // ═════════════════════════════════════════════════════════════════════════════

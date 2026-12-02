@@ -6,7 +6,7 @@
 // homes still land on the root navigator (AppTabNavigator hands them up).
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter_education_app/core/routing/app_routes.dart';
-import 'dart:async' show unawaited;
+import 'dart:async' show Completer, unawaited;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
@@ -86,9 +86,11 @@ class AppNavigator {
   /// The org dashboard is the root navigator's top (its own tab pages included).
   static bool get _onOrgDashboard => topRouteObserver.rootRoute?.settings.name == '/org_dashboard';
 
-  /// Runs [run] once the deferred part [id] is loaded (web: downloaded on the first deep link into it).
+  /// Runs [run] once the deferred part [id] is loaded (web: downloaded on the first deep link into it). D-1936: the
+  /// download shows a progress bar on top of the app, and a second tap while it runs is ignored: its future never
+  /// completes, so the caller's chain simply stops, as if the tap had not been made.
   static Future<T> _deferred<T>(String id, Future<void> Function() load, Future<T> Function() run) async {
-    await loadDeferred(id, load);
+    if (!await loadDeferredShown(id, load)) return Completer<T>().future;
     return run();
   }
 

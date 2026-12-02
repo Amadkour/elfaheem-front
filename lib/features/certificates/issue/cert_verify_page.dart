@@ -11,6 +11,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferredShown;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/design/app_area.dart' show AppArea;
 
@@ -149,8 +150,7 @@ class _CertVerifyPageState extends State<CertVerifyPage> {
   }
 
   static Future<String?> _openCamera(BuildContext context) async {
-    await scanner.loadLibrary();
-    if (!context.mounted) return null;
+    if (!await loadDeferredShown('org_join_scan', scanner.loadLibrary) || !context.mounted) return null;
     return scanner.openQrScanner(
       context,
       parse: (raw) => (raw ?? '').trim().isEmpty ? null : raw,

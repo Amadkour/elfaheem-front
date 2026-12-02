@@ -16,6 +16,7 @@
 library;
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferredShown;
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_errors.dart' show AppFixActions;
 import 'package:flutter_education_app/main.dart' show navigatorKey;
@@ -77,8 +78,7 @@ Future<void> runOrgFix(BuildContext? context, ({OrgFix fix, int? councilId}) fix
   final ctx = context != null && context.mounted ? context : navigatorKey.currentContext;
   if (ctx == null) return;
   final nav = Navigator.of(ctx);
-  await gov.loadLibrary();
-  if (!ctx.mounted) return;
+  if (!await loadDeferredShown('gov_wiring', gov.loadLibrary) || !ctx.mounted) return;
   final orgId = gov.govOrgIdOf(ctx);
   switch (fix.fix) {
     case OrgFix.members:

@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
-import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferred;
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferredShown;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart';
 import 'package:flutter_education_app/design/export_hub/export_flow.dart' deferred as export_flow;
@@ -222,9 +222,8 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
     if (b == null) return;
     final export = bilingualExport(() => examHubResultsExport(b));
     export.brandColor ??= (context.colors.primary.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
-    await loadDeferred('export_flow', export_flow.loadLibrary);
-    await loadDeferred('export_layout', export_layout.loadLibrary);
-    if (!mounted) return;
+    if (!await loadDeferredShown('export_flow', export_flow.loadLibrary)) return;
+    if (!await loadDeferredShown('export_layout', export_layout.loadLibrary) || !mounted) return;
     if (export_layout.exportLayoutEnabled) {
       await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => export_layout.ExportLayoutPage(export: export, initialStep: 2)));
     } else {

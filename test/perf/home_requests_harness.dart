@@ -152,8 +152,10 @@ Future<StorageService> _storage() async {
   return StorageService.getInstance();
 }
 
-/// Opens [screen] as [role] over the fake backend, then pulls to refresh, and returns what was requested.
-Future<HomeMetrics> measureHome(WidgetTester tester, String role, Widget screen, {bool memberOfOrg = false}) async {
+/// Pumps [screen] as [role] over the fake backend in a [size] window (installed and torn down with the test) and
+/// returns the fake API. No time passes yet.
+Future<FakeApi> pumpHome(WidgetTester tester, String role, Widget screen,
+    {bool memberOfOrg = false, Size size = const Size(400, 900)}) async {
   // the home-first gate is what a signed-in start does (D-1930): measured with it on, as on a device
   StartupGate.enabled = true;
   addTearDown(() => StartupGate.enabled = false);
@@ -163,7 +165,7 @@ Future<HomeMetrics> measureHome(WidgetTester tester, String role, Widget screen,
   api.install();
   addTearDown(api.uninstall);
   AppModeController.applyContext = (_) {};
-  tester.view.physicalSize = const Size(400, 900);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(() {
     tester.view.resetPhysicalSize();
@@ -175,6 +177,12 @@ Future<HomeMetrics> measureHome(WidgetTester tester, String role, Widget screen,
     providers: appProviders(storage: storage, api: ApiClient()),
     child: ThemeConfigScope(provider: theme, child: MaterialApp(navigatorKey: navigatorKey, home: screen)),
   ));
+  return api;
+}
+
+/// Opens [screen] as [role] over the fake backend, then pulls to refresh, and returns what was requested.
+Future<HomeMetrics> measureHome(WidgetTester tester, String role, Widget screen, {bool memberOfOrg = false}) async {
+  final api = await pumpHome(tester, role, screen, memberOfOrg: memberOfOrg);
   // 3 s of app time: every answer takes 100 ms, so a 5-step waterfall still lands inside
   for (var i = 0; i < 30; i++) {
     await tester.pump(const Duration(milliseconds: 100));
