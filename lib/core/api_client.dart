@@ -17,6 +17,7 @@ import 'package:path/path.dart' as p;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/token_storage.dart';
 import 'package:flutter_education_app/core/cert_pin.dart';
+import 'enc_x25519_io.dart' if (dart.library.js_interop) 'enc_x25519_web.dart';
 import 'package:flutter_education_app/core/offline/app_connectivity.dart' show ReachabilityInterceptor;
 import 'package:flutter_education_app/core/attention/decision_refresh.dart';
 import 'package:flutter_education_app/main.dart';
@@ -873,6 +874,17 @@ class _EncryptionInterceptor extends Interceptor {
   }
 
   Future<_EncSession> _handshakeNow() async {
+    // Web: the browser's own X25519 when it has one (the Dart one costs a few hundred ms at start-up).
+    final native = kIsWeb ? await nativeX25519() : null;
+    if (native != null) {
+      final res = await _bare().post(
+        '/api/v1/security/handshake',
+        data: {'client_public_key': base64Encode(native.publicKey)},
+      );
+      final sharedBytes = await native.derive(base64Decode(res.data['server_public_key'] as String));
+      final derived = await _kdfAlgo.deriveKey(secretKey: SecretKey(sharedBytes), nonce: _hkdfSalt, info: _hkdfInfo);
+      return _session = _EncSession(res.data['session_id'] as String, derived);
+    }
     final algo = X25519();
     final clientKeyPair = await algo.newKeyPair();
     final clientPublic = await clientKeyPair.extractPublicKey();
