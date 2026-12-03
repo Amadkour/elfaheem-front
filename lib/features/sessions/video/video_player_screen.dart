@@ -39,6 +39,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/sessions/video/vod_player_parts.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_listen.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_lesson_page.dart';
+import 'package:flutter_education_app/features/notebook/notebook_workspace.dart' show NotebookVideoLink, NotebookWorkspace;
 import 'package:flutter_education_app/features/home/student/models.dart' show SessionModel;
 import 'package:flutter_education_app/core/share/external_link.dart' show openExternalLink;
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -222,6 +223,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
 
   // ── UI state ──────────────────────────────────────────────────────────────
   bool _isFullScreen = false;
+
+  /// The notebook open beside the lesson (the student's lesson page only).
+  bool _notesOpen = false;
   bool _isLocked = false;
   bool _lockHint = false;
   bool _controlsShown = true;
@@ -1601,12 +1605,20 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       removeRight: true,
       child: _buildPlayerBody(),
     );
+    final notesOn = _notesOpen && !AppConfig.disableList.contains('course.notebook');
+    // writing under the video on a phone: a smaller video, smaller still while the keyboard is up
+    final phoneH = !notesOn
+        ? (w * 0.78).clamp(300.0, 440.0).toDouble()
+        : MediaQuery.viewInsetsOf(context).bottom > 0
+            ? 160.0
+            : (w * 9 / 16).clamp(180.0, 280.0).toDouble();
     final player = wide
         ? ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.cardWide),
             child: AspectRatio(aspectRatio: 16 / 9, child: box),
           )
-        : SizedBox(height: (w * 0.78).clamp(300.0, 440.0).toDouble(), child: box);
+        : SizedBox(height: phoneH, child: box);
+    final lessonTitle = here >= 0 ? lessons[here].name : _mat.name;
     SessionMaterialModel? summary;
     for (final m in widget.playlist ?? const <SessionMaterialModel>[]) {
       if (m.type == SessionMaterialType.pdf || m.type == SessionMaterialType.document) {
@@ -1633,8 +1645,29 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
           onSummary: summary == null || (summary.urlLow ?? summary.urlHigh ?? '').isEmpty
               ? null
               : () => openExternalLink(summary!.urlLow ?? summary.urlHigh!),
+          notesOpen: notesOn,
+          onNotes: AppConfig.disableList.contains('course.notebook') ? null : () => setState(() => _notesOpen = !_notesOpen),
         ),
       ),
+      notes: !notesOn
+          ? null
+          : NotebookWorkspace(
+              // another lesson in place: its own notes (what was written is saved as the old one goes)
+              key: ValueKey('vod.notes.${_mat.sessionId}'),
+              courseId: int.tryParse('${p.course.id}') ?? 0,
+              subjectId: p.course.setup.subject?.id,
+              lessonId: _mat.sessionId == 0 ? null : _mat.sessionId,
+              video: NotebookVideoLink(
+                position: () => _vc?.value.position ?? Duration.zero,
+                seek: (at) {
+                  final vc = _vc;
+                  if (vc == null || !_vcReady) return;
+                  vc.seekTo(at);
+                  if (!vc.value.isPlaying) vc.play();
+                },
+                lessonTitle: lessonTitle,
+              ),
+            ),
       list: VodLessonList(
         position: here >= 0 ? here + 1 : null,
         total: lessons.length,

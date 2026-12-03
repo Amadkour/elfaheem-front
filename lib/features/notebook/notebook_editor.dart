@@ -72,6 +72,7 @@ class NotebookTypedEditor extends StatefulWidget {
     required this.kind,
     required this.onKind,
     this.autofocus = true,
+    this.onLine,
   });
 
   final String caption;
@@ -83,6 +84,9 @@ class NotebookTypedEditor extends StatefulWidget {
   final NoteBlockKind kind;
   final ValueChanged<NoteBlockKind> onKind;
   final bool autofocus;
+
+  /// The line being typed changed (the workspace saves by itself a moment after the student stops).
+  final VoidCallback? onLine;
 
   @override
   State<NotebookTypedEditor> createState() => _NotebookTypedEditorState();
@@ -144,6 +148,7 @@ class _NotebookTypedEditorState extends State<NotebookTypedEditor> {
               const SizedBox(height: AppSpace.xs),
               for (final (i, b) in widget.blocks.indexed)
                 GestureDetector(
+                  key: ValueKey('nb.block.$i'),
                   behavior: HitTestBehavior.opaque,
                   onLongPress: () => _remove(i),
                   child: NotebookBlockView(block: b),
@@ -157,6 +162,7 @@ class _NotebookTypedEditorState extends State<NotebookTypedEditor> {
                 minLines: 1,
                 maxLines: null,
                 textInputAction: TextInputAction.next,
+                onChanged: widget.onLine == null ? null : (_) => widget.onLine!(),
                 onSubmitted: (_) => _commit(),
                 onEditingComplete: _commit,
                 cursorColor: c.kit.live.color,

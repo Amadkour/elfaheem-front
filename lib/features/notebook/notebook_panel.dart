@@ -22,6 +22,7 @@ import 'package:flutter_education_app/features/notebook/notebook_api.dart';
 import 'package:flutter_education_app/features/notebook/notebook_editor.dart';
 import 'package:flutter_education_app/features/notebook/notebook_models.dart';
 import 'package:flutter_education_app/features/notebook/notebook_paper.dart';
+import 'package:flutter_education_app/features/notebook/notebook_workspace.dart' show NotebookFullScreenPage;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
 /// The notebook's kill switch.
@@ -285,6 +286,31 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
     return _mode == NotebookMode.view ? _view(context) : _edit(context);
   }
 
+  /// The panel closes and the notebook opens on its own page (tabs, two pages side by side, saved as you write).
+  void _fullScreen() {
+    final nav = Navigator.of(context);
+    nav.pop();
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotebookFullScreenPage(
+          courseId: widget.courseId,
+          subjectId: widget.subjectId,
+          subjectTitle: widget.subjectTitle,
+          api: widget.api,
+        ),
+      ),
+    );
+  }
+
+  Widget _fullScreenButton() => Align(
+    child: AppButton.ghost(
+      key: const ValueKey('nb.fullscreen'),
+      label: 'nb_ws_fullscreen'.tr,
+      icon: Icons.open_in_full_rounded,
+      onPressed: _fullScreen,
+    ),
+  );
+
   static const _pad = EdgeInsets.all(AppSpace.md);
 
   Widget _view(BuildContext context) {
@@ -299,12 +325,18 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
       return Center(
         child: SingleChildScrollView(
           padding: _pad,
-          child: AppEmpty(
-            icon: Icons.edit_note_rounded,
-            title: 'sb_nb_empty_title'.tr,
-            message: 'sb_nb_empty_msg'.tr,
-            actionLabel: 'sb_nb_write_note'.tr,
-            onAction: () => _write(NotebookMode.type),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppEmpty(
+                icon: Icons.edit_note_rounded,
+                title: 'sb_nb_empty_title'.tr,
+                message: 'sb_nb_empty_msg'.tr,
+                actionLabel: 'sb_nb_write_note'.tr,
+                onAction: () => _write(NotebookMode.type),
+              ),
+              _fullScreenButton(),
+            ],
           ),
         ),
       );
@@ -348,6 +380,8 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
             onType: () => _write(NotebookMode.type),
             onPen: () => _write(NotebookMode.pen),
           ),
+          const SizedBox(height: AppSpace.sm),
+          _fullScreenButton(),
         ],
       ),
     );

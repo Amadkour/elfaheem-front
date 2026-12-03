@@ -14,6 +14,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/notebook/notebook_models.dart';
+import 'package:flutter_education_app/features/notebook/notebook_workspace.dart' show NotebookStampChip, notebookStampOf;
 
 /// The ruled lines' pitch: one line of the sheet.
 const double kNotebookLine = AppSpace.xl;
@@ -177,6 +178,26 @@ class NotebookBlockView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // "⏱ 12:34 …" written beside a video: the time as a chip (it seeks when the video is there), then the line
+    final stamp = switch (block.kind) {
+      NoteBlockKind.paragraph || NoteBlockKind.bullet || NoteBlockKind.highlight => notebookStampOf(block.text),
+      _ => null,
+    };
+    if (stamp != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs / 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            NotebookStampChip(at: stamp.at, label: stamp.label),
+            if (stamp.rest.isNotEmpty) ...[
+              const SizedBox(width: AppSpace.xs),
+              Expanded(child: NotebookBlockView(block: NoteBlock(block.kind, stamp.rest))),
+            ],
+          ],
+        ),
+      );
+    }
     final body = AppType.body(context).copyWith(color: c.textDark);
     final line = _ruled(body.fontSize ?? 14);
     switch (block.kind) {
