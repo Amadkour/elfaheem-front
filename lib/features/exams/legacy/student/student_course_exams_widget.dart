@@ -9,7 +9,8 @@ import 'package:flutter_education_app/features/exams/legacy/student/exam_tr.dart
 import 'package:flutter_education_app/features/exams/legacy/student/exam_ui.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_api.dart';
 import 'package:flutter_education_app/features/exams/engine_exams_section.dart';
-import 'package:flutter_education_app/features/exams/legacy/student/student_exam_detail_screen.dart';
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferredShown;
+import 'package:flutter_education_app/features/exams/legacy/student/student_exam_detail_screen.dart' deferred as exam_detail;
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_provider.dart';
 
 /// Opens [exam] the same way the course exam list does: passcode sheet first
@@ -45,12 +46,16 @@ Future<void> openStudentExam(
     }
   }
 
+  if (!await loadDeferredShown('student_exam_detail', exam_detail.loadLibrary) || !context.mounted) {
+    prov.onFlowFinished = null;
+    return;
+  }
   await Navigator.push(
     context,
     MaterialPageRoute(
       builder: (_) => ChangeNotifierProvider.value(
         value: prov,
-        child: StudentExamDetailScreen(exam: exam),
+        child: exam_detail.StudentExamDetailScreen(exam: exam),
       ),
     ),
   );

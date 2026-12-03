@@ -11,9 +11,10 @@ import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMapList, t;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
-import 'package:flutter_education_app/features/exams/exam_result_screen.dart';
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferredShown;
+import 'package:flutter_education_app/features/exams/exam_result_screen.dart' deferred as exam_result;
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examOpensAt, examOpensText, examStartBlockText;
-import 'package:flutter_education_app/features/exams/exam_taking_screen.dart';
+import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' deferred as exam_taking;
 import 'package:flutter_education_app/features/exams/offline/offline_exam_screen.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_service.dart';
 
@@ -199,12 +200,14 @@ class _EngineExamsSectionState extends State<EngineExamsSection> {
         passcode = await _askPasscode();
         if (passcode == null || !mounted) return;
       }
-      await openEngineExam(context, exam, passcode: passcode);
+      if (!await loadDeferredShown('exam_taking', exam_taking.loadLibrary) || !mounted) return;
+      await exam_taking.openEngineExam(context, exam, passcode: passcode);
       if (mounted) await _load();
       return;
     }
     if (results.isNotEmpty && mounted) {
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => ExamResultScreen(result: results.last, examTitle: '${exam['title'] ?? ''}')));
+      if (!await loadDeferredShown('exam_result', exam_result.loadLibrary) || !mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => exam_result.ExamResultScreen(result: results.last, examTitle: '${exam['title'] ?? ''}')));
       return;
     }
     // nothing to open yet: say why (when it opens, no attempt left, ended) — never a silent tap

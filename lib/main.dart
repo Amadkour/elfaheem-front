@@ -68,16 +68,10 @@ import 'package:flutter_education_app/features/attendance/attendance_push.dart';
 import 'package:flutter_education_app/features/attendance/attendance_store.dart';
 import 'package:flutter_education_app/features/attendance/attendance_teacher_banner.dart';
 import 'package:flutter_education_app/features/guest/guest_live_api.dart' show guestLiveTokenFromRoute, legacyHashRoute;
-import 'package:flutter_education_app/features/guest/guest_live_page.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_logic.dart' show certVerifyTokenFromRoute;
 import 'package:flutter_education_app/features/certificates/issue/cert_verify_logic.dart' show isCertVerifyHomeRoute;
-import 'package:flutter_education_app/features/certificates/issue/cert_verify_page.dart';
 import 'design/export/export_studio_api.dart' show exportLinkTokenFromRoute;
-import 'package:flutter_education_app/features/exports/export_link_open_page.dart';
-import 'package:flutter_education_app/features/exports/export_links_page.dart';
-import 'package:flutter_education_app/features/exports/export_log_page.dart';
-import 'package:flutter_education_app/features/exports/export_schedules_page.dart';
-import 'package:flutter_education_app/features/exports/exports_center_page.dart';
+import 'package:flutter_education_app/features/exports/export_link_open_page.dart' show ExportLinkPending;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistantHost;
 import 'features/org/org_invitation_prompt.dart' show OrgInvitationPromptHost;
@@ -93,7 +87,6 @@ import 'package:flutter_education_app/features/messaging/notification/admin_mess
 import 'package:flutter_education_app/features/messaging/notification/notification_service.dart';
 import 'package:flutter_education_app/features/messaging/inbox/inbox_page.dart' show InboxPage, inboxRouteTab;
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_hub.dart' show CoursePageLoader;
-import 'package:flutter_education_app/features/calendar/calendar_screen.dart';
 import 'package:flutter_education_app/features/profile/change_password_widget.dart';
 import 'package:flutter_education_app/features/profile/update_account_widget.dart';
 import 'package:flutter_education_app/features/payments/subscription/subscription_screen.dart';
@@ -104,20 +97,10 @@ import 'package:flutter_education_app/features/courses/student/details/course_li
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart' show PublicProfileScreen;
 import 'core/share/app_links.dart';
 import 'package:flutter_education_app/features/share/share_link_page.dart';
-import 'package:flutter_education_app/features/records/record_guest_page.dart' show GuestMediaKind, GuestRecordPage;
 import 'package:flutter_education_app/features/records/records_guests_api.dart' show isGuestRecordToken;
-import 'package:flutter_education_app/features/live/meeting_links_page.dart';
-import 'package:flutter_education_app/features/store/store_item_page.dart';
-import 'package:flutter_education_app/features/games/game_play_page.dart' show GamePlayPage;
-import 'package:flutter_education_app/features/games/games_models.dart' show GameSummary;
-import 'package:flutter_education_app/features/games/games_progress.dart' show GamesProgressPage;
-import 'package:flutter_education_app/features/games/learner/challenges.dart' show ChallengePage, challengeCodeFromRoute, gamesChallengesOff;
-import 'package:flutter_education_app/features/nahw/nahw_lesson_page.dart' show NahwLessonPage;
+import 'package:flutter_education_app/features/games/learner/challenges.dart' show challengeCodeFromRoute, gamesChallengesOff;
 import 'package:flutter_education_app/features/self_learning/sl_api.dart' show slOff;
-import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' show SelfLearningPage;
 import 'package:flutter_education_app/features/quran/quran_api.dart' show quranOff;
-import 'package:flutter_education_app/features/quran/quran_progress.dart' show QuranProgressPage;
-import 'package:flutter_education_app/features/quran/quran_teacher_page.dart' show QuranTeacherPage;
 import 'package:flutter_education_app/features/store/store_library.dart';
 import 'core/routing/deferred_screens.dart';
 import 'package:flutter_education_app/features/profile/profile_provider.dart';
@@ -840,16 +823,16 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
     // it resolves before login and in guest mode, on purpose outside _Guard.
     final guestToken = guestLiveTokenFromRoute(settings.name);
     if (guestToken != null) {
-      return _fade(GuestLivePage(token: guestToken), settings);
+      return _fade(deferredGuestLivePage(guestToken), settings);
     }
     // /verify/<token> — a certificate's public verification page (the link / QR printed on it). No account needed,
     // outside _Guard: the page calls only the public verify route with auth: false.
     final verifyToken = certVerifyTokenFromRoute(settings.name);
     if (verifyToken != null) {
-      return _fade(CertVerifyPage(token: verifyToken), settings);
+      return _fade(deferredCertVerifyPage(token: verifyToken), settings);
     }
     if (isCertVerifyHomeRoute(settings.name)) {
-      return _fade(const CertVerifyPage(), settings);
+      return _fade(deferredCertVerifyPage(), settings);
     }
     // /e/<token> — an Export Studio share link (D-134): sign-in required, the page downloads the file
     final exportToken = exportLinkTokenFromRoute(settings.name);
@@ -858,7 +841,7 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
         ExportLinkPending.set(exportToken); // opened right after login (_Guard)
         return _fade(const LoginScreen(), const RouteSettings(name: '/login'));
       }
-      return _fade(_Guard(child: ExportLinkOpenPage(token: exportToken)), settings);
+      return _fade(_Guard(child: deferredExportLinkOpenPage(exportToken)), settings);
     }
     final link = DeepLinkService.parse(settings.name); // /c/12?ref=5
     if (link != null) {
@@ -878,11 +861,11 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
     final shared = AppLink.parse(settings.name);
     // a guest's personal link to a record (D-315, `g_` token): the public read-only player, no account and no guard
     if (shared != null && shared.kind == AppLinkKind.record && isGuestRecordToken(shared.token)) {
-      return _fade(GuestRecordPage(token: shared.token!), settings);
+      return _fade(deferredGuestRecordPage(shared.token!), settings);
     }
     // a course video's guest link (D-841, `v_` token): the same public player, no account and no guard
     if (shared != null && shared.kind == AppLinkKind.video) {
-      return _fade(GuestRecordPage(token: shared.token!, kind: GuestMediaKind.video), settings);
+      return _fade(deferredGuestRecordPage(shared.token!, video: true), settings);
     }
     if (shared != null) return _fade(ShareLinkPage(link: shared), settings);
     // /@ahmed — a profile link (D-074): signed out, the public page itself, read-only, with no sign-in and no
@@ -916,40 +899,39 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
       case 'org.memberships':
         return _fade(_Guard(child: OrgsGate(child: deferredOrgMemberships())), settings);
       case 'meetings.links': // every meeting / live session link (D-307)
-        return _fade(const _Guard(child: MeetingLinksPage()), settings);
+        return _fade(_Guard(child: deferredMeetingLinksPage()), settings);
       case 'store.library': // the store's My Library by URL / a reload (D-1339)
         return _fade(const _Guard(child: StoreLibraryPage()), settings);
       case 'store.item': // a store item by URL / a reload / a shared link (D-1339)
         final storeId = page!.intParam('itemId');
-        if (storeId != null) return _fade(_Guard(child: StoreItemPage(itemId: storeId)), settings);
+        if (storeId != null) return _fade(_Guard(child: deferredStoreItemPage(storeId)), settings);
       // learning hub pages by URL / a reload (D-1350): the tab's kill switch still hides each one
       case 'games.progress':
-        if (!AppConfig.disableList.contains('student_tab_games')) return _fade(const _Guard(child: GamesProgressPage()), settings);
+        if (!AppConfig.disableList.contains('student_tab_games')) return _fade(_Guard(child: deferredGamesProgressPage()), settings);
       case 'games.challenge': // a friends challenge by link (Games v4 T76)
         final chCode = page!.params['code'];
         if (chCode != null && !AppConfig.disableList.contains('student_tab_games') && !gamesChallengesOff()) {
           // signed out (or a guest): the guard sends to the login, and the challenge opens right after it
           if (!context.read<MyAuthProvider>().isAuthenticated) SignInReturn.pending = '/games/c/$chCode';
-          return _fade(_Guard(child: ChallengePage(code: chCode)), settings);
+          return _fade(_Guard(child: deferredChallengePage(chCode)), settings);
         }
       case 'games.play':
         final gameId = page!.intParam('gameId');
         if (gameId != null && !AppConfig.disableList.contains('student_tab_games')) {
-          return _fade(
-              _Guard(child: GamePlayPage(game: GameSummary(id: gameId, key: '', engine: '', titleAr: '', titleEn: ''))), settings);
+          return _fade(_Guard(child: deferredGamePlayPage(gameId)), settings);
         }
       case 'nahw.lesson':
         final lessonId = page!.intParam('lessonId');
         if (lessonId != null && !AppConfig.disableList.contains('student_tab_nahw')) {
-          return _fade(_Guard(child: NahwLessonPage(lessonId: lessonId)), settings);
+          return _fade(_Guard(child: deferredNahwLessonPage(lessonId)), settings);
         }
       case 'self_learning': // My daily learning by URL / a reload (D-1610)
-        if (!slOff()) return _fade(const _Guard(child: SelfLearningPage()), settings);
+        if (!slOff()) return _fade(_Guard(child: deferredSelfLearningPage()), settings);
       case 'quran.progress':
-        if (!quranOff()) return _fade(const _Guard(child: QuranProgressPage.mine()), settings);
+        if (!quranOff()) return _fade(_Guard(child: deferredQuranProgressMine()), settings);
       case 'quran.teacher':
         final teacherId = page!.intParam('teacherId');
-        if (teacherId != null && !quranOff()) return _fade(_Guard(child: QuranTeacherPage(teacherId: teacherId)), settings);
+        if (teacherId != null && !quranOff()) return _fade(_Guard(child: deferredQuranTeacherPage(teacherId)), settings);
       case 'course':
         final id = page!.intParam('courseId');
         if (id != null) return _fade(_Guard(child: CoursePageLoader(courseId: id)), settings); // the one course page (D-111)
@@ -1075,13 +1057,13 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
         if (cid is! int) return _fade(const _Guard(child: _RedirectHome()), settings);
         return _fade(_Guard(child: CoursePageLoader(courseId: cid)), settings); // the one course page (D-111)
       case '/exports': // the Export Studio hub; arguments: true → admins (shows the export log)
-        return _fade(_Guard(child: ExportsCenterPage(admin: settings.arguments == true)), settings);
+        return _fade(_Guard(child: deferredExportsCenterPage(admin: settings.arguments == true)), settings);
       case '/exports/log': // arguments: an organization id (int) or null
-        return _fade(_Guard(child: ExportLogPage(orgId: settings.arguments is int ? settings.arguments as int : null)), settings);
+        return _fade(_Guard(child: deferredExportLogPage(orgId: settings.arguments is int ? settings.arguments as int : null)), settings);
       case '/exports/schedules':
-        return _fade(const _Guard(child: ExportSchedulesPage()), settings);
+        return _fade(_Guard(child: deferredExportSchedulesPage()), settings);
       case '/exports/links':
-        return _fade(const _Guard(child: ExportLinksPage()), settings);
+        return _fade(_Guard(child: deferredExportLinksPage()), settings);
       case '/chat': // NextBrain Messages (D-330); arguments: a conversation id (int), or {peer_id, course_id?, org_id?}
         return _fade(_Guard(child: deferredChatHome(settings.arguments)), settings);
       case '/chat/blocks':
@@ -1093,7 +1075,7 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
         final m = a is Map ? a : const {};
         return _fade(
             _Guard(
-                child: CalendarScreen(
+                child: deferredCalendarScreen(
                     orgId: m['org_id'] as int?,
                     deptId: m['dept_id'] as int?,
                     openMeetingId: a is int ? a : m['meeting_id'] as int?)),

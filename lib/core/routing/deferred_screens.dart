@@ -68,6 +68,37 @@ import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_mo
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_page.dart' deferred as teacher_todo;
 import 'package:flutter_education_app/features/messaging/chat/chat_page.dart' deferred as chat_page;
 import 'package:flutter_education_app/features/messaging/chat/chat_sheets.dart' deferred as chat_sheets;
+// round 2026-12-03: the leaf pages of main.dart's `_router` / AppNavigator.openModule and the student home's
+// Learning tabs (their tab bodies are lazy already, so a part per tab costs nothing until the tab opens)
+import 'package:flutter_education_app/features/guest/guest_live_page.dart' deferred as guest_live;
+import 'package:flutter_education_app/features/certificates/issue/cert_verify_page.dart' deferred as cert_verify;
+import 'package:flutter_education_app/features/exports/export_link_open_page.dart' deferred as export_link_open;
+import 'package:flutter_education_app/features/exports/exports_center_page.dart' deferred as exports_center;
+import 'package:flutter_education_app/features/exports/export_log_page.dart' deferred as export_log;
+import 'package:flutter_education_app/features/exports/export_schedules_page.dart' deferred as export_schedules;
+import 'package:flutter_education_app/features/exports/export_links_page.dart' deferred as export_links;
+import 'package:flutter_education_app/features/records/record_guest_page.dart' deferred as record_guest;
+import 'package:flutter_education_app/features/records/records_page.dart' deferred as records_page;
+import 'package:flutter_education_app/features/records/records_share.dart' deferred as records_share;
+import 'package:flutter_education_app/features/store/store_item_page.dart' deferred as store_item;
+import 'package:flutter_education_app/features/store/store_tab.dart' deferred as store_tab;
+import 'package:flutter_education_app/features/games/games_tab.dart' deferred as games_tab;
+import 'package:flutter_education_app/features/games/games_progress.dart' deferred as games_progress;
+import 'package:flutter_education_app/features/games/learner/challenges.dart' deferred as games_challenge;
+import 'package:flutter_education_app/features/games/game_play_page.dart' deferred as game_play;
+import 'package:flutter_education_app/features/games/games_models.dart' show GameSummary;
+import 'package:flutter_education_app/features/nahw/nahw_tab.dart' deferred as nahw_tab;
+import 'package:flutter_education_app/features/nahw/nahw_lesson_page.dart' deferred as nahw_lesson;
+import 'package:flutter_education_app/features/quran/quran_tab.dart' deferred as quran_tab;
+import 'package:flutter_education_app/features/quran/quran_progress.dart' deferred as quran_progress;
+import 'package:flutter_education_app/features/quran/quran_teacher_page.dart' deferred as quran_teacher;
+import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' deferred as self_learning;
+import 'package:flutter_education_app/features/teachers/teacher_discovery.dart' deferred as teacher_discovery;
+import 'package:flutter_education_app/features/analytics/student/student_analytics_screen.dart' deferred as student_analytics;
+import 'package:flutter_education_app/features/live/meeting_links_page.dart' deferred as meeting_links;
+import 'package:flutter_education_app/features/rewards/my_rewards_page.dart' deferred as my_rewards;
+import 'package:flutter_education_app/features/payments/points/points_wallet_page.dart' deferred as points_wallet;
+import 'package:flutter_education_app/features/calendar/calendar_screen.dart' deferred as calendar_screen;
 
 /// What the person sees while a part downloads.
 enum DeferredLook {
@@ -562,3 +593,91 @@ Widget deferredOnbApplicantPage({required int caseId, int orgId = 0}) => Deferre
 Widget deferredOnbCasePage({required int orgId, required int caseId}) => DeferredPage(
     id: 'onboard_review', load: onboarding_review.loadLibrary, builder: (_) => onboarding_review.OnbReviewPage(orgId: orgId, caseId: caseId));
 
+// ─── leaf pages and Learning tabs (2026-12-03) ─────────────────────────────────────────────────────────────────────
+// Nobody opens these at start-up, yet naming them in `_router` / AppNavigator / the student home kept each one and
+// everything it reaches in main.dart.js. Same pages, same arguments; the part downloads on the first open.
+
+Widget deferredGuestLivePage(String token) =>
+    DeferredPage(id: 'guest_live', load: guest_live.loadLibrary, builder: (_) => guest_live.GuestLivePage(token: token));
+
+Widget deferredCertVerifyPage({String? token}) =>
+    DeferredPage(id: 'cert_verify', load: cert_verify.loadLibrary, builder: (_) => cert_verify.CertVerifyPage(token: token));
+
+Widget deferredExportLinkOpenPage(String token) => DeferredPage(
+    id: 'export_link_open', load: export_link_open.loadLibrary, builder: (_) => export_link_open.ExportLinkOpenPage(token: token));
+
+Widget deferredExportsCenterPage({bool admin = false}) =>
+    DeferredPage(id: 'exports_center', load: exports_center.loadLibrary, builder: (_) => exports_center.ExportsCenterPage(admin: admin));
+
+Widget deferredExportLogPage({int? orgId}) =>
+    DeferredPage(id: 'export_log', load: export_log.loadLibrary, builder: (_) => export_log.ExportLogPage(orgId: orgId));
+
+Widget deferredExportSchedulesPage() =>
+    DeferredPage(id: 'export_schedules', load: export_schedules.loadLibrary, builder: (_) => export_schedules.ExportSchedulesPage());
+
+Widget deferredExportLinksPage() =>
+    DeferredPage(id: 'export_links', load: export_links.loadLibrary, builder: (_) => export_links.ExportLinksPage());
+
+/// A guest's public player of a record (`g_` token) or, with [video], of a course video (`v_` token).
+Widget deferredGuestRecordPage(String token, {bool video = false, bool? signedIn}) => DeferredPage(
+    id: 'record_guest',
+    load: record_guest.loadLibrary,
+    builder: (_) => record_guest.GuestRecordPage(
+        token: token, signedIn: signedIn, kind: video ? record_guest.GuestMediaKind.video : record_guest.GuestMediaKind.record));
+
+Widget deferredRecordsPage({int? highlightId, bool shared = false}) => DeferredPage(
+    id: 'records_page', load: records_page.loadLibrary, builder: (_) => records_page.RecordsPage(highlightId: highlightId, shared: shared));
+
+Widget deferredSharedRecordPage(String token) =>
+    DeferredPage(id: 'records_share', load: records_share.loadLibrary, builder: (_) => records_share.SharedRecordPage(token: token));
+
+Widget deferredStoreItemPage(int itemId) =>
+    DeferredPage(id: 'store_item', load: store_item.loadLibrary, builder: (_) => store_item.StoreItemPage(itemId: itemId));
+
+Widget deferredGamesProgressPage() =>
+    DeferredPage(id: 'games_progress', load: games_progress.loadLibrary, builder: (_) => games_progress.GamesProgressPage());
+
+Widget deferredChallengePage(String code) =>
+    DeferredPage(id: 'games_challenge', load: games_challenge.loadLibrary, builder: (_) => games_challenge.ChallengePage(code: code));
+
+/// A game by its id alone (a URL / a reload): the page loads the rest itself.
+Widget deferredGamePlayPage(int gameId) => DeferredPage(
+    id: 'game_play',
+    load: game_play.loadLibrary,
+    builder: (_) => game_play.GamePlayPage(game: GameSummary(id: gameId, key: '', engine: '', titleAr: '', titleEn: '')));
+
+Widget deferredNahwLessonPage(int lessonId) =>
+    DeferredPage(id: 'nahw_lesson', load: nahw_lesson.loadLibrary, builder: (_) => nahw_lesson.NahwLessonPage(lessonId: lessonId));
+
+Widget deferredSelfLearningPage() =>
+    DeferredPage(id: 'self_learning', load: self_learning.loadLibrary, builder: (_) => self_learning.SelfLearningPage());
+
+Widget deferredQuranProgressMine() =>
+    DeferredPage(id: 'quran_progress', load: quran_progress.loadLibrary, builder: (_) => quran_progress.QuranProgressPage.mine());
+
+Widget deferredQuranTeacherPage(int teacherId) =>
+    DeferredPage(id: 'quran_teacher', load: quran_teacher.loadLibrary, builder: (_) => quran_teacher.QuranTeacherPage(teacherId: teacherId));
+
+Widget deferredMeetingLinksPage() =>
+    DeferredPage(id: 'meeting_links', load: meeting_links.loadLibrary, builder: (_) => meeting_links.MeetingLinksPage());
+
+Widget deferredMyRewardsPage({int? focusCouponId, String? section}) => DeferredPage(
+    id: 'my_rewards', load: my_rewards.loadLibrary, builder: (_) => my_rewards.MyRewardsPage(focusCouponId: focusCouponId, section: section));
+
+Widget deferredPointsWalletPage({bool openPlan = false}) =>
+    DeferredPage(id: 'points_wallet', load: points_wallet.loadLibrary, builder: (_) => points_wallet.PointsWalletPage(openPlan: openPlan));
+
+Widget deferredCalendarScreen({int? orgId, int? deptId, int? openMeetingId}) => DeferredPage(
+    id: 'calendar_screen',
+    load: calendar_screen.loadLibrary,
+    builder: (_) => calendar_screen.CalendarScreen(orgId: orgId, deptId: deptId, openMeetingId: openMeetingId));
+
+// the student home's Learning tabs: each tab body is built the first time the tab opens (LazyTabStack, D-077)
+Widget deferredStoreTab() => DeferredPage(id: 'store_tab', load: store_tab.loadLibrary, builder: (_) => store_tab.StoreTab());
+Widget deferredGamesTab() => DeferredPage(id: 'games_tab', load: games_tab.loadLibrary, builder: (_) => games_tab.GamesTab());
+Widget deferredQuranTab() => DeferredPage(id: 'quran_tab', load: quran_tab.loadLibrary, builder: (_) => quran_tab.QuranTab());
+Widget deferredNahwTab() => DeferredPage(id: 'nahw_tab', load: nahw_tab.loadLibrary, builder: (_) => nahw_tab.NahwTab());
+Widget deferredTeachersTab() =>
+    DeferredPage(id: 'teacher_discovery', load: teacher_discovery.loadLibrary, builder: (_) => teacher_discovery.TeachersTab());
+Widget deferredStudentAnalytics() =>
+    DeferredPage(id: 'student_analytics', load: student_analytics.loadLibrary, builder: (_) => student_analytics.StudentAnalyticsScreen());
