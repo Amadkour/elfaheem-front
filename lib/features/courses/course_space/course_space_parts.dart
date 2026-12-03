@@ -850,14 +850,16 @@ class _TeacherChip extends StatelessWidget {
 /// value in the page-title type, the label as a caption; a tile with an action wears a hairline and a chevron.
 /// D-1081: a hero figure as the soft-wash count card; the tones take turns (emerald · gold · sky · peach), a figure
 /// with a meaning of its own (the rating's star) keeps gold. A tappable one (students → the list) presses.
-const _kStatTones = [AppBlockTone.emerald, AppBlockTone.gold, AppBlockTone.sky, AppBlockTone.peach];
+// one cool tone on the primary-gradient hero (owner 2026-12-03: no light-orange washes on the course page); the
+// rating keeps its gold star icon
+const _kStatTones = [AppBlockTone.sky];
 
 Widget _statCard(CourseSpaceStat st, int index) => AppStatCard(
       key: ValueKey('course_hero.stat.$index'),
       icon: st.icon,
       value: st.value,
       label: st.label,
-      tone: st.tone != null ? AppBlockTone.gold : _kStatTones[index % _kStatTones.length],
+      tone: _kStatTones[index % _kStatTones.length],
       onTap: st.onTap,
       footer: st.footer,
       bars: st.bars,
