@@ -13,6 +13,10 @@
 // a page written beside a video reads the same everywhere. NotebookBlockView draws it as a chip; a
 // [NotebookSeekScope] above makes the chip seek.
 //
+// D-1961: handwriting first. A new page, and a page that holds ink or nothing but time stamps / frames, opens on the
+// pen (the live room's whiteboard, notebook_editor.dart); the keyboard is the second mode. The pen page is not in a
+// scrolling column: the board takes the pane's height (it scrolls and zooms by itself).
+//
 // Kill switch `course.notebook` (as the panel): a 403 feature_disabled draws nothing.
 library;
 
@@ -84,6 +88,12 @@ class NotebookFullScreenPage extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// D-1961: a page opens on the pen — unless it holds typed lines and no ink (time stamps and frames do not count).
+bool notebookPenFirst(NotePage p) {
+  if (p.ink != null && !p.ink!.isEmpty) return true;
+  return !p.blocks.any((b) => !b.isBlank && !b.isImage && notebookStampOf(b.text) == null);
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -192,7 +202,7 @@ enum NotebookSaveState { saved, pending, saving, failed }
 
 /// One open page: what is on it now and where its save stands.
 class _Sheet {
-  _Sheet(this.page, {this.pen = false}) : blocks = [...page.blocks], ink = page.ink;
+  _Sheet(this.page, {this.pen = true}) : blocks = [...page.blocks], ink = page.ink;
 
   NotePage page;
   List<NoteBlock> blocks;
@@ -370,7 +380,7 @@ class _NotebookWorkspaceBodyState extends State<NotebookWorkspaceBody> {
     }
   }
 
-  static bool _penFirst(NotePage p) => p.ink != null && !p.ink!.isEmpty && p.blocks.isEmpty;
+  static bool _penFirst(NotePage p) => notebookPenFirst(p);
 
   NotePage _newPage() {
     final title = widget.video?.lessonTitle?.trim() ?? '';
@@ -633,69 +643,84 @@ class _NotebookWorkspaceBodyState extends State<NotebookWorkspaceBody> {
     );
   }
 
-  /// One open page: the mode switch (and the video's time), then the editor.
+  /// One open page: the mode switch (and the video's time), then the editor. The pen page fills the pane (the board
+  /// scrolls and zooms by itself); the typed page scrolls.
   Widget _pane(BuildContext context, _Sheet s, {required int index, required bool focus}) {
     final caption = notebookCaption(s.page);
     final v = widget.video;
-    final pane = SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpace.md),
-      physics: s.pen ? const ClampingScrollPhysics() : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: AppTabs(
-                  expand: true,
-                  index: s.pen ? 1 : 0,
-                  items: [AppTabItem('sb_nb_mode_type'.tr), AppTabItem('sb_nb_mode_pen'.tr)],
-                  onChanged: (i) => setState(() {
-                    // the typed line in progress joins the page before the canvas takes over
-                    if (i == 1 && s.line.text.trim().isNotEmpty) {
-                      s.blocks = s.blocksWithLine;
-                      s.line.clear();
-                    }
-                    s.pen = i == 1;
-                  }),
-                ),
-              ),
-              if (v != null) ...[
-                const SizedBox(width: AppSpace.sm),
-                // a phone has no room for the label beside the two modes: the icon alone, the label in its tooltip
-                if (MediaQuery.sizeOf(context).width < 480)
-                  AppIconButton(
-                    key: const ValueKey('nb.stamp'),
-                    icon: Icons.timer_outlined,
-                    tooltip: 'nb_ws_stamp_tip'.tr,
-                    onPressed: () => _stamp(s),
-                  )
-                else
-                  Tooltip(
-                    message: 'nb_ws_stamp_tip'.tr,
-                    child: AppChip(
-                      key: const ValueKey('nb.stamp'),
-                      label: 'nb_ws_stamp'.tr,
-                      icon: Icons.timer_outlined,
-                      onTap: () => _stamp(s),
-                    ),
-                  ),
-              ],
-            ],
+    final modes = Row(
+      children: [
+        Expanded(
+          child: AppTabs(
+            expand: true,
+            index: s.pen ? 0 : 1,
+            items: [AppTabItem('sb_nb_mode_pen'.tr), AppTabItem('sb_nb_mode_type'.tr)],
+            onChanged: (i) => setState(() {
+              // the typed line in progress joins the page before the board takes over
+              if (i == 0 && s.line.text.trim().isNotEmpty) {
+                s.blocks = s.blocksWithLine;
+                s.line.clear();
+              }
+              s.pen = i == 0;
+            }),
           ),
-          const SizedBox(height: AppSpace.md),
-          if (s.pen)
-            NotebookPenEditor(
-              key: ValueKey('pen.${s.key}'),
-              caption: caption,
-              blocks: s.blocks,
-              ink: s.ink,
-              onInk: (ink) => setState(() {
-                s.ink = ink;
-                _changed(s);
-              }),
+        ),
+        if (v != null) ...[
+          const SizedBox(width: AppSpace.sm),
+          // a phone has no room for the label beside the two modes: the icon alone, the label in its tooltip
+          if (MediaQuery.sizeOf(context).width < 480)
+            AppIconButton(
+              key: const ValueKey('nb.stamp'),
+              icon: Icons.timer_outlined,
+              tooltip: 'nb_ws_stamp_tip'.tr,
+              onPressed: () => _stamp(s),
             )
           else
+            Tooltip(
+              message: 'nb_ws_stamp_tip'.tr,
+              child: AppChip(
+                key: const ValueKey('nb.stamp'),
+                label: 'nb_ws_stamp'.tr,
+                icon: Icons.timer_outlined,
+                onTap: () => _stamp(s),
+              ),
+            ),
+        ],
+      ],
+    );
+    final Widget pane;
+    if (s.pen) {
+      pane = Padding(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            modes,
+            const SizedBox(height: AppSpace.sm),
+            Expanded(
+              child: NotebookPenEditor(
+                key: ValueKey('pen.${s.key}'),
+                caption: caption,
+                blocks: s.blocks,
+                ink: s.ink,
+                keyboard: focus ? null : false,
+                onInk: (ink) => setState(() {
+                  s.ink = ink;
+                  _changed(s);
+                }),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      pane = SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            modes,
+            const SizedBox(height: AppSpace.md),
             NotebookTypedEditor(
               key: ValueKey('type.${s.key}'),
               caption: caption,
@@ -710,9 +735,10 @@ class _NotebookWorkspaceBodyState extends State<NotebookWorkspaceBody> {
                 _changed(s);
               }),
             ),
-        ],
-      ),
-    );
+          ],
+        ),
+      );
+    }
     if (focus) return pane;
     // the other page of the spread: a tap makes it the one being written
     return Listener(behavior: HitTestBehavior.translucent, onPointerDown: (_) => _select(index), child: pane);

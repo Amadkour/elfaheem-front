@@ -6269,3 +6269,29 @@ bones. The teacher's sheet (material ⋯ › Video image): a slider over the len
 (`…/thumbnail/preview`, nothing stored), "Use this frame", "Upload a picture" (16:9 crop, no background tool, the server
 flattens to JPEG) and "Back to automatic". A frame the teacher chose counts as their own image. Studio replace keeps
 the previous automatic image (not regenerated yet: a follow-up).
+
+## D-1961 — The notebook's pen page is the live whiteboard; a notebook button over the full-screen video · 2026-12-03 · accepted
+Owner: "الدفتر يكون فيه نفس مميزات السبورة في الاجتماع المباشر … زر عائم وقت ما الفيديو بملء الشاشة: التقاط صورة من
+الفيديو تتحفظ في الدفتر، أو فتح الدفتر فوق الفيديو لملاحظات سريعة. الافتراضي الكتابة بخط اليد". The pen page is NOT a
+copy of the board: `NotebookPenEditor` keeps a `BoardController` on this device (`openLocal` / `localBoard`, no `send`:
+nothing goes out) and draws the room's `WhiteboardStage` + `WhiteboardDock` and its Board sheet (`solo: true`: no "for
+everyone" texts) — pen / highlighter through the annotation ink filter (pressure, palm rejection), shapes, text boxes,
+select / move, eraser, laser, undo / redo, hand, pinch zoom, pages, the four papers, the three formats, Save as PNG,
+board keys on a keyboard. The notebook adds a page bar and a rail of the page's typed blocks (time stamps, frames,
+lines). Storage (`notebook_board.dart`): the ink's `b` holds the board (the protocol's items; ink points as integer
+deltas in millionths, pressures 0..1000), `s` keeps the FIRST page's pen strokes in an 800 px canvas so apps from
+before still draw the handwriting; a page from before (no `b`) opens as one portrait page of its old strokes (a
+continuous one when the canvas was taller than 3:4). The server (back `features/notebook/service.py` `check_board`)
+validates `b` (1 MiB, 6000 items, 30 pages) and KEEPS the stored `b` when an app from before saves ink without it (its
+handwriting edit then shows only in that app: the board wins). Handwriting first: a new page, and a page with ink or
+only stamps / frames, opens on the pen (`notebookPenFirst`); the mode tabs read Pen · Keyboard. Full screen: a glass
+notebook button (`VodNotebookFab`, kill switch `course.notebook`, a lesson of a course only) opens "Capture this frame
+to my notebook" — the SERVER grabs the frame (`POST /api/v1/me/notebook/frame {material_id, at}`, ffmpeg through
+`video_thumbnails.frame_bytes`, stored in the private bucket under `notebook/<user>/`, who may watch the material only,
+12 a minute), so nothing is read off the protected screen and `ScreenSecurity` is untouched; the page gets an image
+block `{t: img, k, at}` (reads add a signed `u`) and a "⏱ m:ss" line, and a notice offers "Open notebook" — and "Quick
+notes over the video" (`NotebookQuickNotes`: the lesson's page over the end half of a landscape screen, the lower part
+of an upright one, pen first, the video's own play / pause, saved by itself; the player's keys stand back while it is
+open). Both go through one `NotebookLessonSession` (the lesson's latest page, else a new one titled with the lesson —
+the side notebook's rule), so a frame taken while the notes are open lands in what they show. An app from before shows
+an image block as an empty line and drops it if it re-saves that page's text (accepted: old apps are short-lived).

@@ -2,7 +2,8 @@
 //
 // The look of the دفتر: a ruled sheet with the margin line on the reading-start edge (SubjectProfile `pv-nb`), the
 // pages drawn on it (caption, headings in the editorial face, paragraphs, bullets, highlighted lines, equations,
-// the sticky note that slaps on, M4) and the ink of a page. Plain values only: tests pump these directly.
+// the sticky note that slaps on, M4), captured video frames (D-1961) and the ink of a page. Plain values only: tests
+// pump these directly.
 library;
 
 import 'dart:ui' as ui;
@@ -14,7 +15,8 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/notebook/notebook_models.dart';
-import 'package:flutter_education_app/features/notebook/notebook_workspace.dart' show NotebookStampChip, notebookStampOf;
+import 'package:flutter_education_app/features/notebook/notebook_workspace.dart'
+    show NotebookStampChip, NotebookSeekScope, notebookStampOf, notebookStampTime;
 
 /// The ruled lines' pitch: one line of the sheet.
 const double kNotebookLine = AppSpace.xl;
@@ -178,6 +180,12 @@ class NotebookBlockView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    if (block.isImage) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+        child: AspectRatio(aspectRatio: 16 / 9, child: NotebookFrameImage(block: block)),
+      );
+    }
     // "⏱ 12:34 …" written beside a video: the time as a chip (it seeks when the video is there), then the line
     final stamp = switch (block.kind) {
       NoteBlockKind.paragraph || NoteBlockKind.bullet || NoteBlockKind.highlight => notebookStampOf(block.text),
@@ -229,9 +237,140 @@ class NotebookBlockView extends StatelessWidget {
       case NoteBlockKind.sticky:
         return NotebookSticky(text: block.text);
       case NoteBlockKind.paragraph:
+      case NoteBlockKind.image:
         return Text(block.text, style: body.copyWith(height: line));
     }
   }
+}
+
+/// A time stamp line ("⏱ 12:34 …") as a compact row for the pen page's rail, else null.
+Widget? notebookStampLine(NoteBlock block) {
+  if (block.isImage) return null;
+  final stamp = notebookStampOf(block.text);
+  if (stamp == null) return null;
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      NotebookStampChip(at: stamp.at, label: stamp.label),
+      if (stamp.rest.isNotEmpty) ...[
+        const SizedBox(width: AppSpace.xs),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 180),
+          child: Builder(
+            builder: (context) => Text(
+              stamp.rest,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.meta(context).copyWith(color: context.colors.textDark),
+            ),
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
+/// A captured video frame (D-1961): the picture from its signed URL, the video time on a corner; a tap shows it
+/// large (and, beside the video, a tap on the time seeks it). A missing or expired picture draws a calm placeholder.
+class NotebookFrameImage extends StatelessWidget {
+  const NotebookFrameImage({super.key, required this.block, this.compact = false});
+
+  final NoteBlock block;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final url = block.imageUrl;
+    final at = block.at == null ? null : Duration(seconds: block.at!);
+    final label = at == null ? '' : notebookStampTime(at);
+    final placeholder = ColoredBox(
+      color: c.kit.track,
+      child: Center(child: Icon(Icons.image_outlined, color: c.textLight, size: compact ? AppIconSize.md : AppIconSize.xl)),
+    );
+    final picture = url == null || url.isEmpty
+        ? placeholder
+        : Image.network(
+            url,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => placeholder,
+            loadingBuilder: (_, child, progress) => progress == null ? child : placeholder,
+          );
+    return Semantics(
+      image: true,
+      button: true,
+      label: 'nb_frame_alt'.tr.replaceAll('{time}', label),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(compact ? AppRadius.chip : AppRadius.tile),
+        child: Material(
+          color: c.kit.track,
+          child: InkWell(
+            onTap: () => showNotebookFrame(context, block),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                picture,
+                if (label.isNotEmpty && !compact)
+                  PositionedDirectional(
+                    start: AppSpace.xs,
+                    bottom: AppSpace.xs,
+                    child: NotebookStampChip(at: at!, label: label),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The large frame's height while its picture is missing.
+const double kNotebookFrameMinHeight = AppSpace.xl * 4;
+
+/// The frame large, over everything (pinch to zoom); its time seeks the video when one is beside.
+Future<void> showNotebookFrame(BuildContext context, NoteBlock block) {
+  final seek = NotebookSeekScope.maybeOf(context)?.seek;
+  final at = block.at == null ? null : Duration(seconds: block.at!);
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => Dialog(
+      insetPadding: const EdgeInsets.all(AppSpace.md),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: InteractiveViewer(
+              maxScale: 5,
+              child: (block.imageUrl ?? '').isEmpty
+                  ? const SizedBox(height: kNotebookFrameMinHeight, child: Center(child: Icon(Icons.image_outlined)))
+                  : Image.network(block.imageUrl!, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox(height: kNotebookFrameMinHeight)),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpace.sm),
+            child: Row(
+              children: [
+                if (at != null)
+                  NotebookSeekScope(
+                    seek: (d) {
+                      Navigator.of(ctx).pop();
+                      seek?.call(d);
+                    },
+                    child: NotebookStampChip(at: at, label: notebookStampTime(at)),
+                  ),
+                const Spacer(),
+                AppButton.ghost(label: 'close'.tr, onPressed: () => Navigator.of(ctx).pop()),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// The yellow sticky note ("واجب: …"), slapped on once (M4).

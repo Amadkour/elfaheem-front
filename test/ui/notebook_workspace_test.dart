@@ -2,6 +2,7 @@
 // time written into a note and tapped back. Layout at every harness size; the behaviour over the fake store.
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/live/room/whiteboard/board_stage.dart' show WhiteboardStage;
 import 'package:flutter_education_app/features/notebook/notebook_models.dart';
 import 'package:flutter_education_app/features/notebook/notebook_paper.dart';
 import 'package:flutter_education_app/features/notebook/notebook_workspace.dart';
@@ -90,11 +91,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('nb.new')));
       await _settle(tester);
       expect(find.text('nb_ws_new_page'), findsNWidgets(2));
-      // two open pages, wide: both editors are on screen
-      expect(find.byType(TextField), findsNWidgets(2));
+      // two open pages, wide: both boards are on screen (a new page opens on the pen, D-1961)
+      expect(find.byType(WhiteboardStage), findsNWidgets(2));
       await tester.tap(find.byKey(const ValueKey('nb.spread')));
       await _settle(tester);
-      expect(find.byType(TextField), findsOneWidget);
+      expect(find.byType(WhiteboardStage), findsOneWidget);
     });
 
     testWidgets('what is typed is saved by itself, under the lesson, with the video time', (tester) async {
@@ -102,7 +103,9 @@ void main() {
       store.pages.clear();
       await tester.pumpWidget(layoutHost(_workspace(video: true)));
       await _settle(tester);
-      // beside a video with no page for the lesson: a new page, titled with the lesson
+      // beside a video with no page for the lesson: a new page, titled with the lesson, on the pen: the keyboard
+      await tester.tap(find.text('sb_nb_mode_type'));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('nb.stamp')));
       await tester.pump();
       final stamped = tester.widget<TextField>(find.byType(TextField)).controller!.text;
@@ -129,6 +132,8 @@ void main() {
       store.pages.clear();
       await tester.pumpWidget(layoutHost(_workspace(video: true)));
       await _settle(tester);
+      await tester.tap(find.text('sb_nb_mode_type'));
+      await tester.pump();
       await tester.enterText(find.byType(TextField), 'سطر أخير');
       await tester.pumpWidget(layoutHost(const SizedBox()));
       await _settle(tester);

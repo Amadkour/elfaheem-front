@@ -3,6 +3,11 @@
 // The student's notebook, دفتر المادة (WP10, docs/redesign/api/notebook.md): one page = typed blocks and / or ink.
 // Ink points travel as integers, the first pair absolute and the rest deltas from the previous point; on the
 // device a stroke holds absolute points in the page's canvas space (`ink.w` × `ink.h`).
+//
+// D-1961: the pen page is the live room's whiteboard (notebook_board.dart). Its items ride in the ink as `b` (kept
+// here as the raw map, so this file stays free of the board's types); `s` keeps the first page's pen strokes for apps
+// from before. A block may be an image (`img`): a video frame captured from the full-screen player, `k` its private
+// key, `u` the signed URL the server adds on every read (never sent back), `at` the second of the video.
 library;
 
 import 'dart:math' as math;
@@ -15,7 +20,10 @@ enum NoteBlockKind {
   bullet('li'),
   highlight('hl'),
   equation('eq'),
-  sticky('sticky');
+  sticky('sticky'),
+
+  /// A captured video frame (D-1961).
+  image('img');
 
   const NoteBlockKind(this.wire);
 
@@ -25,22 +33,53 @@ enum NoteBlockKind {
       NoteBlockKind.values.firstWhere((k) => k.wire == s, orElse: () => NoteBlockKind.paragraph);
 }
 
-/// One typed block: a heading, a paragraph, a bullet, a highlighted line, an equation or the sticky note.
+/// One typed block: a heading, a paragraph, a bullet, a highlighted line, an equation, the sticky note — or a video
+/// frame ([NoteBlockKind.image]: [imageKey], [imageUrl], [at]).
 class NoteBlock {
-  const NoteBlock(this.kind, this.text);
+  const NoteBlock(this.kind, this.text, {this.imageKey, this.imageUrl, this.at});
+
+  /// A captured frame: its private key and signed URL (from `POST /me/notebook/frame`) at [at] seconds.
+  const NoteBlock.image({required String key, String? url, int? at, String caption = ''})
+      : this(NoteBlockKind.image, caption, imageKey: key, imageUrl: url, at: at);
 
   final NoteBlockKind kind;
   final String text;
+  final String? imageKey;
+  final String? imageUrl;
+  final int? at;
 
-  factory NoteBlock.fromJson(Map<String, dynamic> j) => NoteBlock(NoteBlockKind.of(j['t'] as String?), '${j['x'] ?? ''}');
+  bool get isImage => kind == NoteBlockKind.image;
 
-  Map<String, dynamic> toJson() => {'t': kind.wire, 'x': text};
+  /// Nothing to keep: no text, and not an image.
+  bool get isBlank => !isImage && text.trim().isEmpty;
+
+  factory NoteBlock.fromJson(Map<String, dynamic> j) {
+    final kind = NoteBlockKind.of(j['t'] as String?);
+    final key = j['k'];
+    // an image without its key cannot be shown or saved again: an empty paragraph then
+    if (kind == NoteBlockKind.image && (key is! String || key.isEmpty)) return NoteBlock(NoteBlockKind.paragraph, '${j['x'] ?? ''}');
+    return NoteBlock(
+      kind,
+      '${j['x'] ?? ''}',
+      imageKey: kind == NoteBlockKind.image ? key as String : null,
+      imageUrl: kind == NoteBlockKind.image && j['u'] is String ? j['u'] as String : null,
+      at: kind == NoteBlockKind.image ? (j['at'] as num?)?.toInt() : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    't': kind.wire,
+    'x': text,
+    if (isImage) 'k': imageKey,
+    if (isImage && at != null) 'at': at,
+  };
 
   @override
-  bool operator ==(Object other) => other is NoteBlock && other.kind == kind && other.text == text;
+  bool operator ==(Object other) =>
+      other is NoteBlock && other.kind == kind && other.text == text && other.imageKey == imageKey && other.at == at;
 
   @override
-  int get hashCode => Object.hash(kind, text);
+  int get hashCode => Object.hash(kind, text, imageKey, at);
 }
 
 /// A pen or a highlighter (the eraser removes whole strokes on the device; only what is left is saved).
@@ -121,19 +160,24 @@ class InkStroke {
   }
 }
 
-/// The ink of a page: its canvas size and its strokes.
+/// The ink of a page: its canvas size and its strokes, and (D-1961) the page's whiteboard as [board].
 class NoteInk {
-  NoteInk({required this.width, required this.height, List<InkStroke>? strokes}) : strokes = strokes ?? <InkStroke>[];
+  NoteInk({required this.width, required this.height, List<InkStroke>? strokes, this.board})
+      : strokes = strokes ?? <InkStroke>[];
 
   final double width, height;
   final List<InkStroke> strokes;
 
-  bool get isEmpty => strokes.isEmpty;
+  /// The whiteboard document (`b`: `{v, bg, fm, pages, pg, els}`, notebook_board.dart), null on a page from before.
+  final Map<String, dynamic>? board;
+
+  bool get isEmpty => strokes.isEmpty && ((board?['els'] as List?)?.isEmpty ?? true);
 
   Map<String, dynamic> toJson() => {
     'w': width.round().clamp(1, 4096),
     'h': height.round().clamp(1, 4096),
     's': [for (final s in strokes) s.toWire()],
+    'b': ?board,
   };
 
   static NoteInk? fromJson(Object? raw) {
@@ -143,17 +187,19 @@ class NoteInk {
       final st = InkStroke.fromWire(s);
       if (st != null) strokes.add(st);
     }
+    final b = raw['b'];
     return NoteInk(
       width: math.max(1, ((raw['w'] as num?) ?? 1).toDouble()),
       height: math.max(1, ((raw['h'] as num?) ?? 1).toDouble()),
       strokes: strokes,
+      board: b is Map ? Map<String, dynamic>.from(b) : null,
     );
   }
 }
 
 /// `typed` · `ink` · `mixed`, from what the page holds.
 String noteKindOf(List<NoteBlock> blocks, NoteInk? ink) {
-  final hasText = blocks.any((b) => b.text.trim().isNotEmpty);
+  final hasText = blocks.any((b) => !b.isBlank);
   final hasInk = ink != null && !ink.isEmpty;
   if (hasText && hasInk) return 'mixed';
   return hasInk ? 'ink' : 'typed';
@@ -197,7 +243,7 @@ class NotePage {
   final String? preview;
   final int? strokeCount;
 
-  bool get isEmpty => blocks.every((b) => b.text.trim().isEmpty) && (ink == null || ink!.isEmpty);
+  bool get isEmpty => blocks.every((b) => b.isBlank) && (ink == null || ink!.isEmpty);
 
   factory NotePage.fromJson(Map<String, dynamic> j) => NotePage(
     id: (j['id'] as num?)?.toInt() ?? 0,

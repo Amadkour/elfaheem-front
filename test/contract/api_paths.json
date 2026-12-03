@@ -1455,6 +1455,7 @@
   "POST /api/v1/me/live-companion/{link_id:int}/decline",
   "POST /api/v1/me/live-companion/{link_id:int}/end",
   "POST /api/v1/me/live-plan/subscribe",
+  "POST /api/v1/me/notebook/frame",
   "POST /api/v1/me/notebook/pages",
   "POST /api/v1/me/notebook/pages/{page_id:int}/share",
   "POST /api/v1/me/org-messages/{mid:int}/acknowledge",

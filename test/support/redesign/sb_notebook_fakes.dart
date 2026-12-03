@@ -20,6 +20,10 @@ class NotebookFakeStore {
 
   /// The next PUT answers 409 once (another device saved first).
   bool staleOnce = false;
+
+  /// D-1961: the frames the server captured (`POST /frame` bodies), and what the route answers instead of a frame.
+  final frames = <Map<String, dynamic>>[];
+  FakeResponse? frameAnswer;
   int _next = 100;
 
   static Map<String, dynamic> _body(RequestOptions o) {
@@ -36,7 +40,10 @@ class NotebookFakeStore {
   Object? list(RequestOptions o) {
     if (disabled) return _off;
     final course = int.tryParse('${o.queryParameters['course_id'] ?? ''}');
-    final items = pages.values.where((p) => course == null || p['course_id'] == course).toList()
+    final lesson = int.tryParse('${o.queryParameters['lesson_id'] ?? ''}');
+    final items = pages.values
+        .where((p) => (course == null || p['course_id'] == course) && (lesson == null || p['lesson_id'] == lesson))
+        .toList()
       ..sort((a, b) => '${b['updated_at']}'.compareTo('${a['updated_at']}'));
     return {'items': items, 'server_time': '2026-11-25T17:00:00', 'has_more': false};
   }
@@ -84,6 +91,14 @@ class NotebookFakeStore {
     'GET /api/v1/me/notebook/pages': list,
     'POST /api/v1/me/notebook/pages': create,
     'PUT /api/v1/me/notebook/pages/*': update,
+    'POST /api/v1/me/notebook/frame': (o) {
+      if (disabled) return _off;
+      if (frameAnswer != null) return frameAnswer;
+      final b = _body(o);
+      frames.add(b);
+      final key = 'notebook/5/${frames.length.toRadixString(16).padLeft(32, '0')}.jpg';
+      return {'key': key, 'url': null, 'at': (b['at'] as num).floor()};
+    },
     'DELETE /api/v1/me/notebook/pages/*': (o) {
       pages.remove(int.parse(o.path.split('/').last));
       return {'deleted': true};

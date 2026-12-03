@@ -387,6 +387,52 @@ class BoardController extends ChangeNotifier {
     _notify();
   }
 
+  /// D-1961, the notebook's page: a board kept on this device only. The local person presents [items] on [pages]
+  /// (without a [send] nothing goes out), so every tool, undo / redo, pages, backgrounds and formats work as in the
+  /// room. Items keep their ids; their author becomes the local person (they may edit everything on their page).
+  void openLocal({
+    required Iterable<BoardItem> items,
+    required List<String> pages,
+    String? page,
+    BoardBackground background = BoardBackground.white,
+    BoardFormat format = BoardFormat.landscape,
+  }) {
+    final me = localIdentity;
+    if (me.isEmpty) return;
+    _saved = null;
+    _resetScene();
+    _pages = pages.isEmpty ? [_newPageId()] : List.of(pages.take(kBoardMaxPages));
+    scene._page = page != null && _pages.contains(page) ? page : _pages.first;
+    for (final i in items) {
+      if (scene._items.length >= kBoardMaxItems) break;
+      if (!_pages.contains(i.page)) continue;
+      scene._items[i.id] = _withAuthor(i, me);
+    }
+    scene._background = background;
+    _format = format;
+    _wide = false;
+    for (final it in scene._items.values) {
+      _noteItem(it);
+    }
+    _presenter = me;
+    _needsUpdate = false;
+    scene._changed();
+    _notify();
+  }
+
+  /// The board as it stands now (the notebook saves it): finished items only (a stroke still being drawn, an empty
+  /// text box being typed are left out), the pages, the page shown, the background and the format.
+  ({List<BoardItem> items, List<String> pages, String page, BoardBackground background, BoardFormat format}) get localBoard => (
+        items: [
+          for (final i in scene._items.values)
+            if (!(i is BoardInk && i.open) && !(i is BoardText && i.text.trim().isEmpty)) i,
+        ],
+        pages: List.of(_pages),
+        page: scene._page,
+        background: scene._background,
+        format: _format,
+      );
+
   /// Stops presenting: everyone drops the board; this device keeps it for a later [startPresenting].
   void stopPresenting() {
     if (!isLocalPresenting) return;
