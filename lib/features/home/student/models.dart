@@ -107,9 +107,13 @@ class SessionModel {
   /// Live sessions: the teacher's per-session recording switch (`record_enabled`).
   final bool recordEnabled;
 
+  /// The session's video image (`thumbnail_url`, D-1960): its recording's, else its first video's.
+  final String? thumbnailUrl;
+
   SessionModel({
     this.track = 'lecture',
     this.recordEnabled = false,
+    this.thumbnailUrl,
     required this.id,
     required this.courseId,
     required this.name,
@@ -155,6 +159,7 @@ class SessionModel {
     order: j['order'] as int? ?? 0,
     isLiveActive: j['is_live_active'] as bool? ?? false,
     recordEnabled: j['record_enabled'] == true, // D-1503: off unless the host set it
+    thumbnailUrl: _thumbOf(j),
     rateSummary: j.containsKey('rate') && j['rate'] != null
         ? RatingSummary.fromJson(j['rate'] as Map<String, dynamic>)
         : null,
@@ -174,6 +179,7 @@ class SessionModel {
     id: id,
     track: track,
     recordEnabled: recordEnabled,
+    thumbnailUrl: thumbnailUrl,
     courseId: courseId,
     name: name,
     type: type,
@@ -194,6 +200,7 @@ class SessionModel {
   SessionModel copyWith({bool? isCompleted, String? type}) => SessionModel(
     track: track,
     recordEnabled: recordEnabled,
+    thumbnailUrl: thumbnailUrl,
     id: id,
     courseId: courseId,
     name: name,
@@ -221,6 +228,11 @@ class SessionModel {
 /// session, and old rows that follow the old generated patterns), which are shown in the reader's language.
 String sessionTitleOf(Map<String, dynamic> j) =>
     j['title_auto'] == true ? (AppConfig.lang == 'ar' ? 'حصة مباشرة' : 'Live session') : j['name'] as String? ?? '';
+
+String? _thumbOf(Map<String, dynamic> j) {
+  final v = j['thumbnail_url'];
+  return v is String && v.isNotEmpty ? v : null;
+}
 
 DateTime? sessionInstantUtc(dynamic v) {
   final s = '${v ?? ''}'.trim();
@@ -252,8 +264,12 @@ class TeacherSessionItem {
   /// D-1110: this session takes attendance (`attendance_enabled`, default on).
   final bool attendanceEnabled;
 
+  /// The session's video image (`thumbnail_url`, D-1960).
+  final String? thumbnailUrl;
+
   const TeacherSessionItem({
     required this.id,
+    this.thumbnailUrl,
     this.track = 'lecture',
     this.recordEnabled = false,
     this.attendanceEnabled = true,
@@ -307,6 +323,7 @@ class TeacherSessionItem {
       isLiveActive: j['is_live_active'] as bool? ?? false,
       recordEnabled: j['record_enabled'] == true, // D-1503: off unless the host set it
       attendanceEnabled: j['attendance_enabled'] != false,
+      thumbnailUrl: _thumbOf(j),
       roomUrl: j['room_url'] as String?,
       recordingUrl: j['recording_url'] as String?,
       recordingStatus: j['recording_status'] as String?,
@@ -338,6 +355,7 @@ class TeacherSessionItem {
     bool? attendanceEnabled,
   }) => TeacherSessionItem(
       track: track,
+    thumbnailUrl: thumbnailUrl,
     recordEnabled: recordEnabled ?? this.recordEnabled,
     attendanceEnabled: attendanceEnabled ?? this.attendanceEnabled,
     id: id,

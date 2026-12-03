@@ -684,6 +684,16 @@ class TeacherCourseScreenProvider extends BaseProvider {
     return false;
   }
 
+  /// The video image changed (D-1960, `video_thumbnail.dart`): keep the list's copy in step.
+  void applyThumbnail(int sessionId, SessionMaterialModel m) {
+    _materials[sessionId] = (_materials[sessionId] ?? [])
+        .map((x) => x.id == m.id
+            ? x.copyWith(thumbnailUrl: m.thumbnailUrl, thumbnailCustom: m.thumbnailCustom, clearThumbnail: m.thumbnailUrl == null)
+            : x)
+        .toList();
+    notifyListeners();
+  }
+
   /// `DELETE …/materials/{id}/captions` (idempotent on the server).
   Future<bool> removeCaptions(int sessionId, int materialId) async {
     await run(

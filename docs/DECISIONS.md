@@ -6255,3 +6255,17 @@ parsed with `_optional` like `nav_sel`: a palette without them (Alfaheem, an old
 own button fill, and widgets read only `c.cta` / `c.ctaHover` / `c.ctaFg`, never a colour. Orange: `AppButton.primary`,
 `PrimaryButton` with no own `background`, the Filled / Elevated / FAB themes. Not orange: danger, live, secondary,
 tonal, ghost / text, icon buttons, switches, buttons on a hero; `hot` keeps its own `hot_*` keys. Back: migration 0201.
+
+## D-1960 — Every lesson video has a video image, taken from the video, changeable by the teacher · 2026-12-03 · accepted
+Owner: "كل فيديو يكون له صورة متاخدة من الفيديو والمعلم ممكن يغير الصورة". The server (back migration 0202,
+`features/sessions/video_thumbnails.py`) takes a frame at ~10 % of the duration (25 % / 50 % when it is black), 640 px
+JPEG in the public images bucket, after an upload / a video link and from a minute tick for recordings; never over the
+teacher's own image (`thumbnail_custom`). Payloads carry `thumbnail_url` (materials and sessions). The app draws it
+through ONE widget, `VideoThumbImage` (`lib/features/sessions/material/video_thumbnail.dart`): the old tone box stays
+underneath, so a missing / failed / loading image looks exactly like before. Shown in the player's lesson list, the
+student timeline tile (cards of 340 px and wider: a narrow card keeps the square kind tile and its title room), the
+lesson video card, the material card (screens of 360 px and wider) and as the poster behind the player's loading
+bones. The teacher's sheet (material ⋯ › Video image): a slider over the length with a server preview
+(`…/thumbnail/preview`, nothing stored), "Use this frame", "Upload a picture" (16:9 crop, no background tool, the server
+flattens to JPEG) and "Back to automatic". A frame the teacher chose counts as their own image. Studio replace keeps
+the previous automatic image (not regenerated yet: a follow-up).

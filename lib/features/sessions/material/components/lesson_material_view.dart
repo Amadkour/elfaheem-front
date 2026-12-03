@@ -22,6 +22,7 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_motion_kit.dart';
+import 'package:flutter_education_app/features/sessions/material/video_thumbnail.dart' show VideoThumbImage;
 
 /// What a file is, for its colour and icon.
 enum LessonFileKind { pdf, doc, image, link, video, recorded, recording, cards }
@@ -43,7 +44,10 @@ String lessonMinutes(int n) => appDigits(countText(n,
 // ─────────────────────────────────────────────────────────────────────────────
 
 class LessonVideoData {
-  const LessonVideoData({this.minutes, this.stoppedAt, this.progress, this.onPlay, this.title});
+  const LessonVideoData({this.minutes, this.stoppedAt, this.progress, this.onPlay, this.title, this.thumbnailUrl});
+
+  /// The video image (D-1960): drawn in place of the play disc, the play mark on it.
+  final String? thumbnailUrl;
 
   /// Null: "شرح الدرس".
   final String? title;
@@ -77,15 +81,34 @@ class LessonVideoCard extends StatelessWidget {
       ink: set.ink,
       onTap: data.onPlay,
     );
-    final disc = AppBreathe(
-      color: c.onHero,
-      child: Container(
-        width: AppDashSize.disc,
-        height: AppDashSize.disc,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: c.cardBg),
-        child: Icon(Icons.play_arrow_rounded, color: c.kit.live.color, size: AppIconSize.xl, textDirection: TextDirection.ltr),
-      ),
-    );
+    final thumb = data.thumbnailUrl;
+    final disc = thumb != null && thumb.isNotEmpty
+        ? SizedBox(
+            key: const ValueKey('lesson.video.thumb'),
+            width: AppDashSize.disc * 16 / 9,
+            height: AppDashSize.disc,
+            child: VideoThumbImage(
+              url: thumb,
+              fallback: c.heroGlass,
+              child: Center(
+                child: Container(
+                  width: AppDashSize.disc * 0.6,
+                  height: AppDashSize.disc * 0.6,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: c.cardBg),
+                  child: Icon(Icons.play_arrow_rounded, color: c.kit.live.color, size: AppIconSize.lg, textDirection: TextDirection.ltr),
+                ),
+              ),
+            ),
+          )
+        : AppBreathe(
+            color: c.onHero,
+            child: Container(
+              width: AppDashSize.disc,
+              height: AppDashSize.disc,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: c.cardBg),
+              child: Icon(Icons.play_arrow_rounded, color: c.kit.live.color, size: AppIconSize.xl, textDirection: TextDirection.ltr),
+            ),
+          );
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

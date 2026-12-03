@@ -1698,6 +1698,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       number: n,
       title: x.name,
       state: state,
+      // the lesson playing now: its own video image (a session's is its recording's / first video's)
+      thumbnailUrl: current ? (_mat.thumbnailUrl ?? x.thumbnailUrl) : x.thumbnailUrl,
       caption: current && pct != null ? 'sb_learn_player_now_pct'.tr.replaceAll('{p}', appDigits('$pct%')) : null,
       badge: x.isLiveActive
           ? 'sb_learn_player_live_badge'.tr
@@ -1810,6 +1812,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                     textDirection: appDir,
                     child: VodPlayerSkeleton(
                         title: _mat.name,
+                        posterUrl: _isAudioMode ? null : _mat.thumbnailUrl,
                         onBack: () => _isFullScreen ? _exitFullScreen() : Navigator.maybePop(context))),
           if (_hasError) _buildErrorState(),
         ],

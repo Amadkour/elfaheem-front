@@ -27661,5 +27661,19 @@
   "ow_adm_rejected": {"en": "Transfer rejected; the payer was told why.", "ar": "تم رفض التحويل وإبلاغ الدافع بالسبب."},
   "ow_mine_transfer_pending": {"en": "Your transfer is being reviewed.", "ar": "تحويلك قيد المراجعة."},
   "ow_mine_transfer_rejected": {"en": "The transfer was not accepted: {reason}", "ar": "ما قُبل التحويل: {reason}"},
-  "ow_mine_resend": {"en": "Send the receipt again", "ar": "أرسل الإيصال مرة ثانية"}
+  "ow_mine_resend": {"en": "Send the receipt again", "ar": "أرسل الإيصال مرة ثانية"},
+  "vthumb_title": {"en": "Video image", "ar": "صورة الفيديو"},
+  "vthumb_menu_hint": {"en": "The picture students see on the lesson; pick a frame or upload one", "ar": "الصورة اللي الطلاب بيشوفوها على الدرس، اختار لقطة أو ارفع صورة"},
+  "vthumb_hint": {"en": "Students see this picture in the lesson list and before the video plays.", "ar": "الصورة دي بتظهر للطلاب في قايمة الدروس وقبل ما الفيديو يشتغل."},
+  "vthumb_auto_badge": {"en": "Automatic", "ar": "تلقائية"},
+  "vthumb_custom_badge": {"en": "Your picture", "ar": "صورتك"},
+  "vthumb_none": {"en": "The picture is being made from the video… check back in a moment", "ar": "الصورة بتتعمل من الفيديو… ارجع بعد شوية"},
+  "vthumb_pick_frame": {"en": "Pick a frame from the video", "ar": "اختار لقطة من الفيديو"},
+  "vthumb_use_frame": {"en": "Use this frame", "ar": "استخدم اللقطة دي"},
+  "vthumb_frame_at": {"en": "Frame at {t}", "ar": "لقطة عند {t}"},
+  "vthumb_upload": {"en": "Upload a picture", "ar": "ارفع صورة"},
+  "vthumb_reset": {"en": "Back to automatic", "ar": "رجّع التلقائية"},
+  "vthumb_saved": {"en": "Video image saved", "ar": "اتحفظت صورة الفيديو"},
+  "vthumb_reset_done": {"en": "Back to automatic: the picture shows up in a few seconds", "ar": "رجعت التلقائية، الصورة هتظهر خلال ثواني"},
+  "vthumb_no_duration": {"en": "The video's length isn't known, so upload a picture instead.", "ar": "مدة الفيديو مش معروفة، فارفع صورة من عندك."}
 }

@@ -35,6 +35,7 @@ import 'package:flutter_education_app/features/sessions/material/material_guest_
 import 'package:flutter_education_app/features/sessions/material/material_guest_links_sheet.dart'
     show MaterialCaptionsState, showMaterialCaptionsSheet, showMaterialGuestLinksSheet;
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
+import 'package:flutter_education_app/features/sessions/material/video_thumbnail.dart' show VideoThumbImage, showVideoThumbnailSheet;
 import 'package:flutter_education_app/features/sessions/material/components/material_file_style.dart';
 import 'package:flutter_education_app/features/sessions/material/components/material_tile_parts.dart';
 import 'package:flutter_education_app/features/sessions/material/components/material_title.dart';
@@ -240,6 +241,7 @@ class SessionMaterialGrid extends StatelessWidget {
                     ? null
                     : (stopped.inSeconds / total).clamp(0.0, 1.0).toDouble(),
                 onPlay: () => _onTapMaterial(context, video, video.completed),
+                thumbnailUrl: video.thumbnailUrl,
               ),
         files: [for (final m in rest) file(m)],
         quiz: quizOf(examGate, enrolled: enrolled, onOpen: onOpenExam),
@@ -416,7 +418,26 @@ class SessionMaterialGrid extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsetsDirectional.only(top: AppSpace.xxs + 2, start: AppSpace.xxs),
-                    child: typeTile(),
+                    // D-1960: a video shows its picture (taken from the video, or the teacher's) where there is room
+                    child: isVideo && m.thumbnailUrl != null && MediaQuery.sizeOf(context).width >= 360
+                        ? SizedBox(
+                            key: ValueKey('material.thumb.${m.id}'),
+                            width: AppTouch.min * 16 / 9,
+                            height: AppTouch.min,
+                            child: VideoThumbImage(
+                              url: m.thumbnailUrl,
+                              fallback: color.withValues(alpha: 0.14),
+                              child: Center(
+                                child: Container(
+                                  width: AppIconSize.lg,
+                                  height: AppIconSize.lg,
+                                  decoration: BoxDecoration(shape: BoxShape.circle, color: c.kit.deep.withValues(alpha: 0.6)),
+                                  child: Icon(Icons.play_arrow_rounded, size: AppIconSize.md, color: c.onHero),
+                                ),
+                              ),
+                            ),
+                          )
+                        : typeTile(),
                   ),
                   PositionedDirectional(top: 0, start: 0, child: MaterialIndexBadge(index: index)),
                 ],
@@ -681,6 +702,14 @@ class SessionMaterialGrid extends StatelessWidget {
                     ? tt('الاسم والوصف والترتيب والرابط', 'Name, description, order and link')
                     : tt('الاسم والوصف والترتيب', 'Name, description and order'),
               ),
+              // D-1960: the picture students see on the lesson (taken from the video, or the teacher's)
+              if (isVideo)
+                MaterialOption(
+                  id: 'thumbnail',
+                  icon: Icons.image_outlined,
+                  label: 'vthumb_title'.tr,
+                  hint: 'vthumb_menu_hint'.tr,
+                ),
               if (!AppConfig.disableList.contains(kShareLinksKey))
                 MaterialOption(
                   id: 'share',
@@ -712,6 +741,10 @@ class SessionMaterialGrid extends StatelessWidget {
         await _openStudio(nav, reload, m);
       case 'edit':
         _showEditDialog(context, m);
+      case 'thumbnail':
+        final prov = context.read<TeacherCourseScreenProvider>();
+        final out = await showVideoThumbnailSheet(context, m);
+        if (out != null) prov.applyThumbnail(session.id, out);
       case 'share':
         shareAppLink(context, AppLink.material(m.id), title: m.name, subtitle: session.name);
       case 'guests':

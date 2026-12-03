@@ -6,7 +6,8 @@
 //
 //   VodLessonHeader    the deep bar: back, "٨. الدوال اللوغاريتمية", "الرياضيات، أ. ماجد الشهري", a pill at the end
 //   VodLessonActions   "نزّله وشوفه بدون نت" and "ملخص الدرس" (each left out when it cannot be offered)
-//   VodLessonList      "دروس المادة" with "٨ من ٢٤": a coloured thumbnail with its length / "مباشر" badge, the
+//   VodLessonList      "دروس المادة" with "٨ من ٢٤": the lesson's video image (D-1960; the coloured box until it loads
+//                      or when there is none) with its length / "مباشر" badge, the
 //                      title, a state line (شاهدته ✓ · حصة مباشرة الحين · تشتغل الحين ٪ · يفتح بعد الاختبار 🔒)
 //   VodLessonLayout    phone: header, player, actions, list · wide: header across, the player and the actions on the
 //                      start side, the list on the end side
@@ -19,6 +20,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
+import 'package:flutter_education_app/features/sessions/material/video_thumbnail.dart' show VideoThumbImage;
 
 /// Where a lesson of the list stands.
 enum VodLessonState { done, live, current, locked, open }
@@ -31,6 +33,7 @@ class VodLessonEntry {
     this.caption,
     this.badge,
     this.onTap,
+    this.thumbnailUrl,
   });
 
   final int number;
@@ -43,6 +46,9 @@ class VodLessonEntry {
   /// On the thumbnail: the length ("٣٨:١٠"), "مباشر", "٢٠ سؤال".
   final String? badge;
   final VoidCallback? onTap;
+
+  /// The lesson's video image; null: the tone box.
+  final String? thumbnailUrl;
 }
 
 class VodLessonHeader extends StatelessWidget {
@@ -253,24 +259,29 @@ class VodLessonList extends StatelessWidget {
           VodLessonState.locked => 'sb_learn_player_locked'.tr,
           VodLessonState.open => '',
         };
-    final thumb = Container(
+    final thumb = SizedBox(
       width: AppTouch.primary * 2 + AppSpace.xxs * 3,
       height: AppTouch.primary + AppSpace.sm,
-      padding: const EdgeInsets.all(AppSpace.xs),
-      alignment: AlignmentDirectional.bottomEnd,
-      decoration: BoxDecoration(
-        color: locked ? c.heroGlass : tone.color,
-        borderRadius: BorderRadius.circular(AppRadius.control),
+      child: VideoThumbImage(
+        url: e.thumbnailUrl,
+        fallback: locked ? c.heroGlass : tone.color,
+        scrim: locked ? kit.deep.withValues(alpha: 0.5) : null,
+        child: e.badge == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.all(AppSpace.xs),
+                child: Align(
+                  alignment: AlignmentDirectional.bottomEnd,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                    decoration: BoxDecoration(color: kit.deep.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(AppRadius.pill)),
+                    child: Text(e.badge!,
+                        textDirection: TextDirection.ltr,
+                        style: AppType.overline(context).copyWith(color: c.onHero, fontFeatures: const [FontFeature.tabularFigures()])),
+                  ),
+                ),
+              ),
       ),
-      child: e.badge == null
-          ? null
-          : Container(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-              decoration: BoxDecoration(color: kit.deep.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(AppRadius.pill)),
-              child: Text(e.badge!,
-                  textDirection: TextDirection.ltr,
-                  style: AppType.overline(context).copyWith(color: c.onHero, fontFeatures: const [FontFeature.tabularFigures()])),
-            ),
     );
     final row = Container(
       padding: const EdgeInsets.all(AppSpace.sm),

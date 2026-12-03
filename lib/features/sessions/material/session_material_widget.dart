@@ -622,6 +622,7 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
       materialsDone: _session.completeMaterial,
       showProgress: !widget.isTeacher,
       hint: widget.isTeacher ? _teacherHint(hasExam) : null,
+      thumbnailUrl: _session.thumbnailUrl,
     );
 
     final drag = widget.isTeacher && widget.dragIndex != null;
