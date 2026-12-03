@@ -24,6 +24,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart' show GestureBinding, PointerDeviceKind, PointerScrollEvent;
 import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_async.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData, HardwareKeyboard, SystemChrome, SystemUiMode, SystemUiOverlay;
 import 'package:flutter_education_app/core/display/lazy_fonts.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -1368,16 +1369,19 @@ class _FrozenRow extends StatelessWidget {
               activeColor: c.primary,
               onChanged: (_) => p.toggleSelect(row.rowId),
             )
-                : IconButton(
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              tooltip: _tr('dl_delete_row', 'Remove this line'),
-              icon: Icon(Icons.delete_outline_rounded, size: 18 * z, color: c.danger),
-              onPressed: () async {
+                : AppAsyncTap(
+              onTap: () async {
                 if (!await confirm(context, message: 'dl_delete_row_q'.tr, danger: true)) return;
                 final err = await p.deleteRow(row);
                 if (err != null) toast(err, error: true);
               },
+              builder: (busy, run) => IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                tooltip: _tr('dl_delete_row', 'Remove this line'),
+                icon: busy ? AppBusySpinner(size: 18 * z, color: c.danger) : Icon(Icons.delete_outline_rounded, size: 18 * z, color: c.danger),
+                onPressed: run,
+              ),
             ),
           ),
         ),

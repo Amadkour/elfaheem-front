@@ -4,16 +4,20 @@
 //
 //   AppIconBox(icon: Icons.calculate_rounded, tone: kit.accent(AppAccent.sun))   a 42 px glyph box, radius 13
 //   AppTile(icon: …, title: 'Math', subtitle: 'Exponential functions', trailing: AppProgressRing(value: .38))
-//                       a row on the well with the kit line; selected / locked / dense; hover shifts toward the start
+//                       a row on the well with the kit line; selected / locked / dense; hover shifts toward the start;
+//                       an onTap that returns a Future shows a thin ring at the end and ignores taps until it ends (D-1937)
 //   AppRules(items: [(icon: Icons.timer_outlined, text: '40 minutes'), …])      at most 3 short rule rows
 //
 // Colours come from the nearest AppAreaScope (a student area or a role accent) unless a tone is passed.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import 'app_area.dart';
+import 'app_async.dart';
 import 'app_motion_kit.dart';
 import 'app_progress.dart';
 import 'app_tokens.dart';
@@ -56,6 +60,7 @@ class AppTile extends StatefulWidget {
     this.subtitle,
     this.trailing,
     this.onTap,
+    this.busy = false,
     this.selected = false,
     this.locked = false,
     this.dense = false,
@@ -73,7 +78,12 @@ class AppTile extends StatefulWidget {
 
   /// Hugs the end: a ring, a tag, a small button, a chevron.
   final Widget? trailing;
-  final VoidCallback? onTap;
+
+  /// A returned Future = busy (a thin ring at the end, taps ignored) until it completes (D-1937).
+  final AppAsyncCallback? onTap;
+
+  /// ORed with a running onTap Future.
+  final bool busy;
   final bool selected;
   final bool locked;
   final bool dense;
@@ -91,8 +101,14 @@ class AppTile extends StatefulWidget {
   State<AppTile> createState() => _AppTileState();
 }
 
-class _AppTileState extends State<AppTile> {
+class _AppTileState extends State<AppTile> with AppAsyncGuardMixin {
   bool _hover = false;
+
+  void _tap() {
+    if (widget.busy) return;
+    final f = runGuarded(widget.onTap);
+    if (f != null) unawaited(f);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +120,7 @@ class _AppTileState extends State<AppTile> {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final motion = AppMotion.of(context);
     final tappable = w.onTap != null && !w.locked;
+    final busy = (w.busy || guardBusy) && !w.locked;
 
     final Widget? lead = w.locked
         ? AppIconBox(icon: Icons.lock_outline_rounded, tone: KitTone(kit.lock, kit.track, kit.lockInk))
@@ -127,16 +144,29 @@ class _AppTileState extends State<AppTile> {
     final body = LayoutBuilder(builder: (context, box) {
       // a wide trailing (not a single icon) goes under the text on a very narrow row
       final wrap = w.trailing != null && !_compact(w.trailing!) && box.maxWidth < AppTile.narrow;
+      // busy: the trailing keeps its place (invisible) under the ring, so nothing moves
+      final trailing = w.trailing == null ? null : Opacity(opacity: busy ? 0 : 1, child: w.trailing);
       final row = Row(children: [
         if (lead != null) ...[lead, AppSpace.gapSm],
         Expanded(child: text),
-        if (w.trailing != null && !wrap) ...[AppSpace.gapSm, w.trailing!],
+        if (trailing != null && !wrap) ...[AppSpace.gapSm, trailing],
       ]);
-      if (!wrap) return row;
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        row,
-        AppSpace.gapXs,
-        Align(alignment: AlignmentDirectional.centerEnd, child: w.trailing),
+      final Widget laid = !wrap
+          ? row
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              row,
+              AppSpace.gapXs,
+              Align(alignment: AlignmentDirectional.centerEnd, child: trailing),
+            ]);
+      if (!busy) return laid;
+      return Stack(children: [
+        laid,
+        PositionedDirectional(
+          end: 0,
+          top: 0,
+          bottom: 0,
+          child: Center(child: AppBusySpinner(size: AppIconSize.sm, strokeWidth: 2, color: tone.ink)),
+        ),
       ]);
     });
 
@@ -167,7 +197,7 @@ class _AppTileState extends State<AppTile> {
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
-          onTap: tappable ? w.onTap : null,
+          onTap: tappable && !busy ? _tap : null,
           onHover: tappable ? (v) => setState(() => _hover = v) : null,
           borderRadius: radius,
           child: Padding(
@@ -187,7 +217,9 @@ class _AppTileState extends State<AppTile> {
       container: true,
       button: tappable,
       selected: w.selected,
-      enabled: !w.locked,
+      enabled: !w.locked && !busy,
+      value: busy ? appBusyText() : null,
+      liveRegion: busy ? true : null,
       child: tile,
     );
   }

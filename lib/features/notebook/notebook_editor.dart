@@ -1,23 +1,37 @@
 // lib/features/notebook/notebook_editor.dart
 //
-// The two ways to write in the دفتر (SubjectProfile `nEdit`): with the keyboard (tool chips عنوان · نقاط · تظليل ·
-// معادلة, one line at a time onto the ruled sheet) and with a finger or a stylus (four colours, pen · highlighter ·
-// eraser, undo). The page being written is held by the panel; these widgets only report changes.
+// The two ways to write in the دفتر (SubjectProfile `nEdit`): with a finger or a stylus — the FIRST mode (D-1961) — and
+// with the keyboard (tool chips عنوان · نقاط · تظليل · معادلة, one line at a time onto the ruled sheet). The page being
+// written is held by the panel / workspace; these widgets only report changes.
+//
+// The pen page is the live room's whiteboard (D-1961), not a copy of it: [NotebookPenEditor] keeps a BoardController
+// on this device ([BoardController.openLocal]) and draws its WhiteboardStage (pen and highlighter through the
+// annotation ink filter with pressure and palm rejection, shapes, text boxes, select / move, eraser, laser, pinch
+// zoom, the hand, continuous pages) and its WhiteboardDock (tools, colours, sizes, undo / redo); the Board sheet
+// (`showWhiteboardOptionsSheet`, `solo`) gives the page format, the paper, Save as PNG, clear and delete page. The
+// notebook adds a page bar (pages of the board) and the page's typed blocks — time stamps, captured video frames — as
+// a rail above the board. What is drawn is stored as the ink's `b` (notebook_board.dart).
 library;
 
-import 'dart:math' as math;
+import 'dart:async';
 
-import 'package:flutter/gestures.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/live/room/whiteboard/board_controller.dart';
+import 'package:flutter_education_app/features/live/room/whiteboard/board_protocol.dart' show BoardBackground;
+import 'package:flutter_education_app/features/live/room/whiteboard/board_painter.dart' show boardInkColors;
+import 'package:flutter_education_app/features/live/room/whiteboard/board_toolbar.dart' show boardHandleKey, kBoardDockWideWidth;
+import 'package:flutter_education_app/features/live/room/whiteboard/board_view.dart' show WhiteboardDock, showWhiteboardOptionsSheet;
+import 'package:flutter_education_app/features/live/room/whiteboard/board_stage.dart' show WhiteboardStage;
+import 'package:flutter_education_app/features/notebook/notebook_board.dart';
 import 'package:flutter_education_app/features/notebook/notebook_models.dart';
 import 'package:flutter_education_app/features/notebook/notebook_paper.dart';
-
-/// The width / height of a new canvas.
-const double kNotebookCanvasAspect = 1.1;
 
 /// The tray the tools sit in (`nb-tools`): a soft well, chips wrapping onto a second row when they do not fit.
 class NotebookToolTray extends StatelessWidget {
@@ -37,16 +51,6 @@ class NotebookToolTray extends StatelessWidget {
         children: children,
       ),
     ),
-  );
-}
-
-class _TraySep extends StatelessWidget {
-  const _TraySep();
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: AppSpace.lg,
-    child: VerticalDivider(width: AppSpace.xs, thickness: AppBorder.hairline, color: context.colors.kit.line),
   );
 }
 
@@ -72,6 +76,7 @@ class NotebookTypedEditor extends StatefulWidget {
     required this.kind,
     required this.onKind,
     this.autofocus = true,
+    this.onLine,
   });
 
   final String caption;
@@ -83,6 +88,9 @@ class NotebookTypedEditor extends StatefulWidget {
   final NoteBlockKind kind;
   final ValueChanged<NoteBlockKind> onKind;
   final bool autofocus;
+
+  /// The line being typed changed (the workspace saves by itself a moment after the student stops).
+  final VoidCallback? onLine;
 
   @override
   State<NotebookTypedEditor> createState() => _NotebookTypedEditorState();
@@ -144,6 +152,7 @@ class _NotebookTypedEditorState extends State<NotebookTypedEditor> {
               const SizedBox(height: AppSpace.xs),
               for (final (i, b) in widget.blocks.indexed)
                 GestureDetector(
+                  key: ValueKey('nb.block.$i'),
                   behavior: HitTestBehavior.opaque,
                   onLongPress: () => _remove(i),
                   child: NotebookBlockView(block: b),
@@ -157,6 +166,7 @@ class _NotebookTypedEditorState extends State<NotebookTypedEditor> {
                 minLines: 1,
                 maxLines: null,
                 textInputAction: TextInputAction.next,
+                onChanged: widget.onLine == null ? null : (_) => widget.onLine!(),
                 onSubmitted: (_) => _commit(),
                 onEditingComplete: _commit,
                 cursorColor: c.kit.live.color,
@@ -182,30 +192,16 @@ class _NotebookTypedEditorState extends State<NotebookTypedEditor> {
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
-// With a finger or a stylus
+// With a finger or a stylus: the whiteboard
 // ═════════════════════════════════════════════════════════════════════════════
 
-enum NotebookPenTool { pen, highlighter, eraser }
+/// The height of the tool dock under the page: one row on a wide editor, two rows otherwise (its panels open over
+/// the page, as in the room).
+double notebookDockHeight(double width) => width >= kBoardDockWideWidth ? 64 : 112;
 
-/// The four ink colours, from theme roles (the dark ink, the live red, grape, sun), with their labels.
-List<(Color, String)> notebookPenColors(BuildContext context) {
-  final k = context.colors.kit;
-  return [
-    (k.ink, 'sb_nb_color_dark'),
-    (k.live.color, 'sb_nb_color_red'),
-    (k.accent(AppAccent.grape).color, 'sb_nb_color_purple'),
-    (k.accent(AppAccent.sun).color, 'sb_nb_color_orange'),
-  ];
-}
-
-/// A pan that wins at once, so a stroke never turns into a scroll of the panel.
-class _InstantPan extends PanGestureRecognizer {
-  @override
-  void addAllowedPointer(PointerDownEvent event) {
-    super.addAllowedPointer(event);
-    resolve(GestureDisposition.accepted);
-  }
-}
+/// The pen page's height when its parent gives it no bound (a scrolling column).
+double notebookPenFallbackHeight(BuildContext context) =>
+    (MediaQuery.sizeOf(context).height * 0.72).clamp(360.0, 900.0).toDouble();
 
 class NotebookPenEditor extends StatefulWidget {
   const NotebookPenEditor({
@@ -214,228 +210,314 @@ class NotebookPenEditor extends StatefulWidget {
     required this.blocks,
     required this.ink,
     required this.onInk,
+    this.keyboard,
+    this.barLeading = const [],
+    this.barTrailing = const [],
+    this.showCaption = true,
   });
 
   final String caption;
 
-  /// The typed part of the page, drawn above the canvas on the same sheet.
+  /// The typed part of the page (time stamps, captured frames, lines): a rail above the board.
   final List<NoteBlock> blocks;
 
-  /// Null: a new canvas, sized from the first layout.
+  /// Null: a new page (a blank portrait sheet).
   final NoteInk? ink;
   final ValueChanged<NoteInk> onInk;
+
+  /// The board's keys on a hardware keyboard (tools, Ctrl+Z…). Null: web / desktop only.
+  final bool? keyboard;
+
+  /// Extra controls on the page bar, before the pager and after the page options (the quick notes over a video put
+  /// their close and time buttons there).
+  final List<Widget> barLeading;
+  final List<Widget> barTrailing;
+  final bool showCaption;
 
   @override
   State<NotebookPenEditor> createState() => _NotebookPenEditorState();
 }
 
 class _NotebookPenEditorState extends State<NotebookPenEditor> {
-  NotebookPenTool _tool = NotebookPenTool.pen;
-  int _color = 0;
-  InkStroke? _live;
+  late final BoardController _c = BoardController(localIdentity: kNotebookBoardAuthor, autoFlush: false);
 
-  /// Snapshots before each change (undo).
-  final _history = <List<InkStroke>>[];
+  /// The ink this editor last reported (the parent hands it back a frame later: not a reason to reopen).
+  NoteInk? _sent;
+  BoardBackground? _bg;
+  bool _keys = false;
 
-  /// The ink as this editor last changed it (the panel's copy arrives a frame later).
-  late NoteInk? _ink = widget.ink;
+  bool get _keyboardOn =>
+      widget.keyboard ??
+      (kIsWeb ||
+          defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.macOS ||
+          defaultTargetPlatform == TargetPlatform.linux);
+
+  @override
+  void initState() {
+    super.initState();
+    _open(widget.ink);
+    _c.scene.settled.addListener(_onBoard);
+    if (_keyboardOn) {
+      HardwareKeyboard.instance.addHandler(_onKey);
+      _keys = true;
+    }
+  }
 
   @override
   void didUpdateWidget(NotebookPenEditor old) {
     super.didUpdateWidget(old);
-    if (widget.ink != old.ink && widget.ink != _ink) _ink = widget.ink;
+    if (!identical(widget.ink, old.ink) && !identical(widget.ink, _sent)) {
+      _c.scene.settled.removeListener(_onBoard);
+      _open(widget.ink);
+      _c.scene.settled.addListener(_onBoard);
+    }
+    final keys = _keyboardOn;
+    if (keys != _keys) {
+      keys ? HardwareKeyboard.instance.addHandler(_onKey) : HardwareKeyboard.instance.removeHandler(_onKey);
+      _keys = keys;
+    }
   }
 
-  void _emit(NoteInk ink) {
-    _ink = ink;
+  @override
+  void dispose() {
+    _c.scene.settled.removeListener(_onBoard);
+    if (_keys) HardwareKeyboard.instance.removeHandler(_onKey);
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _open(NoteInk? ink) {
+    final b = NoteBoard.of(ink);
+    _c.openLocal(items: b.items, pages: b.pages, page: b.page, background: b.background, format: b.format);
+    _bg = null;
+    _fitColor();
+  }
+
+  bool _onKey(KeyEvent e) => mounted && boardHandleKey(e, _c);
+
+  /// A dark ink on the blackboard (or chalk on paper) becomes the page's default ink, as in the room.
+  void _fitColor() {
+    if (_bg == _c.background) return;
+    _bg = _c.background;
+    final colors = boardInkColors(_c.background);
+    if (!colors.any((c) => c.toARGB32() == _c.colorArgb)) _c.setColor(colors.first.toARGB32());
+  }
+
+  void _onBoard() {
+    _fitColor();
+    final b = _c.localBoard;
+    final board = NoteBoard(items: b.items, pages: b.pages, page: b.page, background: b.background, format: b.format);
+    // an untouched new page stays unsaved
+    if (widget.ink == null && _sent == null && board.isEmpty) return;
+    final ink = board.toInk();
+    _sent = ink;
     widget.onInk(ink);
   }
 
-  static const double _penWidth = 3;
-  static const double _highlighterWidth = 18;
-  static const double _eraserReach = 12;
-
-  NoteInk _inkFor(Size box) => _ink ?? NoteInk(width: box.width, height: box.height);
-
-  Offset _toSpace(Offset local, Size box, NoteInk ink) =>
-      Offset(local.dx * ink.width / box.width, local.dy * ink.height / box.height);
-
-  void _start(Offset local, Size box) {
-    final ink = _inkFor(box);
-    final p = _toSpace(local, box, ink);
-    if (_tool == NotebookPenTool.eraser) {
-      _history.add([...ink.strokes]);
-      _erase(p, ink);
-      return;
-    }
-    final colors = notebookPenColors(context);
-    setState(
-      () => _live = InkStroke(
-        tool: _tool == NotebookPenTool.highlighter ? InkTool.highlighter : InkTool.pen,
-        color: notebookHex(colors[_color].$1),
-        width: _tool == NotebookPenTool.highlighter ? _highlighterWidth : _penWidth,
-        points: [p],
-      ),
-    );
-  }
-
-  void _move(Offset local, Size box) {
-    final ink = _inkFor(box);
-    final p = _toSpace(local, box, ink);
-    if (_tool == NotebookPenTool.eraser) {
-      _erase(p, ink);
-      return;
-    }
-    final s = _live;
-    if (s == null) return;
-    // skip points closer than a pixel: smaller paths, the same line
-    if ((s.points.last - p).distance < 1) return;
-    setState(() => s.points.add(p));
-  }
-
-  void _end(Size box) {
-    final s = _live;
-    if (s == null) return;
-    final ink = _inkFor(box);
-    _history.add([...ink.strokes]);
-    _live = null;
-    _emit(NoteInk(width: ink.width, height: ink.height, strokes: [...ink.strokes, s]));
-  }
-
-  void _erase(Offset p, NoteInk ink) {
-    final keep = [
-      for (final s in ink.strokes)
-        if (!s.points.any((q) => (q - p).distance <= math.max(_eraserReach, s.width / 2))) s,
-    ];
-    if (keep.length != ink.strokes.length) {
-      _emit(NoteInk(width: ink.width, height: ink.height, strokes: keep));
-    }
-  }
-
-  void _undo() {
-    final ink = _ink;
-    if (_history.isEmpty || ink == null) return;
-    setState(() => _emit(NoteInk(width: ink.width, height: ink.height, strokes: _history.removeLast())));
-  }
-
-  Widget _toolChip(NotebookPenTool t, String key) =>
-      AppChip(label: key.tr, selected: _tool == t, onTap: () => setState(() => _tool = t));
+  Future<void> _options() => showWhiteboardOptionsSheet(
+    context,
+    controller: _c,
+    pageKey: GlobalKey(),
+    solo: true,
+    fileStem: 'notebook',
+  );
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final colors = notebookPenColors(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        NotebookToolTray(
+    final rail = [for (final b in widget.blocks) if (!b.isBlank) b];
+    return LayoutBuilder(
+      builder: (context, box) {
+        final h = box.maxHeight.isFinite ? box.maxHeight : notebookPenFallbackHeight(context);
+        final dockH = notebookDockHeight(box.maxWidth);
+        final column = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (i, (color, label)) in colors.indexed)
-              _ColorDot(
-                color: color,
-                label: label.tr,
-                selected: _color == i,
-                onTap: () => setState(() {
-                  _color = i;
-                  if (_tool == NotebookPenTool.eraser) _tool = NotebookPenTool.pen;
-                }),
+            if (widget.showCaption || rail.isNotEmpty)
+              NotebookPenRail(caption: widget.showCaption ? widget.caption : null, blocks: rail),
+            ListenableBuilder(
+              listenable: Listenable.merge([_c, _c.scene.settled]),
+              builder: (context, _) => NotebookPageBar(
+                pageIndex: _c.pageIndex,
+                pageCount: _c.pageCount,
+                onPrevious: _c.pageIndex > 0 ? _c.previousPage : null,
+                onNext: _c.pageIndex < _c.pageCount - 1 ? _c.nextPage : null,
+                onAdd: _c.addPage,
+                onOptions: _options,
+                leading: widget.barLeading,
+                trailing: widget.barTrailing,
               ),
-            const _TraySep(),
-            _toolChip(NotebookPenTool.pen, 'sb_nb_pen'),
-            _toolChip(NotebookPenTool.highlighter, 'sb_nb_highlighter'),
-            _toolChip(NotebookPenTool.eraser, 'sb_nb_eraser'),
-            const _TraySep(),
-            AppIconButton(icon: Icons.undo_rounded, tooltip: 'sb_nb_undo'.tr, onPressed: _history.isEmpty ? null : _undo),
-          ],
-        ),
-        const SizedBox(height: AppSpace.md),
-        NotebookPaper(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(widget.caption, style: AppType.meta(context).copyWith(color: c.textLight)),
-              for (final b in widget.blocks)
-                if (b.text.trim().isNotEmpty) NotebookBlockView(block: b),
-              const SizedBox(height: AppSpace.xs),
-              AspectRatio(
-                aspectRatio: _ink == null ? kNotebookCanvasAspect : _ink!.width / _ink!.height,
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    final size = box.biggest;
-                    final ink = _inkFor(size);
-                    return Semantics(
-                      label: 'sb_nb_canvas'.tr,
-                      child: RawGestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        gestures: {
-                          _InstantPan: GestureRecognizerFactoryWithHandlers<_InstantPan>(
-                            _InstantPan.new,
-                            (r) => r
-                              ..dragStartBehavior = DragStartBehavior.down
-                              ..onStart = ((d) => _start(d.localPosition, size))
-                              ..onUpdate = ((d) => _move(d.localPosition, size))
-                              ..onEnd = ((_) => _end(size))
-                              ..onCancel = (() => _end(size)),
-                          ),
-                        },
-                        child: ClipRect(
-                          child: CustomPaint(
-                          painter: NotebookInkPainter(
-                            strokes: ink.strokes,
-                            space: Size(ink.width, ink.height),
-                            fallback: c.textDark,
-                            live: _live,
-                          ),
-                        ),
+            ),
+            const SizedBox(height: AppSpace.xxs),
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    bottom: dockH,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.tile),
+                      child: Semantics(
+                        label: 'sb_nb_canvas'.tr,
+                        child: WhiteboardStage(
+                          key: const ValueKey('nb.board'),
+                          controller: _c,
+                          showEmptyHint: false,
+                          fallbackRtl: AppConfig.lang == 'ar',
                         ),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                  PositionedDirectional(
+                    start: 0,
+                    end: 0,
+                    bottom: 0,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: AppSpace.xs),
+                      child: Center(child: WhiteboardDock(controller: _c, wide: box.maxWidth >= kBoardDockWideWidth)),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
-      ],
+            ),
+          ],
+        );
+        return box.maxHeight.isFinite ? column : SizedBox(height: h, child: column);
+      },
     );
   }
 }
 
-class _ColorDot extends StatelessWidget {
-  const _ColorDot({required this.color, required this.label, required this.selected, required this.onTap});
+/// The pen page's bar: [leading], the board's pages (previous · "Page n of m" · next · new page), the page's options,
+/// then [trailing]. Plain values: tests pump it directly.
+class NotebookPageBar extends StatelessWidget {
+  const NotebookPageBar({
+    super.key,
+    required this.pageIndex,
+    required this.pageCount,
+    this.onPrevious,
+    this.onNext,
+    this.onAdd,
+    this.onOptions,
+    this.leading = const [],
+    this.trailing = const [],
+  });
 
-  final Color color;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+  final int pageIndex, pageCount;
+  final VoidCallback? onPrevious, onNext, onAdd, onOptions;
+  final List<Widget> leading, trailing;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: InkResponse(
-        onTap: onTap,
-        radius: AppTouch.min / 2,
-        child: SizedBox.square(
-          dimension: AppTouch.min,
-          child: Center(
-            child: AnimatedContainer(
-              duration: AppMotion.of(context).fast,
-              width: AppIconSize.xl,
-              height: AppIconSize.xl,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: selected ? c.textDark : c.cardBg,
-                  width: selected ? AppBorder.focus : AppBorder.strong,
-                ),
+    final count = 'nb_pg_count'.tr.replaceAll('{n}', appDigits('${pageIndex + 1}')).replaceAll('{m}', appDigits('$pageCount'));
+    Widget label({required bool flexible}) {
+      final text = Semantics(
+        liveRegion: true,
+        child: Text(
+          count,
+          key: const ValueKey('nb.pg.count'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppType.meta(context).copyWith(color: c.textLight),
+        ),
+      );
+      return flexible ? Flexible(child: text) : text;
+    }
+
+    List<Widget> pager({required bool flexible}) => [
+      AppIconButton(key: const ValueKey('nb.pg.prev'), icon: Icons.chevron_left_rounded, tooltip: 'nb_pg_prev'.tr, onPressed: onPrevious),
+      label(flexible: flexible),
+      AppIconButton(key: const ValueKey('nb.pg.next'), icon: Icons.chevron_right_rounded, tooltip: 'nb_pg_next'.tr, onPressed: onNext),
+      AppIconButton(key: const ValueKey('nb.pg.add'), icon: Icons.note_add_outlined, tooltip: 'nb_pg_add'.tr, onPressed: onAdd),
+    ];
+    final options = AppIconButton(
+      key: const ValueKey('nb.pg.options'),
+      icon: Icons.tune_rounded,
+      tooltip: 'nb_pg_options'.tr,
+      onPressed: onOptions,
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        // the buttons, and room for "Page 1 of 2": a narrower bar scrolls sideways instead of squeezing
+        final need = (5 + leading.length + trailing.length) * AppTouch.min + AppSpace.xxl * 2;
+        if (box.maxWidth >= need) {
+          return Row(children: [...leading, ...pager(flexible: true), const Spacer(), options, ...trailing]);
+        }
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [...leading, ...pager(flexible: false), options, ...trailing],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Above the board: the page's caption, then what was typed on it — time stamps (they seek the video when one is
+/// beside), captured frames (tap: the frame large), lines — in one row that scrolls sideways.
+class NotebookPenRail extends StatelessWidget {
+  const NotebookPenRail({super.key, this.caption, required this.blocks});
+
+  final String? caption;
+  final List<NoteBlock> blocks;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (caption != null)
+            Text(caption!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),
+          if (blocks.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xxs),
+            SizedBox(
+              height: kNotebookRailHeight,
+              child: ListView.separated(
+                key: const ValueKey('nb.rail'),
+                scrollDirection: Axis.horizontal,
+                itemCount: blocks.length,
+                separatorBuilder: (_, _) => const SizedBox(width: AppSpace.xs),
+                itemBuilder: (context, i) => Center(child: _RailItem(block: blocks[i])),
               ),
             ),
-          ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The rail's height: a frame's thumbnail (16:9).
+const double kNotebookRailHeight = 56;
+
+class _RailItem extends StatelessWidget {
+  const _RailItem({required this.block});
+
+  final NoteBlock block;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    if (block.isImage) {
+      return SizedBox(
+        height: kNotebookRailHeight,
+        child: AspectRatio(aspectRatio: 16 / 9, child: NotebookFrameImage(block: block, compact: true)),
+      );
+    }
+    final stamp = notebookStampLine(block);
+    if (stamp != null) return stamp;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 220),
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: c.kit.track, borderRadius: BorderRadius.circular(AppRadius.chip)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+          child: Text(block.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textDark)),
         ),
       ),
     );

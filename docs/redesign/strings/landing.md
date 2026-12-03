@@ -44,9 +44,26 @@ these changes and their reasons.
 - Noto Naskh Arabic / Aref Ruqaa from Google Fonts: the landing self-hosts IBM Plex Sans Arabic / Inter (no
   third-party requests).
 
-## Dialect
+## Dialect (landing v2)
 
-Strings in the Saudi voice (`dialect.md` list): وش، يدوّرون، هالمادة، تبي، الحين، إيه، زين، سوا، لين. Kept as approved.
+The landing speaks NextBrain's Egyptian voice (إيه، فين، دلوقتي، عايز، كتير، اتنين، مش …); the reference's Saudi wording
+(وش، وين، الحين، تبي، زين، لين، هالمادة …) is not used anywhere. Claims the reference makes for its own product and
+NextBrain does not promise were rewritten to what the platform does: no fixed class length or group size (each course
+page states its own), no "we change the teacher at once, free", no monthly payout or degree + two years rule, the
+teacher vetting is the platform's profile review and verified account, recorded classes are "if the teacher recorded it".
+
+## The main page (landing v2)
+
+`/ar/` and `/en/` are the reference's general landing: `PersonaPage` with `who="all"` (copy `persona.all` in
+`personas.ts`). It adds a fourth entry card (institution, `/app/start/institution`), the course finder (subject chips
+from `/options` x mode chips; `/match` gives the live course and teacher counts; the button opens `/app/explore` with the
+filters) and the institutions band (kicker, four points, the register button, a week-timetable mock-up). The teacher
+vetting band is left out there (it belongs to the persona pages).
+
+## Colours and logo
+
+All brand colours are in `landing/src/styles/brand.css` (theme defaults + the `--k-*` kit); the live theme of D-949
+paints over the theme defaults. The logo is `landing/src/assets/logo_mark.png` and the icons in `landing/public/`.
 
 ## English
 

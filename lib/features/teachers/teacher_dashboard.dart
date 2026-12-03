@@ -197,27 +197,38 @@ class TeacherDashboardBody extends StatelessWidget {
         ),
       );
     }
-    final cur = d.currency;
+    final rows = d.earningsByCurrency;
+    final multi = rows.length > 1;
     final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      AppKpiGrid(key: const ValueKey('teacher.dashboard.kpis'), children: [
-        AppKpiCard(
-          label: t('الأرباح', 'Earned'),
-          value: packageMoneyText(d.total, cur),
-          icon: Icons.payments_outlined,
-          highlight: true,
-          footnote: d.packagesTotal > 0 && d.packagesTotal != d.total
-              ? '${t('من الباقات', 'From packages')}: ${packageMoneyText(d.packagesTotal, cur)}'
-              : null,
-        ),
-        AppKpiCard(
-          label: t('لم تُصرف بعد', 'Not paid out yet'),
-          value: packageMoneyText(d.pending, cur),
-          icon: Icons.hourglass_bottom_rounded,
-        ),
-        AppKpiCard(label: t('الطلاب', 'Students'), value: appDigits('${d.students}'), icon: Icons.groups_rounded),
-        AppKpiCard(label: t('الباقات', 'Packages'), value: appDigits('${d.packages.length}'), icon: Icons.inventory_2_outlined),
-      ]),
+      for (final row in rows) ...[
+        AppKpiGrid(key: ValueKey(multi ? 'teacher.dashboard.kpis.${row.currency}' : 'teacher.dashboard.kpis'), children: [
+          AppKpiCard(
+            label: multi ? '${t('الأرباح', 'Earned')} · ${row.currency}' : t('الأرباح', 'Earned'),
+            value: packageMoneyText(row.total, row.currency),
+            icon: Icons.payments_outlined,
+            highlight: true,
+            footnote: row.packagesTotal > 0 && row.packagesTotal != row.total
+                ? '${t('من الباقات', 'From packages')}: ${packageMoneyText(row.packagesTotal, row.currency)}'
+                : null,
+          ),
+          AppKpiCard(
+            label: multi ? '${t('لم تُصرف بعد', 'Not paid out yet')} · ${row.currency}' : t('لم تُصرف بعد', 'Not paid out yet'),
+            value: packageMoneyText(row.pending, row.currency),
+            icon: Icons.hourglass_bottom_rounded,
+          ),
+          if (!multi) ...[
+            AppKpiCard(label: t('الطلاب', 'Students'), value: appDigits('${d.students}'), icon: Icons.groups_rounded),
+            AppKpiCard(label: t('الباقات', 'Packages'), value: appDigits('${d.packages.length}'), icon: Icons.inventory_2_outlined),
+          ],
+        ]),
+        if (multi) const SizedBox(height: AppSpace.sm),
+      ],
+      if (multi)
+        AppKpiGrid(key: const ValueKey('teacher.dashboard.kpis'), children: [
+          AppKpiCard(label: t('الطلاب', 'Students'), value: appDigits('${d.students}'), icon: Icons.groups_rounded),
+          AppKpiCard(label: t('الباقات', 'Packages'), value: appDigits('${d.packages.length}'), icon: Icons.inventory_2_outlined),
+        ]),
       if (d.chartable) ...[
         const SizedBox(height: AppSpace.md),
         AppCard(

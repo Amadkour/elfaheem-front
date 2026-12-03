@@ -571,7 +571,11 @@ class _CoursePageLoaderState extends State<CoursePageLoader> {
         );
       } else {
         page = CourseDetailScreen(
-            course: CourseModel.fromJson(json), profileHub: hub, initialTab: tab, openCheckout: widget.openCheckout);
+            course: CourseModel.fromJson(json),
+            prefetched: json,
+            profileHub: hub,
+            initialTab: tab,
+            openCheckout: widget.openCheckout);
       }
     } catch (_) {
       // the course page itself is not reachable (e.g. a closed organization course): the profile alone still is

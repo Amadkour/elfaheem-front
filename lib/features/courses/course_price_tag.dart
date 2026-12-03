@@ -21,7 +21,6 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/features/courses/discount_info.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency, AppCurrencyX;
-import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
     show AppSpace, AppRadius, AppType, AppIconSize, appInk, appInkOn, appTintOn;
@@ -217,31 +216,9 @@ class DiscountCountdownBadge extends StatefulWidget {
       _DiscountCountdownBadgeState();
 }
 
-class _DiscountCountdownBadgeState extends State<DiscountCountdownBadge>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulse = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    syncMotionLoop(context, _pulse, reverse: true); // reduce motion parks this decorative loop
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
+// D-1936: the fire icon no longer pulses (one loop per discounted card in a list repainted every frame); the urgent
+// tone says it.
+class _DiscountCountdownBadgeState extends State<DiscountCountdownBadge> {
   @override
   Widget build(BuildContext context) => ParentComponent(
     featureKey: 'course.discount_badge',
@@ -279,15 +256,10 @@ class _DiscountCountdownBadgeState extends State<DiscountCountdownBadge>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          FadeTransition(
-            opacity: urgent
-                ? Tween(begin: 0.35, end: 1.0).animate(_pulse)
-                : const AlwaysStoppedAnimation(1.0),
-            child: Icon(
-              Icons.local_fire_department_rounded,
-              color: ink,
-              size: widget.compact ? AppIconSize.xs - 3 : AppIconSize.xs - 1,
-            ),
+          Icon(
+            Icons.local_fire_department_rounded,
+            color: ink,
+            size: widget.compact ? AppIconSize.xs - 3 : AppIconSize.xs - 1,
           ),
           const SizedBox(width: AppSpace.xxs),
           Flexible(

@@ -26,6 +26,7 @@ import 'package:flutter_education_app/core/share/external_link.dart';
 
 import '../admin/admin_common.dart' show asMap, asMapList, t;
 import 'org_v3.dart';
+import '../../design/app_async.dart';
 
 const _feePath = '/api/v1/org/creation-fee';
 const _kTokenKey = 'org_fee_token_v1';
@@ -450,16 +451,16 @@ class _TransferSheetState extends State<_TransferSheet> {
         AppField(controller: _phone, label: t('هاتف المحوِّل (اختياري)', 'Sender\'s phone (optional)'), keyboard: TextInputType.phone, ltr: true),
         AppField(controller: _ref, label: t('رقم العملية (اختياري)', 'Reference number (optional)'), ltr: true),
         const SizedBox(height: AppSpace.xs),
-        OutlinedButton.icon(
-          onPressed: () async {
+        AppAsyncTap(onTap: () async {
             final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80, maxWidth: 2000);
             if (x != null) setState(() => _image = x);
-          },
-          icon: Icon(_image == null ? Icons.add_photo_alternate_rounded : Icons.check_circle_rounded,
+          }, builder: (busy, run) => OutlinedButton.icon(
+          onPressed: run,
+          icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(_image == null ? Icons.add_photo_alternate_rounded : Icons.check_circle_rounded,
               color: _image == null ? c.primary : c.success),
           label: Text(_image == null ? t('أرفق صورة الإيصال', 'Attach the receipt') : _image!.name,
               maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
+        )),
         const SizedBox(height: AppSpace.md),
         AppPrimaryButton(label: t('إرسال للمراجعة', 'Send for review'), icon: Icons.send_rounded, busy: _busy, onPressed: _busy ? null : _send),
       ]),

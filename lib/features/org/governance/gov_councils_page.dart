@@ -23,6 +23,7 @@ import 'gov_council_ui.dart';
 import 'gov_councils_setup.dart' show councilsSetupTitle, openCouncilsSetup;
 import 'gov_models.dart';
 import 'gov_session_screen.dart';
+import '../../../design/app_async.dart';
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  Cards
@@ -333,10 +334,7 @@ class _GovCouncilsPageState extends State<GovCouncilsPage> {
                 Field(controller: nameAr, label: t('الاسم بالعربية', 'Arabic name')),
                 Field(controller: nameEn, label: t('الاسم بالإنجليزية', 'English name'), ltr: true),
                 if (!headSelf)
-                  InkWell(
-                    key: fe.keyFor('head'),
-                    borderRadius: BorderRadius.circular(AppRadius.control),
-                    onTap: () async {
+                  AppAsyncTap(onTap: () async {
                       final u = await pickOrgMember(ctx, oid, title: t('رئيس المجلس', 'Council head'));
                       if (u != null) {
                         set(() {
@@ -344,13 +342,16 @@ class _GovCouncilsPageState extends State<GovCouncilsPage> {
                           headErr = null;
                         });
                       }
-                    },
+                    }, builder: (busy, run) => InkWell(
+                    key: fe.keyFor('head'),
+                    borderRadius: BorderRadius.circular(AppRadius.control),
+                    onTap: run,
                     child: InputDecorator(
                       isEmpty: head == null,
                       decoration: InputDecoration(labelText: t('رئيس المجلس (العميد) *', 'Council head (the dean) *'), prefixIcon: Icon(Icons.person_search_rounded, color: c.textLight)),
                       child: Text(head?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(ctx)),
                     ),
-                  ),
+                  )),
                 const SizedBox(height: AppSpace.xs),
                 AssignMeChip(
                   selected: headSelf,
@@ -438,14 +439,14 @@ class _GovCouncilsPageState extends State<GovCouncilsPage> {
               padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, 0, AppSpace.md, AppSpace.xs),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                    key: const ValueKey('councils.setup.open'),
-                    icon: const Icon(Icons.tune_rounded),
-                    label: Text(councilsSetupTitle()),
-                    onPressed: () async {
+                child: AppAsyncTap(onTap: () async {
                       await openCouncilsSetup(context, orgId: _orgId);
                       if (mounted) _load();
-                    }),
+                    }, builder: (busy, run) => TextButton.icon(
+                    key: const ValueKey('councils.setup.open'),
+                    icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.tune_rounded),
+                    label: Text(councilsSetupTitle()),
+                    onPressed: run)),
               ),
             ),
           if (admin && !hasFaculty)
@@ -784,18 +785,18 @@ class _CouncilTeamState extends State<_CouncilTeam> {
                 ]),
               ),
               if (widget.canEdit && r['is_head'] != true)
-                IconButton(
-                  tooltip: t('إزالة', 'Remove'),
-                  onPressed: () async {
+                AppAsyncTap(onTap: () async {
                     if (await appConfirm(context, message: t('إزالة العضو من المجلس؟ لن يصوّت بعدها.', 'Remove this member from the council? They will no longer vote.'), danger: true)) {
                       if (await _api.remove(widget.deptId, asInt(r['id']))) {
                         _load();
                         widget.onChanged();
                       }
                     }
-                  },
-                  icon: Icon(Icons.person_remove_rounded, color: c.danger),
-                ),
+                  }, builder: (busy, run) => IconButton(
+                  tooltip: t('إزالة', 'Remove'),
+                  onPressed: run,
+                  icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.person_remove_rounded, color: c.danger),
+                )),
             ]),
           ),
         ),

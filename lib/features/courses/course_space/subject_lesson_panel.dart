@@ -17,8 +17,8 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
-import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_responsive.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_material_open.dart' show openSessionMaterial;
 import 'package:flutter_education_app/features/courses/course_space/subject_panel.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_space_parts.dart';
 import 'package:flutter_education_app/features/courses/student/details/session_exam_gate.dart';
@@ -26,7 +26,6 @@ import 'package:flutter_education_app/features/home/student/models.dart' show Te
 import 'package:flutter_education_app/features/sessions/material/components/session_material_grid.dart';
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
-import 'package:flutter_education_app/features/sessions/video/video_player_screen.dart';
 
 enum SubjectLessonTab { video, book, imgs, quiz }
 
@@ -86,15 +85,8 @@ class _SubjectLessonPanelState extends State<SubjectLessonPanel> {
         SubjectLessonTab.quiz => 'sb_lesson_tab_quiz'.tr,
       };
 
-  void _play(SessionMaterialModel m, List<SessionMaterialModel> videos) {
-    if (!m.requiresPlay && (m.urlLow == null || m.urlLow!.isEmpty)) {
-      showAppNotice('video_not_available'.tr, error: true);
-      return;
-    }
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => VideoPlayerScreen(autoPlay: true, material: m, playlist: videos),
-    ));
-  }
+  Future<void> _play(SessionMaterialModel m, List<SessionMaterialModel> videos) =>
+      openSessionMaterial(context, m, playlist: videos);
 
   @override
   Widget build(BuildContext context) {

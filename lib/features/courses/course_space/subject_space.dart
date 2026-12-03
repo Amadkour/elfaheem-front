@@ -24,6 +24,7 @@
 // on taps; the hero's M6 wipe is off (the page's hero move is M1).
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -128,9 +129,10 @@ class SubjectSpace extends StatefulWidget {
   /// Replaces the bookmark request (tests, renders).
   final Future<CourseBookmark?> Function(int courseId)? bookmarkLoader;
 
-  /// Opens the bookmark's next step (a session, or one material of it). Null: the path's own step of that session
-  /// is opened ([SubjectStep.onTap] of `s<session id>`).
-  final void Function(int sessionId, int? materialId)? onBookStep;
+  /// Opens the bookmark's step (the unfinished last one, else the next: [CourseBookmark.continueStep]) — the exact
+  /// material through openCourseMaterial (D-1938). A returned Future keeps the button busy. Null: the path's own step
+  /// of that session is opened ([SubjectStep.onTap] of `s<session id>`).
+  final FutureOr<void> Function(CourseBookmarkStep step)? onBookStep;
 
   /// Opens the course's certificate (a finished course). Null hides the button.
   final void Function(int certificateId)? onCertificate;
@@ -272,12 +274,14 @@ class _SubjectSpaceState extends State<SubjectSpace> {
     }
   }
 
-  /// The bookmark's button: [SubjectSpace.onBookStep] or the path's own step of that session; when the server names
-  /// no next step, the lessons page for a finished course, else the first step still to do.
+  /// The bookmark's button: [SubjectSpace.onBookStep] (the unfinished last step, else the next) or the path's own
+  /// step of that session; when the server names no step, the lessons page for a finished course, else the first
+  /// step still to do. The handler's Future is returned (a busy button).
   VoidCallback? _bookAction(CourseBookmark m) {
-    final next = m.next;
+    final next = m.continueStep;
     if (next != null) {
-      if (w.onBookStep != null) return () => w.onBookStep!(next.sessionId, next.materialId);
+      final open = w.onBookStep;
+      if (open != null) return () => open(next);
       final tap = w.steps.where((s) => s.id == 's${next.sessionId}').firstOrNull?.onTap;
       if (tap != null) return tap;
     }

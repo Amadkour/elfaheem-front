@@ -27,8 +27,10 @@ import 'package:flutter_education_app/features/exams/legacy/student/student_exam
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMapList;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show ExamEngineApi;
-import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' show openEngineExam;
-import 'package:flutter_education_app/features/exams/exam_quick_screen.dart' show openQuickExam;
+// the exam builder and the exam player are parts of their own on the web (2026-12-03): naming them here kept the
+// whole authoring stack in main.dart.js for every visitor; they download on the tap
+import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' deferred as exam_taking;
+import 'package:flutter_education_app/features/exams/exam_quick_screen.dart' deferred as exam_quick;
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/course_access.dart';
@@ -48,6 +50,7 @@ import 'package:flutter_education_app/features/sessions/material/components/sess
 import 'package:flutter_education_app/features/sessions/material/components/session_shared_widgets.dart';
 import 'package:flutter_education_app/features/sessions/material/lesson_material_page.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_attendance_flag.dart' show courseAttendanceFlagAvailable, setSessionAttendanceFlag;
+import '../../../design/app_async.dart';
 
 class SessionMaterialCard extends StatefulWidget {
   final TeacherSessionItem session;
@@ -233,7 +236,8 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
     final ok = (await ExamAuthoringApi().resolveScope(courseId)).list.ok;
     if (!mounted) return;
     if (!ok) return _openClassicExam();
-    await openQuickExam(context,
+    if (!await loadDeferredShown('exam_quick', exam_quick.loadLibrary) || !mounted) return;
+    await exam_quick.openQuickExam(context,
         courseId: courseId,
         sessionId: _session.id,
         course: (AppConfig.lang == 'ar' ? widget.course.titleAr : widget.course.titleEn) ?? '',
@@ -293,7 +297,8 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
       prov.setTab(CourseDetailTab.exam);
       return;
     }
-    await openEngineExam(context, exam);
+    if (!await loadDeferredShown('exam_taking', exam_taking.loadLibrary) || !mounted) return;
+    await exam_taking.openEngineExam(context, exam);
   }
 
   // ── Live controls ──────────────────────────────────────────────────────────
@@ -569,15 +574,15 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
       SessionOption(id: 'edit', icon: Icons.tune_rounded, label: 'edit_session'.tr),
       SessionOption(id: 'delete', icon: Icons.delete_outline_rounded, label: 'delete_session'.tr, danger: true),
     ];
-    return IconButton(
-      tooltip: _tt('خيارات الحصة', 'Session options'),
-      constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-      icon: Icon(Icons.more_vert_rounded, color: c.textLight, size: AppIconSize.md),
-      onPressed: () async {
+    return AppAsyncTap(onTap: () async {
         final v = await showSessionOptionsSheet(context, title: _session.name, options: options);
         if (v != null && mounted) act(v);
-      },
-    );
+      }, builder: (busy, run) => IconButton(
+      tooltip: _tt('خيارات الحصة', 'Session options'),
+      constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+      icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.more_vert_rounded, color: c.textLight, size: AppIconSize.md),
+      onPressed: run,
+    ));
   }
 
   // ── Build ──────────────────────────────────────────────────────────────────
@@ -617,6 +622,7 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
       materialsDone: _session.completeMaterial,
       showProgress: !widget.isTeacher,
       hint: widget.isTeacher ? _teacherHint(hasExam) : null,
+      thumbnailUrl: _session.thumbnailUrl,
     );
 
     final drag = widget.isTeacher && widget.dragIndex != null;

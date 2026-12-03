@@ -31,6 +31,7 @@ import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart' show arabicPluralForm;
 import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
+import 'package:flutter_education_app/design/motion/motion_budget.dart' show ScreenLoop;
 import 'package:flutter_education_app/design/app_kit.dart'
     show AppCard, AppSpace, AppRadius, AppType, AppIconSize, AppBorder, AppShadow, AppTouch, AppMotion, AppBlockColors, AppBlockTone,
         appInk, appInkOn, appInkOnFill, appTintOn;
@@ -38,6 +39,7 @@ import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase, 
 import 'package:flutter_education_app/utils/helpers.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart' show kCourseGutter;
 import 'package:flutter_education_app/features/courses/course_space/course_space_parts.dart' show CourseProgressBar;
+import 'package:flutter_education_app/features/sessions/material/video_thumbnail.dart' show VideoThumbImage;
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
@@ -88,6 +90,7 @@ class CourseSessionView {
     this.materialsDone = 0,
     this.showProgress = false,
     this.hint,
+    this.thumbnailUrl,
   });
 
   final int number;
@@ -106,6 +109,9 @@ class CourseSessionView {
 
   /// A short warning in place of the files count (teacher: "No materials yet").
   final String? hint;
+
+  /// The session's video image (D-1960): drawn in place of the kind tile on the timeline when the card has room.
+  final String? thumbnailUrl;
 
   /// 0…1 while partly done, else null.
   double? get progress {
@@ -659,14 +665,14 @@ class _Halo extends StatefulWidget {
   State<_Halo> createState() => _HaloState();
 }
 
-class _HaloState extends State<_Halo> with SingleTickerProviderStateMixin {
+class _HaloState extends State<_Halo> with SingleTickerProviderStateMixin, ScreenLoop {
   late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))
     ..repeat();
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    syncMotionLoop(context, _a);
+    syncMotionLoop(context, _a, granted: loopGranted);
   }
 
   @override
@@ -676,7 +682,7 @@ class _HaloState extends State<_Halo> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
+  Widget build(BuildContext context) => RepaintBoundary(child: AnimatedBuilder(
     animation: _a,
     builder: (_, child) {
       final t = Curves.easeOut.transform(_a.value);
@@ -691,16 +697,20 @@ class _HaloState extends State<_Halo> with SingleTickerProviderStateMixin {
       );
     },
     child: widget.child,
-  );
+  ));
 }
 
 /// The kind of a session as a soft tile at the card's start: live · recorded · section.
 class CourseSessionKindTile extends StatelessWidget {
-  const CourseSessionKindTile({super.key, required this.kind, this.state = CourseSessionState.open, this.size = _tileSize, this.on});
+  const CourseSessionKindTile(
+      {super.key, required this.kind, this.state = CourseSessionState.open, this.size = _tileSize, this.on, this.imageUrl});
 
   final CourseSessionKind kind;
   final CourseSessionState state;
   final double size;
+
+  /// The video image (D-1960): a 16:9 tile [size] high, the kind's icon on a small disc over it.
+  final String? imageUrl;
 
   /// The surface the tile sits on (its tint is laid over it); null = the card.
   final Color? on;
@@ -717,6 +727,30 @@ class CourseSessionKindTile extends StatelessWidget {
     final live = state == CourseSessionState.live;
     final fill = live ? c.liveBase : (quiet ? c.inputBg : appTintOn(context, base, surface: on));
     final ink = live ? appInkOnFill(context, c.liveBase) : (quiet ? c.textLight : appInkOn(context, base, fill));
+    if (imageUrl != null && imageUrl!.isNotEmpty) {
+      return Semantics(
+        label: label,
+        child: ExcludeSemantics(
+          child: SizedBox(
+            width: size * 16 / 9,
+            height: size,
+            child: VideoThumbImage(
+              url: imageUrl,
+              fallback: fill,
+              scrim: quiet ? c.background.withValues(alpha: 0.35) : null,
+              child: Center(
+                child: Container(
+                  width: size * 0.56,
+                  height: size * 0.56,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: c.kit.deep.withValues(alpha: 0.6)),
+                  child: Icon(icon, size: size * 0.36, color: c.onHero),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Semantics(
       label: label,
       child: ExcludeSemantics(
@@ -936,7 +970,14 @@ class CourseSessionTile extends StatelessWidget {
                 padding: EdgeInsets.only(top: (_tileSize - tile) / 2),
                 child: numbered
                     ? _NumberBadge(number: data.number, state: s, size: tile)
-                    : CourseSessionKindTile(kind: data.kind, state: s, size: tile, on: surface),
+                    : CourseSessionKindTile(
+                        kind: data.kind,
+                        state: s,
+                        size: tile,
+                        on: surface,
+                        // the picture needs width: a narrow card keeps the square tile and its title room
+                        imageUrl: box.maxWidth >= 340 ? data.thumbnailUrl : null,
+                      ),
               ),
               const SizedBox(width: AppSpace.sm),
               Expanded(child: body),
@@ -1172,14 +1213,14 @@ class _Pulse extends StatefulWidget {
   State<_Pulse> createState() => _PulseState();
 }
 
-class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin, ScreenLoop {
   late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))
     ..repeat(reverse: true);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    syncMotionLoop(context, _a, reverse: true);
+    syncMotionLoop(context, _a, reverse: true, granted: loopGranted);
   }
 
   @override
@@ -1189,10 +1230,10 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => FadeTransition(
+  Widget build(BuildContext context) => RepaintBoundary(child: FadeTransition(
     opacity: Tween(begin: 0.35, end: 1.0).animate(_a),
     child: Container(width: 6, height: 6, decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle)),
-  );
+  ));
 }
 
 // ═════════════════════════════════════════════════════════════════════════════

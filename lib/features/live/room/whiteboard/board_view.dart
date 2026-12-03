@@ -324,13 +324,14 @@ Future<void> showWhiteboardOptionsSheet(
   ValueChanged<bool>? onShowAuthors,
   Listenable? listenable,
   String fileStem = 'whiteboard',
+  bool solo = false,
 }) =>
     showAppSheet<void>(
       context,
       (ctx) => ListenableBuilder(
         listenable: Listenable.merge([controller, controller.scene.settled, DrawInputPrefs.stylusOnly, ?listenable]),
         builder: (ctx, _) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AppSheetHeader(t('السبورة', 'Board')),
+          AppSheetHeader(solo ? t('الصفحة', 'Page') : t('السبورة', 'Board')),
           Flexible(
             child: SingleChildScrollView(
               child: WhiteboardOptionsLayout(
@@ -343,8 +344,9 @@ Future<void> showWhiteboardOptionsSheet(
                 allowStudents: allowStudents?.call() ?? false,
                 showAuthors: showAuthors?.call() ?? false,
                 stylusOnly: DrawInputPrefs.stylusOnly.value,
+                solo: solo,
                 onBackground: controller.setBackground,
-                onFormat: (f) => unawaited(_changeFormat(ctx, controller, f)),
+                onFormat: (f) => unawaited(_changeFormat(ctx, controller, f, solo: solo)),
                 onAllowStudents: onAllowStudents,
                 onShowAuthors: onShowAuthors,
                 onStylusOnly: (v) => unawaited(DrawInputPrefs.setStylusOnly(v)),
@@ -360,7 +362,9 @@ Future<void> showWhiteboardOptionsSheet(
                 onClearPage: () async {
                   final ok = await appConfirm(
                     ctx,
-                    message: t('مسح كل ما على هذه الصفحة لدى الجميع؟', 'Clear everything on this page for everyone?'),
+                    message: solo
+                        ? t('مسح كل ما على هذه الصفحة؟', 'Clear everything on this page?')
+                        : t('مسح كل ما على هذه الصفحة لدى الجميع؟', 'Clear everything on this page for everyone?'),
                     danger: true,
                     confirmLabel: t('مسح الصفحة', 'Clear page'),
                   );
@@ -369,7 +373,9 @@ Future<void> showWhiteboardOptionsSheet(
                 onDeletePage: () async {
                   final ok = await appConfirm(
                     ctx,
-                    message: t('حذف هذه الصفحة وما عليها لدى الجميع؟', 'Delete this page and everything on it for everyone?'),
+                    message: solo
+                        ? t('حذف هذه الصفحة وما عليها؟', 'Delete this page and everything on it?')
+                        : t('حذف هذه الصفحة وما عليها لدى الجميع؟', 'Delete this page and everything on it for everyone?'),
                     danger: true,
                     confirmLabel: t('حذف الصفحة', 'Delete page'),
                   );
@@ -383,14 +389,17 @@ Future<void> showWhiteboardOptionsSheet(
     );
 
 /// The presenter picks a format: on a board with content, a word first (it is resized to fit, for everyone).
-Future<void> _changeFormat(BuildContext context, BoardController c, BoardFormat f) async {
+Future<void> _changeFormat(BuildContext context, BoardController c, BoardFormat f, {bool solo = false}) async {
   if (f == c.format) return;
   final empty = !c.scene.items.any((_) => true);
   if (!empty) {
     final ok = await appConfirm(
       context,
-      message: t('تغيير شكل الصفحة إلى «${boardFormatLabel(f)}»؟ يبقى كل ما على السبورة ويُصغَّر عند الحاجة ليتّسع، لدى الجميع.',
-          'Change the page to ${boardFormatLabel(f)}? Everything on the board stays, made smaller where it has to fit, for everyone.'),
+      message: solo
+          ? t('تغيير شكل الصفحة إلى «${boardFormatLabel(f)}»؟ يبقى كل ما عليها ويُصغَّر عند الحاجة ليتّسع.',
+              'Change the page to ${boardFormatLabel(f)}? Everything on it stays, made smaller where it has to fit.')
+          : t('تغيير شكل الصفحة إلى «${boardFormatLabel(f)}»؟ يبقى كل ما على السبورة ويُصغَّر عند الحاجة ليتّسع، لدى الجميع.',
+              'Change the page to ${boardFormatLabel(f)}? Everything on the board stays, made smaller where it has to fit, for everyone.'),
       confirmLabel: t('تغيير', 'Change'),
     );
     if (!ok) return;

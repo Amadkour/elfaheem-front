@@ -6,7 +6,8 @@
 //
 //   VodLessonHeader    the deep bar: back, "٨. الدوال اللوغاريتمية", "الرياضيات، أ. ماجد الشهري", a pill at the end
 //   VodLessonActions   "نزّله وشوفه بدون نت" and "ملخص الدرس" (each left out when it cannot be offered)
-//   VodLessonList      "دروس المادة" with "٨ من ٢٤": a coloured thumbnail with its length / "مباشر" badge, the
+//   VodLessonList      "دروس المادة" with "٨ من ٢٤": the lesson's video image (D-1960; the coloured box until it loads
+//                      or when there is none) with its length / "مباشر" badge, the
 //                      title, a state line (شاهدته ✓ · حصة مباشرة الحين · تشتغل الحين ٪ · يفتح بعد الاختبار 🔒)
 //   VodLessonLayout    phone: header, player, actions, list · wide: header across, the player and the actions on the
 //                      start side, the list on the end side
@@ -19,6 +20,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
+import 'package:flutter_education_app/features/sessions/material/video_thumbnail.dart' show VideoThumbImage;
 
 /// Where a lesson of the list stands.
 enum VodLessonState { done, live, current, locked, open }
@@ -31,6 +33,7 @@ class VodLessonEntry {
     this.caption,
     this.badge,
     this.onTap,
+    this.thumbnailUrl,
   });
 
   final int number;
@@ -43,6 +46,9 @@ class VodLessonEntry {
   /// On the thumbnail: the length ("٣٨:١٠"), "مباشر", "٢٠ سؤال".
   final String? badge;
   final VoidCallback? onTap;
+
+  /// The lesson's video image; null: the tone box.
+  final String? thumbnailUrl;
 }
 
 class VodLessonHeader extends StatelessWidget {
@@ -132,7 +138,15 @@ class VodPagePill extends StatelessWidget {
 }
 
 class VodLessonActions extends StatelessWidget {
-  const VodLessonActions({super.key, this.onDownload, this.downloaded = false, this.downloading, this.onSummary});
+  const VodLessonActions({
+    super.key,
+    this.onDownload,
+    this.downloaded = false,
+    this.downloading,
+    this.onSummary,
+    this.onNotes,
+    this.notesOpen = false,
+  });
 
   /// Null: no download here (web, or the lesson cannot be kept).
   final VoidCallback? onDownload;
@@ -140,9 +154,20 @@ class VodLessonActions extends StatelessWidget {
   final double? downloading;
   final VoidCallback? onSummary;
 
+  /// "دفتري": the notebook beside the video (null: switched off). [notesOpen] turns it into "سكّر الدفتر".
+  final VoidCallback? onNotes;
+  final bool notesOpen;
+
   @override
   Widget build(BuildContext context) {
     final items = [
+      if (onNotes != null)
+        VodPagePill(
+          key: const ValueKey('vod.lesson.notes'),
+          icon: notesOpen ? Icons.close_rounded : Icons.edit_note_rounded,
+          label: (notesOpen ? 'nb_ws_close' : 'nb_ws_open').tr,
+          onTap: onNotes,
+        ),
       if (onDownload != null)
         VodPagePill(
           key: const ValueKey('vod.lesson.download'),
@@ -234,24 +259,29 @@ class VodLessonList extends StatelessWidget {
           VodLessonState.locked => 'sb_learn_player_locked'.tr,
           VodLessonState.open => '',
         };
-    final thumb = Container(
+    final thumb = SizedBox(
       width: AppTouch.primary * 2 + AppSpace.xxs * 3,
       height: AppTouch.primary + AppSpace.sm,
-      padding: const EdgeInsets.all(AppSpace.xs),
-      alignment: AlignmentDirectional.bottomEnd,
-      decoration: BoxDecoration(
-        color: locked ? c.heroGlass : tone.color,
-        borderRadius: BorderRadius.circular(AppRadius.control),
+      child: VideoThumbImage(
+        url: e.thumbnailUrl,
+        fallback: locked ? c.heroGlass : tone.color,
+        scrim: locked ? kit.deep.withValues(alpha: 0.5) : null,
+        child: e.badge == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.all(AppSpace.xs),
+                child: Align(
+                  alignment: AlignmentDirectional.bottomEnd,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                    decoration: BoxDecoration(color: kit.deep.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(AppRadius.pill)),
+                    child: Text(e.badge!,
+                        textDirection: TextDirection.ltr,
+                        style: AppType.overline(context).copyWith(color: c.onHero, fontFeatures: const [FontFeature.tabularFigures()])),
+                  ),
+                ),
+              ),
       ),
-      child: e.badge == null
-          ? null
-          : Container(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-              decoration: BoxDecoration(color: kit.deep.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(AppRadius.pill)),
-              child: Text(e.badge!,
-                  textDirection: TextDirection.ltr,
-                  style: AppType.overline(context).copyWith(color: c.onHero, fontFeatures: const [FontFeature.tabularFigures()])),
-            ),
     );
     final row = Container(
       padding: const EdgeInsets.all(AppSpace.sm),
@@ -307,6 +337,7 @@ class VodLessonLayout extends StatelessWidget {
     required this.actions,
     required this.list,
     required this.wide,
+    this.notes,
   });
 
   final Widget header;
@@ -315,11 +346,18 @@ class VodLessonLayout extends StatelessWidget {
   final Widget list;
   final bool wide;
 
+  /// The notebook, open beside the video (wide: in the list's place, wider; phone: under the player, filling the
+  /// rest of the screen). Null: the lessons list.
+  final Widget? notes;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final g = AppSpace.gutter(MediaQuery.sizeOf(context).width);
-    final body = wide
+    final notes = this.notes;
+    final body = notes != null
+        ? _withNotes(context, notes, g)
+        : wide
         ? SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(g, AppSpace.sm, g, AppSpace.xl),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -352,5 +390,46 @@ class VodLessonLayout extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [header, Expanded(child: body)]),
       ),
     );
+  }
+
+  /// Writing while the lesson plays: the video (and its actions) beside or above the notebook, which keeps its own
+  /// height so the page under the pen never scrolls away with the video.
+  Widget _withNotes(BuildContext context, Widget notes, double g) {
+    final card = ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.cardWide),
+      child: ColoredBox(color: context.colors.background, child: notes),
+    );
+    if (wide) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(g, AppSpace.sm, g, AppSpace.md + MediaQuery.paddingOf(context).bottom),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            flex: 3,
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                player,
+                AppSpace.gapMd,
+                Align(alignment: AlignmentDirectional.centerEnd, child: actions),
+              ]),
+            ),
+          ),
+          AppSpace.gapLg,
+          Expanded(flex: 2, child: card),
+        ]),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      player,
+      Padding(
+        padding: EdgeInsets.fromLTRB(g, AppSpace.sm, g, AppSpace.sm),
+        child: Align(alignment: AlignmentDirectional.centerStart, child: actions),
+      ),
+      Expanded(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(g, 0, g, AppSpace.sm + MediaQuery.paddingOf(context).bottom),
+          child: card,
+        ),
+      ),
+    ]);
   }
 }

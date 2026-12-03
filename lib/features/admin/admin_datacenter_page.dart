@@ -235,16 +235,19 @@ class _DataCenterPageState extends State<DataCenterPage> {
               Field(controller: subtitle, label: t('العنوان الفرعي', 'Subtitle')),
               Field(controller: footer, label: t('تذييل الصفحة (مثل: سري)', 'Page footer (e.g. Confidential)')),
               Row(children: [
-                Expanded(child: OutlinedButton.icon(
-                  onPressed: () async {
+                Expanded(child: AppAsyncTap(
+                  onTap: () async {
                     final up = await orgPickAndUpload('/api/v1/org/logo', extensions: const ['png', 'jpg', 'jpeg', 'webp'], context: ctx);
                     if (up != null) {
                       set(() => logo = '${up['url']}');
                       refresh();
                     }
                   },
-                  icon: Icon(logo == null ? Icons.add_photo_alternate_rounded : Icons.check_circle_rounded),
-                  label: Text(logo == null ? t('شعار التقرير', 'Report logo') : t('تغيير الشعار', 'Change logo')),
+                  builder: (busy, run) => OutlinedButton.icon(
+                    onPressed: run,
+                    icon: busy ? const AppBusySpinner() : Icon(logo == null ? Icons.add_photo_alternate_rounded : Icons.check_circle_rounded),
+                    label: Text(logo == null ? t('شعار التقرير', 'Report logo') : t('تغيير الشعار', 'Change logo')),
+                  ),
                 )),
                 if (logo != null) IconButton(tooltip: t('إزالة', 'Remove'), onPressed: () { set(() => logo = null); refresh(); }, icon: const Icon(Icons.close_rounded)),
               ]),

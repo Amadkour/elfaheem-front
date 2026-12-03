@@ -162,6 +162,11 @@ class SessionMaterialModel {
   /// `ready` without a [captionsUrl] still means "no captions" to the player.
   final String? captionsStatus;
 
+  /// The video image (`thumbnail_url`, D-1960): a public JPEG taken from the video, or the teacher's own picture
+  /// ([thumbnailCustom]). Null until the server made it, and for anything that is not a video.
+  final String? thumbnailUrl;
+  final bool thumbnailCustom;
+
   const SessionMaterialModel({
     required this.id,
     required this.sessionId,
@@ -195,6 +200,8 @@ class SessionMaterialModel {
     this.requiresPlay = false,
     this.captionsUrl,
     this.captionsStatus,
+    this.thumbnailUrl,
+    this.thumbnailCustom = false,
   });
 
   /// The automatic-captions job is still running.
@@ -230,6 +237,7 @@ class SessionMaterialModel {
       requiresPlay: false,
       captionsUrl: u('captions_url') ?? captionsUrl,
       captionsStatus: _nonEmpty(j['captions_status']) ?? captionsStatus,
+      thumbnailUrl: thumbnailUrl, thumbnailCustom: thumbnailCustom,
     );
   }
 
@@ -272,6 +280,8 @@ class SessionMaterialModel {
       requiresPlay:    json['requires_play'] as bool? ?? false,
       captionsUrl:     _nonEmpty(json['captions_url']),
       captionsStatus:  _nonEmpty(json['captions_status']),
+      thumbnailUrl:    _nonEmpty(json['thumbnail_url']),
+      thumbnailCustom: json['thumbnail_custom'] == true,
     );
   }
 
@@ -287,6 +297,9 @@ class SessionMaterialModel {
     String? captionsUrl,
     String? captionsStatus,
     bool clearCaptions = false,
+    String? thumbnailUrl,
+    bool? thumbnailCustom,
+    bool clearThumbnail = false,
   }) {
     return SessionMaterialModel(
       id: id, sessionId: sessionId,
@@ -311,6 +324,8 @@ class SessionMaterialModel {
       captionsUrl: clearCaptions ? null : (captionsUrl ?? this.captionsUrl),
       // A new file makes the job's status moot; removing the captions clears it too.
       captionsStatus: clearCaptions ? null : (captionsUrl != null ? 'ready' : (captionsStatus ?? this.captionsStatus)),
+      thumbnailUrl: clearThumbnail ? null : (thumbnailUrl ?? this.thumbnailUrl),
+      thumbnailCustom: thumbnailCustom ?? this.thumbnailCustom,
     );
   }
 

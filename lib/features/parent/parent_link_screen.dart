@@ -22,6 +22,7 @@ import 'parent_widgets.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/auth/world_phone_field.dart';
 import 'pa_kit.dart';
+import '../../design/app_async.dart';
 
 class ParentLinkPage extends StatefulWidget {
   const ParentLinkPage({super.key});
@@ -172,8 +173,7 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
         final c = _ctrl(key);
         return Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.sm),
-          child: GestureDetector(
-            onTap: () async {
+          child: AppAsyncTap(onTap: () async {
               final d = await showDatePicker(
                 context: context,
                 initialDate: DateTime(DateTime.now().year - 10),
@@ -181,9 +181,10 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
                 lastDate: DateTime.now(),
               );
               if (d != null) c.text = plDate(d);
-            },
+            }, builder: (busy, run) => GestureDetector(
+            onTap: run,
             child: AbsorbPointer(child: AppField(controller: c, label: label, icon: Icons.calendar_month_rounded, readOnly: true)),
-          ),
+          )),
         );
       case 'phone':
         // any country (RULES §3): the picker builds the E.164 number

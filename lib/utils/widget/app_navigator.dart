@@ -6,7 +6,7 @@
 // homes still land on the root navigator (AppTabNavigator hands them up).
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter_education_app/core/routing/app_routes.dart';
-import 'dart:async' show unawaited;
+import 'dart:async' show Completer, unawaited;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
@@ -47,12 +47,8 @@ import 'package:flutter_education_app/features/live/companion/companion_incoming
 import 'package:flutter_education_app/features/live/live_room.dart' show LiveRoomRef, kLiveLobbyFeatureKey;
 import 'package:flutter_education_app/features/live/live_lobby_sheets.dart' show showLobbySheet;
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show kPointsFeatureKey, pointsModuleFor;
-import 'package:flutter_education_app/features/payments/points/points_wallet_page.dart' show PointsWalletPage;
 import 'package:flutter_education_app/features/records/records_api.dart' show kRecordsFeatureKey;
-import 'package:flutter_education_app/features/records/records_page.dart' show RecordsPage;
 import 'package:flutter_education_app/features/self_learning/sl_api.dart' show slOff;
-import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' show SelfLearningPage;
-import 'package:flutter_education_app/features/records/records_share.dart' show SharedRecordPage;
 import 'package:flutter_education_app/features/records/records_share_api.dart' show kRecordsShareFeatureKey;
 import 'package:flutter_education_app/features/rag/rag_admin_links.dart' deferred as rag_admin_links;
 import 'package:flutter_education_app/features/exams/identity/identity_request_gate.dart' show openIdentityRequestsFromLink;
@@ -64,9 +60,8 @@ import '../../features/admin/app_releases/app_releases_page.dart' show AppReleas
 import 'package:flutter_education_app/core/home/me_home.dart' show MeHomeService;
 import 'package:flutter_education_app/features/games/champions/champions_models.dart' show ChampionScope, HomeChampion, championsOff;
 import 'package:flutter_education_app/features/games/champions/champions_page.dart' show HallOfChampionsPage;
-import 'package:flutter_education_app/features/games/learner/challenges.dart' show ChallengePage, gamesChallengesOff;
+import 'package:flutter_education_app/features/games/learner/challenges.dart' show gamesChallengesOff;
 import 'package:flutter_education_app/features/games/champions/winner_sheet.dart' show WinnerSeen, showWinnerSheet;
-import 'package:flutter_education_app/features/rewards/my_rewards_page.dart' show MyRewardsPage;
 import 'package:flutter_education_app/features/rewards/rewards_models.dart' show rewardsOff;
 
 class AppNavigator {
@@ -86,9 +81,11 @@ class AppNavigator {
   /// The org dashboard is the root navigator's top (its own tab pages included).
   static bool get _onOrgDashboard => topRouteObserver.rootRoute?.settings.name == '/org_dashboard';
 
-  /// Runs [run] once the deferred part [id] is loaded (web: downloaded on the first deep link into it).
+  /// Runs [run] once the deferred part [id] is loaded (web: downloaded on the first deep link into it). D-1936: the
+  /// download shows a progress bar on top of the app, and a second tap while it runs is ignored: its future never
+  /// completes, so the caller's chain simply stops, as if the tap had not been made.
   static Future<T> _deferred<T>(String id, Future<void> Function() load, Future<T> Function() run) async {
-    await loadDeferred(id, load);
+    if (!await loadDeferredShown(id, load)) return Completer<T>().future;
     return run();
   }
 
@@ -438,7 +435,7 @@ class AppNavigator {
           return;
         }
         await nav.push(MaterialPageRoute(
-            settings: const RouteSettings(name: '/records'), builder: (_) => RecordsPage(highlightId: targetId)));
+            settings: const RouteSettings(name: '/records'), builder: (_) => deferredRecordsPage(highlightId: targetId)));
         return;
       case 'records_shared': // someone shared a recording with me (D-312) → its player, or Shared with me without a token
         final token = '${data['token'] ?? ''}'.trim();
@@ -448,7 +445,7 @@ class AppNavigator {
         }
         await nav.push(MaterialPageRoute(
             settings: const RouteSettings(name: '/records/shared'),
-            builder: (_) => token.isEmpty || token == 'null' ? const RecordsPage(shared: true) : SharedRecordPage(token: token)));
+            builder: (_) => token.isEmpty || token == 'null' ? deferredRecordsPage(shared: true) : deferredSharedRecordPage(token)));
         return;
       case 'self_learning': // a daily lesson or a review question was delivered (Learning Hub v2 §5, D-1610) → My daily learning
       case 'sl_lesson':
@@ -457,7 +454,7 @@ class AppNavigator {
           await nav.pushNamed('/notifications');
           return;
         }
-        await nav.push(MaterialPageRoute(settings: const RouteSettings(name: '/learn/daily'), builder: (_) => const SelfLearningPage()));
+        await nav.push(MaterialPageRoute(settings: const RouteSettings(name: '/learn/daily'), builder: (_) => deferredSelfLearningPage()));
         return;
       case 'games_challenge': // Games v4 T76: a friends challenge (`code` in the data) → its page
         final chCode = '${data['code'] ?? (data['data'] is Map ? (data['data'] as Map)['code'] : null) ?? ''}';
@@ -466,7 +463,7 @@ class AppNavigator {
           return;
         }
         await nav.push(MaterialPageRoute(
-            settings: RouteSettings(name: '/games/c/$chCode'), builder: (_) => ChallengePage(code: chCode)));
+            settings: RouteSettings(name: '/games/c/$chCode'), builder: (_) => deferredChallengePage(chCode)));
         return;
       case 'games_champions': // Games v3 (CONTRACT §1): a champions period was computed → the Hall on that board;
         // my own win (the push names its champion id) → the winner sheet on top, once per win
@@ -501,7 +498,7 @@ class AppNavigator {
         final section = '${data['section'] ?? (data['data'] is Map ? (data['data'] as Map)['section'] : null) ?? kind ?? ''}';
         await nav.push(MaterialPageRoute(
             settings: const RouteSettings(name: '/rewards'),
-            builder: (_) => MyRewardsPage(focusCouponId: targetId, section: section == 'invite' ? 'invite' : null)));
+            builder: (_) => deferredMyRewardsPage(focusCouponId: targetId, section: section == 'invite' ? 'invite' : null)));
         return;
       case 'live_lobby': // someone waits at the door of a room I host → the meeting / session with its lobby sheet
         await openLiveLobby(LiveRoomRef.parse(kind, targetId));
@@ -517,7 +514,7 @@ class AppNavigator {
         }
         await nav.push(MaterialPageRoute(
             settings: const RouteSettings(name: '/points'),
-            builder: (_) => PointsWalletPage(openPlan: pointsModuleFor(module) == 'live_plan')));
+            builder: (_) => deferredPointsWalletPage(openPlan: pointsModuleFor(module) == 'live_plan')));
         return;
       case 'teacher_profile': // V5: my teacher card changed state → my teacher profile and packages
       case 'teacher_review': // V5: a teacher card waits for review (admins) → the review queue

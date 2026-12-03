@@ -1,0 +1,36 @@
+{
+ "_source": {
+  "route": "GET /api/v1/courses/3/bookmark",
+  "uid": 2
+ },
+ "payload": {
+  "course_id": 3,
+  "state": "continue",
+  "progress": 66.7,
+  "done": 2,
+  "total": 3,
+  "last": {
+   "session_id": 5,
+   "material_id": 6,
+   "kind": "material",
+   "title": "intro",
+   "at": "2026-12-02T01:14:50.644309",
+   "material_type": "video",
+   "position_seconds": 95,
+   "locked": false
+  },
+  "next": {
+   "session_id": 6,
+   "material_id": 8,
+   "kind": "material",
+   "title": "v2",
+   "material_type": "video",
+   "position_seconds": null,
+   "locked": true
+  },
+  "resume": null,
+  "streak_days": 1,
+  "last_activity_at": "2026-12-02T01:14:50.644309",
+  "certificate_id": null
+ }
+}

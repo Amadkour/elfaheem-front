@@ -170,7 +170,7 @@ class CourseSpaceHeroData {
     this.stats = const [],
     this.progress,
     this.progressLabel,
-    this.tone = AppBlockTone.peach,
+    this.tone = AppBlockTone.identity,
     this.cta,
     this.coverImage,
   });
@@ -190,7 +190,8 @@ class CourseSpaceHeroData {
   final double? progress;
   final String? progressLabel;
 
-  /// The hero block's tint (peach: learning; sky for an information-led page).
+  /// The hero block's tint: the soft primary gradient (owner 2026-12-03: the light orange peach looked weak on the
+  /// Alfaheem course page); sky for an information-led page.
   final AppBlockTone tone;
 
   /// The role's call to action, drawn in the hero (D-941).

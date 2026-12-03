@@ -19,6 +19,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import '../../design/app_async.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Swipe card
@@ -356,15 +357,15 @@ class RequestInfoRow extends StatelessWidget {
     );
 
     if (!copyable) return row;
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.chip),
-      onTap: () async {
+    return AppAsyncTap(onTap: () async {
         await Clipboard.setData(ClipboardData(text: value));
         if (!context.mounted) return;
         showAppNotice('copied_to_clipboard'.tr);
-      },
+      }, builder: (busy, run) => InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.chip),
+      onTap: run,
       child: ConstrainedBox(constraints: const BoxConstraints(minHeight: AppTouch.min), child: row),
-    );
+    ));
   }
 }
 

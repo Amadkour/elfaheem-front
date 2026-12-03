@@ -66,7 +66,9 @@ class Debouncer {
   void dispose() => _t?.cancel();
 }
 
-/// Arabic / English inline text (the admin screens ship with both).
+/// Arabic / English inline text (the admin screens ship with both). Never inlined on the web: thousands of call
+/// sites each repeating the language test cost bytes in main.dart.js (and hid which page the strings belong to).
+@pragma('dart2js:noInline')
 String t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
 /// The "from -> to" arrow in the reading direction (D-770): the arrow character is

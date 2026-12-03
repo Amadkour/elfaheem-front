@@ -38,6 +38,7 @@ import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/context_switcher.dart' show ContextExitButton;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
+import '../../design/app_async.dart';
 
 class TimetableWizard extends StatefulWidget {
   const TimetableWizard({super.key, this.scheduleId});
@@ -449,17 +450,17 @@ class _TimetableWizardState extends State<TimetableWizard> {
       title: t('المقررات (${d.courseIds.length})', 'Courses (${d.courseIds.length})'),
       icon: Icons.menu_book_rounded,
       trailing: s.can('courses', 'insert') && !_locked
-          ? TextButton.icon(
-              onPressed: () async {
+          ? AppAsyncTap(onTap: () async {
                 // the timetable selection stays as it is underneath; the new course is selected once the server saved it
                 final row = await showOrgCourseForm(context);
                 if (row == null || !mounted) return;
                 await _p.loadSetup();
                 setState(() => _d!.courseIds.add(asInt(row['id'])));
-              },
-              icon: const Icon(Icons.add_rounded),
+              }, builder: (busy, run) => TextButton.icon(
+              onPressed: run,
+              icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.add_rounded),
               label: Text(t('مقرر جديد', 'New course')),
-            )
+            ))
           : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         TextField(

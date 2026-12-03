@@ -42,6 +42,7 @@ import 'org_page_header.dart' show OrgPageRefresh, OrgPushedPage, orgUsesDashboa
 import 'org_page_kit.dart' show OrgPageBody, OrgPrimaryAction, orgListInset;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
+import '../../design/app_async.dart';
 
 const _pub = '$orgBase/public';
 
@@ -1139,15 +1140,15 @@ Future<void> showAnnouncementEditor(BuildContext context,
               child: Field(controller: body, label: t('التفاصيل', 'Details'), maxLines: 5),
             ),
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              OutlinedButton.icon(
-                onPressed: () async {
+              AppAsyncTap(onTap: () async {
                   final f = await orgPickAndUpload('$base/uploads',
                       extensions: const ['png', 'jpg', 'jpeg', 'webp'], context: ctx, cropShape: CropShape.wide);
                   if (f != null) set(() => image = '${f['url']}');
-                },
-                icon: const Icon(Icons.image_rounded),
+                }, builder: (busy, run) => OutlinedButton.icon(
+                onPressed: run,
+                icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.image_rounded),
                 label: Text(image == null ? t('إضافة صورة', 'Add image') : t('تغيير الصورة', 'Change image')),
-              ),
+              )),
               if (image != null)
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   ClipRRect(

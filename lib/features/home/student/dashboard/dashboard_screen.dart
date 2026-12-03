@@ -14,17 +14,13 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/app_config.dart' as Helpers;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/analytics/student/student_analytics_provider.dart';
-import 'package:flutter_education_app/features/analytics/student/student_analytics_screen.dart';
 import 'package:flutter_education_app/features/profile/profile_screen.dart';
 import 'package:flutter_education_app/features/courses/student/my_courses/my_courses_provider.dart';
 import 'package:flutter_education_app/features/courses/student/my_courses/my_courses_screen.dart';
 import 'package:flutter_education_app/features/messaging/notification/notifications_provider.dart';
 import 'package:flutter_education_app/features/home/student/home_screen.dart';
-import 'package:flutter_education_app/features/store/store_tab.dart';
-import 'package:flutter_education_app/features/games/games_tab.dart';
-import 'package:flutter_education_app/features/quran/quran_tab.dart';
-import 'package:flutter_education_app/features/nahw/nahw_tab.dart';
-import 'package:flutter_education_app/features/teachers/teacher_discovery.dart' show TeachersTab;
+import 'package:flutter_education_app/core/routing/deferred_screens.dart'
+    show deferredGamesTab, deferredNahwTab, deferredQuranTab, deferredStoreTab, deferredStudentAnalytics, deferredTeachersTab;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kTeacherDiscoveryFeature;
 
 // The shells (WideShell / RailShell / MobileShell), DashboardItem and the top-bar icons live in the design layer
@@ -160,7 +156,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Icons.local_mall_rounded,
         'store',
         null,
-        const StoreTab(),
+        deferredStoreTab(),
         mobileGroup: _learn,
         hint: 'learn_hint_store',
         area: AppArea.store,
@@ -171,7 +167,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Icons.extension_rounded,
         'games',
         null,
-        const GamesTab(),
+        deferredGamesTab(),
         mobileGroup: _learn,
         hint: 'learn_hint_games',
         area: AppArea.games,
@@ -182,7 +178,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Icons.menu_book_rounded,
         'quran',
         null,
-        const QuranTab(),
+        deferredQuranTab(),
         mobileGroup: _learn,
         hint: 'learn_hint_quran',
         area: AppArea.quran,
@@ -193,10 +189,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Icons.person_search_rounded,
         'teachers',
         null,
-        const GuestGate(
+        GuestGate(
           icon: Icons.person_search_rounded,
           messageKey: 'guest_locked_teachers',
-          child: TeachersTab(),
+          child: deferredTeachersTab(),
         ),
         mobileGroup: _learn,
         hint: 'learn_hint_teachers',
@@ -208,7 +204,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Icons.translate_rounded,
         'nahw',
         null,
-        const NahwTab(),
+        deferredNahwTab(),
         mobileGroup: _learn,
         hint: 'learn_hint_nahw',
         area: AppArea.nahw,
@@ -219,10 +215,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Icons.analytics,
         'analysis',
         context.read<StudentAnalyticsProvider>().loadCourses,
-        const GuestGate(
+        GuestGate(
           icon: Icons.analytics,
           messageKey: 'guest_locked_analysis',
-          child: StudentAnalyticsScreen(),
+          child: deferredStudentAnalytics(),
         ),
         mobileGroup: _learn,
         hint: 'learn_hint_analysis',

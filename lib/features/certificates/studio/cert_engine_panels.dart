@@ -244,14 +244,17 @@ class _CertPageControlsState extends State<CertPageControls> {
     final background = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         Expanded(
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.wallpaper_rounded),
-            label: Text(p.backgroundImage == null ? t('اختيار صورة', 'Choose an image') : t('تغيير الصورة', 'Change the image')),
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-            onPressed: () async {
+          child: AppAsyncTap(
+            onTap: () async {
               final url = await widget.pickBackground();
               if (url != null) _plain(() => p.backgroundImage = url);
             },
+            builder: (busy, run) => OutlinedButton.icon(
+              icon: busy ? const AppBusySpinner() : const Icon(Icons.wallpaper_rounded),
+              label: Text(p.backgroundImage == null ? t('اختيار صورة', 'Choose an image') : t('تغيير الصورة', 'Change the image')),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
+              onPressed: run,
+            ),
           ),
         ),
         if (p.backgroundImage != null)

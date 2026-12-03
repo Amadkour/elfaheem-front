@@ -14,13 +14,16 @@
 // Geometry: sizes sm / md / lg are 40 / 48 / 56 high (sm keeps a 48 high hit area; lg is a phone's hero action),
 // a full pill (AppRadius.pill), 24 px horizontal padding (16 on sm), the label at 15 · 600 (13 on sm), icon 20.
 // A press squashes (AppJelly, M9) on primary / hot / tonal / secondary, scales on ghost / danger; under a mouse a
-// filled button rises 2 px. Keyboard focus draws a crisp 2 px ring in the kit partner OUTSIDE the button. busy draws
-// a spinner over the label, which stays laid out, so the button never changes width; taps are ignored. A disabled
+// filled button rises 2 px. Keyboard focus draws a crisp 2 px ring in the kit partner OUTSIDE the button. busy (or
+// an onPressed that returns a Future, until it completes: D-1937) draws a spinner over the label, which stays laid
+// out, so the button never changes width; taps are ignored. A disabled
 // filled button is a flat neutral well with muted ink; the unfilled variants fade to 45 %. The label is one line.
 // Colour: every variant reads the nearest AppAreaScope (a student area or a role accent; none = home): primary the
 // set's button gradient and `btnFg` on `AppShadow.button`; hot the kit's hot gradient and `hotFg`. `accent` is the
 // old name of `hot`.
 library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -29,6 +32,7 @@ import 'app_badges.dart';
 import 'app_charts.dart' show appInk;
 import 'app_contrast.dart' show ensureContrast;
 import 'app_area.dart';
+import 'app_async.dart';
 import 'app_gradients.dart' show AppBrandLayer, AppGradientIcon;
 import 'app_motion_kit.dart';
 import 'app_tokens.dart';
@@ -86,7 +90,7 @@ class AppButton extends StatefulWidget {
   const AppButton.primary({
     Key? key,
     required String label,
-    required VoidCallback? onPressed,
+    required AppAsyncCallback? onPressed,
     IconData? icon,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
@@ -109,7 +113,7 @@ class AppButton extends StatefulWidget {
   const AppButton.hot({
     Key? key,
     required String label,
-    required VoidCallback? onPressed,
+    required AppAsyncCallback? onPressed,
     IconData? icon,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
@@ -133,7 +137,7 @@ class AppButton extends StatefulWidget {
   const AppButton.accent({
     Key? key,
     required String label,
-    required VoidCallback? onPressed,
+    required AppAsyncCallback? onPressed,
     IconData? icon,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
@@ -156,7 +160,7 @@ class AppButton extends StatefulWidget {
   const AppButton.secondary({
     Key? key,
     required String label,
-    required VoidCallback? onPressed,
+    required AppAsyncCallback? onPressed,
     IconData? icon,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
@@ -178,7 +182,7 @@ class AppButton extends StatefulWidget {
   const AppButton.tonal({
     Key? key,
     required String label,
-    required VoidCallback? onPressed,
+    required AppAsyncCallback? onPressed,
     IconData? icon,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
@@ -200,7 +204,7 @@ class AppButton extends StatefulWidget {
   const AppButton.ghost({
     Key? key,
     required String label,
-    required VoidCallback? onPressed,
+    required AppAsyncCallback? onPressed,
     IconData? icon,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
@@ -222,7 +226,7 @@ class AppButton extends StatefulWidget {
   const AppButton.danger({
     Key? key,
     required String label,
-    required VoidCallback? onPressed,
+    required AppAsyncCallback? onPressed,
     IconData? icon,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
@@ -247,7 +251,7 @@ class AppButton extends StatefulWidget {
   const AppButton.live({
     Key? key,
     required String label,
-    required VoidCallback? onPressed,
+    required AppAsyncCallback? onPressed,
     IconData? icon,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
@@ -267,7 +271,9 @@ class AppButton extends StatefulWidget {
             tooltip: tooltip);
 
   final String label;
-  final VoidCallback? onPressed;
+
+  /// A returned Future makes the button busy (spinner, taps ignored) until it completes (D-1937).
+  final AppAsyncCallback? onPressed;
   final IconData? icon;
   final IconData? trailingIcon;
   final AppButtonVariant variant;
@@ -283,12 +289,20 @@ class AppButton extends StatefulWidget {
   State<AppButton> createState() => _AppButtonState();
 }
 
-class _AppButtonState extends State<AppButton> {
+class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
   bool _pressed = false;
   bool _hover = false;
   bool _focus = false;
 
-  bool get _enabled => widget.onPressed != null && !widget.busy;
+  /// The caller's busy or a running onPressed Future (D-1937).
+  bool get _busy => widget.busy || guardBusy;
+
+  bool get _enabled => widget.onPressed != null && !_busy;
+
+  void _tap() {
+    final f = runGuarded(widget.onPressed);
+    if (f != null) unawaited(f);
+  }
 
   AppButtonVariant get _variant =>
       // ignore: deprecated_member_use_from_same_package
@@ -306,14 +320,15 @@ class _AppButtonState extends State<AppButton> {
         !outlineDanger;
     final h = _heightOf(widget.size);
     final sm = widget.size == AppButtonSize.sm;
-    final disabled = widget.onPressed == null && !widget.busy;
+    final busy = _busy;
+    final disabled = widget.onPressed == null && !busy;
     final lit = _enabled && (_pressed || _hover);
     final down = _enabled && _pressed;
     final hover = _hover && _enabled;
     final error = kit.error;
 
     Color ink = switch (v) {
-      AppButtonVariant.primary => set.btnFg,
+      AppButtonVariant.primary => c.ctaFg ?? set.btnFg,
       AppButtonVariant.danger => outlineDanger ? error.ink : c.onHero,
       AppButtonVariant.live => c.onHero,
       AppButtonVariant.secondary || AppButtonVariant.tonal || AppButtonVariant.ghost => set.ink,
@@ -327,8 +342,13 @@ class _AppButtonState extends State<AppButton> {
     BoxBorder? border;
     switch (v) {
       case AppButtonVariant.primary:
-        gradient = set.button;
-        shadow = down ? null : AppShadow.button(context, set.btnA);
+        final cta = c.cta; // D-1940: the orange fill (lighter on hover); null = the area's own gradient
+        if (cta != null) {
+          fill = down ? Color.lerp(cta, c.textDark, 0.18) : hover ? c.ctaHover : cta;
+        } else {
+          gradient = set.button;
+        }
+        shadow = down ? null : AppShadow.button(context, cta ?? set.btnA);
       case AppButtonVariant.danger:
         if (outlineDanger) {
           fill = lit ? error.tint : c.cardBg;
@@ -374,11 +394,7 @@ class _AppButtonState extends State<AppButton> {
     final radius = BorderRadius.circular(AppRadius.pill);
     final motion = AppMotion.of(context);
 
-    final spinner = SizedBox(
-      width: AppIconSize.md,
-      height: AppIconSize.md,
-      child: CircularProgressIndicator(strokeWidth: 2.2, color: ink),
-    );
+    final spinner = AppBusySpinner(color: ink);
 
     Widget content = Row(
       mainAxisSize: MainAxisSize.min,
@@ -400,8 +416,8 @@ class _AppButtonState extends State<AppButton> {
 
     // busy: the label keeps its place (invisible) under the spinner, so the width never jumps
     final body = Stack(alignment: Alignment.center, children: [
-      AnimatedOpacity(opacity: widget.busy ? 0 : 1, duration: motion.fast, curve: AppEase.out, child: content),
-      if (widget.busy) spinner,
+      AnimatedOpacity(opacity: busy ? 0 : 1, duration: motion.fast, curve: AppEase.out, child: content),
+      if (busy) spinner,
     ]);
 
     final focusRing = _focus && _enabled && appKeyboardFocus()
@@ -433,7 +449,7 @@ class _AppButtonState extends State<AppButton> {
         : AppPressScale(scale: 0.97, enabled: _enabled, child: visual);
 
     Widget out = InkWell(
-      onTap: _enabled ? widget.onPressed : null,
+      onTap: _enabled ? _tap : null,
       onHighlightChanged: (v) => setState(() => _pressed = v),
       onHover: (v) => setState(() => _hover = v),
       onFocusChange: (v) => setState(() => _focus = v),
@@ -454,8 +470,10 @@ class _AppButtonState extends State<AppButton> {
       button: true,
       enabled: _enabled,
       label: widget.label,
+      value: busy ? appBusyText() : null,
+      liveRegion: busy ? true : null,
       excludeSemantics: true,
-      onTap: _enabled ? widget.onPressed : null,
+      onTap: _enabled ? _tap : null,
       child: out,
     );
     if (widget.tooltip != null) out = Tooltip(message: widget.tooltip!, child: out);
@@ -483,7 +501,7 @@ class AppIconButton extends StatefulWidget {
 
   final IconData icon;
   final String tooltip;
-  final VoidCallback? onPressed;
+  final AppAsyncCallback? onPressed;
   final AppIconButtonVariant variant;
 
   /// On a hero / the phone top bar: 38 px glass with the on-hero ink (standard variant only).
@@ -494,21 +512,29 @@ class AppIconButton extends StatefulWidget {
 
   /// A count drawn on the top-end corner (0 = none).
   final int badge;
+
+  /// ORed with a running onPressed Future (a returned Future = busy by itself, D-1937).
   final bool busy;
 
   @override
   State<AppIconButton> createState() => _AppIconButtonState();
 }
 
-class _AppIconButtonState extends State<AppIconButton> {
+class _AppIconButtonState extends State<AppIconButton> with AppAsyncGuardMixin {
   bool _hover = false;
   bool _focus = false;
   bool _pressed = false;
 
+  void _tap() {
+    final f = runGuarded(widget.onPressed);
+    if (f != null) unawaited(f);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final enabled = widget.onPressed != null && !widget.busy;
+    final busy = widget.busy || guardBusy;
+    final enabled = widget.onPressed != null && !busy;
     final filled = widget.variant == AppIconButtonVariant.filled;
     final tonal = widget.variant == AppIconButtonVariant.tonal;
     final lit = enabled && (_hover || _pressed);
@@ -562,11 +588,8 @@ class _AppIconButtonState extends State<AppIconButton> {
                   : null,
               boxShadow: _focus && enabled && appKeyboardFocus() ? appFocusRing(context) : null,
             ),
-      child: widget.busy
-          ? SizedBox(
-              width: AppIconSize.md,
-              height: AppIconSize.md,
-              child: CircularProgressIndicator(strokeWidth: 2.2, color: ink))
+      child: busy
+          ? AppBusySpinner(color: ink)
           // D-650: a tonal (primary action) chip's glyph wears the green → gold family at rest
           : tonal && enabled && !lit
               ? AppGradientIcon(widget.icon, size: AppIconSize.lg, on: [for (final b in [c.cardBg, c.background]) Color.alphaBlend(c.primaryTint, b)])
@@ -576,7 +599,7 @@ class _AppIconButtonState extends State<AppIconButton> {
       width: AppTouch.min,
       height: AppTouch.min,
       child: InkWell(
-        onTap: enabled ? widget.onPressed : null,
+        onTap: enabled ? _tap : null,
         onHighlightChanged: (v) => setState(() => _pressed = v),
         onHover: (v) => setState(() => _hover = v),
         onFocusChange: (v) => setState(() => _focus = v),
@@ -596,7 +619,7 @@ class _AppIconButtonState extends State<AppIconButton> {
       ),
     );
     out = Opacity(
-        opacity: widget.onPressed == null && !widget.busy ? 0.45 : 1,
+        opacity: widget.onPressed == null && !busy ? 0.45 : 1,
         child: Material(type: MaterialType.transparency, child: out));
     return Tooltip(
       message: widget.tooltip,
@@ -604,8 +627,10 @@ class _AppIconButtonState extends State<AppIconButton> {
         button: true,
         enabled: enabled,
         label: widget.badge > 0 ? '${widget.tooltip}, ${appCountText(widget.badge)}' : widget.tooltip,
+        value: busy ? appBusyText() : null,
+        liveRegion: busy ? true : null,
         excludeSemantics: true,
-        onTap: enabled ? widget.onPressed : null,
+        onTap: enabled ? _tap : null,
         child: out,
       ),
     );

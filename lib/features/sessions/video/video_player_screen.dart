@@ -39,6 +39,10 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/sessions/video/vod_player_parts.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_listen.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_lesson_page.dart';
+import 'package:flutter_education_app/features/notebook/notebook_workspace.dart' show NotebookVideoLink, NotebookWorkspace;
+import 'package:flutter_education_app/features/notebook/notebook_api.dart' show NotebookApi;
+import 'package:flutter_education_app/features/notebook/notebook_quick.dart' show NotebookLessonSession, NotebookQuickNotes;
+import 'package:flutter_education_app/features/sessions/video/vod_notebook_fab.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show SessionModel;
 import 'package:flutter_education_app/core/share/external_link.dart' show openExternalLink;
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -48,7 +52,7 @@ import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice
 import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistant;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart' show appSheetIsSide;
-import 'package:flutter_education_app/design/app_buttons.dart' show AppButton;
+import 'package:flutter_education_app/design/app_buttons.dart' show AppButton, AppIconButton;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale, AppEase;
 // ════════════════════════════════════════════════════════════════════════════
 // VideoPlayerScreen
@@ -76,9 +80,14 @@ class VideoPlayerScreen extends StatefulWidget {
     this.resume,
     this.actions = const [],
     this.actionsFor,
+    this.startAt,
   });
 
   final SessionMaterialModel material;
+
+  /// Where [material] starts when this device saved no position of its own (the course book's Continue, D-1938:
+  /// the server's view). The local position wins; the usual resume rules apply (not in the first 10 s or last 15 s).
+  final Duration? startAt;
 
   /// Like [actions], for the material playing NOW (lectures switch in place): the teacher's Open in Studio (D-315).
   final List<VodAction> Function(SessionMaterialModel current)? actionsFor;
@@ -217,6 +226,20 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
 
   // ── UI state ──────────────────────────────────────────────────────────────
   bool _isFullScreen = false;
+
+  /// The notebook open beside the lesson (the student's lesson page only).
+  bool _notesOpen = false;
+
+  /// D-1961, full screen: the notebook button's menu, the quick notes over the video, a frame on its way, and the
+  /// lesson's page both of them write (one per lesson; saved by itself).
+  bool _nbMenu = false;
+  bool _nbNotes = false;
+  bool _nbCapturing = false;
+  NotebookLessonSession? _nbSession;
+
+  /// Tests: the notebook calls of the full-screen button.
+  @visibleForTesting
+  static NotebookApi Function()? debugNotebookApi;
   bool _isLocked = false;
   bool _lockHint = false;
   bool _controlsShown = true;
@@ -549,6 +572,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     _resumeChipTimer?.cancel();
     _hudTimer?.cancel();
     _focus.dispose();
+    _nbSession?.dispose(); // what the quick notes hold and is not saved yet goes now
     if (_touchDevice) ScreenBrightness.instance.resetApplicationScreenBrightness().catchError((Object _) {});
     _hideTimer?.cancel();
     _flashTimer?.cancel();
@@ -620,7 +644,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       var at = seekTo;
       if (at == Duration.zero && !_resumeChecked) {
         _resumeChecked = true;
-        final saved = await VodResume.load(_mat.sessionId, _mat.id);
+        final saved = await VodResume.load(_mat.sessionId, _mat.id) ?? (_mat.id == widget.material.id ? widget.startAt : null);
         if (token != _initToken || !mounted) {
           await next.dispose();
           return;
@@ -893,6 +917,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
     if (!_vcReady || _vc == null || _isLocked) return KeyEventResult.ignored;
+    if (_nbNotes) return KeyEventResult.ignored; // the keys are the notes' while they are open (D-1961)
     final k = e.logicalKey;
     final down = e is KeyDownEvent;
     const digits = [
@@ -1548,6 +1573,128 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     );
   }
 
+  // ── The notebook over the full-screen video (D-1961) ─────────────────────
+
+  int get _nbCourseId => int.tryParse('${_progressProvider?.course.id ?? ''}') ?? 0;
+
+  /// The notebook button shows on a full-screen lesson of a course (the kill switch `course.notebook` hides it).
+  bool get _nbAvailable =>
+      _isFullScreen &&
+      !_inPip &&
+      !AppConfig.disableList.contains('course.notebook') &&
+      _progressProvider != null &&
+      _nbCourseId > 0 &&
+      _mat.sessionId != 0;
+
+  String get _nbLessonTitle {
+    final p = _progressProvider;
+    final here = p == null ? -1 : p.sessions.indexWhere((x) => x.id == _mat.sessionId);
+    return here >= 0 ? p!.sessions[here].name : _mat.name;
+  }
+
+  /// The lesson's page (a new lesson in place: a new session; the old one saves what it holds).
+  NotebookLessonSession _nbSessionNow() {
+    final have = _nbSession;
+    if (have != null && have.lessonId == _mat.sessionId) return have;
+    have?.dispose();
+    return _nbSession = NotebookLessonSession(
+      api: debugNotebookApi?.call() ?? NotebookApi(),
+      courseId: _nbCourseId,
+      subjectId: _progressProvider?.course.setup.subject?.id,
+      lessonId: _mat.sessionId,
+      lessonTitle: _nbLessonTitle,
+    );
+  }
+
+  NotebookVideoLink get _nbVideo => NotebookVideoLink(
+        position: () => _vc?.value.position ?? Duration.zero,
+        seek: (at) {
+          final vc = _vc;
+          if (vc == null || !_vcReady) return;
+          vc.seekTo(at);
+          if (!vc.value.isPlaying) vc.play();
+        },
+        lessonTitle: _nbLessonTitle,
+      );
+
+  void _nbOpenNotes() => setState(() {
+        _nbSessionNow();
+        _nbMenu = false;
+        _nbNotes = true;
+      });
+
+  /// The frame on screen into the lesson's page: grabbed by the server (nothing is read off the protected screen).
+  Future<void> _nbCapture() async {
+    if (_nbCapturing) return;
+    final at = _vc?.value.position ?? Duration.zero;
+    final session = _nbSessionNow();
+    setState(() => _nbCapturing = true);
+    try {
+      await session.captureFrame(materialId: _mat.id, at: at);
+      if (!mounted) return;
+      setState(() => _nbMenu = false);
+      showAppNotice('nb_frame_saved'.tr,
+          icon: Icons.photo_library_outlined, actionLabel: 'nb_frame_open'.tr, onAction: () {
+        if (mounted && _nbAvailable) _nbOpenNotes();
+      });
+    } catch (e) {
+      final x = ApiException.from(e);
+      showAppNotice(x.statusCode == 429 ? 'nb_frame_busy'.tr : 'nb_frame_failed'.tr, error: true);
+    } finally {
+      if (mounted) setState(() => _nbCapturing = false);
+    }
+  }
+
+  /// The quick notes over the video: the end half of a landscape screen (the video stays in sight), the lower part
+  /// of an upright one.
+  Widget _nbNotesLayer(TextDirection appDir) {
+    final size = MediaQuery.sizeOf(context);
+    final upright = size.height > size.width;
+    final w = size.width < 720 && !upright ? size.width * 0.58 : (size.width * 0.48).clamp(380.0, 640.0).toDouble();
+    final notes = Directionality(
+      textDirection: appDir,
+      child: NotebookQuickNotes(
+        key: ValueKey('vod.nb.notes.${_mat.sessionId}'),
+        session: _nbSessionNow(),
+        video: _nbVideo,
+        playButton: _withVc((v) => AppIconButton(
+              key: const ValueKey('nb.quick.play'),
+              icon: v.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              tooltip: (v.isPlaying ? 'nb_quick_pause' : 'nb_quick_play').tr,
+              onPressed: _togglePlayPause,
+            )),
+        onClose: () => setState(() => _nbNotes = false),
+      ),
+    );
+    if (upright) {
+      return Positioned(left: 0, right: 0, bottom: 0, height: size.height * 0.62, child: notes);
+    }
+    // the reading end of the screen (the player's chrome is left to right)
+    return appDir == TextDirection.rtl
+        ? Positioned(left: 0, top: 0, bottom: 0, width: w, child: notes)
+        : Positioned(right: 0, top: 0, bottom: 0, width: w, child: notes);
+  }
+
+  Widget _nbFab(TextDirection appDir, double bottomInset) {
+    final rtl = appDir == TextDirection.rtl;
+    final bottom = (_controlsShown ? _controlsHeight : AppSpace.lg) + bottomInset + AppSpace.sm;
+    return Positioned(
+      left: rtl ? AppSpace.md : null,
+      right: rtl ? null : AppSpace.md,
+      bottom: bottom,
+      child: Directionality(
+        textDirection: appDir,
+        child: VodNotebookFab(
+          open: _nbMenu,
+          capturing: _nbCapturing,
+          onToggle: () => setState(() => _nbMenu = !_nbMenu),
+          onCapture: _nbCapture,
+          onNotes: _nbOpenNotes,
+        ),
+      ),
+    );
+  }
+
   // ─────────────────────────────────────────────────────────────────────────
   // Build
   // ─────────────────────────────────────────────────────────────────────────
@@ -1596,12 +1743,20 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       removeRight: true,
       child: _buildPlayerBody(),
     );
+    final notesOn = _notesOpen && !AppConfig.disableList.contains('course.notebook');
+    // writing under the video on a phone: a smaller video, smaller still while the keyboard is up
+    final phoneH = !notesOn
+        ? (w * 0.78).clamp(300.0, 440.0).toDouble()
+        : MediaQuery.viewInsetsOf(context).bottom > 0
+            ? 160.0
+            : (w * 9 / 16).clamp(180.0, 280.0).toDouble();
     final player = wide
         ? ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.cardWide),
             child: AspectRatio(aspectRatio: 16 / 9, child: box),
           )
-        : SizedBox(height: (w * 0.78).clamp(300.0, 440.0).toDouble(), child: box);
+        : SizedBox(height: phoneH, child: box);
+    final lessonTitle = here >= 0 ? lessons[here].name : _mat.name;
     SessionMaterialModel? summary;
     for (final m in widget.playlist ?? const <SessionMaterialModel>[]) {
       if (m.type == SessionMaterialType.pdf || m.type == SessionMaterialType.document) {
@@ -1628,8 +1783,29 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
           onSummary: summary == null || (summary.urlLow ?? summary.urlHigh ?? '').isEmpty
               ? null
               : () => openExternalLink(summary!.urlLow ?? summary.urlHigh!),
+          notesOpen: notesOn,
+          onNotes: AppConfig.disableList.contains('course.notebook') ? null : () => setState(() => _notesOpen = !_notesOpen),
         ),
       ),
+      notes: !notesOn
+          ? null
+          : NotebookWorkspace(
+              // another lesson in place: its own notes (what was written is saved as the old one goes)
+              key: ValueKey('vod.notes.${_mat.sessionId}'),
+              courseId: int.tryParse('${p.course.id}') ?? 0,
+              subjectId: p.course.setup.subject?.id,
+              lessonId: _mat.sessionId == 0 ? null : _mat.sessionId,
+              video: NotebookVideoLink(
+                position: () => _vc?.value.position ?? Duration.zero,
+                seek: (at) {
+                  final vc = _vc;
+                  if (vc == null || !_vcReady) return;
+                  vc.seekTo(at);
+                  if (!vc.value.isPlaying) vc.play();
+                },
+                lessonTitle: lessonTitle,
+              ),
+            ),
       list: VodLessonList(
         position: here >= 0 ? here + 1 : null,
         total: lessons.length,
@@ -1660,6 +1836,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       number: n,
       title: x.name,
       state: state,
+      // the lesson playing now: its own video image (a session's is its recording's / first video's)
+      thumbnailUrl: current ? (_mat.thumbnailUrl ?? x.thumbnailUrl) : x.thumbnailUrl,
       caption: current && pct != null ? 'sb_learn_player_now_pct'.tr.replaceAll('{p}', appDigits('$pct%')) : null,
       badge: x.isLiveActive
           ? 'sb_learn_player_live_badge'.tr
@@ -1719,6 +1897,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
 
     final mq = MediaQuery.of(context).padding;
     final bottomInset = _isFullScreen ? 0.0 : mq.bottom;
+    if (!_isFullScreen) {
+      _nbMenu = false; // leaving full screen closes the notebook's menu and notes (the page is saved by itself)
+      _nbNotes = false;
+    }
+    final nb = _nbAvailable;
     return Focus(
       focusNode: _focus,
       autofocus: true,
@@ -1765,6 +1948,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
               ),
             ),
           if (_isLocked) _buildLockPill(),
+          if (nb && !_nbNotes && !_isLocked && !_isLoading && !_hasError) _nbFab(appDir, bottomInset),
+          if (nb && _nbNotes) _nbNotesLayer(appDir),
           if (_isLoading)
             _vcReady
                 ? IgnorePointer(child: _buildLoadingState())
@@ -1772,6 +1957,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                     textDirection: appDir,
                     child: VodPlayerSkeleton(
                         title: _mat.name,
+                        posterUrl: _isAudioMode ? null : _mat.thumbnailUrl,
                         onBack: () => _isFullScreen ? _exitFullScreen() : Navigator.maybePop(context))),
           if (_hasError) _buildErrorState(),
         ],

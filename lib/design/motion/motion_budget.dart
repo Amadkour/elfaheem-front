@@ -2,7 +2,7 @@
 //
 // The per-screen motion budget (KIT_SPEC §4.3). AppAreaScope installs one; entrance widgets ask it before they move:
 // one hero-move kind per screen, at most 12 entrances on a phone (24 from 700 px), nothing after the first 1.2 s,
-// at most 3 decorative loops. No budget above a widget (a dialog, the gallery, a test): every claim is granted.
+// at most 1 decorative loop (D-1936). No budget above a widget (a dialog, the gallery, a test): every claim is granted.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -25,7 +25,7 @@ class AppMotionBudget extends StatefulWidget {
     super.key,
     required this.child,
     this.maxEntries,
-    this.maxLoops = 3,
+    this.maxLoops = 1,
     this.window = const Duration(milliseconds: 1200),
   });
 
@@ -94,6 +94,28 @@ class AppMotionBudgetState extends State<AppMotionBudget> {
   Widget build(BuildContext context) {
     _t0 ??= _now;
     return _BudgetScope(state: this, child: widget.child);
+  }
+}
+
+/// A decorative loop's claim on its screen's loop budget (D-1936: one per screen): read [loopGranted] in
+/// didChangeDependencies and pass it to syncMotionLoop's `granted:`. Released on dispose. Mix it in AFTER the
+/// ticker mixin.
+mixin ScreenLoop<T extends StatefulWidget> on State<T> {
+  AppMotionBudgetState? _loopBudget;
+  bool? _loopGranted;
+
+  bool get loopGranted {
+    if (_loopGranted == null) {
+      _loopBudget = AppMotionBudget.maybeOf(context);
+      _loopGranted = _loopBudget?.claimLoop(this) ?? true;
+    }
+    return _loopGranted!;
+  }
+
+  @override
+  void dispose() {
+    _loopBudget?.releaseLoop(this);
+    super.dispose();
   }
 }
 

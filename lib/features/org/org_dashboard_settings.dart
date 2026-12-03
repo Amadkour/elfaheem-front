@@ -40,6 +40,7 @@ import 'org_settings_groups.dart';
 export 'org_settings_groups.dart' show orgStaffCannotLeave, orgDangerGroup, orgLeaveTile;
 import 'org_ui.dart' show orgPickAndUpload;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
+import '../../design/app_async.dart';
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  Settings ("More" on phones)
@@ -316,15 +317,15 @@ Future<void> showOrgForm(BuildContext context, {int? parentId, Map<String, dynam
                   ),
                 ),
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
+                child: AppAsyncTap(onTap: () async {
                     final r = await orgPickAndUpload('/api/v1/org/logo',
                         extensions: const ['png', 'jpg', 'jpeg', 'webp'], context: ctx, cropShape: CropShape.square);
                     if (r != null) set(() => logo.text = '${r['url']}');
-                  },
-                  icon: const Icon(Icons.add_photo_alternate_rounded),
+                  }, builder: (busy, run) => OutlinedButton.icon(
+                  onPressed: run,
+                  icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.add_photo_alternate_rounded),
                   label: Text(logo.text.trim().isEmpty ? t('رفع الشعار', 'Upload logo') : t('تغيير الشعار', 'Change logo')),
-                ),
+                )),
               ),
             ]),
             const SizedBox(height: 10),
@@ -396,16 +397,16 @@ Future<void> showJoinCode(BuildContext context) async {
             const SizedBox(height: 16),
             SelectableText(code, textDirection: TextDirection.ltr, style: TextStyle(fontFamily: AppFonts.display, fontSize: 34, letterSpacing: 6, fontWeight: FontWeight.w800, color: c.primary)),
             const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: () async {
+            AppAsyncTap(onTap: () async {
                 if (await confirm(ctx, message: t('سيتوقف الكود القديم عن العمل. متابعة؟', 'The old code will stop working. Continue?'))) {
                   await s.regenerateCode();
                   set(() {});
                 }
-              },
-              icon: const Icon(Icons.refresh_rounded),
+              }, builder: (busy, run) => OutlinedButton.icon(
+              onPressed: run,
+              icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.refresh_rounded),
               label: Text(t('كود جديد', 'New code')),
-            ),
+            )),
           ]),
         );
       }));

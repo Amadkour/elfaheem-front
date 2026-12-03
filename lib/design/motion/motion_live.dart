@@ -27,6 +27,8 @@ class AppBreathe extends StatefulWidget {
 }
 
 class AppBreatheState extends State<AppBreathe> with SingleTickerProviderStateMixin {
+  // keeps the child's state (and a press in progress) when the builder wraps it while animating
+  final _childKey = GlobalKey();
   late final AnimationController controller = AnimationController(vsync: this, duration: AppMotionSpec.breathe);
   AppMotionBudgetState? _budget;
   bool _granted = true;
@@ -77,7 +79,7 @@ class AppBreatheState extends State<AppBreathe> with SingleTickerProviderStateMi
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: controller,
-        child: widget.child,
+        child: KeyedSubtree(key: _childKey, child: widget.child),
         builder: (context, child) {
           final v = controller.value;
           if (!controller.isAnimating) return child!;

@@ -22,6 +22,7 @@ import 'package:flutter_education_app/features/notebook/notebook_api.dart';
 import 'package:flutter_education_app/features/notebook/notebook_editor.dart';
 import 'package:flutter_education_app/features/notebook/notebook_models.dart';
 import 'package:flutter_education_app/features/notebook/notebook_paper.dart';
+import 'package:flutter_education_app/features/notebook/notebook_workspace.dart' show NotebookFullScreenPage, notebookPenFirst;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
 /// The notebook's kill switch.
@@ -285,6 +286,31 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
     return _mode == NotebookMode.view ? _view(context) : _edit(context);
   }
 
+  /// The panel closes and the notebook opens on its own page (tabs, two pages side by side, saved as you write).
+  void _fullScreen() {
+    final nav = Navigator.of(context);
+    nav.pop();
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotebookFullScreenPage(
+          courseId: widget.courseId,
+          subjectId: widget.subjectId,
+          subjectTitle: widget.subjectTitle,
+          api: widget.api,
+        ),
+      ),
+    );
+  }
+
+  Widget _fullScreenButton() => Align(
+    child: AppButton.ghost(
+      key: const ValueKey('nb.fullscreen'),
+      label: 'nb_ws_fullscreen'.tr,
+      icon: Icons.open_in_full_rounded,
+      onPressed: _fullScreen,
+    ),
+  );
+
   static const _pad = EdgeInsets.all(AppSpace.md);
 
   Widget _view(BuildContext context) {
@@ -299,12 +325,18 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
       return Center(
         child: SingleChildScrollView(
           padding: _pad,
-          child: AppEmpty(
-            icon: Icons.edit_note_rounded,
-            title: 'sb_nb_empty_title'.tr,
-            message: 'sb_nb_empty_msg'.tr,
-            actionLabel: 'sb_nb_write_note'.tr,
-            onAction: () => _write(NotebookMode.type),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppEmpty(
+                icon: Icons.edit_note_rounded,
+                title: 'sb_nb_empty_title'.tr,
+                message: 'sb_nb_empty_msg'.tr,
+                actionLabel: 'sb_nb_write_note'.tr,
+                onAction: () => _write(NotebookMode.pen),
+              ),
+              _fullScreenButton(),
+            ],
           ),
         ),
       );
@@ -326,7 +358,7 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
                       page: p,
                       index: i,
                       caption: notebookCaption(p),
-                      onTap: () => _write(p.ink != null && p.blocks.isEmpty ? NotebookMode.pen : NotebookMode.type, p),
+                      onTap: () => _write(notebookPenFirst(p) ? NotebookMode.pen : NotebookMode.type, p),
                       onLongPress: () => _pageActions(p),
                     ),
                   ],
@@ -348,6 +380,8 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
             onType: () => _write(NotebookMode.type),
             onPen: () => _write(NotebookMode.pen),
           ),
+          const SizedBox(height: AppSpace.sm),
+          _fullScreenButton(),
         ],
       ),
     );
@@ -356,55 +390,67 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
   Widget _edit(BuildContext context) {
     final caption = _draft == null ? notebookTodayCaption() : notebookCaption(_draft!);
     final pen = _mode == NotebookMode.pen;
+    // D-1961: the pen first; the pen page fills the panel (the board scrolls and zooms by itself)
+    final modes = AppTabs(
+      expand: true,
+      index: pen ? 0 : 1,
+      items: [AppTabItem('sb_nb_mode_pen'.tr), AppTabItem('sb_nb_mode_type'.tr)],
+      onChanged: (i) => setState(() {
+        // the typed line in progress joins the page before the board takes over
+        if (i == 0 && _line.text.trim().isNotEmpty) {
+          _blocks = _blocksWithLine;
+          _line.clear();
+        }
+        _mode = i == 0 ? NotebookMode.pen : NotebookMode.type;
+      }),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            padding: _pad,
-            physics: pen ? const ClampingScrollPhysics() : null,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AppTabs(
-                  expand: true,
-                  index: pen ? 1 : 0,
-                  items: [AppTabItem('sb_nb_mode_type'.tr), AppTabItem('sb_nb_mode_pen'.tr)],
-                  onChanged: (i) => setState(() {
-                    // the typed line in progress joins the page before the canvas takes over
-                    if (i == 1 && _line.text.trim().isNotEmpty) {
-                      _blocks = _blocksWithLine;
-                      _line.clear();
-                    }
-                    _mode = i == 1 ? NotebookMode.pen : NotebookMode.type;
-                  }),
-                ),
-                const SizedBox(height: AppSpace.md),
-                if (pen)
-                  NotebookPenEditor(
-                    caption: caption,
-                    blocks: _blocks,
-                    ink: _ink,
-                    onInk: (ink) => setState(() {
-                      _ink = ink;
-                      _dirty = true;
-                    }),
-                  )
-                else
-                  NotebookTypedEditor(
-                    caption: caption,
-                    blocks: _blocks,
-                    controller: _line,
-                    kind: _kind,
-                    onKind: (k) => setState(() => _kind = k),
-                    onBlocks: (b) => setState(() {
-                      _blocks = b;
-                      _dirty = true;
-                    }),
+          child: pen
+              ? Padding(
+                  padding: _pad,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      modes,
+                      const SizedBox(height: AppSpace.sm),
+                      Expanded(
+                        child: NotebookPenEditor(
+                          caption: caption,
+                          blocks: _blocks,
+                          ink: _ink,
+                          onInk: (ink) => setState(() {
+                            _ink = ink;
+                            _dirty = true;
+                          }),
+                        ),
+                      ),
+                    ],
                   ),
-              ],
-            ),
-          ),
+                )
+              : SingleChildScrollView(
+                  padding: _pad,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      modes,
+                      const SizedBox(height: AppSpace.md),
+                      NotebookTypedEditor(
+                        caption: caption,
+                        blocks: _blocks,
+                        controller: _line,
+                        kind: _kind,
+                        onKind: (k) => setState(() => _kind = k),
+                        onBlocks: (b) => setState(() {
+                          _blocks = b;
+                          _dirty = true;
+                        }),
+                      ),
+                    ],
+                  ),
+                ),
         ),
         SubjectPanelFooter(
           children: [

@@ -9,6 +9,8 @@
 //   PUT    /api/v1/me/notebook/pages/{id}              → page (409 note_stale {page})
 //   DELETE /api/v1/me/notebook/pages/{id}              → {deleted: true}
 //   POST   /api/v1/me/notebook/pages/{id}/share        → page
+//   POST   /api/v1/me/notebook/frame {material_id, at}  → {key, url, at}  a lesson video's frame, stored privately
+//          (D-1961; 403 course_forbidden · 422 frame_not_video / frame_failed · 429 frame_rate_limited · 503)
 library;
 
 import 'package:flutter_education_app/core/api_client.dart';
@@ -30,6 +32,17 @@ class NoteSummaryItem {
   final int? subjectId, courseId;
   final int pages;
   final DateTime? updatedAt;
+}
+
+/// A video frame the server captured for the notebook: its private key, a signed URL and the second it shows.
+class NoteFrame {
+  const NoteFrame({required this.key, this.url, required this.at});
+
+  final String key;
+  final String? url;
+  final int at;
+
+  NoteBlock get block => NoteBlock.image(key: key, url: url, at: at);
 }
 
 /// True when the error means the super admin switched the notebook off.
@@ -104,6 +117,16 @@ class NotebookApi {
 
   Future<NotePage> share(int id, {required bool shared}) async =>
       NotePage.fromJson(_map(await _api.post('$_base/pages/$id/share', body: {'shared': shared})));
+
+  /// The frame of [materialId] at [at] (D-1961): grabbed and stored by the server, never on the device.
+  Future<NoteFrame> captureFrame({required int materialId, required Duration at}) async {
+    final r = _map(await _api.post('$_base/frame', body: {'material_id': materialId, 'at': at.inMilliseconds / 1000}));
+    return NoteFrame(
+      key: '${r['key'] ?? ''}',
+      url: r['url'] as String?,
+      at: (r['at'] as num?)?.toInt() ?? at.inSeconds,
+    );
+  }
 
   /// Saves [draft]: a create when it has no id, else an update on top of its version. On 409 `note_stale` the
   /// server's copy is the base: the device's text and ink (what the student just wrote) are sent again on top of

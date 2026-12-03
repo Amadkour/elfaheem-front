@@ -37,6 +37,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
+import 'package:flutter_education_app/design/motion/motion_budget.dart' show ScreenLoop;
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeCard;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
@@ -849,14 +850,16 @@ class _TeacherChip extends StatelessWidget {
 /// value in the page-title type, the label as a caption; a tile with an action wears a hairline and a chevron.
 /// D-1081: a hero figure as the soft-wash count card; the tones take turns (emerald · gold · sky · peach), a figure
 /// with a meaning of its own (the rating's star) keeps gold. A tappable one (students → the list) presses.
-const _kStatTones = [AppBlockTone.emerald, AppBlockTone.gold, AppBlockTone.sky, AppBlockTone.peach];
+// one cool tone on the primary-gradient hero (owner 2026-12-03: no light-orange washes on the course page); the
+// rating keeps its gold star icon
+const _kStatTones = [AppBlockTone.sky];
 
 Widget _statCard(CourseSpaceStat st, int index) => AppStatCard(
       key: ValueKey('course_hero.stat.$index'),
       icon: st.icon,
       value: st.value,
       label: st.label,
-      tone: st.tone != null ? AppBlockTone.gold : _kStatTones[index % _kStatTones.length],
+      tone: _kStatTones[index % _kStatTones.length],
       onTap: st.onTap,
       footer: st.footer,
       bars: st.bars,
@@ -1307,14 +1310,14 @@ class _LiveDot extends StatefulWidget {
   State<_LiveDot> createState() => _LiveDotState();
 }
 
-class _LiveDotState extends State<_LiveDot> with SingleTickerProviderStateMixin {
+class _LiveDotState extends State<_LiveDot> with SingleTickerProviderStateMixin, ScreenLoop {
   late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))
     ..repeat(reverse: true);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    syncMotionLoop(context, _a, reverse: true); // reduce motion parks this decorative loop
+    syncMotionLoop(context, _a, reverse: true, granted: loopGranted); // reduce motion parks this decorative loop
   }
 
   @override
@@ -1324,10 +1327,10 @@ class _LiveDotState extends State<_LiveDot> with SingleTickerProviderStateMixin 
   }
 
   @override
-  Widget build(BuildContext context) => FadeTransition(
+  Widget build(BuildContext context) => RepaintBoundary(child: FadeTransition(
     opacity: Tween(begin: 0.35, end: 1.0).animate(_a),
     child: Container(width: 7, height: 7, decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle)),
-  );
+  ));
 }
 
 // ═════════════════════════════════════════════════════════════════════════════

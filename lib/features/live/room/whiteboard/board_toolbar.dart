@@ -890,7 +890,11 @@ class WhiteboardOptionsLayout extends StatelessWidget {
     this.onDeletePage,
     this.onExport,
     this.onExportWhole,
+    this.solo = false,
   });
+
+  /// D-1961: a board nobody else sees (the notebook): no "for everyone" in the texts.
+  final bool solo;
 
   final BoardBackground background;
   final int pageIndex;
@@ -969,7 +973,7 @@ class WhiteboardOptionsLayout extends StatelessWidget {
           key: const ValueKey('board.clear_page'),
           icon: Icons.cleaning_services_rounded,
           title: t('مسح هذه الصفحة', 'Clear this page'),
-          subtitle: t('لدى الجميع. يمكنك التراجع عنه', 'For everyone. You can undo it'),
+          subtitle: solo ? t('يمكنك التراجع عنه', 'You can undo it') : t('لدى الجميع. يمكنك التراجع عنه', 'For everyone. You can undo it'),
           color: c.danger,
           onTap: pageEmpty ? null : onClearPage,
         ),
@@ -978,7 +982,9 @@ class WhiteboardOptionsLayout extends StatelessWidget {
             key: const ValueKey('board.delete_page'),
             icon: Icons.delete_outline_rounded,
             title: t('حذف هذه الصفحة', 'Delete this page'),
-            subtitle: t('تُحذف الصفحة وما عليها لدى الجميع', 'The page and everything on it, for everyone'),
+            subtitle: solo
+                ? t('تُحذف الصفحة وما عليها', 'The page and everything on it')
+                : t('تُحذف الصفحة وما عليها لدى الجميع', 'The page and everything on it, for everyone'),
             color: c.danger,
             onTap: onDeletePage,
           ),

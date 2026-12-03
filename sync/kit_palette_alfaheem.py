@@ -35,9 +35,11 @@ def _upstream():
 
 
 U = _upstream()
-# NextBrain's optional brand keys (D-1935): null in Alfaheem (no orange); their contrast pairs are skipped
-OPTIONAL_BRAND = ('nav_sel', 'nav_sel_fg', 'nav_hover', 'glow_a', 'glow_b')
-_OPTIONAL_ROWS = ('nav_sel', 'on-hero ink on the nav_hover', 'on-hero muted (90 %) on the nav_hover', 'glow_a')
+# NextBrain's optional brand keys (D-1935 orange selection, D-1940 orange button fill): null in Alfaheem (no orange);
+# their contrast pairs are skipped
+OPTIONAL_BRAND = ('nav_sel', 'nav_sel_fg', 'nav_hover', 'glow_a', 'glow_b', 'cta', 'cta_hover', 'cta_fg')
+_OPTIONAL_ROWS = ('nav_sel', 'on-hero ink on the nav_hover', 'on-hero muted (90 %) on the nav_hover', 'glow_a',
+                  'cta_fg')
 WHITE, AA = U.WHITE, U.AA
 FIXES: list[tuple[str, str, str, str]] = []   # (what, reference value, used value, why)
 PRIMARY_HEADROOM = 6.0   # white on `primary`: the derived theme stops stay at AA (upstream's is 6.75)

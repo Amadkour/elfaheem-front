@@ -18,6 +18,7 @@ import '../admin/admin_common.dart';
 import 'org_services_pages.dart' show fieldIcons;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
+import '../../design/app_async.dart';
 
 /// (value, label) of one option, whatever shape the server used.
 (String, String) orgOption(dynamic o) {
@@ -140,20 +141,20 @@ class OrgDynamicField extends StatelessWidget {
           controlAffinity: ListTileControlAffinity.leading,
         );
       case 'date':
-        input = ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(fieldIcons['date'], color: c.primary),
-          title: title(),
-          subtitle: Text('${v[k] ?? t('اختر التاريخ', 'Pick a date')}'),
-          onTap: () async {
+        input = AppAsyncTap(onTap: () async {
             final d = await showDatePicker(
                 context: context,
                 firstDate: DateTime(1950),
                 lastDate: DateTime(2100),
                 initialDate: DateTime.tryParse('${v[k] ?? ''}') ?? DateTime.now());
             if (d != null) put(d.toIso8601String().substring(0, 10));
-          },
-        );
+          }, builder: (busy, run) => ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(fieldIcons['date'], color: c.primary),
+          title: title(),
+          subtitle: Text('${v[k] ?? t('اختر التاريخ', 'Pick a date')}'),
+          onTap: run,
+        ));
       case 'file':
         final files = asMapList(v[k]);
         input = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -161,14 +162,14 @@ class OrgDynamicField extends StatelessWidget {
           Wrap(spacing: AppSpace.xs, children: [
             for (final x in files) InputChip(label: Text('${x['name']}'), onDeleted: () => put(files.where((y) => y != x).toList())),
             if (onUpload != null)
-              ActionChip(
-                avatar: const Icon(Icons.attach_file_rounded, size: AppIconSize.sm),
-                label: Text(t('إرفاق ملف', 'Attach a file')),
-                onPressed: () async {
+              AppAsyncTap(onTap: () async {
                   final up = await onUpload!();
                   if (up != null) put([...files, {'name': up['name'], 'url': up['url']}]);
-                },
-              ),
+                }, builder: (busy, run) => ActionChip(
+                avatar: const Icon(Icons.attach_file_rounded, size: AppIconSize.sm),
+                label: Text(t('إرفاق ملف', 'Attach a file')),
+                onPressed: run,
+              )),
           ]),
         ]);
       default:

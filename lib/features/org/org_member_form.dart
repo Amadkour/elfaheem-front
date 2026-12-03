@@ -25,6 +25,7 @@ import 'org_ui.dart';
 import 'org_v3.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode;
+import '../../design/app_async.dart';
 
 /// Membership roles of POST /members (`MemberIn.role`); positions and permission bundles are separate (below).
 const orgMemberRoles = ['student', 'teacher', 'teacher_assistant', 'admin_assistant', 'org_admin'];
@@ -265,10 +266,7 @@ Future<Map<String, dynamic>?> showOrgMemberForm(
                   Row(children: [
                     Expanded(child: label(t('أدوار وصلاحيات إضافية (اختياري)', 'Extra roles & permissions (optional)'))),
                     if (s.can('roles', 'insert'))
-                      TextButton.icon(
-                        icon: const Icon(Icons.add_rounded, size: AppIconSize.md),
-                        label: Text(t('دور جديد', 'New role')),
-                        onPressed: () async {
+                      AppAsyncTap(onTap: () async {
                           final r = await Navigator.of(ctx).push<dynamic>(MaterialPageRoute(builder: (_) => const OrgRoleEditor()));
                           if (r is Map && ctx.mounted) {
                             set(() {
@@ -276,8 +274,11 @@ Future<Map<String, dynamic>?> showOrgMemberForm(
                               extraRoles.add(asInt(r['id']));
                             });
                           }
-                        },
-                      ),
+                        }, builder: (busy, run) => TextButton.icon(
+                        icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.add_rounded, size: AppIconSize.md),
+                        label: Text(t('دور جديد', 'New role')),
+                        onPressed: run,
+                      )),
                   ]),
                   Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
                     for (final r in data.roles)
@@ -420,16 +421,16 @@ Future<Map<String, dynamic>?> showMembershipExtend(BuildContext context, Map<Str
               onChanged: (v) => set(() => permanent = v),
             ),
             if (!permanent)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.flag_rounded, color: c.primary),
-                title: Text(until == null ? t('اختر تاريخ الانتهاء', 'Pick the end date') : shortDate(until!.toIso8601String())),
-                onTap: () async {
+              AppAsyncTap(onTap: () async {
                   final now = DateTime.now();
                   final d = await showDatePicker(context: ctx, firstDate: now, lastDate: DateTime(2100), initialDate: until != null && until!.isAfter(now) ? until! : now);
                   if (d != null) set(() => until = DateTime(d.year, d.month, d.day, 23, 59, 59));
-                },
-              ),
+                }, builder: (busy, run) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.flag_rounded, color: c.primary),
+                title: Text(until == null ? t('اختر تاريخ الانتهاء', 'Pick the end date') : shortDate(until!.toIso8601String())),
+                onTap: run,
+              )),
             if (!live)
               OrgSwitchRow(
                   title: t('إعادة التفعيل', 'Reactivate'),

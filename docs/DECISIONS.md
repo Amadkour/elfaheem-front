@@ -6209,3 +6209,89 @@ their home positions. The look is the same still frame; only the endless movemen
 - `MyProfileScreen` showed "Profile not found" to a student with no username: `/me/public-profile` sends the
   preview with `username: null` and `PublicProfile.fromJson` dropped it. The owner's preview now reads without one
   (`fromJson(owner: true)`), and the hero leaves out the empty @handle.
+## D-1937 — loading from the first press (2026-12-02)
+The owner: every control that calls an API shows it is working from the first press until the answer, and is locked
+meanwhile (no duplicate requests). `lib/design/app_async.dart`: `AppAsyncGuard` / `AppAsyncGuardMixin.runGuarded`,
+`AppAsyncTap(onTap:, builder: (busy, run) => …)` for raw widgets, `AppBusySpinner` (still under Reduce motion).
+- `AppButton` / `AppIconButton` / `PrimaryButton` take `onPressed: AppAsyncCallback?` (`FutureOr<void> Function()`):
+  a VoidCallback compiles unchanged and never shows busy; a returned Future is busy (spinner over the kept label, taps
+  ignored) until it completes; `busy:` / `isLoading:` are ORed in. `AppCard`, `AppTile`, `AppSettingsTile`: the same
+  for `onTap`, busy = a thin ring at the end (the card: its top-end corner), the size never changes.
+- Errors are not swallowed: busy clears, then the Future fails as before (an unawaited tap reports it to the zone,
+  exactly like an `async` VoidCallback did). Screen readers hear "Loading..." as the control's value (live region).
+- A handler that returns `Navigator.push(…)` / `showDialog(…)` now stays busy until that route closes: a second
+  push is impossible, which is the point.
+
+## D-1936 — taps answer at once: no idle repaint, feedback while a web part downloads (2026-12-02)
+Owner: "every button takes time, I press many times until it opens". Two causes on this side (v6 plan §1.2-1.4):
+- Idle repaint. The sidebar glow (`_SideGlow`) drifted for 18 s after every shell mount: it now stands where it
+  rested. Decorative loops (`syncMotionLoop`) also rest while their page is not the current route (a page or a
+  dialog on top; `ModalRoute.isCurrentOf` is a dependency, so they start again on the way back) and the motion
+  budget allows ONE loop per screen (`ScreenLoop` mixin, `granted:`; was 3). The loops left (live dots and halos)
+  sit in a `RepaintBoundary`; the discount badge's pulsing fire (one per card in a list) is gone, its tone says it;
+  `AppDriftShapes` no longer holds the screen's loop since it stopped moving (D-1931). The look at rest is unchanged.
+- Deferred web parts. A tap that needs one goes through `loadDeferredShown` (deferred_screens.dart): a thin progress
+  bar on the root overlay after 150 ms, and a second tap for the same part while it downloads is dropped
+  (AppNavigator's `_deferred` returns a future that never completes then). Once the home has drawn, the web fetches
+  the role's likely next parts one by one after 4 s (`prefetchRoleParts`, ≤ 5 parts: not D-1923's sign-in warm-up).
+- Guards: `test/perf/idle_frames_test.dart` (every role home on a phone, the desktop shell once, and the course page: no scheduled
+  frame for 3 s once settled; a failure names where the running tickers started; allowlist with reasons) and
+  `test/perf/deferred_tap_guard_test.dart` (no direct `loadLibrary()`, no `await loadDeferred(` in tap code).
+
+## D-1938 — the course book's Continue opens the exact material (2026-12-02)
+`SubjectSpace.onBookStep` was never wired, so Continue fell back to the lesson panel. The server's bookmark steps now
+carry `material_type`, `position_seconds` (the session view's position) and `locked`, plus `resume` (the last step
+while unfinished). Continue opens `resume`, else `next`, through `openCourseMaterial`
+(`course_space/course_material_open.dart`): one materials load, then the material itself — a video in the one player
+at the saved position (`VideoPlayerScreen.startAt`; this device's own saved position wins), an image in the viewer, a
+pdf / file outside. Fallbacks: locked or a whole-session step → the lesson panel (an exam-only lesson opens on its
+exams); a gone material → a notice + the lesson panel; a session the page does not know → the lessons page. The
+grid's and the lesson panel's openers were EXTRACTED into `openSessionMaterial`, the one place that opens a material.
+
+## D-1940 — orange primary buttons, NextBrain only (2026-12-02)
+
+The kit gains the optional brand keys `cta`, `cta_hover`, `cta_fg` (`#FF8A2B` / `#FFAC68` / `#052A33`, AA on both fills),
+parsed with `_optional` like `nav_sel`: a palette without them (Alfaheem, an older server, an edited palette) keeps its
+own button fill, and widgets read only `c.cta` / `c.ctaHover` / `c.ctaFg`, never a colour. Orange: `AppButton.primary`,
+`PrimaryButton` with no own `background`, the Filled / Elevated / FAB themes. Not orange: danger, live, secondary,
+tonal, ghost / text, icon buttons, switches, buttons on a hero; `hot` keeps its own `hot_*` keys. Back: migration 0201.
+
+## D-1960 — Every lesson video has a video image, taken from the video, changeable by the teacher · 2026-12-03 · accepted
+Owner: "كل فيديو يكون له صورة متاخدة من الفيديو والمعلم ممكن يغير الصورة". The server (back migration 0202,
+`features/sessions/video_thumbnails.py`) takes a frame at ~10 % of the duration (25 % / 50 % when it is black), 640 px
+JPEG in the public images bucket, after an upload / a video link and from a minute tick for recordings; never over the
+teacher's own image (`thumbnail_custom`). Payloads carry `thumbnail_url` (materials and sessions). The app draws it
+through ONE widget, `VideoThumbImage` (`lib/features/sessions/material/video_thumbnail.dart`): the old tone box stays
+underneath, so a missing / failed / loading image looks exactly like before. Shown in the player's lesson list, the
+student timeline tile (cards of 340 px and wider: a narrow card keeps the square kind tile and its title room), the
+lesson video card, the material card (screens of 360 px and wider) and as the poster behind the player's loading
+bones. The teacher's sheet (material ⋯ › Video image): a slider over the length with a server preview
+(`…/thumbnail/preview`, nothing stored), "Use this frame", "Upload a picture" (16:9 crop, no background tool, the server
+flattens to JPEG) and "Back to automatic". A frame the teacher chose counts as their own image. Studio replace keeps
+the previous automatic image (not regenerated yet: a follow-up).
+
+## D-1961 — The notebook's pen page is the live whiteboard; a notebook button over the full-screen video · 2026-12-03 · accepted
+Owner: "الدفتر يكون فيه نفس مميزات السبورة في الاجتماع المباشر … زر عائم وقت ما الفيديو بملء الشاشة: التقاط صورة من
+الفيديو تتحفظ في الدفتر، أو فتح الدفتر فوق الفيديو لملاحظات سريعة. الافتراضي الكتابة بخط اليد". The pen page is NOT a
+copy of the board: `NotebookPenEditor` keeps a `BoardController` on this device (`openLocal` / `localBoard`, no `send`:
+nothing goes out) and draws the room's `WhiteboardStage` + `WhiteboardDock` and its Board sheet (`solo: true`: no "for
+everyone" texts) — pen / highlighter through the annotation ink filter (pressure, palm rejection), shapes, text boxes,
+select / move, eraser, laser, undo / redo, hand, pinch zoom, pages, the four papers, the three formats, Save as PNG,
+board keys on a keyboard. The notebook adds a page bar and a rail of the page's typed blocks (time stamps, frames,
+lines). Storage (`notebook_board.dart`): the ink's `b` holds the board (the protocol's items; ink points as integer
+deltas in millionths, pressures 0..1000), `s` keeps the FIRST page's pen strokes in an 800 px canvas so apps from
+before still draw the handwriting; a page from before (no `b`) opens as one portrait page of its old strokes (a
+continuous one when the canvas was taller than 3:4). The server (back `features/notebook/service.py` `check_board`)
+validates `b` (1 MiB, 6000 items, 30 pages) and KEEPS the stored `b` when an app from before saves ink without it (its
+handwriting edit then shows only in that app: the board wins). Handwriting first: a new page, and a page with ink or
+only stamps / frames, opens on the pen (`notebookPenFirst`); the mode tabs read Pen · Keyboard. Full screen: a glass
+notebook button (`VodNotebookFab`, kill switch `course.notebook`, a lesson of a course only) opens "Capture this frame
+to my notebook" — the SERVER grabs the frame (`POST /api/v1/me/notebook/frame {material_id, at}`, ffmpeg through
+`video_thumbnails.frame_bytes`, stored in the private bucket under `notebook/<user>/`, who may watch the material only,
+12 a minute), so nothing is read off the protected screen and `ScreenSecurity` is untouched; the page gets an image
+block `{t: img, k, at}` (reads add a signed `u`) and a "⏱ m:ss" line, and a notice offers "Open notebook" — and "Quick
+notes over the video" (`NotebookQuickNotes`: the lesson's page over the end half of a landscape screen, the lower part
+of an upright one, pen first, the video's own play / pause, saved by itself; the player's keys stand back while it is
+open). Both go through one `NotebookLessonSession` (the lesson's latest page, else a new one titled with the lesson —
+the side notebook's rule), so a frame taken while the notes are open lands in what they show. An app from before shows
+an image block as an empty line and drops it if it re-saves that page's text (accepted: old apps are short-lived).

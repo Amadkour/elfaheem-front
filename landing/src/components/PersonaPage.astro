@@ -6,7 +6,7 @@
 // unavailable). The product illustrations (phone, weekly report, teacher board, chat) are labelled examples.
 // Brand roles are the Alfaheem kit values (docs/redesign/KIT_SPEC.md §1.2); neutrals follow the live theme (D-949).
 import Base from '../layouts/Base.astro';
-import { arP, enP, PERSONA_PATH, type PersonaKey } from '../i18n/personas';
+import { arP, enP, PERSONA_PATH, type PageKey } from '../i18n/personas';
 import { APP, API, DEMAND_API, jsonForScript } from '../config';
 import testimonials from '../content/testimonials.json';
 import { loadBuildData } from '../data/remote';
@@ -16,18 +16,22 @@ import '../styles/persona.css';
 
 interface Props {
   lang: 'ar' | 'en';
-  who: PersonaKey;
+  who: PageKey;
   preload: string[];
+  jsonLd?: unknown[];
 }
-const { lang, who, preload } = Astro.props;
+const { lang, who, preload, jsonLd = [] } = Astro.props;
 const t = lang === 'ar' ? arP : enP;
 const v = t.persona[who];
 const other = lang === 'ar' ? 'en' : 'ar';
-const seg = PERSONA_PATH[who];
-const path = `/${lang}/${seg}/`;
+const isAll = who === 'all';
+// the main page (who = 'all') lives at /ar/ and /en/, the persona pages one level down
+const seg = isAll ? '' : `${PERSONA_PATH[who]}/`;
+const path = `/${lang}/${seg}`;
 const q = `lang=${lang}`;
 const year = new Date().getFullYear();
 const joinRole = who === 'parent' ? 'parent' : who === 'teacher' ? 'teacher' : 'student';
+const orgHref = `${APP}/start/institution?${q}`;
 const joinHref = `${APP}/join?role=${joinRole}&${q}`;
 const exploreHref = `${APP}/explore?${q}`;
 
@@ -54,6 +58,7 @@ const ICON = {
   parent:
     'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM22 19v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8',
   teacher: 'M3 4h18v12H3zM8 20h8M12 16v4M8 9h5',
+  org: 'M4 20V9l8-5 8 5v11zM9 20v-6h6v6',
   check: 'm5 12 5 5 9-10',
   arrow: lang === 'ar' ? 'M19 12H5M11 6l-6 6 6 6' : 'M5 12h14M13 6l6 6-6 6',
   phone: 'M7 2h10v20H7zM11 18h2',
@@ -76,6 +81,7 @@ const reportIcons = [
   'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z',
   ICON.parent,
 ];
+const orgIcons = [toolIcons[0], 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z', 'M9 11l2 2 4-4M4 4h16v16H4z', 'M4 20V10M10 20V4M16 20v-7M22 20H2'];
 // a tiny bookshelf (the reference's mini books): height, width, tint index
 const books = [
   [46, 14, 0],
@@ -104,6 +110,8 @@ const dictForScript = {
   show: t.show,
   stars: t.quotes.stars,
   demand: { waiting: t.demand.waiting, booked: t.demand.booked, groups: t.demand.groups },
+  teachers: t.teachers,
+  result: t.find.result,
 };
 ---
 
@@ -114,7 +122,8 @@ const dictForScript = {
   path={path}
   ogAlt={t.name}
   preload={preload}
-  alternates={{ ar: `/ar/${seg}/`, en: `/en/${seg}/`, xdefault: `/ar/${seg}/` }}
+  alternates={isAll ? undefined : { ar: `/ar/${seg}`, en: `/en/${seg}`, xdefault: `/ar/${seg}` }}
+  jsonLd={jsonLd}
 >
   <div class="pp" data-who={who}>
     <a class="skip" href="#pp-main">{t.skip}</a>
@@ -125,9 +134,8 @@ const dictForScript = {
           <span>{t.name}</span>
         </a>
         <span class="pp-grow"></span>
-        <a class="pp-lang" href={`/${other}/${seg}/`} hreflang={other} lang={other} data-setlang={other}
-          >{lang === 'ar' ? 'English' : 'العربية'}</a
-        >
+        <a class="pp-navl pp-hide-m" href={`/${lang}/download/`}>{t.footer.download}</a>
+        <a class="pp-lang" href={`/${other}/${seg}`} hreflang={other} lang={other} data-setlang={other}>{t.switchTo}</a>
         <a class="pp-login pp-hide-m" href={`${APP}/login?${q}`}>{t.login}</a>
         <a class="pp-navcta m-jelly" href="#book">{v.navCta}</a>
       </div>
@@ -164,7 +172,7 @@ const dictForScript = {
       </section>
 
       <nav id="who" aria-label={t.personaNav} class="pp-w pp-who">
-        <div class="pp-pgrid">
+        <div class={`pp-pgrid${isAll ? ' pp-pgrid--4' : ''}`}>
           {
             (['student', 'parent', 'teacher'] as const).map((k) => (
               <a
@@ -188,6 +196,21 @@ const dictForScript = {
                 </span>
               </a>
             ))
+          }
+          {
+            isAll && (
+              <a href={orgHref} class="pp-pcard m-jelly pp-pcard--org">
+                <span class="pp-pico">
+                  <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24">
+                    <path d={ICON.org} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <span class="pp-ptx">
+                  <span class="pp-pt">{t.personas.org.t}</span>
+                  <span class="pp-pd pp-hide-m">{t.personas.org.d}</span>
+                </span>
+              </a>
+            )
           }
         </div>
       </nav>
@@ -219,7 +242,40 @@ const dictForScript = {
               }
             </ul>
 
-            <form id="book" class="pp-card pp-pick" aria-label={v.cta} onsubmit="return false" hidden={isTeacher}>
+            {
+              isAll && (
+                <form id="book" class="pp-card pp-pick pp-find" aria-label={v.pickLabel} onsubmit="return false">
+                  <span class="pp-find__h">{v.pickLabel}</span>
+                  <div class="pp-pick__grp" id="pp-fs-wrap" hidden>
+                    <span id="pp-fs-l" class="pp-pick__l">{t.find.subject}</span>
+                    <div role="radiogroup" aria-labelledby="pp-fs-l" class="pp-chips" id="pp-fs">
+                      <button type="button" class="pp-chip m-jelly" role="radio" aria-checked="true" data-id="">
+                        {t.find.any}
+                      </button>
+                    </div>
+                  </div>
+                  <div class="pp-pick__grp">
+                    <span id="pp-fm-l" class="pp-pick__l">{t.find.mode}</span>
+                    <div role="radiogroup" aria-labelledby="pp-fm-l" class="pp-chips" id="pp-fm">
+                      {(['any', 'online', 'center'] as const).map((m, i) => (
+                        <button type="button" class="pp-chip m-jelly" role="radio" aria-checked={i === 0 ? 'true' : 'false'} data-id={m}>
+                          {t.find.modes[m]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <p class="pp-find__res" id="pp-find-res" aria-live="polite" aria-atomic="true" hidden />
+                  <a id="pp-find-go" class="pp-btn m-jelly" href={exploreHref}>
+                    {v.cta}
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                      <path d={ICON.arrow} fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </a>
+                  <span class="pp-pick__note">{v.formNote}</span>
+                </form>
+              )
+            }
+            <form id={isAll ? undefined : 'book'} class="pp-card pp-pick" aria-label={v.cta} onsubmit="return false" hidden={isTeacher || isAll}>
               <div class="pp-pick__grp" id="pp-chips-wrap" hidden>
                 <span id="pp-chips-l" class="pp-pick__l">{v.pickLabel}</span>
                 <div role="radiogroup" aria-labelledby="pp-chips-l" class="pp-chips" id="pp-chips"></div>
@@ -234,7 +290,7 @@ const dictForScript = {
             </form>
 
             {
-              !isTeacher && (
+              !isTeacher && !isAll && (
                 <section id="pp-res" class="pp-card pp-res" aria-labelledby="pp-res-t" hidden>
                   <div class="pp-res__head">
                     <span class="pp-res__tt">
@@ -461,7 +517,7 @@ const dictForScript = {
                   </text>
                 </svg>
               </article>
-              {isParent && (
+              {(isParent || isAll) && (
                 <article class="pp-tile pp-tile--warm">
                   <span class="pp-bot pp-bot--64" set:html={bot} />
                   <h3>{t.bento.bot.t}</h3>
@@ -601,6 +657,68 @@ const dictForScript = {
       }
 
       {
+        isAll && (
+          <section class="pp-dark" aria-labelledby="pp-org-h">
+            <div class="pp-w pp-split">
+              <div class="pp-split__tx">
+                <span class="pp-kick">{t.org.kicker}</span>
+                <h2 id="pp-org-h" class="pp-h2">
+                  {t.org.h}
+                </h2>
+                <p class="pp-lead">{t.org.p}</p>
+                <ul class="pp-pts">
+                  {t.org.pts.map((p, i) => (
+                    <li>
+                      <span aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24">
+                          <path d={orgIcons[i]} fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                      </span>
+                      <span>
+                        <b>{p.t}</b>
+                        <span>{p.d}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <a class="pp-hot pp-hot--sm m-jelly" href={orgHref}>
+                  {t.org.cta}
+                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                    <path d={ICON.arrow} fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </a>
+              </div>
+              <div class="pp-split__art" role="img" aria-label={t.org.weekLabel}>
+                <div class="pp-week">
+                  <span class="pp-board__t">{t.org.weekT}</span>
+                  <div class="pp-week__grid">
+                    {t.tools.days.map((d, i) => (
+                      <div class="pp-week__day">
+                        <span>{d}</span>
+                        {week[(i + 2) % week.length].map((b, j) => (
+                          <span class={b ? 'is-on' : ''}>{t.tools.slots[j]}</span>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                  <div class="pp-week__key">
+                    <span>
+                      <i class="is-on" />
+                      {t.org.booked}
+                    </span>
+                    <span>
+                      <i />
+                      {t.org.open}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        )
+      }
+
+      {
         isStudent && (
           <section class="pp-dark" aria-labelledby="pp-bot-h">
             <div class="pp-w pp-split">
@@ -719,7 +837,8 @@ const dictForScript = {
         )
       }
 
-      <section class="pp-band" aria-labelledby="pp-t-h">
+      {v.tH && (
+      <section class="pp-band pp-band--vet" aria-labelledby="pp-t-h">
         <div class="pp-w pp-vet">
           <div class="pp-sh">
             <h2 id="pp-t-h" class="pp-h2">{v.tH}</h2>
@@ -739,6 +858,7 @@ const dictForScript = {
           </ul>
         </div>
       </section>
+      )}
 
       {
         !isStudent && (
@@ -803,7 +923,7 @@ const dictForScript = {
           <h2 class="pp-h2">{v.endH}</h2>
           <p>{v.endP}</p>
           <div class="pp-end__acts">
-            <a class="pp-end__cta m-jelly" href={joinHref}>{v.endCta}</a>
+            <a class="pp-end__cta m-jelly" href={isAll ? exploreHref : joinHref}>{v.endCta}</a>
             <a class="pp-end__ghost m-jelly" href={`/${lang}/download/`}
               ><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"
                 ><path d={ICON.phone} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg
@@ -817,7 +937,7 @@ const dictForScript = {
     <footer class="pp-foot">
       <div class="pp-w pp-foot__in">
         <a class="pp-brand pp-brand--sm" href={`/${lang}/`}>
-          <Image src={logo} alt="" width={64} height={36} loading="lazy" />
+          <Image src={logo} alt="" width={96} height={54} loading="lazy" />
           <span>{t.name}</span>
         </a>
         <nav aria-label={t.footer.links} class="pp-foot__nav">
@@ -826,12 +946,14 @@ const dictForScript = {
               .filter((k) => k !== who)
               .map((k) => <a href={`/${lang}/${PERSONA_PATH[k]}/`}>{t.forWhom[k]}</a>)
           }
+          <a href={orgHref}>{t.footer.org}</a>
           <a href={`/${lang}/download/`}>{t.footer.download}</a>
           <a href={`/${lang}/privacy/`}>{t.footer.privacy}</a>
           <a href={`/${lang}/terms/`}>{t.footer.terms}</a>
           <a href={`${APP}/login?${q}`}>{t.login}</a>
+          <a href={`/${other}/${seg}`} hreflang={other} lang={other} data-setlang={other}>{t.switchTo}</a>
         </nav>
-        <small class="pp-foot__c">© {year} {t.name}. {t.footer.rights}.</small>
+        <small class="pp-foot__c">{t.footer.tagline} © {year} {t.name}. {t.footer.rights}.</small>
       </div>
     </footer>
   </div>

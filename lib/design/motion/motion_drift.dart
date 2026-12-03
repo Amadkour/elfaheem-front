@@ -13,7 +13,6 @@ import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitSet
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import '../app_area.dart';
-import 'motion_budget.dart';
 import 'motion_gate.dart' show kDeg;
 import 'motion_spec.dart';
 
@@ -30,18 +29,10 @@ class AppDriftShapes extends StatefulWidget {
 
 class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProviderStateMixin {
   late final AnimationController controller = AnimationController(vsync: this, duration: AppMotionSpec.driftPeriod);
-  AppMotionBudgetState? _budget;
-  bool _claimed = false;
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_claimed) {
-      _claimed = true;
-      _budget = AppMotionBudget.maybeOf(context);
-      _budget?.claimLoop(this);
-    }
-    // D-1931: the shapes rest at their home positions. Drifting repainted the head's field on every frame, which
+    // D-1936: it no longer loops, so it leaves the screen's one loop to a live dot. D-1931: the shapes rest at their home positions. Drifting repainted the head's field on every frame, which
     // kept a phone's main thread busy on an idle page and made taps wait.
     controller.stop();
     controller.value = 0;
@@ -49,7 +40,6 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
 
   @override
   void dispose() {
-    _budget?.releaseLoop(this);
     controller.dispose();
     super.dispose();
   }

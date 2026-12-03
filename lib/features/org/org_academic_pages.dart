@@ -34,6 +34,7 @@ import 'package:flutter_education_app/design/context_switcher.dart' show Context
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_chip.dart' show EntityGuardedChip;
+import '../../design/app_async.dart';
 
 const _pub = '$orgBase/public';
 Map<String, String> termKinds() => {'term1': t('الفصل الأول', 'Term 1'), 'term2': t('الفصل الثاني', 'Term 2'), 'summer': t('الصيفي', 'Summer')};
@@ -384,12 +385,12 @@ class _SettingsTabState extends State<_SettingsTab> {
                 subtitle: t('يظهر "اختر قسمك" للطلاب المؤهلين على الرئيسية', '"Choose your department" appears to eligible students'),
                 value: open, onChanged: (v) => setState(() => open = v)),
             Field(controller: msg, label: t('رسالة للطلاب', 'Message to students'), maxLines: 2),
-            ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.timer_rounded),
-                title: Text(deadline == null ? t('بدون موعد نهائي', 'No deadline') : '${t('حتى', 'Until')} ${shortDateTime(deadline!.toIso8601String())}'),
-                onTap: () async {
+            AppAsyncTap(onTap: () async {
                   final d = await showDatePicker(context: context, firstDate: DateTime.now(), lastDate: DateTime(2100), initialDate: deadline ?? DateTime.now());
                   if (d != null) setState(() => deadline = DateTime(d.year, d.month, d.day, 23, 59));
-                }),
+                }, builder: (busy, run) => ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.timer_rounded),
+                title: Text(deadline == null ? t('بدون موعد نهائي', 'No deadline') : '${t('حتى', 'Until')} ${shortDateTime(deadline!.toIso8601String())}'),
+                onTap: run)),
             OrgSwitchRow(title: t('قبول تلقائي', 'Accept automatically'),
                 subtitle: t('وإلا يوافق مدير القسم أو الإدارة', 'Otherwise the department manager / admin approves'),
                 value: auto, onChanged: (v) => setState(() => auto = v)),
@@ -534,24 +535,24 @@ class _Students extends StatelessWidget {
                           padding: const EdgeInsets.only(top: AppSpace.xs),
                           child: Wrap(spacing: AppSpace.xs, children: [
                             if (req['status'] == 'pending') ...[
-                              FilledButton(onPressed: () async {
+                              AppAsyncTap(onTap: () async {
                                 if (await OrgApi.i.post('$base/students/${u['id']}/request/approve', {'days': 1}, t('تم القبول', 'Approved')) != null) p.refresh();
-                              }, child: Text(t('قبول في القسم', 'Accept'))),
-                              OutlinedButton(onPressed: () async {
+                              }, builder: (busy, run) => FilledButton(onPressed: run, child: busy ? const AppBusySpinner(size: AppIconSize.sm) : Text(t('قبول في القسم', 'Accept')))),
+                              AppAsyncTap(onTap: () async {
                                 final note = await askText(context, title: t('سبب الرفض', 'Reason'), multiline: true);
                                 if (note != null && await OrgApi.i.post('$base/students/${u['id']}/request/reject', {'days': 1, 'note': note}, t('تم', 'Done')) != null) p.refresh();
-                              }, child: Text(t('رفض', 'Reject'))),
+                              }, builder: (busy, run) => OutlinedButton(onPressed: run, child: busy ? const AppBusySpinner(size: AppIconSize.sm) : Text(t('رفض', 'Reject')))),
                             ],
                             if (row['ready_to_graduate'] == true)
-                              FilledButton.icon(
-                                style: FilledButton.styleFrom(backgroundColor: c.successBase),
-                                onPressed: () async {
+                              AppAsyncTap(onTap: () async {
                                   if (await confirm(context, message: t('اعتماد تخرج ${u['name']}؟', 'Confirm ${u['name']}\'s graduation?')) &&
                                       await OrgApi.i.post('$base/students/${u['id']}/graduate', null, t('مبروك التخرج 🎓', 'Graduated 🎓')) != null) p.refresh();
-                                },
-                                icon: const Icon(Icons.school_rounded),
+                                }, builder: (busy, run) => FilledButton.icon(
+                                style: FilledButton.styleFrom(backgroundColor: c.successBase),
+                                onPressed: run,
+                                icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.school_rounded),
                                 label: Text(t('اعتماد التخرج', 'Graduate')),
-                              ),
+                              )),
                           ]),
                         ),
                     ]),
@@ -606,14 +607,14 @@ class _ArchiveRequests extends StatelessWidget {
                   ]),
                   if ('${row['reason'] ?? ''}'.isNotEmpty) Text('"${row['reason']}"', style: AppType.meta(context).copyWith(color: context.colors.textDark)),
                 ])),
-                IconButton(tooltip: t('موافقة', 'Approve'), icon: Icon(Icons.check_circle_rounded, color: c.success), onPressed: () async {
+                AppAsyncTap(onTap: () async {
                   final d = await askText(context, title: t('عدد أيام الفتح', 'Open for how many days?'), hint: '7');
                   if (d != null && await OrgApi.i.post('$base/archive-requests/${row['id']}/approve', {'days': int.tryParse(d) ?? 7}, t('تم الفتح', 'Opened')) != null) p.refresh();
-                }),
-                IconButton(tooltip: t('رفض', 'Reject'), icon: Icon(Icons.cancel_rounded, color: c.danger), onPressed: () async {
+                }, builder: (busy, run) => IconButton(tooltip: t('موافقة', 'Approve'), icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.check_circle_rounded, color: c.success), onPressed: run)),
+                AppAsyncTap(onTap: () async {
                   final note = await askText(context, title: t('سبب الرفض', 'Reason'), multiline: true);
                   if (note != null && await OrgApi.i.post('$base/archive-requests/${row['id']}/reject', {'days': 1, 'note': note}, t('تم', 'Done')) != null) p.refresh();
-                }),
+                }, builder: (busy, run) => IconButton(tooltip: t('رفض', 'Reject'), icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.cancel_rounded, color: c.danger), onPressed: run)),
               ]),
             ),
           ),

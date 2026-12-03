@@ -53,8 +53,10 @@ class _AppJellyState extends State<AppJelly> with SingleTickerProviderStateMixin
         animation: _t,
         child: widget.child,
         builder: (context, child) {
-          final k = _t.value;
-          if (k == 0 || !_on) return child!;
+          // ALWAYS a Transform (identity at rest): returning the bare child at rest and a Transform while pressed
+          // changed the tree depth on pointer down, so the button under it was rebuilt from scratch and a click
+          // held longer than one frame (a normal mouse click) lost its tap (login needed many clicks, 2026-12-03).
+          final k = _on ? _t.value : 0.0;
           return Transform(
             alignment: Alignment.center,
             transform: Matrix4.diagonal3Values(1 + (sx - 1) * k, 1 + (sy - 1) * k, 1),

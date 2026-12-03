@@ -43,7 +43,10 @@
     "nav_sel_fg": null,
     "nav_hover": null,
     "glow_a": null,
-    "glow_b": null
+    "glow_b": null,
+    "cta": null,
+    "cta_hover": null,
+    "cta_fg": null
   },
   "accents": {
     "sun": {

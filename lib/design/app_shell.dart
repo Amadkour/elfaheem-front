@@ -69,6 +69,7 @@ import '../core/app_identity.dart';
 import '../core/attention/attention_service.dart';
 import '../core/inbox_badge.dart';
 import '../core/routing/app_routes.dart' show AppRoutes;
+import '../core/routing/deferred_screens.dart' show prefetchRoleParts;
 import '../features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/help/help_info_button.dart';
 import 'package:flutter_education_app/features/guest/guest_state.dart';
@@ -260,8 +261,8 @@ abstract final class _ShellMetrics {
   /// The open tab's bar on the window edge: its width, its inset from the tile's top and bottom, its inner radius.
   static const double edgeBar = 4, edgeBarInset = 10, edgeBarRadius = 2;
 
-  /// The soft light at the sidebar's bottom-end corner: its size, how far it hangs past the corner, how far it drifts.
-  static const double glow = 260, glowOutX = 80, glowOutY = 120, glowDrift = 36;
+  /// The soft light at the sidebar's bottom-end corner: its size and how far it hangs past the corner.
+  static const double glow = 260, glowOutX = 80, glowOutY = 120;
 
   /// A count: on a sidebar row, on the phone bar and the rail.
   static const double countSide = 22, countNav = 18;
@@ -481,8 +482,17 @@ class _AppShellState extends State<AppShell> {
     appSidebarCollapsed.addListener(_changed);
     AppFocusMode.instance.ensureLoaded();
     AppNavigator.requestedTab.addListener(_onTabRequested);
-    // a request made before this shell existed (a `<home>/<tab>` URL, a refresh)
-    WidgetsBinding.instance.addPostFrameCallback((_) => _onTabRequested());
+    // a request made before this shell existed (a `<home>/<tab>` URL, a refresh); then, once the home has drawn, the
+    // web fetches the parts this role opens next while it is idle (D-1936)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _onTabRequested();
+      if (!mounted) return;
+      String? role;
+      try {
+        role = context.read<MyAuthProvider>().currentUser?.role;
+      } catch (_) {/* no auth provider (a test host) */}
+      prefetchRoleParts(role);
+    });
   }
 
   /// A tab asked for by its key (`/admin_dashboard/users`, D-170): every role's home switches to it. The dashboards
@@ -1076,73 +1086,30 @@ class _SidePanel extends StatelessWidget {
 }
 
 /// The sidebar's soft light: a 260 px disc in the shell set's second colour at 18 %, fading out, hanging past the
-/// bottom-end corner. It drifts out and back twice when the shell appears, then rests (a calm chrome, and a settled
-/// frame for screenshots); still under Reduce motion. Chrome: outside the page's loop budget.
-class _SideGlow extends StatefulWidget {
+/// bottom-end corner. Still: it used to drift out and back for 18 s after every shell mount, a repaint on every frame
+/// that kept taps waiting (D-1936); this is where it rested.
+class _SideGlow extends StatelessWidget {
   const _SideGlow();
-
-  @override
-  State<_SideGlow> createState() => _SideGlowState();
-}
-
-class _SideGlowState extends State<_SideGlow> with SingleTickerProviderStateMixin {
-  static const _leg = Duration(milliseconds: 4500);
-  static const _legs = 4;
-
-  late final AnimationController _c = AnimationController(vsync: this, duration: _leg)..addStatusListener(_turn);
-  int _done = 0;
-
-  void _turn(AnimationStatus s) {
-    if (!mounted || (s != AnimationStatus.completed && s != AnimationStatus.dismissed)) return;
-    if (++_done >= _legs) return;
-    s == AnimationStatus.completed ? _c.reverse() : _c.forward();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (appMotionOff(context)) {
-      _c.stop();
-      _c.value = 0;
-      _done = _legs;
-    } else if (!_c.isAnimating && _done == 0) {
-      _c.forward();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final b = AppAreaScope.of(context).b;
-    final disc = DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(colors: [b.withValues(alpha: .18), b.withValues(alpha: 0)]),
-      ),
-    );
     return IgnorePointer(
       child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (context, child) {
-            final t = Curves.easeInOut.transform(_c.value) * _ShellMetrics.glowDrift;
-            return Stack(clipBehavior: Clip.none, children: [
-              PositionedDirectional(
-                end: -_ShellMetrics.glowOutX + t,
-                bottom: -_ShellMetrics.glowOutY + t,
-                width: _ShellMetrics.glow,
-                height: _ShellMetrics.glow,
-                child: child!,
+        child: Stack(clipBehavior: Clip.none, children: [
+          PositionedDirectional(
+            end: -_ShellMetrics.glowOutX,
+            bottom: -_ShellMetrics.glowOutY,
+            width: _ShellMetrics.glow,
+            height: _ShellMetrics.glow,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(colors: [b.withValues(alpha: .18), b.withValues(alpha: 0)]),
               ),
-            ]);
-          },
-          child: disc,
-        ),
+            ),
+          ),
+        ]),
       ),
     );
   }

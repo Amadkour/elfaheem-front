@@ -13,6 +13,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_async.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -384,14 +385,17 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
     );
     final signOut = Padding(
       padding: const EdgeInsets.only(top: 14),
-      child: TextButton.icon(
-        onPressed: () async {
+      child: AppAsyncTap(
+        onTap: () async {
           try {
             await context.read<ProfileProvider>().logout(context);
           } catch (_) {}
         },
-        icon: Icon(DirIcons.logout, size: 18, color: c.textMedium),
-        label: Text(_tr('dl_setup_sign_out', 'Sign out'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+        builder: (busy, run) => TextButton.icon(
+          onPressed: run,
+          icon: busy ? AppBusySpinner(size: 18, color: c.textMedium) : Icon(DirIcons.logout, size: 18, color: c.textMedium),
+          label: Text(_tr('dl_setup_sign_out', 'Sign out'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+        ),
       ),
     );
 

@@ -11,6 +11,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
+import 'package:flutter_education_app/features/sessions/material/video_thumbnail.dart' show videoThumbProvider;
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
 import 'package:flutter_education_app/core/display/display_settings.dart';
@@ -435,16 +436,31 @@ class VodCaption extends StatelessWidget {
 // ── Skeleton (first load) ──────────────────────────────────────────────────
 
 class VodPlayerSkeleton extends StatelessWidget {
-  const VodPlayerSkeleton({super.key, this.title, this.onBack});
+  const VodPlayerSkeleton({super.key, this.title, this.onBack, this.posterUrl});
 
   final String? title;
   final VoidCallback? onBack;
 
+  /// The video image (D-1960) shown behind the loading bones, letterboxed and dimmed, until the video starts.
+  final String? posterUrl;
+
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: VodInk.letterbox,
-      child: SafeArea(
+    final poster = posterUrl == null || posterUrl!.isEmpty
+        ? null
+        : Positioned.fill(
+            child: Image(
+              key: const ValueKey('vod.poster'),
+              image: videoThumbProvider(posterUrl!),
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              excludeFromSemantics: true,
+              color: VodInk.shade(0.45),
+              colorBlendMode: BlendMode.darken,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          );
+    final body = SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -468,7 +484,10 @@ class VodPlayerSkeleton extends StatelessWidget {
             const Row(children: [_Bar(width: 70, height: 10), Spacer(), _Bar(width: 90, height: 22, radius: AppRadius.chip)]),
           ]),
         ),
-      ),
+      );
+    return ColoredBox(
+      color: VodInk.letterbox,
+      child: poster == null ? body : Stack(children: [poster, Positioned.fill(child: body)]),
     );
   }
 }

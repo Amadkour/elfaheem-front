@@ -12,7 +12,6 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_education_app/core/share/external_link.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -23,10 +22,10 @@ import 'package:flutter_education_app/design/app_kit.dart' show showAppSheet, Ap
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/utils/helpers.dart';
 import 'package:flutter_education_app/utils/widget/rating_widget.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_material_open.dart' show openSessionMaterial;
 import 'package:flutter_education_app/features/courses/student/details/course_detail_provider.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
-import 'package:flutter_education_app/features/sessions/video/video_player_screen.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_player_parts.dart' show VodAction, VodInk, VodGlassButton, vodText;
 import 'package:flutter_education_app/core/offline/offline_strings.dart' show offlineT;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale, AppEase;
@@ -36,6 +35,7 @@ import 'package:flutter_education_app/features/sessions/material/material_guest_
 import 'package:flutter_education_app/features/sessions/material/material_guest_links_sheet.dart'
     show MaterialCaptionsState, showMaterialCaptionsSheet, showMaterialGuestLinksSheet;
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
+import 'package:flutter_education_app/features/sessions/material/video_thumbnail.dart' show VideoThumbImage, showVideoThumbnailSheet;
 import 'package:flutter_education_app/features/sessions/material/components/material_file_style.dart';
 import 'package:flutter_education_app/features/sessions/material/components/material_tile_parts.dart';
 import 'package:flutter_education_app/features/sessions/material/components/material_title.dart';
@@ -241,6 +241,7 @@ class SessionMaterialGrid extends StatelessWidget {
                     ? null
                     : (stopped.inSeconds / total).clamp(0.0, 1.0).toDouble(),
                 onPlay: () => _onTapMaterial(context, video, video.completed),
+                thumbnailUrl: video.thumbnailUrl,
               ),
         files: [for (final m in rest) file(m)],
         quiz: quizOf(examGate, enrolled: enrolled, onOpen: onOpenExam),
@@ -417,7 +418,26 @@ class SessionMaterialGrid extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsetsDirectional.only(top: AppSpace.xxs + 2, start: AppSpace.xxs),
-                    child: typeTile(),
+                    // D-1960: a video shows its picture (taken from the video, or the teacher's) where there is room
+                    child: isVideo && m.thumbnailUrl != null && MediaQuery.sizeOf(context).width >= 360
+                        ? SizedBox(
+                            key: ValueKey('material.thumb.${m.id}'),
+                            width: AppTouch.min * 16 / 9,
+                            height: AppTouch.min,
+                            child: VideoThumbImage(
+                              url: m.thumbnailUrl,
+                              fallback: color.withValues(alpha: 0.14),
+                              child: Center(
+                                child: Container(
+                                  width: AppIconSize.lg,
+                                  height: AppIconSize.lg,
+                                  decoration: BoxDecoration(shape: BoxShape.circle, color: c.kit.deep.withValues(alpha: 0.6)),
+                                  child: Icon(Icons.play_arrow_rounded, size: AppIconSize.md, color: c.onHero),
+                                ),
+                              ),
+                            ),
+                          )
+                        : typeTile(),
                   ),
                   PositionedDirectional(top: 0, start: 0, child: MaterialIndexBadge(index: index)),
                 ],
@@ -598,53 +618,17 @@ class SessionMaterialGrid extends StatelessWidget {
       );
       return;
     }
-    // Protected videos arrive WITHOUT a url (m.requiresPlay): the player fetches
-    // a device-bound stream link via POST .../play, which also counts the view.
-    if (!m.requiresPlay && (m.urlLow == null || m.urlLow!.isEmpty)) {
-      Helpers.showMessage('video_not_available'.tr);
-      return;
-    }
-    final uri = Uri.parse(m.urlLow ?? m.urlHigh ?? '');
-
-    if ([
-      SessionMaterialType.video,
-      SessionMaterialType.recorded,
-    ].contains(m.type)) {
-      final nav = Navigator.of(context); // read now: the tile under the player may be rebuilt or gone later
-      final reload = _reloader(context);
-      nav.push(
-        MaterialPageRoute<void>(
-          builder: (_) => VideoPlayerScreen(
-            autoPlay: true,
-            startFullScreen: false,
-            material: m,
-            playlist: materials,
-            actionsFor: isTeacher && materialStudioOn ? (cur) => _studioActions(nav, reload, cur) : null,
-          ),
-        ),
-      );
-    } else if (m.type == SessionMaterialType.image) {
-      await showDialog<void>(
-        context: context,
-        builder: (_) =>
-            MaterialImageViewerDialog(url: m.urlLow!, title: m.name),
-      );
-      if (!isTeacher && context.mounted) {
-        await context.read<CourseDetailProvider>().markMaterialComplete(
-          session.id,
-          m.id,
-        );
-      }
-    } else {
-      if (await openExternalLink(uri.toString())) {
-        if (!isTeacher && context.mounted) {
-          await context.read<CourseDetailProvider>().markMaterialComplete(
-            session.id,
-            m.id,
-          );
-        }
-      }
-    }
+    // the one opener (D-1938): player, image viewer or outside the app
+    final nav = Navigator.of(context); // read now: the tile under the player may be rebuilt or gone later
+    final reload = _reloader(context);
+    final progress = isTeacher ? null : context.read<CourseDetailProvider>();
+    await openSessionMaterial(
+      context,
+      m,
+      playlist: materials,
+      actionsFor: isTeacher && materialStudioOn ? (cur) => _studioActions(nav, reload, cur) : null,
+      onViewed: progress == null ? null : () => progress.markMaterialComplete(session.id, m.id),
+    );
   }
 
   // ── Studio (D-315) ─────────────────────────────────────────────────────────
@@ -718,6 +702,14 @@ class SessionMaterialGrid extends StatelessWidget {
                     ? tt('الاسم والوصف والترتيب والرابط', 'Name, description, order and link')
                     : tt('الاسم والوصف والترتيب', 'Name, description and order'),
               ),
+              // D-1960: the picture students see on the lesson (taken from the video, or the teacher's)
+              if (isVideo)
+                MaterialOption(
+                  id: 'thumbnail',
+                  icon: Icons.image_outlined,
+                  label: 'vthumb_title'.tr,
+                  hint: 'vthumb_menu_hint'.tr,
+                ),
               if (!AppConfig.disableList.contains(kShareLinksKey))
                 MaterialOption(
                   id: 'share',
@@ -749,6 +741,10 @@ class SessionMaterialGrid extends StatelessWidget {
         await _openStudio(nav, reload, m);
       case 'edit':
         _showEditDialog(context, m);
+      case 'thumbnail':
+        final prov = context.read<TeacherCourseScreenProvider>();
+        final out = await showVideoThumbnailSheet(context, m);
+        if (out != null) prov.applyThumbnail(session.id, out);
       case 'share':
         shareAppLink(context, AppLink.material(m.id), title: m.name, subtitle: session.name);
       case 'guests':

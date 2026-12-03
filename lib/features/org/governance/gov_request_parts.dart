@@ -31,6 +31,7 @@ import '../org_v3.dart' show OrgCall, orgCall, orgErrorText;
 import 'gov_api.dart';
 import 'gov_models.dart';
 import 'gov_ui.dart';
+import '../../../design/app_async.dart';
 
 String _codeText(OrgCall r) => govCodeTexts()[r.code] ?? orgErrorText(r.error!);
 
@@ -733,14 +734,14 @@ class GovImagePreview extends StatelessWidget {
             padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.xs, AppSpace.xs, AppSpace.xs),
             child: Row(children: [
               Expanded(child: Text(attachment.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
-              IconButton(
-                tooltip: t('تنزيل', 'Download'),
-                icon: const Icon(Icons.download_rounded),
-                onPressed: () async {
+              AppAsyncTap(onTap: () async {
                   final r = await orgCall(() => GovApi.attachmentLink(attachment.id!), quiet: true);
                   if (r.ok) await openExternalLink(r.data as String);
-                },
-              ),
+                }, builder: (busy, run) => IconButton(
+                tooltip: t('تنزيل', 'Download'),
+                icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : const Icon(Icons.download_rounded),
+                onPressed: run,
+              )),
               IconButton(tooltip: t('إغلاق', 'Close'), icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(context)),
             ]),
           ),

@@ -1224,6 +1224,23 @@ class PackageEarningRow {
   final int paidSeats;
 }
 
+/// One currency's earnings (`earnings.by_currency[]`, biggest total first).
+class CurrencyEarning {
+  const CurrencyEarning({required this.currency, this.total = 0, this.pending = 0, this.packagesTotal = 0, this.paidSeats = 0});
+
+  factory CurrencyEarning.fromJson(Map<String, dynamic> j) => CurrencyEarning(
+        currency: _str(j['currency']).isEmpty ? 'EGP' : _str(j['currency']).toUpperCase(),
+        total: _dbl(j['total']),
+        pending: _dbl(j['pending']),
+        packagesTotal: _dbl(j['packages_total']),
+        paidSeats: _int(j['paid_seats']),
+      );
+
+  final String currency;
+  final double total, pending, packagesTotal;
+  final int paidSeats;
+}
+
 class TeacherDashboard {
   const TeacherDashboard({
     this.packages = const [],
@@ -1232,6 +1249,8 @@ class TeacherDashboard {
     this.pending = 0,
     this.packagesTotal = 0,
     this.byPackage = const [],
+    this.byCurrency = const [],
+    this.mainCurrency,
   });
 
   factory TeacherDashboard.fromJson(Object? raw) {
@@ -1244,6 +1263,8 @@ class TeacherDashboard {
       pending: _dbl(e['pending']),
       packagesTotal: _dbl(e['packages_total']),
       byPackage: [for (final m in _maps(e['by_package'])) PackageEarningRow.fromJson(m)],
+      byCurrency: [for (final m in _maps(e['by_currency'])) CurrencyEarning.fromJson(m)],
+      mainCurrency: _str(e['currency']).isEmpty ? null : _str(e['currency']).toUpperCase(),
     );
   }
 
@@ -1256,8 +1277,18 @@ class TeacherDashboard {
   final double total, pending, packagesTotal;
   final List<PackageEarningRow> byPackage;
 
+  /// Earnings per currency; an old server sends none, so [earningsByCurrency] falls back to the single totals.
+  final List<CurrencyEarning> byCurrency;
+  final String? mainCurrency;
+
+  /// One row per currency; the old totals as the only row when the server sent no `by_currency`.
+  List<CurrencyEarning> get earningsByCurrency => byCurrency.isNotEmpty
+      ? byCurrency
+      : [CurrencyEarning(currency: currency, total: total, pending: pending, packagesTotal: packagesTotal)];
+
   /// The currency the totals are read in: the one most of the earning packages (else of all packages) use.
   String get currency {
+    if (mainCurrency != null) return mainCurrency!;
     final counts = <String, int>{};
     final from = byPackage.isNotEmpty ? [for (final r in byPackage) r.currency] : [for (final p in packages) p.package.currency];
     for (final c in from) {

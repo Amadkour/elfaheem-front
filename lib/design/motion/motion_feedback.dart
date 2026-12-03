@@ -44,6 +44,8 @@ class AppFeedback extends StatefulWidget {
 }
 
 class _AppFeedbackState extends State<AppFeedback> with SingleTickerProviderStateMixin {
+  // keeps the child's state (and a press in progress) when the builder wraps it while animating
+  final _childKey = GlobalKey();
   late final AnimationController _c = AnimationController(vsync: this, duration: AppMotionSpec.feedback);
 
   @override
@@ -75,7 +77,7 @@ class _AppFeedbackState extends State<AppFeedback> with SingleTickerProviderStat
     final kit = context.colors.kit;
     return AnimatedBuilder(
       animation: _c,
-      child: widget.child,
+      child: KeyedSubtree(key: _childKey, child: widget.child),
       builder: (context, child) {
         if (!_c.isAnimating) return child!;
         final shake = widget.controller.kind == AppFeedbackKind.shake;

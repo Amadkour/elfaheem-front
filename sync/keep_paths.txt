@@ -110,3 +110,9 @@ windows/runner/resources/app_icon.ico
 # https://alfheemacademy.com/api/api/v1/theme/web), the first paint before the live theme is fetched.
 landing/src/theme/theme-default.json
 test/visual/fixtures/theme_alfaheem.json
+
+# Landing v2 (NextBrain's brand file + copy, 2026-12-03): Alfaheem's palette (KIT_PALETTE_DOWNSTREAM.md) and its Saudi
+# voice from the reference design. A new upstream key in personas.ts must be added here by hand (the build fails on a
+# key PersonaPage.astro reads and the Arabic lacks).
+landing/src/styles/brand.css
+landing/src/i18n/personas.ts

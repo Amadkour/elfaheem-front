@@ -4,13 +4,17 @@
 // comes next.
 //
 //   GET /api/v1/courses/{id}/bookmark → {course_id, state: start|continue|review, progress (0-100), done, total,
-//     last {session_id, material_id, kind: material|session, title, at}|null,
-//     next {session_id, material_id|null, kind, title}|null, streak_days, last_activity_at, certificate_id}
+//     last {session_id, material_id, kind: material|session, title, at, material_type, position_seconds, locked}|null,
+//     next {session_id, material_id|null, kind, title, material_type, position_seconds, locked}|null,
+//     resume {…next's fields}|null (v6 I: `last` while it is unfinished), streak_days, last_activity_at, certificate_id}
 //   403 feature_off (kill switch `course.book`) · 403 not_enrolled
 //
 // The book is decoration around the course page: any failure answers null and the book is drawn without its
 // bookmark page. Loaded once when the course page opens and again when the page comes back on top (a lesson was
 // closed); never on a timer.
+//
+// Continue (D-1938) opens [CourseBookmark.continueStep]: resume, else next — the exact material through
+// openCourseMaterial (course_material_open.dart).
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
@@ -25,7 +29,16 @@ enum CourseBookmarkState { start, resume, review }
 
 /// The last thing done, or the next step: a material of a session, or a whole session.
 class CourseBookmarkStep {
-  const CourseBookmarkStep({required this.sessionId, this.materialId, this.kind = 'session', this.title = '', this.at});
+  const CourseBookmarkStep({
+    required this.sessionId,
+    this.materialId,
+    this.kind = 'session',
+    this.title = '',
+    this.at,
+    this.materialType,
+    this.positionSeconds,
+    this.locked = false,
+  });
 
   final int sessionId;
   final int? materialId;
@@ -37,17 +50,32 @@ class CourseBookmarkStep {
   /// When it was done (UTC); null on a next step.
   final DateTime? at;
 
+  /// The material's type as the server names it (`video`, `pdf`, `image` …); null for a whole session or an older
+  /// server.
+  final String? materialType;
+
+  /// Where the session's video stopped (the server's view), null when unknown.
+  final int? positionSeconds;
+
+  /// An earlier exam still blocks the session (only the one-course route says it).
+  final bool locked;
+
   static CourseBookmarkStep? fromJson(Object? j) {
     if (j is! Map) return null;
     final sid = j['session_id'];
     if (sid is! num) return null;
     final mid = j['material_id'];
+    final pos = j['position_seconds'];
+    final type = j['material_type'];
     return CourseBookmarkStep(
       sessionId: sid.toInt(),
       materialId: mid is num ? mid.toInt() : null,
       kind: j['kind']?.toString() ?? 'session',
       title: j['title']?.toString() ?? '',
       at: _utc(j['at']),
+      materialType: type is String && type.isNotEmpty ? type : null,
+      positionSeconds: pos is num && pos > 0 ? pos.toInt() : null,
+      locked: j['locked'] == true,
     );
   }
 }
@@ -61,6 +89,7 @@ class CourseBookmark {
     this.total = 0,
     this.last,
     this.next,
+    this.resume,
     this.streakDays = 0,
     this.lastActivityAt,
     this.certificateId,
@@ -73,6 +102,12 @@ class CourseBookmark {
   final double progress;
   final int done, total;
   final CourseBookmarkStep? last, next;
+
+  /// [last] while it is unfinished (a video stopped half way); null once it is done.
+  final CourseBookmarkStep? resume;
+
+  /// What Continue opens: [resume], else [next].
+  CourseBookmarkStep? get continueStep => resume ?? next;
   final int streakDays;
   final DateTime? lastActivityAt;
 
@@ -94,6 +129,7 @@ class CourseBookmark {
       total: (j['total'] as num?)?.toInt() ?? 0,
       last: CourseBookmarkStep.fromJson(j['last']),
       next: CourseBookmarkStep.fromJson(j['next']),
+      resume: CourseBookmarkStep.fromJson(j['resume']),
       streakDays: (j['streak_days'] as num?)?.toInt() ?? 0,
       lastActivityAt: _utc(j['last_activity_at']),
       certificateId: cert is num ? cert.toInt() : null,

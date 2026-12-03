@@ -1161,8 +1161,8 @@ class _PagePanelState extends State<_PagePanel> {
                 ),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: FilledButton.tonalIcon(
-                    onPressed: () async {
+                  child: AppAsyncTap(
+                    onTap: () async {
                       final ok = await p.regenerateBackground(
                         lang: l,
                         themeColorHex: themeColor,
@@ -1172,9 +1172,12 @@ class _PagePanelState extends State<_PagePanel> {
                       );
                       if (!ok && context.mounted) _failed(p, 'certificate_action_failed');
                     },
-                    style: FilledButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                    label: Text('cert_regenerate_from_theme'.tr, style: appText(13, w: FontWeight.w600)),
+                    builder: (busy, run) => FilledButton.tonalIcon(
+                      onPressed: run,
+                      style: FilledButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
+                      icon: busy ? const AppBusySpinner(size: 18) : const Icon(Icons.auto_awesome_rounded, size: 18),
+                      label: Text('cert_regenerate_from_theme'.tr, style: appText(13, w: FontWeight.w600)),
+                    ),
                   ),
                 ),
               ],

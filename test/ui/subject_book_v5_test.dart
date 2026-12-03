@@ -251,7 +251,7 @@ void main() {
       final opened = <(int, int?)>[];
       await _pumpPage(
         t,
-        demoSubjectSpace(bookAuto: false, bookmark: CourseBookmarkState.start, onBookStep: (s, m) => opened.add((s, m))),
+        demoSubjectSpace(bookAuto: false, bookmark: CourseBookmarkState.start, onBookStep: (s) => opened.add((s.sessionId, s.materialId))),
       );
       await open(t);
       expect(find.text('v5_book_start'.tr), findsOneWidget);
@@ -266,7 +266,7 @@ void main() {
       final opened = <(int, int?)>[];
       await _pumpPage(
         t,
-        demoSubjectSpace(bookAuto: false, bookmark: CourseBookmarkState.resume, onBookStep: (s, m) => opened.add((s, m))),
+        demoSubjectSpace(bookAuto: false, bookmark: CourseBookmarkState.resume, onBookStep: (s) => opened.add((s.sessionId, s.materialId))),
       );
       await open(t);
       final mark = demoBookmark(CourseBookmarkState.resume);
@@ -282,6 +282,35 @@ void main() {
       final button = t.getRect(find.byKey(const ValueKey('book_continue')));
       expect(button.height, greaterThanOrEqualTo(48 - 1e-6));
       expect(button.width, greaterThanOrEqualTo(48));
+    });
+
+    testWidgets('Continue opens the unfinished last step (resume) before next, with its position (D-1938)', (t) async {
+      final opened = <CourseBookmarkStep>[];
+      final mark = demoBookmark(CourseBookmarkState.resume);
+      await _pumpPage(
+        t,
+        SubjectSpace(
+          title: 'الرياضيات',
+          teacher: 'أ. ماجد',
+          bookAuto: false,
+          courseId: 41,
+          imageUrl: '',
+          bookmarkLoader: (_) async => CourseBookmark(
+            courseId: 41,
+            state: CourseBookmarkState.resume,
+            done: 6,
+            total: 24,
+            last: mark.last,
+            next: mark.next,
+            resume: const CourseBookmarkStep(sessionId: 7, materialId: 3, kind: 'material', materialType: 'video', positionSeconds: 95),
+          ),
+          onBookStep: opened.add,
+        ),
+      );
+      await open(t);
+      await t.tap(find.byKey(const ValueKey('book_continue')));
+      expect(opened.single.materialId, 3);
+      expect(opened.single.positionSeconds, 95);
     });
 
     testWidgets('with no onBookStep the path\'s own step of that session opens', (t) async {

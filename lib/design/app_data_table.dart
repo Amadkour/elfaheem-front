@@ -50,6 +50,7 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_widgets.dart' as dl;
 
 import 'app_kit.dart' show AppChoiceChip, AppDropdown, AppEmpty, AppSheetContent, AppSkeletonBox, showAppSheet;
+import 'app_async.dart';
 import 'app_hscroll.dart';
 import 'app_pagination.dart';
 import 'app_responsive.dart';
@@ -126,7 +127,7 @@ class AppRowAction<T> {
   const AppRowAction({required this.icon, required this.label, required this.onTap, this.danger = false});
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  final AppAsyncCallback onTap;
   final bool danger;
 }
 
@@ -1046,12 +1047,17 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
     final rest = actions.skip(shown).toList();
     return [
       for (final a in inline)
-        IconButton(
-          tooltip: a.label,
-          constraints: BoxConstraints(minWidth: AppTouch.min, minHeight: _rowMin),
-          style: _compactButton,
-          icon: Icon(a.icon, size: AppIconSize.md, color: a.danger ? c.danger : c.textMedium),
-          onPressed: a.onTap,
+        AppAsyncTap(
+          onTap: a.onTap,
+          builder: (busy, run) => IconButton(
+            tooltip: a.label,
+            constraints: BoxConstraints(minWidth: AppTouch.min, minHeight: _rowMin),
+            style: _compactButton,
+            icon: busy
+                ? AppBusySpinner(size: AppIconSize.md, color: c.textMedium)
+                : Icon(a.icon, size: AppIconSize.md, color: a.danger ? c.danger : c.textMedium),
+            onPressed: run,
+          ),
         ),
       if (rest.isNotEmpty)
         PopupMenuButton<int>(

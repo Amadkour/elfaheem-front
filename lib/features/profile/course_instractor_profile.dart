@@ -23,6 +23,7 @@ import 'package:flutter_education_app/features/home/teacher/home_screen.dart';
 import 'package:flutter_education_app/features/profile/instructor_courses_section.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp, AppEase, AppReveal, AppTilt;
+import '../../design/app_async.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SCREEN
@@ -918,11 +919,11 @@ class _PdfChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.chip),
         side: BorderSide(color: c.divider, width: AppBorder.hairline),
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.chip),
-        onTap: () async {
+      child: AppAsyncTap(onTap: () async {
           await openExternalLink(fileUrl);
-        },
+        }, builder: (busy, run) => InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.chip),
+        onTap: run,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppTouch.min),
           child: Padding(
@@ -939,7 +940,7 @@ class _PdfChip extends StatelessWidget {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 }

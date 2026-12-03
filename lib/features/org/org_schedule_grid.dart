@@ -15,6 +15,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import '../admin/admin_common.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show showAppPickSheet;
+import '../../design/app_async.dart';
 
 enum GridFilterKind { all, cohort, teacher, assistant, room, group, student }
 
@@ -157,12 +158,12 @@ class TimetableFilterBar extends StatelessWidget {
             : Builder(builder: (context) {
                 final hint = t('اختر ${gridFilterLabel(filter.kind)}', 'Choose ${gridFilterLabel(filter.kind).toLowerCase()}');
                 final chosen = values[filter.value];
-                return InkWell(
-                  onTap: () async {
+                return AppAsyncTap(onTap: () async {
                     final v = await showAppPickSheet<String>(context,
                         title: hint, options: values, current: values.containsKey(filter.value) ? filter.value : null);
                     if (v != null) onChanged(GridFilter(filter.kind, v));
-                  },
+                  }, builder: (busy, run) => InkWell(
+                  onTap: run,
                   child: Row(children: [
                     Expanded(
                       child: Text(
@@ -174,7 +175,7 @@ class TimetableFilterBar extends StatelessWidget {
                     ),
                     Icon(Icons.arrow_drop_down, size: AppIconSize.lg, color: c.textMedium),
                   ]),
-                );
+                ));
               }),
     };
 

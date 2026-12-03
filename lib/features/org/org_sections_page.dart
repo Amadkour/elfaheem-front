@@ -15,6 +15,7 @@ import 'org_ui.dart';
 import '../admin/admin_list.dart' show IconBadge;
 import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton, AppRefresh;
 import 'package:flutter_education_app/design/app_tokens.dart';
+import '../../design/app_async.dart';
 
 class OrgSectionsPage extends StatefulWidget {
   const OrgSectionsPage({super.key});
@@ -52,18 +53,18 @@ class _OrgSectionsPageState extends State<OrgSectionsPage> {
             ChoiceRow<String>(label: t('النوع', 'Type'), options: {'live': t('مباشر', 'Live'), 'pre-recorded': t('مسجّل', 'Recorded')},
                 value: type, onChanged: (v) => set(() => type = v)),
             if (type == 'live')
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.event_rounded),
-                title: Text(when == null ? t('الموعد', 'When') : shortDateTime(when!.toIso8601String())),
-                onTap: () async {
+              AppAsyncTap(onTap: () async {
                   final d = await showDatePicker(context: ctx, firstDate: DateTime.now().subtract(const Duration(days: 1)),
                       lastDate: DateTime(2100), initialDate: when ?? DateTime.now());
                   if (d == null || !ctx.mounted) return;
                   final tm = await showTimePicker(context: ctx, initialTime: TimeOfDay.fromDateTime(when ?? DateTime.now()));
                   set(() => when = DateTime(d.year, d.month, d.day, tm?.hour ?? 10, tm?.minute ?? 0));
-                },
-              ),
+                }, builder: (busy, run) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.event_rounded),
+                title: Text(when == null ? t('الموعد', 'When') : shortDateTime(when!.toIso8601String())),
+                onTap: run,
+              )),
             OrgNumberField(controller: dur, label: t('المدة بالدقائق', 'Duration (minutes)')),
             PrimaryButton(isLoading: false, label: t('حفظ', 'Save'), onPressed: () async {
               if (name.text.trim().isEmpty) return toast(t('اكتب عنواناً', 'Add a title'), error: true);
@@ -120,12 +121,12 @@ class _OrgSectionsPageState extends State<OrgSectionsPage> {
                       '${s['duration_minutes'] ?? 0} ${t('د', 'min')}',
                     ].join(' · ')),
                     onTap: () => _edit(co, s),
-                    trailing: IconButton(tooltip: t('حذف', 'Delete'), icon: Icon(Icons.delete_outline_rounded, color: c.danger), onPressed: () async {
+                    trailing: AppAsyncTap(onTap: () async {
                       if (await confirm(context, message: t('حذف السكشن؟', 'Delete this section?'), danger: true)) {
                         await OrgApi.i.del('/api/v1/sessions/${s['id']}', t('حُذف', 'Deleted'));
                         _load();
                       }
-                    }),
+                    }, builder: (busy, run) => IconButton(tooltip: t('حذف', 'Delete'), icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.delete_outline_rounded, color: c.danger), onPressed: run)),
                   ),
             ]),
           ),

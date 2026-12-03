@@ -33,6 +33,8 @@
 // header takes values instead of the provider). Layout test: test/ui/app_settings_layout_test.dart.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:package_info_plus/package_info_plus.dart' show PackageInfo;
@@ -42,6 +44,7 @@ import '../core/app_identity.dart' show AppIdentity;
 import '../config/theme/theme_config_provider.dart';
 import '../utils/widget/app_network_image.dart';
 import '../utils/widget/parent_component.dart';
+import 'app_async.dart';
 import 'app_blocks.dart';
 import 'app_gradients.dart' show AppGradientIcon;
 import 'app_responsive.dart';
@@ -160,7 +163,9 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
   /// primary. A row that passes the plain primary also takes the section's accent.
   final Color? color;
   final Widget? trailing;
-  final VoidCallback? onTap;
+
+  /// A returned Future = busy (a thin ring at the end, taps ignored) until it completes (D-1937).
+  final AppAsyncCallback? onTap;
 
   /// A count pill before the chevron (null / 0 = none).
   final int? badge;
@@ -193,9 +198,9 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
     final row = _RowInk(
       color: col,
       onTap: onTap,
-      builder: (hovered) => ConstrainedBox(
+      builder: (hovered, busy) => ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppTouch.min),
-        child: Padding(
+        child: _busyEnd(busy, col, Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
           child: Row(children: [
             Container(
@@ -237,9 +242,13 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
             ],
             if (trailing != null) ...[
               const SizedBox(width: AppSpace.sm),
-              trailing!,
+              Opacity(opacity: busy ? 0 : 1, child: trailing!),
             ] else if (onTap != null && !danger) ...[
               const SizedBox(width: AppSpace.xs),
+              if (busy)
+                // the chevron's box, so nothing moves while the ring turns
+                const SizedBox(width: AppIconSize.lg, height: AppIconSize.lg)
+              else
               AnimatedSlide(
                 offset: Offset(hovered ? 0.12 : 0, 0), // Flutter mirrors the icon, the slide follows the direction
                 duration: AppMotion.of(context).fast,
@@ -252,10 +261,24 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
               ),
             ],
           ]),
-        ),
+        )),
       ),
     );
     return featureKey == null ? row : ParentComponent(featureKey: featureKey, child: row);
+  }
+
+  /// busy (D-1937): a thin ring at the row's end, over the faded trailing / the chevron's place.
+  Widget _busyEnd(bool busy, Color col, Widget row) {
+    if (!busy) return row;
+    return Stack(children: [
+      row,
+      PositionedDirectional(
+        end: AppSpace.md,
+        top: 0,
+        bottom: 0,
+        child: Center(child: AppBusySpinner(size: AppIconSize.sm, strokeWidth: 2, color: col)),
+      ),
+    ]);
   }
 }
 
@@ -265,29 +288,37 @@ class _RowInk extends StatefulWidget {
   const _RowInk({required this.color, required this.onTap, required this.builder});
 
   final Color color;
-  final VoidCallback? onTap;
-  final Widget Function(bool hovered) builder;
+  final AppAsyncCallback? onTap;
+  final Widget Function(bool hovered, bool busy) builder;
 
   @override
   State<_RowInk> createState() => _RowInkState();
 }
 
-class _RowInkState extends State<_RowInk> {
+class _RowInkState extends State<_RowInk> with AppAsyncGuardMixin {
   bool _hovered = false;
+
+  void _tap() {
+    final f = runGuarded(widget.onTap);
+    if (f != null) unawaited(f);
+  }
 
   @override
   Widget build(BuildContext context) {
     final dark = context.colors.isDark;
     final col = widget.color;
-    return InkWell(
-      onTap: widget.onTap,
+    final busy = guardBusy;
+    final ink = InkWell(
+      onTap: widget.onTap == null || busy ? null : _tap,
       onHover: widget.onTap == null ? null : (v) => setState(() => _hovered = v),
       hoverColor: col.withValues(alpha: dark ? 0.10 : 0.05),
       focusColor: col.withValues(alpha: dark ? 0.16 : 0.10),
       highlightColor: col.withValues(alpha: dark ? 0.12 : 0.07),
       splashColor: col.withValues(alpha: dark ? 0.14 : 0.08),
-      child: widget.builder(_hovered && widget.onTap != null),
+      child: widget.builder(_hovered && widget.onTap != null, busy),
     );
+    if (widget.onTap == null) return ink;
+    return Semantics(value: busy ? appBusyText() : null, liveRegion: busy ? true : null, child: ink);
   }
 }
 
