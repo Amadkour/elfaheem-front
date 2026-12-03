@@ -33,7 +33,7 @@ function init(root: HTMLElement) {
   const who = root.dataset.who || 'student';
   const app = root.dataset.app || '/app';
   const demandUrl = root.dataset.demand || '';
-  const { getJson } = makeApi(root.dataset.api || '');
+  const { getJson, blocked } = makeApi(root.dataset.api || '');
   const demandApi = makeApi('');
   const fmt = new Intl.NumberFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en');
   const plural = new Intl.PluralRules(lang);
@@ -42,6 +42,8 @@ function init(root: HTMLElement) {
     show: { live: string; students: string; rating: string; online: string; center: string };
     stars: string;
     demand: { waiting: string; booked: string; groups: string };
+    teachers: Plural;
+    result: string;
   };
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -232,10 +234,80 @@ function init(root: HTMLElement) {
     return true;
   };
 
+  // ---- the main page's course finder: subject chips (from /options) x mode chips -> /match counts + the explore link
+  const finder = () => {
+    const fs = $('pp-fs');
+    const fsWrap = $('pp-fs-wrap');
+    const fm = $('pp-fm');
+    const res = $('pp-find-res');
+    const go = $<HTMLAnchorElement>('pp-find-go');
+    if (!fs || !fm || !go) return;
+    let subject = '';
+    let mode = 'any';
+    let req = 0;
+    const sync = async () => {
+      const p: Record<string, string> = {};
+      if (subject) p.subject = subject;
+      if (mode !== 'any') p.mode = mode;
+      go.href = explore(p);
+      const id = ++req;
+      const q = new URLSearchParams({ mode });
+      if (subject) q.set('subject', subject);
+      const m = await getJson<{ courses: number; teachers: number }>('/match?' + q.toString());
+      if (id !== req || !res) return;
+      if (!m || typeof m.courses !== 'number' || typeof m.teachers !== 'number') {
+        if (!blocked()) res.hidden = true; // rate limited: keep what is shown
+        return;
+      }
+      res.textContent = dict.result
+        .replace('{courses}', countText(m.courses, dict.courses))
+        .replace('{teachers}', countText(m.teachers, dict.teachers));
+      res.hidden = false;
+    };
+    const radio = (group: HTMLElement, onPick: (id: string) => void) => {
+      group.addEventListener('click', (e) => {
+        const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[role=radio]');
+        if (!b) return;
+        group.querySelectorAll('[role=radio]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+        onPick(b.dataset.id || '');
+      });
+      group.addEventListener('keydown', (e) => {
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+        const all = Array.from(group.querySelectorAll<HTMLButtonElement>('[role=radio]'));
+        const i = all.indexOf(document.activeElement as HTMLButtonElement);
+        if (i < 0) return;
+        e.preventDefault();
+        const fwd = e.key === 'ArrowDown' || e.key === (lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
+        const n = all[(i + (fwd ? 1 : -1) + all.length) % all.length];
+        n.focus();
+        n.click();
+      });
+    };
+    radio(fs, (id) => ((subject = id), sync()));
+    radio(fm, (id) => ((mode = id || 'any'), sync()));
+    return (list: Subj[]) => {
+      list.slice(0, 10).forEach((s) => {
+        const b = h('button', 'pp-chip m-jelly', name(s));
+        b.type = 'button';
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', 'false');
+        b.dataset.id = String(s.id);
+        fs.append(b);
+      });
+      if (fsWrap) fsWrap.hidden = false;
+      sync();
+    };
+  };
+  const paintFinder = who === 'all' ? finder() : undefined;
+
   const setOptions = (o: { subjects?: Subj[] } | null) => {
     subjects = (o && Array.isArray(o.subjects) ? o.subjects : []).filter((s) => s && s.id != null && name(s));
     if (!subjects.length) return;
     paintMarquee();
+    if (paintFinder) {
+      paintFinder(subjects);
+      return;
+    }
     if (who === 'teacher') {
       const top = subjects.filter((s) => s.key).slice(0, 8);
       if (!top.length) return;

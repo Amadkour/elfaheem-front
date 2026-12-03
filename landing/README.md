@@ -25,7 +25,7 @@ page fetches them in the browser and shows "—" until they arrive.
 | URL | Source |
 | --- | --- |
 | `/` | `dist/index.html`: language chooser. First forwards legacy app URLs (`#/…` hash, installed PWA) to `/app/`, then redirects to `/ar/` or `/en/` (saved choice, else browser language, else Arabic) |
-| `/ar/`, `/en/` | the landing (`src/components/Landing.astro`); the `#/` hash forward is also in their `<head>` |
+| `/ar/`, `/en/` | the main landing (landing v2): `src/components/Landing.astro` draws `PersonaPage` with `who="all"` (course showcase, the four entry cards incl. institutions, the course finder over `/options` + `/match`, numbers, features, the institutions band, steps, subjects, reviews, FAQ + FAQPage JSON-LD); the `#/` hash forward is also in their `<head>` |
 | `/privacy/`, `/terms/` | the Privacy policy / Terms of service in English (`src/components/LegalPage.astro`, D-308): the URLs given to Google's OAuth verification and the stores, real HTML |
 | `/ar/privacy/`, `/en/privacy/`, `/ar/terms/`, `/en/terms/` | the same pages per language. Text: `src/content/legal/*.json`, a copy of the backend's `data/legal/` (`back/scripts/contract/export_legal.py --front <front>`); with `LANDING_API_ORIGIN` the build reads the live, possibly edited text |
 | `/ar/students/`, `/ar/parents/`, `/ar/teachers/` and the `/en/` twins | the persona pages of the redesign (phase 7, `src/components/PersonaPage.astro` + `src/scripts/persona.ts`, copy in `src/i18n/personas.ts`, notes in `docs/redesign/strings/landing.md`): course showcase from `/highlights`, grades and subjects from `/options`, counts from `/stats`, the teacher demand card from `/api/api/v1/public/teacher-demand` (hidden unless it answers `available: true`). No invented number is ever shown |
@@ -36,11 +36,11 @@ page fetches them in the browser and shows "—" until they arrive.
 
 ## Where content lives
 
-- Text: `src/i18n/ar.ts` and `src/i18n/en.ts` (`en.ts` is typed against `ar.ts`, so a missing key fails the build type check).
+- Text: `src/i18n/personas.ts` (the main page `persona.all` and the three persona pages, Egyptian Arabic + English, `enP` typed against `arP`); `src/i18n/ar.ts` / `en.ts` keep the site title, description and the root chooser.
 - Site origin, app path, API prefix: `src/config.ts`. The sitemap is `public/sitemap.xml` (edit by hand if a URL is added).
-- Colors, dark theme: CSS custom properties in `src/styles/global.css` (the app theme's palette). Logical properties only, so one stylesheet serves RTL and LTR.
+- Colors: ONE file, `src/styles/brand.css` (the theme defaults and the brand kit `--k-*`: hero field, buttons, accents, the always-light mock-ups), over which `src/theme/ActiveTheme.astro` paints the live theme (D-949, defaults in `src/theme/theme-default.json`). Logo: `src/assets/logo_mark.png` + the icons in `public/` (`npm run assets`). A downstream product swaps exactly these files (plus the name strings). Logical properties only, so one stylesheet serves RTL and LTR.
 - Fonts are self-hosted through `@fontsource` (IBM Plex Sans Arabic on `/ar/`, Inter on `/en/`), no third-party request.
-- Hero sentence, live numbers, sticky CTA and app prefetch: `src/scripts/landing.ts`.
+- Showcase, numbers, finder, grade / demand pickers, subjects marquee, reviews: `src/scripts/persona.ts` (every call through `src/scripts/api.ts`: 4 s timeout, fails soft, 429 back-off).
 
 ## Testimonials
 
