@@ -1937,6 +1937,15 @@ class ApiClient {
 
   Future<void> primeSession() => _storage.prime();
 
+  /// Start-up: opens the encrypted session now (key pair + handshake) instead of on the first request, so the
+  /// theme / identity / translation requests of a first visit do not each wait for it (it waited for the Firebase
+  /// SDK before, about 3 s of the web start, 2026-12-03). Failures are left to the first real request to retry.
+  void warmUp() {
+    for (final i in _dio.interceptors.whereType<_EncryptionInterceptor>()) {
+      unawaited(i._ensureSession().then<void>((_) {}, onError: (Object _) {}));
+    }
+  }
+
   // ── MIME helpers ──────────────────────────────────────────────────────────
 
   static String _imageMime(String ext) => switch (ext) {

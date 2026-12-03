@@ -214,6 +214,7 @@ Future<void> _initCore() async {
   OnboardingStore.load(_storage);
   await ApiClient().primeSession(); // load the token store so MyAuthProvider.isAuthenticated is answered synchronously
   // the theme request (the first real frame waits for it on a first visit) runs while the steps below do (D-171)
+  ApiClient().warmUp(); // the encrypted session opens now, beside the steps below (2026-12-03)
   ThemeConfigProvider.prefetch(ApiClient());
   // Firebase, then Remote Config (both on the network; on the web Firebase first downloads its SDK) run beside the
   // local steps below instead of after them: the same steps and limits, the start no longer waits for their sum (D-171)

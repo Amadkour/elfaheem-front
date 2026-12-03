@@ -1,4 +1,6 @@
 // lib/config/remote_config_service.dart
+import 'dart:async';
+
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/foundation.dart';
 
@@ -44,14 +46,16 @@ class RemoteConfigService {
     // Register defaults so the app works offline / before first fetch
     await rc.setDefaults(_defaults);
 
-    // Fetch + activate in one call.
-    // fetchAndActivate() returns true if new values were activated.
+    // The values fetched on an earlier visit apply now; the fresh fetch runs in the background instead of holding
+    // the start (it cost about 1.5 s of every web start, 2026-12-03). Nothing reads these values before the first
+    // screen: the app name falls back to the identity, the update check runs after the start.
     try {
-      await rc.fetchAndActivate();
-    } catch (e) {
-      // Network error — defaults are still active, app continues normally
+      await rc.activate();
+    } catch (_) {}
+    unawaited(rc.fetchAndActivate().then<void>((_) {}, onError: (Object e) {
+      // Network error — defaults / cached values stay active, the app continues normally
       if (kDebugMode) debugPrint('[RemoteConfig] fetch failed, using defaults: $e');
-    }
+    }));
 
     // Listen for real-time config updates (optional but nice to have)
     if (!kIsWeb) {
