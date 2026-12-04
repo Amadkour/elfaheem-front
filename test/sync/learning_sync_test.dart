@@ -201,7 +201,12 @@ void main() {
     online.value = false;
     await tester.pumpWidget(layoutHost(NahwLessonPage(lessonId: 7, api: NahwApi()), scaffold: false));
     await _settle(tester);
+    // the lesson's hero sits over the card (Stu2Nahw): bring the buttons into view first
+    await tester.ensureVisible(find.byKey(const ValueKey('nahw.start')));
+    await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('nahw.start')));
+    await _settle(tester);
+    await tester.ensureVisible(find.text('جلسَ'));
     await _settle(tester);
     await tester.tap(find.text('جلسَ'));
     await _settle(tester);

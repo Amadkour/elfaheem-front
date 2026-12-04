@@ -276,40 +276,59 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         ),
       );
     }
+    // a student's own page (Stu2Profile screen=public): the hero says what this page is ("how people with your link
+    // see it"), with Edit profile and Share on it; the page as visitors see it, then the who-sees-what panel
+    return StudentMyProfileFrame(onEdit: _edit, onShare: share, view: view);
+  }
+}
+
+/// The student's "My public profile" around the page as visitors see it ([view]): the header, then the hero with Edit
+/// profile and Share (Stu2Profile screen=public). Plain values (test/visual/redesign/sa/stu_public_profile_golden_test).
+class StudentMyProfileFrame extends StatelessWidget {
+  const StudentMyProfileFrame({super.key, required this.view, this.onEdit, this.onShare});
+
+  final Widget view;
+  final VoidCallback? onEdit, onShare;
+
+  @override
+  Widget build(BuildContext context) {
     return SdArea(area: AppArea.me, child: BasePage(
       key: const ValueKey(kMyProfileFeatureKey),
       enableFooterWidget: false,
-      appBar: ScreenAppBar(
-        title: t('ملفي الشخصي', 'My profile'),
-        actions: [
-          if (share != null)
-            IconButton(
-              tooltip: t('مشاركة الرابط', 'Share link'),
-              icon: Icon(Icons.ios_share_rounded, color: context.colors.textDark),
-              onPressed: share,
+      appBar: AppHeader(title: t('ملفي العام', 'My public profile')),
+      child: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          SliverToBoxAdapter(
+            child: AppHero(
+              overlap: false,
+              wipe: false,
+              title: t('ملفي العام', 'My public profile'),
+              subtitle: t('كده بيشوفه اللي معاه رابطك', 'This is how people with your link see it'),
+              actions: [
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
+                    if (onEdit != null)
+                      AppButton.hot(
+                        key: const ValueKey('profile.my.edit'),
+                        label: t('عدّل ملفك', 'Edit profile'),
+                        icon: Icons.edit_outlined,
+                        onPressed: onEdit,
+                      ),
+                    if (onShare != null)
+                      AppButton.secondary(
+                        key: const ValueKey('profile.my.share'),
+                        label: t('شارك الرابط', 'Share link'),
+                        icon: Icons.ios_share_rounded,
+                        onPressed: onShare,
+                      ),
+                  ]),
+                ),
+              ],
             ),
+          ),
         ],
-      ),
-      child: PublicProfileView(
-        result: result,
-        onRetry: _load,
-        onOpenCourse: (c) {
-          final id = int.tryParse(c.id);
-          if (id != null) AppNavigator.openCourse(id);
-        },
-        onOpenCourseId: (id) => AppNavigator.openCourse(id),
-        ownerPanel: m == null
-            ? null
-            : ProfileOwnerPanel(
-                mine: m,
-                busy: _busy,
-                onPublic: (v) => _save(isPublic: v),
-                onField: (k, v) => _save(fields: {k: v}),
-                onEdit: _edit,
-                onShare: share,
-                onAccount: () => Navigator.of(context).pushNamed('/profile'),
-                onDocuments: _documents(),
-              ),
+        body: view,
       ),
     ));
   }

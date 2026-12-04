@@ -18,6 +18,7 @@ import 'package:flutter_education_app/features/nahw/nahw_tab.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/quran/quran_models.dart';
 import 'package:flutter_education_app/features/quran/quran_progress.dart';
+import 'package:flutter_education_app/features/quran/quran_record_sheet.dart';
 import 'package:flutter_education_app/features/quran/quran_tab.dart';
 import 'package:flutter_education_app/features/self_learning/sl_models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -233,5 +234,26 @@ void main() {
 
   testWidgets('nahw guest', (tester) async {
     await kitRender(tester, 'sa_nahw_guest', () => _nahw(guest: true), storage: _storage, langs: const ['ar'], modes: const [false]);
+  });
+
+  testWidgets('quran log sheet', (tester) async {
+    final meta = QuranMeta.fromJson(jsonDecode(File('test/fixtures/quran_meta.json').readAsStringSync()));
+    await kitRender(
+      tester,
+      'sa_quran_log',
+      () => SdArea(
+        area: AppArea.quran,
+        child: SingleChildScrollView(
+          child: AppSheetContent(
+            title: _ar ? 'سجّل ما حفظت' : 'Log what I memorized',
+            icon: Icons.edit_note_rounded,
+            children: [QuranRecordForm(meta: meta, selfLog: true, initialSurah: 62, onSubmit: (_) async => null)],
+          ),
+        ),
+      ),
+      storage: _storage,
+      sizes: const [Size(390, 844)],
+      modes: const [false],
+    );
   });
 }

@@ -21,7 +21,10 @@ import 'package:flutter_education_app/features/rewards/coupon_field.dart';
 import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponTarget;
 import 'package:flutter_education_app/features/store/store_item_page.dart';
 import 'package:flutter_education_app/features/store/store_library.dart';
+import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_widgets.dart';
+import 'package:flutter_education_app/features/payments/enrollment/roadmap_enrollment_screen.dart';
+import 'package:flutter_education_app/features/payments/enrollment/transfer/transfer_payment_screen.dart';
 import 'package:flutter_education_app/features/payments/points/points_api.dart';
 import 'package:flutter_education_app/features/payments/points/points_wallet_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -192,6 +195,7 @@ void main() {
                     tr('ما انسحب منك شي. جرّب مرة ثانية أو اختر طريقة ثانية.', 'Nothing was charged. Try again or pick another way.')][kind.index],
                   primaryLabel: [tr('افتح المادة', 'Open the subject'), tr('تمام', 'OK'), tr('جرّب مرة ثانية', 'Try again')][kind.index],
                   onPrimary: () {},
+                  steps: kind == ResultKind.pending ? const ReceiptReviewSteps() : null,
                   secondaryLabel: kind == ResultKind.failed ? tr('الرئيسية', 'Home') : null,
                   onSecondary: () {},
                 ),
@@ -321,6 +325,73 @@ void main() {
       );
     });
   }
+
+  testWidgets('transfer', (tester) async {
+    final form = GlobalKey<FormState>();
+    final ctl = [TextEditingController(), TextEditingController(), TextEditingController()];
+    addTearDown(() {
+      for (final x in ctl) {
+        x.dispose();
+      }
+    });
+    await kitRender(
+      tester,
+      'stu_transfer',
+      () => stuFrame(SdArea(
+            area: AppArea.money,
+            child: TransferPaymentBody(
+              details: TransferMethodDetails(
+                bankTransferEnabled: true,
+                accountName: _t('شركة نكست برين للتعليم', 'NextBrain Education'),
+                bankName: _t('البنك الأهلي', 'National Bank'),
+                iban: 'EG380019000500000000263180002',
+                instapayEnabled: false,
+                currency: 'EGP',
+              ),
+              isBankTransfer: true,
+              amount: 199,
+              currencySymbol: _t('ج.م', 'EGP'),
+              formKey: form,
+              senderName: ctl[0],
+              senderPhone: ctl[1],
+              reference: ctl[2],
+              remainingSeconds: 47 * 60 + 12,
+              totalSeconds: 60 * 60,
+              onPickImage: () {},
+            ),
+          )),
+      storage: storage,
+      modes: const [false],
+    );
+  });
+
+  testWidgets('path', (tester) async {
+    await kitRender(
+      tester,
+      'stu_path',
+      () => stuFrame(SdArea(
+            area: AppArea.money,
+            child: RoadmapQuoteView(
+              courseName: _t('مسار الثانوية العامة العلمي', 'The science path'),
+              currencySymbol: _t('ج.م', 'EGP'),
+              quote: RoadmapQuote.fromJson({
+                'items': [
+                  {'course_id': 1, 'name': _t('الكيمياء ٢ ث', 'Chemistry 2'), 'state': 'owned'},
+                  {'course_id': 2, 'name': _t('الأحياء ٣ ث', 'Biology 3'), 'state': 'payable', 'price': 199, 'is_current': true},
+                  {'course_id': 3, 'name': _t('الفيزياء ٣ ث', 'Physics 3'), 'state': 'payable', 'price': 199},
+                  {'course_id': 4, 'name': _t('اختبارات محاكية', 'Mock tests'), 'state': 'free'},
+                ],
+                'owned_count': 1,
+                'free_count': 1,
+                'payable_count': 2,
+                'fees': {'course_price': 398, 'platform_fee': 0, 'total': 398, 'gateway_label': 'Card'},
+              }),
+            ),
+          )),
+      storage: storage,
+      modes: const [false],
+    );
+  });
 
   // keeps _t referenced for the money renders added below
   test('cast strings', () => expect(_t('a', 'b'), isNotEmpty));

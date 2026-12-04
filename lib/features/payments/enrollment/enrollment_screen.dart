@@ -90,6 +90,7 @@ class _EnrollView extends StatelessWidget {
                 message: enroll.pendingIsManualReview
                     ? ResultCopy.pendingReviewMessage
                     : ResultCopy.pendingMessage,
+                steps: enroll.pendingIsManualReview ? const ReceiptReviewSteps() : null,
                 primaryLabel: 'back_to_home'.tr,
                 onPrimary: () => popToHome(context),
                 // Manual-transfer review only: let the student withdraw the

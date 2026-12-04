@@ -21,13 +21,15 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
 import 'package:flutter_education_app/core/offline/sync/outbox.dart';
 import 'package:flutter_education_app/core/offline/sync/sync_engine.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show AppWidthBox, Breakpoints;
+import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppFill, AppReveal;
 import 'package:flutter_education_app/features/learn_kit/learn_kit.dart';
 import 'package:flutter_education_app/features/self_learning/sl_motion.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'nahw_api.dart';
@@ -82,10 +84,13 @@ Future<EnqueueResult> nahwQueueExampleDone(int lessonId, {Outbox? outbox}) =>
     (outbox ?? Outbox.instance).enqueue(id: nahwClientId(), kind: SyncKinds.nahwExampleDone, payload: {'lesson_id': lessonId});
 
 class NahwLessonPage extends StatefulWidget {
-  const NahwLessonPage({super.key, required this.lessonId, this.title = '', this.api, this.initialStage});
+  const NahwLessonPage({super.key, required this.lessonId, this.title = '', this.api, this.initialStage, this.kicker});
 
   final int lessonId;
   final String title;
+
+  /// The hero's pill: "Level Beginner, lesson 4" (the levels list knows it; a deep link has none).
+  final String? kicker;
   final NahwApi? api;
 
   /// `explain` | `example` | `practice` | `test`: the step to open first (when it is shown and open); null = where the
@@ -425,6 +430,7 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
       final next = _afterExplain(l);
       return NahwReadingView(
         lesson: l,
+        hero: _hero(l),
         onStart: next == null ? null : () => _open(next),
         startLabel: next == null ? null : _startLabel(l, next),
       );
@@ -452,6 +458,7 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
     final list = _round;
     if (!_inRound || list.isEmpty) return const SizedBox.shrink();
     return NahwRoundView(
+      hero: _hero(l),
       exercise: list[_index],
       index: _index,
       total: list.length,
@@ -475,6 +482,19 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
     };
   }
 
+  /// Stu2Nahw screen=lesson: the level and lesson kicker, the lesson's title and the path as the hero's segments.
+  Widget _hero(NahwLesson l, {bool overlap = true}) => NahwLessonHero(
+        lesson: l,
+        current: _step,
+        kicker: widget.kicker,
+        onOpen: _open,
+        overlap: overlap,
+      );
+
+  /// The explanation and the round ride up over the hero inside their own scroll; the other steps (examples, a
+  /// locked stage, the result) keep their lists under it.
+  bool get _framed => _step == kNahwExplainStep || (_inRound && !_showResult && _step != 'example');
+
   @override
   Widget build(BuildContext context) {
     final l = _lesson;
@@ -483,13 +503,11 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
       body = _error != null
           ? AppErrorState(message: _error!, onRetry: _load)
           : const Padding(padding: AppSpace.card, child: AppListSkeleton(items: 4));
+    } else if (_framed && !(l.stage(_step)?.locked ?? false)) {
+      body = _stepBody(l);
     } else {
       body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (l.visibleStages.isNotEmpty)
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.md, 0),
-            child: NahwStagePath(lesson: l, current: _step, onOpen: _open),
-          ),
+        _hero(l, overlap: false),
         Expanded(child: _stepBody(l)),
       ]);
     }
@@ -500,17 +518,159 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
         final nav = Navigator.of(context);
         if (await _leaveOk() && mounted) nav.pop();
       },
-      child: BasePage(
+      child: SdArea(area: AppArea.nahw, child: BasePage(
         width: AppWidth.reading,
-        appBar: ScreenAppBar(title: l?.title ?? widget.title),
+        // the hero carries the lesson's title; the bar names the page (Stu2Nahw "درس النحو")
+        appBar: AppHeader(title: t('درس النحو', 'Grammar lesson')),
         child: SafeArea(child: body),
+      )),
+    );
+  }
+}
+
+/// The lesson's hero (Stu2Nahw screen=lesson): the level and lesson as a glass pill, the lesson's title, and the path
+/// (the explanation, then each stage shown) as segments under the step's name: on the gradient's bottom on phones,
+/// on its end side on wide pages. A segment is a tap target that opens its step (a locked one says why).
+class NahwLessonHero extends StatelessWidget {
+  const NahwLessonHero({super.key, required this.lesson, required this.current, this.kicker, this.onOpen, this.overlap = true});
+
+  final NahwLesson lesson;
+
+  /// `explain` or a stage key.
+  final String current;
+  final String? kicker;
+  final ValueChanged<String>? onOpen;
+
+  /// The card below rides up over it.
+  final bool overlap;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    final steps = NahwHeroSteps(lesson: lesson, current: current, onOpen: onOpen);
+    return AppHero(
+      title: lesson.title,
+      kicker: kicker,
+      kickerPill: true,
+      overlap: overlap,
+      wipe: false,
+      trailing: wide ? Align(alignment: AlignmentDirectional.bottomEnd, child: FractionallySizedBox(widthFactor: .6, child: steps)) : null,
+      bottom: wide ? null : steps,
+    );
+  }
+}
+
+/// The step's name over one segment per step; done and current segments are lit.
+class NahwHeroSteps extends StatelessWidget {
+  const NahwHeroSteps({super.key, required this.lesson, required this.current, this.onOpen});
+
+  final NahwLesson lesson;
+  final String current;
+  final ValueChanged<String>? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final stages = lesson.visibleStages;
+    final steps = [kNahwExplainStep, for (final s in stages) s.key];
+    final at = steps.indexOf(current).clamp(0, steps.length - 1);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(nahwStepName(steps[at]), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+      Row(children: [
+        for (var i = 0; i < steps.length; i++) ...[
+          if (i > 0) const SizedBox(width: AppSpace.xs),
+          Expanded(
+            child: _HeroStep(
+              key: ValueKey('nahw.step.${steps[i]}'),
+              index: i,
+              count: steps.length,
+              name: nahwStepName(steps[i]),
+              stage: i == 0 ? null : stages[i - 1],
+              lit: i <= at || (i > 0 && stages[i - 1].passed),
+              current: i == at,
+              onTap: onOpen == null ? null : () => onOpen!(steps[i]),
+            ),
+          ),
+        ],
+      ]),
+    ]);
+  }
+}
+
+class _HeroStep extends StatelessWidget {
+  const _HeroStep({
+    super.key,
+    required this.index,
+    required this.count,
+    required this.name,
+    this.stage,
+    this.lit = false,
+    this.current = false,
+    this.onTap,
+  });
+
+  final int index, count;
+  final String name;
+  final NahwStage? stage;
+  final bool lit, current;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final s = stage;
+    final state = (s?.locked ?? false)
+        ? t('مقفول', 'Locked')
+        : (s?.passed ?? false)
+            ? t('خلص', 'Done')
+            : current
+                ? t('مفتوح دلوقتي', 'Open now')
+                : t('متاح', 'Open');
+    return Semantics(
+      button: onTap != null,
+      selected: current,
+      label: [t('الخطوة ${index + 1} من $count', 'Step ${index + 1} of $count'), name, state].join('، '),
+      child: ExcludeSemantics(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: SizedBox(
+            height: AppTouch.min,
+            child: Center(
+              child: AnimatedContainer(
+                duration: AppMotion.of(context).fast,
+                height: AppSpace.xs + AppSpace.xxs,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  color: lit ? null : c.heroGlass,
+                  gradient: lit ? LinearGradient(colors: [c.kit.warmOnDark, c.onHero]) : null,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
+/// [card] riding up over [hero] (Stu2Nahw: one white card under the gradient), or alone in the padded list when
+/// there is no hero (the views pumped on their own).
+Widget _nahwFramed(Widget? hero, Widget card) {
+  if (hero == null) return ListView(padding: AppSpace.card, children: [card]);
+  return ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
+    AppHeroOverlap(
+      hero: hero,
+      body: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+        child: AppWidthBox(width: AppWidth.reading, gutters: false, child: card),
+      ),
+    ),
+  ]);
+}
+
 class NahwReadingView extends StatelessWidget {
-  const NahwReadingView({super.key, required this.lesson, this.onStart, this.startLabel});
+  const NahwReadingView({super.key, required this.lesson, this.onStart, this.startLabel, this.hero});
 
   final NahwLesson lesson;
   final VoidCallback? onStart;
@@ -518,99 +678,101 @@ class NahwReadingView extends StatelessWidget {
   /// The button's words (null = "Start the exercises (n)").
   final String? startLabel;
 
+  /// The lesson's hero the card rides up over (the page gives it).
+  final Widget? hero;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = lesson.progress;
     final paragraphs = [for (final l in lesson.bodyAr.split('\n')) if (l.trim().isNotEmpty) l.trim()];
-    // the self-learning cards' calmer look (D-1611): the title and progress first, then the reading text in
-    // separate paragraphs; one entrance per route
-    return ListView(padding: AppSpace.card, children: [
-      AppReveal(
-        group: 'nahw.reading',
-        index: 0,
-        child: AppCard(
-          padding: AppSpace.card,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Icon(Icons.auto_stories_rounded, size: AppIconSize.md, color: c.primary),
-              const SizedBox(width: AppSpace.xs),
-              Expanded(child: Text(lesson.title, style: AppType.pageTitle(context))),
-            ]),
-            if (p != null) ...[
-              AppSpace.gapSm,
-              Semantics(
-                container: true,
-                excludeSemantics: true,
-                label: p.completed
-                    ? t('أتممته · أفضل نتيجة ${p.percent}%', 'Completed · best ${p.percent}%')
-                    : t('أفضل نتيجة ${p.percent}% · ${p.attempts} محاولة', 'Best ${p.percent}% · ${p.attempts} attempts'),
-                child: Row(children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                      child: SizedBox(
-                        height: AppSpace.xs,
-                        child: AppFill(
-                          value: p.percent / 100,
-                          builder: (context, f) => Stack(fit: StackFit.expand, children: [
-                            ColoredBox(color: c.inputBg),
-                            FractionallySizedBox(
-                              alignment: AlignmentDirectional.centerStart,
-                              widthFactor: f.clamp(0.0, 1.0),
-                              child: ColoredBox(color: p.completed ? c.success : c.primary),
-                            ),
-                          ]),
-                        ),
+    // Stu2Nahw screen=lesson: one card with the reading text, the best result as one quiet line, and the forward
+    // button at its foot; one entrance per route
+    final card = AppReveal(
+      group: 'nahw.reading',
+      index: 0,
+      child: AppCard(
+        padding: AppSpace.card,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (p != null) ...[
+            Semantics(
+              container: true,
+              excludeSemantics: true,
+              label: p.completed
+                  ? t('خلّصته · أحسن نتيجة ${p.percent}%', 'Completed · best ${p.percent}%')
+                  : t('أحسن نتيجة ${p.percent}% · ${p.attempts} محاولة', 'Best ${p.percent}% · ${p.attempts} attempts'),
+              child: Row(children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    child: SizedBox(
+                      height: AppSpace.xs,
+                      child: AppFill(
+                        value: p.percent / 100,
+                        builder: (context, f) => Stack(fit: StackFit.expand, children: [
+                          ColoredBox(color: c.inputBg),
+                          FractionallySizedBox(
+                            alignment: AlignmentDirectional.centerStart,
+                            widthFactor: f.clamp(0.0, 1.0),
+                            child: ColoredBox(color: p.completed ? c.success : c.primary),
+                          ),
+                        ]),
                       ),
                     ),
                   ),
-                  const SizedBox(width: AppSpace.sm),
-                  Flexible(
-                    child: Text(
-                      p.completed
-                          ? t('أتممته · ${p.percent}%', 'Completed · ${p.percent}%')
-                          : t('أفضل نتيجة ${p.percent}%', 'Best ${p.percent}%'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppType.meta(context),
-                    ),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Flexible(
+                  child: Text(
+                    p.completed ? t('خلّصته · ${p.percent}%', 'Completed · ${p.percent}%') : t('أحسن نتيجة ${p.percent}%', 'Best ${p.percent}%'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.meta(context),
                   ),
-                ]),
-              ),
-            ],
-          ]),
-        ),
+                ),
+              ]),
+            ),
+            AppSpace.gapMd,
+          ],
+          // the lesson text is Arabic (the subject is Arabic grammar): always right to left
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var i = 0; i < paragraphs.length; i++) ...[
+                if (i > 0) AppSpace.gapSm,
+                Text(paragraphs[i], style: AppType.section(context).copyWith(fontWeight: FontWeight.w400, height: 1.9, color: c.textDark)),
+              ],
+            ]),
+          ),
+          AppSpace.gapLg,
+          AppButton.hot(
+            key: const ValueKey('nahw.start'),
+            label: onStart == null
+                ? t('مافيش تمارين لسه', 'No exercises yet')
+                : startLabel ??
+                    t('ابدأ التمارين (${nahwExercisesText(lesson.exercises.length)})',
+                        'Start the exercises (${nahwExercisesText(lesson.exercises.length)})'),
+            trailingIcon: Icons.chevron_right_rounded,
+            size: AppButtonSize.lg,
+            expand: true,
+            onPressed: onStart,
+          ),
+        ]),
       ),
-      AppSpace.gapMd,
-      AppCard(
-        padding: AppSpace.card,
-        // the lesson text is Arabic (the subject is Arabic grammar): always right to left
-        child: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (var i = 0; i < paragraphs.length; i++) ...[
-              if (i > 0) AppSpace.gapSm,
-              Text(paragraphs[i], style: AppType.body(context).copyWith(height: 1.9, color: c.textDark)),
-            ],
-          ]),
-        ),
-      ),
-      AppSpace.gapMd,
-      AppButton.primary(
-        key: const ValueKey('nahw.start'),
-        label: onStart == null
-            ? t('لا توجد تمارين بعد', 'No exercises yet')
-            : startLabel ??
-                t('ابدأ التمارين (${nahwExercisesText(lesson.exercises.length)})',
-                    'Start the exercises (${nahwExercisesText(lesson.exercises.length)})'),
-        icon: Icons.play_arrow_rounded,
-        expand: true,
-        onPressed: onStart,
-      ),
-    ]);
+    );
+    return _nahwFramed(hero, card);
   }
 }
+
+/// What the student does on an exercise of [kind], as the pill on the round's card.
+String nahwKindHint(String kind) => switch (kind) {
+      'choose' => t('اختار الإجابة', 'Pick the answer'),
+      'case_ending' => t('اختار الحركة', 'Pick the ending'),
+      'fill' => t('كمّل الجملة', 'Fill the gap'),
+      'classify' => t('اضغط على الكلمة وبعدين مجموعتها', 'Tap a word, then its group'),
+      'fix' => t('اضغط على الكلمة الغلط', 'Tap the wrong word'),
+      _ => t('جاوب', 'Answer'),
+    };
 
 class NahwRoundView extends StatelessWidget {
   const NahwRoundView({
@@ -626,6 +788,7 @@ class NahwRoundView extends StatelessWidget {
     this.onNext,
     this.reveal = true,
     this.label,
+    this.hero,
   });
 
   final NahwExercise exercise;
@@ -643,64 +806,116 @@ class NahwRoundView extends StatelessWidget {
   /// Practice: Check, then the verdict and its explanation. Test (false): Next, nothing shown until the end.
   final bool reveal;
 
-  /// The stage's name over the progress strip.
+  /// The stage's name ("Practice", "Test"): the hero shows it; kept for callers without a hero.
   final String? label;
+
+  /// The lesson's hero the card rides up over (the page gives it).
+  final Widget? hero;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = c.kit;
     final g = checked ? nahwGrade(exercise, response) : null;
     final last = index + 1 >= total;
     final why = exercise.explanation.trim();
-    return ListView(padding: AppSpace.card, children: [
-      LearnProgressHeader(current: index + 1, total: total, score: score, label: label),
-      if (!reveal) ...[
-        AppSpace.gapXs,
-        Text(t('لن تظهر الإجابات حتى تنهي الاختبار.', 'The answers show once you finish the test.'), style: AppType.meta(context)),
-      ],
-      AppSpace.gapMd,
-      NahwExerciseView(exercise: exercise, response: response, checked: checked, onChanged: onChanged),
-      AppSpace.gapMd,
-      if (!reveal)
-        AppButton.primary(
-          key: const ValueKey('nahw.next'),
-          label: last ? t('أنهِ الاختبار', 'Finish the test') : t('التالي', 'Next'),
-          icon: last ? Icons.flag_rounded : Icons.arrow_forward_rounded,
-          expand: true,
-          onPressed: response.complete(exercise) ? onNext : null,
-        )
-      else if (g == null)
-        AppButton.primary(
-          key: const ValueKey('nahw.check'),
-          label: t('تحقّق', 'Check'),
-          icon: Icons.check_rounded,
-          expand: true,
-          onPressed: response.complete(exercise) ? onCheck : null,
-        )
-      else
-        // the feedback rises in once and a right answer gets the light celebration (D-1611); a wrong one is the calm
-        // primary panel with the right answer and why, never the error red
-        SlFeedbackIn(
-          key: ValueKey('nahw.feedback.in.${exercise.id}'),
-          child: Stack(clipBehavior: Clip.none, children: [
-            LearnFeedback(
-              key: const ValueKey('nahw.feedback'),
-              correct: g.correct,
-              neutral: !g.correct,
-              title: g.correct
-                  ? null
-                  : exercise.kind == 'classify' && g.score > 0
-                      ? nahwPartText(g)
-                      : t('ليست هذه، وإليك السبب', 'Not this one: here is why'),
-              explanation: g.correct
-                  ? why
-                  : [t('الإجابة الصحيحة: ${nahwAnswerText(exercise)}', 'The right answer: ${nahwAnswerText(exercise)}'), if (why.isNotEmpty) why]
-                      .join('\n'),
-              actionLabel: last ? t('النتيجة', 'See the result') : t('التالي', 'Next'),
-              onAction: onNext,
+    final count = appDigits(t('تمرين ${index + 1} من $total', 'Exercise ${index + 1} of $total'));
+    // the stage's name is on the hero over its segments
+    final head = [if (hero == null && label != null && label!.isNotEmpty) label!, count, if (score != null) appDigits(t('صح: $score', 'Right: $score'))].join(' · ');
+    // Stu2Nahw step=ex: the count and what to do on one line, the exercise, then Check / Next as the forward button
+    final card = AppCard(
+      padding: AppSpace.card,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(
+          label: head,
+          child: ExcludeSemantics(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.xs,
+              children: [
+                Text(head, style: AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+                  decoration: BoxDecoration(color: k.ok.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                  child: Text(nahwKindHint(exercise.kind),
+                      style: AppType.meta(context).copyWith(color: k.ok.ink, fontWeight: FontWeight.w600)),
+                ),
+              ],
             ),
-            if (g.correct) const Positioned.fill(child: SlCelebration()),
-          ]),
+          ),
         ),
-    ]);
+        // the round's progress as a thin bar (the hero's segments are the lesson's path)
+        AppSpace.gapSm,
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: LinearProgressIndicator(
+            value: total <= 0 ? 0 : ((index + (checked || !reveal && response.complete(exercise) ? 1 : 0)) / total).clamp(0.0, 1.0),
+            minHeight: AppSpace.xxs,
+            color: k.ok.color,
+            backgroundColor: c.inputBg,
+          ),
+        ),
+        if (!reveal) ...[
+          AppSpace.gapXs,
+          Text(t('الإجابات هتظهر لما تخلّص الاختبار.', 'The answers show once you finish the test.'), style: AppType.meta(context)),
+        ],
+        AppSpace.gapMd,
+        NahwExerciseView(exercise: exercise, response: response, checked: checked, onChanged: onChanged),
+        AppSpace.gapMd,
+        if (!reveal)
+          AppButton.hot(
+            key: const ValueKey('nahw.next'),
+            label: last ? t('خلّص الاختبار', 'Finish the test') : t('التالي', 'Next'),
+            trailingIcon: last ? Icons.flag_rounded : Icons.chevron_right_rounded,
+            size: AppButtonSize.lg,
+            expand: true,
+            onPressed: response.complete(exercise) ? onNext : null,
+          )
+        else if (g == null)
+          AppButton.hot(
+            key: const ValueKey('nahw.check'),
+            label: t('تحقّق', 'Check'),
+            size: AppButtonSize.lg,
+            expand: true,
+            onPressed: response.complete(exercise) ? onCheck : null,
+          )
+        else ...[
+          // the feedback rises in once and a right answer gets the light celebration (D-1611); a wrong one is the
+          // calm primary panel with the right answer and why, never the error red
+          SlFeedbackIn(
+            key: ValueKey('nahw.feedback.in.${exercise.id}'),
+            child: Stack(clipBehavior: Clip.none, children: [
+              LearnFeedback(
+                key: const ValueKey('nahw.feedback'),
+                correct: g.correct,
+                neutral: !g.correct,
+                title: g.correct
+                    ? null
+                    : exercise.kind == 'classify' && g.score > 0
+                        ? nahwPartText(g)
+                        : t('مش دي، وده السبب', 'Not this one: here is why'),
+                explanation: g.correct
+                    ? why
+                    : [t('الإجابة الصح: ${nahwAnswerText(exercise)}', 'The right answer: ${nahwAnswerText(exercise)}'), if (why.isNotEmpty) why]
+                        .join('\n'),
+              ),
+              if (g.correct) const Positioned.fill(child: SlCelebration()),
+            ]),
+          ),
+          AppSpace.gapMd,
+          AppButton.hot(
+            key: const ValueKey('learn.feedback.action'),
+            label: last ? t('النتيجة', 'See the result') : t('التالي', 'Next'),
+            trailingIcon: Icons.chevron_right_rounded,
+            size: AppButtonSize.lg,
+            expand: true,
+            onPressed: onNext,
+          ),
+        ],
+      ]),
+    );
+    return _nahwFramed(hero, card);
   }
 }

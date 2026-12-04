@@ -11,17 +11,17 @@
 /// Needs the `image_picker` package (add to pubspec.yaml if not present).
 library;
 
-import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton, AppSpace;
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/features/profile/sd_area.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/widget/clickable_text.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_widgets.dart';
@@ -128,10 +128,6 @@ class _TransferViewState extends State<_TransferView> {
     if (ok && mounted) Navigator.of(context).pop(true);
   }
 
-  /// "Label *" when the admin made the field mandatory, "Label (optional)" otherwise.
-  String _fieldLabel(String key, bool required) =>
-      required ? '${key.tr} *' : '${key.tr} (${'optional'.tr})';
-
   /// The amount the student has to transfer must be inside the admin's min / max for this method.
   String? _amountProblem(TransferRequirements r) {
     String money(double v) => '${v.toStringAsFixed(2)} ${widget.currencySymbol}';
@@ -148,7 +144,6 @@ class _TransferViewState extends State<_TransferView> {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<TransferPaymentProvider>();
-    final c = context.colors;
     final d = p.details;
     // What the ADMIN requires for the method the student picked (Admin → Payment methods).
     final req = d?.requirementsFor(p.isBankTransfer) ?? const TransferRequirements();
@@ -160,117 +155,264 @@ class _TransferViewState extends State<_TransferView> {
     }
 
     return EnrollScaffold(
-      child: Center(
-        child: Column(
-          children: [
-            enrollAppBar(
-              p.isBankTransfer
-                  ? 'transfer_bank_title'.tr
-                  : 'transfer_instapay_title'.tr,
-            ),
-            Expanded(
-              // redesign S-D (Stu2Money `screen=transfer`): the hero says what to do, the details card under it
-              child: SdHeroColumn(
-                title: p.isBankTransfer ? 'sd_transfer_title'.tr : 'transfer_instapay_title'.tr,
-                subtitle: 'sd_transfer_sub'.tr,
-                icon: Icons.account_balance_outlined,
-                child: d == null
-                  ? const AppListSkeleton(items: 4, withAvatar: false)
-                  : SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.lg),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _ReceivingDetailsCard(
-                        details: d,
-                        isBankTransfer: p.isBankTransfer,
-                        amount: widget.amount,
-                        currencySymbol: widget.currencySymbol,
-                      ),
-                      const SizedBox(height: 16),
-                      if (amountProblem != null) ...[
-                        _AmountProblemBanner(message: amountProblem),
-                        const SizedBox(height: 16),
-                      ],
-                      if (_totalSeconds > 0)
-                        _TransferTimeWarningBanner(
-                          remainingSeconds: _remainingSeconds,
-                          totalSeconds: _totalSeconds,
-                        ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'transfer_details_title'.tr,
-                        style: c.h3.copyWith(fontSize: 15),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _senderNameCtrl,
-                        decoration: InputDecoration(
-                          labelText: 'sender_name_label'.tr,
-                        ),
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'required'.tr
-                            : null,
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _senderPhoneCtrl,
-                        keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(
-                          labelText: _fieldLabel('sender_phone_field', req.requireSenderPhone),
-                        ),
-                        validator: (v) => (req.requireSenderPhone && (v == null || v.trim().isEmpty))
-                            ? 'required'.tr
-                            : null,
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _referenceCtrl,
-                        decoration: InputDecoration(
-                          labelText: _fieldLabel(
-                            p.isBankTransfer ? 'bank_reference_field' : 'instapay_reference_field',
-                            req.requireTransferReference,
-                          ),
-                        ),
-                        validator: (v) => (req.requireTransferReference && (v == null || v.trim().isEmpty))
-                            ? 'required'.tr
-                            : null,
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'transfer_receipt_image_label'.tr,
-                        style: c.h3.copyWith(fontSize: 15),
-                      ),
-                      const SizedBox(height: 12),
-                      _ProofImagePicker(
-                        image: p.proofImage,
-                        onTap: () => _pickImage(p),
-                        bytes: p.proofImageBytes,
-                      ),
-                      if (p.step == TransferSubmitStep.failed &&
-                          p.failureReason != null) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          p.failureReason!,
-                          style: c.body.copyWith(color: c.danger),
-                        ),
-                      ],
-                    ],
+      child: Column(
+        children: [
+          enrollAppBar(p.isBankTransfer ? 'transfer_bank_title'.tr : 'transfer_instapay_title'.tr),
+          Expanded(
+            // redesign S-D (Stu2Money `screen=transfer`): the hero says what to do, one card rides up over it
+            child: d == null
+                ? const Padding(padding: AppSpace.card, child: AppListSkeleton(items: 4, withAvatar: false))
+                : TransferPaymentBody(
+                    details: d,
+                    isBankTransfer: p.isBankTransfer,
+                    amount: widget.amount,
+                    currencySymbol: widget.currencySymbol,
+                    requirements: req,
+                    formKey: _formKey,
+                    senderName: _senderNameCtrl,
+                    senderPhone: _senderPhoneCtrl,
+                    reference: _referenceCtrl,
+                    amountProblem: amountProblem,
+                    remainingSeconds: _remainingSeconds,
+                    totalSeconds: _totalSeconds,
+                    proofBytes: p.proofImage == null ? null : p.proofImageBytes,
+                    onPickImage: () => _pickImage(p),
+                    failure: p.step == TransferSubmitStep.failed ? p.failureReason : null,
                   ),
+          ),
+          EnrollConfirmBar(
+            label: 'submit_transfer_proof_btn'.tr,
+            loading: p.step == TransferSubmitStep.submitting,
+            onTap: (d == null || amountProblem != null) ? null : () => _submit(p),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The transfer page's body over plain values (Stu2Money screen=transfer): the hero ("Transfer the amount by bank",
+/// "then upload a photo of the receipt"), then one card: 1. the receiving account as rows with a copy button each and
+/// the amount, the time window, 2. the receipt photo and the sender's details.
+class TransferPaymentBody extends StatelessWidget {
+  const TransferPaymentBody({
+    super.key,
+    required this.details,
+    required this.isBankTransfer,
+    required this.amount,
+    required this.currencySymbol,
+    required this.formKey,
+    required this.senderName,
+    required this.senderPhone,
+    required this.reference,
+    this.requirements = const TransferRequirements(),
+    this.amountProblem,
+    this.remainingSeconds = 0,
+    this.totalSeconds = 0,
+    this.proofBytes,
+    this.onPickImage,
+    this.failure,
+  });
+
+  final TransferMethodDetails details;
+  final bool isBankTransfer;
+  final double amount;
+  final String currencySymbol;
+  final TransferRequirements requirements;
+  final GlobalKey<FormState> formKey;
+  final TextEditingController senderName, senderPhone, reference;
+  final String? amountProblem;
+  final int remainingSeconds, totalSeconds;
+  final Uint8List? proofBytes;
+  final VoidCallback? onPickImage;
+  final String? failure;
+
+  /// "Label *" when the admin made the field mandatory, "Label (optional)" otherwise.
+  String _fieldLabel(String key, bool required) => required ? '${key.tr} *' : '${key.tr} (${'optional'.tr})';
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final rows = isBankTransfer
+        ? {
+            'account_name_row_label'.tr: details.accountName,
+            'bank_name_row_label'.tr: details.bankName,
+            'iban_row_label'.tr: details.iban,
+            'swift_row_label'.tr: details.swiftCode,
+          }
+        : {'instapay_id_row_label'.tr: details.instapayId};
+    final instructions = isBankTransfer ? details.bankInstructions : details.instapayInstructions;
+    final req = requirements;
+    // the step's number in a small round badge, then its words (never "1." run into Arabic text)
+    Widget step(String n, String key) => Row(children: [
+          Container(
+            width: AppIconSize.lg,
+            height: AppIconSize.lg,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: c.kit.hotTone.tint, shape: BoxShape.circle),
+            child: Text(appDigits(n), style: AppType.label(context).copyWith(color: c.kit.hotTone.ink, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(child: Text(key.tr, style: AppType.section(context))),
+        ]);
+    final card = AppCard(
+      padding: AppSpace.card,
+      child: Form(
+        key: formKey,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          step('1', 'sd2_transfer_step1'),
+          AppSpace.gapSm,
+          for (final e in rows.entries)
+            if (e.value != null && e.value!.isNotEmpty) ...[
+              _CopyRow(label: e.key, value: e.value!, ltr: e.key == 'iban_row_label'.tr || e.key == 'swift_row_label'.tr),
+              AppSpace.gapSm,
+            ],
+          _AmountRow(amount: amount, currencySymbol: currencySymbol),
+          if (instructions != null && instructions.isNotEmpty) ...[
+            AppSpace.gapSm,
+            ClickableText(text: instructions),
+          ],
+          if (amountProblem != null) ...[
+            AppSpace.gapMd,
+            _AmountProblemBanner(message: amountProblem!),
+          ],
+          if (totalSeconds > 0) ...[
+            AppSpace.gapMd,
+            _TransferTimeWarningBanner(remainingSeconds: remainingSeconds, totalSeconds: totalSeconds),
+          ],
+          AppSpace.gapLg,
+          step('2', 'sd2_transfer_step2'),
+          AppSpace.gapSm,
+          _ProofImagePicker(bytes: proofBytes, onTap: onPickImage),
+          AppSpace.gapLg,
+          Text('transfer_details_title'.tr, style: AppType.section(context)),
+          AppSpace.gapSm,
+          TextFormField(
+            controller: senderName,
+            decoration: InputDecoration(labelText: 'sender_name_label'.tr),
+            validator: (v) => (v == null || v.trim().isEmpty) ? 'required'.tr : null,
+          ),
+          AppSpace.gapSm,
+          TextFormField(
+            controller: senderPhone,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(labelText: _fieldLabel('sender_phone_field', req.requireSenderPhone)),
+            validator: (v) => (req.requireSenderPhone && (v == null || v.trim().isEmpty)) ? 'required'.tr : null,
+          ),
+          AppSpace.gapSm,
+          TextFormField(
+            controller: reference,
+            decoration: InputDecoration(
+              labelText: _fieldLabel(isBankTransfer ? 'bank_reference_field' : 'instapay_reference_field', req.requireTransferReference),
+            ),
+            validator: (v) => (req.requireTransferReference && (v == null || v.trim().isEmpty)) ? 'required'.tr : null,
+          ),
+          if (failure != null) ...[
+            AppSpace.gapSm,
+            Text(failure!, style: AppType.body(context).copyWith(color: c.danger)),
+          ],
+        ]),
+      ),
+    );
+    return ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
+      AppHeroOverlap(
+        hero: AppHero(
+          title: isBankTransfer ? 'sd_transfer_title'.tr : 'transfer_instapay_title'.tr,
+          subtitle: 'sd_transfer_sub'.tr,
+          wipe: false,
+        ),
+        body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: card),
+      ),
+    ]);
+  }
+}
+
+/// One line of the receiving account: its label over the value, and a round copy button (the value goes to the
+/// clipboard and a notice says so).
+class _CopyRow extends StatelessWidget {
+  const _CopyRow({required this.label, required this.value, this.ltr = false});
+
+  final String label, value;
+  final bool ltr;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.sm, AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.inputBg,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.kit.line, width: AppBorder.hairline),
+      ),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(label, style: AppType.meta(context)),
+            const SizedBox(height: AppSpace.xxs),
+            SelectableText(
+              value,
+              textDirection: ltr ? TextDirection.ltr : null,
+              style: AppType.bodyStrong(context),
+            ),
+          ]),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        Semantics(
+          button: true,
+          label: '${'sd2_copy'.tr} $label',
+          child: ExcludeSemantics(
+            child: Material(
+              color: c.cardBg,
+              shape: CircleBorder(side: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () async {
+                  await Clipboard.setData(ClipboardData(text: value));
+                  showAppNotice('sd2_copied'.tr);
+                },
+                child: SizedBox.square(
+                  dimension: AppTouch.min,
+                  child: Icon(Icons.copy_rounded, size: AppIconSize.md, color: c.kit.hotTone.ink),
                 ),
               ),
-              ),
             ),
-            EnrollConfirmBar(
-              label: 'submit_transfer_proof_btn'.tr,
-              loading: p.step == TransferSubmitStep.submitting,
-              onTap: (d == null || amountProblem != null) ? null : () => _submit(p),
-            ),
-          ],
+          ),
         ),
+      ]),
+    );
+  }
+}
+
+/// The amount to transfer: the label, and the figure at the end.
+class _AmountRow extends StatelessWidget {
+  const _AmountRow({required this.amount, required this.currencySymbol});
+
+  final double amount;
+  final String currencySymbol;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.kit.line, width: AppBorder.hairline),
       ),
+      child: Row(children: [
+        Expanded(child: Text('required_money'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context))),
+        const SizedBox(width: AppSpace.sm),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerEnd,
+            child: Text('${amount.toStringAsFixed(amount == amount.roundToDouble() ? 0 : 2)} $currencySymbol',
+                style: AppType.figure(context).copyWith(color: c.textDark)),
+          ),
+        ),
+      ]),
     );
   }
 }
@@ -337,7 +479,7 @@ class _TransferTimeWarningBannerState
 
   @override
   void dispose() {
-    // _pulseController.dispose();
+    _pulseController.dispose();
     super.dispose();
   }
 
@@ -348,209 +490,102 @@ class _TransferTimeWarningBannerState
     final expired = remaining <= 0;
     final urgent = remaining <= 30 && !expired;
 
-    final minutes = (remaining ~/ 60).toString().padLeft(2, '0');
-    final seconds = (remaining % 60).toString().padLeft(2, '0');
-    final progress = (remaining / widget.totalSeconds).clamp(0.0, 1.0);
-
-    // Neutral (amber-ish) vs urgent/expired (danger) palette, derived from
-    // the app's existing color tokens so the banner matches the theme.
-    final Color accent = (urgent || expired)
-        ? c.danger
-        : context.colors.warning;
-    final Color bg = accent.withValues(alpha: expired ? .14 : .10);
-    final Color border = accent.withValues(alpha: expired ? .5 : .3);
-
-    Widget icon = Icon(
-      expired ? Icons.error_rounded : Icons.timer_rounded,
-      color: accent,
-      size: 22,
-    );
-    if (urgent || expired) {
-      icon = FadeTransition(opacity: _pulseController, child: icon);
-    }
-
+    final minutes = remaining ~/ 60;
+    final seconds = remaining % 60;
+    // the hot tone while there is time, the error tone when it is short or over (Stu2Money screen=transfer)
+    final tone = (urgent || expired) ? c.kit.error : c.kit.hotTone;
+    final ink = appInkOn(context, tone.ink, tone.tint);
+    Widget figure(int v, String label) => Padding(
+          padding: const EdgeInsetsDirectional.only(start: AppSpace.md),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(v.toString().padLeft(2, '0'), style: AppType.figure(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
+            Text(label, style: AppType.meta(context).copyWith(color: ink)),
+          ]),
+        );
+    Widget icon = Icon(expired ? Icons.error_rounded : Icons.timer_rounded, color: ink, size: AppIconSize.md);
+    if (urgent || expired) icon = FadeTransition(opacity: _pulseController, child: icon);
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              icon,
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'transfer_time_warning_n'.tr.replaceAll(
-                    '{time}',
-                    '${widget.totalSeconds ~/ 60} ${'minutes'.tr}',
-                  ),
-                  style: c.caption.copyWith(
-                    color: accent,
-                    fontWeight: FontWeight.w600,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if (expired)
-            Text(
-              'transfer_time_expired'.tr,
-              style: c.label.copyWith(color: accent, fontWeight: FontWeight.w800),
-            )
-          else
-            Row(
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 6,
-                      backgroundColor: accent.withValues(alpha: .15),
-                      valueColor: AlwaysStoppedAnimation(accent),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  '$minutes:$seconds',
-                  style: c.label.copyWith(
-                    color: accent,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
+      duration: AppMotion.of(context).fast,
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      // the words, and the minutes and seconds at the end (under the words when the row is narrow)
+      child: LayoutBuilder(builder: (context, box) {
+        final line = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          icon,
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Text(
+              expired
+                  ? 'transfer_time_expired'.tr
+                  : 'transfer_time_warning_n'.tr.replaceAll('{time}', '${widget.totalSeconds ~/ 60} ${'minutes'.tr}'),
+              style: AppType.body(context).copyWith(color: ink, fontWeight: FontWeight.w600),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReceivingDetailsCard extends StatelessWidget {
-  final TransferMethodDetails details;
-  final bool isBankTransfer;
-  final double amount;
-  final String currencySymbol;
-
-  const _ReceivingDetailsCard({
-    required this.details,
-    required this.isBankTransfer,
-    required this.amount,
-    required this.currencySymbol,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final rows = isBankTransfer
-        ? {
-      'bank_name_row_label'.tr: details.bankName,
-      'account_name_row_label'.tr: details.accountName,
-      'iban_row_label'.tr: details.iban,
-      'swift_row_label'.tr: details.swiftCode,
-    }
-        : {'instapay_id_row_label'.tr: details.instapayId};
-    final instructions = isBankTransfer
-        ? details.bankInstructions
-        : details.instapayInstructions;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: c.primary.withValues(alpha: .15)),
-        boxShadow: c.cardShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('required_money'.tr, style: c.body),
-              Text(
-                '${amount.toStringAsFixed(2)} $currencySymbol',
-                style: c.h2.copyWith(color: c.primary, fontSize: 18),
-              ),
-            ],
           ),
-          const Divider(height: 24),
-          for (final e in rows.entries)
-            if (e.value != null && e.value!.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(e.key, style: c.caption),
-                    SelectableText(
-                      e.value!,
-                      style: c.label.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-              ),
-          if (instructions != null && instructions.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            ClickableText(text: instructions),
-          ],
-        ],
-      ),
+        ]);
+        if (expired) return line;
+        final figures = Row(mainAxisSize: MainAxisSize.min, children: [figure(minutes, 'sd2_minutes'.tr), figure(seconds, 'sd2_seconds'.tr)]);
+        if (box.maxWidth < AppWidth.control) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            line,
+            const SizedBox(height: AppSpace.xs),
+            Align(alignment: AlignmentDirectional.centerEnd, child: FittedBox(fit: BoxFit.scaleDown, child: figures)),
+          ]);
+        }
+        return Row(children: [Expanded(child: line), figures]);
+      }),
     );
   }
 }
 
 class _ProofImagePicker extends StatelessWidget {
-  final XFile? image;
   final Uint8List? bytes;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
-  const _ProofImagePicker({
-    required this.image,
-    required this.onTap,
-    required this.bytes,
-  });
+  const _ProofImagePicker({required this.onTap, required this.bytes});
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 180,
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: c.background,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: c.divider),
-        ),
-        child: image == null
-            ? Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.add_a_photo_rounded, color: c.textLight, size: 32),
-            const SizedBox(height: 8),
-            Text('tap_attach_receipt'.tr, style: c.caption),
-          ],
-        )
-            : ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Image.memory(
-            bytes!,
-            fit: BoxFit.cover,
-            width: double.infinity,
+    final tone = c.kit.hotTone;
+    final b = bytes;
+    return Semantics(
+      button: true,
+      label: b == null ? 'tap_attach_receipt'.tr : 'sd2_receipt_change'.tr,
+      child: InkWell(
+        key: const ValueKey('transfer.proof'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        child: Container(
+          padding: const EdgeInsets.all(AppSpace.md),
+          decoration: BoxDecoration(
+            color: tone.tint.withValues(alpha: .35),
+            borderRadius: BorderRadius.circular(AppRadius.tile),
+            border: Border.all(color: tone.tint, width: AppBorder.strong),
           ),
+          child: Row(children: [
+            Container(
+              width: AppTouch.primary + AppSpace.md,
+              height: AppTouch.primary + AppSpace.md,
+              decoration: BoxDecoration(
+                color: c.cardBg,
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                border: Border.all(color: c.kit.line, width: AppBorder.hairline),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: b == null
+                  ? Icon(Icons.add_a_photo_rounded, color: c.textLight, size: AppIconSize.lg)
+                  : Image.memory(b, fit: BoxFit.cover),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(b == null ? 'transfer_receipt_image_label'.tr : 'sd2_receipt_ready'.tr, style: AppType.bodyStrong(context)),
+                const SizedBox(height: AppSpace.xxs),
+                Text(b == null ? 'tap_attach_receipt'.tr : 'sd2_receipt_change'.tr,
+                    style: AppType.meta(context).copyWith(color: b == null ? c.textMedium : tone.ink, fontWeight: b == null ? null : FontWeight.w600)),
+              ]),
+            ),
+          ]),
         ),
       ),
     );

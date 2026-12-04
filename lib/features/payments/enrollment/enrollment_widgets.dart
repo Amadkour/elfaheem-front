@@ -306,7 +306,11 @@ class PaymentResultView extends StatelessWidget {
     this.secondaryLabel,
     this.onSecondary,
     this.hero,
+    this.steps,
   });
+
+  /// Waiting on a receipt (Stu2Money state=review): what happens next as a short timeline under the message.
+  final Widget? steps;
 
   /// The course's hero ("You enrolled in · Maths 2 · with Mr Majed", Stu2Money screen=enroll states): the result
   /// card rides up over its edge. Null: the card alone, centred.
@@ -350,6 +354,7 @@ class PaymentResultView extends StatelessWidget {
           Text(title, textAlign: TextAlign.center, style: AppType.pageTitle(context)),
           const SizedBox(height: AppSpace.xs),
           Text(message, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.textMedium)),
+          if (steps != null) ...[const SizedBox(height: AppSpace.md), steps!],
           const SizedBox(height: AppSpace.lg),
           AppButton.hot(label: primaryLabel, onPressed: onPrimary, expand: true),
           if (secondary != null) ...[const SizedBox(height: AppSpace.xs), secondary],
@@ -390,6 +395,72 @@ class PaymentResultView extends StatelessWidget {
       ]);
     }
     return Center(child: SingleChildScrollView(padding: const EdgeInsets.all(AppSpace.md), child: body));
+  }
+}
+
+/// A receipt under review (Stu2Money state=review): Sent → We check it → The course opens, the done step ticked,
+/// the current one numbered in the warning tone, the next one plain, joined by a short rail.
+class ReceiptReviewSteps extends StatelessWidget {
+  const ReceiptReviewSteps({super.key, this.current = 1});
+
+  /// 0 sent, 1 checking, 2 open.
+  final int current;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final warn = c.kit.warn;
+    final steps = [
+      ('sd2_review_s1'.tr, 'sd2_review_s1_d'.tr),
+      ('sd2_review_s2'.tr, 'sd2_review_s2_d'.tr),
+      ('sd2_review_s3'.tr, 'sd2_review_s3_d'.tr),
+    ];
+    final lastStep = steps.length - 1;
+    return Container(
+      padding: AppSpace.card,
+      decoration: BoxDecoration(color: warn.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < steps.length; i++)
+          Semantics(
+            container: true,
+            label: '${i + 1}. ${steps[i].$1}, ${steps[i].$2}',
+            child: ExcludeSemantics(
+              child: IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Column(children: [
+                    Container(
+                      width: AppIconSize.xl,
+                      height: AppIconSize.xl,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i < current ? c.kit.ok.color : (i == current ? warn.color : c.cardBg),
+                      ),
+                      child: i < current
+                          ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero)
+                          : Text(appDigits('${i + 1}'),
+                              style: AppType.label(context).copyWith(
+                                  color: i == current ? appInkOn(context, c.textDark, warn.color) : c.textDark, fontWeight: FontWeight.w700)),
+                    ),
+                    if (i < steps.length - 1)
+                      Expanded(child: Container(width: AppBorder.strong, color: warn.color)),
+                  ]),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: i < lastStep ? AppSpace.md : AppSpace.xxs),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text(steps[i].$1, style: AppType.bodyStrong(context)),
+                        Text(steps[i].$2, style: AppType.meta(context)),
+                      ]),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+      ]),
+    );
   }
 }
 
