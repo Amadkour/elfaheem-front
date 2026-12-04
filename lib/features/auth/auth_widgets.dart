@@ -870,9 +870,13 @@ class AuthButton extends StatefulWidget {
     this.enabled = true,
     this.iconBefore = false,
     this.tone,
+    this.trailing,
   });
 
   final String label;
+
+  /// A small piece after the label (the guest search's course count pill).
+  final Widget? trailing;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool loading;
@@ -957,6 +961,7 @@ class _AuthButtonState extends State<AuthButton> {
                   if (icon != null && widget.iconBefore) ...[icon, const SizedBox(width: AppSpace.xs)],
                   Flexible(child: label),
                   if (icon != null && !widget.iconBefore) ...[const SizedBox(width: AppSpace.xs), icon],
+                  if (widget.trailing != null) ...[const SizedBox(width: AppSpace.sm), widget.trailing!],
                 ],
               ),
             ),

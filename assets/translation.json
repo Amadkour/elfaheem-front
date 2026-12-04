@@ -27755,5 +27755,8 @@
   "stu_learn_games": {"en": "Games", "ar": "الألعاب"},
   "stu_learn_quran": {"en": "Quran", "ar": "القرآن"},
   "stu_learn_nahw": {"en": "Nahw", "ar": "النحو"},
-  "stu_learn_store": {"en": "Store", "ar": "المتجر"}
+  "stu_learn_store": {"en": "Store", "ar": "المتجر"},
+  "s7a_gs_kicker": {"en": "Welcome", "ar": "هلا فيك"},
+  "s7a_gs_hero": {"en": "Try first, sign up when you're sure", "ar": "جرّب أول، وسجّل لما تقتنع"},
+  "s7a_gs_squiggle": {"en": "sure", "ar": "تقتنع"}
 }
