@@ -436,7 +436,7 @@ class _ItemRow extends StatelessWidget {
                 Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   if (view.keepsFiles && kept)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                       decoration: BoxDecoration(color: k.ok.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
                       child: Text(t('على جوالك', 'On your phone'),
                           style: AppType.meta(context).copyWith(color: k.ok.ink, fontWeight: FontWeight.w600)),

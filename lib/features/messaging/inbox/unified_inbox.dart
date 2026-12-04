@@ -543,7 +543,7 @@ class InboxActionRow extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     if (boxed && pillText != null) ...[
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                         decoration: BoxDecoration(color: pillTone?.tint ?? c.inputBg, borderRadius: BorderRadius.circular(AppRadius.pill)),
                         child: Text(appDigits(pillText),
                             maxLines: 1,

@@ -21,6 +21,7 @@ import 'package:flutter_education_app/features/rewards/coupon_field.dart';
 import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponTarget;
 import 'package:flutter_education_app/features/store/store_item_page.dart';
 import 'package:flutter_education_app/features/store/store_library.dart';
+import 'package:flutter_education_app/features/payments/enrollment/enrollment_widgets.dart';
 import 'package:flutter_education_app/features/payments/points/points_api.dart';
 import 'package:flutter_education_app/features/payments/points/points_wallet_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -168,6 +169,36 @@ void main() {
           storage: storage,
           modes: const [false],
           langs: tab == 0 ? const ['ar', 'en'] : const ['ar']);
+    });
+  }
+
+  for (final kind in ResultKind.values) {
+    testWidgets('enroll ${kind.name}', (tester) async {
+      String tr(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
+      await kitRender(
+          tester,
+          'stu_enroll_${kind.name}',
+          () => stuFrame(SdArea(
+                area: AppArea.money,
+                child: PaymentResultView(
+                  kind: kind,
+                  hero: enrollResultHero(
+                      kicker: kind == ResultKind.success ? 'sc_enroll_k_ok'.tr : 'sc_enroll_k_pending'.tr,
+                      course: tr('الرياضيات ٢ ث', 'Maths 2 secondary'),
+                      teacher: tr('أ. ماجد الشهري', 'Mr Majed Alshehri')),
+                  title: [tr('تمّ، الدورة صارت لك', 'Done, the course is yours'), tr('نراجع التحويل', 'We are checking the transfer'),
+                    tr('ما اكتمل الدفع', 'The payment did not go through')][kind.index],
+                  message: [tr('مكانك في المجموعة أ محجوز.', 'Your seat in group A is held.'), tr('نعلمك أول ما نتأكد', "We'll tell you once it's confirmed"),
+                    tr('ما انسحب منك شي. جرّب مرة ثانية أو اختر طريقة ثانية.', 'Nothing was charged. Try again or pick another way.')][kind.index],
+                  primaryLabel: [tr('افتح المادة', 'Open the subject'), tr('تمام', 'OK'), tr('جرّب مرة ثانية', 'Try again')][kind.index],
+                  onPrimary: () {},
+                  secondaryLabel: kind == ResultKind.failed ? tr('الرئيسية', 'Home') : null,
+                  onSecondary: () {},
+                ),
+              )),
+          storage: storage,
+          modes: const [false],
+          langs: kind == ResultKind.success ? const ['ar', 'en'] : const ['ar']);
     });
   }
 

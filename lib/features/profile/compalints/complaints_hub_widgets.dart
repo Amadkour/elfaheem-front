@@ -760,7 +760,7 @@ class HubStudentRow extends StatelessWidget {
                     if (r.unread) ...[
                       const SizedBox(height: AppSpace.xxs),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                         decoration: BoxDecoration(color: k.error.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
                         child: Text('sc_chub_new_reply'.tr, style: AppType.meta(context).copyWith(color: k.error.ink, fontWeight: FontWeight.w600)),
                       ),
