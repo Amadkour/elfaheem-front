@@ -70,3 +70,20 @@ Map<String, FakeHandler> a2jRoutes({String role = 'admin'}) => {
 /// A recorded payload of test/fixtures/payloads (its `payload`).
 Object? a2jFixture(String name) =>
     (jsonDecode(File('test/fixtures/payloads/$name.json').readAsStringSync()) as Map)['payload'];
+
+/// The approvals queues on top of the A1 routes: six accounts waiting (teachers and parents, one fee unpaid).
+Map<String, FakeHandler> a2jApprovalRoutes() => {
+      ...a1Routes(),
+      'GET /api/v1/admin/accounts/pending': (_) => {
+            'items': [
+              {'id': 31, 'name': 'أ. ريم السبيعي', 'role': 'teacher', 'gmail': 'reem.s@mail.com', 'created_at': '2026-11-29T09:00:00Z', 'account_fee_paid_at': '2026-11-29T09:10:00Z'},
+              {'id': 32, 'name': 'أ. ماجد الشهري', 'role': 'teacher', 'gmail': 'majed@mail.com', 'created_at': '2026-11-30T10:00:00Z', 'fee_due': true, 'fee_amount': 200, 'fee_currency': 'EGP'},
+              {'id': 33, 'name': 'عبدالله الحربي', 'role': 'parent', 'phone': '+201001112233', 'created_at': '2026-12-01T18:20:00Z'},
+              {'id': 34, 'name': 'أ. منيرة الحربي', 'role': 'teacher', 'gmail': 'munira@mail.com', 'created_at': '2026-12-01T08:00:00Z', 'account_fee_paid_at': '2026-12-01T08:30:00Z'},
+              {'id': 35, 'name': 'نورة الدوسري', 'role': 'parent', 'phone': '+201005556677', 'created_at': '2026-12-03T12:00:00Z'},
+              {'id': 36, 'name': 'أ. سلطان القرني', 'role': 'teacher', 'gmail': 'sultan.q@mail.com', 'created_at': '2026-12-03T15:00:00Z'},
+            ],
+            'total': 6,
+            'ready': true,
+          },
+    };
