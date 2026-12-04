@@ -324,7 +324,14 @@ class SupBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.tile),
         border: Border.all(color: k.color.withValues(alpha: .35), width: AppBorder.strong),
       ),
-      child: LayoutBuilder(builder: (context, box) {
+      // no LayoutBuilder without an action: the banner then also sits inside an equal-height SupGrid row
+      child: action == null
+          ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(mark, size: AppIconSize.md, color: k.ink),
+              AppSpace.gapSm,
+              Expanded(child: label),
+            ])
+          : LayoutBuilder(builder: (context, box) {
         final row = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Icon(mark, size: AppIconSize.md, color: k.ink),
           AppSpace.gapSm,
