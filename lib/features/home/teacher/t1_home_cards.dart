@@ -120,15 +120,10 @@ class T1TasksCard extends StatelessWidget {
           onLink: onSeeAll,
         ),
         const SizedBox(height: AppSpace.sm),
-        LayoutBuilder(builder: (context, box) {
-          final roomy = wide || box.maxWidth >= kT1TileRoomy;
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (var i = 0; i < top.length; i++) ...[
-              if (i > 0) const SizedBox(height: AppSpace.sm),
-              TodoHomeTile(item: top[i], wide: roomy, onOpen: () => onOpenItem(top[i]), onMenu: (m) => onMenu(top[i], m)),
-            ],
-          ]);
-        }),
+        for (var i = 0; i < top.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpace.sm),
+          TodoHomeTile(item: top[i], wide: wide, onOpen: () => onOpenItem(top[i]), onMenu: (m) => onMenu(top[i], m)),
+        ],
         const SizedBox(height: AppSpace.sm),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Icon(Icons.bolt_rounded, size: AppIconSize.sm, color: c.textLight),
@@ -139,9 +134,6 @@ class T1TasksCard extends StatelessWidget {
     );
   }
 }
-
-/// From this width a to-do tile puts its action beside the text (the wide card).
-const double kT1TileRoomy = AppWidth.control;
 
 /// The home's main card: the card surface inside a thin edge that runs from the primary to the accent.
 class T1EdgeCard extends StatelessWidget {

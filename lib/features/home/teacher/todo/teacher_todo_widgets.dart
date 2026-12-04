@@ -206,15 +206,16 @@ class TodoRow extends StatelessWidget {
           ],
         ]),
         const SizedBox(height: AppSpace.xs),
-        Text(x.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark, height: 1.3)),
+        Text(x.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(height: 1.35)),
         if (x.why.isNotEmpty) ...[
           const SizedBox(height: AppSpace.xxs),
           Text(x.why, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.4)),
         ],
-        if (x.students.isNotEmpty) ...[const SizedBox(height: AppSpace.sm), _Students(students: x.students, total: x.count)],
-        if ((x.courseName ?? '').isNotEmpty || x.returned) ...[
-          const SizedBox(height: AppSpace.sm),
-          Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        if (x.students.isNotEmpty) ...[const SizedBox(height: AppSpace.sm), TodoStudentChips(students: x.students, total: x.count)],
+        const SizedBox(height: AppSpace.sm),
+        // Tea1Home todo: the course at the start and "More" beside it; the one action under them at the end
+        Builder(builder: (context) {
+          final course = Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if ((x.courseName ?? '').isNotEmpty)
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: _Chip._maxWidth),
@@ -225,13 +226,14 @@ class TodoRow extends StatelessWidget {
                 ]),
               ),
             if (x.returned) _Chip(text: 'todo_returned'.tr, icon: Icons.replay_rounded, color: c.textMedium),
-          ]),
-        ],
-        const SizedBox(height: AppSpace.sm),
-        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          if (onMenu != null) _MoreMenu(onMenu: busy ? null : onMenu!),
-          if (onOpen != null) AppButton.primary(label: todoActionLabel(x), size: AppButtonSize.sm, onPressed: busy ? null : onOpen),
-        ]),
+          ]);
+          final more = onMenu == null ? null : _MoreMenu(onMenu: busy ? null : onMenu!);
+          final act = onOpen == null ? null : AppButton.primary(label: todoActionLabel(x), size: AppButtonSize.sm, onPressed: busy ? null : onOpen);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [Expanded(child: course), if (more != null) ...[const SizedBox(width: AppSpace.sm), Flexible(child: more)]]),
+            if (act != null) ...[const SizedBox(height: AppSpace.sm), Align(alignment: AlignmentDirectional.centerEnd, child: act)],
+          ]);
+        }),
       ]),
     );
     return AnimatedOpacity(
@@ -248,12 +250,12 @@ class TodoRow extends StatelessWidget {
           body,
           if (x.priority != 'low')
             PositionedDirectional(
-              end: 0,
+              start: 0,
               top: AppSpace.md,
               child: Container(
                 width: AppSpace.xxs,
                 height: AppSpace.xl,
-                decoration: BoxDecoration(color: tone, borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(AppSpace.xxs))),
+                decoration: BoxDecoration(color: tone, borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(AppSpace.xxs))),
               ),
             ),
         ]),

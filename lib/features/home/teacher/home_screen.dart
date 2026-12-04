@@ -922,6 +922,7 @@ class TeacherHomeBody extends StatelessWidget {
               onOpenItem: onOpenTodo ?? (_) {},
               onMenu: onTodoMenu ?? (_, _) {},
               onSeeAll: onSeeAllTodo,
+              wide: wide, // the wide body: the tasks column is roomy enough for the action beside the text
             ),
           )
         : HomeQueueCard(
