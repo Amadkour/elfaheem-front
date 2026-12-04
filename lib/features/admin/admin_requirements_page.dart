@@ -325,7 +325,7 @@ class _Version extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
       decoration: BoxDecoration(color: c.kit.well, borderRadius: BorderRadius.circular(AppRadius.pill)),
       child: Text(text, textDirection: TextDirection.ltr, style: AppType.meta(context)),
     );

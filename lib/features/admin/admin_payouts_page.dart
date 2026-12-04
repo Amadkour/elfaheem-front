@@ -19,17 +19,18 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:provider/provider.dart';
 
-import '../../utils/widget/outline_button.dart';
 import '../../utils/widget/primary_button.dart';
 import 'package:flutter_education_app/features/profile/teacher/payout/teacher_payouts_screen.dart' as tp show statusLabel;
 import 'admin_common.dart';
-import 'admin_list.dart';
 import 'admin_models.dart';
 import 'admin_money_p8.dart' show numText, parseAmountLoose;
 import 'sup/sup_kit.dart';
 import 'admin_providers.dart';
 import 'admin_table_export.dart' show adminWithdrawalsExport, exportFetched;
 import 'receipt_viewer.dart';
+import 'admin_payouts_sheets.dart';
+import 'sup/sup_parts_d.dart' show SupSwitchRow;
+import 'sup/sup_parts_e.dart' show SupCardHead, SupConseq, showSupConfirm, supGridOf;
 
 class AdminPayoutsPage extends StatefulWidget {
   const AdminPayoutsPage({super.key});
@@ -584,15 +585,23 @@ String _who(Withdrawal w) => w.teacherName.isEmpty ? '#${w.teacherId}' : w.teach
 /// Approve. This moves REAL money for an automatic method, so the question names the teacher, the amount WITH its
 /// currency and the method.
 Future<void> _approve(BuildContext context, AdminPayoutRequestsProvider p, Withdrawal w) async {
-  final head = '${_who(w)} · ${_amountText(w)} · ${payoutMethodLabel(w.method)}';
-  final body = w.automatic
-      ? trp('admin_approving_sends_right_now_via_continue', {
-          'amount': _amountText(w),
-          'method': payoutMethodLabel(w.method),
-        })
-      : 'admin_approve_this_request_you_will_transfer'.tr;
-  final ok = await appConfirm(context, message: '$head\n\n$body', confirmLabel: 'request_approve'.tr);
-  if (ok) await p.approve(w.id);
+  final amount = _amountText(w);
+  final dest = payoutDestinationSummary(w.destination);
+  final ok = await showSupConfirm(
+    context,
+    icon: Icons.send_rounded,
+    tone: AppTone.brand,
+    title: 'a2k_po_ap_title'.tr.replaceAll('{amount}', amount).replaceAll('{who}', _who(w)),
+    message: w.automatic
+        ? 'a2k_po_ap_line_auto'.tr.replaceAll('{method}', payoutMethodLabel(w.method))
+        : 'a2k_po_ap_line_manual'.tr,
+    consequences: [
+      if (dest.isNotEmpty) SupConseq('a2k_po_ap_dest'.tr.replaceAll('{dest}', '$dest · ${payoutMethodLabel(w.method)}'), tone: AppTone.success),
+      if (w.automatic) SupConseq('a2k_po_ap_noundo'.tr, tone: AppTone.danger),
+    ],
+    confirmLabel: w.automatic ? 'a2k_po_ap_ok_auto'.tr.replaceAll('{amount}', amount) : 'request_approve'.tr,
+  );
+  if (ok != null) await p.approve(w.id);
 }
 
 Future<void> _reject(BuildContext context, AdminPayoutRequestsProvider p, Withdrawal w) async {
@@ -616,10 +625,7 @@ Future<void> _openReceipt(BuildContext context, AdminPayoutRequestsProvider p, W
 }
 
 Future<void> _markPaid(BuildContext context, AdminPayoutRequestsProvider p, Withdrawal w) async {
-  final result = await showDialog<_PaidInput>(
-    context: context,
-    builder: (_) => const _MarkPaidDialog(),
-  );
+  final result = await showAppSheet<_PaidInput>(context, (_) => _MarkPaidDialog(w), mode: AppSheetMode.side, width: AppWidth.strip + AppSpace.xxl);
   if (result == null) return;
   // 1) upload the receipt first — if it fails nothing is marked paid
   final uploaded = await p.uploadReceipt(
@@ -634,9 +640,17 @@ Future<void> _markPaid(BuildContext context, AdminPayoutRequestsProvider p, With
 }
 
 Future<void> _resolve(BuildContext context, AdminPayoutRequestsProvider p, Withdrawal w) async {
-  final r = await showDialog<_ResolveInput>(
-    context: context,
-    builder: (_) => const _ResolveDialog(),
+  final r = await showAppSheet<_ResolveInput>(
+    context,
+    (ctx) => SingleChildScrollView(
+      child: PayoutResolveView(
+        amount: _amountText(w),
+        who: _who(w),
+        onCancel: () => Navigator.of(ctx).pop(),
+        onConfirm: (sent, ref) => Navigator.of(ctx).pop(_ResolveInput(sent, ref)),
+      ),
+    ),
+    width: AppConfirmDialog.maxWidth + AppSpace.xxl,
   );
   if (r == null) return;
   if (!r.sent) {
@@ -693,78 +707,6 @@ class _ResolveInput {
   final String reference;
 }
 
-/// The controller lives in this State so it is disposed only after the dialog's
-/// closing animation has finished (disposing it right after `showDialog` returns
-/// caused "TextEditingController was used after being disposed").
-class _ResolveDialog extends StatefulWidget {
-  const _ResolveDialog();
-
-  @override
-  State<_ResolveDialog> createState() => _ResolveDialogState();
-}
-
-class _ResolveDialogState extends State<_ResolveDialog> {
-  final _ctrl = TextEditingController();
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: dir,
-      child: AlertDialog(
-        scrollable: true,
-        title: Text(
-          'admin_resolve_unconfirmed_transfer'.tr,
-          style: TextStyle(fontFamily: AppFonts.family),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'admin_check_the_provider_dashboard_did_the'.tr,
-              style: TextStyle(fontFamily: AppFonts.family),
-            ),
-            const SizedBox(height: AppSpace.sm),
-            TextField(
-              controller: _ctrl,
-              decoration: InputDecoration(
-                hintText: 'admin_reference_if_sent'.tr,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('exam_cancel'.tr),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(context, const _ResolveInput(false, '')),
-            child: Text('admin_not_sent'.tr),
-          ),
-          TextButton(
-            onPressed: () {
-              final ref = _ctrl.text.trim();
-              if (ref.isEmpty) {
-                toast('admin_enter_the_reference'.tr, error: true);
-                return;
-              }
-              Navigator.pop(context, _ResolveInput(true, ref));
-            },
-            child: Text('admin_sent'.tr),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _PaidInput {
   const _PaidInput(this.reference, this.fileName, {this.filePath, this.bytes});
 
@@ -776,7 +718,9 @@ class _PaidInput {
 
 /// Confirm a manual transfer: transfer reference + required receipt (image / PDF).
 class _MarkPaidDialog extends StatefulWidget {
-  const _MarkPaidDialog();
+  const _MarkPaidDialog(this.w);
+
+  final Withdrawal w;
 
   @override
   State<_MarkPaidDialog> createState() => _MarkPaidDialogState();
@@ -869,90 +813,21 @@ class _MarkPaidDialogState extends State<_MarkPaidDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Directionality(
-      textDirection: dir,
-      child: AlertDialog(
-        title: Text(
-          'admin_transfer_reference_bank_instapay'.tr,
-          style: TextStyle(fontFamily: AppFonts.family),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: _ref,
-                decoration: InputDecoration(hintText: 'admin_transfer_ref'.tr),
-              ),
-              const SizedBox(height: AppSpace.md),
-              Row(
-                children: [
-                  OutlineButton(
-                    color: context.colors.primary,
-                    icon: Icons.attach_file_rounded,
-                    label: _file == null
-                        ? 'admin_attach_receipt'.tr
-                        : 'admin_change_receipt'.tr,
-
-                    onPressed: _pick,
-                  ),
-                ],
-              ),
-              if (_file != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.xs),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _isPdf
-                            ? Icons.picture_as_pdf_rounded
-                            : Icons.image_rounded,
-                        color: c.primary,
-                      ),
-                      const SizedBox(width: AppSpace.xs),
-                      Expanded(
-                        child: Text(
-                          _file!.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textDirection: TextDirection.ltr,
-                          style: AppType.meta(context),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              if (_file != null && !_isPdf)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.xs),
-                  // FIXED size on purpose: AlertDialog measures its content with IntrinsicWidth, and an
-                  // Image with width: double.infinity (or a full-resolution photo decode) there is what
-                  // blanked the screen. cacheWidth keeps a 12 MP camera photo from being decoded in full.
-                  child: SizedBox(
-                    width: 232,
-                    height: 140,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.chip),
-                      child: _preview(_file!),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('exam_cancel'.tr),
-          ),
-          TextButton(
-            onPressed: _submit,
-            child: Text('admin_confirm_transfer'.tr),
-          ),
-        ],
-      ),
+    final w = widget.w;
+    final f = _file;
+    return PayoutMarkPaidView(
+      amount: _amountText(w),
+      who: _who(w),
+      destination: payoutDestinationSummary(w.destination),
+      method: payoutMethodLabel(w.method),
+      reference: _ref,
+      fileName: f?.name,
+      isPdf: _isPdf,
+      // FIXED height inside the view; cacheWidth keeps a 12 MP camera photo from being decoded in full.
+      preview: f != null && !_isPdf ? _preview(f) : null,
+      onPick: _pick,
+      onSubmit: _submit,
+      onCancel: () => Navigator.of(context).pop(),
     );
   }
 }
@@ -967,107 +842,81 @@ class _TeachersView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<AdminPayoutTeachersProvider>();
-    return PagedList<AdminPayoutTeachersProvider>(
-      header: Column(
-        children: [
+    final only = p.only;
+    Widget list;
+    if (!p.loaded && p.error == null) {
+      list = const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
+    } else if (p.error != null && p.rows.isEmpty) {
+      list = AppErrorState(message: p.error!, onRetry: p.refresh);
+    } else if (p.rows.isEmpty) {
+      list = AppEmpty(icon: Icons.person_search_rounded, title: 'admin_no_teachers'.tr);
+    } else {
+      list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < p.rows.length; i++) _TeacherTile(p.rows[i], last: i == p.rows.length - 1 && !p.hasMore),
+        if (p.hasMore)
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xs),
-            child: SearchBox(
-              hint: 'admin_search_teachers'.tr,
-              onChanged: p.setSearch,
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: Center(
+              child: AppButton.secondary(label: 'a2k_show_more'.tr, busy: p.loadingMore, onPressed: p.loadingMore ? null : p.loadMore),
             ),
           ),
-          FilterChips<String>(
-            value: p.only ?? 'all',
-            options: {
-              'all': 'filter_all'.tr,
-              'allowed': 'admin_allowed_2'.tr,
-              'blocked': 'admin_blocked_2'.tr,
-            },
-            onChanged: (v) => p.setOnly(v == 'all' ? null : v),
+      ]);
+    }
+    return AppRefresh(
+      onRefresh: p.refresh,
+      child: ListView(
+        padding: SupPage.bodyPadding(context),
+        children: [
+          AppCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SupCardHead('a2k_po_t_head'.tr),
+              LayoutBuilder(builder: (context, box) {
+                final chips = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+                  for (final e in {null: 'filter_all'.tr, 'allowed': 'admin_allowed_2'.tr, 'blocked': 'admin_blocked_2'.tr}.entries)
+                    AppChoiceChip(label: e.value, selected: only == e.key, onTap: () => p.setOnly(e.key)),
+                ]);
+                final search = AppSearchField(hint: 'admin_search_teachers'.tr, onChanged: p.setSearch);
+                if (box.maxWidth >= Breakpoints.mobile) {
+                  return Row(children: [
+                    Expanded(child: chips),
+                    AppSpace.gapSm,
+                    ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppWidth.control), child: search),
+                  ]);
+                }
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [chips, AppSpace.gapSm, search]);
+              }),
+              AppSpace.gapSm,
+              list,
+            ]),
           ),
-          const SizedBox(height: AppSpace.xs),
         ],
       ),
-      emptyText: 'admin_no_teachers'.tr,
-      itemBuilder: (ctx, row) => _TeacherTile(row),
     );
   }
 }
 
 class _TeacherTile extends StatelessWidget {
-  const _TeacherTile(this.row);
+  const _TeacherTile(this.row, {this.last = false});
 
   final Map<String, dynamic> row;
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final p = context.read<AdminPayoutTeachersProvider>();
-    final allowed = asBool(row['effective_allowed']);
     final override = row['override_enabled']; // true | false | null
-    final methods = (row['effective_methods'] is List)
-        ? (row['effective_methods'] as List).map((e) => '$e').toList()
+    final allowed = asBool(row['effective_allowed']);
+    final methods = allowed && row['effective_methods'] is List
+        ? (row['effective_methods'] as List).map((e) => payoutMethodLabel('$e')).toList()
         : <String>[];
-
-    return RowCard(
-      onTap: () => _sheet(context, p),
-      child: Row(
-        children: [
-          Icon(
-            allowed ? Icons.check_circle_rounded : Icons.block_rounded,
-            color: allowed ? c.success : c.danger,
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  asStr(row['name']),
-                  style: TextStyle(
-                    fontFamily: AppFonts.family,
-                    fontWeight: FontWeight.w800,
-                    color: c.textDark,
-                  ),
-                ),
-                Text(
-                  asStr(row['gmail']),
-                  textDirection: TextDirection.ltr,
-                  style: AppType.meta(context).copyWith(color: c.textLight),
-                ),
-                const SizedBox(height: AppSpace.xxs),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    StatusChip(
-                      override == null
-                          ? 'admin_follows_global'.tr
-                          : (override == true
-                          ? 'admin_allowed'.tr
-                          : 'admin_blocked'.tr),
-                      override == null
-                          ? c.textLight
-                          : (override == true ? c.success : c.danger),
-                    ),
-                    if (allowed)
-                      StatusChip(
-                        '${methods.length} ${'admin_methods'.tr}',
-                        c.primary,
-                      ),
-                    StatusChip(
-                      '${asInt(row['accounts_count'])} ${'admin_accounts'.tr}',
-                      c.charcoal,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Icon(Icons.chevron_right_rounded, color: c.textLight),
-        ],
-      ),
+    return PayoutTeacherRow(
+      name: asStr(row['name']),
+      email: asStr(row['gmail']),
+      methods: methods,
+      accounts: asInt(row['accounts_count']),
+      permission: override is bool ? override : null,
+      last: last,
+      onEdit: () => _sheet(context, p),
     );
   }
 
@@ -1113,7 +962,7 @@ class _TeacherTile extends StatelessWidget {
                       ),
                       if (restrict)
                         Wrap(
-                          spacing: 8,
+                          spacing: AppSpace.xs,
                           children: [
                             for (final m in all)
                               FilterChip(
@@ -1248,90 +1097,73 @@ class _SettingsViewState extends State<_SettingsView> {
       _filledFrom = serverMin;
       _min.text = serverMin;
     }
-    final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
-
-    return ListView(
-      padding: EdgeInsetsDirectional.fromSTEB(gutter, AppSpace.md, gutter, AppSpace.lg),
-      children: [
-        AppCard(
-          child: Column(
-            children: [
-              AppSwitchTile(
-                title: 'admin_allow_all_teachers_to_withdraw'.tr,
-                subtitle: p.all
-                    ? 'admin_every_teacher_can_add_an_account_and'.tr
-                    : 'admin_off_only_teachers_you_allow_one_by_one'.tr,
-                value: p.all,
-                onChanged: _busy ? null : (v) => _toggleAll(p, v),
-              ),
-              const Divider(),
-              AppSwitchTile(
-                title: 'admin_automatic_transfer_moyasar_paymob'.tr,
-                subtitle: 'admin_on_approval_the_money_is_sent'.tr,
-                value: p.auto,
-                onChanged: _busy ? null : (v) => _toggleAuto(p, v),
-              ),
+    final methods = p.methods;
+    final rules = AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SupCardHead('a2k_po_s_rules'.tr),
+        SupSwitchRow(
+          title: 'admin_allow_all_teachers_to_withdraw'.tr,
+          subtitle: p.all ? 'admin_every_teacher_can_add_an_account_and'.tr : 'admin_off_only_teachers_you_allow_one_by_one'.tr,
+          value: p.all,
+          onChanged: _busy ? null : (v) => _toggleAll(p, v),
+        ),
+        SupSwitchRow(
+          title: 'admin_automatic_transfer_moyasar_paymob'.tr,
+          subtitle: 'admin_on_approval_the_money_is_sent'.tr,
+          value: p.auto,
+          onChanged: _busy ? null : (v) => _toggleAuto(p, v),
+        ),
+        AppSpace.gapMd,
+        AppNumberField(
+          controller: _min,
+          label: '${'admin_minimum_withdrawal'.tr} · ${'admin_amount_empty_default'.tr} ${money(p.defaultMin)})',
+          min: 0,
+          decimals: 2,
+          onSubmitted: (_) => _saveMin(p),
+        ),
+        AppSpace.gapSm,
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: AppButton.primary(label: 'save'.tr, busy: _busy, onPressed: _busy ? null : () => _saveMin(p)),
+        ),
+      ]),
+    );
+    final methodsCard = AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SupCardHead('admin_available_payout_methods'.tr),
+        for (var i = 0; i < methods.length; i++)
+          SupSwitchRow(
+            title: t(asStr(methods[i]['label_ar']), asStr(methods[i]['label_en'])),
+            subtitle: asBool(methods[i]['automatic'])
+                ? (asBool(methods[i]['configured']) ? asStr(methods[i]['currency']) : 'admin_not_configured_on_the_server_falls'.tr)
+                : null,
+            badges: [
+              if (asBool(methods[i]['automatic']))
+                asBool(methods[i]['configured'])
+                    ? AppStatusBadge(label: 'a2k_po_ready'.tr, tone: AppTone.success, dense: true)
+                    : AppStatusBadge(label: 'a2k_po_notready'.tr, tone: AppTone.neutral, dense: true),
             ],
+            last: i == methods.length - 1,
+            value: p.allowed.contains(asStr(methods[i]['id'])),
+            onChanged: _busy
+                ? null
+                : (v) {
+                    final next = <String>{...p.allowed};
+                    final id = asStr(methods[i]['id']);
+                    v ? next.add(id) : next.remove(id);
+                    if (next.isEmpty) {
+                      toast('admin_keep_at_least_one_method'.tr, error: true);
+                      return;
+                    }
+                    _save(p, {'payout_allowed_methods': next.toList()});
+                  },
           ),
-        ),
-        AppSpace.gapMd,
-        AppSection(
-          title: 'admin_available_payout_methods'.tr,
-          child: AppCard(
-            child: Column(
-              children: [
-                for (final m in p.methods)
-                  AppSwitchTile(
-                    title: t(asStr(m['label_ar']), asStr(m['label_en'])),
-                    subtitle: asBool(m['automatic'])
-                        ? (asBool(m['configured'])
-                            ? '${'admin_ready'.tr} • ${asStr(m['currency'])}'
-                            : 'admin_not_configured_on_the_server_falls'.tr)
-                        : null,
-                    value: p.allowed.contains(asStr(m['id'])),
-                    onChanged: _busy
-                        ? null
-                        : (v) {
-                            final next = <String>{...p.allowed};
-                            v ? next.add(asStr(m['id'])) : next.remove(asStr(m['id']));
-                            if (next.isEmpty) {
-                              toast('admin_keep_at_least_one_method'.tr, error: true);
-                              return;
-                            }
-                            _save(p, {'payout_allowed_methods': next.toList()});
-                          },
-                  ),
-              ],
-            ),
-          ),
-        ),
-        AppSpace.gapMd,
-        AppSection(
-          title: 'admin_minimum_withdrawal'.tr,
-          child: AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AppNumberField(
-                  controller: _min,
-                  label: '${'admin_amount_empty_default'.tr} ${money(p.defaultMin)})',
-                  min: 0,
-                  decimals: 2,
-                  onSubmitted: (_) => _saveMin(p),
-                ),
-                AppSpace.gapSm,
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: AppButton.primary(
-                    label: 'save'.tr,
-                    busy: _busy,
-                    onPressed: _busy ? null : () => _saveMin(p),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+      ]),
+    );
+    return ListView(
+      padding: SupPage.bodyPadding(context),
+      children: [
+        LayoutBuilder(builder: (context, box) => supGridOf(box.maxWidth, [rules, methodsCard], min: AppWidth.control)),
       ],
     );
   }

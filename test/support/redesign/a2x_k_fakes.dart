@@ -185,3 +185,43 @@ Map<String, FakeHandler> a2kStoreRoutes() => {
           },
       'GET /api/v1/store/manage/items': (_) => {'items': const [], 'total': 0, 'has_more': false},
     };
+
+Map<String, dynamic> _payTeacher(int id, String name, bool? override, List<String> methods, int accounts) => {
+      'id': id,
+      'name': name,
+      'gmail': 'teacher$id@example.com',
+      'override_enabled': override,
+      'override_methods': null,
+      'effective_allowed': override ?? true,
+      'effective_methods': methods,
+      'accounts_count': accounts,
+    };
+
+/// The payouts' teachers and settings tabs (SupFinance 015-016), on top of split a's requests.
+Map<String, FakeHandler> a2kPayoutRoutes() => {
+      'GET /api/v1/admin/payouts/teachers': (o) {
+        final only = o.queryParameters['only'];
+        final all = [
+          _payTeacher(1, 'نورا القحطاني', null, ['moyasar', 'bank_account'], 2),
+          _payTeacher(2, 'ماجد الشهري', true, ['bank_account'], 1),
+          _payTeacher(3, 'ريم المالكي', false, [], 0),
+          _payTeacher(4, 'خالد المطيري', null, ['instapay', 'bank_account'], 3),
+          _payTeacher(5, 'سارة الغامدي', true, ['paymob'], 1),
+        ];
+        final rows = all.where((r) => only == null || (only == 'allowed' ? r['effective_allowed'] == true : r['effective_allowed'] == false)).toList();
+        return {'items': rows, 'total': rows.length, 'page': 1, 'pages': 1};
+      },
+      'GET /api/v1/admin/payouts/settings': (_) => {
+            'payouts_enabled_for_all': true,
+            'payout_auto_enabled': true,
+            'payout_min_amount': 200,
+            'default_min_amount': 100,
+            'payout_allowed_methods': ['bank_account', 'instapay', 'moyasar'],
+            'methods': [
+              {'id': 'moyasar', 'label_ar': 'تحويل تلقائي عبر Moyasar', 'label_en': 'Automatic via Moyasar', 'automatic': true, 'configured': true, 'currency': 'EGP'},
+              {'id': 'paymob', 'label_ar': 'تحويل تلقائي عبر Paymob', 'label_en': 'Automatic via Paymob', 'automatic': true, 'configured': false, 'currency': 'EGP'},
+              {'id': 'bank_account', 'label_ar': 'تحويل بنكي يدوي', 'label_en': 'Manual bank transfer', 'automatic': false, 'configured': true},
+              {'id': 'instapay', 'label_ar': 'InstaPay', 'label_en': 'InstaPay', 'automatic': false, 'configured': true},
+            ],
+          },
+    };

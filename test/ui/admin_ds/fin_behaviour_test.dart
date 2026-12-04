@@ -199,9 +199,10 @@ void main() {
       // teacher · amount + currency · method (the first row is an automatic Moyasar payout)
       expect(find.textContaining('سارة أحمد'), findsWidgets);
       expect(find.textContaining('EGP'), findsWidgets);
-      expect(find.byKey(const ValueKey('app.confirm.ok')), findsOneWidget);
+      expect(find.textContaining('Moyasar'), findsWidgets);
+      expect(find.byKey(const ValueKey('sup_confirm.ok')), findsOneWidget);
       // Cancel: nothing is sent
-      await tester.tap(find.text('exam_cancel'.tr));
+      await tester.tap(find.byKey(const ValueKey('sup_confirm.cancel')));
       await finFrames(tester, 4);
       expect(api.calls.where((c) => c.method == 'POST'), isEmpty);
     });
