@@ -711,3 +711,57 @@ class WzTagPill extends StatelessWidget {
     );
   }
 }
+
+/// A small paper preview of the course certificate: a double gold frame, the certificate's name in the display face
+/// and "completed the course …" under a rule, with a seal at the corner.
+class WzCertPreview extends StatelessWidget {
+  const WzCertPreview({super.key, required this.title, required this.course});
+
+  final String title;
+  final String course;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final gold = c.accent2;
+    final set = AppAreaScope.of(context);
+    return ExcludeSemantics(
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.xxs),
+        decoration: BoxDecoration(
+          color: c.cardBg,
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          border: Border.all(color: gold, width: AppBorder.focus),
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.xl),
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(gold.withValues(alpha: .05), c.cardBg),
+            borderRadius: BorderRadius.circular(AppRadius.tile - AppSpace.xxs),
+            border: Border.all(color: gold.withValues(alpha: .5), width: AppBorder.strong),
+          ),
+          child: Stack(clipBehavior: Clip.none, children: [
+            Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: AppType.headline(context).copyWith(color: set.ink)),
+              const SizedBox(height: AppSpace.sm),
+              Center(child: SizedBox(width: AppWidth.control / 2, child: Divider(color: gold, thickness: AppBorder.strong))),
+              const SizedBox(height: AppSpace.xs),
+              if (course.isNotEmpty)
+                Text('${'t1_wz_cert_done'.tr} $course', textAlign: TextAlign.center, style: AppType.meta(context)),
+            ]),
+            PositionedDirectional(
+              start: -AppSpace.sm,
+              bottom: -AppSpace.lg,
+              child: Container(
+                width: AppIconSize.lg + AppSpace.md,
+                height: AppIconSize.lg + AppSpace.md,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: gold, border: Border.all(color: c.cardBg, width: AppBorder.focus)),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}

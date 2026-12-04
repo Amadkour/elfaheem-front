@@ -12,7 +12,6 @@ import 'package:flutter_education_app/features/calendar/recurrence/recurrence_ru
 import 'package:flutter_education_app/features/courses/course_setup_views.dart' show CourseSetupPart;
 import 'package:flutter_education_app/features/courses/teacher/component/add_item_dialog.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/course_progress_status_card.dart';
-import 'package:flutter_education_app/features/courses/teacher/component/section_card.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_reel_field.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/course_form_draft.dart';
@@ -341,57 +340,110 @@ class WizardStepBody extends StatelessWidget {
 
   // ── 6 · video, certificate and extras ──────────────────────────────────────
 
+  /// Two sections side by side on a wide card (Tea1Wizard extras), one under the other on a phone; a section whose
+  /// kill switch is off leaves its partner alone.
+  Widget _pair(Widget a, Widget b) {
+    final shown = [a, b].where((w) => !_hidden(w)).toList();
+    if (shown.length < 2) return shown.isEmpty ? const SizedBox.shrink() : shown.first;
+    return LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth < WzThree.from) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          shown[0],
+          const WzDashedRule(),
+          shown[1],
+        ]);
+      }
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: shown[0]),
+        const SizedBox(width: AppSpace.lg),
+        Expanded(child: shown[1]),
+      ]);
+    });
+  }
+
+  /// A list the teacher builds: its rows with a remove ×, then the dashed "+ Add …" button.
+  List<Widget> _list(BuildContext context, {required IconData icon, required List<String> items, required String add, required Key addKey, required VoidCallback onAdd, required ValueChanged<int> onRemove}) => [
+        for (var i = 0; i < items.length; i++) ...[
+          WzItemRow(icon: icon, text: items[i], onRemove: () => onRemove(i)),
+          const SizedBox(height: AppSpace.sm),
+        ],
+        WzAddButton(key: addKey, label: add, onTap: onAdd),
+      ];
+
   List<Widget> _extras(BuildContext context, CourseFormProvider p) => [
-        ParentComponent(
-          featureKey: 'course_form.optional',
-          child: _card(WzHead(icon: Icons.play_arrow_rounded, title: 't1_wz_video'.tr), [
-            // Course reel (عرض أولي): an optional intro video shown instead of the course image on the course profile.
-            CourseReelField(controller: draft.reelCtrl, posterUrl: draft.logoBytes != null ? null : draft.coverUrl),
-          ]),
-        ),
-        ParentComponent(
-          featureKey: 'course_form.optional',
-          child: _card(
-            WzHead(
-              icon: Icons.workspace_premium_outlined,
-              title: 't1_wz_cert'.tr,
-              trailing: Text('t1_wz_optional'.tr, textAlign: TextAlign.end, style: AppType.meta(context)),
-            ),
-            [
-              const ParentComponent(featureKey: 'course_form.certificate_template', child: CfCertificateDesignsLink()),
-              const SizedBox(height: AppSpace.sm),
-              SectionCard(
-                featureKey: 'course_details.certificates',
-                icon: Icons.workspace_premium_rounded,
-                title: 'certificates_section'.tr,
-                items: p.form.certificates,
-                onAdd: () => addItemDialog('add_certificate'.tr, p.addFormCertificate, context),
-                onRemove: p.removeFormCertificate,
+        _pair(
+          ParentComponent(
+            featureKey: 'course_form.optional',
+            child: _card(WzHead(icon: Icons.play_arrow_rounded, title: 't1_wz_video'.tr), [
+              // Course reel (عرض أولي): an optional intro video shown instead of the course image on the course profile.
+              CourseReelField(controller: draft.reelCtrl, posterUrl: draft.logoBytes != null ? null : draft.coverUrl),
+            ]),
+          ),
+          ParentComponent(
+            featureKey: 'course_form.optional',
+            child: _card(
+              WzHead(
+                icon: Icons.workspace_premium_outlined,
+                title: 't1_wz_cert'.tr,
+                trailing: Text('t1_wz_optional'.tr, textAlign: TextAlign.end, style: AppType.meta(context)),
               ),
-            ],
+              [
+                ParentComponent(
+                  featureKey: 'course_details.certificates',
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                    WzCertPreview(
+                      title: p.form.certificates.isEmpty ? 't1_wz_cert_default'.tr : p.form.certificates.first,
+                      course: draft.titleAr.text.trim().isNotEmpty && AppConfig.lang == 'ar' ? draft.titleAr.text.trim() : draft.titleEn.text.trim(),
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                    ..._list(
+                      context,
+                      icon: Icons.workspace_premium_rounded,
+                      items: p.form.certificates,
+                      add: 't1_wz_add_cert'.tr,
+                      addKey: const ValueKey('wizard.cert.add'),
+                      onAdd: () => addItemDialog('add_certificate'.tr, p.addFormCertificate, context),
+                      onRemove: p.removeFormCertificate,
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: AppSpace.sm),
+                const ParentComponent(featureKey: 'course_form.certificate_template', child: CfCertificateDesignsLink()),
+              ],
+            ),
           ),
         ),
-        ParentComponent(
-          featureKey: 'course_form.optional',
-          child: _card(WzHead(icon: Icons.checklist_rounded, title: 't1_wz_more'.tr), [
-            SectionCard(
+        _pair(
+          ParentComponent(
+            featureKey: 'course_form.optional',
+            child: ParentComponent(
               featureKey: 'course_details.tools',
-              icon: Icons.build_rounded,
-              title: 'tools_section'.tr,
-              items: p.form.tools,
-              onAdd: () => addItemDialog('add_tool'.tr, p.addFormTool, context),
-              onRemove: p.removeFormTool,
+              child: _card(WzHead(icon: Icons.tune_rounded, title: 'tools_section'.tr), _list(
+                context,
+                icon: Icons.check_rounded,
+                items: p.form.tools,
+                add: 't1_wz_add_tool'.tr,
+                addKey: const ValueKey('wizard.tool.add'),
+                onAdd: () => addItemDialog('add_tool'.tr, p.addFormTool, context),
+                onRemove: p.removeFormTool,
+              )),
             ),
-            const SizedBox(height: AppSpace.sm),
-            SectionCard(
+          ),
+          ParentComponent(
+            featureKey: 'course_form.optional',
+            child: ParentComponent(
               featureKey: 'course_details.prerequisites',
-              icon: Icons.checklist_rounded,
-              title: 'prerequisites_section'.tr,
-              items: p.form.prerequisites,
-              onAdd: () => addItemDialog('add_prerequisite'.tr, p.addFormPrerequisite, context),
-              onRemove: p.removeFormPrerequisite,
+              child: _card(WzHead(icon: Icons.layers_outlined, title: 't1_wz_prereqs'.tr), _list(
+                context,
+                icon: Icons.menu_book_outlined,
+                items: p.form.prerequisites,
+                add: 't1_wz_add_prereq'.tr,
+                addKey: const ValueKey('wizard.prereq.add'),
+                onAdd: () => addItemDialog('add_prerequisite'.tr, p.addFormPrerequisite, context),
+                onRemove: p.removeFormPrerequisite,
+              )),
             ),
-          ]),
+          ),
         ),
       ];
 

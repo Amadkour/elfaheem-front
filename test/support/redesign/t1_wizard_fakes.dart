@@ -45,6 +45,17 @@ Map<String, dynamic> t1WizardCourseJson() => {
       'subject': {'id': 3, 'name_ar': 'الرياضيات', 'name_en': 'Mathematics'},
       'area': {'id': 6, 'name_ar': 'مدينة نصر', 'name_en': 'Nasr City', 'parent': {'id': 5, 'name_ar': 'القاهرة', 'name_en': 'Cairo', 'parent': null}},
       'address': 'Al-Yasmin district',
+      'certificates': [
+        {'id': 1, 'title': 'شهادة إتمام الدورة'}
+      ],
+      'tools': [
+        {'id': 1, 'title': 'آلة حاسبة علمية (Casio fx-991)'},
+        {'id': 2, 'title': 'دفتر مربعات'},
+      ],
+      'prerequisites': [
+        {'id': 1, 'title': 'الرياضيات ٢ ثانوي'},
+        {'id': 2, 'title': 'أساسيات الدوال'},
+      ],
       'targets': [
         {'stage_id': 2, 'stage_ar': 'الثانوية', 'stage_en': 'Secondary', 'grade_id': 23, 'grade_ar': 'الصف الثالث', 'grade_en': 'Grade 3'},
       ],

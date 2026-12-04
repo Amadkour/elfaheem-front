@@ -27802,5 +27802,12 @@
   "t1_wz_words_hint": {"en": "They help us suggest your course to the right students.", "ar": "تساعدنا نقترح دورتك للطلاب المناسبين."},
   "t1_wz_path": {"en": "Path", "ar": "المسار"},
   "t1_wz_path_note": {"en": "The courses after this one and the prerequisites are set in the Path tab of the course page.", "ar": "الدورات اللي بعدها والمتطلبات تتحدد من تبويب «المسار» في صفحة الدورة."},
-  "t1_wz_path_edit": {"en": "Edit the path", "ar": "تعديل المسار"}
+  "t1_wz_path_edit": {"en": "Edit the path", "ar": "تعديل المسار"},
+  "t1_wz_cert_default": {"en": "Certificate of completion", "ar": "شهادة إتمام الدورة"},
+  "t1_wz_cert_done": {"en": "Completed the course", "ar": "أتمّ دورة"},
+  "t1_wz_add_cert": {"en": "Add a certificate", "ar": "أضف شهادة"},
+  "t1_wz_add_tool": {"en": "Add a tool", "ar": "أضف أداة"},
+  "t1_wz_add_prereq": {"en": "Add a prerequisite", "ar": "أضف متطلب"},
+  "t1_wz_prereqs": {"en": "Prerequisites", "ar": "المتطلبات"},
+  "t1_wz_reel_hint": {"en": "MP4, MOV or WEBM up to 100 MB. It plays as the background of the course page.", "ar": "MP4 أو MOV أو WEBM لين ١٠٠ م.ب. يشتغل كخلفية لصفحة الدورة."}
 }

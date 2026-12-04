@@ -28,7 +28,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show appConfirm;
+import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:http_parser/http_parser.dart';
 
@@ -238,144 +238,101 @@ class CourseReelField extends StatelessWidget {
     ),
   );
 
+  /// Tea1Wizard "Intro video": a 16:9 stage on the hero gradient (the picked video's play glyph and a "uploads when
+  /// you save" tag, or a "Choose a video" button), the file's name and size with Replace / Remove under it, then the
+  /// formats line. The wizard card draws the section head.
   Widget _buildCard(BuildContext context) {
     final c = context.colors;
     final existing = controller.existingUrl;
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.divider, width: 0.8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: c.primaryFill.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.smart_display_rounded, size: 19, color: c.primary),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'course_reel_title'.tr,
-                      style: c.label.copyWith(
-                        color: c.textDark,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text('course_reel_hint'.tr, style: c.caption),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          if (controller.busy)
-            _box(
-              context,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: 12),
-                  Text('course_reel_uploading'.tr, style: c.label),
-                ],
-              ),
-            )
-          else if (controller.hasPending)
-            _pendingTile(context)
-          else if (existing != null)
-              _existingPreview(context, existing)
-            else if (controller.removeRequested)
-                _box(
-                  context,
-                  child: Row(
-                    children: [
-                      Icon(Icons.delete_outline_rounded, color: c.danger, size: 20),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text('course_reel_will_be_removed'.tr,
-                            style: c.label.copyWith(color: c.danger)),
-                      ),
-                      TextButton(
-                        onPressed: controller.undoRemove,
-                        child: Text('course_reel_undo_remove'.tr),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: controller.pick,
-                  child: _box(
-                    context,
-                    dashed: true,
-                    child: Column(
-                      children: [
-                        Icon(Icons.video_call_rounded, size: 34, color: c.primary),
-                        const SizedBox(height: 6),
-                        Text(
-                          'course_reel_pick'.tr,
-                          style: c.label.copyWith(
-                            color: c.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-          if (controller.error != null) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(Icons.error_outline_rounded, size: 16, color: c.danger),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(controller.error!,
-                      style: c.caption.copyWith(color: c.danger)),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
+    final Widget body;
+    if (controller.busy) {
+      body = _stage(context, child: Row(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox.square(dimension: AppIconSize.lg, child: CircularProgressIndicator(color: c.onHero, strokeWidth: AppBorder.focus)),
+        const SizedBox(width: AppSpace.sm),
+        Flexible(child: Text('course_reel_uploading'.tr, style: AppType.label(context).copyWith(color: c.onHero))),
+      ]));
+    } else if (controller.hasPending) {
+      body = _pendingTile(context);
+    } else if (existing != null) {
+      body = _existingPreview(context, existing);
+    } else if (controller.removeRequested) {
+      body = Container(
+        padding: AppSpace.card,
+        decoration: BoxDecoration(color: c.kit.error.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+        child: Row(children: [
+          Icon(Icons.delete_outline_rounded, color: c.danger, size: AppIconSize.md),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(child: Text('course_reel_will_be_removed'.tr, style: AppType.label(context).copyWith(color: c.danger))),
+          AppButton.ghost(label: 'course_reel_undo_remove'.tr, size: AppButtonSize.sm, onPressed: controller.undoRemove),
+        ]),
+      );
+    } else {
+      body = _stage(
+        context,
+        child: AppButton.secondary(
+          key: const ValueKey('course_reel_pick'),
+          label: 'course_reel_pick'.tr,
+          icon: Icons.video_call_rounded,
+          onPressed: controller.pick,
+        ),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      body,
+      if (controller.error != null) ...[
+        const SizedBox(height: AppSpace.xs),
+        Row(children: [
+          Icon(Icons.error_outline_rounded, size: AppIconSize.sm, color: c.danger),
+          const SizedBox(width: AppSpace.xxs),
+          Expanded(child: Text(controller.error!, style: AppType.meta(context).copyWith(color: c.danger))),
+        ]),
+      ],
+      const SizedBox(height: AppSpace.sm),
+      Text('t1_wz_reel_hint'.tr, style: AppType.meta(context)),
+    ]);
   }
 
-  Widget _box(BuildContext context, {required Widget child, bool dashed = false}) {
-    final c = context.colors;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
-      decoration: BoxDecoration(
-        color: c.primaryWash,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: dashed ? c.primaryFill.withValues(alpha: 0.4) : c.divider,
-          width: dashed ? 1.4 : 0.8,
+  /// The 16:9 stage on the hero gradient with [child] in the middle and an optional [tag] at the top end.
+  Widget _stage(BuildContext context, {required Widget child, Widget? tag}) => ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: DecoratedBox(
+            decoration: BoxDecoration(gradient: AppGradients.hero(context)),
+            child: Stack(children: [
+              Center(child: child),
+              if (tag != null) PositionedDirectional(top: AppSpace.sm, end: AppSpace.sm, child: tag),
+            ]),
+          ),
         ),
+      );
+
+  /// The name and size line with Replace / Remove at the end.
+  Widget _fileRow(BuildContext context, {required String name, String? meta, required VoidCallback onRemove, Key? removeKey}) {
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.sm),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpace.sm,
+        runSpacing: AppSpace.xs,
+        children: [
+          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+            if (meta != null) Text(meta, style: AppType.meta(context)),
+          ]),
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            AppButton.secondary(label: 'course_reel_replace'.tr, size: AppButtonSize.sm, onPressed: controller.pick),
+            AppButton.danger(
+              key: removeKey,
+              label: 'course_reel_remove'.tr,
+              size: AppButtonSize.sm,
+              dangerOutline: true,
+              onPressed: onRemove,
+            ),
+          ]),
+        ],
       ),
-      child: child,
     );
   }
 
@@ -383,39 +340,28 @@ class CourseReelField extends StatelessWidget {
   Widget _pendingTile(BuildContext context) {
     final c = context.colors;
     final mb = (controller.pendingBytes / (1024 * 1024)).toStringAsFixed(1);
-    return _box(
-      context,
-      child: Row(
-        children: [
-          Icon(Icons.movie_creation_rounded, color: c.primary, size: 26),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(controller.pendingName ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: c.label.copyWith(
-                        color: c.textDark, fontWeight: FontWeight.w700)),
-                Text('$mb MB · ${'course_reel_pending_upload'.tr}',
-                    style: c.caption),
-              ],
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      _stage(
+        context,
+        tag: AppStatusBadge(label: 'course_reel_pending_upload'.tr, tone: AppTone.warning, icon: Icons.upload_rounded, dense: true),
+        child: ExcludeSemantics(
+          child: Container(
+            width: AppTouch.primary + AppSpace.lg,
+            height: AppTouch.primary + AppSpace.lg,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: c.onHero.withValues(alpha: .18)),
+            child: Center(
+              child: Container(
+                width: AppTouch.primary,
+                height: AppTouch.primary,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: c.onHero),
+                child: Icon(Icons.play_arrow_rounded, size: AppIconSize.lg, color: AppAreaScope.of(context).ink),
+              ),
             ),
           ),
-          IconButton(
-            tooltip: 'course_reel_replace'.tr,
-            icon: Icon(Icons.swap_horiz_rounded, color: c.primary),
-            onPressed: controller.pick,
-          ),
-          IconButton(
-            tooltip: 'course_reel_remove'.tr,
-            icon: Icon(Icons.close_rounded, color: c.danger),
-            onPressed: controller.clearPending,
-          ),
-        ],
+        ),
       ),
-    );
+      _fileRow(context, name: controller.pendingName ?? '', meta: '$mb MB', onRemove: controller.clearPending),
+    ]);
   }
 
   /// Remove (D-880): asks first, then deletes the stored reel at once when the course exists (the course page then
@@ -434,41 +380,23 @@ class CourseReelField extends StatelessWidget {
   }
 
   /// The reel already stored on the server: live 16:9 preview + actions.
-  Widget _existingPreview(BuildContext context, String url) {
-    final c = context.colors;
-    return Column(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: AspectRatio(
-            aspectRatio: 16 / 9,
-            child: CourseReelPlayer(
-              key: ValueKey(url),
-              url: url,
-              posterUrl: posterUrl,
-              compact: true,
+  Widget _existingPreview(BuildContext context, String url) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.tile),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: CourseReelPlayer(key: ValueKey(url), url: url, posterUrl: posterUrl, compact: true),
             ),
           ),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            TextButton.icon(
-              onPressed: controller.pick,
-              icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-              label: Text('course_reel_replace'.tr),
-            ),
-            TextButton.icon(
-              key: const ValueKey('course_reel_remove'),
-              onPressed: () => confirmRemove(context),
-              style: TextButton.styleFrom(foregroundColor: c.danger),
-              icon: const Icon(Icons.delete_outline_rounded, size: 18),
-              label: Text('course_reel_remove'.tr),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
+          _fileRow(
+            context,
+            name: 'course_reel_title'.tr,
+            onRemove: () => confirmRemove(context),
+            removeKey: const ValueKey('course_reel_remove'),
+          ),
+        ],
+      );
 }
