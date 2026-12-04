@@ -27,6 +27,8 @@ import 'package:flutter_education_app/design/export/export_studio_model.dart';
 import 'package:flutter_education_app/design/export/table_export_model.dart' show tx;
 import 'package:flutter_education_app/features/admin/adm_kit.dart' show admRoleAny;
 import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_parts_f.dart' show SupListRow;
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/features/org/org_providers.dart' show OrgSession;
@@ -80,15 +82,21 @@ Future<void> _copy(String url) async {
 // ═════════════════════════════════════════════════════════════════════════════
 
 class ExportLinksPage extends StatefulWidget {
-  const ExportLinksPage({super.key, this.api});
+  const ExportLinksPage({super.key, this.api, this.embedded = false, this.onItems});
 
   final ExportStudioApi? api;
 
+  /// A tab of the exports page (ExportsCenterPage): the list only, no page frame and no "New" button (the hero's).
+  final bool embedded;
+
+  /// The links each time they change (the exports page's figures).
+  final ValueChanged<List<ExportLinkInfo>>? onItems;
+
   @override
-  State<ExportLinksPage> createState() => _ExportLinksPageState();
+  State<ExportLinksPage> createState() => ExportLinksPageState();
 }
 
-class _ExportLinksPageState extends State<ExportLinksPage> {
+class ExportLinksPageState extends State<ExportLinksPage> {
   ExportStudioApi get _api => widget.api ?? ExportStudioApi.instance;
 
   List<ExportLinkInfo>? _items;
@@ -117,7 +125,11 @@ class _ExportLinksPageState extends State<ExportLinksPage> {
         _error = r.error;
       }
     });
+    if (_items != null) widget.onItems?.call(_items!);
   }
+
+  /// "Share link" (the exports page's hero button).
+  Future<void> create() => _new();
 
   String? _urlOf(ExportLinkInfo l) => l.url ?? (_tokens[l.id] == null ? null : exportLinkUrl(_tokens[l.id]!));
 
@@ -144,6 +156,7 @@ class _ExportLinksPageState extends State<ExportLinksPage> {
       _busy = null;
       if (r.ok) _items = [for (final x in _items ?? const <ExportLinkInfo>[]) x.id == l.id ? r.data! : x];
     });
+    if (_items != null) widget.onItems?.call(_items!);
     showAppNotice(r.ok ? tx('exs_link_revoked_done', 'Link revoked', 'أُلغي الرابط') : r.error!, error: !r.ok);
   }
 
@@ -186,11 +199,60 @@ class _ExportLinksPageState extends State<ExportLinksPage> {
     }
   }
 
+  List<Widget> _content(BuildContext context) {
+    final items = _items;
+    final now = DateTime.now().toUtc();
+    return [
+      if (_missing)
+        ExportsLoadError(message: _error ?? '', missing: true)
+      else if (items == null && _error != null)
+        ExportsLoadError(message: _error!, onRetry: _load)
+      else if (items == null)
+        const AppListSkeleton(items: 4, padding: EdgeInsets.zero)
+      else if (items.isEmpty)
+        AppEmpty(
+          icon: Icons.link_rounded,
+          title: tx('exs_links_empty', 'No shared links yet', 'لا روابط مشاركة بعد'),
+          message: tx('exs_links_empty_sub', 'Share a file with a link that expires on its own. Whoever opens it signs in first.',
+              'شارك ملفًا برابط تنتهي صلاحيته تلقائيًا، ومن يفتحه يسجّل الدخول أولًا.'),
+          actionLabel: tx('exs_link_new', 'New link', 'رابط جديد'),
+          onAction: _new,
+        )
+      else ...[
+        if (_error != null) ...[
+          AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: context.colors.danger),
+          AppSpace.gapSm,
+        ],
+        // the reference's links card: a row per link, the one-time note at the foot
+        SupCard(
+          title: exportLinksTitle(),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, l) in items.indexed)
+              ExportLinkCard(
+                info: l,
+                nowUtc: now,
+                url: _urlOf(l),
+                busy: _busy == l.id,
+                divider: i < items.length - 1,
+                onCopy: _urlOf(l) == null ? null : () => _copy(_urlOf(l)!),
+                onRevoke: () => _revoke(l),
+              ),
+            AppSpace.gapSm,
+            Text(
+              tx('a2f_links_note', 'A link is shown once, when it is made. It lasts at most {d}.', 'الرابط يظهر مرة وحدة وقت الإنشاء. أقصى صلاحية {d}.')
+                  .replaceAll('{d}', exportDaysLabel(kExportLinkDays.last)),
+              style: AppType.meta(context),
+            ),
+          ]),
+        ),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _items;
-    final now = DateTime.now().toUtc();
-    final untokened = items != null && items.any((l) => l.activeAt(now) && _urlOf(l) == null);
+    if (widget.embedded) return ListView(padding: SupPage.bodyPadding(context), children: _content(context));
     // redesign A1 (AdmData exports): the signed-in role's hero; the kill switch stays on the page key
     return SupPage(
       pageKey: const ValueKey(kExportLinksKey),
@@ -209,49 +271,7 @@ class _ExportLinksPageState extends State<ExportLinksPage> {
       body: LayoutBuilder(
         builder: (context, box) => AppRefresh(
           onRefresh: _load,
-          child: ListView(
-            padding: exportsListPadding(box.maxWidth, bottom: 96),
-            children: [
-              if (_missing)
-                ExportsLoadError(message: _error ?? '', missing: true)
-              else if (items == null && _error != null)
-                ExportsLoadError(message: _error!, onRetry: _load)
-              else if (items == null)
-                const AppListSkeleton(items: 4, padding: EdgeInsets.zero)
-              else if (items.isEmpty)
-                AppEmpty(
-                  icon: Icons.link_rounded,
-                  title: tx('exs_links_empty', 'No shared links yet', 'لا روابط مشاركة بعد'),
-                  message: tx('exs_links_empty_sub', 'Share a file with a link that expires on its own. Whoever opens it signs in first.',
-                      'شارك ملفًا برابط تنتهي صلاحيته تلقائيًا، ومن يفتحه يسجّل الدخول أولًا.'),
-                  actionLabel: tx('exs_link_new', 'New link', 'رابط جديد'),
-                  onAction: _new,
-                )
-              else ...[
-                if (untokened) ...[
-                  AppBanner(
-                    icon: Icons.info_outline_rounded,
-                    text: tx('exs_link_once_note', 'A link is shown once, when it is made. To share a file again, make a new link.',
-                        'يظهر الرابط مرة واحدة عند إنشائه. لمشاركة الملف مرة أخرى أنشئ رابطًا جديدًا.'),
-                  ),
-                  AppSpace.gapSm,
-                ],
-                if (_error != null) ...[
-                  AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: context.colors.danger),
-                  AppSpace.gapSm,
-                ],
-                for (final l in items)
-                  ExportLinkCard(
-                    info: l,
-                    nowUtc: now,
-                    url: _urlOf(l),
-                    busy: _busy == l.id,
-                    onCopy: _urlOf(l) == null ? null : () => _copy(_urlOf(l)!),
-                    onRevoke: () => _revoke(l),
-                  ),
-              ],
-            ],
-          ),
+          child: ListView(padding: exportsListPadding(box.maxWidth, bottom: 96), children: _content(context)),
         ),
       ),
     );
@@ -262,10 +282,11 @@ class _ExportLinksPageState extends State<ExportLinksPage> {
 //  Card + link box
 // ═════════════════════════════════════════════════════════════════════════════
 
-/// One link. [url] (or [ExportLinkInfo.url]) is known only right after the link was made; [onCopy] then copies it.
-/// An active link can be revoked.
+/// One link as a row of the links card (the reference's `.su-row`): the file, who may open it, when it ends and how
+/// often it was downloaded, its state, then Copy (only right after it was made) and Revoke (while it is active).
+/// [url] (or [ExportLinkInfo.url]) is known only right after the link was made.
 class ExportLinkCard extends StatelessWidget {
-  const ExportLinkCard({super.key, required this.info, required this.nowUtc, this.url, this.busy = false, this.onCopy, this.onRevoke});
+  const ExportLinkCard({super.key, required this.info, required this.nowUtc, this.url, this.busy = false, this.onCopy, this.onRevoke, this.divider = false});
 
   final ExportLinkInfo info;
   final DateTime nowUtc;
@@ -273,81 +294,46 @@ class ExportLinkCard extends StatelessWidget {
   final bool busy;
   final VoidCallback? onCopy, onRevoke;
 
+  /// A hairline under the row (every row of the card but the last).
+  final bool divider;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final l = info;
-    final meta = AppType.meta(context);
-    final fmt = exportFormatOf(l.fileName);
-    final fmtColor = exportFormatColor(context, fmt);
     final active = l.activeAt(nowUtc);
     final link = url ?? l.url;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: AppCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: fmtColor.withValues(alpha: 0.12), borderRadius: AppRadius.chipAll),
-              child: Icon(exportFormatIcon(fmt), color: fmtColor, size: AppIconSize.md),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text((l.fileName ?? '').isEmpty ? tx('exs_link_file', 'File', 'ملف') : l.fileName!,
-                    maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600)),
-                Text(
-                  [
-                    exportFormatLabel(fmt),
-                    if (l.size != null) exportLtr(exportSizeLabel(l.size!)),
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: meta,
-                ),
-              ]),
-            ),
-          ]),
-          const SizedBox(height: AppSpace.xs),
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            ExportTintPill(exportAudienceLabel(l.audience), color: c.charcoal, icon: exportAudienceIcon(l.audience)),
-            ExportTintPill(
-              exportLinkStateText(l, nowUtc),
-              color: exportLinkStateColor(context, l, nowUtc),
-              icon: l.revoked ? Icons.link_off_rounded : (active ? Icons.timer_outlined : Icons.timer_off_outlined),
-            ),
-            Text(
-              (l.downloadCount == 1 ? tx('exs_link_downloads_1', '1 download', 'تنزيل واحد') : tx('exs_link_downloads_n', '{n} downloads', '{n} تنزيلات'))
-                  .replaceAll('{n}', '${l.downloadCount}'),
-              style: meta,
-            ),
-            if (l.createdAt != null)
-              Text(tx('exs_link_created', 'Made {t}', 'أُنشئ {t}').replaceAll('{t}', AppTime.dateTime(l.createdAt!)), style: meta),
-          ]),
-          if (active && link != null) ...[
-            AppSpace.gapSm,
-            ExportLinkUrlBox(url: link),
-          ],
-          if (active) ...[
-            const SizedBox(height: AppSpace.xs),
-            Divider(height: 1, color: c.divider),
-            const SizedBox(height: AppSpace.xxs),
-            Wrap(spacing: AppSpace.xxs, children: [
-              if (link != null && onCopy != null)
-                ExportActionButton(icon: Icons.copy_rounded, label: tx('exs_link_copy', 'Copy link', 'نسخ الرابط'), onPressed: onCopy),
-              ExportActionButton(
-                icon: Icons.link_off_rounded,
-                label: tx('exs_revoke', 'Revoke', 'إلغاء الرابط'),
-                color: c.danger,
-                busy: busy,
-                onPressed: onRevoke,
-              ),
-            ]),
-          ],
-        ]),
+    final downloads = countText(l.downloadCount,
+        ar1: 'تنزيل واحد', ar2: 'تنزيلان', arFew: '{n} تنزيلات', arMany: '{n} تنزيل', ar0: 'بدون تنزيل',
+        en1: '1 download', en: '{n} downloads', en0: 'No downloads');
+    final state = l.revoked
+        ? tx('a2f_link_cancelled', 'Cancelled', 'ملغى')
+        : (l.expiredAt(nowUtc) ? tx('a2f_link_ended', 'Ended', 'انتهى') : tx('exs_link_active', 'Active', 'نشط'));
+    final tone = l.revoked ? AppTone.danger : (active ? AppTone.success : AppTone.neutral);
+    return Container(
+      decoration: BoxDecoration(
+        border: divider ? Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline)) : null,
       ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        SupListRow(
+          icon: Icons.link_rounded,
+          tone: c.kit.primaryTone,
+          divider: false,
+          title: (l.fileName ?? '').isEmpty ? tx('exs_link_file', 'File', 'ملف') : l.fileName!,
+          meta: [exportAudienceLabel(l.audience), exportLinkStateText(l, nowUtc), downloads].join('، '),
+          end: Row(mainAxisSize: MainAxisSize.min, children: [
+            AppStatusBadge(label: state, tone: tone),
+            if (active && link != null && onCopy != null)
+              AppIconButton(icon: Icons.copy_rounded, tooltip: tx('exs_link_copy', 'Copy link', 'نسخ الرابط'), onPressed: onCopy),
+            if (active && onRevoke != null)
+              AppIconButton(icon: Icons.link_off_rounded, tooltip: tx('exs_revoke', 'Revoke', 'إلغاء الرابط'), busy: busy, onPressed: onRevoke),
+          ]),
+        ),
+        if (active && link != null) ...[
+          ExportLinkUrlBox(url: link),
+          AppSpace.gapSm,
+        ],
+      ]),
     );
   }
 }

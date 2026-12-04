@@ -26,6 +26,8 @@ import 'package:flutter_education_app/design/export/export_studio_model.dart';
 import 'package:flutter_education_app/design/export/table_export_model.dart' show tx;
 import 'package:flutter_education_app/features/admin/adm_kit.dart' show admRoleAny;
 import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_parts_f.dart' show supGrid;
+import 'package:flutter_education_app/core/plural.dart';
 
 import 'package:flutter_education_app/features/data_lab/data_lab_saver_io.dart' if (dart.library.html) 'package:flutter_education_app/features/data_lab/data_lab_saver_web.dart' as saver;
 import 'package:flutter_education_app/features/exports/export_links_page.dart' show exportContextOrg;
@@ -196,15 +198,21 @@ Future<bool> downloadExportRun(ExportRunInfo run, {ExportStudioApi? api}) async 
 // ═════════════════════════════════════════════════════════════════════════════
 
 class ExportSchedulesPage extends StatefulWidget {
-  const ExportSchedulesPage({super.key, this.api});
+  const ExportSchedulesPage({super.key, this.api, this.embedded = false, this.onItems});
 
   final ExportStudioApi? api;
 
+  /// A tab of the exports page (ExportsCenterPage): the list only, no page frame and no "New" button (the hero's).
+  final bool embedded;
+
+  /// The schedules each time they change (the exports page's figures).
+  final ValueChanged<List<ExportScheduleInfo>>? onItems;
+
   @override
-  State<ExportSchedulesPage> createState() => _ExportSchedulesPageState();
+  State<ExportSchedulesPage> createState() => ExportSchedulesPageState();
 }
 
-class _ExportSchedulesPageState extends State<ExportSchedulesPage> {
+class ExportSchedulesPageState extends State<ExportSchedulesPage> {
   ExportStudioApi get _api => widget.api ?? ExportStudioApi.instance;
 
   List<ExportScheduleInfo>? _items;
@@ -234,7 +242,16 @@ class _ExportSchedulesPageState extends State<ExportSchedulesPage> {
       }
       if (d.ok) _datasets = {for (final x in d.data!) x.key: x};
     });
+    _report();
   }
+
+  void _report() {
+    final items = _items;
+    if (items != null) widget.onItems?.call(items);
+  }
+
+  /// "Schedule a report" (the exports page's hero button).
+  Future<void> create() => _edit(null);
 
   String? _titleOf(ExportScheduleInfo s) => _datasets[s.dataset]?.title(AppConfig.lang);
 
@@ -242,6 +259,7 @@ class _ExportSchedulesPageState extends State<ExportSchedulesPage> {
     final list = _items;
     if (list == null) return;
     setState(() => _items = [for (final x in list) x.id == s.id ? s : x]);
+    _report();
   }
 
   Future<void> _toggle(ExportScheduleInfo s) async {
@@ -288,6 +306,7 @@ class _ExportSchedulesPageState extends State<ExportSchedulesPage> {
       _busy = null;
       if (r.ok) _items = [for (final x in _items ?? const <ExportScheduleInfo>[]) if (x.id != s.id) x];
     });
+    _report();
     showAppNotice(r.ok ? tx('exs_sched_deleted', 'Schedule deleted', 'حُذفت الجدولة') : r.error!, error: !r.ok);
   }
 
@@ -295,9 +314,58 @@ class _ExportSchedulesPageState extends State<ExportSchedulesPage> {
     showAppSheet<void>(context, (_) => _RunsSheet(api: _api, schedule: s));
   }
 
+  List<Widget> _content(BuildContext context, double width) {
+    final items = _items;
+    return [
+      if (_missing)
+        ExportsLoadError(message: _error ?? '', missing: true)
+      else if (items == null && _error != null)
+        ExportsLoadError(message: _error!, onRetry: _load)
+      else if (items == null)
+        const AppListSkeleton(items: 4, padding: EdgeInsets.zero)
+      else if (items.isEmpty)
+        AppEmpty(
+          icon: Icons.event_repeat_rounded,
+          title: tx('exs_sched_empty', 'No scheduled exports yet', 'لا تصديرات مجدولة بعد'),
+          message: tx('exs_sched_empty_sub', 'Schedule an export to get a fresh file every day, week or month.',
+              'جدوِل تصديرًا لتصلك نسخة حديثة كل يوم أو أسبوع أو شهر.'),
+          actionLabel: tx('exs_sched_new', 'New schedule', 'جدولة جديدة'),
+          onAction: () => _edit(null),
+        )
+      else ...[
+        if (_error != null) ...[
+          AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: context.colors.danger),
+          AppSpace.gapSm,
+        ],
+        // the reference's `.da-sch` cards, three to a row on a wide page
+        supGrid(width, [
+          for (final s in items)
+            ExportScheduleCard(
+              info: s,
+              datasetTitle: _titleOf(s),
+              busy: _busy == s.id,
+              onToggle: () => _toggle(s),
+              onRunNow: () => _runNow(s),
+              onRuns: () => _runs(s),
+              onEdit: () => _edit(s),
+              onDelete: () => _delete(s),
+            ),
+        ]),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _items;
+    if (widget.embedded) {
+      return LayoutBuilder(
+        builder: (context, box) {
+          final pad = SupPage.bodyPadding(context);
+          return ListView(padding: pad, children: _content(context, box.maxWidth - pad.horizontal));
+        },
+      );
+    }
     // redesign A1 (AdmData exports): the signed-in role's hero; the kill switch stays on the page key
     return SupPage(
       pageKey: const ValueKey(kExportSchedulesKey),
@@ -314,46 +382,13 @@ class _ExportSchedulesPageState extends State<ExportSchedulesPage> {
               label: Text(tx('exs_sched_new', 'New schedule', 'جدولة جديدة')),
             ),
       body: LayoutBuilder(
-        builder: (context, box) => AppRefresh(
-          onRefresh: _load,
-          child: ListView(
-            padding: exportsListPadding(box.maxWidth, bottom: 96),
-            children: [
-              if (_missing)
-                ExportsLoadError(message: _error ?? '', missing: true)
-              else if (items == null && _error != null)
-                ExportsLoadError(message: _error!, onRetry: _load)
-              else if (items == null)
-                const AppListSkeleton(items: 4, padding: EdgeInsets.zero)
-              else if (items.isEmpty)
-                AppEmpty(
-                  icon: Icons.event_repeat_rounded,
-                  title: tx('exs_sched_empty', 'No scheduled exports yet', 'لا تصديرات مجدولة بعد'),
-                  message: tx('exs_sched_empty_sub', 'Schedule an export to get a fresh file every day, week or month.',
-                      'جدوِل تصديرًا لتصلك نسخة حديثة كل يوم أو أسبوع أو شهر.'),
-                  actionLabel: tx('exs_sched_new', 'New schedule', 'جدولة جديدة'),
-                  onAction: () => _edit(null),
-                )
-              else ...[
-                if (_error != null) ...[
-                  AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: context.colors.danger),
-                  AppSpace.gapSm,
-                ],
-                for (final s in items)
-                  ExportScheduleCard(
-                    info: s,
-                    datasetTitle: _titleOf(s),
-                    busy: _busy == s.id,
-                    onToggle: () => _toggle(s),
-                    onRunNow: () => _runNow(s),
-                    onRuns: () => _runs(s),
-                    onEdit: () => _edit(s),
-                    onDelete: () => _delete(s),
-                  ),
-              ],
-            ],
-          ),
-        ),
+        builder: (context, box) {
+          final pad = exportsListPadding(box.maxWidth, bottom: 96);
+          return AppRefresh(
+            onRefresh: _load,
+            child: ListView(padding: pad, children: _content(context, box.maxWidth - pad.horizontal)),
+          );
+        },
       ),
     );
   }
@@ -363,7 +398,9 @@ class _ExportSchedulesPageState extends State<ExportSchedulesPage> {
 //  Card
 // ═════════════════════════════════════════════════════════════════════════════
 
-/// One schedule with its actions. [onToggle] pauses an active schedule and resumes a paused one.
+/// One schedule (the reference's `.da-sch`): its name and state, when it runs and where the file goes, the next run
+/// (or why it stopped), then Run now · Files · pause / resume, with Edit and Delete under "more".
+/// [onToggle] pauses an active schedule and resumes a paused one.
 class ExportScheduleCard extends StatelessWidget {
   const ExportScheduleCard({
     super.key,
@@ -387,82 +424,76 @@ class ExportScheduleCard extends StatelessWidget {
     final c = context.colors;
     final s = info;
     final meta = AppType.meta(context);
-    Widget line(IconData icon, String text, {int maxLines = 1, TextDirection? dir}) => Padding(
-          padding: const EdgeInsets.only(top: AppSpace.xxs),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(padding: const EdgeInsets.only(top: 2), child: Icon(icon, size: AppIconSize.sm, color: c.textLight)),
-            const SizedBox(width: AppSpace.xs),
-            Expanded(child: Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis, textDirection: dir, style: meta)),
-          ]),
-        );
-    final fmtColor = exportFormatColor(context, s.format);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: AppCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: fmtColor.withValues(alpha: 0.12), borderRadius: AppRadius.chipAll),
-              child: Icon(exportFormatIcon(s.format), color: fmtColor, size: AppIconSize.md),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(s.name.isEmpty ? (datasetTitle ?? s.dataset) : s.name,
-                    maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600)),
-                if ((datasetTitle ?? s.dataset).isNotEmpty)
-                  Text(datasetTitle ?? s.dataset, maxLines: 1, overflow: TextOverflow.ellipsis, style: meta),
-              ]),
-            ),
-            const SizedBox(width: AppSpace.xs),
-            s.paused
-                ? ExportTintPill(tx('exs_sched_status_paused', 'Paused', 'متوقفة'), color: c.warning, icon: Icons.pause_circle_rounded)
-                : ExportTintPill(tx('exs_sched_status_active', 'Active', 'نشطة'), color: c.success, icon: Icons.play_circle_rounded),
-          ]),
-          const SizedBox(height: AppSpace.xs),
-          line(Icons.schedule_rounded, exportScheduleCadence(s), maxLines: 2),
-          if (!s.paused && s.nextRunAt != null)
-            line(Icons.event_rounded, tx('exs_sched_next', 'Next file: {t}', 'الملف التالي: {t}').replaceAll('{t}', AppTime.dateTime(s.nextRunAt!))),
-          line(Icons.translate_rounded, '${exportFormatLabel(s.format)} · ${exportLangLabel(s.lang)}'),
-          if (s.delivery == 'email')
-            line(Icons.mail_outline_rounded,
-                tx('exs_sched_email_to', 'E-mailed to {list}', 'يُرسل بالبريد إلى {list}')
-                    .replaceAll('{list}', s.recipients.isEmpty ? tx('exs_sched_email_me', 'your e-mail', 'بريدك') : s.recipients.join(', ')),
-                maxLines: 2)
-          else
-            line(Icons.inbox_rounded, tx('exs_sched_keep', 'Kept in your exports list', 'يُحفظ في قائمة تصديراتك')),
-          if (s.lastStatus != null)
-            line(exportRunStatusIcon(s.lastStatus!),
-                tx('exs_sched_last', 'Last file: {status}', 'آخر ملف: {status}').replaceAll('{status}',
-                    '${exportRunStatusLabel(s.lastStatus!)}${s.lastRunAt == null ? '' : ' · ${AppTime.dateTime(s.lastRunAt!)}'}')),
-          if (s.paused) ...[
-            AppSpace.gapXs,
-            AppBanner(icon: Icons.pause_circle_outline_rounded, text: exportPauseReasonText(s.pauseReason), color: c.warning),
-          ],
-          const SizedBox(height: AppSpace.xs),
-          Divider(height: 1, color: c.divider),
-          const SizedBox(height: AppSpace.xxs),
-          Wrap(spacing: AppSpace.xxs, runSpacing: 0, children: [
-            ExportActionButton(
-              icon: s.paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-              label: s.paused ? tx('exs_resume', 'Resume', 'استئناف') : tx('exs_pause', 'Pause', 'إيقاف مؤقت'),
-              busy: busy,
-              onPressed: onToggle,
-            ),
-            ExportActionButton(icon: Icons.bolt_rounded, label: tx('exs_run_now', 'Run now', 'تشغيل الآن'), onPressed: busy ? null : onRunNow),
-            ExportActionButton(icon: Icons.folder_open_rounded, label: tx('exs_files', 'Files', 'الملفات'), onPressed: onRuns),
-            ExportActionButton(icon: Icons.edit_rounded, label: tx('exs_edit', 'Edit', 'تعديل'), onPressed: busy ? null : onEdit),
-            ExportActionButton(
-              icon: Icons.delete_outline_rounded,
-              label: tx('exs_delete', 'Delete', 'حذف'),
-              color: c.danger,
-              onPressed: busy ? null : onDelete,
-            ),
-          ]),
+    final delivery = s.delivery == 'email'
+        ? (s.recipients.length <= 1
+            ? tx('a2f_sch_mail', 'E-mail', 'بريد')
+            : countText(s.recipients.length,
+                ar1: 'بريد لشخص واحد', ar2: 'بريد لشخصين', arFew: 'بريد لـ {n} أشخاص', arMany: 'بريد لـ {n} شخصًا',
+                en1: 'E-mail to 1 person', en: 'E-mail to {n} people'))
+        : tx('a2f_sch_list', 'The files list', 'قائمة الملفات');
+    final known = const {'owner', 'failures', 'permission_revoked'}.contains(s.pauseReason);
+    final next = s.paused
+        ? (known ? '${tx('a2f_sch_stopped', 'Stopped', 'متوقف')}: ${exportPauseReasonText(s.pauseReason)}' : exportPauseReasonText(s.pauseReason))
+        : (s.nextRunAt == null ? null : tx('a2f_sch_next', 'Next: {t}', 'الجاي: {t}').replaceAll('{t}', AppTime.date(s.nextRunAt!, pattern: 'd MMMM')));
+    final title = s.name.isEmpty ? (datasetTitle ?? s.dataset) : s.name;
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Text(title,
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: AppSpace.xs),
+          AppStatusBadge(
+            label: s.paused ? tx('a2f_sch_off', 'Stopped', 'متوقف') : tx('a2f_sch_on', 'Running', 'شغال'),
+            tone: s.paused ? AppTone.danger : AppTone.success,
+          ),
         ]),
-      ),
+        const SizedBox(height: AppSpace.xxs),
+        Text('${exportScheduleCadence(s)}، $delivery · ${exportFormatLabel(s.format)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: meta),
+        if (next != null) Text(next, maxLines: 2, overflow: TextOverflow.ellipsis, style: meta.copyWith(color: s.paused ? c.danger : null)),
+        if (s.lastStatus != null)
+          Text(
+              tx('exs_sched_last', 'Last file: {status}', 'آخر ملف: {status}').replaceAll('{status}',
+                  '${exportRunStatusLabel(s.lastStatus!)}${s.lastRunAt == null ? '' : ' · ${AppTime.dateTime(s.lastRunAt!)}'}'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: meta),
+        const SizedBox(height: AppSpace.sm),
+        Row(children: [
+          Flexible(
+            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              AppButton.secondary(
+                label: tx('a2f_sch_run', 'Run now', 'شغّل الحين'),
+                icon: Icons.play_arrow_rounded,
+                size: AppButtonSize.sm,
+                onPressed: busy || onRunNow == null ? null : onRunNow,
+              ),
+              AppButton.secondary(label: tx('exs_files', 'Files', 'الملفات'), size: AppButtonSize.sm, onPressed: onRuns),
+            ]),
+          ),
+          const SizedBox(width: AppSpace.xxs),
+          AppIconButton(
+            icon: s.paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+            tooltip: s.paused ? tx('exs_resume', 'Resume', 'استئناف') : tx('exs_pause', 'Pause', 'إيقاف مؤقت'),
+            busy: busy,
+            onPressed: onToggle,
+          ),
+          if (onEdit != null || onDelete != null)
+            PopupMenuButton<int>(
+              tooltip: tx('a2f_more', 'More', 'المزيد'),
+              icon: Icon(Icons.more_vert_rounded, color: c.textMedium),
+              enabled: !busy,
+              onSelected: (v) => v == 0 ? onEdit?.call() : onDelete?.call(),
+              itemBuilder: (_) => [
+                if (onEdit != null)
+                  PopupMenuItem(value: 0, child: Text(tx('exs_edit', 'Edit', 'تعديل'))),
+                if (onDelete != null)
+                  PopupMenuItem(value: 1, child: Text(tx('exs_delete', 'Delete', 'حذف'), style: AppType.row(context).copyWith(color: c.danger))),
+              ],
+            ),
+        ]),
+      ]),
     );
   }
 }
