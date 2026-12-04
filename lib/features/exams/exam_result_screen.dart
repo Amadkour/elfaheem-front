@@ -179,7 +179,11 @@ class _PendingBlock extends StatelessWidget {
           child: Stack(alignment: Alignment.center, children: [
             AppProgressRing(value: 0, size: ExamScoreCard.ring, stroke: AppSpace.sm, tone: set.tone, showPercent: false,
                 semanticLabel: t('عند المعلم', 'With the teacher')),
-            Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
               Container(
                 width: AppTouch.min + AppSpace.md,
                 height: AppTouch.min + AppSpace.md,
@@ -188,7 +192,9 @@ class _PendingBlock extends StatelessWidget {
               ),
               AppSpace.gapXs,
               Text(t('عند المعلم', 'With the teacher'), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
-            ]),
+                ]),
+              ),
+            ),
           ]),
         ),
         AppSpace.gapMd,
