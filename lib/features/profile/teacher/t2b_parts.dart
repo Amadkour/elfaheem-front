@@ -49,6 +49,18 @@ class T2bHeroPills extends StatelessWidget {
   }
 }
 
+/// One glass chip that toggles on its own (a section shown or hidden), drawn like a hero pill; null [onTap] = busy.
+class T2bHeroChip extends StatelessWidget {
+  const T2bHeroChip({super.key, required this.label, required this.selected, this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => _HeroPill(item: T2bPill(label), selected: selected, onTap: onTap ?? () {});
+}
+
 class _HeroPill extends StatelessWidget {
   const _HeroPill({required this.item, required this.selected, required this.onTap});
 
