@@ -563,10 +563,14 @@ class _FilterSheetState extends State<AdminFilterSheet> {
                   ),
                 ),
                 const SizedBox(width: AppSpace.sm),
-                AppButton.secondary(
-                  key: const ValueKey('admin.filter_reset'),
-                  label: 'a2g_clear_filters'.tr,
-                  onPressed: _count == 0 ? null : _reset,
+                // shares the row so a long label wraps inside the narrowest sheet
+                Flexible(
+                  child: AppButton.secondary(
+                    key: const ValueKey('admin.filter_reset'),
+                    label: 'a2g_clear_filters'.tr,
+                    expand: true,
+                    onPressed: _count == 0 ? null : _reset,
+                  ),
                 ),
               ],
             ),
@@ -675,19 +679,29 @@ class _TriRow extends StatelessWidget {
   final ValueChanged<bool?> onChanged;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-    child: Row(children: [
-      Expanded(child: Text(label, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600))),
-      AppSpace.gapXs,
-      AppTabs(
-        hug: true,
-        items: [AppTabItem('a2g_all'.tr), AppTabItem(yes), AppTabItem(no)],
-        index: value == null ? 0 : (value! ? 1 : 2),
-        onChanged: (i) => onChanged(i == 0 ? null : i == 1),
+  Widget build(BuildContext context) {
+    Widget tabs({required bool expand}) => AppTabs(
+          hug: !expand,
+          expand: expand,
+          items: [AppTabItem('a2g_all'.tr), AppTabItem(yes), AppTabItem(no)],
+          index: value == null ? 0 : (value! ? 1 : 2),
+          onChanged: (i) => onChanged(i == 0 ? null : i == 1),
+        );
+    final text = Text(label, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600));
+    // the label and the segment side by side; on a narrow sheet (or large text) the segment goes under the label
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+      child: LayoutBuilder(
+        builder: (context, box) => box.maxWidth < AppWidth.control * .9 * MediaQuery.textScalerOf(context).scale(1)
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                text,
+                const SizedBox(height: AppSpace.xxs),
+                tabs(expand: true),
+              ])
+            : Row(children: [Expanded(child: text), AppSpace.gapXs, tabs(expand: false)]),
       ),
-    ]),
-  );
+    );
+  }
 }
 
 class _MiniLoader extends StatelessWidget {

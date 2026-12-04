@@ -1,5 +1,7 @@
 // Redesign split v7/sup2-g (admin students and teachers): demo data near the reference's numbers (AdmStudents,
 // AdmTeachers) on top of FakeApi and the A1 fakes. NextBrain-neutral: EGP, generic names.
+import 'package:dio/dio.dart' show RequestOptions;
+
 import '../fake_api.dart';
 import 'a1_fakes.dart';
 
@@ -92,4 +94,46 @@ Map<String, FakeHandler> gRoutes() => {
         };
       },
       'GET /api/v1/admin/teachers': (_) => {'items': [], 'total': 14, 'page': 1},
+    };
+
+/// GET /api/v1/admin/users/{id} of a student near the reference's account tab: a yearly subscription with history,
+/// two devices, both contacts verified.
+Map<String, dynamic> gStudentDetail(int id) {
+  final now = DateTime.now().toUtc();
+  String at(Duration d) => now.subtract(d).toIso8601String();
+  String ahead(Duration d) => now.add(d).toIso8601String();
+  return {
+    ...gUser(0, 'student'),
+    'id': id,
+    'dob': '2009-07-03',
+    'login_times': 412,
+    'email_verified': true,
+    'phone_verified': true,
+    'created_at': DateTime.utc(2025, 9, 5).toIso8601String(),
+    'last_device_switch_at': at(const Duration(days: 12)),
+    'devices': [
+      {'id': 1, 'device_name': 'iPhone 13, NextBrain app', 'bound_at': at(const Duration(days: 120)), 'last_seen_at': at(const Duration(hours: 2))},
+      {'id': 2, 'device_name': 'Windows laptop, Chrome', 'bound_at': at(const Duration(days: 75)), 'last_seen_at': at(const Duration(days: 12))},
+    ],
+    'subscriptions': [
+      {'id': 9, 'plan_code': 'yearly', 'status': 'active', 'starts_at': at(const Duration(days: 78)), 'ends_at': ahead(const Duration(days: 287)), 'amount': 990, 'currency': 'EGP', 'payment_method': 'card'},
+      {'id': 8, 'plan_code': 'monthly', 'status': 'expired', 'starts_at': at(const Duration(days: 140)), 'ends_at': at(const Duration(days: 110)), 'amount': 0, 'currency': 'EGP', 'payment_method': 'admin', 'granted_by_admin': true},
+    ],
+    'enrollments': [],
+    'payments': [],
+  };
+}
+
+/// The detail's routes: the entity payloads (with `can.manage`) and the admin's user detail.
+Map<String, FakeHandler> gDetailRoutes(Map<String, FakeHandler> entity, Object? Function(RequestOptions o) entities) => {
+      ...gRoutes(),
+      ...entity,
+      'GET /api/v1/entities/students/*': (o) {
+        final r = entities(o);
+        if (r is! Map) return r;
+        return Map<String, dynamic>.from(r)
+          ..['can'] = {'manage': true, 'message': true, 'see_money': true}
+          ..['sections'] = ['courses', 'timeline', 'payments', 'subscriptions'];
+      },
+      'GET /api/v1/admin/users/*': (o) => gStudentDetail(int.parse(o.uri.pathSegments.last)),
     };

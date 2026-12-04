@@ -14,6 +14,9 @@
 //   AdmDangerZone        the dashed danger box (`.ad-dz`): a title, one line and the buttons
 //   AdmOption            a radio card (`.ad-opt`): a ring, a title and one line
 //   AdmSheetHead         a sheet's header: the tinted glyph box, the title and Close
+//   AdmSubHero           a student's subscription card on the hero gradient, its facts on glass (`.as-sub`)
+//   AdmHeroSolidButton   the solid pill on a hero
+//   AdmCourseCover       a course's cover in a pick list (the image, else a block on its accent)
 //
 // Motion: M9 on the pressable pieces (the kit's own buttons and chips); nothing here loops.
 library;
@@ -23,6 +26,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly;
 
 /// The hero's figures of a people list ([role] `student` or `teacher`).
 class AdmUserCounts extends ChangeNotifier {
@@ -290,7 +294,7 @@ class AdmFact extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs + AppSpace.xxs / 2),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
       decoration: BoxDecoration(
         color: plain ? c.cardBg : c.kit.accent(AppAccent.sky).tint.withValues(alpha: .35),
         borderRadius: BorderRadius.circular(AppRadius.control),
@@ -372,7 +376,7 @@ class AdmListLine extends StatelessWidget {
     final t = tone ?? c.kit.accent(AppAccent.sky);
     final l = line;
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs + AppSpace.xxs / 2),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       decoration: BoxDecoration(
         border: last ? null : Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline)),
       ),
@@ -546,6 +550,147 @@ class AdmSheetHead extends StatelessWidget {
           onPressed: onClose ?? () => Navigator.of(context).maybePop(),
         ),
       ]),
+    );
+  }
+}
+
+/// The subscription card of a student's detail (the reference's `.as-sub`): the hero gradient, the title and the
+/// state's badge, the facts on glass two per row, and the actions under them.
+class AdmSubHero extends StatelessWidget {
+  const AdmSubHero({super.key, required this.title, this.badge, required this.facts, this.empty, this.actions = const []});
+
+  final String title;
+  final Widget? badge;
+
+  /// (label, value) pairs; empty with [empty] for a student without a subscription.
+  final List<(String, String)> facts;
+  final String? empty;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final e = empty;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(gradient: c.heroGradient, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          Expanded(child: Text(title, style: AppType.section(context).copyWith(color: c.onHero))),
+          ?badge,
+        ]),
+        const SizedBox(height: AppSpace.sm),
+        if (facts.isEmpty && e != null)
+          Text(e, style: AppType.body(context).copyWith(color: c.onHeroMuted))
+        else
+          LayoutBuilder(builder: (context, box) {
+            final two = box.maxWidth >= AppWidth.chip * 1.75;
+            final w = two ? (box.maxWidth - AppSpace.xs) / 2 : box.maxWidth;
+            return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              for (final (label, value) in facts)
+                Container(
+                  width: w,
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                  decoration: BoxDecoration(
+                    color: c.heroGlass,
+                    borderRadius: BorderRadius.circular(AppRadius.control),
+                    border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+                    Text(value.isEmpty ? '—' : value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
+                  ]),
+                ),
+            ]);
+          }),
+        if (actions.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.sm),
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: actions),
+        ],
+      ]),
+    );
+  }
+}
+
+/// The solid pill on a hero (the reference's white "Grant a subscription").
+class AdmHeroSolidButton extends StatelessWidget {
+  const AdmHeroSolidButton({super.key, required this.label, required this.onTap, this.icon});
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ink = AppAreaScope.of(context).ink;
+    final radius = BorderRadius.circular(AppRadius.pill);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: AppJelly(
+        enabled: onTap != null,
+        child: Material(
+          color: c.cardBg,
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppTouch.min),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (icon != null) ...[Icon(icon, size: AppIconSize.sm, color: ink), AppSpace.gapXs],
+                  Flexible(
+                    child: Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A course cover for a pick list: the image when there is one, else a block on the course's accent.
+class AdmCourseCover extends StatelessWidget {
+  const AdmCourseCover({super.key, this.url, this.seed = 0});
+
+  final String? url;
+  final int seed;
+
+  static const _accents = [AppAccent.mint, AppAccent.pink, AppAccent.sky, AppAccent.grape, AppAccent.sun];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = c.kit.accent(_accents[seed.abs() % _accents.length]);
+    final u = url;
+    const size = AppIconSize.xl + AppSpace.sm;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.control),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: u != null && u.isNotEmpty
+            ? Image.network(u, fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: tone.color))
+            : DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [tone.color.withValues(alpha: .7), tone.color]),
+                ),
+                child: Icon(Icons.menu_book_rounded, size: AppIconSize.sm, color: c.onHero),
+              ),
+      ),
     );
   }
 }
