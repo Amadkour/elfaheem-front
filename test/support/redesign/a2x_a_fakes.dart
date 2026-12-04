@@ -121,7 +121,47 @@ Map<String, dynamic> a2xWithdrawals(String? status) => {
       'total': 5,
     };
 
+const _students = ['ريم الحربي', 'يوسف الشمري', 'مها الزهراني', 'فيصل العنزي'];
+const _courses = ['الفيزياء: قوانين نيوتن', 'القدرات الكمي', 'الإنجليزي من الصفر', 'الرياضيات ٢ ث: الدوال'];
+
+/// One payment of the finance hub (GET /api/v1/admin/finance/payments item).
+Map<String, dynamic> a2xPayment(int i, {bool pending = true}) => {
+      'id': 77182 + i,
+      'amount': const [240.0, 1120.0, 240.0, 450.0][i % 4],
+      'currency': 'EGP',
+      'status': pending ? 'pending' : 'completed',
+      'pending_review': pending,
+      'method': const ['bank_transfer', 'instapay', 'bank_transfer', 'instapay'][i % 4],
+      'kind': 'course',
+      'plan': const ['monthly', 'six_months', 'monthly', 'yearly'][i % 4],
+      'created_at': '2026-11-2${i % 4}T08:00:00',
+      'student': {'id': 30 + i, 'name': _students[i % 4], 'gmail': 'student${i + 1}@example.com', 'phone': '+2010000000${i + 1}'},
+      'course': {'id': 41 + i, 'name': _courses[i % 4], 'name_ar': _courses[i % 4], 'name_en': _courses[i % 4], 'teacher': {'id': 7 + i, 'name': 'أ. ماجد الشهري'}},
+      'transaction_id': 'TX-${90210 + i}',
+      'proof': {
+        'sender_name': _students[i % 4],
+        'sender_phone': '+2010${(55421890 + i * 7731).toString()}',
+        'transfer_reference': const ['ALR-77182', 'SNB-30019', 'STC-55120', 'ALR-77290'][i % 4],
+        'status': pending ? 'pending' : 'approved',
+        'image_url': null,
+      },
+    };
+
+Map<String, dynamic> _agg(int n, double v) => {'count': n, 'by_currency': {'EGP': v}};
+
+/// GET /api/v1/admin/finance/summary.
+Map<String, dynamic> a2xFinanceSummary() => {
+      'payments': {'completed': _agg(6214, 486200), 'pending_transfers': _agg(12, 5240), 'refunded': _agg(38, 4200)},
+      'payouts': {'pending': _agg(7, 28600), 'paid': _agg(41, 184000)},
+    };
+
 Map<String, FakeHandler> a2xRoutes() => {
+      'GET /api/v1/admin/finance/summary': (_) => a2xFinanceSummary(),
+      'GET /api/v1/admin/finance/payments': (o) {
+        final pending = (o.uri.queryParameters['status'] ?? '').contains('pending') || o.uri.queryParameters['pending_review'] == 'true';
+        return {'items': [for (var i = 0; i < 4; i++) a2xPayment(i, pending: pending)], 'total': pending ? 12 : 6214, 'page': 1};
+      },
+      'GET /api/v1/admin/finance/payouts': (_) => {'items': [], 'total': 0, 'page': 1},
       'GET /api/v1/admin/withdrawals': (o) => a2xWithdrawals(o.uri.queryParameters['status']),
       'GET /api/v1/admin/finance/ledger-report': (_) => a2xLedger(),
       'GET /api/v1/admin/overview': (_) => a2xOverview(),

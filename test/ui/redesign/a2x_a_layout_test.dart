@@ -11,6 +11,7 @@ import 'package:flutter_education_app/features/admin/admin_money_p8.dart' show A
 import 'package:flutter_education_app/features/admin/admin_payouts_page.dart';
 import 'package:flutter_education_app/features/admin/admin_recs_page.dart' show RecsWeightsView;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:flutter_education_app/features/admin/admin_finance_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -72,4 +73,5 @@ void main() {
         () => const Material(child: RefundSheet(paymentId: 48199, remaining: 240, currency: 'EGP', superAdmin: true)),
       ));
   testWidgets('payout requests', (t) => layout(t, () => const AdminPayoutsPage()));
+  testWidgets('payments pending', (t) => layout(t, () => const AdminFinancePage()));
 }
