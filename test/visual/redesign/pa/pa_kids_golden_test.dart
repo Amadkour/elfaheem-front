@@ -24,7 +24,11 @@ void main() {
   Future<void> kidsTab(WidgetTester t) => paTap(t, const ValueKey('nav.children'));
 
   testWidgets('pa kids list', (t) => paRender(t, 'kids', () => const ParentDashboardScreen(), storage: storage, act: (t) async {
-        await t.tap(find.text(t.any(find.text('الأبناء')) ? 'الأبناء' : 'Children').last, warnIfMissed: false);
+        // the Children tab in the sidebar (wide) or the bottom bar (phone): the home has the same word on cards
+        final label = t.any(find.text('الأبناء')) ? 'الأبناء' : 'Children';
+        final side = find.byKey(const ValueKey('app.shell.side'));
+        final bar = t.any(side) ? side : find.byKey(const ValueKey('app.shell.bottom'));
+        await t.tap(find.descendant(of: bar, matching: find.text(label)).first, warnIfMissed: false);
         for (var i = 0; i < 10; i++) {
           await t.pump(const Duration(milliseconds: 100));
         }

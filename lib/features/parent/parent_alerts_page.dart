@@ -107,7 +107,7 @@ class _ParentAlertsPageState extends State<ParentAlertsPage> {
     final counts = {for (final k in _prios) k: live.where((a) => a['priority'] == k).length};
     final kit = context.colors.kit;
 
-    final hero = AppHero(
+    final hero = PaHero(
       kicker: 'pl_tab_alerts'.tr,
       title: live.isEmpty
           ? paFmt('pa_alerts_none_title', {'d': appDigits('${p.days}')})

@@ -16,6 +16,8 @@ import 'package:provider/provider.dart';
 
 import '../../config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/analytics/analytics_ui.dart' show anInsightSentence;
 import 'package:flutter_education_app/features/data_lab/data_lab_models.dart' show DlProfile;
 import 'package:flutter_education_app/features/messaging/inbox/unified_inbox.dart' show InboxEntryCard;
@@ -103,7 +105,7 @@ class _ParentChildrenPageState extends State<ParentChildrenPage> {
     final avg = atts.isEmpty ? null : (atts.reduce((a, b) => a + b) / atts.length).round();
     final newAlerts = unread.values.fold<int>(0, (a, b) => a + b);
 
-    final hero = AppHero(
+    final hero = PaHero(
       kicker: 'pa_my_kids'.tr,
       title: paFmt('pa_kids_linked', {'n': appDigits('${all.length}')}),
       subtitle: waiting.isEmpty ? 'pa_kids_sub'.tr : paFmt('pa_kids_waiting', {'name': waiting.first}),
@@ -120,13 +122,19 @@ class _ParentChildrenPageState extends State<ParentChildrenPage> {
       body: PaStack(children: [
         // requests · announcements · offers for the parent: ONE entry into the inbox, as on every role's home
         const InboxEntryCard(padding: EdgeInsets.zero),
-        for (final ch in shown)
-          ParentChildCard(
-            data: ch,
-            profile: p.profiles[(ch['id'] as num).toInt()],
-            profileLoaded: p.profiles.containsKey((ch['id'] as num).toInt()),
-            unreadAlerts: unread[(ch['id'] as num).toInt()] ?? 0,
-          ),
+        // Pa2Kids list: the children side by side (three on a wide screen, two on a tablet, one on a phone)
+        LayoutBuilder(builder: (context, box) {
+          final cols = box.maxWidth >= Breakpoints.desktop * .9 ? 3 : (box.maxWidth >= Breakpoints.mobile ? 2 : 1);
+          return PaGrid(columns: cols, stretch: false, children: [
+            for (final ch in shown)
+              ParentChildCard(
+                data: ch,
+                profile: p.profiles[(ch['id'] as num).toInt()],
+                profileLoaded: p.profiles.containsKey((ch['id'] as num).toInt()),
+                unreadAlerts: unread[(ch['id'] as num).toInt()] ?? 0,
+              ),
+          ]);
+        }),
         Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           AppButton.ghost(label: 'pl_link_another'.tr, icon: Icons.add_link_rounded, onPressed: widget.onOpenLinkTab),
           if (widget.onAddChild != null)
@@ -160,49 +168,74 @@ class ParentChildCard extends StatelessWidget {
     final attention = pr?.courses.where((b) => _needsAttention(b.attendance, b.examAvg)).length ?? 0;
     final needsConsent = data['needs_consent'] == true;
     void openPage() => paPush<void>(context, ParentChildPage(childId: id));
+    final tone = paKidTone(context, id);
+    final c = context.colors;
+    final pad = MediaQuery.sizeOf(context).width < Breakpoints.mobile ? AppSpace.card : AppSpace.cardWide;
+    final courses = pr == null
+        ? null
+        : countText(pr.courses.length,
+            ar0: 'ما فيه دورات', ar1: 'دورة واحدة', ar2: 'دورتين', arFew: '{n} دورات', arMany: '{n} دورة',
+            en0: 'no courses', en1: '1 course', en: '{n} courses');
+    // Pa2 `.kid`: the child's colour as a band on top, the child's tint fading into the card
     return AppCard(
-      variant: AppCardVariant.tint,
-      tone: paKidTone(context, id),
       onTap: openPage,
+      padding: EdgeInsets.zero,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Semantics(
-          button: true,
-          label: name,
-          child: Row(children: [
-            PaKidAvatar(id: id, name: name, size: AppDashSize.avatarSm),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
-                Text(grade.isNotEmpty ? grade : '${'pl_linked_at'.tr} ${plDateTime(data['linked_at'])}',
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-              ]),
+        Container(height: AppBorder.focus * 2.5, color: tone.color),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [tone.tint, c.cardBg],
+              stops: const [0, .35],
             ),
-            const Icon(Icons.chevron_right_rounded),
-          ]),
+          ),
+          child: Padding(
+            padding: pad,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Semantics(
+                button: true,
+                label: name,
+                child: Row(children: [
+                  PaKidAvatar(id: id, name: name, size: AppTouch.min + AppSpace.sm),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+                      Text(grade.isNotEmpty ? grade : '${'pl_linked_at'.tr} ${plDateTime(data['linked_at'])}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                    ]),
+                  ),
+                  const Icon(Icons.chevron_right_rounded),
+                ]),
+              ),
+              if (pr != null) ...[
+                const SizedBox(height: AppSpace.sm),
+                Text(anInsightSentence(pr.progress, pr.attendance, pr.examAvg, mine: false), style: AppType.body(context)),
+              ],
+              if (!profileLoaded)
+                const Padding(padding: EdgeInsets.symmetric(vertical: AppSpace.md), child: AppSkeletonBox(height: AppSpace.xxxl))
+              else if (pr != null)
+                Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.md), child: PaRings(profile: pr)),
+              if (needsConsent) ...[
+                ConsentNeededNotice(onGive: () => paGiveConsent(context, id, name, grade)),
+                const SizedBox(height: AppSpace.sm),
+              ],
+              ParentChildActions(id: id, name: name, needsConsent: needsConsent),
+              if (courses != null || attention > 0 || unreadAlerts > 0) ...[
+                const SizedBox(height: AppSpace.sm),
+                Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+                  if (courses != null) AppStatusBadge(label: courses, tone: AppTone.info),
+                  if (attention > 0)
+                    AppStatusBadge(label: paFmt('pa_attention_courses', {'n': appDigits('$attention')}), tone: AppTone.warning),
+                  if (unreadAlerts > 0)
+                    AppStatusBadge(label: paFmt('pa_new_alerts_n', {'n': appDigits('$unreadAlerts')}), tone: AppTone.danger),
+                ]),
+              ],
+            ]),
+          ),
         ),
-        if (pr != null) ...[
-          const SizedBox(height: AppSpace.sm),
-          Text(anInsightSentence(pr.progress, pr.attendance, pr.examAvg, mine: false), style: AppType.body(context)),
-        ],
-        if (!profileLoaded)
-          const Padding(padding: EdgeInsets.symmetric(vertical: AppSpace.md), child: AppSkeletonBox(height: AppSpace.xxxl))
-        else if (pr != null)
-          Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.md), child: PaRings(profile: pr)),
-        if (needsConsent) ...[
-          ConsentNeededNotice(onGive: () => paGiveConsent(context, id, name, grade)),
-          const SizedBox(height: AppSpace.sm),
-        ],
-        ParentChildActions(id: id, name: name, needsConsent: needsConsent),
-        if (attention > 0 || unreadAlerts > 0) ...[
-          const SizedBox(height: AppSpace.xs),
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-            if (attention > 0)
-              AppStatusBadge(label: paFmt('pa_attention_courses', {'n': appDigits('$attention')}), tone: AppTone.warning),
-            if (unreadAlerts > 0)
-              AppStatusBadge(label: paFmt('pa_new_alerts_n', {'n': appDigits('$unreadAlerts')}), tone: AppTone.danger),
-          ]),
-        ],
       ]),
     );
   }
@@ -310,6 +343,85 @@ class ParentChildActions extends StatelessWidget {
             final p = context.read<ParentLinkProvider>();
             if (await revokeParentConsentFlow(context, id, name)) await p.refreshChildrenAndRequests();
           },
+        ),
+    ]);
+  }
+}
+
+/// The child's other areas as one list (Pa2Kids `screen=detail` "Follow more"): Games · Quran · Grammar · Book a new
+/// subject, each an icon in its area's tone, one line under the name and a chevron. The routes, keys and kill switches
+/// are ParentChildActions' own; [hasAny] says whether the list has a row at all.
+class ParentChildFollowList extends StatelessWidget {
+  const ParentChildFollowList({super.key, required this.id, required this.name, required this.needsConsent, this.onBook});
+
+  final int id;
+  final String name;
+  final bool needsConsent;
+  final VoidCallback? onBook;
+
+  static bool hasAny({bool book = false}) => book || !gamesOff() || !quranOff() || !nahwOff();
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = context.colors.kit;
+    void openTab(Route<void> route) {
+      final p = context.read<ParentLinkProvider>();
+      Navigator.of(context).push(route).then((_) {
+        if (needsConsent) p.refreshChildrenAndRequests();
+      });
+    }
+
+    const chevron = Icon(Icons.chevron_right_rounded, size: AppIconSize.md);
+    final book = onBook;
+    return PaStack(gap: AppSpace.sm, children: [
+      if (!gamesOff())
+        AppTile(
+          key: ValueKey('parent.games.$id'),
+          icon: Icons.sports_esports_outlined,
+          tone: kit.area(AppArea.games).tone,
+          title: gamesLabel(),
+          subtitle: 'pa_follow_games_sub'.tr,
+          trailing: chevron,
+          onTap: () async => openTab(MaterialPageRoute<void>(
+            settings: RouteSettings(name: '/parent/children/$id/games'),
+            builder: (_) => paRole(ParentChildGamesPage(studentId: id, studentName: name)),
+          )),
+        ),
+      if (!quranOff())
+        AppTile(
+          key: ValueKey('parent.quran.$id'),
+          icon: Icons.menu_book_rounded,
+          tone: kit.area(AppArea.quran).tone,
+          title: t('القرآن', 'Quran'),
+          subtitle: 'pa_follow_quran_sub'.tr,
+          trailing: chevron,
+          onTap: () async => openTab(MaterialPageRoute<void>(
+            settings: RouteSettings(name: '/parent/children/$id/quran'),
+            builder: (_) => paRole(QuranProgressPage.child(childId: id, name: name)),
+          )),
+        ),
+      if (!nahwOff())
+        AppTile(
+          key: ValueKey('parent.nahw.$id'),
+          icon: Icons.short_text_rounded,
+          tone: kit.area(AppArea.nahw).tone,
+          title: nahwLabel(),
+          subtitle: 'pa_follow_nahw_sub'.tr,
+          trailing: chevron,
+          onTap: () async => openTab(MaterialPageRoute<void>(
+            settings: RouteSettings(name: '/parent/children/$id/nahw'),
+            builder: (_) => paRole(ParentChildNahwPage(studentId: id, studentName: name)),
+          )),
+        ),
+      if (book != null)
+        AppTile(
+          key: ValueKey('pa.child.follow.book.$id'),
+          icon: Icons.calendar_month_outlined,
+          tone: kit.area(AppArea.sched).tone,
+          title: 'pa_follow_book'.tr,
+          subtitle: 'pa_follow_book_sub'.tr,
+          trailing: chevron,
+          onTap: () async => book(),
         ),
     ]);
   }

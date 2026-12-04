@@ -139,7 +139,10 @@ Map<String, dynamic> paOverview({int kids = 3, bool pulse = true}) {
 
 Map<String, dynamic> paProfile(int id) => {
       'student': {'id': id, 'name': paChildRow(id)['name']},
-      'overall': {'progress': 72, 'attendance': 92, 'exam_avg': 86},
+      'overall': {
+        paReem: {'progress': 72, 'attendance': 92, 'exam_avg': 86},
+        paFaisal: {'progress': 54, 'attendance': 71, 'exam_avg': 64},
+      }[id] ?? {'progress': 35, 'attendance': 100, 'exam_avg': 88},
       'courses': [
         {
           'course': {'id': 1, 'title': 'الرياضيات، مجموعة أ'},

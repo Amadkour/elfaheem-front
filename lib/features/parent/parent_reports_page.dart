@@ -189,7 +189,7 @@ class _ReportsBodyState extends State<_ReportsBody> {
             final ch = rows.isEmpty ? null : rows.first;
             final report = ch == null ? null : Map<String, dynamic>.from(ch[_period] as Map);
             final hero = report == null
-                ? AppHero(title: widget.studentName, bottom: _controls(context, p))
+                ? PaHero(title: widget.studentName, bottom: _controls(context, p))
                 : _ChildHero(
                     childId: widget.studentId!,
                     name: '${(ch!['student'] as Map)['name']}',
@@ -212,7 +212,7 @@ class _ReportsBodyState extends State<_ReportsBody> {
             );
           }
 
-          final hero = AppHero(
+          final hero = PaHero(
             kicker: 'pa_reports_kicker'.tr,
             title: 'pa_reports_title_$_period'.tr,
             subtitle: 'pa_reports_sub'.tr,

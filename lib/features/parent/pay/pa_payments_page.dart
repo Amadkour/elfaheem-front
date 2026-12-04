@@ -241,7 +241,7 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
       if (k.id == _child) kid = k;
     }
     final items = _items;
-    final hero = AppHero(
+    final hero = PaHero(
       kicker: 'pa_payments'.tr,
       title: kid == null ? 'pa_payments'.tr : paFmt('pa_pay_child_title', {'name': kid.firstName}),
       subtitle: 'pa_pay_child_sub'.tr,

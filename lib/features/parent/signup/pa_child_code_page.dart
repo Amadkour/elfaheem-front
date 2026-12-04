@@ -48,7 +48,7 @@ class ParentChildCodePage extends StatelessWidget {
     final wide = paWide(context);
     final name = parentName?.trim() ?? '';
     final hours = code.hours > 0 ? code.hours : 48;
-    final hero = AppHero(
+    final hero = PaHero(
       kicker: 'pa_done'.tr,
       title: name.isEmpty ? 'pa_done_title'.tr : paFmt('pa_welcome_name', {'name': name}),
       subtitle: paFmt(fresh ? 'pa_code_sub_new' : 'pa_code_sub_again', {'name': child.firstName}),

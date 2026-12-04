@@ -27722,5 +27722,15 @@
   "pa_subj_missed": {"en": "missed: {n}", "ar": "فائتة: {n}"},
   "pa_live_now": {"en": "Live now", "ar": "مباشر الحين"},
   "pa_no_account_title": {"en": "Your child has no account?", "ar": "ابنك ما عنده حساب؟"},
-  "pa_no_account_text": {"en": "Register them from their phone or from here; then they get you the link code from \"Profile › Parent\".", "ar": "سجّله من جواله أو من هنا، وبعدها يطلّع لك كود الربط من «الملف الشخصي ‹ ولي الأمر»."}
+  "pa_no_account_text": {"en": "Register them from their phone or from here; then they get you the link code from \"Profile › Parent\".", "ar": "سجّله من جواله أو من هنا، وبعدها يطلّع لك كود الربط من «الملف الشخصي ‹ ولي الأمر»."},
+  "pa_follow_more": {"en": "Follow more", "ar": "تابع أكثر"},
+  "pa_follow_games_sub": {"en": "Stars, badges and rounds", "ar": "النجوم والأوسمة والجولات"},
+  "pa_follow_quran_sub": {"en": "Memorization by surah and juz", "ar": "الحفظ حسب السورة والجزء"},
+  "pa_follow_nahw_sub": {"en": "Levels and lessons", "ar": "المستويات والدروس"},
+  "pa_follow_book": {"en": "Book a new subject", "ar": "احجز مادة جديدة"},
+  "pa_follow_book_sub": {"en": "Continue on the booking page", "ar": "تكمل في صفحة الحجز"},
+  "pa_teachers": {"en": "Teachers", "ar": "المعلمون"},
+  "pa_link_card": {"en": "The link", "ar": "الربط"},
+  "pa_consent_recorded": {"en": "your consent is on record", "ar": "موافقتك مسجّلة"},
+  "pa_open_course": {"en": "Open the whole course", "ar": "افتح الدورة كاملة"}
 }

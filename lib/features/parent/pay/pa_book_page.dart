@@ -133,7 +133,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
     final grade = '${row?['grade_name'] ?? ''}';
     final c = context.colors;
 
-    final hero = AppHero(kicker: 'pa_book_for_child'.tr, title: 'pa_book_title'.tr, subtitle: 'pa_book_sub'.tr);
+    final hero = PaHero(kicker: 'pa_book_for_child'.tr, title: 'pa_book_title'.tr, subtitle: 'pa_book_sub'.tr);
     final who = AppCard(
       title: 'pa_book_who'.tr,
       child: kids.isEmpty

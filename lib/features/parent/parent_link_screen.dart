@@ -237,7 +237,7 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
     final c = context.colors;
     _resetFormIfConfigChanged(p);
     final advanced = p.mode == 'advanced';
-    final hero = AppHero(
+    final hero = PaHero(
       kicker: 'pa_link_child'.tr,
       title: 'pa_link_title'.tr,
       subtitle: 'pl_mode_hint_${p.mode}'.tr,

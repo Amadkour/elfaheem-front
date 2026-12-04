@@ -866,19 +866,54 @@ class PaGrid extends StatelessWidget {
 /// kicker, the title, one sentence; [action] at the end of the text on a wide page (bottom-aligned), under it on a
 /// phone; the [stats] in one row (four: two by two on a phone).
 class PaHero extends StatelessWidget {
-  const PaHero({super.key, required this.title, this.kicker, this.subtitle, this.top, this.action, this.stats = const []});
+  const PaHero({
+    super.key,
+    required this.title,
+    this.kicker,
+    this.subtitle,
+    this.top,
+    this.action,
+    this.actions = const [],
+    this.leading,
+    this.bottom,
+    this.stats = const [],
+    this.statsOnPhone = true,
+    this.icon,
+  });
 
   final String title;
   final String? kicker, subtitle;
   final Widget? top, action;
+
+  /// At most two buttons (AppHero's `actions`): drawn as [action] in a row.
+  final List<Widget> actions;
+
+  /// An avatar before the text (the child's page).
+  final Widget? leading;
+
+  /// Under everything, full width, still on the field (a period switch, a notice).
+  final Widget? bottom;
   final List<Widget> stats;
+  final bool statsOnPhone;
+
+  /// Kept for AppHero callers: the redesign's parent hero draws no glyph.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final wide = paWide(context);
     final set = AppAreaScope.of(context);
-    final k = kicker, sub = subtitle, act = action;
+    final k = kicker, sub = subtitle;
+    final two = actions.take(2).toList();
+    final Widget? act = action ??
+        (two.isEmpty
+            ? null
+            : wide
+                ? Row(mainAxisSize: MainAxisSize.min, children: [
+                    for (var i = 0; i < two.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm), two[i]],
+                  ])
+                : Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: two));
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       if (k != null && k.isNotEmpty) ...[
         Text(k, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -896,21 +931,30 @@ class PaHero extends StatelessWidget {
       ],
     ]);
     final gap = wide ? AppSpace.md : AppSpace.xs;
-    final statRows = stats.isEmpty
+    final lead = leading;
+    final textBlock = lead == null
+        ? text
+        : Row(children: [
+            SizedBox.square(dimension: AppHero.leadingSize(wide), child: lead),
+            SizedBox(width: wide ? AppSpace.md : AppSpace.sm),
+            Expanded(child: text),
+          ]);
+    final statRows = stats.isEmpty || (!wide && !statsOnPhone)
         ? null
         : PaGrid(columns: wide || stats.length != 4 ? stats.length : 2, gap: gap, children: stats);
     final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       if (top != null) ...[top!, SizedBox(height: wide ? AppSpace.sm : AppSpace.xs)],
       if (wide && act != null)
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: text), const SizedBox(width: AppSpace.lg), act])
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: textBlock), const SizedBox(width: AppSpace.lg), act])
       else ...[
-        text,
+        textBlock,
         if (act != null) ...[
           const SizedBox(height: AppSpace.md),
           Align(alignment: AlignmentDirectional.centerStart, child: act),
         ],
       ],
       if (statRows != null) ...[SizedBox(height: wide ? AppSpace.ml : AppSpace.md), statRows],
+      if (bottom != null) ...[const SizedBox(height: AppSpace.md), bottom!],
     ]);
     final overlap = AppHeroOverlap.defaultOverlap(context);
     final pad = EdgeInsetsDirectional.fromSTEB(
