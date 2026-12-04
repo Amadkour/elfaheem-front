@@ -207,25 +207,27 @@ class LivePlanView extends StatelessWidget {
         ),
         AppSpace.gapSm,
       ],
-      LivePlanSummary(plan: p, nowUtc: nowUtc),
-      AppSpace.gapSm,
-      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        PlanFact(icon: Icons.stars_rounded, value: '${p.pricePoints}', label: t('نقطة', 'points')),
-        PlanFact(icon: Icons.event_available_rounded, value: '${p.days}', label: t('يوماً', 'days')),
-        PlanFact(icon: Icons.timer_outlined, value: '${p.freeMinutes}', label: t('دقيقة مجانية بدونها', 'free minutes without it')),
-        if (p.hasDailyCap)
-          PlanFact(
-              key: const ValueKey('live_plan.daily_left'),
-              icon: Icons.today_rounded,
-              value: '${p.dailyLeft}/${p.dailyFreeMinutes}',
-              label: t('دقيقة مجانية متبقية اليوم', 'free minutes left today'),
-              color: p.dailyLeft > 0 ? c.primary : c.warning),
-        PlanFact(
-            icon: Icons.account_balance_wallet_rounded,
-            value: '${p.balance}',
-            label: t('رصيدك', 'your balance'),
-            color: p.canAfford ? c.success : c.warning),
-      ]),
+      if (p.active || !p.needed)
+        LivePlanSummary(plan: p, nowUtc: nowUtc)
+      else
+        PlanHeroMark(plan: p),
+      AppSpace.gapMd,
+      PlanFactRow(label: t('السعر', 'Price'), value: t('${p.pricePoints} نقطة كل ${p.days} يوماً', '${p.pricePoints} points for ${p.days} days')),
+      PlanFactRow(
+          label: t('رصيدك', 'Your balance'),
+          value: t('${p.balance} نقطة', '${p.balance} points'),
+          color: p.canAfford ? null : appInk(context, c.danger)),
+      PlanFactRow(
+          label: t('مجاني بدونها', 'Free without it'),
+          value: t('${p.freeMinutes} دقيقة لكل اجتماع', '${p.freeMinutes} min per meeting'),
+          last: !p.hasDailyCap && onAutoRenew == null),
+      if (p.hasDailyCap)
+        PlanFactRow(
+            key: const ValueKey('live_plan.daily_left'),
+            label: t('متبقي اليوم', 'Left today'),
+            value: t('${p.dailyLeft} من ${p.dailyFreeMinutes} دقيقة', '${p.dailyLeft} of ${p.dailyFreeMinutes} min'),
+            color: p.dailyLeft > 0 ? null : appInk(context, c.warning),
+            last: onAutoRenew == null),
       AppSpace.gapMd,
       Text(
         p.dailyFreeMinutes > 0
@@ -233,7 +235,7 @@ class LivePlanView extends StatelessWidget {
                 'Without the plan each meeting you create is free for its first ${p.freeMinutes} live minutes, up to ${p.dailyFreeMinutes} free minutes a day over all your meetings, then it stops. With the plan your meetings have no time limit for ${p.days} days.')
             : t('بدون الباقة يكون كل اجتماع تنشئه مجانياً لأول ${p.freeMinutes} دقيقة من البث، ثم يتوقف. مع الباقة تصبح اجتماعاتك بلا حد زمني لمدة ${p.days} يوماً.',
                 'Without the plan each meeting you create is free for its first ${p.freeMinutes} live minutes, then it stops. With the plan your meetings have no time limit for ${p.days} days.'),
-        style: AppType.body(context),
+        style: AppType.meta(context),
       ),
       if (p.hasDailyCap) ...[
         AppSpace.gapXs,
@@ -243,24 +245,30 @@ class LivePlanView extends StatelessWidget {
       ],
       if (onAutoRenew != null) ...[
         AppSpace.gapXs,
-        AppSwitchTile(
+        Padding(
           key: const ValueKey('live_plan.auto_renew'),
-          icon: Icons.autorenew_rounded,
-          title: t('جدّد تلقائياً من نقاطي', 'Renew automatically from my points'),
-          subtitle: t('عند انتهاء الباقة تُخصم ${p.pricePoints} نقطة لتمديدها ${p.days} يوماً، إن كفى رصيدك.',
-              'When the plan ends, ${p.pricePoints} points renew it for ${p.days} days, if your balance covers it.'),
-          value: p.autoRenew,
-          onChanged: autoRenewBusy ? null : onAutoRenew,
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t('تجديد تلقائي', 'Renew automatically'), style: AppType.bodyStrong(context)),
+                Text(
+                    t('عند انتهاء الباقة تُخصم ${p.pricePoints} نقطة لتمديدها ${p.days} يوماً، إن كفى رصيدك.',
+                        'When the plan ends, ${p.pricePoints} points renew it for ${p.days} days, if your balance covers it.'),
+                    style: AppType.meta(context)),
+              ]),
+            ),
+            AppSpace.gapSm,
+            AppSwitch(
+                value: p.autoRenew,
+                onChanged: autoRenewBusy ? null : onAutoRenew,
+                semanticLabel: t('تجديد تلقائي', 'Renew automatically')),
+          ]),
         ),
       ],
       if (insufficient) ...[
         AppSpace.gapSm,
-        AppBanner(
-          icon: Icons.account_balance_wallet_outlined,
-          color: c.warning,
-          text: '${pointsCodeText('points_insufficient')}: ${t('ينقصك ${p.shortfall} نقطة', 'you need ${p.shortfall} more points')}',
-          action: onWallet == null ? null : TextButton(onPressed: onWallet, child: Text(t('المحفظة', 'Wallet'))),
-        ),
+        PlanShortPill(text: t('ينقصك ${p.shortfall} نقطة', 'You need ${p.shortfall} more points')),
       ],
       if (error != null) ...[
         AppSpace.gapSm,
@@ -274,8 +282,7 @@ class LivePlanView extends StatelessWidget {
           expand: true,
           label: p.active
               ? t('مدّد ${p.days} يوماً · ${p.pricePoints} نقطة', 'Extend ${p.days} days · ${p.pricePoints} points')
-              : t('اشترك · ${p.pricePoints} نقطة', 'Subscribe · ${p.pricePoints} points'),
-          icon: Icons.workspace_premium_rounded,
+              : t('فعّلها بـ ${p.pricePoints} نقطة', 'Activate for ${p.pricePoints} points'),
           busy: busy,
           onPressed: busy ? null : onSubscribe,
         ),
@@ -287,40 +294,73 @@ class LivePlanView extends StatelessWidget {
   }
 }
 
-/// A small fact pill (icon · value · label) that wraps its text instead of overflowing on a phone: the input well
-/// with a hairline, the icon in the fact's tone, the value as a tabular figure.
-class PlanFact extends StatelessWidget {
-  const PlanFact({super.key, required this.icon, required this.value, required this.label, this.color});
+/// The plan's mark: the pink video tile, "Private meetings with your friends" and what the free part is.
+class PlanHeroMark extends StatelessWidget {
+  const PlanHeroMark({super.key, required this.plan});
 
-  final IconData icon;
-  final String value, label;
+  final LivePlan plan;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = context.colors.kit;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      AppIconBox(icon: Icons.videocam_outlined, tone: kit.accent(AppAccent.pink), solid: true, size: AppIconSize.hero),
+      AppSpace.gapSm,
+      Text(t('اجتماعات خاصة مع أصحابك', 'Private meetings with your friends'),
+          textAlign: TextAlign.center, style: AppType.section(context)),
+      const SizedBox(height: AppSpace.xxs),
+      Text(t('بلا حد زمني لمدة ${plan.days} يوماً', 'No time limit for ${plan.days} days'),
+          textAlign: TextAlign.center, style: AppType.meta(context)),
+    ]);
+  }
+}
+
+/// One "label ... value" line of the plan, parted from the next by a hairline.
+class PlanFactRow extends StatelessWidget {
+  const PlanFactRow({super.key, required this.label, required this.value, this.color, this.last = false});
+
+  final String label, value;
   final Color? color;
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final col = color ?? c.primary;
     return Container(
-      constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.md, AppSpace.xs),
-      decoration: BoxDecoration(
-        color: c.inputBg,
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        border: Border.all(color: c.divider, width: AppBorder.hairline),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: AppIconSize.sm, color: appInk(context, col)),
-        const SizedBox(width: AppSpace.xs),
-        Flexible(
-          child: Text.rich(
-            TextSpan(children: [
-              TextSpan(text: value, style: AppType.figure(context).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-              TextSpan(text: ' $label', style: AppType.meta(context)),
-            ]),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+      decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
+      child: Row(children: [
+        Flexible(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium))),
+        AppSpace.gapSm,
+        Expanded(
+          child: Text(value,
+              textAlign: TextAlign.end,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.bodyStrong(context).copyWith(color: color ?? c.textDark)),
         ),
+      ]),
+    );
+  }
+}
+
+/// "You need N more points": the danger-tinted pill with the warning mark.
+class PlanShortPill extends StatelessWidget {
+  const PlanShortPill({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      key: const ValueKey('live_plan.short'),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.md),
+      decoration: BoxDecoration(color: c.danger.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.tile)),
+      child: Row(children: [
+        Icon(Icons.warning_amber_rounded, size: AppIconSize.md, color: appInk(context, c.danger)),
+        AppSpace.gapSm,
+        Expanded(child: Text(text, style: AppType.bodyStrong(context).copyWith(color: appInk(context, c.danger)))),
       ]),
     );
   }
