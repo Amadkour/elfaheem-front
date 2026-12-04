@@ -238,35 +238,48 @@ class WzWeekStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final set = AppAreaScope.of(context);
-    return Row(children: [
+    // Tea1Wizard: tall day tiles; a day with a class on the area gradient with its time in a glass pill, an empty
+    // day on the input well with a dashed edge
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (var i = 0; i < days.length; i++) ...[
-        if (i > 0) const SizedBox(width: AppSpace.xxs),
+        if (i > 0) const SizedBox(width: AppSpace.xs),
         Expanded(
           child: Semantics(
             label: days[i].$2 == null ? days[i].$1 : '${days[i].$1} ${days[i].$2}',
             excludeSemantics: true,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs, horizontal: AppSpace.xxs),
-              decoration: BoxDecoration(
-                gradient: days[i].$2 == null ? null : LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [set.a, set.b]),
-                color: days[i].$2 == null ? c.cardBg : null,
-                borderRadius: BorderRadius.circular(AppRadius.control),
-                border: days[i].$2 == null ? Border.all(color: c.kit.line, width: AppBorder.strong) : null,
-              ),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(days[i].$1,
-                      maxLines: 1,
-                      style: AppType.label(context).copyWith(color: days[i].$2 == null ? c.textMedium : c.onHero, fontWeight: FontWeight.w600)),
+            child: () {
+              final on = days[i].$2 != null;
+              final tile = Container(
+                constraints: const BoxConstraints(minHeight: AppTouch.primary * 1.8),
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.xxs),
+                decoration: BoxDecoration(
+                  gradient: on ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [set.a, set.b]) : null,
+                  color: on ? null : c.inputBg,
+                  borderRadius: BorderRadius.circular(AppRadius.tile),
+                  boxShadow: on ? AppShadow.card(context) : null,
                 ),
-                const SizedBox(height: AppSpace.xxs),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(days[i].$2 ?? ' ', maxLines: 1, style: AppType.meta(context).copyWith(color: c.onHero)),
-                ),
-              ]),
-            ),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(days[i].$1,
+                        maxLines: 1,
+                        style: AppType.label(context).copyWith(color: on ? c.onHero : c.textMedium, fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
+                  ),
+                  if (on) ...[
+                    const SizedBox(height: AppSpace.xs),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                      decoration: BoxDecoration(color: c.onHero.withValues(alpha: .2), borderRadius: BorderRadius.circular(AppRadius.pill)),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(days[i].$2!, maxLines: 1, style: AppType.meta(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                  ],
+                ]),
+              );
+              return on ? tile : WzDashedBox(child: tile);
+            }(),
           ),
         ),
       ],
