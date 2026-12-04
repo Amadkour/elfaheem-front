@@ -27779,5 +27779,10 @@
   "s7m_led_games": {"en": "From games and Nahw", "ar": "من الألعاب والنحو"},
   "s7m_led_reward": {"en": "A reward", "ar": "مكافأة"},
   "s7m_led_grant": {"en": "A grant for you", "ar": "منحة لك"},
-  "s7m_led_refund": {"en": "Back to you", "ar": "رجعت لك"}
+  "s7m_led_refund": {"en": "Back to you", "ar": "رجعت لك"},
+  "s7m_item_about_summary": {"en": "About this summary", "ar": "عن هذا الملخص"},
+  "s7m_item_about_notes": {"en": "About these notes", "ar": "عن هذه المذكرة"},
+  "s7m_item_about_ebook": {"en": "About this book", "ar": "عن هذا الكتاب"},
+  "s7m_item_about_other": {"en": "About this file", "ar": "عن هذا الملف"},
+  "s7m_item_off": {"en": "Buying is paused right now. Come back to it later.", "ar": "الشراء موقف الحين، ارجع له بعدين."}
 }

@@ -16,6 +16,7 @@ import 'package:flutter_education_app/features/courses/course_filters.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/store/store_models.dart';
 import 'package:flutter_education_app/features/store/store_tab.dart';
+import 'package:flutter_education_app/features/store/store_item_page.dart';
 import 'package:flutter_education_app/features/payments/points/points_api.dart';
 import 'package:flutter_education_app/features/payments/points/points_wallet_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -136,6 +137,45 @@ void main() {
 
   testWidgets('wallet', (tester) async {
     await kitRender(tester, 'stu_wallet', wallet, storage: storage, modes: const [false]);
+  });
+
+
+  StoreItem detail() => StoreItem.fromJson({
+        'id': 1,
+        'kind': 'summary',
+        'title_ar': 'ملخص الرياضيات ٢ ث، الفصل الأول',
+        'title_en': 'Maths 2 summary, first term',
+        'price': {'net': 39.13, 'vat': 5.87, 'gross': 45, 'currency': 'SAR', 'vat_percent': 15, 'includes_vat': true},
+        'points_price': 450,
+        'pages': 86,
+        'file_size': 4404019,
+        'description_ar': 'ملخص مركّز للفصل الأول: الدوال الأسية واللوغاريتمية والمتتابعات. كل درس في صفحتين: القاعدة، ومثال محلول، وتمارين بحلولها.',
+        'description_en': 'A focused summary of the first term: exponential and logarithmic functions and sequences. Every lesson in two pages: the rule, a worked example and exercises with their answers.',
+        'preview_url': 'https://example.com/p.pdf',
+      });
+
+  testWidgets('store item', (tester) async {
+    await kitRender(
+      tester,
+      'stu_store_item',
+      () => stuFrame(SdArea(
+            area: AppArea.store,
+            child: StoreItemView(item: detail(), inCart: true, onBuy: () {}, onToggleCart: () {}, onPreview: () {}),
+          )),
+      storage: storage,
+      modes: const [false],
+    );
+  });
+
+  testWidgets('store item off', (tester) async {
+    await kitRender(
+      tester,
+      'stu_store_item_off',
+      () => stuFrame(SdArea(area: AppArea.store, child: StoreItemView(item: detail(), buyOff: true, onPreview: () {}))),
+      storage: storage,
+      modes: const [false],
+      langs: const ['ar'],
+    );
   });
 
   // keeps _t referenced for the money renders added below
