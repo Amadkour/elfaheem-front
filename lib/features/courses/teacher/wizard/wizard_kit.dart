@@ -4,18 +4,23 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
+import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency, AppCurrencyX;
 
 /// A step card's head: the glyph in the area ink, the title, [trailing] at the end.
 class WzHead extends StatelessWidget {
-  const WzHead({super.key, required this.icon, required this.title, this.trailing});
+  const WzHead({super.key, required this.icon, required this.title, this.trailing, this.note});
 
   final IconData icon;
   final String title;
   final Widget? trailing;
+
+  /// A quiet word after the title ("optional").
+  final String? note;
 
   /// Below this width the trailing piece moves under the title.
   static const double narrow = 340;
@@ -26,7 +31,19 @@ class WzHead extends StatelessWidget {
     final head = Row(children: [
       Icon(icon, size: AppIconSize.md, color: set.ink),
       const SizedBox(width: AppSpace.xs),
-      Expanded(child: Semantics(header: true, child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)))),
+      Expanded(
+        child: Semantics(
+          header: true,
+          child: Text.rich(
+            TextSpan(text: title, children: [
+              if (note != null) TextSpan(text: '  $note', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
+            ]),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppType.section(context),
+          ),
+        ),
+      ),
     ]);
     final end = trailing;
     if (end == null) return head;
@@ -137,7 +154,7 @@ class WzPlan extends StatelessWidget {
         Row(children: [
           Expanded(child: Text(title, style: AppType.tileTitle(context))),
           const SizedBox(width: AppSpace.xs),
-          AppStatusBadge(label: tag, tone: main ? AppTone.brand : AppTone.neutral),
+          AppStatusBadge(label: tag, tone: main ? AppTone.brand : AppTone.neutral, dense: true),
         ]),
         const SizedBox(height: AppSpace.sm),
         field,
@@ -152,12 +169,13 @@ class WzPlan extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: AppTouch.min),
               child: Row(children: [
+                Icon(isDefault ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
+                    size: AppIconSize.lg, color: isDefault ? set.ink : c.textLight),
+                const SizedBox(width: AppSpace.xs),
                 Expanded(
                   child: Text('t1_wz_default_plan'.tr,
                       style: AppType.label(context).copyWith(color: isDefault ? set.ink : c.textMedium, fontWeight: FontWeight.w600)),
                 ),
-                Icon(isDefault ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
-                    size: AppIconSize.lg, color: isDefault ? set.ink : c.textLight),
               ]),
             ),
           ),
@@ -429,6 +447,118 @@ class WzBar extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// A number field with its unit at the end ("450  SAR", "15  %", "10  days"); [big] sets the figure large (a plan's
+/// price).
+class WzUnitField extends StatelessWidget {
+  const WzUnitField({
+    super.key,
+    required this.controller,
+    required this.label,
+    required this.unit,
+    this.decimals = false,
+    this.big = false,
+    this.validator,
+  });
+
+  final TextEditingController controller;
+
+  /// What a screen reader says (the field shows no label of its own).
+  final String label;
+  final String unit;
+  final bool decimals, big;
+  final FormFieldValidator<String>? validator;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final style = big ? AppType.section(context) : AppType.bodyStrong(context);
+    return Semantics(
+      label: label,
+      textField: true,
+      child: TextFormField(
+        controller: controller,
+        validator: validator,
+        keyboardType: TextInputType.numberWithOptions(decimal: decimals),
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(decimals ? r'[0-9.]' : r'[0-9]'))],
+        style: style,
+        decoration: InputDecoration(
+          suffixText: unit,
+          suffixStyle: AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+}
+
+/// The currency as a compact dropdown at the end of the plans' head ("Saudi riyal (SAR)").
+class WzCurrencyMenu extends StatelessWidget {
+  const WzCurrencyMenu({super.key, required this.selected, required this.onChanged});
+
+  final AppCurrency selected;
+  final ValueChanged<AppCurrency> onChanged;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppWidth.control * 0.6),
+        child: AppDropdown<AppCurrency>(
+          key: const ValueKey('wizard.currency'),
+          value: selected,
+          decoration: InputDecoration(labelText: 'currency_label'.tr),
+          items: [
+            for (final cur in AppCurrency.values)
+              DropdownMenuItem(value: cur, child: Text('${cur.labelKey.tr} (${cur.code})', maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (v) {
+            if (v != null) onChanged(v);
+          },
+        ),
+      );
+}
+
+/// Three equal pieces across from [from] px (the plans), one under the other below it.
+class WzThree extends StatelessWidget {
+  const WzThree({super.key, required this.children});
+
+  final List<Widget> children;
+
+  /// The narrowest box that takes three across.
+  static const double from = 600;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < from) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.sm), children[i]],
+          ]);
+        }
+        // start-aligned, not stretched: a text field's intrinsic height is not its laid-out height
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(child: children[i])],
+        ]);
+      });
+}
+
+/// A soft note on the area tint with an info glyph (under the plans).
+class WzNote extends StatelessWidget {
+  const WzNote({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+      decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ExcludeSemantics(child: Icon(Icons.info_outline_rounded, size: AppIconSize.md, color: set.ink)),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(child: Text(text, style: AppType.label(context).copyWith(color: set.ink))),
+      ]),
     );
   }
 }

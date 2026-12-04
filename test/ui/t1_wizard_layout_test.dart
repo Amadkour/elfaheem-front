@@ -51,7 +51,7 @@ void main() {
           frames: 8,
           act: (t) async {
             await _next(t, s.index);
-            expect(find.text(wizardStepLine(s)), findsOneWidget, reason: 'reached the ${s.name} step');
+            expect(find.byKey(ValueKey('wizard.card.${s.name}')), findsOneWidget, reason: 'reached the ${s.name} step');
           },
         );
       });

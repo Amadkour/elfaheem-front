@@ -11,7 +11,6 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceDayName, recurrenceWeekOrder;
 import 'package:flutter_education_app/features/courses/teacher/component/add_item_dialog.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/course_progress_status_card.dart';
-import 'package:flutter_education_app/features/courses/teacher/component/currency_selector.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/section_card.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_reel_field.dart';
@@ -19,13 +18,12 @@ import 'package:flutter_education_app/features/courses/teacher/wizard/course_for
 import 'package:flutter_education_app/features/courses/teacher/wizard/form_parts.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/form_sections.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/weekly_slot_sheet.dart';
+import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_frame.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX, CourseStatus;
 import 'package:flutter_education_app/features/home/teacher/schedules/schedules_provider.dart' show kDayOrder;
-import 'package:flutter_education_app/utils/widget/editable_image.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 /// What the steps ask the screen to do.
@@ -39,6 +37,8 @@ class WizardActions {
     required this.addSlot,
     required this.editSlot,
     required this.deleteSlot,
+    required this.changeCover,
+    required this.confirmRemoveCover,
   });
 
   final Future<void> Function() removeCover;
@@ -49,6 +49,12 @@ class WizardActions {
   final VoidCallback addSlot;
   final ValueChanged<int> editSlot;
   final ValueChanged<int> deleteSlot;
+
+  /// Pick, crop and set a new cover.
+  final VoidCallback changeCover;
+
+  /// Ask, then remove the cover ([removeCover]).
+  final VoidCallback confirmRemoveCover;
 }
 
 /// The weekly slots in the order the form keeps them: the saved ones, then the new ones.
@@ -77,18 +83,30 @@ class WizardStepBody extends StatelessWidget {
       CourseWizardStep.extras => _extras(context, p),
       CourseWizardStep.review => _review(context, p),
     };
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.md), cards[i]],
-    ]);
+    // Tea1Wizard: ONE card per step, its sections apart on a dashed rule (a section whose kill switch is off is
+    // left out with its rule)
+    final shown = cards.where((w) => !_hidden(w)).toList();
+    return AppCard(
+      key: ValueKey('wizard.card.${step.name}'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 0; i < shown.length; i++) ...[if (i > 0) const WzDashedRule(), shown[i]],
+      ]),
+    );
   }
 
-  Widget _card(Widget head, List<Widget> body) => AppCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          head,
-          const SizedBox(height: AppSpace.md),
-          ...body,
-        ]),
-      );
+  /// A section behind a kill switch that is off (any of its nested ParentComponents).
+  static bool _hidden(Widget w) {
+    if (w is! ParentComponent) return false;
+    final id = w.featureKey;
+    if (id != null && AppConfig.disableList.contains(id)) return true;
+    return _hidden(w.child);
+  }
+
+  Widget _card(Widget head, List<Widget> body) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        head,
+        const SizedBox(height: AppSpace.md),
+        ...body,
+      ]);
 
   // ── 1 · basics ─────────────────────────────────────────────────────────────
 
@@ -96,20 +114,13 @@ class WizardStepBody extends StatelessWidget {
         ParentComponent(
           featureKey: 'course_form.basic_info',
           child: _card(WzHead(icon: Icons.image_outlined, title: 't1_wz_cover'.tr), [
-            Center(
-              child: EditableImage(
-                onChange: (XFile file) async {
-                  draft.logoBytes = await file.readAsBytes();
-                  draft.logoFile = file;
-                  draft.touch();
-                },
-                imageUrl: draft.coverUrl,
-                imageByte: draft.logoBytes,
-                imageFile: draft.logoFile,
-                size: MediaQuery.sizeOf(context).height / 6,
-                onRemove: actions.removeCover,
-                removeMessage: 'cover_remove_confirm'.tr,
-              ),
+            WzCoverField(
+              subjectKey: wizardSubjectKey(draft, context.read<CourseFormProvider>()),
+              title: wizardTitle(draft),
+              bytes: draft.logoBytes,
+              url: draft.coverUrl,
+              onChange: actions.changeCover,
+              onRemove: draft.logoBytes != null || (draft.coverUrl ?? '').isNotEmpty ? actions.confirmRemoveCover : null,
             ),
             const SizedBox(height: AppSpace.sm),
             Text('t1_wz_cover_hint'.tr, style: AppType.meta(context)),
@@ -117,11 +128,11 @@ class WizardStepBody extends StatelessWidget {
         ),
         ParentComponent(
           featureKey: 'course_form.basic_info',
-          child: _card(WzHead(icon: Icons.notes_rounded, title: 't1_wz_basics'.tr), [
-            CfBasicsFields(draft: draft),
-            const SizedBox(height: AppSpace.xs),
-            Text('t1_wz_title_hint'.tr, style: AppType.meta(context)),
-          ]),
+          child: _card(WzHead(icon: Icons.notes_rounded, title: 't1_wz_basics'.tr), [CfBasicsFields(draft: draft)]),
+        ),
+        ParentComponent(
+          featureKey: 'course_form.basic_info',
+          child: _card(WzHead(icon: Icons.videocam_outlined, title: 'course_type_label'.tr), [CfTypeFields(draft: draft)]),
         ),
       ];
 
@@ -140,34 +151,67 @@ class WizardStepBody extends StatelessWidget {
       title: title,
       tag: index == 0 ? 't1_wz_main'.tr : 't1_wz_optional'.tr,
       main: index == 0,
-      field: AppNumberField(controller: ctrl, label: labelKey.tr, min: 0, step: 10, decimals: 2),
+      field: WzUnitField(controller: ctrl, label: labelKey.tr, unit: sym, decimals: true, big: true),
       hint: hint,
       isDefault: p.defaultPlanIndex == index,
       onDefault: () => p.onChangeDefaultPlan(index),
     );
   }
 
-  List<Widget> _pricing(BuildContext context, CourseFormProvider p) => [
-        ParentComponent(
-          featureKey: 'course_form.basic_info',
-          child: _card(WzHead(icon: Icons.account_balance_wallet_outlined, title: 't1_wz_plans'.tr), [
-            CurrencySelector(label: 'currency_label'.tr, selected: p.selectedCurrency, onChanged: p.onChangeCurrency),
-            const SizedBox(height: AppSpace.md),
+  List<Widget> _pricing(BuildContext context, CourseFormProvider p) {
+    final plans = [
+      _plan(context, p, 0, 't1_wz_plan_year'.tr, 'price_yearly_label', draft.price, 12),
+      _plan(context, p, 1, 't1_wz_plan_six'.tr, 'price_six_months_label', draft.priceSixMonths, 6),
+      _plan(context, p, 2, 't1_wz_plan_month'.tr, 'price_monthly_label', draft.priceMonthly, 1),
+    ];
+    final hasDiscount = draft.discountPercent.text.trim().isNotEmpty || draft.discountDays.text.trim().isNotEmpty;
+    return [
+      ParentComponent(
+        featureKey: 'course_form.basic_info',
+        child: _card(
+          WzHead(
+            icon: Icons.account_balance_wallet_outlined,
+            title: 't1_wz_plans'.tr,
+            trailing: ParentComponent(featureKey: 'course_form.currency', child: WzCurrencyMenu(selected: p.selectedCurrency, onChanged: p.onChangeCurrency)),
+          ),
+          [
             // Yearly = the existing price field; the other two plans are optional (empty = not offered).
-            _plan(context, p, 0, 't1_wz_plan_year'.tr, 'price_yearly_label', draft.price, 12),
-            const SizedBox(height: AppSpace.sm),
-            _plan(context, p, 1, 't1_wz_plan_six'.tr, 'price_six_months_label', draft.priceSixMonths, 6),
-            const SizedBox(height: AppSpace.sm),
-            _plan(context, p, 2, 't1_wz_plan_month'.tr, 'price_monthly_label', draft.priceMonthly, 1),
-            const SizedBox(height: AppSpace.sm),
-            Text('price_plans_hint'.tr, style: AppType.meta(context)),
-          ]),
+            WzThree(children: plans),
+            const SizedBox(height: AppSpace.md),
+            WzNote(text: 't1_wz_plans_note'.tr),
+          ],
         ),
-        ParentComponent(
-          featureKey: 'course_form.advanced',
-          child: _card(WzHead(icon: Icons.local_offer_outlined, title: 'discount_section_title'.tr), [CfDiscountFields(draft: draft)]),
+      ),
+      ParentComponent(
+        featureKey: 'course_form.advanced',
+        child: _card(
+          WzHead(
+            icon: Icons.percent_rounded,
+            title: 't1_wz_discount'.tr,
+            note: 't1_wz_optional_word'.tr,
+            trailing: hasDiscount
+                ? AppButton.ghost(
+                    key: const ValueKey('wizard.discount.remove'),
+                    label: 'remove_discount_btn'.tr,
+                    size: AppButtonSize.sm,
+                    onPressed: () {
+                      draft.discountPercent.clear();
+                      draft.discountDays.clear();
+                      draft.removeDiscount = true;
+                      draft.touch();
+                    },
+                  )
+                : null,
+          ),
+          [CfDiscountFields(draft: draft)],
         ),
-      ];
+      ),
+      ParentComponent(
+        featureKey: 'course_form.basic_info',
+        child: _card(WzHead(icon: Icons.visibility_outlined, title: 't1_wz_price_seen'.tr), [WzPriceSeen(draft: draft)]),
+      ),
+    ];
+  }
 
   // ── 3 · audience and place ─────────────────────────────────────────────────
 
@@ -341,8 +385,7 @@ class WizardStepBody extends StatelessWidget {
       CourseWizardStep.schedule: ready[4],
     };
     return [
-      AppCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
             Expanded(child: Semantics(header: true, child: Text('t1_wz_review_title'.tr, style: AppType.section(context)))),
             const SizedBox(width: AppSpace.xs),
@@ -366,8 +409,7 @@ class WizardStepBody extends StatelessWidget {
               onEdit: () => actions.goTo(s),
             ),
           ],
-        ]),
-      ),
+      ]),
       // edit mode: publish / progress status stay visible
       if (draft.isEdit) ...[
         ParentComponent(
@@ -396,6 +438,44 @@ class DlBannerNote extends StatelessWidget {
         Icon(Icons.sync_rounded, size: AppIconSize.md, color: set.ink),
         const SizedBox(width: AppSpace.sm),
         Expanded(child: Text(text, style: AppType.body(context).copyWith(color: set.ink))),
+      ]),
+    );
+  }
+}
+
+/// "How a student sees the price": the default plan after the discount, the price before it, the discount tag, and
+/// one line with the plan, when the discount ends and the other plans.
+class WzPriceSeen extends StatelessWidget {
+  const WzPriceSeen({super.key, required this.draft});
+
+  final CourseFormDraft draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final p = context.watch<CourseFormProvider>();
+    final (now, before, _) = wizardPreviewPrice(draft, p);
+    final dp = double.tryParse(draft.discountPercent.text);
+    final hasDiscount = before != null && dp != null;
+    return Container(
+      key: const ValueKey('wizard.price_seen'),
+      width: double.infinity,
+      padding: AppSpace.card,
+      decoration: BoxDecoration(
+        color: c.inputBg,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.kit.line, width: AppBorder.strong),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+          Text(now ?? 't1_wz_no_price'.tr, style: AppType.headline(context)),
+          if (hasDiscount) Text(before, style: AppType.body(context).copyWith(color: c.textMedium, decoration: TextDecoration.lineThrough)),
+          if (hasDiscount) AppStatusBadge(label: '${'t1_wz_discount'.tr} ${wizardNum(dp)}%', tone: AppTone.danger, dense: true),
+        ]),
+        if (now != null) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Text(wizardPriceLine(draft, p), style: AppType.meta(context)),
+        ],
       ]),
     );
   }
