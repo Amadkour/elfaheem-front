@@ -27,6 +27,8 @@ import 'package:flutter_education_app/features/profile/about/about_and_terms_scr
 import 'admin_common.dart' as admin show t, asMap;
 import 'admin_page.dart';
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_e.dart';
+import 'sup/sup_parts_e_site.dart' show SupBullets;
 
 String _t(String ar, String en) => admin.t(ar, en);
 
@@ -132,36 +134,50 @@ class _AdminLegalPanelState extends State<AdminLegalPanel> {
         },
       );
     }
+    Widget card(String doc) {
+      final cur = admin.asMap(_data[doc]!['current']);
+      return LegalDocCard(
+        privacy: doc == 'privacy',
+        title: _pick(cur['title']),
+        version: '${cur['version'] ?? ''}',
+        effectiveDate: '${cur['effective_date'] ?? ''}',
+        sections: (cur['sections'] as List?)?.length ?? 0,
+        points: [for (final h in (cur['highlights'] as List? ?? const [])) _pick(h)].where((x) => x.trim().isNotEmpty).take(3).toList(),
+        customized: _data[doc]!['customized'] == true,
+        busy: _busy == doc,
+        onEdit: () => _edit(doc),
+        onPreview: () => _preview(doc),
+        onRestore: () => _restore(doc),
+      );
+    }
+
+    final docs = [for (final doc in _docs) if (_data[doc] != null) doc];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppBanner(
+      LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < AppWidth.form.max + AppSpace.xxl || docs.length < 2) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < docs.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.md), card(docs[i])],
+          ]);
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: card(docs[0])),
+          const SizedBox(width: AppSpace.md),
+          Expanded(child: card(docs[1])),
+        ]);
+      }),
+      const SizedBox(height: AppSpace.md),
+      SupNote(
+        tone: AppTone.info,
         icon: Icons.public_rounded,
         text: _t(
             'يقرأ الجميع هذين المستندين في التطبيق (حتى قبل تسجيل الدخول) وعلى الموقع nextbrain.site/privacy و nextbrain.site/terms. يظهر تعديلك في التطبيق فورًا، وعلى الموقع عند بنائه التالي.',
             'Everyone reads these two documents in the app (even before signing in) and on the website at nextbrain.site/privacy and nextbrain.site/terms. Your edit shows in the app at once, and on the website at its next build.'),
       ),
-      const SizedBox(height: AppSpace.md),
-      for (final doc in _docs)
-        if (_data[doc] != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.md),
-            child: LegalDocCard(
-              privacy: doc == 'privacy',
-              title: _pick(admin.asMap(_data[doc]!['current'])['title']),
-              version: '${admin.asMap(_data[doc]!['current'])['version'] ?? ''}',
-              effectiveDate: '${admin.asMap(_data[doc]!['current'])['effective_date'] ?? ''}',
-              sections: (admin.asMap(_data[doc]!['current'])['sections'] as List?)?.length ?? 0,
-              customized: _data[doc]!['customized'] == true,
-              busy: _busy == doc,
-              onEdit: () => _edit(doc),
-              onPreview: () => _preview(doc),
-              onRestore: () => _restore(doc),
-            ),
-          ),
     ]);
   }
 }
 
-/// One document's card. Plain values.
+/// One document's card (the reference's `.si-doc`). Plain values.
 class LegalDocCard extends StatelessWidget {
   const LegalDocCard({
     super.key,
@@ -174,6 +190,7 @@ class LegalDocCard extends StatelessWidget {
     required this.onEdit,
     required this.onPreview,
     required this.onRestore,
+    this.points = const [],
     this.busy = false,
   });
 
@@ -183,6 +200,9 @@ class LegalDocCard extends StatelessWidget {
   final String effectiveDate;
   final int sections;
   final bool customized;
+
+  /// The document's "At a glance" points (the first few).
+  final List<String> points;
   final bool busy;
   final VoidCallback onEdit;
   final VoidCallback onPreview;
@@ -191,46 +211,44 @@ class LegalDocCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tone = privacy ? c.success : c.primary;
     final when = DateTime.tryParse(effectiveDate);
+    final meta = [
+      if (version.isNotEmpty) '${_t('الإصدار', 'Version')} $version',
+      if (when != null) '${_t('سارية منذ', 'Effective')} ${AppTime.date(_noon(when))}',
+      countText(sections, ar1: 'قسم واحد', ar2: 'قسمان', arFew: '{n} أقسام', arMany: '{n} قسمًا', en1: '1 section', en: '{n} sections'),
+    ].join(_t('، ', ', '));
     return AppCard(
-      padding: const EdgeInsets.all(AppSpace.md + 4),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(color: tone.withValues(alpha: c.isDark ? 0.22 : 0.10), borderRadius: BorderRadius.circular(AppRadius.chip + 4)),
-            child: Icon(privacy ? Icons.privacy_tip_rounded : Icons.gavel_rounded, color: appInk(context, tone)),
-          ),
-          const SizedBox(width: AppSpace.md),
+          SupGlyph(privacy ? Icons.privacy_tip_outlined : Icons.description_outlined, tone: AppTone.gold),
+          const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: AppType.section(context).copyWith(color: c.textDark, height: 1.3)),
-              const SizedBox(height: AppSpace.xs),
-              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-                AppTag(customized ? _t('معدّل', 'Customized') : _t('النص الافتراضي', 'Shipped text'),
-                    customized ? c.warning : c.success,
-                    icon: customized ? Icons.edit_note_rounded : Icons.verified_rounded),
-                if (version.isNotEmpty) AppTag('${_t('الإصدار', 'Version')} $version', c.primary, icon: Icons.tag_rounded),
-                if (when != null)
-                  AppTag('${_t('سارية منذ', 'Effective')} ${AppTime.date(_noon(when))}', c.textMedium, icon: Icons.event_rounded),
-                AppTag(
-                    countText(sections, ar1: 'قسم واحد', ar2: 'قسمان', arFew: '{n} أقسام', arMany: '{n} قسمًا', en1: '1 section', en: '{n} sections'),
-                    c.textMedium,
-                    icon: Icons.view_agenda_rounded),
-              ]),
+              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
+              Text(meta, style: AppType.meta(context)),
             ]),
           ),
+          const SizedBox(width: AppSpace.xs),
+          Flexible(
+            child: AppStatusBadge(
+              label: customized ? _t('معدّل', 'Customized') : _t('النص الافتراضي', 'Shipped text'),
+              tone: customized ? AppTone.warning : AppTone.neutral,
+              dense: true,
+            ),
+          ),
         ]),
+        if (points.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.md),
+          SupBullets(title: _t('باختصار', 'At a glance'), points: points),
+        ],
         const SizedBox(height: AppSpace.md),
-        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
-          AppButton.primary(label: _t('تعديل', 'Edit'), icon: Icons.edit_rounded, onPressed: busy ? null : onEdit),
-          AppButton.secondary(label: _t('معاينة', 'Preview'), icon: Icons.visibility_rounded, onPressed: onPreview),
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          AppButton.primary(label: _t('تعديل', 'Edit'), icon: Icons.edit_outlined, size: AppButtonSize.sm, onPressed: busy ? null : onEdit),
+          AppButton.secondary(label: _t('معاينة', 'Preview'), icon: Icons.visibility_outlined, size: AppButtonSize.sm, onPressed: onPreview),
           if (customized)
             AppButton.ghost(
                 label: _t('استعادة النص الافتراضي', 'Restore default'),
-                icon: Icons.restore_rounded,
+                size: AppButtonSize.sm,
                 busy: busy,
                 onPressed: busy ? null : onRestore),
         ]),
@@ -351,6 +369,27 @@ class _AdminLegalEditorPageState extends State<AdminLegalEditorPage> {
       appToast(_t('أضف قسمًا واحدًا على الأقل', 'Add at least one section'), error: true);
       return;
     }
+    final privacy = widget.doc == 'privacy';
+    final name = _pick(_title.value).trim().isNotEmpty
+        ? _pick(_title.value).trim()
+        : (privacy ? _t('سياسة الخصوصية', 'The privacy policy') : _t('شروط الاستخدام', 'The terms of service'));
+    final ok = await showSupConfirm(
+      context,
+      icon: Icons.publish_rounded,
+      title: _t('تنشر $name، الإصدار ${_version.text.trim()}؟', 'Publish $name, version ${_version.text.trim()}?'),
+      message: _t('يقرؤه الجميع في التطبيق فورًا، وعلى الموقع عند بنائه التالي.',
+          'Everyone reads it in the app at once, and on the website at its next build.'),
+      consequences: [
+        SupConseq(_t('النص الحالي (الإصدار ${'${widget.initial['version'] ?? ''}'}) يُستبدل بهذا النص',
+            'The current text (version ${'${widget.initial['version'] ?? ''}'}) is replaced by this one'), tone: AppTone.warning),
+        SupConseq('${_t('سارية منذ', 'Effective')} ${AppTime.date(_noon(_effective))}', tone: AppTone.info),
+        if (!privacy)
+          SupConseq(_t('أقسام الشروط في الإصدارات القديمة من التطبيق تُستبدل كمان', 'The terms sections older app versions read are replaced too'),
+              tone: AppTone.info),
+      ],
+      confirmLabel: _t('نشر الإصدار ${_version.text.trim()}', 'Publish version ${_version.text.trim()}'),
+    );
+    if (ok == null || !mounted) return;
     setState(() => _saving = true);
     try {
       await ApiClient().put('$_base/${widget.doc}', body: {

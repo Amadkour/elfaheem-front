@@ -1,35 +1,48 @@
 // lib/features/admin/admin_study_profile_settings_page.dart
 //
-// SUPER ADMIN: a personal student's study data (D-794). Three settings, one Save:
+// SUPER ADMIN: a personal student's study data (D-794), the reference's SupPlatform `tab=study`. Three settings, one
+// Save (the sticky "unsaved changes" bar):
 //   • the sign-up's study step (stage + grade) for new students — on / off
 //   • the home's dismissible "Complete your study profile" card — on / off
 //   • which optional fields become required (track where it applies · school · governorate · date of birth ·
 //     parent phone); stage + grade are always required
 // GET / PUT /api/v1/admin/study-profile/settings; the same values reach the sign-up through GET /auth/policy.
 //
-// StudyProfileSection is the "Study" block of a student in the users page's detail (GET /admin/users/{id}).
+// StudySettingsForm is the form: alone it is the AdminStudyProfileSettingsPage, with `embedded: true` the Study tab
+// of the General settings page. StudyProfileSection is the "Study" block of a student in the users page's detail
+// (GET /admin/users/{id}).
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_notice.dart';
-import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart';
 
 import 'admin_common.dart' show ErrorRetry, KeyValue, Section, t;
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_d.dart';
 
-class AdminStudyProfileSettingsPage extends StatefulWidget {
+class AdminStudyProfileSettingsPage extends StatelessWidget {
   const AdminStudyProfileSettingsPage({super.key, this.api});
 
   final StudyProfileApi? api;
 
   @override
-  State<AdminStudyProfileSettingsPage> createState() => _AdminStudyProfileSettingsPageState();
+  Widget build(BuildContext context) => StudySettingsForm(api: api);
 }
 
-class _AdminStudyProfileSettingsPageState extends State<AdminStudyProfileSettingsPage> {
+/// The study settings form. [embedded]: the body only (a tab of another page) with its own unsaved-changes guard.
+class StudySettingsForm extends StatefulWidget {
+  const StudySettingsForm({super.key, this.api, this.embedded = false});
+
+  final StudyProfileApi? api;
+  final bool embedded;
+
+  @override
+  State<StudySettingsForm> createState() => _StudySettingsFormState();
+}
+
+class _StudySettingsFormState extends State<StudySettingsForm> {
   late final StudyProfileApi _api = widget.api ?? StudyProfileApi();
   StudySettings? _saved;
   StudySettings _value = const StudySettings();
@@ -58,13 +71,17 @@ class _AdminStudyProfileSettingsPageState extends State<AdminStudyProfileSetting
     }
   }
 
-  bool get _dirty {
+  int get _changes {
     final s = _saved;
-    if (s == null) return false;
-    return s.signupStep != _value.signupStep ||
-        s.homePrompt != _value.homePrompt ||
-        s.required.join(',') != _value.required.join(',');
+    if (s == null) return 0;
+    return [
+      s.signupStep != _value.signupStep,
+      s.homePrompt != _value.homePrompt,
+      s.required.join(',') != _value.required.join(','),
+    ].where((x) => x).length;
   }
+
+  bool get _dirty => _changes > 0;
 
   Future<void> _save() async {
     setState(() => _saving = true);
@@ -95,74 +112,68 @@ class _AdminStudyProfileSettingsPageState extends State<AdminStudyProfileSetting
     if (_saved == null) {
       body = _error != null ? ErrorRetry(message: _error!, onRetry: _load) : const AppListSkeleton(items: 3);
     } else {
-      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppCard(
-          padding: AppSpace.card,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            AppSwitchTile(
-              key: const ValueKey('study_settings.step'),
-              title: t('خطوة الدراسة عند التسجيل', 'Study step at sign-up'),
-              subtitle: t('يختار الطالب الجديد مرحلته وصفه قبل إنشاء الحساب',
-                  'A new student picks their stage and grade before the account is created'),
-              icon: Icons.how_to_reg_rounded,
-              value: _value.signupStep,
-              onChanged: (v) => setState(() => _value = _value.copyWith(signupStep: v)),
-            ),
-            AppSwitchTile(
-              key: const ValueKey('study_settings.prompt'),
-              title: t('بطاقة «أكمل ملفك الدراسي» في الرئيسية', 'The “Complete your study profile” home card'),
-              subtitle: t('للطلاب الذين لم يكملوا بياناتهم؛ يمكن إخفاؤها 30 يوماً',
-                  'For students whose details are incomplete; they can hide it for 30 days'),
-              icon: Icons.dashboard_customize_rounded,
-              value: _value.homePrompt,
-              onChanged: (v) => setState(() => _value = _value.copyWith(homePrompt: v)),
-            ),
-          ]),
-        ),
-        AppSpace.gapMd,
-        AppCard(
-          padding: AppSpace.card,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t('الحقول المطلوبة', 'Required fields'), style: AppType.section(context)),
-            const SizedBox(height: AppSpace.xxs),
-            Text(
-              t('المرحلة والصف مطلوبان دائماً. اختر ما يصبح مطلوباً أيضاً؛ الشعبة تُطلب فقط في الصفين الثاني والثالث الثانوي.',
-                  'Stage and grade are always required. Pick what else becomes required; the track is asked only in secondary 2 and 3.'),
-              style: AppType.body(context),
-            ),
-            AppSpace.gapSm,
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              for (final f in kStudyOptionalFields)
-                AppChoiceChip(
-                  key: ValueKey('study_settings.req.$f'),
-                  label: studyFieldLabel(f),
-                  icon: _value.required.contains(f) ? Icons.check_rounded : null,
-                  selected: _value.required.contains(f),
-                  onTap: () => _toggleRequired(f),
-                ),
+      body = SupSaveDock(
+        bar: _dirty
+            ? SupSaveBar(
+                key: const ValueKey('study_settings.save'),
+                count: _changes,
+                busy: _saving,
+                onUndo: () => setState(() => _value = _saved!),
+                onSave: _saving ? null : _save,
+              )
+            : null,
+        child: ListView(padding: SupPage.bodyPadding(context, fab: true), children: [
+          SupGrid(children: [
+            SupPanel(title: 'a2d_study_card'.tr, gap: 0, children: [
+              SupSwitchRow(
+                key: const ValueKey('study_settings.step'),
+                title: t('خطوة الدراسة عند التسجيل', 'Study step at sign-up'),
+                subtitle: 'a2d_study_step_d'.tr,
+                value: _value.signupStep,
+                onChanged: (v) => setState(() => _value = _value.copyWith(signupStep: v)),
+              ),
+              SupSwitchRow(
+                key: const ValueKey('study_settings.prompt'),
+                title: 'a2d_study_prompt'.tr,
+                subtitle: 'a2d_study_prompt_d'.tr,
+                value: _value.homePrompt,
+                last: true,
+                onChanged: (v) => setState(() => _value = _value.copyWith(homePrompt: v)),
+              ),
+            ]),
+            SupPanel(title: t('الحقول المطلوبة', 'Required fields'), children: [
+              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+                AppChoiceChip(label: 'a2d_always'.tr.replaceAll('{f}', studyFieldLabel('stage')), selected: true),
+                AppChoiceChip(label: 'a2d_always'.tr.replaceAll('{f}', studyFieldLabel('grade')), selected: true),
+                for (final f in kStudyOptionalFields)
+                  AppChoiceChip(
+                    key: ValueKey('study_settings.req.$f'),
+                    label: studyFieldLabel(f),
+                    selected: _value.required.contains(f),
+                    onTap: () => _toggleRequired(f),
+                  ),
+              ]),
+              Text(
+                t('الشعبة تُطلب فقط في الصفين الثاني والثالث الثانوي.',
+                    'The track is asked only in secondary 2 and 3.'),
+                style: AppType.meta(context),
+              ),
             ]),
           ]),
-        ),
-      ]);
-    }
-    return SupPage(
-        kicker: 'a2_platform_kicker'.tr, headline: 'a2_study_head'.tr,
-        width: AppWidth.reading,
-        title: t('بيانات الدراسة للطلاب', 'Student study details'),
-        onRefresh: _saving ? null : _load,
-        updatedAt: _loadedAt,
-        dirty: _dirty,
-        body: body,
-        actions: [
-          if (_saved != null)
-            AppButton.primary(
-              key: const ValueKey('study_settings.save'),
-              label: t('حفظ', 'Save'),
-              busy: _saving,
-              onPressed: _dirty && !_saving ? _save : null,
-            ),
-        ],
+        ]),
       );
+    }
+    if (widget.embedded) return AppUnsavedGuard(dirty: _dirty, child: body);
+    return SupPage(
+      kicker: 'a2_platform_kicker'.tr,
+      headline: 'a2_study_head'.tr,
+      width: AppWidth.content,
+      title: t('بيانات الدراسة للطلاب', 'Student study details'),
+      onRefresh: _saving ? null : _load,
+      updatedAt: _loadedAt,
+      dirty: _dirty,
+      body: body,
+    );
   }
 }
 

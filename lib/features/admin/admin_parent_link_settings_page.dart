@@ -7,6 +7,10 @@
 // Changes apply to NEW requests only — requests already made keep the rules they were submitted under.
 // The external API secret is write-only: the server never sends it back.
 //
+// Laid out as the reference's SupPlatform `tab=parents`: the three modes as option cards, the code's life, the external
+// service's fields, the advanced mode's fields and documents, a note that it applies to new requests only, and the
+// sticky "unsaved changes" bar (the host draws Save when it passes a handle).
+//
 // Open it from the admin "More" page:
 //   Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminParentLinkSettingsPage()));
 library;
@@ -23,8 +27,9 @@ import '../parent/parent_widgets.dart' show plLabel, plList;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'admin_common.dart' show t;
 import 'admin_labels.dart';
-import 'admin_page.dart';
 import 'adm_kit.dart' show AdmPage;
+import 'sup/sup_kit.dart' show SupPage;
+import 'sup/sup_parts_d.dart';
 
 class AdminParentLinkSettingsPage extends StatelessWidget {
   const AdminParentLinkSettingsPage({super.key});
@@ -64,9 +69,12 @@ class _Form extends StatelessWidget {
 /// and the host draws Save / Refresh / the unsaved-changes guard from the handle. Reads the [AdminParentLinkProvider]
 /// above it.
 class ParentLinkSettingsForm extends StatefulWidget {
-  const ParentLinkSettingsForm({super.key, this.handle});
+  const ParentLinkSettingsForm({super.key, this.handle, this.embedded = false});
 
   final ParentLinkSettingsHandle? handle;
+
+  /// Without a [handle]: the body only (a tab of another page) with its own save bar and unsaved-changes guard.
+  final bool embedded;
 
   @override
   State<ParentLinkSettingsForm> createState() => _FormState();
@@ -341,134 +349,132 @@ class _FormState extends State<ParentLinkSettingsForm> {
     ]);
   }
 
-  Widget _section(String title, List<Widget> children) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.lg),
-        child: AppSection(
-          title: title,
-          child: AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)),
-        ),
-      );
+  Widget _section(String title, List<Widget> children) => SupPanel(title: title, children: children);
 
-  Widget _numberField(TextEditingController c, String label, {String? helper}) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.sm),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+  Widget _numberField(TextEditingController c, String label, {String? helper}) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
           AppNumberField(controller: c, label: label, min: 0, onChanged: (_) => setState(() {})),
           if (helper != null)
             Padding(
               padding: const EdgeInsets.only(top: AppSpace.xxs),
               child: Text(helper, style: AppType.meta(context)),
             ),
-        ]),
+        ],
       );
 
   Widget _tf(TextEditingController c, String label, {bool ltr = false, String? helper, int lines = 1, bool obscure = false}) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.sm),
-        child: TextField(
-          controller: c,
-          maxLines: obscure ? 1 : lines,
-          obscureText: obscure,
-          keyboardType: TextInputType.text,
-          textDirection: ltr ? TextDirection.ltr : null,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(labelText: label, helperText: helper, helperMaxLines: 3),
-        ),
+      AppField(
+        controller: c,
+        label: label,
+        maxLines: obscure ? 1 : lines,
+        obscureText: obscure,
+        ltr: ltr,
+        helper: helper,
+        onChanged: (_) => setState(() {}),
       );
 
   @override
   Widget build(BuildContext context) {
     context.watch<LangProvider>();
-    final c = context.colors;
     final p = context.watch<AdminParentLinkProvider>();
     final h = widget.handle;
     if (h != null) {
       final (ready, dirty, saving, at) = (_ready, _dirty, _saving, _loadedAt);
       WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? h._sync(ready: ready, dirty: dirty, saving: saving, loadedAt: at) : null);
     }
-    final body = !_ready
-          ? (p.hasError
-              ? Center(child: AppErrorState(message: p.errorMessage, onRetry: _load))
-              : const AppListSkeleton())
-          : ListView(padding: AdminPage.bodyPadding(context), children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.md),
-                child: AppBanner(icon: Icons.info_outline_rounded, text: 'pl_not_retroactive'.tr, color: c.warning),
+    final ownBar = h == null;
+    final Widget body;
+    if (!_ready) {
+      body = p.hasError ? Center(child: AppErrorState(message: p.errorMessage, onRetry: _load)) : const AppListSkeleton();
+    } else {
+      final list = ListView(padding: SupPage.bodyPadding(context, fab: ownBar), children: [
+        _section('a2d_pl_how'.tr, [
+          SupGrid(columns: 3, min: AppWidth.reading.max, gap: AppSpace.sm, children: [
+            for (final m in ['easy', 'advanced', 'external'])
+              SupOptionCard(
+                key: ValueKey('pl.mode.$m'),
+                title: 'a2d_pl_mode_$m'.tr,
+                subtitle: 'a2d_pl_mode_${m}_d'.tr,
+                selected: _mode == m,
+                onTap: () => setState(() => _mode = m),
               ),
-              _section('pl_active_mode'.tr, [
-                RadioGroup<String>(
-                  groupValue: _mode,
-                  onChanged: (v) => setState(() => _mode = v ?? _mode),
-                  child: Column(children: [
-                    for (final m in ['easy', 'advanced', 'external'])
-                      RadioListTile<String>(
-                        value: m,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text('pl_mode_$m'.tr),
-                        subtitle: Text('pl_mode_desc_$m'.tr, style: AppType.meta(context)),
-                      ),
-                  ]),
-                ),
-                AppSpace.gapXs,
-                _numberField(_ttl, 'pl_code_ttl'.tr, helper: 'pl_code_ttl_hint'.tr),
-              ]),
-              _section('pl_mode_advanced'.tr, [
-                _list('pl_fields'.tr, _advFields, false),
-                const Divider(),
-                _list('pl_documents'.tr, _advDocs, true),
-              ]),
-              _section('pl_mode_external'.tr, [
-                _tf(_provider, 'pl_provider_name'.tr),
-                _tf(_url, 'pl_api_url'.tr, ltr: true, helper: 'pl_api_url_hint'.tr),
-                Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
-                  SizedBox(
-                    width: 220,
-                    child: AppDropdown<String>(
-                      initialValue: _method,
-                      decoration: InputDecoration(labelText: 'pl_method'.tr),
-                      items: const [DropdownMenuItem(value: 'POST', child: Text('POST')), DropdownMenuItem(value: 'GET', child: Text('GET'))],
-                      onChanged: (v) => setState(() => _method = v ?? 'POST'),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 220,
-                    child: AppDropdown<String>(
-                      initialValue: _auth,
-                      decoration: InputDecoration(labelText: 'pl_auth'.tr),
-                      items: [for (final a in ['none', 'bearer', 'header']) DropdownMenuItem(value: a, child: Text('pl_auth_$a'.tr))],
-                      onChanged: (v) => setState(() => _auth = v ?? 'none'),
-                    ),
-                  ),
-                ]),
-                AppSpace.gapSm,
-                if (_auth == 'header') _tf(_header, 'pl_auth_header'.tr, ltr: true),
-                if (_auth != 'none') ...[
-                  _tf(_secret, 'pl_api_secret'.tr,
-                      obscure: true, ltr: true, helper: _secretSet ? 'pl_secret_saved'.tr : 'pl_secret_hint'.tr),
-                  if (_secretSet)
-                    AppSwitchTile(
-                      title: 'pl_clear_secret'.tr,
-                      value: _clearSecret,
-                      onChanged: (v) => setState(() => _clearSecret = v),
-                    ),
-                ],
-                _numberField(_timeout, 'pl_timeout'.tr),
-                _tf(_template, 'pl_body_template'.tr, ltr: true, lines: 6, helper: 'pl_template_hint'.tr),
-                _tf(_path, 'pl_success_path'.tr, ltr: true, helper: 'pl_success_path_hint'.tr),
-                _tf(_value, 'pl_success_value'.tr, ltr: true),
-                _list('pl_fields'.tr, _extFields, false),
-              ]),
-            ]);
+          ]),
+          SupGrid(stretch: false, gap: AppSpace.sm, min: AppWidth.control, children: [
+            _numberField(_ttl, 'pl_code_ttl'.tr, helper: 'pl_code_ttl_hint'.tr),
+            const SizedBox.shrink(),
+          ]),
+        ]),
+        AppSpace.gapMd,
+        _section('a2d_pl_external'.tr, [
+          SupGrid(stretch: false, gap: AppSpace.sm, min: AppWidth.control, children: [
+            _tf(_provider, 'pl_provider_name'.tr),
+            _tf(_url, 'pl_api_url'.tr, ltr: true, helper: 'pl_api_url_hint'.tr),
+            AppDropdown<String>(
+              initialValue: _method,
+              decoration: InputDecoration(labelText: 'pl_method'.tr),
+              items: const [DropdownMenuItem(value: 'POST', child: Text('POST')), DropdownMenuItem(value: 'GET', child: Text('GET'))],
+              onChanged: (v) => setState(() => _method = v ?? 'POST'),
+            ),
+            AppDropdown<String>(
+              initialValue: _auth,
+              decoration: InputDecoration(labelText: 'pl_auth'.tr),
+              items: [for (final a in ['none', 'bearer', 'header']) DropdownMenuItem(value: a, child: Text('pl_auth_$a'.tr))],
+              onChanged: (v) => setState(() => _auth = v ?? 'none'),
+            ),
+            if (_auth == 'header') _tf(_header, 'pl_auth_header'.tr, ltr: true),
+            if (_auth != 'none')
+              _tf(_secret, 'pl_api_secret'.tr,
+                  obscure: true, ltr: true, helper: _secretSet ? 'pl_secret_saved'.tr : 'pl_secret_hint'.tr),
+            _numberField(_timeout, 'pl_timeout'.tr),
+            _tf(_value, 'pl_success_value'.tr, ltr: true),
+            _tf(_path, 'pl_success_path'.tr, ltr: true, helper: 'pl_success_path_hint'.tr),
+          ]),
+          if (_auth != 'none' && _secretSet)
+            SupSwitchRow(
+              title: 'pl_clear_secret'.tr,
+              value: _clearSecret,
+              last: true,
+              onChanged: (v) => setState(() => _clearSecret = v),
+            ),
+          _tf(_template, 'pl_body_template'.tr, ltr: true, lines: 6, helper: 'pl_template_hint'.tr),
+          _list('pl_fields'.tr, _extFields, false),
+        ]),
+        AppSpace.gapMd,
+        _section('a2d_pl_advanced'.tr, [
+          _list('pl_fields'.tr, _advFields, false),
+          const Divider(height: AppSpace.md),
+          _list('pl_documents'.tr, _advDocs, true),
+        ]),
+        AppSpace.gapMd,
+        SupBanner(text: 'a2d_pl_banner'.tr),
+      ]);
+      body = ownBar
+          ? SupSaveDock(
+              bar: _dirty
+                  ? SupSaveBar(
+                      count: 1,
+                      busy: _saving,
+                      onUndo: _load,
+                      onSave: _save,
+                    )
+                  : null,
+              child: list,
+            )
+          : list;
+    }
     if (h != null) return body;
+    if (widget.embedded) return AppUnsavedGuard(dirty: _dirty, child: body);
     return AdmPage(
       kicker: 'admin_group_people'.tr,
-      width: AppWidth.reading,
+      width: AppWidth.content,
       title: 'pl_settings_title'.tr,
       subtitle: 'svc_pl_settings_d'.tr,
       icon: Icons.family_restroom_rounded,
       onRefresh: _saving || (p.isLoading && !_ready) ? null : _load,
       updatedAt: _loadedAt,
       dirty: _dirty,
-      primaryAction: _ready ? AppButton.primary(label: 'pl_save'.tr, busy: _saving, onPressed: _dirty ? _save : null) : null,
       body: body,
     );
   }

@@ -23,6 +23,7 @@ import 'package:provider/provider.dart';
 
 import '../../../support/fake_api.dart';
 import '../../../support/redesign/a1_fakes.dart';
+import '../../../support/redesign/a2_fakes.dart' show a2Assistant;
 import '../kit_golden_harness.dart';
 
 Widget _providers(Widget child) => MultiProvider(
@@ -60,9 +61,11 @@ void main() {
     sendMessage: () {},
     exportData: () {},
     addCourse: () {},
+    openInbox: () {},
+    openAssistant: () {},
   );
 
-  testWidgets('a1 home admin', (t) => render(t, 'home_admin', () => AdminHomeBody(data: data, name: 'سلمان الدوسري', actions: actions, updatedAt: DateTime.now())));
+  testWidgets('a1 home admin', (t) => render(t, 'home_admin', () => AdminHomeBody(data: data, name: 'سلمان الدوسري', actions: actions, updatedAt: DateTime.now(), assistant: a2Assistant())));
   testWidgets('a1 home super',
       (t) => render(t, 'home_super', () => AdminHomeBody(data: data, name: 'م. سلطان الدوسري', pendingPayouts: 7, actions: actions), role: 'super-admin', langs: const ['ar']));
   testWidgets('a1 hub people', (t) => render(t, 'hub_people', () => const AdminServicesHub(groupId: 'people'), langs: const ['ar']));

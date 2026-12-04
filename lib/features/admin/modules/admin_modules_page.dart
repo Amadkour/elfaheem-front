@@ -1,6 +1,8 @@
 // lib/features/admin/modules/admin_modules_page.dart
 //
-// SUPER ADMIN: module switches (learning hub phase 6, D-1348), kill switch `admin.modules`.
+// SUPER ADMIN: module switches (learning hub phase 6, D-1348), kill switch `admin.modules`. Four tabs (the
+// reference's SupPlatform screen=modules): Modules (below), Features (the AdminFeaturesPage list), Emergency (four
+// kill-switch keys of the same catalog, each stopped everywhere behind a typed confirm word) and AI controls.
 //
 //   AdminModulesPage     scope picker (platform · a country · an organization) → one card per module (store, games,
 //                        quran, self_learning) built from the server's `fields`, each value with where it comes from (set here ·
@@ -19,8 +21,14 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/self_learning/admin/sl_admin_page.dart' show SlAdminPage;
 
-import '../admin_common.dart' show ErrorRetry, t;
-import '../admin_page.dart';
+import 'package:flutter_education_app/core/api_client.dart';
+import '../../org/org_v3.dart' show orgCall;
+import '../admin_ai_controls.dart' show AiControlsSection;
+import '../admin_common.dart' show ErrorRetry, asMapList, t;
+import '../admin_feature_guide.dart' show AdminFeatureGuidePage;
+import '../admin_features_page.dart' show AdminFeaturesPage;
+import '../models/ai_models_page.dart' show AiModelsPage;
+import '../sup/sup_parts_d.dart';
 import 'module_settings_api.dart';
 import 'package:flutter_education_app/features/quran/admin/quran_admin_page.dart' show QuranAdminPage;
 import '../sup/sup_kit.dart';
@@ -160,9 +168,12 @@ String _valueText(String module, ModuleField f, dynamic v) {
 // ── the page ─────────────────────────────────────────────────────────────────
 
 class AdminModulesPage extends StatefulWidget {
-  const AdminModulesPage({super.key, this.api = const ModuleSettingsApi(), this.initialCountry});
+  const AdminModulesPage({super.key, this.api = const ModuleSettingsApi(), this.initialCountry, this.initialTab = 0});
 
   final ModuleSettingsApi api;
+
+  /// The tab it opens on: 0 modules, 1 features, 2 emergency stop, 3 AI.
+  final int initialTab;
 
   /// Opens on this country's scope (a country code), else on the platform.
   final String? initialCountry;
@@ -221,6 +232,7 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
     super.initState();
     _loadPicker();
     _load();
+    _loadCatalog();
   }
 
   Future<void> _load() async {
@@ -410,8 +422,149 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SlAdminPage())),
       );
 
+  // ── the page's tabs (the reference's SupPlatform screen=modules) ──────────
+
+  late int _tab = widget.initialTab;
+  late final Set<int> _seen = {_tab};
+
+  /// The feature catalog (GET /admin/features/catalog): the hero's counts and the emergency tab. Refreshed by the
+  /// Features tab whenever its list changes.
+  Map<String, dynamic>? _catalog;
+  final Set<String> _killBusy = {};
+
+  /// Bumped after an emergency switch so the Features tab reloads the same list.
+  int _featGen = 0;
+
+  List<Map<String, dynamic>> get _features => asMapList(_catalog?['items']);
+
+  Map<String, dynamic>? _feature(String key) {
+    for (final f in _features) {
+      if (f['key'] == key) return f;
+    }
+    return null;
+  }
+
+  Future<void> _loadCatalog() async {
+    final r = await orgCall(() => ApiClient().get(_kCatalog), quiet: true);
+    if (!mounted || !r.ok) return;
+    setState(() => _catalog = r.map);
+  }
+
+  int get _changes =>
+      (_tabsDirty ? 1 : 0) + _views.entries.where((e) => !sameValues(e.value.values, _drafts[e.key] ?? const {})).length;
+
+  void _undo() => setState(() {
+        for (final e in _views.entries) {
+          _drafts[e.key] = Map<String, dynamic>.from(e.value.values);
+        }
+        final c = _countryRow;
+        _tabsDraft = c == null ? null : [...c.disabled];
+        _rev++;
+      });
+
+  /// Stops [key] everywhere (typing the confirm word first), or brings it back.
+  Future<void> _kill(_Kill k, bool stop) async {
+    final f = _feature(k.key);
+    if (f == null || _killBusy.contains(k.key)) return;
+    final name = k.title();
+    final ok = stop
+        ? await showSupConfirm(
+            context,
+            title: 'a2d_kill_q'.tr.replaceAll('{x}', name),
+            message: k.desc(),
+            icon: Icons.power_settings_new_rounded,
+            danger: true,
+            typeWord: 'a2d_kill_word'.tr,
+            confirmLabel: 'a2d_kill_now'.tr,
+            consequences: [
+              SupConsequence('a2d_kill_c1'.tr, warn: true),
+              SupConsequence('a2d_kill_c2'.tr),
+              SupConsequence('a2d_kill_c3'.tr),
+            ],
+          )
+        : await showSupConfirm(
+            context,
+            title: 'a2d_kill_back_q'.tr.replaceAll('{x}', name),
+            icon: Icons.play_arrow_rounded,
+            confirmLabel: 'a2d_kill_back'.tr,
+            consequences: [SupConsequence('a2d_kill_back_c'.tr)],
+          );
+    if (!ok || !mounted) return;
+    setState(() => _killBusy.add(k.key));
+    final r = await orgCall(() => ApiClient().put('$_kFeatures/${Uri.encodeComponent(k.key)}', body: {'hidden': stop, 'platforms': null}));
+    if (!mounted) return;
+    setState(() => _killBusy.remove(k.key));
+    if (r.ok) {
+      _featGen++;
+      await _loadCatalog();
+      showAppNotice(stop ? 'a2d_kill_done'.tr.replaceAll('{x}', name) : 'a2d_kill_back_done'.tr.replaceAll('{x}', name));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final items = _features;
+    final hidden = items.where((f) => f['hidden'] == true).length;
+    final stopped = [for (final k in _kKills) if (_feature(k.key)?['hidden_everywhere'] == true) k].length;
+    return SupPage(
+      kicker: '${'a2_modules_kicker'.tr} · $_scopeLabel',
+      headline: 'a2_modules_head'.tr,
+      line: 'a2_modules_line'.tr,
+      width: AppWidth.content,
+      title: t('مفاتيح الوحدات', 'Module switches'),
+      onRefresh: _saving ? null : () async {
+        await Future.wait([_load(), _loadCatalog()]);
+      },
+      updatedAt: _loadedAt,
+      dirty: _dirty,
+      actions: [
+        SupHeroButton(
+          label: 'a2d_mod_guide'.tr,
+          icon: Icons.menu_book_rounded,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFeatureGuidePage())),
+        ),
+      ],
+      stats: [
+        AppHeroStat(value: '${kModuleKeys.length}', label: 'a2d_mod_stat_modules'.tr),
+        AppHeroStat(value: _catalog == null ? '—' : '${items.length - hidden}', label: 'a2d_mod_stat_shown'.tr),
+        AppHeroStat(value: _catalog == null ? '—' : '$hidden', label: 'a2d_mod_stat_hidden'.tr),
+        AppHeroStat(value: _catalog == null ? '—' : '$stopped', label: 'a2d_mod_stat_kill'.tr),
+      ],
+      tabs: [
+        supTab('a2d_mod_tab_modules'.tr, count: _changes),
+        supTab('a2d_mod_tab_features'.tr),
+        supTab('a2d_mod_tab_kill'.tr, count: stopped),
+        supTab('a2d_mod_tab_ai'.tr),
+      ],
+      tab: _tab,
+      onTab: (i) => setState(() {
+        _tab = i;
+        _seen.add(i);
+      }),
+      body: SupTabStack(index: _tab, children: [
+        _modulesTab(context),
+        _seen.contains(1)
+            ? AdminFeaturesPage(
+                key: ValueKey('modules.features.$_featGen'),
+                embedded: true,
+                onChanged: (m) => setState(() => _catalog = m),
+              )
+            : const SizedBox.shrink(),
+        _seen.contains(2) ? _killTab(context) : const SizedBox.shrink(),
+        _seen.contains(3)
+            ? ListView(padding: SupPage.bodyPadding(context), children: [
+                AiControlsSection(
+                  generation: _featGen,
+                  onChanged: _loadCatalog,
+                  onModels: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiModelsPage())),
+                ),
+              ])
+            : const SizedBox.shrink(),
+      ]),
+    );
+  }
+
+  Widget _modulesTab(BuildContext context) {
     final children = <Widget>[_scopeCard(context)];
     if (!_ready) {
       children.add(Padding(
@@ -436,16 +589,16 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
           ),
         ]);
       }
+      final cards = <Widget>[];
       for (final m in kModuleKeys) {
-        children.add(AppSpace.gapMd);
         final v = _views[m];
         if (v == null) {
-          children.add(AppCard(
+          cards.add(AppCard(
             padding: AppSpace.card,
             child: ErrorRetry(message: '${moduleTitle(m).$1}: ${_errors[m] ?? ''}', onRetry: _load),
           ));
         } else {
-          children.add(ModuleSettingsCard(
+          cards.add(ModuleSettingsCard(
             key: ValueKey('modules.card.$m'),
             view: v,
             draft: _drafts[m] ?? const {},
@@ -459,27 +612,111 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
           ));
         }
       }
+      children.addAll([AppSpace.gapMd, SupGrid(stretch: false, min: AppWidth.reading.max, children: cards)]);
     }
-    return SupPage(
-        kicker: '${'a2_modules_kicker'.tr} · $_scopeLabel', headline: 'a2_modules_head'.tr, line: 'a2_modules_line'.tr,
-        width: AppWidth.reading,
-        title: t('مفاتيح الوحدات', 'Module switches'),
-        onRefresh: _saving ? null : _load,
-        updatedAt: _loadedAt,
-        dirty: _dirty,
-        body: ListView(padding: AdminPage.bodyPadding(context), children: children),
-        actions: [
-          if (_ready)
-            AppButton.primary(
-              key: const ValueKey('modules.save'),
-              label: t('حفظ', 'Save'),
-              busy: _saving,
-              onPressed: _dirty && !_saving ? _save : null,
-            ),
+    return SupSaveDock(
+      bar: _dirty && _ready
+          ? SupSaveBar(count: _changes, busy: _saving, onUndo: _saving ? null : _undo, onSave: _saving ? null : _save)
+          : null,
+      // four cards at most, built at once (a lazy list would leave the country's tab switches unbuilt below a phone's
+      // hero)
+      child: SingleChildScrollView(
+        padding: SupPage.bodyPadding(context, fab: true),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      ),
+    );
+  }
+
+  Widget _killTab(BuildContext context) {
+    final cards = <Widget>[
+      for (final k in _kKills)
+        if (_feature(k.key) case final f?) _killCard(context, k, f),
+    ];
+    return ListView(padding: SupPage.bodyPadding(context), children: [
+      SupBanner(tone: SupBannerTone.bad, icon: Icons.warning_amber_rounded, text: 'a2d_kill_banner'.tr),
+      AppSpace.gapMd,
+      if (_catalog == null)
+        const AppListSkeleton(items: 2)
+      else if (cards.isEmpty)
+        AppEmpty(icon: Icons.power_settings_new_rounded, title: 'a2d_kill_none'.tr)
+      else
+        SupGrid(children: cards),
+    ]);
+  }
+
+  Widget _killCard(BuildContext context, _Kill k, Map<String, dynamic> f) {
+    final c = context.colors;
+    final off = f['hidden_everywhere'] == true;
+    final partly = !off && f['hidden'] == true;
+    final busy = _killBusy.contains(k.key);
+    final (label, tone) = off
+        ? ('a2d_kill_stopped'.tr, c.kit.error)
+        : partly
+            ? ('a2d_st_partial'.tr, c.kit.warn)
+            : ('a2d_kill_running'.tr, c.kit.ok);
+    return SupPanel(children: [
+      Row(children: [
+        SupGlyph(k.icon, off ? c.kit.error : supRoleTone(context)),
+        AppSpace.gapSm,
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(k.title(), style: AppType.bodyStrong(context)),
+            const SizedBox(height: AppSpace.xxs / 2),
+            Text(k.desc(), style: AppType.meta(context)),
+          ]),
+        ),
+      ]),
+      Wrap(
+        spacing: AppSpace.sm,
+        runSpacing: AppSpace.xs,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          SupStatusDot(label: label, tone: tone),
+          off
+              ? AppButton.secondary(
+                  key: ValueKey('modules.kill.${k.key}'),
+                  label: 'a2d_kill_back'.tr,
+                  icon: Icons.play_arrow_rounded,
+                  size: AppButtonSize.sm,
+                  busy: busy,
+                  onPressed: busy ? null : () => _kill(k, false),
+                )
+              : AppButton.danger(
+                  key: ValueKey('modules.kill.${k.key}'),
+                  label: 'a2d_kill_stop'.tr,
+                  icon: Icons.power_settings_new_rounded,
+                  size: AppButtonSize.sm,
+                  busy: busy,
+                  onPressed: busy ? null : () => _kill(k, true),
+                ),
         ],
-      );
+      ),
+    ]);
   }
 }
+
+const _kCatalog = '/api/v1/admin/features/catalog';
+const _kFeatures = '/api/v1/admin/features';
+
+/// One emergency switch: a kill-switch key of the feature catalog with its name and what stopping it does.
+class _Kill {
+  const _Kill(this.key, this.icon, this._name, this._desc);
+
+  final String key;
+  final IconData icon;
+  final String _name, _desc;
+
+  String title() => _name.tr;
+  String desc() => _desc.tr;
+}
+
+const _kKills = [
+  _Kill('register', Icons.person_add_alt_1_rounded, 'a2d_kill_register', 'a2d_kill_register_d'),
+  _Kill('payments', Icons.payments_rounded, 'a2d_kill_payments', 'a2d_kill_payments_d'),
+  _Kill('live_sessions', Icons.videocam_rounded, 'a2d_kill_live', 'a2d_kill_live_d'),
+  _Kill('chat', Icons.chat_bubble_outline_rounded, 'a2d_kill_chat', 'a2d_kill_chat_d'),
+];
 
 // ── one module ───────────────────────────────────────────────────────────────
 
@@ -529,8 +766,8 @@ class ModuleSettingsCard extends StatelessWidget {
       padding: AppSpace.card,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Icon(moduleIcon(view.module), size: AppIconSize.lg, color: context.colors.primary),
-          const SizedBox(width: AppSpace.xs),
+          SupGlyph(moduleIcon(view.module), supRoleTone(context)),
+          AppSpace.gapSm,
           Expanded(child: Text(title, style: AppType.section(context))),
           if (view.scope == 'platform' && view.overrideCount > 0)
             Flexible(
@@ -728,8 +965,8 @@ class CountryTabsCard extends StatelessWidget {
       padding: AppSpace.card,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Icon(Icons.tab_rounded, size: AppIconSize.lg, color: context.colors.primary),
-          const SizedBox(width: AppSpace.xs),
+          SupGlyph(Icons.tab_rounded, supRoleTone(context)),
+          AppSpace.gapSm,
           Expanded(child: Text(t('تبويبات الطلاب في $countryName', 'Student tabs in $countryName'), style: AppType.section(context))),
         ]),
         const SizedBox(height: AppSpace.xxs),

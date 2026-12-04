@@ -2,8 +2,8 @@
 //
 // The Export Studio's hub (D-130 / D-134) and the small pieces every export page shares.
 //
-//   ExportsCenterPage({admin})   tiles: Scheduled exports (export.schedules) · Shared links (export.share_links) ·
-//                                Export log (admin.export_log, admins only); each tile carries its feature key
+//   ExportsCenterPage({admin})   tabs: Export log (admin.export_log, admins only) · Scheduled (export.schedules) ·
+//                                Shared links (export.share_links); each tab keeps its feature key
 //   ExportFormatChip / ExportTintPill   the tinted format / status pills (text kept at WCAG AA over its tint)
 //   ExportActionButton           an icon + text action with a 48 px target
 //   ExportsLoadError             "needs a server update" banner, or a calm error with Try again
@@ -20,6 +20,9 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/export/table_export_model.dart' show tx;
 import 'package:flutter_education_app/features/admin/adm_kit.dart' show admRoleAny;
 import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_parts_f.dart' show supNumber;
+import 'package:flutter_education_app/config/app_config.dart' show AppConfig;
+import 'package:flutter_education_app/design/export/export_studio_api.dart';
 
 import 'package:flutter_education_app/features/exports/export_links_page.dart';
 import 'package:flutter_education_app/features/exports/export_log_page.dart';
@@ -182,59 +185,106 @@ class ExportsLoadError extends StatelessWidget {
 
 String exportsCenterTitle() => tx('exs_center_title', 'Exports', 'التصدير');
 
-class ExportsCenterPage extends StatelessWidget {
+class ExportsCenterPage extends StatefulWidget {
   const ExportsCenterPage({super.key, this.admin = false});
 
-  /// Shows the Export log tile (platform / organization admins).
+  /// Shows the Export log tab (platform / organization admins).
   final bool admin;
 
-  void _open(BuildContext context, Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  @override
+  State<ExportsCenterPage> createState() => _ExportsCenterPageState();
+}
+
+/// The exports page (the reference's SupData exports, super 099-101): a hero with the month's figures and the two
+/// "make" buttons, then the log, the scheduled reports and the shared links as tabs. Each tab keeps its kill switch
+/// (a switched-off tab is not offered); the full pages stay for the deep links.
+class _ExportsCenterPageState extends State<ExportsCenterPage> {
+  final _sch = GlobalKey<ExportSchedulesPageState>();
+  final _links = GlobalKey<ExportLinksPageState>();
+  int _tab = 0;
+  List<ExportScheduleInfo>? _schedules;
+  List<ExportLinkInfo>? _linkItems;
+  int? _month;
+
+  bool _on(String key) => !AppConfig.disableList.contains(key);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.admin && _on(kExportLogKey)) _loadMonth();
+  }
+
+  Future<void> _loadMonth() async {
+    final now = DateTime.now().toUtc();
+    final r = await ExportStudioApi.instance.readLog(from: DateTime.utc(now.year, now.month), page: 1, size: 1);
+    if (mounted && r.ok) setState(() => _month = r.data!.total);
+  }
+
+  void _later(VoidCallback f) => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(f);
+      });
 
   @override
   Widget build(BuildContext context) {
-    // redesign A1 (AdmData exports): the signed-in role's hero over the export tools
+    final log = widget.admin && _on(kExportLogKey);
+    final sch = _on(kExportSchedulesKey);
+    final links = _on(kExportLinksKey);
+    final tabs = <(AppTabItem, Widget)>[
+      if (log) (supTab(tx('a2f_tab_log', 'Log', 'السجل')), const ExportLogPage(embedded: true)),
+      if (sch)
+        (
+          supTab(tx('a2f_tab_sch', 'Scheduled', 'المجدولة')),
+          ExportSchedulesPage(key: _sch, embedded: true, onItems: (v) => _later(() => _schedules = v)),
+        ),
+      if (links)
+        (
+          supTab(tx('a2f_tab_links', 'Shared links', 'روابط المشاركة')),
+          ExportLinksPage(key: _links, embedded: true, onItems: (v) => _later(() => _linkItems = v)),
+        ),
+    ];
+    final now = DateTime.now().toUtc();
+    final schedules = _schedules, linkItems = _linkItems;
     return SupPage(
       role: admRoleAny(context),
       title: exportsCenterTitle(),
       kicker: exportsCenterTitle(),
-      headline: tx('a1_exs_center_head', 'Your scheduled files and shared links', 'ملفاتك المجدولة وروابط المشاركة'),
-      width: AppWidth.reading,
-      body: AppSettingsPage(groups: [
-        AppSettingsGroup(
-          title: tx('exs_center_mine', 'My exports', 'تصديراتي'),
-          icon: Icons.file_download_rounded,
-          children: [
-            AppSettingsTile(
-              icon: Icons.event_repeat_rounded,
-              label: exportSchedulesTitle(),
-              subtitle: tx('exs_center_schedules_sub', 'Files prepared for you on a timetable', 'ملفات تُجهَّز لك في مواعيد ثابتة'),
-              featureKey: kExportSchedulesKey,
-              onTap: () => _open(context, const ExportSchedulesPage()),
-            ),
-            AppSettingsTile(
-              icon: Icons.link_rounded,
-              label: exportLinksTitle(),
-              subtitle: tx('exs_center_links_sub', 'Links to your files that expire on their own', 'روابط لملفاتك تنتهي صلاحيتها تلقائيًا'),
-              featureKey: kExportLinksKey,
-              onTap: () => _open(context, const ExportLinksPage()),
-            ),
-          ],
-        ),
-        if (admin)
-          AppSettingsGroup(
-            title: tx('exs_center_admin', 'Administration', 'الإدارة'),
-            icon: Icons.admin_panel_settings_rounded,
-            children: [
-              AppSettingsTile(
-                icon: Icons.manage_search_rounded,
-                label: exportLogTitle(),
-                subtitle: tx('exs_center_log_sub', 'Who exported what, and when', 'من صدّر ماذا ومتى'),
-                featureKey: kExportLogKey,
-                onTap: () => _open(context, const ExportLogPage()),
-              ),
-            ],
+      headline: log
+          ? tx('a2f_exs_head', 'Who exported what and when, and reports that reach you on their own', 'مين صدّر وش ومتى، وتقارير توصلك لحالها')
+          : tx('a1_exs_center_head', 'Your scheduled files and shared links', 'ملفاتك المجدولة وروابط المشاركة'),
+      line: log
+          ? tx('a2f_exs_line', 'The log keeps every export from anywhere: from the app, through a shared link or on a schedule.',
+              'السجل يحفظ كل تصدير من أي مكان: من التطبيق أو برابط مشاركة أو مجدول.')
+          : tx('a2f_exs_line_user', 'Schedule reports that reach you by e-mail, and share a file with a link that expires.',
+              'جدول تقارير توصلك بالبريد، وشارك ملف برابط ينتهي.'),
+      width: AppWidth.wide,
+      actions: [
+        if (sch)
+          SupHeroButton(
+            label: tx('a2f_exs_schedule', 'Schedule a report', 'جدولة تقرير'),
+            icon: Icons.event_repeat_rounded,
+            onTap: () => _sch.currentState?.create(),
           ),
-      ]),
+        if (links)
+          AppButton.primary(
+            label: tx('a2f_exs_link', 'Share link', 'رابط مشاركة'),
+            icon: Icons.add_link_rounded,
+            onPressed: () => _links.currentState?.create(),
+          ),
+      ],
+      stats: [
+        if (_month != null) AppHeroStat(value: supNumber(_month!), label: tx('a2f_dc_month_exports', 'Exports this month', 'تصدير هالشهر')),
+        if (schedules != null) AppHeroStat(value: supNumber(schedules.length), label: tx('a2f_exs_scheduled', 'Scheduled reports', 'تقارير مجدولة')),
+        if (linkItems != null)
+          AppHeroStat(value: supNumber(linkItems.where((l) => l.activeAt(now)).length), label: tx('a2f_exs_active_links', 'Active links', 'رابط نشط')),
+        if (schedules != null)
+          AppHeroStat(value: supNumber(schedules.where((s) => s.paused).length), label: tx('a2f_exs_paused', 'Stopped schedules', 'جدولة متوقفة')),
+      ],
+      tabs: tabs.length > 1 ? [for (final t in tabs) t.$1] : null,
+      tab: _tab,
+      onTab: (i) => setState(() => _tab = i),
+      body: tabs.isEmpty
+          ? AppEmpty(icon: Icons.file_download_off_rounded, title: tx('a2f_exs_off', 'Exports are switched off', 'التصدير متوقف'))
+          : SupTabStack(index: _tab, children: [for (final t in tabs) t.$2]),
     );
   }
 }

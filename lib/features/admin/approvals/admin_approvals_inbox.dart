@@ -310,7 +310,7 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 search,
                 AppSpace.gapXs,
-                Align(alignment: AlignmentDirectional.centerEnd, child: sort),
+                Align(alignment: AlignmentDirectional.centerStart, child: sort),
               ]);
             }
             return Row(children: [Expanded(child: search), AppSpace.gapSm, sort]);
@@ -327,9 +327,24 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
                 icon: admRequestKindIcon(shown[i].kind),
                 tone: admRequestKindTone(context, shown[i].kind),
                 title: shown[i].title,
-                subtitle: [admRequestKindLabel(shown[i].kind), if (shown[i].subtitle.isNotEmpty) shown[i].subtitle].join('، '),
-                tag: shown[i].isOld(now) ? 'a1_older_3d'.tr : (shown[i].amount ?? admAgeText(shown[i].at, now)),
-                tagTone: shown[i].isOld(now) ? AppTone.danger : AppTone.neutral,
+                chip: admRequestKindLabel(shown[i].kind),
+                subtitle: shown[i].subtitle,
+                // the reference's end column: how old it is (red past 3 days) over the amount
+                end: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                  if (shown[i].isOld(now) || shown[i].at != null)
+                    AppStatusBadge(
+                      label: shown[i].isOld(now) ? 'a1_older_3d'.tr : admAgeText(shown[i].at, now),
+                      tone: shown[i].isOld(now) ? AppTone.danger : AppTone.neutral,
+                      dense: true,
+                    ),
+                  if (shown[i].amount != null) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(shown[i].amount!, style: AppType.figure(context).copyWith(color: context.colors.textDark)),
+                    ),
+                  ],
+                ]),
                 review: MediaQuery.sizeOf(context).width >= AppWidth.form.max,
                 onTap: () => _open(shown[i].kind),
               ),

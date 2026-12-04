@@ -1880,7 +1880,17 @@ String? shellHelpPageId(BuildContext context, String tabKey, bool first) {
 // ── Top bar (wide + rail) ─────────────────────────────────────────────────────
 
 /// The app-wide actions the shell offers: the top bar draws a role's few ([_barToolsFor]), the person's menu the rest.
-enum _ShellTool { meet, calendar, chat, assistant, help, bell }
+enum _ShellTool { meet, calendar, chat, assistant, help, bell, inbox, viewAs }
+
+/// The admin console's two top-bar buttons that open admin pages (the references' AdmHome / SupHome bars): the
+/// requests & approvals inbox (an admin's) and View as (the super admin's). The dashboard registers what they open
+/// while it is shown, so the shell never imports the admin pages (a deferred part); unset = the button is hidden.
+class ShellAdminTools {
+  ShellAdminTools._();
+
+  static VoidCallback? openInbox;
+  static VoidCallback? openViewAs;
+}
 
 /// The buttons on a role's top bar, in their order (the references' `tools`): a student's messages, assistant and
 /// bell; a teacher's Meet now, calendar, messages, assistant and bell; a parent's calendar, messages and bell; an
@@ -1891,8 +1901,8 @@ List<_ShellTool> _barToolsFor(String? role) {
     'student' => const [_ShellTool.chat, _ShellTool.assistant, _ShellTool.bell],
     'teacher' => const [_ShellTool.meet, _ShellTool.calendar, _ShellTool.chat, _ShellTool.assistant, _ShellTool.bell],
     'parent' => const [_ShellTool.calendar, _ShellTool.chat, _ShellTool.bell],
-    'admin' => const [_ShellTool.bell, _ShellTool.help],
-    'super-admin' || 'developer' => const [_ShellTool.help, _ShellTool.bell],
+    'admin' => const [_ShellTool.inbox, _ShellTool.bell, _ShellTool.help],
+    'super-admin' || 'developer' => const [_ShellTool.viewAs, _ShellTool.help, _ShellTool.bell],
     _ => const [_ShellTool.calendar, _ShellTool.chat, _ShellTool.assistant, _ShellTool.bell],
   };
 }
@@ -1926,6 +1936,8 @@ bool _toolOn(_ShellTool t, {String? helpPageId}) {
     _ShellTool.assistant => !off.contains(appAssistantFeatureKey),
     _ShellTool.help => helpPageId != null && !off.contains(helpInfoFeatureKey),
     _ShellTool.bell => true,
+    _ShellTool.inbox => ShellAdminTools.openInbox != null,
+    _ShellTool.viewAs => ShellAdminTools.openViewAs != null && !ViewAsState.active,
   };
 }
 
@@ -2115,7 +2127,29 @@ class _TopBar extends StatelessWidget {
             icon: Icons.auto_awesome_rounded, label: 'assistant_entry_title'.tr, onTap: AppAssistant.openPanel),
         _ShellTool.help => HelpInfoButton(pageId: helpPageId!),
         _ShellTool.bell => NotificationIcon(unreadCount: unread),
+        _ShellTool.inbox => const _InboxTool(),
+        _ShellTool.viewAs => ChromeIconButton(
+            icon: Icons.visibility_outlined, label: 'view_as_user'.tr, onTap: ShellAdminTools.openViewAs),
       };
+}
+
+/// The admin's requests & approvals button: the queues' count (users + money) on its corner.
+class _InboxTool extends StatelessWidget {
+  const _InboxTool();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: AttentionService.instance,
+        builder: (context, _) {
+          final a = AttentionService.instance;
+          return ChromeIconButton(
+            icon: Icons.inbox_outlined,
+            label: 'a1_group_approvals'.tr,
+            badge: a.count(AttentionTabs.adminUsers) + a.count(AttentionTabs.adminFinance),
+            onTap: ShellAdminTools.openInbox,
+          );
+        },
+      );
 }
 
 /// The person's avatar on the top bar and its menu: the account first, then every app-wide action the bar does not
@@ -2223,7 +2257,7 @@ class ShellPhoneTools extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = context.watch<MyAuthProvider>().currentUser;
+    final user = context.watch<MyAuthProvider?>()?.currentUser; // none above a bare page (a test, a preview): no menu
     final guest = GuestState.active;
     final role = _shellRole(user);
     final tools = [for (final t in _phoneToolsFor(role)) if (_toolOn(t, helpPageId: helpPageId)) t];
@@ -2244,6 +2278,9 @@ class ShellPhoneTools extends StatelessWidget {
           _ShellTool.assistant => ChromeIconButton(
               icon: Icons.auto_awesome_rounded, label: 'assistant_entry_title'.tr, onTap: AppAssistant.openPanel),
           _ShellTool.bell => NotificationIcon(unreadCount: unread),
+          _ShellTool.inbox => const _InboxTool(),
+          _ShellTool.viewAs => ChromeIconButton(
+              icon: Icons.visibility_outlined, label: 'view_as_user'.tr, onTap: ShellAdminTools.openViewAs),
         },
       if (guest && helpPageId != null) HelpInfoButton(pageId: helpPageId!),
       if (!guest && user != null)

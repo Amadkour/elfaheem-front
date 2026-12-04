@@ -31,13 +31,14 @@ import 'package:provider/provider.dart';
 
 import 'admin_common.dart';
 import 'admin_legal_page.dart' show AdminLegalPanel;
-import 'admin_page.dart';
 import 'cfg_common.dart';
 import 'admin_premium_widgets.dart';
 import 'package:flutter_education_app/design/app_image_cropper.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppListSkeleton, AppRefresh, AppKpiGrid, AppStatCard, AppTabs, AppTabItem, AppSpace, appErrorMessage, AppBanner;
-import 'package:flutter_education_app/core/display/app_fonts.dart';
+    show AppListSkeleton, AppRefresh, AppSpace, appErrorMessage, AppHeroStat, AppSwitch, AppIconButton, AppButtonSize, AppTone, AppDashSize, AppWidth, AppRoleAccent;
+import 'package:flutter_education_app/features/profile/about/about_and_terms_screen.dart' show AboutScreen;
+import 'sup/sup_parts_e.dart';
+import 'sup/sup_parts_e_site.dart' show SupPersonTile;
 import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode;
 import 'sup/sup_kit.dart';
 
@@ -97,23 +98,6 @@ const Map<String, IconData> kContactTypes = {
 
 IconData contactIcon(String? type) => kContactTypes[type] ?? Icons.link_rounded;
 
-/// Gradient pairs (light → base) taken from the APP THEME, so the admin pages follow the
-/// colours set in the dashboard instead of a fixed rainbow.
-class _Pal {
-  _Pal(ThemeConfigProvider c)
-      : primary = [c.primaryLight, c.primary],
-        gold = [c.heroTint(c.accent2, 0.25), c.accent2],
-        green = [c.heroTint(c.success, 0.25), c.success],
-        purple = [c.heroTint(c.purple, 0.25), c.purple],
-        warm = [c.heroTint(c.warning, 0.25), c.warning];
-
-  final List<Color> primary, gold, green, purple, warm;
-
-  List<List<Color>> get all => [primary, gold, green, purple, warm];
-}
-
-_Pal _pal(BuildContext context) => _Pal(context.colors);
-
 class _Preset {
   const _Preset(this.ar, this.en, this.icon);
 
@@ -142,7 +126,10 @@ const _statPresets = [
 // ═════════════════════════════════════════════════════════════════════════════
 
 class AdminContentPage extends StatefulWidget {
-  const AdminContentPage({super.key});
+  const AdminContentPage({super.key, this.initialTab = 0});
+
+  /// The tab to open on: 0 About us · 1 Privacy & terms · 2 older versions.
+  final int initialTab;
 
   @override
   State<AdminContentPage> createState() => _AdminContentPageState();
@@ -154,7 +141,7 @@ class _AdminContentPageState extends State<AdminContentPage> {
 
   final _api = ApiClient();
 
-  int _tab = 0; // 0 = about · 1 = privacy & terms (D-308) · 2 = the older terms sections
+  late int _tab = widget.initialTab; // 0 = about · 1 = privacy & terms (D-308) · 2 = the older terms sections
   bool _loading = true;
   Object? _error;
   String? _uploading; // path of the running upload
@@ -320,260 +307,178 @@ class _AdminContentPageState extends State<AdminContentPage> {
   //  building blocks
   // ═══════════════════════════════════════════════════════════════════════════
 
-  Widget _hero() {
-    if (_tab == 1) return const SizedBox.shrink(); // the legal panel draws its own cards
-    if (_tab == 0) {
-      return AppKpiGrid(maxColumns: 3, children: [
-        AppStatCard(icon: Icons.bar_chart_rounded, value: '${_stats.length}', label: t('إحصاءات', 'Stats')),
-        AppStatCard(icon: Icons.groups_rounded, value: '${_team.length}', label: t('الفريق', 'Team')),
-        AppStatCard(icon: Icons.alternate_email_rounded, value: '${_contacts.length}', label: t('قنوات التواصل', 'Contacts')),
-      ]);
-    }
-    final active = _sections.where((e) => asBool(e['is_active'], true)).length;
-    final version = asStr(_meta?['version']);
-    return AppKpiGrid(maxColumns: 3, children: [
-      if (version.isNotEmpty) AppStatCard(icon: Icons.tag_rounded, value: version, label: t('الإصدار', 'Version')),
-      AppStatCard(icon: Icons.view_agenda_rounded, value: '${_sections.length}', label: t('الأقسام', 'Sections')),
-      AppStatCard(icon: Icons.visibility_rounded, value: '$active', label: t('ظاهرة', 'Visible')),
+  // ═══════════════════════════════════════════════════════════════════════════
+  //  building blocks (the reference's SupSite "legal" screen)
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  Widget _networkImage(String url, double size, Widget fallback, {double radius = AppRadius.tile}) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: Image.network(url, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback),
+    );
+  }
+
+  /// A labelled read-only box (the reference's `.su-field` showing a value).
+  Widget _valueBox(String label, Widget child) {
+    final c = context.colors;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(label, style: AppType.label(context).copyWith(color: c.textDark)),
+      const SizedBox(height: AppSpace.xs),
+      Container(
+        constraints: const BoxConstraints(minHeight: AppTouch.min),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+        decoration: BoxDecoration(
+          color: c.cardBg,
+          borderRadius: AppRadius.controlAll,
+          border: Border.all(color: c.divider, width: AppBorder.hairline),
+        ),
+        child: child,
+      ),
     ]);
   }
 
-  Widget _tabs() => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.md),
-        child: AppTabs(
-          expand: true,
-          index: _tab,
-          onChanged: (i) => setState(() => _tab = i),
-          items: [
-            AppTabItem('content_tab_about'.tr, icon: Icons.info_outline_rounded),
-            AppTabItem(t('الخصوصية والشروط', 'Privacy & terms'), icon: Icons.policy_rounded),
-            AppTabItem(t('الشروط (الإصدارات القديمة)', 'Terms (older apps)'), icon: Icons.gavel_rounded),
-          ],
-        ),
-      );
-
-  Widget _pill({
-    required String label,
-    required IconData icon,
-    required Color color,
-    required bool on,
-    required VoidCallback onTap,
+  /// The row menu of an editable list item: edit, show / hide, (extra), move, delete.
+  Widget _rowMenu({
+    required String path,
+    required Map<String, dynamic> data,
+    required String deleteKey,
+    required VoidCallback onEdit,
+    VoidCallback? onEarlier,
+    VoidCallback? onLater,
+    List<(String, IconData, VoidCallback)> extra = const [],
   }) {
-    final c = context.colors;
-    final fg = on ? color : c.textLight;
-    return Material(
-      color: on ? color.withValues(alpha: 0.13) : c.inputBg,
-      shape: StadiumBorder(side: BorderSide(color: on ? color.withValues(alpha: 0.5) : c.divider)),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 14, color: fg),
-            const SizedBox(width: AppSpace.xxs),
-            Text(label,
-                style: AppType.overline(context).copyWith(color: fg)),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  /// Card that holds one editable list (header + add button + draggable rows).
-  Widget _block({
-    required IconData icon,
-    required List<Color> colors,
-    required String titleKey,
-    required String hintKey,
-    required String addKey,
-    required VoidCallback onAdd,
-    required String kind,
-    required List<Map<String, dynamic>> items,
-    required Widget Function(int index, Map<String, dynamic> row) row,
-  }) {
-    final c = context.colors;
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpace.md),
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        borderRadius: BorderRadius.circular(AppRadius.block),
-        border: Border.all(color: c.divider),
-        boxShadow: c.cardShadow,
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              ServiceIcon(icon: icon, colors: colors, size: 40),
+    final active = asBool(data['is_active'], true);
+    final items = <(String, IconData, VoidCallback)>[
+      ('btn_edit'.tr, Icons.edit_outlined, onEdit),
+      ...extra,
+      if (onEarlier != null) ('a2e_site_move_earlier'.tr, Icons.arrow_upward_rounded, onEarlier),
+      if (onLater != null) ('a2e_site_move_later'.tr, Icons.arrow_downward_rounded, onLater),
+      (active ? 'a2e_site_hide'.tr : 'a2e_site_show'.tr, active ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+          () => _toggleActive(path, data)),
+      ('delete'.tr, Icons.delete_outline_rounded, () => _delete(path, data, deleteKey)),
+    ];
+    return PopupMenuButton<int>(
+      tooltip: 'a2e_site_more'.tr,
+      icon: Icon(Icons.more_vert_rounded, size: AppIconSize.md, color: context.colors.textMedium),
+      onSelected: (i) => items[i].$3(),
+      itemBuilder: (_) => [
+        for (var i = 0; i < items.length; i++)
+          PopupMenuItem(
+            value: i,
+            child: Row(children: [
+              Icon(items[i].$2, size: AppIconSize.md),
               const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(titleKey.tr, style: AppType.section(context)),
-                  Text(trp('content_items_n', {'n': items.length}),
-                      style: AppType.overline(context).copyWith(color: c.textLight)),
-                ]),
-              ),
-              FilledButton.tonalIcon(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: Text(addKey.tr,
-                    style: TextStyle(fontFamily: AppFonts.family, fontWeight: FontWeight.w800)),
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
-                ),
-              ),
+              Flexible(child: Text(items[i].$1)),
             ]),
-            const SizedBox(height: AppSpace.sm),
-            Text(hintKey.tr,
-                style: AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w500, height: 1.5)),
-            const SizedBox(height: AppSpace.sm),
-            if (items.isEmpty)
-              InkWell(
-                borderRadius: BorderRadius.circular(AppRadius.card),
-                onTap: onAdd,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpace.lg, horizontal: AppSpace.sm),
-                  decoration: BoxDecoration(
-                    color: c.inputBg,
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    border: Border.all(color: c.divider),
-                  ),
-                  child: Column(children: [
-                    Icon(Icons.add_circle_outline_rounded, color: colors.last, size: 30),
-                    const SizedBox(height: AppSpace.xs),
-                    Text('content_empty_list'.tr,
-                        textAlign: TextAlign.center,
-                        style: AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
-                  ]),
-                ),
-              )
-            else
-              ReorderableListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                buildDefaultDragHandles: false,
-                itemCount: items.length,
-                onReorder: (a, b) => _reorder(kind, items, a, b),
-                itemBuilder: (_, i) => row(i, items[i]),
-              ),
-          ]),
-        ),
-      ),
+          ),
+      ],
     );
   }
 
-  /// One draggable row. [leading] is the icon / avatar / value badge.
-  Widget _row({
+  /// One editable row of a list: [leading], the title and value, the shown switch and the menu. Long-press drags it.
+  Widget _listRow({
     required String kind,
     required int index,
+    required int count,
     required Map<String, dynamic> data,
     required Widget leading,
     required String title,
     String? subtitle,
-    String? body,
+    bool ltrSubtitle = false,
     required String path,
     required String deleteKey,
     required VoidCallback onEdit,
-    List<Widget> extraActions = const [],
+    required List<Map<String, dynamic>> list,
   }) {
     final c = context.colors;
     final active = asBool(data['is_active'], true);
-    return Container(
+    return ReorderableDelayedDragStartListener(
       key: ValueKey('$kind-${data['id']}'),
-      margin: const EdgeInsets.only(bottom: AppSpace.sm),
-      decoration: BoxDecoration(
-        color: c.inputBg,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: c.divider),
-      ),
+      index: index,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.card),
           onTap: onEdit,
-          child: Opacity(
-            opacity: active ? 1 : 0.62,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.sm, AppSpace.xs, AppSpace.sm),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  leading,
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.bodyStrong(context)),
-                      if (subtitle != null && subtitle.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w500)),
-                      ],
-                      if (body != null && body.isNotEmpty) ...[
-                        const SizedBox(height: AppSpace.xxs),
-                        Text(body,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.meta(context).copyWith(color: c.textLight, fontWeight: FontWeight.w500, height: 1.45)),
-                      ],
-                    ]),
-                  ),
-                  ReorderableDragStartListener(
-                    index: index,
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpace.xs),
-                      child: Icon(Icons.drag_indicator_rounded, color: c.textLight),
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: AppSpace.xs),
-                Row(children: [
-                  _pill(
-                    label: active ? 'content_visible'.tr : 'content_hidden'.tr,
-                    icon: active ? Icons.check_circle_rounded : Icons.visibility_off_rounded,
-                    color: _pal(context).green.last,
-                    on: active,
-                    onTap: () => _toggleActive(path, data),
-                  ),
-                  const Spacer(),
-                  ...extraActions,
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: 'btn_edit'.tr,
-                    icon: Icon(Icons.edit_rounded, size: 20, color: c.textMedium),
-                    onPressed: onEdit,
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: 'delete'.tr,
-                    icon: Icon(Icons.delete_outline_rounded, size: 21, color: c.danger),
-                    onPressed: () => _delete(path, data, deleteKey),
-                  ),
-                ]),
-              ]),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+            decoration: BoxDecoration(
+              border: index == count - 1 ? null : Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline)),
             ),
+            child: Row(children: [
+              Opacity(opacity: active ? 1 : .55, child: leading),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Opacity(
+                  opacity: active ? 1 : .55,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                    if (subtitle != null && subtitle.isNotEmpty)
+                      Text(subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textDirection: ltrSubtitle ? TextDirection.ltr : null,
+                          textAlign: TextAlign.start,
+                          style: AppType.meta(context)),
+                  ]),
+                ),
+              ),
+              AppSwitch(value: active, onChanged: (_) => _toggleActive(path, data)),
+              _rowMenu(
+                path: path,
+                data: data,
+                deleteKey: deleteKey,
+                onEdit: onEdit,
+                onEarlier: index == 0 ? null : () => _reorder(kind, list, index, index - 1),
+                onLater: index == count - 1 ? null : () => _reorder(kind, list, index, index + 2),
+              ),
+            ]),
           ),
         ),
       ),
     );
   }
 
-  Widget _networkImage(String url, double size, Widget fallback, {double radius = 16}) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: Image.network(url,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => fallback),
+  /// A card holding one editable list: the title, Add at the end, the rows (long-press to drag), or the empty line.
+  Widget _listCard({
+    required String title,
+    required String hintKey,
+    required String addLabel,
+    required VoidCallback onAdd,
+    required String kind,
+    required List<Map<String, dynamic>> items,
+    required Widget Function(int index, Map<String, dynamic> row) row,
+  }) {
+    final c = context.colors;
+    return SupBox(
+      title: title,
+      trailing: AppButton.secondary(label: addLabel, icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: onAdd),
+      children: [
+        if (items.isEmpty)
+          InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.tile),
+            onTap: onAdd,
+            child: Container(
+              padding: const EdgeInsets.all(AppSpace.lg),
+              decoration: BoxDecoration(
+                color: c.inputBg,
+                borderRadius: BorderRadius.circular(AppRadius.tile),
+                border: Border.all(color: c.divider, width: AppBorder.hairline),
+              ),
+              child: Text(hintKey.tr, textAlign: TextAlign.center, style: AppType.meta(context)),
+            ),
+          )
+        else
+          ReorderableListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            itemCount: items.length,
+            onReorder: (a, b) => _reorder(kind, items, a, b),
+            itemBuilder: (_, i) => row(i, items[i]),
+          ),
+      ],
     );
   }
 
@@ -581,437 +486,368 @@ class _AdminContentPageState extends State<AdminContentPage> {
   //  About tab
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// The splash footer ("Powered by Double Y" + its small logo) as the splash will show it, with its buttons.
-  Widget _splashFooterBlock(Map<String, dynamic> info) {
-    final c = context.colors;
-    final line = _loc(info, 'splash_footer');
-    final logo = asStr(info['splash_logo_url']);
-    final uploading = _uploading == '/about/info/splash-logo';
-    final empty = line.isEmpty && logo.isEmpty;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(top: AppSpace.md),
-      padding: const EdgeInsets.all(AppSpace.md),
-      decoration: BoxDecoration(
-        color: c.inputBg,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: c.divider),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(Icons.vertical_align_bottom_rounded, size: 16, color: c.primary),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(
-            child: Text('content_splash_footer'.tr,
-                style: AppType.meta(context).copyWith(color: c.primary, fontWeight: FontWeight.w600)),
-          ),
-        ]),
-        const SizedBox(height: AppSpace.xxs),
-        Text('content_splash_footer_hint'.tr,
-            style: AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w500, height: 1.5)),
-        const SizedBox(height: AppSpace.sm),
-        if (empty && !uploading)
-          Text('content_splash_footer_empty'.tr,
-              style: AppType.label(context).copyWith(color: c.textLight, fontWeight: FontWeight.w600))
-        else
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            if (uploading)
-              Icon(Icons.cloud_upload_rounded, size: 26, color: context.colors.primary)
-            else if (logo.isNotEmpty)
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 96, maxHeight: 26),
-                child: Image.network(logo, height: 26, fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => Icon(Icons.broken_image_rounded, size: 20, color: c.textLight)),
-              ),
-            if ((uploading || logo.isNotEmpty) && line.isNotEmpty) const SizedBox(width: AppSpace.xs),
-            if (line.isNotEmpty)
-              Flexible(
-                child: Text(line,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
-              ),
-          ]),
-        const SizedBox(height: AppSpace.sm),
-        Wrap(spacing: 10, runSpacing: 8, children: [
-          AppButton.secondary(
-            label: 'content_upload_splash_logo'.tr,
-            icon: Icons.add_photo_alternate_rounded,
-            onPressed: uploading ? null : () => _pickImage('/about/info/splash-logo'),
-          ),
-          if (logo.isNotEmpty)
-            TextButton.icon(
-              onPressed: uploading
-                  ? null
-                  : () => _run(() => _api.delete('$_write/about/info/splash-logo'), ok: 'content_photo_removed'),
-              icon: const Icon(Icons.delete_outline_rounded, size: 18),
-              label: Text('content_remove_splash_logo'.tr, style: TextStyle(fontFamily: AppFonts.family)),
-            ),
-        ]),
-      ]),
-    );
-  }
-
   Widget _identityCard() {
     final c = context.colors;
     final info = _info;
     final logo = asStr(info?['logo_url']);
+    final splashLogo = asStr(info?['splash_logo_url']);
     final mission = _loc(info, 'mission');
+    final footer = _loc(info, 'splash_footer');
     final uploading = _uploading == '/about/info/logo';
+    final uploadingSplash = _uploading == '/about/info/splash-logo';
+    final role = c.kit.role(AppRoleAccent.superAdmin);
 
     final logoBox = Container(
-      width: 74,
-      height: 74,
-      decoration: BoxDecoration(
-        color: c.inputBg,
-        borderRadius: BorderRadius.circular(AppRadius.block),
-        border: Border.all(color: c.divider),
-      ),
+      width: AppDashSize.disc,
+      height: AppDashSize.disc,
+      decoration: BoxDecoration(color: role.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
       child: uploading
-          ? Center(child: Icon(Icons.cloud_upload_rounded, size: 28, color: c.primary))
+          ? Center(child: Icon(Icons.cloud_upload_rounded, size: AppIconSize.lg, color: role.ink))
           : logo.isNotEmpty
-          ? _networkImage(logo, 74, Icon(Icons.broken_image_rounded, color: c.textLight), radius: 22)
-          : ServiceIcon(icon: Icons.school_rounded, colors: _pal(context).primary, size: 74),
+              ? _networkImage(logo, AppDashSize.disc, Icon(Icons.broken_image_rounded, color: c.textLight))
+              : Icon(Icons.school_rounded, size: AppIconSize.xl, color: role.ink),
     );
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpace.md),
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        borderRadius: BorderRadius.circular(AppRadius.block),
-        border: Border.all(color: c.divider),
-        boxShadow: c.cardShadow,
+    return SupBox(
+      title: 'a2e_site_identity'.tr,
+      trailing: AppIconButton(
+        tooltip: 'btn_edit'.tr,
+        icon: Icons.edit_outlined,
+        onPressed: () => _form(_aboutCfg, item: info, path: '/about/info', single: true),
       ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              ServiceIcon(icon: Icons.badge_rounded, colors: _pal(context).primary, size: 40),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Text('content_identity'.tr,
-                    style: AppType.section(context)),
-              ),
-            ]),
-            const SizedBox(height: AppSpace.sm),
-            Text('content_identity_hint'.tr,
-                style: AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w500, height: 1.5)),
-            const SizedBox(height: AppSpace.md),
-            if (info == null)
-              Text('content_not_set'.tr,
-                  style: AppType.label(context).copyWith(color: c.textLight, fontWeight: FontWeight.w600))
-            else ...[
-              Row(children: [
-                logoBox,
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_loc(info, 'name'),
-                        style: AppType.section(context)),
-                    if (_other(info, 'name').isNotEmpty)
-                      Text(_other(info, 'name'),
-                          style: AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w500)),
-                    if (_loc(info, 'tagline').isNotEmpty) ...[
-                      const SizedBox(height: AppSpace.xs),
-                      Text(_loc(info, 'tagline'),
-                          style: AppType.meta(context).copyWith(color: c.primary, fontWeight: FontWeight.w600, height: 1.4)),
-                    ],
-                  ]),
-                ),
+      children: [
+        if (info == null)
+          Text('content_not_set'.tr, style: AppType.label(context).copyWith(color: c.textLight))
+        else ...[
+          Row(children: [
+            logoBox,
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_loc(info, 'name'), style: AppType.section(context).copyWith(color: c.textDark)),
+                if (_loc(info, 'tagline').isNotEmpty) Text(_loc(info, 'tagline'), style: AppType.meta(context)),
               ]),
-              if (mission.isNotEmpty) ...[
-                const SizedBox(height: AppSpace.md),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(AppSpace.md),
-                  decoration: BoxDecoration(
-                    color: c.primaryWash,
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    border: Border.all(color: c.primary.withValues(alpha: 0.22)),
-                  ),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Icon(Icons.flag_rounded, size: 16, color: c.primary),
-                      const SizedBox(width: AppSpace.xs),
-                      Flexible(child: Text('content_mission'.tr,
-                          style: AppType.meta(context).copyWith(color: c.primary, fontWeight: FontWeight.w600))),
-                    ]),
-                    const SizedBox(height: AppSpace.xs),
-                    Text(mission,
-                        style: AppType.label(context).copyWith(color: c.textDark, height: 1.6)),
-                  ]),
+            ),
+          ]),
+          const SizedBox(height: AppSpace.md),
+          _valueBox('a2e_site_mission'.tr,
+              Text(mission.isEmpty ? 'content_not_set'.tr : mission, style: AppType.body(context).copyWith(color: c.textDark, height: 1.6))),
+          const SizedBox(height: AppSpace.md),
+          _valueBox(
+            'a2e_site_splash_line'.tr,
+            Row(children: [
+              if (uploadingSplash)
+                Icon(Icons.cloud_upload_rounded, size: AppIconSize.md, color: c.primary)
+              else if (splashLogo.isNotEmpty)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: AppSpace.xxxl + AppSpace.xl, maxHeight: AppIconSize.lg),
+                  child: Image.network(splashLogo, height: AppIconSize.lg, fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => Icon(Icons.broken_image_rounded, size: AppIconSize.md, color: c.textLight)),
                 ),
-              ],
-              _splashFooterBlock(info),
-            ],
-            const SizedBox(height: AppSpace.md),
-            Wrap(spacing: 10, runSpacing: 8, children: [
-              AppButton.primary(
-                label: 'btn_edit'.tr,
-                icon: Icons.edit_rounded,
-                onPressed: () => _form(_aboutCfg, item: info, path: '/about/info', single: true),
-              ),
-              AppButton.secondary(
-                label: 'content_upload_logo'.tr,
-                icon: Icons.add_photo_alternate_rounded,
-                onPressed: uploading ? null : () => _pickImage('/about/info/logo'),
+              if (uploadingSplash || splashLogo.isNotEmpty) const SizedBox(width: AppSpace.xs),
+              Expanded(
+                child: Text(footer.isEmpty ? 'content_splash_footer_empty'.tr : footer,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: AppType.body(context).copyWith(color: footer.isEmpty ? c.textLight : c.textDark)),
               ),
             ]),
-          ]),
-        ),
-      ),
+          ),
+          const SizedBox(height: AppSpace.xxs),
+          Text('content_splash_footer_hint'.tr, style: AppType.meta(context)),
+        ],
+        const SizedBox(height: AppSpace.md),
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          AppButton.secondary(
+            label: 'content_upload_logo'.tr,
+            icon: Icons.add_photo_alternate_outlined,
+            size: AppButtonSize.sm,
+            onPressed: uploading ? null : () => _pickImage('/about/info/logo'),
+          ),
+          AppButton.secondary(
+            label: 'content_upload_splash_logo'.tr,
+            icon: Icons.add_photo_alternate_outlined,
+            size: AppButtonSize.sm,
+            onPressed: uploadingSplash ? null : () => _pickImage('/about/info/splash-logo'),
+          ),
+          if (splashLogo.isNotEmpty)
+            AppButton.ghost(
+              label: 'content_remove_splash_logo'.tr,
+              size: AppButtonSize.sm,
+              onPressed: uploadingSplash
+                  ? null
+                  : () => _run(() => _api.delete('$_write/about/info/splash-logo'), ok: 'content_photo_removed'),
+            ),
+        ]),
+      ],
     );
   }
 
-  List<Widget> _aboutTab() {
-    final c = context.colors;
-    return [
-      _identityCard(),
-
-      // stats ----------------------------------------------------------------
-      _block(
-        icon: Icons.bar_chart_rounded,
-        colors: _pal(context).green,
-        titleKey: 'content_stats',
-        hintKey: 'content_stats_hint',
-        addKey: 'content_add',
-        kind: 'stats',
-        items: _stats,
-        onAdd: () => _form(_statCfg, path: '/about/stats', nextOrder: _stats.length + 1),
-        row: (i, s) => _row(
-          kind: 'stats',
-          index: i,
-          data: s,
-          path: '/about/stats',
-          deleteKey: 'content_delete_stat',
-          onEdit: () => _form(_statCfg, item: s, path: '/about/stats'),
-          leading: Container(
-            constraints: const BoxConstraints(minWidth: 60),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
-            // the figure on the emerald block tint (a stat is "done / counted"), never a gradient wash
-            decoration: BoxDecoration(color: c.blockEmerald, borderRadius: AppRadius.controlAll),
-            child: Text(_loc(s, 'value'),
-                textAlign: TextAlign.center,
-                textDirection: TextDirection.ltr,
-                style: AppType.figure(context).copyWith(color: c.blockAccentInk(c.primary, c.blockEmerald))),
-          ),
-          title: _loc(s, 'label'),
-          subtitle: _other(s, 'label'),
-        ),
-      ),
-
-      // team -------------------------------------------------------------------
-      _block(
-        icon: Icons.groups_rounded,
-        colors: _pal(context).purple,
-        titleKey: 'content_team',
-        hintKey: 'content_team_hint',
-        addKey: 'content_add',
-        kind: 'team',
-        items: _team,
-        onAdd: () => _form(_teamCfg, path: '/about/team', nextOrder: _team.length + 1),
-        row: (i, m) {
-          final photo = asStr(m['image_url']);
-          final path = '/about/team/${m['id']}/image';
-          final busy = _uploading == path;
-          final emoji = asStr(m['emoji']);
-          // the member's own emoji (content) or a person mark, on a faint tint (never a gradient wash)
-          final tint = Color.alphaBlend(_pal(context).purple.last.withValues(alpha: 0.14), c.cardBg);
-          final fallback = Container(
-            width: AppTouch.min,
-            height: AppTouch.min,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: tint, borderRadius: AppRadius.controlAll),
-            child: emoji.isNotEmpty
-                ? Text(emoji, style: AppType.figureLarge(context))
-                : Icon(Icons.person_rounded, color: c.blockAccentInk(_pal(context).purple.last, tint)),
-          );
-          return _row(
-            kind: 'team',
-            index: i,
-            data: m,
-            path: '/about/team',
-            deleteKey: 'content_delete_member',
-            onEdit: () => _form(_teamCfg, item: m, path: '/about/team'),
-            leading: busy
-                ? SizedBox(
-                width: 50,
-                height: 50,
-                child: Center(child: Icon(Icons.cloud_upload_rounded, size: 26, color: c.primary)))
-                : photo.isNotEmpty
-                ? _networkImage(photo, 50, fallback)
-                : fallback,
-            title: _loc(m, 'name'),
-            subtitle: _loc(m, 'role'),
-            extraActions: [
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: 'content_upload_photo'.tr,
-                icon: Icon(Icons.add_a_photo_rounded, size: 20, color: c.primary),
-                onPressed: busy ? null : () => _pickImage(path),
-              ),
-              if (photo.isNotEmpty)
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'content_remove_photo'.tr,
-                  icon: Icon(Icons.hide_image_rounded, size: 20, color: c.textMedium),
-                  onPressed: () => _removeTeamPhoto(m),
-                ),
-            ],
-          );
-        },
-      ),
-
-      // contacts ---------------------------------------------------------------
-      _block(
-        icon: Icons.alternate_email_rounded,
-        colors: _pal(context).gold,
-        titleKey: 'content_contacts',
+  Widget _contactsCard() => _listCard(
+        title: 'a2e_site_contacts'.tr,
         hintKey: 'content_contacts_hint',
-        addKey: 'content_add',
+        addLabel: 'a2e_site_add'.tr,
         kind: 'contacts',
         items: _contacts,
         onAdd: () => _form(_contactCfg, path: '/about/contacts', nextOrder: _contacts.length + 1),
-        row: (i, k) => _row(
+        row: (i, k) => _listRow(
           kind: 'contacts',
           index: i,
+          count: _contacts.length,
+          list: _contacts,
           data: k,
           path: '/about/contacts',
           deleteKey: 'content_delete_contact',
           onEdit: () => _form(_contactCfg, item: k, path: '/about/contacts'),
-          leading: ServiceIcon(
-              icon: contactIcon(k['type'] as String?), colors: _pal(context).gold, size: 46),
+          leading: SupGlyph(contactIcon(k['type'] as String?), tone: AppTone.info),
           title: _loc(k, 'label').isEmpty ? 'content_type_${asStr(k['type'])}'.tr : _loc(k, 'label'),
           subtitle: asStr(k['value']),
+          ltrSubtitle: true,
         ),
-      ),
-    ];
+      );
+
+  Widget _statsCard() => _listCard(
+        title: 'a2e_site_about_numbers'.tr,
+        hintKey: 'content_stats_hint',
+        addLabel: 'a2e_site_add'.tr,
+        kind: 'stats',
+        items: _stats,
+        onAdd: () => _form(_statCfg, path: '/about/stats', nextOrder: _stats.length + 1),
+        row: (i, st) {
+          final c = context.colors;
+          final k = c.kit.role(AppRoleAccent.superAdmin);
+          return _listRow(
+            kind: 'stats',
+            index: i,
+            count: _stats.length,
+            list: _stats,
+            data: st,
+            path: '/about/stats',
+            deleteKey: 'content_delete_stat',
+            onEdit: () => _form(_statCfg, item: st, path: '/about/stats'),
+            leading: Container(
+              constraints: const BoxConstraints(minWidth: AppDashSize.ringSm, minHeight: AppDashSize.ringSm),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+              decoration: BoxDecoration(color: k.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+              child: Text(_loc(st, 'value'), textDirection: TextDirection.ltr, style: AppType.label(context).copyWith(color: k.ink, fontWeight: FontWeight.w700)),
+            ),
+            title: _loc(st, 'label'),
+            subtitle: _other(st, 'label'),
+          );
+        },
+      );
+
+  Widget _teamCard() {
+    return LayoutBuilder(builder: (context, box) {
+      return SupBox(
+        title: 'a2e_site_team'.tr,
+        trailing: AppButton.secondary(
+          label: 'a2e_site_new_member'.tr,
+          icon: Icons.add_rounded,
+          size: AppButtonSize.sm,
+          onPressed: () => _form(_teamCfg, path: '/about/team', nextOrder: _team.length + 1),
+        ),
+        children: [
+          if (_team.isEmpty)
+            Text('content_team_hint'.tr, style: AppType.meta(context))
+          else
+            LayoutBuilder(
+              builder: (context, inner) => supGridOf(
+                inner.maxWidth,
+                [for (var i = 0; i < _team.length; i++) _member(i, _team[i])],
+                min: AppWidth.chip,
+                max: 4,
+                gap: AppSpace.sm,
+              ),
+            ),
+        ],
+      );
+    });
   }
 
+  Widget _member(int i, Map<String, dynamic> m) {
+    final c = context.colors;
+    final photo = asStr(m['image_url']);
+    final path = '/about/team/${m['id']}/image';
+    final busy = _uploading == path;
+    final emoji = asStr(m['emoji']);
+    final k = c.kit.role(AppRoleAccent.superAdmin);
+    Widget? avatar;
+    if (busy) {
+      avatar = DecoratedBox(
+        decoration: BoxDecoration(color: k.tint, shape: BoxShape.circle),
+        child: Icon(Icons.cloud_upload_rounded, size: AppIconSize.md, color: k.ink),
+      );
+    } else if (photo.isNotEmpty) {
+      avatar = ClipOval(
+        child: Image.network(photo, fit: BoxFit.cover, errorBuilder: (_, _, _) => Icon(Icons.person_rounded, color: c.textLight)),
+      );
+    } else if (emoji.isNotEmpty) {
+      avatar = DecoratedBox(
+        decoration: BoxDecoration(color: k.tint, shape: BoxShape.circle),
+        child: Center(child: Text(emoji, style: AppType.section(context))),
+      );
+    }
+    return SupPersonTile(
+      key: ValueKey('team-${m['id']}'),
+      name: _loc(m, 'name'),
+      role: _loc(m, 'role'),
+      photo: avatar,
+      hidden: !asBool(m['is_active'], true),
+      onTap: () => _form(_teamCfg, item: m, path: '/about/team'),
+      menu: _rowMenu(
+        path: '/about/team',
+        data: m,
+        deleteKey: 'content_delete_member',
+        onEdit: () => _form(_teamCfg, item: m, path: '/about/team'),
+        onEarlier: i == 0 ? null : () => _reorder('team', _team, i, i - 1),
+        onLater: i == _team.length - 1 ? null : () => _reorder('team', _team, i, i + 2),
+        extra: [
+          ('content_upload_photo'.tr, Icons.add_a_photo_outlined, () { if (!busy) _pickImage(path); }),
+          if (photo.isNotEmpty) ('content_remove_photo'.tr, Icons.hide_image_outlined, () => _removeTeamPhoto(m)),
+        ],
+      ),
+    );
+  }
+
+  Widget _aboutTab() => ListView(
+        padding: SupPage.bodyPadding(context),
+        children: [
+          LayoutBuilder(builder: (context, box) {
+            if (box.maxWidth < AppWidth.form.max + AppSpace.xxl) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _identityCard(),
+                AppSpace.gapMd,
+                _contactsCard(),
+              ]);
+            }
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: _identityCard()),
+              AppSpace.gapMd,
+              Expanded(child: _contactsCard()),
+            ]);
+          }),
+          AppSpace.gapMd,
+          _teamCard(),
+          AppSpace.gapMd,
+          _statsCard(),
+        ],
+      );
+
   // ═══════════════════════════════════════════════════════════════════════════
-  //  Terms tab
+  //  Older versions tab: the terms sections installed (older) app versions read
   // ═══════════════════════════════════════════════════════════════════════════
 
-  List<Widget> _termsTab() {
-    final c = context.colors;
+  Widget _oldTab() {
     final meta = _meta;
     final dateAr = asStr(meta?['last_updated_ar']);
     final dateEn = asStr(meta?['last_updated_en']);
     final date = _ar ? (dateAr.isEmpty ? dateEn : dateAr) : (dateEn.isEmpty ? dateAr : dateEn);
-
-    return [
-      Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.md),
-        child: AppBanner(
+    final version = asStr(meta?['version']);
+    return ListView(
+      padding: SupPage.bodyPadding(context),
+      children: [
+        SupNote(
+          tone: AppTone.warning,
           icon: Icons.history_rounded,
-          color: c.warning,
           text: t('هذه الأقسام تقرؤها إصدارات التطبيق القديمة فقط. الشروط التي يراها المستخدمون الآن في تبويب «الخصوصية والشروط»، وحفظها هناك يستبدل هذه الأقسام.',
               'Only older app versions read these sections. The terms users see now are in the Privacy & terms tab, and saving them there replaces these sections.'),
-          action: TextButton(onPressed: () => setState(() => _tab = 1), child: Text(t('فتح', 'Open'))),
+          action: AppButton.secondary(label: t('فتح', 'Open'), size: AppButtonSize.sm, onPressed: () => setState(() => _tab = 1)),
         ),
-      ),
-      Container(
-        margin: const EdgeInsets.only(bottom: AppSpace.md),
-        decoration: BoxDecoration(
-          color: c.cardBg,
-          borderRadius: BorderRadius.circular(AppRadius.block),
-          border: Border.all(color: c.divider),
-          boxShadow: c.cardShadow,
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.md),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                ServiceIcon(icon: Icons.update_rounded, colors: _pal(context).gold, size: 40),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: Text('content_terms_version'.tr,
-                      style: AppType.section(context)),
-                ),
-                IconButton(
-                  tooltip: 'btn_edit'.tr,
-                  icon: Icon(Icons.edit_rounded, color: c.primary),
-                  onPressed: () => _form(_metaCfg, item: meta, path: '/terms/meta', single: true),
-                ),
-              ]),
-              const SizedBox(height: AppSpace.sm),
-              if (meta == null)
-                Text('content_not_set'.tr,
-                    style: AppType.label(context).copyWith(color: c.textLight, fontWeight: FontWeight.w600))
-              else
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  StatusChip(trp('content_version_n', {'v': asStr(meta['version'], '—')}),
-                      _pal(context).gold.last),
-                  if (date.isNotEmpty) StatusChip(date, _pal(context).purple.last),
+        AppSpace.gapMd,
+        SupBox(
+          title: 'a2e_site_old_title'.tr,
+          trailing: AppIconButton(
+            tooltip: 'btn_edit'.tr,
+            icon: Icons.edit_outlined,
+            onPressed: () => _form(_metaCfg, item: meta, path: '/terms/meta', single: true),
+          ),
+          children: [
+            SupRow(last: true, children: [
+              const SupGlyph(Icons.update_rounded, tone: AppTone.gold),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(meta == null ? 'content_not_set'.tr : trp('content_version_n', {'v': version.isEmpty ? '—' : version}),
+                      style: AppType.row(context).copyWith(fontWeight: FontWeight.w600)),
+                  if (date.isNotEmpty) Text(date, style: AppType.meta(context)),
                 ]),
+              ),
             ]),
+          ],
+        ),
+        AppSpace.gapMd,
+        _listCard(
+          title: 'content_sections'.tr,
+          hintKey: 'content_sections_hint',
+          addLabel: 'a2e_site_add'.tr,
+          kind: 'sections',
+          items: _sections,
+          onAdd: () => _form(_sectionCfg, path: '/terms/sections', nextOrder: _sections.length + 1),
+          row: (i, sec) => _listRow(
+            kind: 'sections',
+            index: i,
+            count: _sections.length,
+            list: _sections,
+            data: sec,
+            path: '/terms/sections',
+            deleteKey: 'content_delete_section',
+            onEdit: () => _form(_sectionCfg, item: sec, path: '/terms/sections'),
+            leading: SupGlyph(contentIcon(sec['icon_name'] as String?), tone: AppTone.neutral),
+            title: _loc(sec, 'title'),
+            subtitle: _loc(sec, 'body'),
           ),
         ),
-      ),
-      _block(
-        icon: Icons.view_agenda_rounded,
-        colors: _pal(context).warm,
-        titleKey: 'content_sections',
-        hintKey: 'content_sections_hint',
-        addKey: 'content_add',
-        kind: 'sections',
-        items: _sections,
-        onAdd: () => _form(_sectionCfg, path: '/terms/sections', nextOrder: _sections.length + 1),
-        row: (i, s) => _row(
-          kind: 'sections',
-          index: i,
-          data: s,
-          path: '/terms/sections',
-          deleteKey: 'content_delete_section',
-          onEdit: () => _form(_sectionCfg, item: s, path: '/terms/sections'),
-          leading: ServiceIcon(
-              icon: contentIcon(s['icon_name'] as String?),
-              colors: _pal(context).all[asInt(s['id']) % _pal(context).all.length],
-              size: 46),
-          title: _loc(s, 'title'),
-          subtitle: _other(s, 'title'),
-          body: _loc(s, 'body'),
-        ),
-      ),
-    ];
+      ],
+    );
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
   //  build
   // ═══════════════════════════════════════════════════════════════════════════
 
+  void _previewAbout() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutScreen(canAsk: false)));
+
   @override
   Widget build(BuildContext context) {
     context.watch<LangProvider>(); // whole page re-translates when the language changes
 
+    final ready = !_loading && _error == null;
     Widget body;
     if (_loading) {
       body = const AppListSkeleton();
     } else if (_error != null) {
       body = cfgErrorState(_error, onRetry: _load);
     } else {
-      body = AppRefresh(
-        onRefresh: () => _load(silent: true),
-        child: ListView(
-          padding: AdminPage.bodyPadding(context),
-          children: [
-            _hero(),
-            AppSpace.gapMd,
-            _tabs(),
-            if (_tab == 0) ..._aboutTab() else if (_tab == 1) const AdminLegalPanel() else ..._termsTab(),
-          ],
-        ),
-      );
+      body = SupTabStack(index: _tab, children: [
+        AppRefresh(onRefresh: () => _load(silent: true), child: _aboutTab()),
+        ListView(padding: SupPage.bodyPadding(context), children: const [AdminLegalPanel()]),
+        AppRefresh(onRefresh: () => _load(silent: true), child: _oldTab()),
+      ]);
     }
 
     return SupPage(
         kicker: 'a2_legal_kicker'.tr, headline: 'a2_legal_head'.tr, line: 'a2_legal_line'.tr,
         title: t('من نحن والشروط', 'About & terms'),
+        width: AppWidth.wide,
         onRefresh: () => _load(silent: _info != null),
+        actions: [
+          SupHeroButton(key: const ValueKey('content.preview_about'), label: 'a2e_site_preview_about'.tr, icon: Icons.visibility_outlined, onTap: _previewAbout),
+        ],
+        stats: ready
+            ? [
+                AppHeroStat(value: '2', label: 'a2e_site_stat_docs'.tr),
+                AppHeroStat(value: '${_team.length}', label: 'a2e_site_stat_team'.tr),
+                AppHeroStat(value: '${_contacts.length}', label: 'a2e_site_stat_contacts'.tr),
+                AppHeroStat(value: '${_sections.length}', label: 'a2e_site_stat_old'.tr),
+              ]
+            : const [],
+        tabs: [
+          supTab('content_tab_about'.tr),
+          supTab(t('الخصوصية والشروط', 'Privacy & terms')),
+          supTab('a2e_site_tab_old'.tr),
+        ],
+        tab: _tab,
+        onTab: (i) => setState(() => _tab = i),
         body: body,
       );
   }

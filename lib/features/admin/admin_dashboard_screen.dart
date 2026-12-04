@@ -59,6 +59,8 @@ import 'package:flutter_education_app/core/app_mode.dart' show AppModeController
 import 'package:flutter_education_app/design/context_switcher.dart' show contextSwitchVisible, kContextSwitchFeature, showContextSwitcherSheet;
 import 'admin_page.dart' show AdminRefreshScope, AdminRefreshSlot;
 import 'admin_overview_page.dart';
+import 'admin_view_as_page.dart' show AdminViewAsPage;
+import 'approvals/admin_approvals_inbox.dart' show AdminApprovalsInboxPage;
 import 'admin_premium_widgets.dart';
 import 'admin_profile_page.dart';
 import 'admin_providers.dart' show AdminPendingPayoutsProvider;
@@ -172,6 +174,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   void initState() {
     super.initState();
     AdminPerms.instance.addListener(_onPerms);
+    // the shell's top-bar buttons that open admin pages (the inbox for an admin, View as for the super admin)
+    ShellAdminTools.openInbox = () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminApprovalsInboxPage()));
+    ShellAdminTools.openViewAs = () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminViewAsPage()));
     _live = LiveEvents.instance.listen({LiveEvents.complaints, LiveEvents.attentionChanged}, (e) {
       if (!mounted || !_isAdmin) return;
       // a decision on this device (DecisionRefresh) may have been a complaint status / reply
@@ -404,6 +409,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   void dispose() {
     _live?.cancel();
+    ShellAdminTools.openInbox = null;
+    ShellAdminTools.openViewAs = null;
     AdminPerms.instance.removeListener(_onPerms);
     _tabs.dispose();
     _payouts.dispose();

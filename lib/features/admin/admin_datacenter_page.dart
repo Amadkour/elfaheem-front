@@ -23,7 +23,9 @@ import '../org/org_ui.dart';
 import 'admin_common.dart';
 import 'admin_labels.dart';
 import 'admin_page.dart';
-import 'adm_kit.dart' show AdmPage;
+import 'adm_kit.dart' show AdmPage, admRole;
+import 'sup/sup_kit.dart' show SupCard, SupPage;
+import 'sup/sup_parts_f.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/design/app_kit.dart';
 
@@ -35,6 +37,18 @@ class DataCenterPage extends StatefulWidget {
   @override
   State<DataCenterPage> createState() => _DataCenterPageState();
 }
+
+/// The icon of a dataset's tile (the reference's `AdmData` picker).
+IconData _setIcon(String key) => switch (key) {
+      'users' => Icons.people_alt_outlined,
+      'parents' => Icons.family_restroom_rounded,
+      'app_complaints' => Icons.chat_bubble_outline_rounded,
+      'org_complaints' => Icons.domain_rounded,
+      'requests' => Icons.assignment_outlined,
+      'questionnaires' => Icons.poll_outlined,
+      'ads' => Icons.campaign_outlined,
+      _ => Icons.dataset_outlined,
+    };
 
 class _DataCenterPageState extends State<DataCenterPage> {
   static const _base = '/api/v1/datacenter';
@@ -53,19 +67,52 @@ class _DataCenterPageState extends State<DataCenterPage> {
   DateTime? _loadedAt;
   // a slow answer of an earlier dataset / search must never land in the one on screen
   int _seq = 0;
-  bool _exporting = false, _designing = false, _importing = false;
+  bool _designing = false, _importing = false;
+
+  /// The breakdown filter (the server's `status` parameter filters by the summary's field).
+  String? _status;
+
+  /// The breakdown's values before a filter narrowed them: the filter sheet's choices.
+  List<String> _byKeys = const [];
+
+  /// Columns hidden on screen ("Columns"); the export's own columns live in its design.
+  final Set<String> _hidden = {};
+
+  /// Exports in this calendar month (GET /exports/log total); null = unknown (no right to read the log).
+  int? _monthExports;
 
   Map<String, dynamic> get _q => {
         'org_id': ?widget.orgId,
         if (_search.isNotEmpty) 'search': _search,
+        if (_status != null) 'status': _status,
         if (_range != null) 'date_from': _range!.start.toIso8601String().substring(0, 10),
         if (_range != null) 'date_to': _range!.end.toIso8601String().substring(0, 10),
       };
 
+  bool get _super => admRole(context) == AppRoleAccent.superAdmin;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _init());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _init();
+      if (!widget.embedded) _loadMonthExports();
+    });
+  }
+
+  Future<void> _loadMonthExports() async {
+    final now = DateTime.now().toUtc();
+    try {
+      final r = await _api.get('/api/v1/exports/log', queryParams: {
+        'org_id': ?widget.orgId,
+        'date_from': DateTime.utc(now.year, now.month).toIso8601String(),
+        'page': 1,
+        'size': 1,
+      });
+      if (mounted && r is Map) setState(() => _monthExports = asInt(r['total']));
+    } catch (_) {
+      // the log is for admins only: the figure just stays away
+    }
   }
 
   Future<void> _init() async {
@@ -98,6 +145,11 @@ class _DataCenterPageState extends State<DataCenterPage> {
       _key = key;
       _loading = true;
       _error = null;
+      if (switched) {
+        _status = null;
+        _byKeys = const [];
+        _hidden.clear();
+      }
       if (!more) {
         _page = 1;
         _rows.clear();
@@ -114,6 +166,7 @@ class _DataCenterPageState extends State<DataCenterPage> {
           _data = Map<String, dynamic>.from(r);
           _rows.addAll(asMapList(r['items']));
           _loadedAt = DateTime.now();
+          if (_status == null) _byKeys = asMap(asMap(r['summary'])['by']).keys.map((k) => '$k').toList();
         }
       });
     } catch (e) {
@@ -142,23 +195,7 @@ class _DataCenterPageState extends State<DataCenterPage> {
     _open(_key!);
   }
 
-  Future<void> _export() async {
-    if (_exporting || _key == null) return;
-    final fmt = await showAppSheet<String>(context, (ctx) => AppSheetContent(tone: AppTone.info, icon: Icons.ios_share_rounded, title: t('تصدير بصيغة', 'Export as'), children: [
-          for (final (f, label, icon) in [('xlsx', 'Excel', Icons.table_chart_rounded), ('pdf', 'PDF', Icons.picture_as_pdf_rounded), ('docx', 'Word', Icons.description_rounded)])
-            ListTile(leading: Icon(icon), title: Text(label), onTap: () => Navigator.pop(ctx, f)),
-        ]));
-    if (fmt == null || !mounted) return;
-    setState(() => _exporting = true);
-    try {
-      final r = await _api.get('$_base/$_key/export', queryParams: {..._q, 'format': fmt, 'lang': t('ar', 'en')});
-      if (r is Map && r['url'] != null && mounted) await openFileUrl('${r['url']}');
-    } catch (e) {
-      showAppNotice(appErrorMessage(e), error: true);
-    }
-    if (mounted) setState(() => _exporting = false);
-  }
-
+  /// "Export": the design drawer (the reference's 098) — format, look, columns, then export or save the design.
   Future<void> _designExport() async {
     if (_designing || _key == null) return;
     setState(() => _designing = true);
@@ -169,157 +206,95 @@ class _DataCenterPageState extends State<DataCenterPage> {
     }
   }
 
-  /// The look of this dataset's exports — like the certificate designer: text, logo, colour, page, columns & order,
-  /// with a live preview of the real first page.
+  /// The look of this dataset's exports — like the certificate designer: format, text, logo, colour, page, columns
+  /// & order, with a live preview of the real first page; the footer exports the rows (saving a changed design first)
+  /// or only saves the design.
   Future<void> _designExportSheet() async {
     final key = _key!;
     final r = await OrgApi.i.getMap('$_base/$key/template', {'org_id': ?widget.orgId});
     if (r == null || !mounted) return;
-    final cfg = Map<String, dynamic>.from(asMap(r['config']));
-    final all = asMapList(r['columns']);
-    final title = TextEditingController(text: '${cfg['title'] ?? ''}');
-    final subtitle = TextEditingController(text: '${cfg['subtitle'] ?? ''}');
-    final footer = TextEditingController(text: '${cfg['footer'] ?? ''}');
-    String? logo = cfg['logo_url'] as String?;
-    // the brand swatch: petrol since D-1910; a config saved with the old emerald brand key opens on it too
-    String accent = '${cfg['accent'] ?? '#0E5E6B'}';
-    if (accent.toUpperCase() == '#0F7B5F') accent = '#0E5E6B';
-    String orientation = '${cfg['orientation'] ?? 'landscape'}';
-    bool showDate = cfg['show_date'] != false;
-    final chosen = <String>[...((cfg['columns'] as List?) ?? const []).map((e) => '$e')];
-    final order = <String>[...chosen, ...all.map((c) => '${c['key']}').where((k) => !chosen.contains(k))];
-    if (chosen.isEmpty) chosen.addAll(order);
-    Uint8List? preview;
-    bool busy = false;
-    Map<String, dynamic> body() => {
-          'title': title.text.trim(), 'subtitle': subtitle.text.trim(), 'footer': footer.text.trim(), 'logo_url': logo,
-          'accent': accent, 'orientation': orientation, 'show_date': showDate,
-          'columns': [for (final k in order) if (chosen.contains(k)) k],
-        };
-    String label(String k) {
-      final c = all.firstWhere((x) => x['key'] == k, orElse: () => {'ar': k, 'en': k});
-      return t('${c['ar']}', '${c['en']}');
+    final s = DataExportDesign.fromServer(r, total: asInt(_data?['total']));
+    String query() => widget.orgId == null ? '' : '?org_id=${widget.orgId}';
+    Future<bool> save({bool quiet = false}) async {
+      if (s.chosen.isEmpty) {
+        toast(t('اختر عموداً واحداً على الأقل', 'Keep at least one column'), error: true);
+        return false;
+      }
+      final res = await OrgApi.i.put('$_base/$key/template${query()}', s.body(), quiet ? null : t('حُفظ — كل تصدير سيستخدمه', 'Saved — every export uses it'));
+      if (res != null) s.saved();
+      return res != null;
     }
-    bool saving = false;
-    await showAdminSheet<void>(context, (ctx) => StatefulBuilder(builder: (ctx, set) {
-          final c = ctx.colors;
-          Future<void> refresh() async {
-            set(() => busy = true);
-            try {
-              final res = await ApiClient().post('$_base/$key/template/preview',
-                  body: body(), queryParams: {'org_id': ?widget.orgId, 'lang': t('ar', 'en')});
-              if (res is Map && res['image_base64'] is String) preview = base64Decode(res['image_base64'] as String);
-            } catch (_) {}
-            if (ctx.mounted) set(() => busy = false);
-          }
-          if (preview == null && !busy) WidgetsBinding.instance.addPostFrameCallback((_) => refresh());
-          final colors = {'#0E5E6B': c.primary, '#7C3AED': c.purple, '#C98A3E': c.accent2, '#2563EB': hexColor('#2563EB', c.charcoal),
-            '#DC2626': c.danger, '#1F2430': hexColor('#1F2430', c.textDark)};
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xxs, AppSpace.lg, AppSpace.lg),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SheetHeader(tone: AppTone.info, icon: Icons.ios_share_rounded, t('تصميم التصدير', 'Design the export')),
-              // ── live preview ──
-              Container(
-                height: 300,
-                width: double.infinity,
-                decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.card), border: Border.all(color: c.divider)),
-                child: Stack(children: [
-                  if (preview != null) Positioned.fill(child: Padding(padding: const EdgeInsets.all(AppSpace.xs), child: Image.memory(preview!, fit: BoxFit.contain))),
-                  if (busy) const AppListSkeleton(),
-                  PositionedDirectional(top: 6, end: 6, child: IconButton.filledTonal(tooltip: t('تحديث', 'Refresh'), onPressed: refresh, icon: const Icon(Icons.refresh_rounded))),
-                ]),
-              ),
-              const SizedBox(height: AppSpace.sm),
-              Field(controller: title, label: t('العنوان (فارغ = الافتراضي)', 'Title (empty = default)')),
-              Field(controller: subtitle, label: t('العنوان الفرعي', 'Subtitle')),
-              Field(controller: footer, label: t('تذييل الصفحة (مثل: سري)', 'Page footer (e.g. Confidential)')),
-              Row(children: [
-                Expanded(child: AppAsyncTap(
-                  onTap: () async {
-                    final up = await orgPickAndUpload('/api/v1/org/logo', extensions: const ['png', 'jpg', 'jpeg', 'webp'], context: ctx);
-                    if (up != null) {
-                      set(() => logo = '${up['url']}');
-                      refresh();
-                    }
-                  },
-                  builder: (busy, run) => OutlinedButton.icon(
-                    onPressed: run,
-                    icon: busy ? const AppBusySpinner() : Icon(logo == null ? Icons.add_photo_alternate_rounded : Icons.check_circle_rounded),
-                    label: Text(logo == null ? t('شعار التقرير', 'Report logo') : t('تغيير الشعار', 'Change logo')),
-                  ),
-                )),
-                if (logo != null) IconButton(tooltip: t('إزالة', 'Remove'), onPressed: () { set(() => logo = null); refresh(); }, icon: const Icon(Icons.close_rounded)),
-              ]),
-              const SizedBox(height: AppSpace.sm),
-              Text(t('اللون', 'Colour'), style: orgText(ctx, size: 12.5, w: FontWeight.w700, color: c.textMedium)),
-              const SizedBox(height: AppSpace.xs),
-              Wrap(spacing: 10, children: [
-                for (final e in colors.entries)
-                  GestureDetector(
-                    onTap: () { set(() => accent = e.key); refresh(); },
-                    child: Container(
-                      width: 34, height: 34,
-                      decoration: BoxDecoration(color: e.value, shape: BoxShape.circle,
-                          border: Border.all(color: accent == e.key ? c.textDark : Colors.transparent, width: 3)),
-                    ),
-                  ),
-              ]),
-              const SizedBox(height: AppSpace.sm),
-              Row(children: [
-                Expanded(child: SegmentedButton<String>(
-                  segments: [ButtonSegment(value: 'landscape', icon: const Icon(Icons.crop_landscape_rounded), label: Text(t('عرضي', 'Landscape'))),
-                    ButtonSegment(value: 'portrait', icon: const Icon(Icons.crop_portrait_rounded), label: Text(t('طولي', 'Portrait')))],
-                  selected: {orientation},
-                  onSelectionChanged: (v) { set(() => orientation = v.first); refresh(); },
-                )),
-              ]),
-              OrgSwitchRow(title: t('إظهار تاريخ الإصدار', 'Show the date'), value: showDate, onChanged: (v) { set(() => showDate = v); refresh(); }),
-              Text(t('الأعمدة — اسحب للترتيب', 'Columns — drag to order'), style: orgText(ctx, size: 12.5, w: FontWeight.w700, color: c.textMedium)),
-              ReorderableListView(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                buildDefaultDragHandles: false,
-                onReorderItem: (a, b) {
-                  set(() {
-                    final k = order.removeAt(a);
-                    order.insert(b, k);
-                  });
-                  refresh();
-                },
-                children: [
-                  for (final (i, k) in order.indexed)
-                    Material(
-                      key: ValueKey(k),
-                      type: MaterialType.transparency,
-                      child: CheckboxListTile(
-                        dense: true,
-                        value: chosen.contains(k),
-                        onChanged: (v) { set(() => v == true ? chosen.add(k) : chosen.remove(k)); refresh(); },
-                        title: Text(label(k)),
-                        secondary: ReorderableDragStartListener(index: i, child: const Icon(Icons.drag_indicator_rounded)),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppSpace.sm),
-              AppButton.primary(label: t('حفظ التصميم', 'Save the design'), busy: saving, expand: true, onPressed: saving ? null : () async {
-                if (chosen.isEmpty) return toast(t('اختر عموداً واحداً على الأقل', 'Keep at least one column'), error: true);
-                set(() => saving = true);
-                final r = await OrgApi.i.put('$_base/$key/template${widget.orgId == null ? '' : '?org_id=${widget.orgId}'}', body(),
-                    t('حُفظ — كل تصدير سيستخدمه', 'Saved — every export uses it'));
-                if (r != null && ctx.mounted) {
-                  Navigator.pop(ctx);
-                } else if (ctx.mounted) {
-                  set(() => saving = false);
-                }
-              }),
-            ]),
-          );
-        }));
-    disposeAfterRoute([title, subtitle, footer]);
-  }
 
+    Future<void> preview() async {
+      s.setBusy(true);
+      try {
+        final res = await ApiClient().post('$_base/$key/template/preview',
+            body: s.body(), queryParams: {'org_id': ?widget.orgId, 'lang': t('ar', 'en')});
+        if (res is Map && res['image_base64'] is String) s.preview = base64Decode(res['image_base64'] as String);
+      } catch (_) {}
+      s.setBusy(false);
+    }
+
+    Future<void> exportNow(BuildContext ctx) async {
+      s.setExporting(true);
+      try {
+        if (s.dirty && !await save(quiet: true)) return;
+        final res = await _api.get('$_base/$key/export', queryParams: {..._q, 'format': s.format, 'lang': t('ar', 'en')});
+        if (res is Map && res['url'] != null && mounted) await openFileUrl('${res['url']}');
+        if (ctx.mounted) Navigator.of(ctx).maybePop();
+      } catch (e) {
+        showAppNotice(appErrorMessage(e), error: true);
+      } finally {
+        s.setExporting(false);
+      }
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => preview());
+    final rows = asInt(_data?['total']);
+    await showAppDrawer<void>(
+      context,
+      title: 'a2f_design_title'.tr,
+      width: AppWidth.form.max * .87,
+      builder: (ctx) => DataExportDesignBody(
+        state: s,
+        onPreview: preview,
+        onLogo: () async {
+          final up = await orgPickAndUpload('/api/v1/org/logo', extensions: const ['png', 'jpg', 'jpeg', 'webp'], context: ctx);
+          if (up != null) {
+            s.setLogo('${up['url']}');
+            preview();
+          }
+        },
+      ),
+      actions: [
+        ListenableBuilder(
+          listenable: s,
+          builder: (ctx, _) => AppButton.primary(
+            label: 'a2f_export_rows'.tr.replaceAll('{n}', supNumber(rows)),
+            icon: Icons.file_download_outlined,
+            busy: s.exporting,
+            onPressed: s.saving || s.exporting ? null : () => exportNow(ctx),
+          ),
+        ),
+        ListenableBuilder(
+          listenable: s,
+          builder: (ctx, _) => AppButton.secondary(
+            label: 'a2f_design_save'.tr,
+            busy: s.saving,
+            onPressed: s.saving || s.exporting
+                ? null
+                : () async {
+                    s.setSaving(true);
+                    final ok = await save();
+                    s.setSaving(false);
+                    if (ok && ctx.mounted) Navigator.of(ctx).maybePop();
+                  },
+          ),
+        ),
+      ],
+    );
+    s.dispose();
+  }
 
   Future<void> _importParents() async {
     if (_importing) return;
@@ -330,40 +305,21 @@ class _DataCenterPageState extends State<DataCenterPage> {
       final r = await _api.postMultipart('$_base/parents/import', fields: const {}, fileField: 'file', fileName: f.name,
           filePath: kIsWeb ? null : f.path, fileBytes: kIsWeb ? await f.readAsBytes() : null);
       if (!mounted || r is! Map) return;
-      final errors = asMapList(r['errors']);
-      final creds = asMapList(r['credentials']);
-      await showAppSheet<void>(context, (ctx) => AppSheetContent(tone: AppTone.info, icon: Icons.file_download_outlined, title: t('نتيجة الاستيراد', 'Import result'), children: [
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              AppStatusBadge(label: t('${r['created']} حساب جديد', '${r['created']} new accounts'), tone: AppTone.success),
-              AppStatusBadge(label: t('${r['linked']} ربط', '${r['linked']} links'), tone: AppTone.brand),
-              if (errors.isNotEmpty) AppStatusBadge(label: t('${errors.length} أخطاء', '${errors.length} errors'), tone: AppTone.danger),
-            ]),
-            if (creds.isNotEmpty) ...[
-              AppSpace.gapMd,
-              Row(children: [
-                Expanded(child: Text(t('كلمات المرور (تظهر مرة واحدة)', 'Passwords (shown once)'), style: AppType.section(ctx))),
-                AppButton.secondary(
-                  label: t('نسخ الكل', 'Copy all'),
-                  icon: Icons.copy_rounded,
-                  size: AppButtonSize.sm,
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: creds.map((c) => '${c['email']}\t${c['password']}').join('\n')));
-                    showAppNotice(t('تم النسخ', 'Copied'));
-                  },
-                ),
-              ]),
-              AppSpace.gapXs,
-              for (final c in creds) SelectableText('${c['email']}  —  ${c['password']}', textDirection: TextDirection.ltr),
-            ],
-            for (final e in errors)
-              ListTile(dense: true, leading: Icon(Icons.error_outline_rounded, color: ctx.colors.danger),
-                  title: Text('${t('صف', 'Row')} ${e['row']}'), subtitle: Text('${e['error']}')),
-          ]));
+      await showDataImportResult(context, Map<String, dynamic>.from(r));
       if (mounted) _open('parents');
     } on ApiException catch (e) {
       showAppNotice(e.message, error: true);
     } finally {
       if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  Future<void> _parentsTemplate() async {
+    try {
+      final r = await _api.get('$_base/parents/template');
+      if (r is Map && r['url'] != null && mounted) await openFileUrl('${r['url']}');
+    } catch (e) {
+      showAppNotice(appErrorMessage(e), error: true);
     }
   }
 
@@ -373,7 +329,8 @@ class _DataCenterPageState extends State<DataCenterPage> {
     if (s.isEmpty) return '';
     switch (colKey) {
       case 'created_at':
-        return shortDateTime(s);
+        final d = DateTime.tryParse(s.endsWith('Z') || s.contains('+') ? s : '${s}Z');
+        return d == null ? shortDateTime(s) : AppTime.date(d.toUtc(), pattern: 'd MMM y');
       case 'status':
         return switch (s) {
           'linked' => t('مرتبط', 'Linked'),
@@ -415,9 +372,6 @@ class _DataCenterPageState extends State<DataCenterPage> {
     return s;
   }
 
-  Widget _statusCell(BuildContext context, String s) =>
-      AppStatusBadge(label: _cell('status', s), tone: _toneOf(s));
-
   AppTone _toneOf(String s) => switch (s) {
         'approved' || 'active' || 'resolved' || 'published' || 'linked' || 'completed' => AppTone.success,
         'rejected' || 'suspended' || 'disabled' || 'closed' => AppTone.danger,
@@ -425,87 +379,19 @@ class _DataCenterPageState extends State<DataCenterPage> {
         _ => AppTone.neutral,
       };
 
-  Widget _datasetChips() => SizedBox(
-        height: AppTouch.min,
-        child: ListView(scrollDirection: Axis.horizontal, children: [
-          for (final s in _sets)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
-              child: Center(
-                child: AppChoiceChip(
-                  label: t('${s['title_ar']}', '${s['title_en']}'),
-                  selected: _key == s['key'],
-                  onTap: () => _open('${s['key']}'),
-                ),
-              ),
-            ),
-        ]),
-      );
-
-  List<Widget> _toolActions() => [
-        AppIconButton(
-          icon: _range == null ? Icons.date_range_rounded : Icons.event_available_rounded,
-          tooltip: t('الفترة', 'Dates'),
-          onPressed: _key == null ? null : _pickRange,
-        ),
-        AppIconButton(
-          icon: Icons.design_services_rounded,
-          tooltip: t('تصميم التصدير', 'Design the export'),
-          busy: _designing,
-          onPressed: _key == null || _designing ? null : _designExport,
-        ),
-      ];
-
-  Widget _exportButton() => AppButton.primary(
-        label: t('تصدير', 'Export'),
-        icon: Icons.file_download_rounded,
-        busy: _exporting,
-        onPressed: _key == null || _exporting ? null : _export,
-      );
-
-  Widget _summary(Map<String, dynamic> d) {
-    final by = Map<String, dynamic>.from(asMap(asMap(d['summary'])['by']));
-    final perDay = asMapList(asMap(d['summary'])['per_day']);
-    final maxBy = by.values.fold<int>(1, (m, x) => asInt(x) > m ? asInt(x) : m);
+  /// The colour of a breakdown part: the status tones where the value is a status, the chart palette otherwise.
+  Color _partColor(BuildContext context, String field, String value, int i) {
     final c = context.colors;
-    final total = AppKpiCard(
-      label: t('الإجمالي', 'Total'),
-      value: '${d['total']}',
-      icon: Icons.insights_rounded,
-      highlight: true,
-      spark: perDay.length > 1 ? [for (final x in perDay) asInt(x['count']).toDouble()] : null,
-      footnote: perDay.isEmpty ? null : t('آخر 30 يومًا', 'Last 30 days'),
-    );
-    final bars = by.isEmpty
-        ? null
-        : AppCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t('التوزيع', 'Breakdown'), style: AppType.section(context)),
-              AppSpace.gapXs,
-              for (final e in by.entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.xs),
-                  child: Row(children: [
-                    SizedBox(width: 110, child: Text(_cell(_summaryField(d), e.key), overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(AppSpace.xxs),
-                        child: LinearProgressIndicator(
-                            value: asInt(e.value) / maxBy, minHeight: AppSpace.xs, backgroundColor: c.inputBg, color: statusColor(context, e.key)),
-                      ),
-                    ),
-                    SizedBox(width: 42, child: Text('${e.value}', textAlign: TextAlign.end, style: AppType.row(context))),
-                  ]),
-                ),
-            ]),
-          );
-    return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth > 720;
-      if (bars == null) return Align(alignment: AlignmentDirectional.centerStart, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: total));
-      return wide
-          ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: total), AppSpace.gapSm, Expanded(child: bars)])
-          : Column(children: [total, AppSpace.gapSm, bars]);
-    });
+    if (field == 'status') {
+      return switch (_toneOf(value)) {
+        AppTone.success => c.kit.ok.color,
+        AppTone.warning => c.kit.warn.color,
+        AppTone.danger => c.kit.error.color,
+        _ => c.kit.track,
+      };
+    }
+    final palette = appChartPalette(context);
+    return palette[i % palette.length];
   }
 
   /// The column the "by" breakdown counts (status, role, form …) — decides how its keys are worded.
@@ -514,72 +400,305 @@ class _DataCenterPageState extends State<DataCenterPage> {
     return f is String && f.isNotEmpty ? f : 'status';
   }
 
-  Widget _table(Map<String, dynamic> d) {
-    final cols = asMapList(d['columns']).where((c) => t('${c['ar']}', '${c['en']}').trim().isNotEmpty).toList();
-    final shown = _rows.length;
-    final total = asInt(d['total']);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppDataTable<Map<String, dynamic>>(
-        shrinkWrap: true,
-        state: _loading && _rows.isEmpty ? AppTableState.loading : AppTableState.ready,
-        rows: _rows,
-        onSearch: (q) {
-          _search = q;
-          _open(_key!);
-        },
-        searchHint: t('ابحث في كل الأعمدة', 'Search every column'),
-        toolbarTrailing: Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: _toolActions()),
-        empty: AppEmpty(icon: Icons.inbox_rounded, title: t('لا سجلات', 'No records')),
-        columns: [
-          for (final (i, col) in cols.indexed)
-            AppTableColumn<Map<String, dynamic>>(
-              key: '${col['key']}',
-              label: t('${col['ar']}', '${col['en']}'),
-              primary: i == 0,
-              numeric: _rows.isNotEmpty && _rows.first['${col['key']}'] is num && col['key'] != 'id',
-              cell: (context, r) {
-                final k = '${col['key']}';
-                if (k == 'status') return _statusCell(context, '${r['status']}');
-                return Text(_cell(k, r[k]), maxLines: 2, overflow: TextOverflow.ellipsis);
-              },
-            ),
-        ],
-      ),
-      if (shown < total)
-        Padding(
-          padding: const EdgeInsets.only(top: AppSpace.sm),
-          child: Align(
-            child: AppButton.secondary(
-              label: '${t('تحميل المزيد', 'Load more')} ($shown / $total)',
-              busy: _loading,
-              onPressed: _loading ? null : () {
-                _page++;
-                _open(_key!, more: true);
-              },
-            ),
-          ),
+  String _byTitle(String field) => switch (field) {
+        'role' => 'a2f_dc_by_role'.tr,
+        'form' => 'a2f_dc_by_form'.tr,
+        _ => 'a2f_dc_by_status'.tr,
+      };
+
+  String _setTitle(Map<String, dynamic> s) => t('${s['title_ar']}', '${s['title_en']}');
+
+  Map<String, dynamic>? get _set => _sets.cast<Map<String, dynamic>?>().firstWhere((s) => s?['key'] == _key, orElse: () => null);
+
+  // ── the picker ────────────────────────────────────────────────────────────
+
+  Widget _chipsPicker() => AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+        child: SizedBox(
+          height: AppTouch.min,
+          child: ListView(scrollDirection: Axis.horizontal, children: [
+            for (final s in _sets)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
+                child: Center(
+                  child: AppChoiceChip(label: _setTitle(s), selected: _key == s['key'], onTap: () => _open('${s['key']}')),
+                ),
+              ),
+          ]),
         ),
-    ]);
+      );
+
+  Widget _tilesPicker() {
+    final c = context.colors;
+    final role = c.kit.role(AppRoleAccent.admin).tone;
+    return SupCard(
+      title: 'a2f_dc_pick'.tr,
+      trailing: Text('a2f_dc_pick_sub'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+      child: Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
+        for (final s in _sets)
+          Builder(builder: (context) {
+            final on = _key == s['key'];
+            return Semantics(
+              button: true,
+              selected: on,
+              child: Material(
+                color: on ? role.tint.withValues(alpha: .4) : c.cardBg,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.tile),
+                  side: BorderSide(color: on ? role.ink : c.divider, width: on ? AppBorder.strong : AppBorder.hairline),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _open('${s['key']}'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpace.sm),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      SupGlyph(_setIcon('${s['key']}'), role, size: AppTouch.min - AppSpace.xxs),
+                      const SizedBox(width: AppSpace.sm),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: AppWidth.chip),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                          Text(_setTitle(s),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                          if (on && _data != null)
+                            Text(supNumber(asInt(_data!['total'])), style: AppType.meta(context)),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            );
+          }),
+      ]),
+    );
   }
 
-  Widget _parentsTools() => Padding(
-        padding: const EdgeInsets.only(top: AppSpace.sm),
-        child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          AppButton.secondary(
-            label: t('قالب Excel', 'Excel template'),
-            icon: Icons.description_rounded,
-            onPressed: () async {
-              try {
-                final r = await _api.get('$_base/parents/template');
-                if (r is Map && r['url'] != null && mounted) await openFileUrl('${r['url']}');
-              } catch (e) {
-                showAppNotice(appErrorMessage(e), error: true);
-              }
+  // ── the two cards ─────────────────────────────────────────────────────────
+
+  Widget _breakdown(Map<String, dynamic> d) {
+    final field = _summaryField(d);
+    final by = asMap(asMap(d['summary'])['by']);
+    final parts = [
+      for (final (i, e) in by.entries.indexed) SupPart(_cell(field, e.key), asInt(e.value), _partColor(context, field, '${e.key}', i)),
+    ];
+    return SupCard(
+      title: _byTitle(field),
+      trailing: _super ? null : AppStatusBadge(label: _set == null ? '' : _setTitle(_set!), tone: AppTone.brand),
+      child: parts.isEmpty
+          ? Text('a2f_dc_empty'.tr, style: AppType.meta(context))
+          : (_super ? SupShareBar(parts: parts) : SupBarRows(parts: parts)),
+    );
+  }
+
+  Widget _activity(Map<String, dynamic> d) {
+    final c = context.colors;
+    final perDay = asMapList(asMap(d['summary'])['per_day']);
+    final values = [for (final x in perDay) asInt(x['count']).toDouble()];
+    final first = perDay.isEmpty ? null : DateTime.tryParse('${perDay.first['date']}');
+    final color = _super ? c.kit.warmTone.color : c.kit.role(AppRoleAccent.admin).tone.color;
+    return SupCard(
+      title: 'a2f_dc_activity'.tr,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        SupMiniBars(values: values, color: color, label: 'a2f_dc_activity'.tr),
+        if (!_super && first != null) ...[
+          AppSpace.gapXs,
+          Row(children: [
+            Expanded(child: Text(AppTime.wall(first, pattern: 'd MMMM'), style: AppType.meta(context))),
+            Text('a2f_today'.tr, style: AppType.meta(context)),
+          ]),
+        ],
+      ]),
+    );
+  }
+
+  // ── the table ─────────────────────────────────────────────────────────────
+
+  Future<void> _pickFilter() async {
+    final field = _summaryField(_data ?? const {});
+    final pick = await showAppSheet<String>(
+      context,
+      (ctx) => AppSheetContent(
+        icon: Icons.filter_alt_outlined,
+        title: _byTitle(field),
+        children: [
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            AppChoiceChip(label: 'a2f_all'.tr, selected: _status == null, onTap: () => Navigator.pop(ctx, '')),
+            for (final k in _byKeys)
+              AppChoiceChip(label: _cell(field, k), selected: _status == k, onTap: () => Navigator.pop(ctx, k)),
+          ]),
+        ],
+      ),
+    );
+    if (pick == null || !mounted) return;
+    setState(() => _status = pick.isEmpty ? null : pick);
+    _open(_key!);
+  }
+
+  Future<void> _pickColumns(List<Map<String, dynamic>> cols) async {
+    await showAppSheet<void>(
+      context,
+      (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AppSheetContent(
+          icon: Icons.view_column_outlined,
+          title: 'a2f_dc_columns'.tr,
+          children: [
+            for (final col in cols)
+              AppSwitchTile(
+                title: t('${col['ar']}', '${col['en']}'),
+                value: !_hidden.contains('${col['key']}'),
+                onChanged: (v) {
+                  // at least one column stays on screen
+                  if (!v && cols.length - _hidden.length <= 1) return;
+                  set(() => v ? _hidden.remove('${col['key']}') : _hidden.add('${col['key']}'));
+                  setState(() {});
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String get _rangeLabel {
+    final r = _range!;
+    return '${AppTime.wall(r.start, pattern: 'd MMM')} – ${AppTime.wall(r.end, pattern: 'd MMM')}';
+  }
+
+  Widget _tools(List<Map<String, dynamic>> cols) {
+    final field = _data == null ? 'status' : _summaryField(_data!);
+    final canImport = _key == 'parents' && _sets.any((s) => s['key'] == 'parents' && s['can_import'] == true);
+    final search = AppSearchField(
+      hint: 'a2f_dc_search'.tr,
+      dense: true,
+      onChanged: (q) {
+        _search = q;
+        _open(_key!);
+      },
+    );
+    final chips = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      if (_range != null)
+        AppChoiceChip(
+          label: '$_rangeLabel  ×',
+          selected: true,
+          onTap: () {
+            setState(() => _range = null);
+            _open(_key!);
+          },
+        )
+      else
+        AppChoiceChip(label: 'a2f_dc_dates'.tr, icon: Icons.date_range_rounded, selected: false, onTap: _pickRange),
+      if (_byKeys.isNotEmpty)
+        AppChoiceChip(
+          label: _status == null ? 'a2f_dc_filters'.tr : '${_cell(field, _status)}  ×',
+          icon: _status == null ? Icons.filter_alt_outlined : null,
+          selected: _status != null,
+          onTap: () {
+            if (_status == null) return _pickFilter();
+            setState(() => _status = null);
+            _open(_key!);
+          },
+        ),
+      AppChoiceChip(label: 'a2f_dc_columns'.tr, icon: Icons.view_column_outlined, selected: _hidden.isNotEmpty, onTap: () => _pickColumns(cols)),
+      if (canImport) ...[
+        AppChoiceChip(label: 'a2f_dc_template'.tr, icon: Icons.description_outlined, selected: false, onTap: _parentsTemplate),
+        AppChoiceChip(
+          label: 'a2f_dc_import'.tr,
+          icon: Icons.upload_file_rounded,
+          selected: false,
+          onTap: _importing ? null : _importParents,
+        ),
+      ],
+      if (widget.embedded)
+        AppChoiceChip(label: 'a2f_export'.tr, icon: Icons.file_download_outlined, selected: false, onTap: _designing ? null : _designExport),
+    ]);
+    return LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth < AppWidth.strip * 1.6) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [search, AppSpace.gapSm, chips]);
+      }
+      return Row(children: [Expanded(child: search), AppSpace.gapSm, Flexible(child: chips)]);
+    });
+  }
+
+  Widget _table(Map<String, dynamic> d) {
+    final all = asMapList(d['columns']).where((c) => t('${c['ar']}', '${c['en']}').trim().isNotEmpty).toList();
+    final cols = all.where((c) => !_hidden.contains('${c['key']}')).toList();
+    final shown = _rows.length;
+    final total = asInt(d['total']);
+    final firstText = cols.indexWhere((c) => c['key'] != 'id');
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _tools(all),
+        AppSpace.gapSm,
+        if (_error != null)
+          AppErrorState(compact: true, message: appErrorMessage(_error), onRetry: () => _open(_key!))
+        else if (_loading && _rows.isEmpty)
+          const AppLoadingState(shape: AppLoadingShape.table, items: 4)
+        else if (_rows.isEmpty)
+          AppEmpty(icon: Icons.inbox_rounded, title: 'a2f_dc_empty'.tr)
+        else
+          SupTable(
+            columns: [
+              for (final (i, col) in cols.indexed)
+                SupCol(
+                  t('${col['ar']}', '${col['en']}'),
+                  primary: i == firstText,
+                  flex: switch ('${col['key']}') { 'id' => 5, 'email' || 'parent_email' || 'student_email' || 'title' || 'subject' => 16, _ => 10 },
+                  ltr: const {'email', 'phone', 'parent_email', 'parent_phone', 'student_email'}.contains('${col['key']}'),
+                ),
+            ],
+            rows: _rows.length,
+            cell: (context, r, i) {
+              final k = '${cols[i]['key']}';
+              final v = _rows[r][k];
+              if (k == 'status') return AppStatusBadge(label: _cell(k, v), tone: _toneOf('$v'));
+              return Text(_cell(k, v));
             },
           ),
-          AppButton.tonal(label: t('استيراد أولياء الأمور', 'Import parents'), icon: Icons.upload_file_rounded, busy: _importing, onPressed: _importing ? null : _importParents),
+        AppSpace.gapSm,
+        Row(children: [
+          Expanded(
+            child: Text('a2f_dc_showing'.tr.replaceAll('{n}', supNumber(shown)).replaceAll('{total}', supNumber(total)),
+                style: AppType.meta(context)),
+          ),
+          if (shown < total)
+            AppButton.secondary(
+              label: 'a2f_load_more'.tr,
+              size: AppButtonSize.sm,
+              busy: _loading,
+              onPressed: _loading
+                  ? null
+                  : () {
+                      _page++;
+                      _open(_key!, more: true);
+                    },
+            ),
         ]),
-      );
+      ]),
+    );
+  }
+
+  List<AppHeroStat> _stats() {
+    final d = _data;
+    if (d == null) return const [];
+    final total = asInt(d['total']);
+    final perDay = asMapList(asMap(d['summary'])['per_day']);
+    final last30 = perDay.fold<int>(0, (s, x) => s + asInt(x['count']));
+    final field = _summaryField(d);
+    final by = asMap(asMap(d['summary'])['by']);
+    final top = by.entries.isEmpty ? null : by.entries.reduce((a, b) => asInt(a.value) >= asInt(b.value) ? a : b);
+    return [
+      AppHeroStat(value: supNumber(total), label: 'a2f_dc_total'.tr),
+      AppHeroStat(value: supNumber(last30), label: 'a2f_dc_30d'.tr),
+      if (_super)
+        AppHeroStat(value: supNumber(_sets.length), label: 'a2f_dc_sets'.tr)
+      else if (top != null && total > 0)
+        AppHeroStat(value: '${(asInt(top.value) * 100 / total).round()}%', label: _cell(field, top.key)),
+      if (_monthExports != null) AppHeroStat(value: supNumber(_monthExports!), label: 'a2f_dc_month_exports'.tr),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -593,52 +712,512 @@ class _DataCenterPageState extends State<DataCenterPage> {
     } else if (_sets.isEmpty) {
       content = AppEmpty(icon: Icons.insights_rounded, title: t('لا بيانات متاحة لك', 'No data available to you'));
     } else {
-      content = ListView(padding: widget.embedded ? const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xxl) : AdminPage.bodyPadding(context), children: [
-        _datasetChips(),
-        AppSpace.gapSm,
-        if (_key == 'parents' && _sets.any((s) => s['key'] == 'parents' && s['can_import'] == true)) _parentsTools(),
-        if (widget.embedded)
-          Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: Align(alignment: AlignmentDirectional.centerStart, child: _exportButton())),
-        if (_range != null)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpace.sm),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: InputChip(
-                avatar: const Icon(Icons.event_available_rounded, size: AppIconSize.sm),
-                label: Text('${_range!.start.toIso8601String().substring(0, 10)} $dirArrow ${_range!.end.toIso8601String().substring(0, 10)}'),
-                deleteButtonTooltipMessage: t('إزالة الفترة', 'Clear the dates'),
-                onDeleted: () {
-                  setState(() => _range = null);
-                  _open(_key!);
-                },
-              ),
-            ),
-          ),
-        if (failedFirst)
-          Padding(padding: const EdgeInsets.only(top: AppSpace.lg), child: AppErrorState(message: appErrorMessage(_error), onRetry: () => _open(_key!)))
-        else if (d == null)
-          const Padding(padding: EdgeInsets.only(top: AppSpace.md), child: AppLoadingState(shape: AppLoadingShape.table, items: 4))
-        else ...[
-          AppSpace.gapMd,
-          _summary(d),
-          AppSpace.gapMd,
-          _error != null ? AppErrorState(compact: true, message: appErrorMessage(_error), onRetry: () => _open(_key!)) : _table(d),
-        ],
-      ]);
+      content = LayoutBuilder(
+        builder: (context, box) => ListView(
+          padding: widget.embedded ? const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xxl) : SupPage.bodyPadding(context),
+          children: [
+            _super || widget.embedded ? _chipsPicker() : _tilesPicker(),
+            if (failedFirst)
+              Padding(padding: const EdgeInsets.only(top: AppSpace.lg), child: AppErrorState(message: appErrorMessage(_error), onRetry: () => _open(_key!)))
+            else if (d == null)
+              const Padding(padding: EdgeInsets.only(top: AppSpace.md), child: AppLoadingState(shape: AppLoadingShape.table, items: 4))
+            else ...[
+              AppSpace.gapSm,
+              supPair(box.maxWidth, _breakdown(d), _activity(d)),
+              AppSpace.gapSm,
+              _table(d),
+            ],
+          ],
+        ),
+      );
     }
     if (widget.embedded) return content;
+    final set = _set;
+    final total = asInt(d?['total']);
     return AdmPage(
-      kicker: 'admin_group_people'.tr,
+      kicker: 'a2f_dc_kicker'.tr,
       width: AppWidth.wide,
       title: t('مركز البيانات', 'Data Center'),
-      subtitle: t('كل البيانات في مكان واحد — ابحث وصدّر', 'Every dataset in one place — search and export'),
-      icon: Icons.insights_rounded,
+      headline: _super || set == null || d == null
+          ? 'a2f_dc_head'.tr
+          : 'a2f_dc_head_set'.tr.replaceAll('{set}', _setTitle(set)).replaceAll('{n}', supNumber(total)),
+      subtitle: _super ? 'a2f_dc_line'.tr : 'a2f_dc_line_adm'.tr,
       onRefresh: _loading || _setsLoading ? null : _refresh,
       updatedAt: _loadedAt,
-      primaryAction: _sets.isEmpty ? null : _exportButton(),
+      stats: _stats(),
+      primaryAction: _sets.isEmpty
+          ? null
+          : AppButton.primary(
+              label: 'a2f_export'.tr,
+              icon: Icons.file_download_outlined,
+              busy: _designing,
+              onPressed: _key == null || _designing ? null : _designExport,
+            ),
       body: content,
     );
+  }
+}
+
+/// The export design's state, shared by the drawer's body and its footer buttons (public for the review renders).
+class DataExportDesign extends ChangeNotifier {
+  DataExportDesign({
+    required this.all,
+    required this.order,
+    required this.chosen,
+    required this.title,
+    required this.subtitle,
+    required this.footer,
+    required this.logo,
+    required this.accent,
+    required this.orientation,
+    required this.showDate,
+  });
+
+  factory DataExportDesign.fromServer(Map<String, dynamic> r, {int total = 0}) {
+    final cfg = Map<String, dynamic>.from(asMap(r['config']));
+    final all = asMapList(r['columns']);
+    // the brand swatch: petrol since D-1910; a config saved with the old emerald brand key opens on it too
+    var accent = '${cfg['accent'] ?? '#0E5E6B'}';
+    if (accent.toUpperCase() == '#0F7B5F') accent = '#0E5E6B';
+    final chosen = <String>[...((cfg['columns'] as List?) ?? const []).map((e) => '$e')];
+    final order = <String>[...chosen, ...all.map((c) => '${c['key']}').where((k) => !chosen.contains(k))];
+    if (chosen.isEmpty) chosen.addAll(order);
+    return DataExportDesign(
+      all: all,
+      order: order,
+      chosen: chosen,
+      title: TextEditingController(text: '${cfg['title'] ?? ''}'),
+      subtitle: TextEditingController(text: '${cfg['subtitle'] ?? ''}'),
+      footer: TextEditingController(text: '${cfg['footer'] ?? ''}'),
+      logo: cfg['logo_url'] as String?,
+      accent: accent,
+      orientation: '${cfg['orientation'] ?? 'landscape'}',
+      showDate: cfg['show_date'] != false,
+    );
+  }
+
+  final List<Map<String, dynamic>> all;
+  final List<String> order;
+  final List<String> chosen;
+  final TextEditingController title, subtitle, footer;
+  String? logo;
+  String accent, orientation;
+  bool showDate;
+  String format = 'xlsx';
+  Uint8List? preview;
+  bool busy = false, saving = false, exporting = false, dirty = false;
+
+  Map<String, dynamic> body() => {
+        'title': title.text.trim(), 'subtitle': subtitle.text.trim(), 'footer': footer.text.trim(), 'logo_url': logo,
+        'accent': accent, 'orientation': orientation, 'show_date': showDate,
+        'columns': [for (final k in order) if (chosen.contains(k)) k],
+      };
+
+  String label(String k) {
+    final c = all.firstWhere((x) => x['key'] == k, orElse: () => {'ar': k, 'en': k});
+    return t('${c['ar']}', '${c['en']}');
+  }
+
+  void change(void Function() f) {
+    f();
+    dirty = true;
+    notifyListeners();
+  }
+
+  void setLogo(String? v) => change(() => logo = v);
+  void setBusy(bool v) {
+    busy = v;
+    notifyListeners();
+  }
+
+  void setSaving(bool v) {
+    saving = v;
+    notifyListeners();
+  }
+
+  void setExporting(bool v) {
+    exporting = v;
+    notifyListeners();
+  }
+
+  void saved() {
+    dirty = false;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    title.dispose();
+    subtitle.dispose();
+    footer.dispose();
+    super.dispose();
+  }
+}
+
+/// The drawer's body (the reference's 098): the format, a live preview of the first page, title / subtitle /
+/// footer, the logo, the colour, the page, the date, then the columns (drag to order, a switch each).
+class DataExportDesignBody extends StatelessWidget {
+  const DataExportDesignBody({super.key, required this.state, required this.onPreview, required this.onLogo});
+
+  final DataExportDesign state;
+  final VoidCallback onPreview;
+  final VoidCallback onLogo;
+
+  static const _formats = ['xlsx', 'pdf', 'docx'];
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final c = context.colors;
+        final s = state;
+        final colors = {'#0E5E6B': c.primary, '#7C3AED': c.purple, '#C98A3E': c.accent2, '#2563EB': hexColor('#2563EB', c.charcoal),
+          '#DC2626': c.danger, '#1F2430': hexColor('#1F2430', c.textDark)};
+        final label = AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w700);
+        Widget field(TextEditingController ctl, String l) => AppField(controller: ctl, label: l, onChanged: (_) => s.change(() {}));
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Text('a2f_design_sub'.tr, style: AppType.meta(context)),
+          AppSpace.gapMd,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppTabs(
+              hug: true,
+              items: [for (final f in _formats) AppTabItem(switch (f) { 'xlsx' => 'Excel', 'pdf' => 'PDF', _ => 'Word' })],
+              index: _formats.indexOf(s.format).clamp(0, 2),
+              onChanged: (i) => s.change(() => s.format = _formats[i]),
+            ),
+          ),
+          AppSpace.gapMd,
+          // ── live preview ──
+          Container(
+            height: AppWidth.control * .9,
+            decoration: BoxDecoration(
+              color: c.inputBg,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: c.divider, width: AppBorder.hairline),
+            ),
+            child: Stack(children: [
+              if (s.preview != null)
+                Positioned.fill(child: Padding(padding: const EdgeInsets.all(AppSpace.xs), child: Image.memory(s.preview!, fit: BoxFit.contain)))
+              else if (!s.busy)
+                Positioned.fill(child: _PageSketch(state: s, accent: colors[s.accent] ?? c.primary)),
+              if (s.busy) const AppListSkeleton(),
+              PositionedDirectional(
+                bottom: AppSpace.xs,
+                start: AppSpace.xs,
+                child: AppIconButton(icon: Icons.refresh_rounded, tooltip: t('تحديث', 'Refresh'), onPressed: onPreview),
+              ),
+            ]),
+          ),
+          AppSpace.gapMd,
+          LayoutBuilder(builder: (context, box) {
+            final a = field(s.title, 'a2f_design_t'.tr), b = field(s.footer, 'a2f_design_footer'.tr);
+            if (box.maxWidth < AppWidth.control) return Column(children: [a, b]);
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), AppSpace.gapSm, Expanded(child: b)]);
+          }),
+          field(s.subtitle, t('العنوان الفرعي', 'Subtitle')),
+          Row(children: [
+            Expanded(child: Text(t('اللون', 'Colour'), style: label)),
+            Wrap(spacing: AppSpace.xs, children: [
+              for (final e in colors.entries)
+                Semantics(
+                  button: true,
+                  selected: s.accent == e.key,
+                  label: e.key,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () {
+                      s.change(() => s.accent = e.key);
+                      onPreview();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpace.xxs),
+                      child: Container(
+                        width: AppIconSize.xl - AppSpace.xxs,
+                        height: AppIconSize.xl - AppSpace.xxs,
+                        decoration: BoxDecoration(
+                          color: e.value,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: s.accent == e.key ? c.textDark : Colors.transparent, width: AppBorder.line),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
+          ]),
+          AppSpace.gapSm,
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            AppTabs(
+              hug: true,
+              items: [AppTabItem(t('عرضي', 'Landscape')), AppTabItem(t('طولي', 'Portrait'))],
+              index: s.orientation == 'portrait' ? 1 : 0,
+              onChanged: (i) {
+                s.change(() => s.orientation = i == 1 ? 'portrait' : 'landscape');
+                onPreview();
+              },
+            ),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              AppButton.secondary(
+                label: s.logo == null ? t('شعار التقرير', 'Report logo') : t('تغيير الشعار', 'Change logo'),
+                icon: s.logo == null ? Icons.add_photo_alternate_outlined : Icons.check_circle_rounded,
+                size: AppButtonSize.sm,
+                onPressed: onLogo,
+              ),
+              if (s.logo != null)
+                AppIconButton(
+                  icon: Icons.close_rounded,
+                  tooltip: t('إزالة', 'Remove'),
+                  onPressed: () {
+                    s.setLogo(null);
+                    onPreview();
+                  },
+                ),
+            ]),
+          ]),
+          AppSwitchTile(
+            title: t('إظهار تاريخ الإصدار', 'Show the date'),
+            value: s.showDate,
+            onChanged: (v) {
+              s.change(() => s.showDate = v);
+              onPreview();
+            },
+          ),
+          AppSpace.gapSm,
+          Text('a2f_design_cols'.tr, style: label),
+          AppSpace.gapXs,
+          ReorderableListView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            onReorderItem: (a, b) {
+              s.change(() {
+                final k = s.order.removeAt(a);
+                s.order.insert(b, k);
+              });
+              onPreview();
+            },
+            children: [
+              for (final (i, k) in s.order.indexed)
+                Padding(
+                  key: ValueKey(k),
+                  padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                  child: Container(
+                    padding: const EdgeInsetsDirectional.only(start: AppSpace.xs, end: AppSpace.sm),
+                    decoration: BoxDecoration(
+                      color: c.cardBg,
+                      borderRadius: BorderRadius.circular(AppRadius.tile),
+                      border: Border.all(color: c.divider, width: AppBorder.hairline),
+                    ),
+                    child: Row(children: [
+                      ReorderableDragStartListener(
+                        index: i,
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpace.xs),
+                          child: Icon(Icons.drag_indicator_rounded, size: AppIconSize.md, color: c.textLight),
+                        ),
+                      ),
+                      Expanded(child: Text(s.label(k), style: AppType.row(context).copyWith(color: c.textDark))),
+                      AppSwitch(
+                        value: s.chosen.contains(k),
+                        onChanged: (v) {
+                          s.change(() => v ? s.chosen.add(k) : s.chosen.remove(k));
+                          onPreview();
+                        },
+                      ),
+                    ]),
+                  ),
+                ),
+            ],
+          ),
+        ]);
+      },
+    );
+  }
+}
+
+/// A sketch of the first page while the server's preview is not there (the reference's `.da-page`): the title and
+/// the footer as typed, a rule in the chosen colour, the columns as grey bars, the date at the foot.
+class _PageSketch extends StatelessWidget {
+  const _PageSketch({required this.state, required this.accent});
+
+  final DataExportDesign state;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final cols = state.chosen.length.clamp(1, 6);
+    final title = state.title.text.trim();
+    Widget bars(Color color) => Padding(
+          padding: const EdgeInsets.only(top: AppSpace.xs),
+          child: Row(children: [
+            for (var i = 0; i < cols; i++) ...[
+              if (i > 0) const SizedBox(width: AppSpace.xxs),
+              Expanded(
+                child: Container(
+                  height: AppSpace.xs - AppSpace.xxs / 2,
+                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(AppSpace.xxs)),
+                ),
+              ),
+            ],
+          ]),
+        );
+    return ExcludeSemantics(
+      child: Container(
+        margin: const EdgeInsets.all(AppSpace.sm),
+        padding: const EdgeInsets.all(AppSpace.sm),
+        decoration: BoxDecoration(
+          color: c.cardBg,
+          borderRadius: BorderRadius.circular(AppRadius.chip),
+          boxShadow: AppElevation.of(context, 1),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(
+              child: Text(title.isEmpty ? '—' : title,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+            ),
+            Flexible(
+              child: Text(state.footer.text.trim(),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.overline(context).copyWith(color: c.danger)),
+            ),
+          ]),
+          const SizedBox(height: AppSpace.xxs),
+          Container(height: AppBorder.focus, color: accent),
+          bars(accent.withValues(alpha: .45)),
+          for (var i = 0; i < 4; i++) bars(c.kit.track),
+          const Spacer(),
+          if (state.showDate)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(AppTime.date(DateTime.now().toUtc()), style: AppType.overline(context).copyWith(color: c.textLight)),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The parents import's result (the reference's admin 051): what was created and linked, the rows with errors, and
+/// the new accounts' passwords, shown once, with "Copy all".
+Future<void> showDataImportResult(BuildContext context, Map<String, dynamic> r) {
+  final errors = asMapList(r['errors']);
+  final creds = asMapList(r['credentials']);
+  final created = asInt(r['created']);
+  return showAppDialog<void>(
+    context,
+    icon: Icons.check_rounded,
+    title: 'a2f_imp_title'.tr.replaceAll('{n}', supNumber(created)),
+    body: DataImportResultView(created: created, linked: asInt(r['linked']), errors: errors, credentials: creds),
+    actions: [
+      if (creds.isNotEmpty)
+        AppButton.primary(
+          label: 'a2f_imp_copy'.tr,
+          icon: Icons.copy_rounded,
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: creds.map((c) => '${c['email']}\t${c['password']}').join('\n')));
+            showAppNotice(t('تم النسخ', 'Copied'));
+          },
+        ),
+      Builder(builder: (ctx) => AppButton.secondary(label: 'close'.tr, onPressed: () => Navigator.pop(ctx))),
+    ],
+  );
+}
+
+/// The body of [showDataImportResult] from plain values (the layout test pumps it).
+class DataImportResultView extends StatelessWidget {
+  const DataImportResultView({super.key, required this.created, required this.linked, this.errors = const [], this.credentials = const []});
+
+  final int created, linked;
+  final List<Map<String, dynamic>> errors, credentials;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget figure(int n, String label, {bool bad = false}) => Container(
+          padding: const EdgeInsets.all(AppSpace.sm),
+          decoration: BoxDecoration(
+            color: bad ? c.kit.error.tint.withValues(alpha: .35) : c.inputBg,
+            borderRadius: BorderRadius.circular(AppRadius.tile),
+            border: Border.all(color: bad ? c.kit.error.color.withValues(alpha: .4) : c.divider, width: AppBorder.hairline),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(supNumber(n), style: AppType.figure(context).copyWith(color: bad ? c.kit.error.ink : c.textDark)),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+          ]),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(child: figure(created, 'a2f_imp_new'.tr)),
+          AppSpace.gapXs,
+          Expanded(child: figure(linked, 'a2f_imp_linked'.tr)),
+          AppSpace.gapXs,
+          Expanded(child: figure(errors.length, 'a2f_imp_errors'.tr, bad: errors.isNotEmpty)),
+        ]),
+      ),
+      if (errors.isNotEmpty) ...[
+        AppSpace.gapSm,
+        Container(
+          padding: const EdgeInsets.all(AppSpace.sm),
+          decoration: BoxDecoration(
+            color: c.kit.error.tint.withValues(alpha: .35),
+            borderRadius: BorderRadius.circular(AppRadius.tile),
+            border: Border.all(color: c.kit.error.color.withValues(alpha: .4), width: AppBorder.hairline),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            for (final e in errors.take(6))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.warning_amber_rounded, size: AppIconSize.sm, color: c.kit.error.ink),
+                  const SizedBox(width: AppSpace.xs),
+                  Expanded(
+                    child: Text('${'a2f_imp_row'.tr} ${e['row']}: ${e['error']}',
+                        style: AppType.meta(context).copyWith(color: c.kit.error.ink)),
+                  ),
+                ]),
+              ),
+            if (errors.length > 6)
+              Text('a2f_imp_more_errors'.tr.replaceAll('{n}', '${errors.length - 6}'), style: AppType.meta(context)),
+          ]),
+        ),
+      ],
+      if (credentials.isNotEmpty) ...[
+        AppSpace.gapMd,
+        Row(children: [
+          Expanded(child: Text('a2f_imp_passwords'.tr, style: AppType.section(context))),
+          Text('a2f_imp_once'.tr, style: AppType.meta(context)),
+        ]),
+        AppSpace.gapXs,
+        for (final cr in credentials.take(8))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+            child: Row(children: [
+              Expanded(
+                child: Text('${cr['name'] ?? cr['email']}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: cr['name'] == null ? TextDirection.ltr : null,
+                    style: AppType.row(context).copyWith(color: c.textDark)),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                decoration: BoxDecoration(
+                  color: c.inputBg,
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  border: Border.all(color: c.divider, width: AppBorder.hairline),
+                ),
+                child: SelectableText('${cr['password']}',
+                    textDirection: TextDirection.ltr, style: AppType.meta(context).copyWith(color: c.textDark)),
+              ),
+            ]),
+          ),
+        if (credentials.length > 8)
+          Text('a2f_imp_more'.tr.replaceAll('{n}', '${credentials.length - 8}'), style: AppType.meta(context)),
+      ],
+    ]);
   }
 }
 

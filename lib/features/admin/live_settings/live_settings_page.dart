@@ -25,8 +25,10 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp, AppEase, AppReveal;
+import 'package:flutter_education_app/design/app_fold_head.dart' show AppFieldPaint;
 
 import '../admin_common.dart' show t;
+import '../adm_kit.dart' show AdmGlassFigure;
 import '../cfg_common.dart';
 import 'live_settings_draft.dart';
 import '../sup/sup_kit.dart';
@@ -147,7 +149,6 @@ class _LiveSettingsPageState extends State<LiveSettingsPage> {
         stored: info.stored,
         envRecordingMode: info.envRecordingMode,
         saving: _saving,
-        showActionBar: false,
         onChanged: (d) => setState(() => _draft = d),
         onSave: _save,
         onReset: _reset,
@@ -155,31 +156,41 @@ class _LiveSettingsPageState extends State<LiveSettingsPage> {
       );
     }
     final pending = _pending;
+    // the reference's head: what the page is for, ONE way back to the recommended set, four figures of the draft
+    // (the server keeps no live-class figures — classes running, drops, latency — so the hero shows the settings);
+    // Save and Discard sit in the view's action bar
     return SupPage(
-        kicker: 'a2_live_kicker'.tr, headline: 'a2_live_head'.tr, line: 'a2_live_line'.tr,
-        title: liveSettingsTitle(),
-        width: AppWidth.content,
-        onRefresh: _load,
-        dirty: pending > 0,
-        body: body,
-        actions: [?(info == null
-          ? null
-          : cfgSaveButton(dirty: pending > 0, busy: _saving, onSave: _save)), ...[
-        if (info != null && pending > 0)
-          AppIconButton(
-              onHero: true,
-              icon: Icons.undo_rounded,
-              tooltip: t('تراجع عن التغييرات', 'Discard changes'),
-              onPressed: _saving ? null : () => setState(() => _draft = info.settings)),
+      kicker: 'a2e_sys_live_kicker'.tr,
+      headline: 'a2e_sys_live_head'.tr,
+      line: 'a2e_sys_live_line'.tr,
+      title: liveSettingsTitle(),
+      width: AppWidth.wide,
+      onRefresh: _load,
+      dirty: pending > 0,
+      body: body,
+      actions: [
         if (info != null)
-          AppIconButton(
-              onHero: true,
-              icon: Icons.restart_alt_rounded,
-              tooltip: t('الرجوع إلى المستحسن', 'Reset to recommended'),
-              onPressed: _saving || draft?.differencesFrom(info.recommended) == 0 ? null : _reset),
-      ]],
-      );
+          SupHeroButton(
+            key: const ValueKey('live_settings.reset'),
+            icon: Icons.undo_rounded,
+            label: 'a2e_sys_live_reset'.tr,
+            onTap: _saving || draft?.differencesFrom(info.recommended) == 0 ? null : _reset,
+          ),
+      ],
+      stats: info == null || draft == null ? const [] : liveSettingsHeroStats(draft, info.recommended),
+    );
   }
+}
+
+/// The hero's four figures from the draft: per-viewer data, the teacher's camera, the codec, how far from recommended.
+List<AppHeroStat> liveSettingsHeroStats(LiveSettingsDraft d, LiveSettingsDraft recommended) {
+  final b = estimateBandwidth(d);
+  return [
+    AppHeroStat(value: mbitText(b.perViewerKbps), label: 'a2e_sys_live_s_viewer'.tr),
+    AppHeroStat(value: d.cameraMaxHost, label: 'a2e_sys_live_s_cam'.tr),
+    AppHeroStat(value: d.videoCodec == 'h264' ? 'H.264' : d.videoCodec.toUpperCase(), label: 'a2e_sys_live_s_codec'.tr),
+    AppHeroStat(value: '${d.differencesFrom(recommended)}', label: 'a2e_sys_live_s_away'.tr),
+  ];
 }
 
 String liveSettingsTitle() => t('أداء البث المباشر', 'Live performance');
@@ -228,64 +239,59 @@ class LiveSettingsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _JumpScope(
         count: sectionNames.length,
-        builder: (context, keys, jump) => _build(context, keys, jump),
+        builder: (context, keys, jump, at) => _build(context, keys, jump, at),
       );
 
-  Widget _build(BuildContext context, List<GlobalKey> keys, void Function(int) jump) {
+  Widget _build(BuildContext context, List<GlobalKey> keys, void Function(int) jump, int at) {
     final pending = draft.differencesFrom(saved);
     return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= 980;
-      final preview = _PreviewCard(draft: draft, recommended: recommended);
-      final sections = <Widget>[
-        _videoSection(),
-        _camerasSection(),
-        _screenSection(),
-        _audioSection(),
-        _recordingSection(context),
+      final wide = box.maxWidth >= 900;
+      final g = AppSpace.gutter(box.maxWidth);
+      final names = sectionNames;
+      Widget keyed(int i, Widget w) => KeyedSubtree(key: keys[i], child: w);
+      // the reference's order: the data card, the jump chips, Video, Cameras beside Screen + Audio, Recording
+      final children = <Widget>[
+        AppReveal(index: 0, group: 'live_settings', child: _PreviewCard(draft: draft, recommended: recommended)),
+        AppSpace.gapMd,
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          for (var i = 0; i < names.length; i++)
+            AppChoiceChip(label: names[i], selected: i == at, onTap: () => jump(i)),
+        ]),
+        AppSpace.gapMd,
+        keyed(0, AppReveal(index: 1, group: 'live_settings', child: _videoSection())),
+        AppSpace.gapMd,
+        if (wide)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: keyed(1, _camerasSection())),
+            AppSpace.gapMd,
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                keyed(2, _screenSection()),
+                AppSpace.gapMd,
+                keyed(3, _audioSection()),
+              ]),
+            ),
+          ])
+        else ...[
+          keyed(1, _camerasSection()),
+          AppSpace.gapMd,
+          keyed(2, _screenSection()),
+          AppSpace.gapMd,
+          keyed(3, _audioSection()),
+        ],
+        AppSpace.gapMd,
+        keyed(4, _recordingSection(context)),
       ];
       final list = ListView(
         // every section stays built, so the jump list can scroll to any of them
         scrollCacheExtent: const ScrollCacheExtent.pixels(100000),
-        padding: EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, wide ? AppSpace.xl : AppSpace.lg),
-        children: [
-          if (!wide) ...[AppReveal(index: 0, group: 'live_settings', child: preview), AppSpace.gapMd],
-          for (var i = 0; i < sections.length; i++) ...[
-            if (i > 0) AppSpace.gapMd,
-            KeyedSubtree(
-                key: keys[i],
-                child: AppReveal(index: i + (wide ? 0 : 1), group: 'live_settings', cap: 3, child: sections[i])),
-          ],
-        ],
+        padding: EdgeInsets.fromLTRB(g, AppSpace.md, g, AppSpace.xl),
+        children: children,
       );
-      final names = sectionNames;
       return Column(children: [
-        // the jump list: one chip per section
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
-          child: Row(children: [
-            for (var i = 0; i < names.length; i++)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
-                child: AppChoiceChip(label: names[i], selected: false, onTap: () => jump(i)),
-              ),
-          ]),
-        ),
-        Expanded(
-          child: wide
-              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: list),
-                  SizedBox(
-                    width: 372,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsetsDirectional.fromSTEB(0, AppSpace.md, AppSpace.md, AppSpace.lg),
-                      child: AppReveal(index: 0, group: 'live_settings.preview', child: preview),
-                    ),
-                  ),
-                ])
-              : list,
-        ),
-        if (showActionBar)
+        Expanded(child: list),
+        // the reference's bar: n unsaved changes · Discard · Save (Reset also sits on the hero)
+        if (showActionBar && pending > 0)
           _ActionBar(
             pending: pending,
             atRecommended: draft.differencesFrom(recommended) == 0,
@@ -602,6 +608,9 @@ class LiveSettingsView extends StatelessWidget {
 }
 
 /// "1.5 GB" from a thousand MB up, else "640 MB".
+/// "2.0 ميجابت" / "2.0 Mb/s": a rate with its unit in the reading order of the app's language.
+String mbitText(int kbps) => t('${mbps(kbps)} ميجابت', '${mbps(kbps)} Mb/s');
+
 String hourLabel(int mb) => mb >= 1000 ? '${(mb / 1000).toStringAsFixed(1)} GB' : '$mb MB';
 
 String? _recHint(String value, String rec, {String unit = ''}) =>
@@ -620,11 +629,16 @@ class _PreviewCard extends StatelessWidget {
   final LiveSettingsDraft draft;
   final LiveSettingsDraft recommended;
 
+  // the reference's dark card ("k-card dark"): the role's hero field, rounded, on-hero ink and glass figures
   @override
-  Widget build(BuildContext context) => AppBlock(
-        tone: AppBlockTone.sky,
-        hero: true,
-        child: _PreviewBody(draft: draft, recommended: recommended),
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.cardWide),
+        child: AppFieldPaint(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.lg),
+            child: _PreviewBody(draft: draft, recommended: recommended),
+          ),
+        ),
       );
 }
 
@@ -636,97 +650,91 @@ class _PreviewBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = AppBlock.colorsOf(context);
+    final c = context.colors;
     final b = estimateBandwidth(draft);
     final away = draft.differencesFrom(recommended);
     final palette = appChartPalette(context);
-    // the sky slot (index 2) would vanish on the sky block: emerald · peach · gold · purple
     final parts = <(String, int, Color)>[
-      (t('كاميرا المعلم', "Teacher's camera"), b.teacherCameraKbps, palette[0]),
-      (t('مشاركة الشاشة', 'Screen share'), b.screenKbps, palette[1]),
+      (t('كاميرا المعلّم', "Teacher's camera"), b.teacherCameraKbps, c.kit.warn.color),
+      (t('الشاشة المشتركة', 'Shared screen'), b.screenKbps, c.kit.accent(AppAccent.sky).color),
       (t('كاميرات الطلاب', "Students' cameras"), b.studentTilesKbps, palette[3]),
-      (t('الصوت', 'Audio'), b.audioKbps, palette[4]),
+      (t('الصوت', 'Audio'), b.audioKbps, c.kit.ok.color),
     ];
-    final total = b.perViewerWithShareKbps;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(Icons.network_check_rounded, color: ink.ink, size: AppIconSize.lg),
-        AppSpace.gapSm,
+    final ok = c.kit.ok;
+    final figures = [
+      AdmGlassFigure(value: mbitText(b.perViewerKbps), label: t('تحميل لكل طالب', 'Download per student')),
+      AdmGlassFigure(value: mbitText(b.teacherUploadKbps), label: t('رفع المعلّم', "Teacher's upload")),
+      AdmGlassFigure(value: _ltr(hourLabel(b.perViewerHourMb)), label: t('لكل ساعة للطالب', 'Per hour, per student')),
+      AdmGlassFigure(value: mbitText(b.weakNetworkFloorKbps), label: t('حد الشبكة الضعيفة', 'Weak network floor')),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
         Expanded(
-          child: Text(t('بيانات كل مشاهد', 'Data per viewer'),
-              style: AppType.section(context).copyWith(color: ink.ink), maxLines: 2),
+          child: Text(t('كم تستهلك الحصة الواحدة', 'What one class uses'),
+              style: AppType.section(context).copyWith(color: c.onHero), maxLines: 2),
         ),
+        AppSpace.gapSm,
+        Flexible(
+          child: AppStatusBadge(
+            label: away == 0
+                ? t('المستحسن', 'Recommended')
+                : (away <= 2
+                    ? t('قريب من المستحسن', 'Close to recommended')
+                    : t('$away اختلافات عن المستحسن', '$away away from recommended')),
+            tone: away <= 2 ? AppTone.success : AppTone.warning,
+            dense: true,
+          ),
+        ),
+      ]),
+      AppSpace.gapMd,
+      LayoutBuilder(builder: (context, box) {
+        final per = box.maxWidth >= 640 ? 4 : 2;
+        return Column(children: [
+          for (var i = 0; i < figures.length; i += per) ...[
+            if (i > 0) AppSpace.gapXs,
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var j = i; j < i + per; j++) ...[
+                  if (j > i) AppSpace.gapXs,
+                  Expanded(child: j < figures.length ? figures[j] : const SizedBox.shrink()),
+                ],
+              ]),
+            ),
+          ],
+        ]);
+      }),
+      AppSpace.gapMd,
+      _StackedBar(parts: [for (final p in parts) (p.$2, p.$3)], edge: c.heroGlassBorder),
+      AppSpace.gapSm,
+      Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xxs, children: [
+        for (final p in parts)
+          if (p.$2 > 0)
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                  width: AppSpace.sm,
+                  height: AppSpace.sm,
+                  decoration: BoxDecoration(color: p.$3, borderRadius: AppRadius.chipAll)),
+              const SizedBox(width: AppSpace.xxs),
+              Flexible(child: Text('${p.$1} ${mbps(p.$2)}', style: AppType.meta(context).copyWith(color: c.onHeroMuted))),
+            ]),
       ]),
       AppSpace.gapXs,
-      _StatusChip(
-        icon: away == 0 ? Icons.verified_rounded : Icons.tune_rounded,
-        label: away == 0
-            ? t('الإعداد المستحسن', 'The recommended setup')
-            : t('$away ${away == 1 ? 'اختلاف' : 'اختلافات'} عن المستحسن',
-                '$away ${away == 1 ? 'difference' : 'differences'} from recommended'),
-      ),
-      AppSpace.gapLg,
-      Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-        AppCountUp('~${mbps(b.perViewerKbps)}',
-            memoryKey: 'live_settings.per_viewer',
-            style: AppType.figureLarge(context).copyWith(color: ink.ink),
-            textDirection: TextDirection.ltr),
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-          child: Text('Mbit/s', style: AppType.label(context).copyWith(color: ink.muted)),
-        ),
-      ]),
-      const SizedBox(height: AppSpace.xxs),
-      Text(
-        t('أثناء مشاركة الشاشة حتى ${mbps(total)} ميجابت/ث', 'Up to ${mbps(total)} Mbit/s while the screen is shared'),
-        style: AppType.label(context).copyWith(color: ink.muted),
-      ),
-      AppSpace.gapMd,
-      _StackedBar(parts: [for (final p in parts) (p.$2, p.$3)], edge: ink.faint),
-      AppSpace.gapSm,
-      for (final p in parts)
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-          child: Row(children: [
-            Container(
-                width: AppSpace.sm,
-                height: AppSpace.sm,
-                decoration: BoxDecoration(color: p.$3, borderRadius: AppRadius.chipAll)),
-            AppSpace.gapXs,
-            Expanded(child: Text(p.$1, style: AppType.meta(context).copyWith(color: ink.muted))),
-            Text(p.$2 == 0 ? '—' : '${mbps(p.$2)} Mbit/s',
-                style: AppType.meta(context).copyWith(color: ink.ink, fontWeight: FontWeight.w600),
-                textDirection: TextDirection.ltr),
-          ]),
-        ),
-      const SizedBox(height: AppSpace.xxs),
       Text(
         t('حصة فيها $kPreviewStudents طالباً، ${b.camerasOn} كاميرا مفتوحة، يظهر منها ${b.studentTiles} على الشاشة.',
             'A class of $kPreviewStudents students, ${b.camerasOn} cameras on, ${b.studentTiles} of them on screen.'),
-        style: AppType.meta(context).copyWith(color: ink.faint),
+        style: AppType.meta(context).copyWith(color: c.onHeroMuted),
       ),
-      AppSpace.gapMd,
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-            child: _PaperStat(
-                icon: Icons.upload_rounded,
-                value: '${mbps(b.teacherUploadKbps)} Mbit/s',
-                label: t('رفع المعلم مع المشاركة', "Teacher's upload, sharing"))),
-        AppSpace.gapXs,
-        Expanded(
-            child: _PaperStat(
-                icon: Icons.schedule_rounded,
-                value: '~${hourLabel(b.perViewerHourMb)}',
-                label: t('ساعة لكل مشاهد', 'One hour per viewer'))),
-      ]),
-      AppSpace.gapXs,
-      _PaperStat(
-        icon: draft.weakNetwork == 'audio_first' ? Icons.record_voice_over_rounded : Icons.signal_cellular_alt_2_bar_rounded,
-        value: t('تحت ${mbps(b.weakNetworkFloorKbps)} ميجابت/ث', 'Below ${mbps(b.weakNetworkFloorKbps)} Mbit/s'),
-        label: draft.weakNetwork == 'audio_first'
-            ? t('يبقى الصوت مع زر «إظهار الفيديو»', 'Voice only, with a "Show video" button')
-            : t('ينزل الفيديو إلى أدنى طبقة 180p', 'Video steps down to the 180p layer'),
-      ),
+      if (draft.weakNetwork == 'audio_first') ...[
+        const SizedBox(height: AppSpace.xxs),
+        Row(children: [
+          Icon(Icons.record_voice_over_rounded, size: AppIconSize.sm, color: ok.color),
+          const SizedBox(width: AppSpace.xxs),
+          Expanded(
+            child: Text(t('تحت الحد يبقى الصوت مع زر «إظهار الفيديو»', 'Below the floor: voice only, with a "Show video" button'),
+                style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+          ),
+        ]),
+      ],
     ]);
   }
 }
@@ -746,7 +754,7 @@ class _StackedBar extends StatelessWidget {
     return Container(
       height: AppSpace.sm,
       decoration: BoxDecoration(
-        color: c.cardBg,
+        color: c.heroGlass,
         borderRadius: const BorderRadius.all(Radius.circular(AppRadius.pill)),
         border: Border.all(color: edge.withValues(alpha: 0.35), width: AppBorder.hairline),
       ),
@@ -767,76 +775,12 @@ class _StackedBar extends StatelessWidget {
   }
 }
 
-/// The block's status line: how far the draft is from the recommended set (paper chip, ink label).
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final ink = AppBlock.colorsOf(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.pill)),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: AppIconSize.xs, color: ink.ink),
-        const SizedBox(width: AppSpace.xxs),
-        Flexible(
-          child: Text(label,
-              style: AppType.label(context).copyWith(color: ink.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
-      ]),
-    );
-  }
-}
-
-/// A secondary figure on the preview block: paper on the sky, a hairline, ink.
-class _PaperStat extends StatelessWidget {
-  const _PaperStat({required this.icon, required this.value, required this.label});
-
-  final IconData icon;
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.sm),
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        borderRadius: AppRadius.cardAll,
-        border: Border.all(color: c.divider, width: AppBorder.hairline),
-      ),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: AppIconSize.sm, color: c.textMedium),
-        AppSpace.gapXs,
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(value,
-                style: AppType.bodyStrong(context),
-                textDirection: RegExp(r'^[~0-9]').hasMatch(value) ? TextDirection.ltr : null),
-            const SizedBox(height: AppSpace.xxs),
-            Text(label, style: AppType.meta(context)),
-          ]),
-        ),
-      ]),
-    );
-  }
-}
-
 /// Owns the section keys of the jump list and scrolls a section into view.
 class _JumpScope extends StatefulWidget {
   const _JumpScope({required this.count, required this.builder});
 
   final int count;
-  final Widget Function(BuildContext, List<GlobalKey>, void Function(int)) builder;
+  final Widget Function(BuildContext, List<GlobalKey>, void Function(int), int) builder;
 
   @override
   State<_JumpScope> createState() => _JumpScopeState();
@@ -844,15 +788,17 @@ class _JumpScope extends StatefulWidget {
 
 class _JumpScopeState extends State<_JumpScope> {
   late final List<GlobalKey> _keys = List.generate(widget.count, (_) => GlobalKey());
+  int _at = 0;
 
   void _jump(int i) {
+    setState(() => _at = i);
     final ctx = _keys[i].currentContext;
     if (ctx == null) return;
     Scrollable.ensureVisible(ctx, duration: AppMotion.of(context).base, curve: Curves.easeOutCubic, alignment: 0.02);
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _keys, _jump);
+  Widget build(BuildContext context) => widget.builder(context, _keys, _jump, _at);
 }
 
 // ── Sections, fields ─────────────────────────────────────────────────────────

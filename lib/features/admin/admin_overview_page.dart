@@ -28,6 +28,7 @@ import 'package:flutter_education_app/features/rag/rag_admin_console.dart' show 
 import 'package:flutter_education_app/features/rag/rag_alerts.dart' show RagAlertsApi, RagAlertsData, ragAdminAlert;
 import 'admin_features_page.dart';
 import 'admin_home_body.dart';
+import 'sup/sup_home_body.dart' show SupJobsSheetView;
 import 'admin_home_data.dart';
 import 'admin_page.dart' show AdminRefreshScope;
 import 'admin_income_breakdown.dart';
@@ -39,6 +40,10 @@ import 'admin_users_page.dart';
 import 'admin_analytics_page.dart';
 import 'admin_common.dart' show isSuperNow;
 import 'admin_courses_page.dart';
+import 'approvals/admin_approvals_inbox.dart' show AdminApprovalsInboxPage;
+import 'admin_admins_page.dart' show AdminAdminsPage;
+import 'admin_app_versions_page.dart' show AdminAppVersionsPage;
+import 'admin_finance_page.dart' show AdminFinancePage;
 import 'admin_datacenter_page.dart';
 import 'admin_send_message_page.dart';
 import 'admin_view_as_page.dart';
@@ -221,31 +226,9 @@ class _ViewState extends State<_View> with WidgetsBindingObserver {
 
   /// The failed jobs of the last 24 h per kind (there is no jobs page in the app yet).
   void _showJobsSheet(Map<String, int> byKind, int total) {
-    final c = context.colors;
-    final rows = byKind.entries.where((e) => e.value > 0).toList();
     showAppSheet<void>(
       context,
-      (_) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppSheetHeader('admin_alert_jobs_failed_24h'.tr),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpace.lg, 0, AppSpace.lg, AppSpace.lg),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (rows.isEmpty)
-              Text('$total', style: AppType.figureLarge(context).copyWith(color: appInk(context, c.danger)))
-            else
-              for (final e in rows)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-                  child: Row(children: [
-                    Expanded(child: Text(adminJobKindKey(e.key).tr, style: AppType.row(context).copyWith(color: c.textDark))),
-                    Text('${e.value}', style: AppType.figure(context).copyWith(color: appInk(context, c.danger))),
-                  ]),
-                ),
-            AppSpace.gapSm,
-            Text('admin_alert_jobs_hint'.tr, style: AppType.meta(context).copyWith(height: 1.4)),
-          ]),
-        ),
-      ]),
+      (sheet) => SupJobsSheetView(byKind: byKind, total: total, onClose: () => Navigator.of(sheet).maybePop()),
     );
   }
 
@@ -298,6 +281,10 @@ class _ViewState extends State<_View> with WidgetsBindingObserver {
           sendMessage: () => _open(const AdminSendMessagePage()),
           exportData: () => _open(const DataCenterPage()),
           addCourse: () => _open(const AdminCoursesPage(autoAdd: true)),
+          openLedger: sup && !AppConfig.disableList.contains('profile.historical_payment') ? () => _open(const AdminFinancePage()) : null,
+          inviteAdmin: sup ? () => _open(const AdminAdminsPage()) : null,
+          buildRelease: sup ? () => _open(const AdminAppVersionsPage()) : null,
+          openInbox: () => _open(const AdminApprovalsInboxPage()),
         ),
       ),
     );

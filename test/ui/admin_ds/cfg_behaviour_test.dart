@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_buttons.dart';
+import 'package:flutter_education_app/design/app_kit.dart' show AppPrimaryButton;
 import 'package:flutter_education_app/design/app_inputs.dart' show AppField;
 import 'package:flutter_education_app/design/app_search_field.dart';
 import 'package:flutter_education_app/design/app_switch.dart';
@@ -53,20 +54,20 @@ void main() {
 
   testWidgets('Platform settings: an invalid fee shows an error and blocks Save; a valid one saves', (tester) async {
     await open(tester, const AdminPlatformSettingsPage());
-    expect(primary(tester).label, 'Save');
-    expect(primary(tester).onPressed, isNull, reason: 'clean form: Save is disabled');
+    final save = find.byKey(const ValueKey('sup.save_bar.save'));
+    expect(save, findsNothing, reason: 'clean form: no unsaved-changes bar');
 
     await tester.enterText(field('Amount (0 = free)'), 'abc');
     await cfgPump(tester, 3);
     expect(find.textContaining('Enter a valid amount'), findsOneWidget);
-    expect(primary(tester).onPressed, isNull, reason: 'an invalid amount never becomes 0 = free');
+    expect(tester.widget<AppButton>(save).onPressed, isNull, reason: 'an invalid amount never becomes 0 = free');
     expect(cfgSent['PUT /api/v1/admin/platform-settings'], isNull);
 
     await tester.enterText(field('Amount (0 = free)'), '750');
     await cfgPump(tester, 3);
     expect(find.textContaining('Enter a valid amount'), findsNothing);
-    expect(primary(tester).onPressed, isNotNull);
-    primary(tester).onPressed!();
+    expect(tester.widget<AppButton>(save).onPressed, isNotNull);
+    tester.widget<AppButton>(save).onPressed!();
     await cfgPump(tester);
     final body = cfgSent['PUT /api/v1/admin/platform-settings']!.single as Map;
     expect((body['org_creation_fee'] as Map)['amount'], 750);
@@ -112,7 +113,7 @@ void main() {
 
   testWidgets('Features: hiding a feature for everyone asks first and names it; Cancel sends nothing', (tester) async {
     await open(tester, const AdminFeaturesPage());
-    expect(primary(tester).label, 'New feature');
+    expect(find.byKey(const ValueKey('features.new')), findsOneWidget);
     // switch the first feature (shown) OFF
     final sw = find.byType(AppSwitch).first;
     await tester.ensureVisible(sw);
@@ -178,10 +179,11 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('Live performance: Save is the header action and the section jump list is there', (tester) async {
+  // the reference (SupSystems live): Save sits in the page's save bar, the hero keeps Reset to recommended
+  testWidgets('Live performance: Save is the save bar action and the section jump list is there', (tester) async {
     await open(tester, const LiveSettingsPage());
-    expect(primary(tester).label, 'Save');
-    expect(primary(tester).onPressed, isNull);
+    // a clean form has nothing to save: the save bar (n unsaved changes, Discard, Save) only shows once something changed
+    expect(find.widgetWithText(AppPrimaryButton, 'Save'), findsNothing, reason: 'clean form: nothing to save');
     for (final s in ['Video', 'Cameras', 'Screen share', 'Audio', 'Recording']) {
       expect(find.text(s), findsWidgets);
     }

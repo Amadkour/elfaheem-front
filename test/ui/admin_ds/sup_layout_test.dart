@@ -209,16 +209,25 @@ void main() {
       install({'GET /api/v1/admin/settings': (_) => const FakeResponse(500, {'detail': 'boom'})});
       await pumpPage(t, const AdminAuthSettingsPage());
       expect(find.byType(AppErrorState), findsOneWidget);
-      expect(find.byType(AppSwitchTile), findsNothing);
-      expect(find.text('save'.tr), findsNothing);
+      expect(find.byType(AppSwitch), findsNothing);
+      expect(find.byKey(const ValueKey('sup.save_bar.save')), findsNothing);
     });
 
     testWidgets('auth settings: Save is off until something changes, raw env names stay in the developer line', (t) async {
       await pumpPage(t, const AdminAuthSettingsPage());
       expect(find.byType(AppErrorState), findsNothing);
-      expect(find.byType(AppSwitchTile), findsWidgets);
-      final save = t.widget<AppButton>(find.widgetWithText(AppButton, 'save'.tr));
-      expect(save.onPressed, isNull);
+      expect(find.byType(AppSwitch), findsWidgets);
+      // the save bar shows only once something changed (SupPlatform's sticky "unsaved changes" bar)
+      final save = find.byKey(const ValueKey('sup.save_bar.save'));
+      expect(save, findsNothing);
+      final sw = find.descendant(of: find.byKey(const ValueKey('auth.login.username')), matching: find.byType(AppSwitch)).first;
+      await t.ensureVisible(sw);
+      await t.pump();
+      await t.tap(sw);
+      for (var i = 0; i < 6; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(save, findsOneWidget);
       expect(find.textContaining('For the developer'), findsNothing); // Arabic page
       expect(find.textContaining('للمطوّر'), findsWidgets);
       expect(find.text('Not configured on the server — missing: TELEGRAM_BOT_USERNAME.'), findsNothing);

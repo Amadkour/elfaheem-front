@@ -22,13 +22,14 @@ import '../../../core/display/app_fonts.dart';
 import '../../../design/app_kit.dart';
 import '../../../design/app_notice.dart';
 import '../../../design/app_tokens.dart';
-import '../../../utils/widget/app_bar.dart';
-import '../../../utils/widget/base_page.dart';
 import '../../auth/reauth_sheet.dart';
 import '../admin_common.dart' show t;
 import 'app_releases_api.dart';
 import 'app_releases_models.dart';
 import 'app_releases_text.dart';
+import 'app_releases_view.dart' show releaseChipOf;
+import '../sup/sup_kit.dart';
+import '../sup/sup_parts_e.dart';
 
 /// Asks for the account password (the re-auth sheet, without the two-step code field); null when dismissed.
 typedef ReleasePasswordPrompt = Future<String?> Function(BuildContext context);
@@ -51,7 +52,15 @@ class NewAppReleasePage extends StatefulWidget {
     this.initialChannel,
     this.askPassword = askReleasePassword,
     this.config,
+    this.recent = const [],
+    this.onNewToken,
   });
+
+  /// The newest releases of every platform (the side card "Latest releases").
+  final List<AppRelease> recent;
+
+  /// A new build server token (the hero's button); null: no button.
+  final VoidCallback? onNewToken;
 
   final AppReleasesApi api;
 
@@ -255,7 +264,24 @@ class NewAppReleasePageState extends State<NewAppReleasePage> {
       showAppNotice(t('راجع الحقول المعلَّمة', 'Check the marked fields'), error: true);
       return;
     }
-    final password = await widget.askPassword(context);
+    final String? password;
+    if (identical(widget.askPassword, askReleasePassword)) {
+      password = await showSupConfirm(
+        context,
+        icon: Icons.lock_outline_rounded,
+        title: t('أكّد إنه أنت', 'Confirm it is you'),
+        message: t('البناء والنشر يحتاجون كلمة مرورك، حتى لو كنت داخل.', 'Building and publishing need your password, even when signed in.'),
+        consequences: [
+          SupConseq('${releasePlatformName(d.platform)}، ${d.version}${d.buildNumber == null ? '' : ' (${d.buildNumber})'}', tone: AppTone.info),
+          if (d.builds && d.gate == 'test_first')
+            SupConseq(t('الاختبارات تزيد ٢٠–٣٠ دقيقة قبل البناء', 'The tests add 20–30 minutes before the build'), tone: AppTone.info),
+        ],
+        password: true,
+        confirmLabel: d.builds ? t('ابدأ البناء', 'Start the build') : t('سجّل الإصدار', 'Save the version'),
+      );
+    } else {
+      password = await widget.askPassword(context);
+    }
     if (password == null || password.isEmpty || !mounted) return;
     setState(() => _busy = true);
     try {
@@ -303,22 +329,79 @@ class NewAppReleasePageState extends State<NewAppReleasePage> {
     final last = widget.latest[_platform];
     final readiness = _readiness;
     final needsUrl = AppReleaseDraft.needsUrl(_platform, _channel);
-    return BasePage(
+    final checks = <(bool, String)>[
+      (_ready, builds ? t('إعداد البناء جاهز', 'The build setup is ready') : t('القناة جاهزة', 'The channel is ready')),
+      if (last?.buildNumber != null)
+        ((int.tryParse(_build.text.trim()) ?? 0) > last!.buildNumber!, t('رقم البناء أكبر من المنشور', 'The build number is above the live one')),
+      (_notesAr.text.trim().isNotEmpty && _notesEn.text.trim().isNotEmpty, t('ما الجديد مكتوب بالعربي والإنجليزي', "What's new is written in Arabic and English")),
+      if (needsUrl) (_url.text.trim().isNotEmpty, t('رابط المتجر لـ${releasePlatformShort(_platform)}', 'The ${releasePlatformShort(_platform)} store link')),
+    ];
+    final runners = _config?.runners;
+    final online = runners != null && runners.online.isNotEmpty;
+    final status = _config == null
+        ? null
+        : (_config!.supportsRunner
+            ? (online ? t('مشغّل البناء متصل', 'The build runner is on') : t('مشغّل البناء متوقف', 'The build runner is off'))
+            : (_config!.codemagic.ready ? t('Codemagic متصل', 'Codemagic connected') : t('Codemagic غير متصل', 'Codemagic not connected')));
+    final statusOk = _config != null && (_config!.supportsRunner ? online : _config!.codemagic.ready);
+    return SupPage(
       key: const ValueKey('release.form'),
-      appBar: ScreenAppBar(title: t('إصدار جديد', 'New version')),
-      child: Column(children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.lg),
-            children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: AppWidth.reading.max),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    _Section(
-                      title: t('المنصة', 'Platform'),
-                      child: _PlatformCards(selected: _platform, onPick: _pickPlatform),
+      title: t('البناء والنشر', 'Build and publish'),
+      kicker: t('بناء إصدار جديد', 'Build a new version'),
+      headline: t('من الكود للمتجر بخطوات واضحة', 'From the code to the store in clear steps'),
+      line: t('البناء يشتغل على خادم البناء، ويطلب كلمة مرورك قبل البدء والنشر.', 'The build runs on the build server and asks for your password before it starts and before it goes live.'),
+      actions: [
+        if (status != null) SupStatusPill(label: status, ok: statusOk),
+        if (widget.onNewToken != null)
+          SupHeroButton(icon: Icons.key_rounded, label: t('رمز جديد للخادم', 'New server token'), onTap: widget.onNewToken),
+      ],
+      body: ListView(
+        padding: SupPage.bodyPadding(context),
+        children: [
+          SupSplit(
+            main: [
+              SupBox(title: t('المنصات', 'Platforms'), children: [_PlatformCards(selected: _platform, onPick: _pickPlatform)]),
+              SupBox(title: t('تفاصيل الإصدار', 'Version details'), children: [
+                _Section(
+                  title: t('الإصدار', 'Version'),
+                  subtitle: last == null
+                      ? t('أول إصدار لهذه المنصة', 'The first version for this platform')
+                      : t('الأحدث الآن: ${last.label} (${releaseStatusName(last.status)})', 'Newest now: ${last.label} (${releaseStatusName(last.status)})'),
+                  child: _Pair(
+                    breakAt: 280, // two short fields: side by side on a phone too
+                    first: _Field(
+                      fieldKey: 'release.version',
+                      controller: _version,
+                      label: t('رقم الإصدار', 'Version'),
+                      hint: '1.4.0',
+                      ltr: true,
+                      error: _errors['version'],
+                      keyboard: const TextInputType.numberWithOptions(decimal: true),
                     ),
+                    second: _Field(
+                      fieldKey: 'release.build',
+                      controller: _build,
+                      onChanged: _rebuild,
+                      label: t('رقم البناء', 'Build number'),
+                      hint: '52',
+                      helper: last?.buildNumber == null ? null : t('زِدناه ١ تلقائيًا', 'Raised by one for you'),
+                      ltr: true,
+                      error: _errors['build_number'],
+                      keyboard: TextInputType.number,
+                      digitsOnly: true,
+                    ),
+                  ),
+                ),
+                _Section(
+                  title: t('ما الجديد', "What's new"),
+                  subtitle: _channel == 'store' && builds
+                      ? t('يظهر في نافذة التحديث، ويُرسل إلى المتجر كملاحظات الإصدار', 'Shown in the update prompt and sent to the store as the release notes')
+                      : t('يظهر في نافذة التحديث وشريط التنزيل', 'Shown in the update prompt and the download strip'),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    _Field(fieldKey: 'release.notes_ar', controller: _notesAr, onChanged: _rebuild, label: t('ما الجديد (عربي)', "What's new (Arabic)"), maxLines: 3, rtl: true),
+                    _Field(fieldKey: 'release.notes_en', controller: _notesEn, onChanged: _rebuild, label: t('ما الجديد (English)', "What's new (English)"), maxLines: 3, ltr: true),
+                  ]),
+                ),
                     _Section(
                       title: t('قناة التنزيل', 'Download channel'),
                       subtitle: t('من أين يحصل الناس على هذا الإصدار', 'Where people get this version'),
@@ -359,44 +442,6 @@ class NewAppReleasePageState extends State<NewAppReleasePage> {
                         ),
                         const SizedBox(height: AppSpace.sm),
                       ]),
-                    ),
-                    _Section(
-                      title: t('الإصدار', 'Version'),
-                      subtitle: last == null
-                          ? t('أول إصدار لهذه المنصة', 'The first version for this platform')
-                          : t('الأحدث الآن: ${last.label} (${releaseStatusName(last.status)})', 'Newest now: ${last.label} (${releaseStatusName(last.status)})'),
-                      child: _Pair(
-                        breakAt: 280, // two short fields: side by side on a phone too
-                        first: _Field(
-                          fieldKey: 'release.version',
-                          controller: _version,
-                          label: t('رقم الإصدار', 'Version'),
-                          hint: '1.4.0',
-                          ltr: true,
-                          error: _errors['version'],
-                          keyboard: const TextInputType.numberWithOptions(decimal: true),
-                        ),
-                        second: _Field(
-                          fieldKey: 'release.build',
-                          controller: _build,
-                          label: t('رقم البناء', 'Build number'),
-                          hint: '52',
-                          ltr: true,
-                          error: _errors['build_number'],
-                          keyboard: TextInputType.number,
-                          digitsOnly: true,
-                        ),
-                      ),
-                    ),
-                    _Section(
-                      title: t('ما الجديد', "What's new"),
-                      subtitle: _channel == 'store' && builds
-                          ? t('يظهر في نافذة التحديث، ويُرسل إلى المتجر كملاحظات الإصدار', 'Shown in the update prompt and sent to the store as the release notes')
-                          : t('يظهر في نافذة التحديث وشريط التنزيل', 'Shown in the update prompt and the download strip'),
-                      child: _Pair(
-                        first: _Field(fieldKey: 'release.notes_ar', controller: _notesAr, label: t('بالعربية', 'In Arabic'), maxLines: 4, rtl: true),
-                        second: _Field(fieldKey: 'release.notes_en', controller: _notesEn, label: t('بالإنجليزية', 'In English'), maxLines: 4, ltr: true),
-                      ),
                     ),
                     _Section(
                       title: t('سياسة التحديث', 'Update policy'),
@@ -450,13 +495,25 @@ class NewAppReleasePageState extends State<NewAppReleasePage> {
                         ),
                       ),
                     ),
-                  ]),
-                ),
-              ),
+              ]),
             ],
-          ),
-        ),
-        _SubmitBar(
+            side: [
+              SupBox(
+                key: const ValueKey('release.checks'),
+                title: t('الجاهزية', 'Readiness'),
+                children: [
+                  for (final (ok, text) in checks)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+                      child: Row(children: [
+                        Icon(ok ? Icons.check_rounded : Icons.warning_amber_rounded,
+                            size: AppIconSize.md, color: appKitTone(context, ok ? AppTone.success : AppTone.warning).ink),
+                        AppSpace.gapXs,
+                        Expanded(child: Text(text, style: AppType.row(context).copyWith(color: c.textDark))),
+                      ]),
+                    ),
+                  AppSpace.gapSm,
+                  _SubmitBar(
           error: _general,
           busy: _busy,
           enabled: _ready,
@@ -469,8 +526,34 @@ class NewAppReleasePageState extends State<NewAppReleasePage> {
                   : t('هذه القناة غير جاهزة بعد — ما ينقصها مذكور أعلاه', 'This channel is not ready yet — what is missing is listed above')),
           label: builds ? t('أنشئ الإصدار وابدأ البناء', 'Create and start the build') : t('سجّل الإصدار', 'Save the version'),
           onSubmit: _submit,
+          bare: true,
         ),
-      ]),
+                ],
+              ),
+              if (widget.recent.isNotEmpty)
+                SupBox(title: t('آخر الإصدارات', 'Latest releases'), children: [
+                  for (var i = 0; i < widget.recent.length && i < 4; i++)
+                    SupRow(last: i == widget.recent.length - 1 || i == 3, children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(widget.recent[i].label,
+                              textDirection: TextDirection.ltr,
+                              style: AppType.row(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark)),
+                          Text(
+                            [releasePlatformShort(widget.recent[i].platform), if (widget.recent[i].createdAt != null) AppTime.date(widget.recent[i].createdAt!)].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.meta(context),
+                          ),
+                        ]),
+                      ),
+                      Flexible(child: releaseChipOf(widget.recent[i])),
+                    ]),
+                ]),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -932,6 +1015,8 @@ class _ChoiceCard extends StatelessWidget {
   }
 }
 
+/// The platforms as square tiles (the reference's `.re-plat`): six to a row on wide windows, three on a phone; the
+/// chosen one's line under them.
 class _PlatformCards extends StatelessWidget {
   const _PlatformCards({required this.selected, required this.onPick});
 
@@ -940,36 +1025,65 @@ class _PlatformCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        // a phone: two compact columns (name + "Record only"), the chosen platform's line under them
-        final compact = box.maxWidth < 560;
-        final hint = releasePlatformHint(selected);
+        final c = context.colors;
+        final cols = box.maxWidth >= AppWidth.strip ? kReleasePlatformOrder.length : 3;
+        const gap = AppSpace.xs;
+        final w = ((box.maxWidth - gap * (cols - 1)) / cols).floorToDouble();
+        final hint = selected == 'ios' ? t('تطبيق الويب للآيفون', 'The web app for iPhone') : releasePlatformHint(selected);
+        final on = appKitTone(context, AppTone.warning);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _ChoiceGrid(
-            minWidth: compact ? 150 : 250,
-            children: [
-              for (final p in kReleasePlatformOrder)
-                _ChoiceCard(
-                  key: ValueKey('release.platform.$p'),
-                  icon: releasePlatformIcon(p),
-                  title: compact ? releasePlatformShort(p) : releasePlatformName(p),
-                  subtitle: compact ? null : (p == 'ios' ? t('تطبيق الويب للآيفون', 'The web app for iPhone') : releasePlatformHint(p)),
-                  badge: releaseChannelsFor(p).any((ch) => releaseChannelBuilds(p, ch)) ? null : t('تسجيل فقط', 'Record only'),
+          Wrap(spacing: gap, runSpacing: gap, children: [
+            for (final p in kReleasePlatformOrder)
+              SizedBox(
+                width: w,
+                child: Semantics(
                   selected: selected == p,
-                  onTap: () => onPick(p),
+                  button: true,
+                  child: Material(
+                    key: ValueKey('release.platform.$p'),
+                    color: selected == p ? on.tint : c.cardBg,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.tile),
+                      side: BorderSide(
+                          color: selected == p ? on.color : c.divider, width: selected == p ? AppBorder.strong : AppBorder.hairline),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => onPick(p),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs, vertical: AppSpace.sm),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          SupGlyph(releasePlatformIcon(p), tone: AppTone.neutral),
+                          const SizedBox(height: AppSpace.xs),
+                          Text(releasePlatformShort(p),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                          if (!releaseChannelsFor(p).any((ch) => releaseChannelBuilds(p, ch)))
+                            Text(t('تسجيل فقط', 'Record only'),
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                        ]),
+                      ),
+                    ),
+                  ),
                 ),
-            ],
-          ),
-          if (compact && selected != 'ios' && hint.isNotEmpty)
+              ),
+          ]),
+          if (hint.isNotEmpty)
             Padding(
-              padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs, top: AppSpace.xs, bottom: AppSpace.xs),
-              child: Text(hint, style: AppType.meta(context).copyWith(fontFamily: AppFonts.family, height: 1.4)),
+              padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs, top: AppSpace.xs),
+              child: Text(hint, style: AppType.meta(context).copyWith(height: 1.4)),
             ),
         ]);
       });
 }
 
 class _SubmitBar extends StatelessWidget {
-  const _SubmitBar({required this.label, required this.onSubmit, this.busy = false, this.error, this.enabled = true, this.disabledHint});
+  const _SubmitBar({required this.label, required this.onSubmit, this.busy = false, this.error, this.enabled = true, this.disabledHint, this.bare = false});
+
+  /// Inside a card: no bar of its own.
+  final bool bare;
 
   final String label;
   final VoidCallback onSubmit;
@@ -983,6 +1097,27 @@ class _SubmitBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final content = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (error != null) ...[
+        AppBanner(key: const ValueKey('release.error'), icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+        const SizedBox(height: AppSpace.xs),
+      ],
+      if (!enabled && disabledHint != null) ...[
+        Text(disabledHint!,
+            key: const ValueKey('release.submit.hint'),
+            textAlign: TextAlign.center,
+            style: AppType.meta(context).copyWith(fontFamily: AppFonts.family, color: c.textMedium)),
+        const SizedBox(height: AppSpace.xs),
+      ],
+      AppPrimaryButton(
+        key: const ValueKey('release.submit'),
+        label: label,
+        icon: Icons.rocket_launch_rounded,
+        busy: busy,
+        onPressed: busy || !enabled ? null : onSubmit,
+      ),
+    ]);
+    if (bare) return content;
     return Material(
       color: c.cardBg,
       child: DecoratedBox(

@@ -19,10 +19,15 @@ Widget _payouts() => Builder(
         kicker: 'مدفوعات المعلمين',
         headline: '٧ طلبات سحب تنتظرك',
         line: 'التحويل التلقائي يطلع من حساب المنصة فورًا بعد موافقتك.',
-        actions: [SupHeroButton(label: 'تصدير', icon: Icons.download_rounded, onTap: () {})],
+        actions: [
+          SupHeroButton(label: 'تصدير', icon: Icons.download_rounded, onTap: () {}),
+          AppButton.hot(label: 'اعتمد المحدد', icon: Icons.check_rounded, onPressed: () {}),
+        ],
         stats: const [
           AppHeroStat(value: '7', label: 'طلبات تنتظر قرارك'),
           AppHeroStat(value: '28,600 EGP', label: 'بانتظار الاعتماد'),
+          AppHeroStat(value: '3', label: 'طلبات تحتاج تسوية'),
+          AppHeroStat(value: '184,000 EGP', label: 'انصرف هالشهر'),
         ],
         tabs: [supTab('الطلبات', count: 7), supTab('المعلمون'), supTab('الإعدادات')],
         body: ListView(padding: SupPage.bodyPadding(context), children: [
