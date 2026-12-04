@@ -136,7 +136,7 @@ void main() {
     await expectNoLayoutErrors(tester, () => section(mode: 'in_person'));
   });
 
-  testWidgets('form section: a stage opens its grades and a grade toggles', (tester) async {
+  testWidgets('form section: every stage is a card with its grades; Whole stage toggles that stage', (tester) async {
     CourseTarget? got;
     await tester.pumpWidget(layoutHost(SingleChildScrollView(
       child: CourseSetupSection(
@@ -154,10 +154,11 @@ void main() {
       ),
     )));
     await tester.pump();
-    await tester.tap(find.text('Primary'));
-    await tester.pump();
-    await tester.tap(find.text('Whole stage'));
-    expect(got?.stageId, cat.stages.firstWhere((s) => s.nameEn == 'Primary').id);
+    final primary = cat.stages.firstWhere((s) => s.nameEn == 'Primary').id;
+    final card = find.byKey(ValueKey('course_setup.stage.$primary'));
+    await tester.ensureVisible(card);
+    await tester.tap(find.descendant(of: card, matching: find.text('Whole stage')));
+    expect(got?.stageId, primary);
     expect(got?.gradeId, isNull);
   });
 
@@ -199,14 +200,12 @@ void main() {
     });
     tearDown(() => api.uninstall());
 
-    testWidgets('create: a stage chip opens its grades', (tester) async {
+    testWidgets('create: every stage shows as a card with Whole stage', (tester) async {
       await _pumpForm(tester);
       await tester.enterText(find.byType(TextFormField).first, 'Algebra'); // the first step needs a title
       await _toAudienceStep(tester);
-      await tester.ensureVisible(find.text('Primary'));
-      await tester.tap(find.text('Primary'));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Whole stage'), findsOneWidget);
+      expect(find.text('Primary'), findsOneWidget);
+      expect(find.text('Whole stage'), findsWidgets);
     });
 
     testWidgets('edit: a failed detail call shows Retry instead of the section; Retry loads it', (tester) async {
@@ -221,7 +220,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(find.byType(CourseSetupLoadError), findsNothing);
-      expect(find.byType(CourseSetupSection), findsOneWidget);
+      expect(find.byType(CourseSetupSection), findsNWidgets(2), reason: 'who it is for, and where');
       expect(find.widgetWithText(TextField, '12 Tahrir St'), findsOneWidget);
     });
   });

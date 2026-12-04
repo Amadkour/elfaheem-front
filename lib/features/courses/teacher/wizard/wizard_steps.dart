@@ -6,6 +6,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf;
 import 'package:flutter_education_app/features/courses/course_setup_views.dart' show courseAreaRequiredText, courseDeliveryLabel;
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_privacy_card.dart';
@@ -173,4 +174,67 @@ String wizardSummary(CourseWizardStep step, CourseFormDraft d, CourseFormProvide
     case CourseWizardStep.review:
       return '';
   }
+}
+
+/// The course's title in the app's language (the other language's when that one is empty).
+String wizardTitle(CourseFormDraft d) {
+  final ar = AppConfig.lang == 'ar';
+  final a = (ar ? d.titleAr.text : d.titleEn.text).trim();
+  return a.isNotEmpty ? a : (ar ? d.titleEn.text : d.titleAr.text).trim();
+}
+
+/// The kit subject of the course being written (its cover colour and glyph).
+String wizardSubjectKey(CourseFormDraft d, CourseFormProvider p) =>
+    courseSubjectKeyOf(wizardTitle(d), subject: '${p.selectedSpecialization?['text'] ?? ''}');
+
+/// The price a student pays on the default plan, before and after the discount: (now, before, "-15%"); now is null
+/// while no price is entered.
+(String?, String?, String?) wizardPreviewPrice(CourseFormDraft d, CourseFormProvider p) {
+  final plans = [d.price, d.priceSixMonths, d.priceMonthly];
+  final i = p.defaultPlanIndex.clamp(0, plans.length - 1);
+  final v = double.tryParse(plans[i].text) ?? double.tryParse(d.price.text);
+  if (v == null || v <= 0) return (null, null, null);
+  final cur = p.selectedCurrency.symbol;
+  final dp = double.tryParse(d.discountPercent.text);
+  if (dp == null || dp <= 0 || dp > 100) return ('${_num(v)} $cur', null, null);
+  final now = (v * (100 - dp) / 100 * 100).roundToDouble() / 100;
+  return ('${_num(now)} $cur', _num(v), '-${_num(dp)}%');
+}
+
+/// "Get your course ready": the cover, the description, the weekly times, the first class, published.
+List<(String, bool)> wizardReadyItems(CourseFormDraft d, CourseFormProvider p) => [
+      ('t1_wz_rd_cover'.tr, d.logoBytes != null || (d.coverUrl ?? '').isNotEmpty),
+      ('t1_wz_rd_desc'.tr, d.descAr.text.trim().isNotEmpty || d.descEn.text.trim().isNotEmpty),
+      ('t1_wz_rd_weekly'.tr, p.form.schedules.isNotEmpty || p.pendingSchedules.isNotEmpty),
+      ('t1_wz_rd_first'.tr, (d.course?.sessionsCount ?? 0) > 0),
+      ('t1_wz_rd_publish'.tr, d.isEdit && d.isPublished),
+    ];
+
+/// "450", "37.5".
+String wizardNum(double v) => _num(v);
+
+/// The line under the price a student sees: the default plan, when the discount ends, the other plans after the
+/// discount ("Yearly, the discount ends in 10 days, or 6 months for 221 SAR, or monthly for 72.25 SAR").
+String wizardPriceLine(CourseFormDraft d, CourseFormProvider p) {
+  final ar = AppConfig.lang == 'ar';
+  final cur = p.selectedCurrency.symbol;
+  final dp = double.tryParse(d.discountPercent.text);
+  final off = dp != null && dp > 0 && dp <= 100 ? dp : 0.0;
+  double after(double v) => (v * (100 - off) / 100 * 100).roundToDouble() / 100;
+  final plans = [
+    ('t1_wz_plan_year_adv'.tr, 't1_wz_plan_six'.tr, double.tryParse(d.price.text)),
+    ('t1_wz_plan_six_adv'.tr, 't1_wz_plan_six'.tr, double.tryParse(d.priceSixMonths.text)),
+    ('t1_wz_plan_month_adv'.tr, 't1_wz_plan_month'.tr, double.tryParse(d.priceMonthly.text)),
+  ];
+  final names = ['t1_wz_plan_year'.tr, 't1_wz_plan_six'.tr, 't1_wz_plan_month'.tr];
+  final def = p.defaultPlanIndex.clamp(0, 2);
+  final parts = <String>[plans[def].$1];
+  final days = int.tryParse(d.discountDays.text);
+  if (off > 0 && days != null && days > 0) parts.add('${'t1_wz_disc_ends'.tr} $days ${'t1_wz_days_unit'.tr}');
+  for (var i = 0; i < plans.length; i++) {
+    final v = plans[i].$3;
+    if (i == def || v == null || v <= 0) continue;
+    parts.add('${'t1_wz_or'.tr} ${names[i]} ${'t1_wz_for_price'.tr} ${_num(after(v))} $cur');
+  }
+  return parts.join(ar ? '، ' : ', ');
 }

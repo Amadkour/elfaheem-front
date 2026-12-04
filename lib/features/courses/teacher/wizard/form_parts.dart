@@ -573,40 +573,34 @@ class CfStatusCard extends StatelessWidget {
     required this.onToggle,
   });
 
+  /// Tea1Wizard review: one row on the ok tint (on the warning tint while a draft): "Publishing: shown to students"
+  /// and its line at the start, the switch at the end.
   @override
   Widget build(BuildContext context) {
-    return CfFormCard(
-      icon: Icons.visibility_rounded,
-      title: 'course_status_title'.tr,
-      children: [
-        Row(
-          children: [
-            Flexible(
-              child: AppStatusBadge(
-                label: isPublished ? 'status_published'.tr : 'status_draft'.tr,
-                tone: isPublished ? AppTone.success : AppTone.warning,
-                dot: true,
-              ),
-            ),
-            const Spacer(),
-            if (isLoading)
-              AppLoadingIndicator()
-            else
-              AppSwitch(
-                value: isPublished,
-                semanticLabel: 'status_published'.tr,
-                onChanged: (_) => onToggle(),
-              ),
-          ],
+    final c = context.colors;
+    final tone = isPublished ? c.kit.ok : c.kit.warn;
+    return Container(
+      key: const ValueKey('wizard.publish_status'),
+      padding: AppSpace.card,
+      decoration: BoxDecoration(
+        color: tone.tint,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: tone.color.withValues(alpha: .3), width: AppBorder.strong),
+      ),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(isPublished ? 't1_wz_pub_on'.tr : 't1_wz_pub_off'.tr, style: AppType.tileTitle(context)),
+            const SizedBox(height: AppSpace.xxs),
+            Text(isPublished ? 't1_wz_pub_on_sub'.tr : 't1_wz_pub_off_sub'.tr, style: AppType.meta(context)),
+          ]),
         ),
-        const SizedBox(height: AppSpace.xs),
-        Text(
-          isPublished
-              ? 'course_status_published_hint'.tr
-              : 'course_status_draft_hint'.tr,
-          style: AppType.meta(context),
-        ),
-      ],
+        const SizedBox(width: AppSpace.sm),
+        if (isLoading)
+          AppLoadingIndicator()
+        else
+          AppSwitch(value: isPublished, semanticLabel: 'status_published'.tr, onChanged: (_) => onToggle()),
+      ]),
     );
   }
 }

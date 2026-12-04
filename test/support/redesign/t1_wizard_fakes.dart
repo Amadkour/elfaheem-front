@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/courses/category/categories_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_form_screen.dart';
 import 'package:flutter_education_app/features/courses/teacher/teacher_courses_provider.dart';
@@ -31,6 +32,8 @@ Map<String, dynamic> t1WizardCourseJson() => {
       'price_six_months': 260.0,
       'price_monthly': 85.0,
       'currency': 'SAR',
+      'category': {'id': 1, 'name_ar': 'الرياضيات', 'name_en': 'Maths'},
+      'students_count': 8,
       'default_price_plan_index': 0,
       'discount_percentage': 15.0,
       'discount_days': 10,
@@ -42,6 +45,17 @@ Map<String, dynamic> t1WizardCourseJson() => {
       'subject': {'id': 3, 'name_ar': 'الرياضيات', 'name_en': 'Mathematics'},
       'area': {'id': 6, 'name_ar': 'مدينة نصر', 'name_en': 'Nasr City', 'parent': {'id': 5, 'name_ar': 'القاهرة', 'name_en': 'Cairo', 'parent': null}},
       'address': 'Al-Yasmin district',
+      'certificates': [
+        {'id': 1, 'title': 'شهادة إتمام الدورة'}
+      ],
+      'tools': [
+        {'id': 1, 'title': 'آلة حاسبة علمية (Casio fx-991)'},
+        {'id': 2, 'title': 'دفتر مربعات'},
+      ],
+      'prerequisites': [
+        {'id': 1, 'title': 'الرياضيات ٢ ثانوي'},
+        {'id': 2, 'title': 'أساسيات الدوال'},
+      ],
       'targets': [
         {'stage_id': 2, 'stage_ar': 'الثانوية', 'stage_en': 'Secondary', 'grade_id': 23, 'grade_ar': 'الصف الثالث', 'grade_en': 'Grade 3'},
       ],
@@ -91,8 +105,9 @@ Future<void> t1WizardSetUp(FakeApi api) async {
 }
 
 /// The form (create when [course] is null) with the providers it reads.
-Widget t1WizardForm({TeacherCourse? course}) => MultiProvider(
+Widget t1WizardForm({TeacherCourse? course, MyAuthProvider? auth}) => MultiProvider(
       providers: [
+        if (auth != null) ChangeNotifierProvider<MyAuthProvider>.value(value: auth),
         ChangeNotifierProvider<TeacherCoursesProvider>(create: (_) => TeacherCoursesProvider()),
         ChangeNotifierProvider<CategoriesProvider>(create: (_) => CategoriesProvider(api: ApiClient())),
       ],

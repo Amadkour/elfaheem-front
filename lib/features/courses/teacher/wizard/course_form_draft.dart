@@ -25,12 +25,12 @@ class CourseFormDraft extends ChangeNotifier {
     titleEn = TextEditingController(text: (c?.titleEn ?? c?.titleAr) ?? '');
     descAr = TextEditingController(text: (c?.descriptionAr ?? c?.descriptionEn) ?? '');
     descEn = TextEditingController(text: (c?.descriptionEn ?? c?.descriptionAr) ?? '');
-    price = TextEditingController(text: c != null ? (c.priceYearly ?? c.price).toString() : '');
-    priceMonthly = TextEditingController(text: c?.priceMonthly != null ? c!.priceMonthly.toString() : '');
-    priceSixMonths = TextEditingController(text: c?.priceSixMonths != null ? c!.priceSixMonths.toString() : '');
-    hours = TextEditingController(text: c != null ? c.expectedHours.toString() : '');
+    price = TextEditingController(text: c != null ? _n(c.priceYearly ?? c.price) : '');
+    priceMonthly = TextEditingController(text: c?.priceMonthly != null ? _n(c!.priceMonthly!) : '');
+    priceSixMonths = TextEditingController(text: c?.priceSixMonths != null ? _n(c!.priceSixMonths!) : '');
+    hours = TextEditingController(text: c != null ? _n(c.expectedHours) : '');
     discountPercent = TextEditingController(
-        text: c?.discountPercentage != null && c!.discountPercentage! > 0 ? c.discountPercentage.toString() : '');
+        text: c?.discountPercentage != null && c!.discountPercentage! > 0 ? _n(c.discountPercentage!) : '');
     discountDays = TextEditingController(text: c?.discountDays?.toString() ?? '');
     for (final ctrl in _listened) {
       ctrl.addListener(notifyListeners);
@@ -126,3 +126,6 @@ class CourseFormDraft extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// A number as the field shows it: 450, not 450.0.
+String _n(num v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();

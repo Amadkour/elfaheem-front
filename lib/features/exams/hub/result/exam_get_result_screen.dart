@@ -275,26 +275,26 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
       child: BasePage(
       key: const ValueKey('exam.hub.result'),
       appBar: AppHeader(
-        title: widget.title,
+        title: t('النتائج', 'Results'),
         actions: [AppRefreshAction(onRefresh: () => _load())],
       ),
       child: LayoutBuilder(builder: (context, box) {
         final wide = box.maxWidth >= Breakpoints.desktop;
+        final cb = b == null ? null : _callbacks(b);
         return AppRefresh(
           onRefresh: () => _load(),
-          child: T2HeroScroll(hero: AppHero(kicker: t('النتائج', 'Results'), title: widget.title), children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: AppWidth.wide.max),
-                child: AnimatedSwitcher(
-                  duration: AppMotion.of(context).base,
-                  child: b == null
-                      ? _waiting()
-                      : ResultBoardView(key: const ValueKey('result.board'), board: b, wide: wide, callbacks: _callbacks(b), students: _students, parents: _parents, busy: _busy, columnLabel: _columnLabel(b), error: _error),
-                ),
-              ),
+          child: ResultPage(
+            title: widget.title,
+            board: b,
+            onExport: cb?.onExport,
+            onGradeLog: cb?.onGradeLog,
+            content: AnimatedSwitcher(
+              duration: AppMotion.of(context).base,
+              child: b == null
+                  ? _waiting()
+                  : ResultBoardView(key: const ValueKey('result.board'), board: b, wide: wide, callbacks: cb!, students: _students, parents: _parents, busy: _busy, columnLabel: _columnLabel(b), error: _error),
             ),
-          ]),
+          ),
         );
       }),
       ),
@@ -360,56 +360,84 @@ class ResultBoardView extends StatelessWidget {
       ]);
     }
     const gap = SizedBox(height: AppSpace.md);
+    // Tea2Exams results: the bars and the questions in the main column; publish, what is still open and the tools in
+    // the rail; the students under the results
+    final sent = b.published || b.parentsTold || columnLabel != null;
     final results = <Widget>[
       ?banner,
-      ResultSummaryHero(stats: s, sourceLabel: b.sourceLabel),
-      gap,
-      if (s.partial) ...[
-        ResultOpenCard(students: s.openStudents, scanItems: s.openScanItems, onScans: cb.onScans, onAnswers: cb.onAnswers),
+      if (sent) ...[
+        ResultStatusStrip(
+          published: b.published ? b.publishedAt : null,
+          parentsTold: b.parentsTold,
+          autoStudents: b.onlyImported ? t('لا تظهر في نتائج الاختبار', 'Not in exam results') : (b.publishable ? null : _policyShort(b.resultsPolicy)),
+          dataLab: columnLabel,
+          showParents: b.hubServer && b.publishable && !b.onlyImported,
+          showDataLab: _lab == LabAccess.ready,
+        ),
         gap,
       ],
-      ResultStatusStrip(
-        published: b.published ? b.publishedAt : null,
-        parentsTold: b.parentsTold,
-        autoStudents: b.onlyImported ? t('لا تظهر في نتائج الاختبار', 'Not in exam results') : (b.publishable ? null : _policyShort(b.resultsPolicy)),
-        dataLab: columnLabel,
-        showParents: b.hubServer && b.publishable && !b.onlyImported,
-        showDataLab: _lab == LabAccess.ready,
-      ),
-      gap,
       if (s.graded > 0) ...[
-        ResultDistributionCard(stats: s),
+        ResultBandsCard(stats: s, passing: b.passingPercent),
         gap,
       ],
       if (b.hardest.isNotEmpty) ...[
-        ResultHardestCard(questions: b.hardest, onAll: cb.onAllQuestions),
-        gap,
-      ],
-      if (b.keyChecks.isNotEmpty) ...[
-        ResultKeyCheckCard(questions: b.keyChecks, onFix: cb.onFixKey),
+        ResultQuestionsCard(questions: b.hardest, onAll: cb.onAllQuestions),
         gap,
       ],
     ];
+    final open = s.partial || b.keyChecks.isNotEmpty;
     final actions = <Widget>[
-      ResultPublishCard(board: b, students: b.published || students, parents: parents, onStudents: cb.onStudents, onParents: cb.onParents, onPublish: cb.onPublish, busy: busy, primary: !s.partial),
-      if (_lab != LabAccess.hidden) ...[gap, ResultDataLabCard(access: _lab, column: columnLabel, onOpen: cb.onDataLab)],
+      ResultPublishPanel(board: b, students: b.published || students, parents: parents, onStudents: cb.onStudents, onParents: cb.onParents, onPublish: cb.onPublish, busy: busy, primary: !s.partial),
+      if (open) ...[
+        gap,
+        ResultStillOpenCard(students: s.openStudents, scanItems: s.openScanItems, keyChecks: b.keyChecks, onScans: cb.onScans, onAnswers: cb.onAnswers, onFixKey: cb.onFixKey),
+      ],
       gap,
-      ResultExportCard(enabled: !s.empty, onExport: cb.onExport ?? () {}, onStudio: cb.onStudio, perQuestion: s.entries.any((e) => e.questions.isNotEmpty)),
+      ResultToolsCard(lab: _lab, column: columnLabel, onDataLab: cb.onDataLab, onImport: cb.onImport, onAttempts: cb.onAttempts, onStudio: cb.onStudio, enabled: !s.empty),
     ];
-    final links = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-      if (cb.onImport != null) AppPill(icon: Icons.upload_file_rounded, label: t('استيراد درجات من Excel', 'Import totals from Excel'), onTap: cb.onImport),
-      AppPill(icon: Icons.assignment_outlined, label: t('المحاولات وتعديل الدرجات', 'Attempts and mark changes'), onTap: cb.onAttempts),
-      AppPill(icon: Icons.history_rounded, label: t('سجل الدرجات', 'Grade log'), onTap: cb.onGradeLog),
-    ]);
     final list = ResultStudentsCard(entries: s.entries, anonymous: b.anonymous, wide: wide, onOpen: cb.onOpenAttempt);
     if (wide) {
       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...results, list])),
-        const SizedBox(width: AppSpace.lg),
-        SizedBox(width: _railWidth, child:Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...actions, gap, links])),
+        const SizedBox(width: AppSpace.md),
+        SizedBox(width: _railWidth, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: actions)),
       ]);
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...results, ...actions, gap, list, gap, links]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...results, ...actions, gap, list]);
+  }
+}
+
+/// The page in plain values (what the screen draws and the visual renders pump): the hero (the exam, its four figures,
+/// Export and the grade log), the board riding up over it.
+class ResultPage extends StatelessWidget {
+  const ResultPage({super.key, required this.title, required this.content, this.board, this.onExport, this.onGradeLog});
+  final String title;
+  final ResultsBoard? board;
+
+  /// The board, or its waiting / error state.
+  final Widget content;
+  final VoidCallback? onExport, onGradeLog;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = board;
+    final ready = b != null && !b.stats.empty;
+    return T2HeroScroll(
+      hero: AppHero(
+        kicker: t('النتائج', 'Results'),
+        title: title,
+        subtitle: b == null ? null : resultHeroLine(b),
+        stats: ready ? resultHeroStats(b.stats) : const [],
+        statsOnPhone: true,
+        actions: [
+          if (ready && onExport != null)
+            AppButton.secondary(key: const ValueKey('result.export.file'), label: t('تصدير', 'Export'), icon: Icons.file_download_outlined, onPressed: onExport),
+          if (b != null && onGradeLog != null)
+            AppButton.secondary(key: const ValueKey('result.gradeLog'), label: t('سجل الدرجات', 'Grade log'), icon: Icons.history_rounded, onPressed: onGradeLog),
+        ],
+      ),
+      children: [content],
+    );
   }
 }
 

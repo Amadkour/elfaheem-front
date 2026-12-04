@@ -19,9 +19,19 @@ String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 /// The delivery mode's name.
 String courseDeliveryLabel(String mode) => switch (mode) {
       'in_person' => _t('حضوري', 'In person'),
-      'both' => _t('أونلاين وحضوري', 'Online and in person'),
-      _ => _t('أونلاين', 'Online'),
+      'both' => _t('عن بعد وحضوري', 'Online and in person'),
+      _ => _t('عن بعد', 'Online'),
     };
+
+/// The delivery mode's one line under its name (the form's radio cards).
+String courseDeliverySub(String mode) => switch (mode) {
+      'in_person' => _t('في مكان محدد', 'At a set place'),
+      'both' => _t('عن بعد وحضوري', 'Online and in person'),
+      _ => _t('من المنصة', 'On the platform'),
+    };
+
+/// Which half of [CourseSetupSection] to draw: who it is for (stages, subject) or where (delivery, area, address).
+enum CourseSetupPart { all, who, where }
 
 IconData _deliveryIcon(String mode) => switch (mode) {
       'in_person' => Icons.place_outlined,
@@ -43,34 +53,35 @@ class _Pick extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final set = AppAreaScope.of(context);
     return Semantics(
       button: true,
       selected: selected,
       label: label,
       child: ExcludeSemantics(
         child: Material(
-          color: selected ? c.primaryTint : c.cardBg,
+          color: selected ? set.a : c.cardBg,
           shape: RoundedRectangleBorder(
-            borderRadius: AppRadius.chipAll,
-            side: BorderSide(color: selected ? c.primary : c.controlEdge, width: selected ? AppBorder.strong : AppBorder.hairline),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            side: BorderSide(color: selected ? set.a : c.kit.line, width: AppBorder.strong),
           ),
           child: InkWell(
-            borderRadius: AppRadius.chipAll,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
             onTap: onTap,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: AppTouch.min),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: AppIconSize.sm, color: selected ? c.primary : c.textLight),
-                    const SizedBox(width: AppSpace.xs),
-                  ],
                   Flexible(
                     child: Text(label,
-                        style: AppType.row(context)
-                            .copyWith(color: selected ? c.primary : c.textDark, fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
+                        style: AppType.label(context)
+                            .copyWith(color: selected ? c.onHero : c.textDark, fontWeight: FontWeight.w700)),
                   ),
+                  if (icon != null) ...[
+                    const SizedBox(width: AppSpace.xs),
+                    Icon(icon, size: AppIconSize.sm, color: selected ? c.onHero : c.textMedium),
+                  ],
                 ]),
               ),
             ),
@@ -138,7 +149,11 @@ class CourseSetupSection extends StatefulWidget {
     this.area2,
     this.labels = const EduGeoLabels(),
     this.areaMissing = false,
+    this.part = CourseSetupPart.all,
   });
+
+  /// The half drawn (the wizard puts the two halves in two sections).
+  final CourseSetupPart part;
 
   final List<EduStage> stages;
   final List<EduSubject> subjects;
@@ -162,15 +177,6 @@ class CourseSetupSection extends StatefulWidget {
 }
 
 class _CourseSetupSectionState extends State<CourseSetupSection> {
-  int? _stageId;
-
-  EduStage? get _stage {
-    for (final s in widget.stages) {
-      if (s.id == _stageId) return s;
-    }
-    return null;
-  }
-
   CourseTarget _target(EduStage s, EduGrade? g) => CourseTarget(
         stageId: s.id,
         gradeId: g?.id,
@@ -180,47 +186,71 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
         gradeEn: g?.nameEn ?? '',
       );
 
-  @override
-  Widget build(BuildContext context) {
-    final stage = _stage;
-    final inPerson = widget.deliveryMode != 'online';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AppFieldLabel(_t('لمن هذا الكورس', "Who it's for")),
-        if (widget.targets.isNotEmpty) ...[
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            for (final t in widget.targets) _TargetChip(label: t.label, onRemove: () => widget.onToggleTarget(t)),
-          ]),
+  /// One stage as a card (Tea1Wizard audience): its name and "Whole stage" on one line, its grades under them; the
+  /// card is on the area tint while anything of it is chosen.
+  Widget _stageCard(BuildContext context, EduStage s) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final whole = widget.targets.contains(_target(s, null));
+    final any = widget.targets.any((t) => t.stageId == s.id);
+    return AnimatedContainer(
+      key: ValueKey('course_setup.stage.${s.id}'),
+      duration: AppMotion.of(context).fast,
+      padding: AppSpace.card,
+      decoration: BoxDecoration(
+        color: any ? set.tint : c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: any ? set.a.withValues(alpha: .35) : c.kit.line, width: AppBorder.strong),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpace.sm,
+          runSpacing: AppSpace.xs,
+          children: [
+            Text(s.name, style: AppType.tileTitle(context)),
+            _Pick(
+              label: _t('المرحلة كاملة', 'Whole stage'),
+              icon: Icons.check_rounded,
+              selected: whole,
+              onTap: () => widget.onToggleTarget(_target(s, null)),
+            ),
+          ],
+        ),
+        if (s.hasGrades) ...[
           const SizedBox(height: AppSpace.sm),
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            for (final g in s.grades)
+              _Pick(
+                label: g.name,
+                selected: widget.targets.contains(_target(s, g)),
+                onTap: () => widget.onToggleTarget(_target(s, g)),
+              ),
+          ]),
         ],
+      ]),
+    );
+  }
+
+  List<Widget> _who(BuildContext context) => [
         if (widget.stages.isEmpty)
           Text(_t('المراحل الدراسية غير متاحة الآن', 'Study levels are not available right now'), style: AppType.meta(context))
-        else ...[
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            for (final s in widget.stages)
-              _Pick(label: s.name, selected: s.id == _stageId, onTap: () => setState(() => _stageId = s.id == _stageId ? null : s.id)),
-          ]),
-          if (stage != null) ...[
-            const SizedBox(height: AppSpace.sm),
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              _Pick(
-                label: _t('المرحلة كاملة', 'Whole stage'),
-                selected: widget.targets.contains(_target(stage, null)),
-                onTap: () => widget.onToggleTarget(_target(stage, null)),
-              ),
-              if (stage.hasGrades)
-                for (final g in stage.grades)
-                  _Pick(
-                    label: g.name,
-                    selected: widget.targets.contains(_target(stage, g)),
-                    onTap: () => widget.onToggleTarget(_target(stage, g)),
-                  ),
-            ]),
+        else
+          for (var i = 0; i < widget.stages.length; i++) ...[
+            if (i > 0) const SizedBox(height: AppSpace.sm),
+            _stageCard(context, widget.stages[i]),
           ],
+        // a chosen target the catalog no longer lists stays visible, so it can be removed
+        if (widget.targets.any((t) => !widget.stages.any((s) => s.id == t.stageId))) ...[
+          const SizedBox(height: AppSpace.sm),
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            for (final t in widget.targets.where((t) => !widget.stages.any((s) => s.id == t.stageId)))
+              _TargetChip(label: t.label, onRemove: () => widget.onToggleTarget(t)),
+          ]),
         ],
         const SizedBox(height: AppSpace.lg),
-        AppFieldLabel(_t('المادة', 'Subject')),
+        AppFieldLabel(_t('المادة', 'Subject'), trailing: Text(_t('اختياري', 'optional'), style: AppType.meta(context))),
         if (widget.subjects.isEmpty)
           Text(_t('المواد غير متاحة الآن', 'Subjects are not available right now'), style: AppType.meta(context))
         else
@@ -233,35 +263,109 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
             ],
             onChanged: widget.onSubject,
           ),
+      ];
+
+  List<Widget> _where(BuildContext context) {
+    final inPerson = widget.deliveryMode != 'online';
+    Widget option(String m) => _Mode(
+          key: ValueKey('course_setup.mode.$m'),
+          title: courseDeliveryLabel(m),
+          subtitle: courseDeliverySub(m),
+          selected: widget.deliveryMode == m,
+          onTap: () => widget.onDeliveryMode(m),
+        );
+    const modes = ['online', 'in_person', 'both'];
+    return [
+      LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < _Mode.across) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < modes.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.sm), option(modes[i])],
+          ]);
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var i = 0; i < modes.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(child: option(modes[i]))],
+        ]);
+      }),
+      if (inPerson) ...[
         const SizedBox(height: AppSpace.lg),
-        AppFieldLabel(_t('طريقة التدريس', 'How it is taught')),
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          for (final m in const ['online', 'in_person', 'both'])
-            _Pick(
-              label: courseDeliveryLabel(m),
-              icon: _deliveryIcon(m),
-              selected: widget.deliveryMode == m,
-              onTap: () => widget.onDeliveryMode(m),
-            ),
-        ]),
-        if (inPerson) ...[
-          const SizedBox(height: AppSpace.lg),
-          EduAreaPicker(
-            loadAreas: widget.loadAreas,
-            level1: widget.area1,
-            level2: widget.area2,
-            labels: widget.labels,
-            address: widget.address,
-            required: true,
-            onChanged: widget.onArea,
+        EduAreaPicker(
+          loadAreas: widget.loadAreas,
+          level1: widget.area1,
+          level2: widget.area2,
+          labels: widget.labels,
+          address: widget.address,
+          required: true,
+          onChanged: widget.onArea,
+        ),
+        if (widget.areaMissing && widget.area1 == null)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.xs),
+            child: Text(courseAreaRequiredText(), style: AppType.meta(context).copyWith(color: context.colors.danger)),
           ),
-          if (widget.areaMissing && widget.area1 == null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.xs),
-              child: Text(courseAreaRequiredText(), style: AppType.meta(context).copyWith(color: context.colors.danger)),
-            ),
-        ],
       ],
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final part = widget.part;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (part != CourseSetupPart.where) ..._who(context),
+        if (part == CourseSetupPart.all) const SizedBox(height: AppSpace.lg),
+        if (part != CourseSetupPart.who) ..._where(context),
+      ],
+    );
+  }
+}
+
+/// A delivery mode as a radio card: the radio at the start, the name and one line; the chosen one on the area tint.
+class _Mode extends StatelessWidget {
+  const _Mode({super.key, required this.title, required this.subtitle, required this.selected, required this.onTap});
+
+  final String title, subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  /// The narrowest box that takes the three modes across.
+  static const double across = 560;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final radius = BorderRadius.circular(AppRadius.tile);
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: Material(
+        color: selected ? set.tint : c.cardBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: selected ? set.a : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: AppSpace.card,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
+                  size: AppIconSize.lg, color: selected ? set.ink : c.textLight),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(title, style: AppType.tileTitle(context)),
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(subtitle, style: AppType.meta(context)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

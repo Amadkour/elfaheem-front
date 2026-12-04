@@ -12,6 +12,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace;
 import 'package:flutter_education_app/utils/page_return.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -23,6 +24,7 @@ import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show 
 import 'package:flutter_education_app/features/exams/exam_grade_log_screen.dart' show ExamGradeLogScreen;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi, ExamView, authoringError, examStatusLabel;
 import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart' show ExamEditorScreen, QuestionBankScreen;
+import 'package:flutter_education_app/features/exams/exam_insights.dart' show Appeal, ExamInsightsApi;
 import 'package:flutter_education_app/features/exams/exam_insights_screen.dart' show ExamAnalyticsScreen, ExamAppealsScreen;
 import 'package:flutter_education_app/features/exams/exam_scan_review.dart';
 import 'package:flutter_education_app/features/exams/marks/marks_links.dart' show openGradeReviewForExam;
@@ -158,74 +160,149 @@ class ReviewAnswerCard extends StatelessWidget {
     final spans = [for (final cr in item.criteria) if (cr.evidence != null && (cr.fraction ?? 0) >= .3) cr.evidence!];
     final auto = item.auto;
     final pointsShown = auto != null && auto.points.isNotEmpty;
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          AppBadgePill(studentName ?? item.studentLabel, icon: Icons.person_outline_rounded, color: c.textMedium),
-          AppBadgePill(reviewStateText(item.reviewState), color: item.isOpen ? c.warning : c.success),
-          // "No proposal" only when there is none: a suggestion without a confidence figure shows no pill at all
-          if (item.confidence != null || !item.hasProposal) ConfidencePill(confidence: item.confidence, threshold: threshold, abstain: item.abstain),
-          if (item.fromScan || item.fromPaperReader) AppBadgePill(t('ورقي ممسوح', 'Scanned paper'), icon: Icons.document_scanner_outlined, color: c.primary),
-        ]),
-        const SizedBox(height: 10),
-        AutoDirText(item.prompt, style: appText(14.5, w: FontWeight.w700, c: c.textDark)),
-        const SizedBox(height: 8),
-        if (crop != null) ...[crop!, const SizedBox(height: 8)],
-        if (item.nb2 != null && item.nb2!.chars.isNotEmpty) ...[Nb2CharsView(reading: item.nb2!), const SizedBox(height: 8)],
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.divider)),
-          child: pointsShown ? AutoAnswerText(text: item.answerText, auto: auto) : EvidenceText(text: item.answerText, spans: spans),
-        ),
-        if (item.flags.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(spacing: 6, runSpacing: 6, children: [for (final f in item.flags) AppBadgePill(flagText(f), color: c.danger, icon: Icons.flag_outlined)]),
-        ],
-        if (auto != null) ...[
-          const SizedBox(height: 10),
-          AutoGradePanel(auto: auto),
-        ],
-        if (item.criteria.isNotEmpty && !pointsShown) ...[
-          const SizedBox(height: 10),
-          for (final cr in item.criteria) _CriterionRow(cr: cr),
-        ],
-        const SizedBox(height: 10),
-        Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text(
-            item.proposedScore == null
-                ? t('الدرجة من ${_pts(item.points)}', 'Score out of ${_pts(item.points)}')
-                : t('الاقتراح ${_pts(item.proposedScore!)} من ${_pts(item.points)}', 'Proposed ${_pts(item.proposedScore!)} of ${_pts(item.points)}'),
-            // the tone as readable ink (a yellow primary on a white card was about 1.6:1)
-            style: appText(14, w: FontWeight.w800, c: appInk(context, c.primary)),
+    final band = confidenceBand(item.confidence, threshold: threshold, abstain: item.abstain);
+    // Tea2Exams grade: the unsure ones wear the warm tint so the eye starts there
+    final unsure = item.isOpen && (band == 'low' || band == 'medium');
+    final name = studentName ?? item.studentLabel;
+    final why = [for (final cr in item.criteria) if (cr.justification.trim().isNotEmpty) cr.justification.trim()].firstOrNull;
+    final edit = AppButton.secondary(label: t('عدّل', 'Edit'), icon: Icons.edit_outlined, size: AppButtonSize.sm, onPressed: busy ? null : onEdit);
+    final accept = item.hasProposal && item.isOpen
+        ? AppButton.primary(label: t('اعتمد', 'Approve'), icon: Icons.check_rounded, size: AppButtonSize.sm, busy: busy, onPressed: busy ? null : onAccept)
+        : null;
+    final suggestion = item.proposedScore == null
+        ? t('الدرجة من ${_pts(item.points)}', 'Score out of ${_pts(item.points)}')
+        : t('الاقتراح: ${_pts(item.proposedScore!)} من ${_pts(item.points)}', 'Suggested: ${_pts(item.proposedScore!)} of ${_pts(item.points)}');
+    final extras = <Widget>[
+      if (item.fromScan && item.scanPageId != null)
+        AppButton.ghost(label: t('الورقة الأصلية', 'Original page'), icon: Icons.image_search_rounded, size: AppButtonSize.sm, onPressed: onScan),
+      if (item.fromPaperReader && onSheet != null)
+        AppButton.ghost(
+            key: ValueKey('review.sheet.${item.answerId}'), label: t('راجعها على صورة الورقة', 'Review it on the paper image'), icon: Icons.crop_rounded, size: AppButtonSize.sm, onPressed: onSheet),
+      if (onMemory != null && auto != null)
+        AppButton.ghost(key: ValueKey('review.memory.${item.answerId}'), label: t('ذاكرة الإجابات', 'Answer memory'), icon: Icons.history_rounded, size: AppButtonSize.sm, onPressed: onMemory),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
+      child: AppCard(
+        key: ValueKey('review.answer.${item.answerId}'),
+        variant: unsure ? AppCardVariant.tint : AppCardVariant.raised,
+        tone: unsure ? c.kit.warn : null,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // the confidence beside the name, or under it when the card is narrow
+          LayoutBuilder(builder: (context, box) {
+            final conf = ReviewConfidenceBar(confidence: item.confidence, threshold: threshold, abstain: item.abstain);
+            final side = box.maxWidth >= 480;
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              AppAvatar(name: name, size: AppTouch.min),
+              AppSpace.gapSm,
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+                  AutoDirText(item.prompt, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                  if (!side) ...[const SizedBox(height: AppSpace.xxs), conf],
+                ]),
+              ),
+              if (side) ...[AppSpace.gapSm, conf],
+            ]);
+          }),
+          if (!item.isOpen || item.fromScan || item.fromPaperReader || item.abstain) ...[
+            AppSpace.gapXs,
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              if (!item.isOpen) AppStatusBadge(label: reviewStateText(item.reviewState), tone: AppTone.success, dense: true),
+              if (item.abstain) AppStatusBadge(label: t('غير متأكد', 'Unsure'), tone: AppTone.warning, dense: true),
+              if (item.fromScan || item.fromPaperReader) AppStatusBadge(label: t('ورقي ممسوح', 'Scanned paper'), tone: AppTone.info, dense: true),
+            ]),
+          ],
+          AppSpace.gapMd,
+          if (crop != null) ...[crop!, AppSpace.gapXs],
+          if (item.nb2 != null && item.nb2!.chars.isNotEmpty) ...[Nb2CharsView(reading: item.nb2!), AppSpace.gapXs],
+          Container(
+            padding: const EdgeInsets.all(AppSpace.md),
+            decoration: BoxDecoration(color: c.kit.well, borderRadius: BorderRadius.circular(AppRadius.tile)),
+            child: pointsShown ? AutoAnswerText(text: item.answerText, auto: auto) : EvidenceText(text: item.answerText, spans: spans),
           ),
-          if (item.finalScore != null)
-            Text(t('النهائية ${_pts(item.finalScore!)}', 'Final ${_pts(item.finalScore!)}'), style: appText(13, w: FontWeight.w700, c: appInk(context, c.success))),
+          if (item.flags.isNotEmpty) ...[
+            AppSpace.gapXs,
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [for (final f in item.flags) AppStatusBadge(label: flagText(f), tone: AppTone.danger, dense: true)]),
+          ],
+          if (auto != null) ...[
+            AppSpace.gapSm,
+            AutoGradePanel(auto: auto),
+          ],
+          if (item.criteria.length > 1 && !pointsShown) ...[
+            AppSpace.gapSm,
+            for (final cr in item.criteria) _CriterionRow(cr: cr),
+          ],
+          AppSpace.gapMd,
+          LayoutBuilder(builder: (context, box) {
+            final tag = AppStatusBadge(label: suggestion, tone: AppTone.brand);
+            final final_ = item.finalScore == null ? null : Text(t('النهائية ${_pts(item.finalScore!)}', 'Final ${_pts(item.finalScore!)}'), style: AppType.label(context).copyWith(color: c.kit.ok.ink, fontWeight: FontWeight.w700));
+            final note = why == null || item.criteria.length > 1 ? null : AutoDirText(why, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context));
+            if (box.maxWidth < 640) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [tag, ?note, ?final_]),
+                AppSpace.gapMd,
+                Row(children: [
+                  Expanded(child: AppButton.secondary(label: t('عدّل', 'Edit'), icon: Icons.edit_outlined, expand: true, onPressed: busy ? null : onEdit)),
+                  if (accept != null) ...[
+                    AppSpace.gapSm,
+                    Expanded(child: AppButton.primary(label: t('اعتمد', 'Approve'), icon: Icons.check_rounded, expand: true, busy: busy, onPressed: busy ? null : onAccept)),
+                  ],
+                ]),
+              ]);
+            }
+            return Row(children: [
+              Flexible(child: tag),
+              AppSpace.gapSm,
+              Expanded(child: note ?? const SizedBox.shrink()),
+              if (final_ != null) ...[AppSpace.gapSm, final_],
+              AppSpace.gapSm,
+              edit,
+              if (accept != null) ...[AppSpace.gapXs, accept],
+            ]);
+          }),
+          if (extras.isNotEmpty) ...[
+            AppSpace.gapXs,
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: extras),
+          ],
         ]),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          if (item.hasProposal && item.isOpen)
-            FilledButton.icon(onPressed: busy ? null : onAccept, icon: const Icon(Icons.check_rounded, size: 18), label: Text(t('قبول الاقتراح', 'Accept'))),
-          OutlinedButton.icon(onPressed: busy ? null : onEdit, icon: const Icon(Icons.edit_note_rounded, size: 18), label: Text(t('تعديل الدرجة', 'Edit score'))),
-          if (item.fromScan && item.scanPageId != null)
-            TextButton.icon(onPressed: onScan, icon: const Icon(Icons.image_search_rounded, size: 18), label: Text(t('الورقة الأصلية', 'Original page'))),
-          if (item.fromPaperReader && onSheet != null)
-            TextButton.icon(
-                key: ValueKey('review.sheet.${item.answerId}'),
-                onPressed: onSheet,
-                icon: const Icon(Icons.crop_rounded, size: 18),
-                label: Text(t('راجعها على صورة الورقة', 'Review it on the paper image'))),
-          if (onMemory != null && auto != null)
-            TextButton.icon(
-                key: ValueKey('review.memory.${item.answerId}'),
-                onPressed: onMemory,
-                icon: const Icon(Icons.history_rounded, size: 18),
-                label: Text(t('ذاكرة الإجابات', 'Answer memory'))),
-        ]),
+      ),
+    );
+  }
+}
+
+/// "ثقة ▬▬▬ 41٪": the grader's confidence as a short bar (the unsure ones in the warm tone), or "No proposal".
+class ReviewConfidenceBar extends StatelessWidget {
+  const ReviewConfidenceBar({super.key, required this.confidence, required this.threshold, this.abstain = false});
+  final double? confidence;
+  final double threshold;
+  final bool abstain;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final v = confidence;
+    if (v == null) return AppStatusBadge(label: t('بلا اقتراح', 'No proposal'), tone: AppTone.neutral, dense: true);
+    final band = confidenceBand(v, threshold: threshold, abstain: abstain);
+    final pct = (v * 100).round();
+    return Semantics(
+      label: t('ثقة $pct%', 'Confidence $pct%'),
+      excludeSemantics: true,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Flexible(child: Text(t('ثقة', 'Confidence'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+        AppSpace.gapXs,
+        Flexible(
+          flex: 2,
+          child: SizedBox(width: AppSpace.xxxl, child: AppProgressBar(value: v * 100, height: AppSpace.xs, color: band == 'high' ? null : c.kit.warn.color)),
+        ),
+        AppSpace.gapXs,
+        Text(omrLtrPct(pct), style: AppType.meta(context).copyWith(color: c.textDark)),
       ]),
     );
   }
 }
+
+String omrLtrPct(int pct) => AppConfig.lang == 'ar' ? '${String.fromCharCode(0x2066)}$pct%${String.fromCharCode(0x2069)}' : '$pct%';
 
 class _CriterionRow extends StatelessWidget {
   const _CriterionRow({required this.cr});
@@ -428,6 +505,9 @@ class _ExamReviewScreenState extends State<ExamReviewScreen> {
   final Map<int, String> _names = {};
   bool _audienceTried = false, _rosterTried = false;
 
+  /// The open appeals (the hero's figure and the rail card); null until read.
+  List<Appeal>? _appeals;
+
   @override
   void initState() {
     super.initState();
@@ -498,7 +578,25 @@ class _ExamReviewScreenState extends State<ExamReviewScreen> {
     });
     final q = _queue;
     if (r.ok && q != null) _loadNames(q.items);
+    _loadAppeals();
   }
+
+  Future<void> _loadAppeals() async {
+    final r = await ExamInsightsApi().examAppeals(widget.examId);
+    if (!mounted || !r.ok) return;
+    final items = asMapList(r.map['items']).map(Appeal.fromJson).toList();
+    setState(() => _appeals = items);
+    final want = {for (final a in items) ?a.studentId}..removeAll(_names.keys);
+    if (want.isNotEmpty) {
+      await loadExamStudentNames(widget.examId, want, _names, audience: false);
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _openAppeals() => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => ExamAppealsScreen(examId: widget.examId, examTitle: widget.examTitle,
+          pointsOf: {for (final it in _queue?.items ?? const <ReviewItem>[]) it.questionId: it.points})))
+      .then((_) => _load());
 
   Future<void> _accept(ReviewItem it) async {
     setState(() => _busy.add(it.answerId));
@@ -552,12 +650,11 @@ class _ExamReviewScreenState extends State<ExamReviewScreen> {
   @override
   Widget build(BuildContext context) {
     final q = _queue;
-    final c = context.colors;
     final gradeReview = widget.onOpenGradeReview ?? ExamReviewScreen.openGradeReviewHook ?? openGradeReviewForExam;
     return T2Scope(
       child: BasePage(
       key: const ValueKey('exam.review'),
-      appBar: AppHeader(title: t('مراجعة التصحيح', 'Review marking'), actions: [
+      appBar: AppHeader(title: t('مراجعة الدرجات', 'Review grades'), actions: [
         IconButton(onPressed: _scans, icon: const Icon(Icons.document_scanner_outlined), tooltip: t('الأوراق الممسوحة', 'Scanned pages')),
         IconButton(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamAppealsScreen(examId: widget.examId, examTitle: widget.examTitle,
@@ -597,60 +694,221 @@ class _ExamReviewScreenState extends State<ExamReviewScreen> {
       ]),
       child: AppRefresh(
         onRefresh: _load,
-        child: T2HeroScroll(
-            width: AppWidth.content,
-            hero: AppHero(
-              kicker: t('مراجعة الدرجات', 'Review grades'),
-              title: widget.examTitle,
-              subtitle: t('يقترح المصحح الآلي وتقرر أنت، الأقل ثقة أولاً', 'The grader proposes, you decide, lowest confidence first'),
-              stats: q == null
-                  ? const []
-                  : [
-                      AppHeroStat(value: '${q.items.length}', label: t('إجابة', 'Answers')),
-                      AppHeroStat(value: '${q.approvable(q.threshold)}', label: t('ثقة عالية', 'High confidence')),
-                    ],
-            ),
-            children: [
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            AppChoiceChip(label: t('المفتوحة', 'Open'), selected: _state == 'open', onTap: () => setState(() { _state = 'open'; _load(); })),
-            AppChoiceChip(label: t('الكل', 'All'), selected: _state == 'all', onTap: () => setState(() { _state = 'all'; _load(); })),
-          ]),
-          const SizedBox(height: 10),
-          if (_error != null) AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: c.danger),
-          if (q == null && _error == null) const AppListSkeleton(items: 3),
-          if (q != null && !q.doubleMarking && q.approvable(q.threshold) > 0)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: AppBanner(
-                icon: Icons.done_all_rounded,
-                text: approvableProposalsText(q.approvable(q.threshold)),
-                action: TextButton(onPressed: _bulk, child: Text(t('اعتماد', 'Approve'))),
-              ),
-            ),
-          if (q != null && _omrReview && q.items.any((it) => it.fromPaperReader))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: AppBanner(
-                key: const ValueKey('review.sheetBanner'),
-                icon: Icons.document_scanner_outlined,
-                text: t('بعض هذه الإجابات قُرئت من أوراق ممسوحة. راجعها بجوار صورة كل إجابة من الورقة.',
-                    'Some of these answers were read from scanned papers. Review them next to the image of each answer.'),
-                action: TextButton(onPressed: _openSheetReview, child: Text(t('افتح', 'Open'))),
-              ),
-            ),
-          if (q != null && q.items.isEmpty) AppEmpty(icon: Icons.task_alt_rounded, title: t('لا توجد إجابات تنتظر التصحيح', 'Nothing waits for marking')),
-          if (q != null)
-            for (final it in q.items)
-              ReviewAnswerCard(item: it, threshold: q.threshold, studentName: reviewStudentText(it, _names), busy: _busy.contains(it.answerId),
-                  onAccept: () => _accept(it), onEdit: () => _edit(it),
-                  onScan: it.scanPageId == null ? null : () => _scans(pageId: it.scanPageId),
-                  onSheet: _omrReview && it.fromPaperReader ? () => _openSheetReview(it) : null,
-                  crop: _crop(it), onMemory: () => _memory(it)),
-        ]),
+        child: ReviewPageView(
+          examTitle: widget.examTitle,
+          queue: q,
+          error: _error,
+          state: _state,
+          onState: (v) => setState(() {
+            _state = v;
+            _load();
+          }),
+          appeals: _appeals,
+          names: _names,
+          onBulk: _bulk,
+          onAppeals: _openAppeals,
+          onSheets: _omrReview && (q?.items.any((it) => it.fromPaperReader) ?? false) ? _openSheetReview : null,
+          cards: [
+            if (q != null)
+              for (final it in q.items)
+                ReviewAnswerCard(item: it, threshold: q.threshold, studentName: reviewStudentText(it, _names), busy: _busy.contains(it.answerId),
+                    onAccept: () => _accept(it), onEdit: () => _edit(it),
+                    onScan: it.scanPageId == null ? null : () => _scans(pageId: it.scanPageId),
+                    onSheet: _omrReview && it.fromPaperReader ? () => _openSheetReview(it) : null,
+                    crop: _crop(it), onMemory: () => _memory(it)),
+          ],
+        ),
       ),
     ),
     );
   }
+}
+
+/// The grade review page in plain values (Tea2Exams grade; what the screen draws and the visual renders pump): the hero
+/// with its four figures and the one bulk approval, the answers lowest confidence first, and beside them on a wide
+/// window the progress, the students' appeals and the scanned sheets.
+class ReviewPageView extends StatelessWidget {
+  const ReviewPageView({
+    super.key,
+    required this.examTitle,
+    required this.cards,
+    this.queue,
+    this.error,
+    this.state = 'open',
+    this.onState,
+    this.appeals,
+    this.names = const {},
+    this.onBulk,
+    this.onAppeals,
+    this.onSheets,
+  });
+
+  final String examTitle;
+  final ReviewQueue? queue;
+  final String? error;
+  final String state;
+  final ValueChanged<String>? onState;
+  final List<Widget> cards;
+
+  /// The open appeals; null while not read (or not readable).
+  final List<Appeal>? appeals;
+  final Map<int, String> names;
+  final VoidCallback? onBulk, onAppeals, onSheets;
+
+  static const _openStates = {'needs_review', 'queued', 'proposed', 'second_pending', 'moderation'};
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final q = queue;
+    final counts = q?.counts ?? const <String, int>{};
+    final waiting = counts.isEmpty ? (q?.items.where((i) => i.isOpen).length ?? 0) : counts.entries.where((e) => _openStates.contains(e.key)).fold<int>(0, (a, e) => a + e.value);
+    final done = counts.isEmpty ? (q?.items.where((i) => !i.isOpen).length ?? 0) : counts.entries.where((e) => !_openStates.contains(e.key)).fold<int>(0, (a, e) => a + e.value);
+    final total = waiting + done;
+    final approvable = q == null || q.doubleMarking ? 0 : q.approvable(q.threshold);
+    final open = appeals ?? const <Appeal>[];
+    final hero = AppHero(
+      kicker: t('مراجعة الدرجات', 'Review grades'),
+      title: examTitle,
+      subtitle: t('الذكاء اقترح درجة لكل إجابة. بدأنا بالأقل ثقة عشان تراجعها أول.', 'The grader suggested a mark for every answer. The least sure come first, so you check them first.'),
+      statsOnPhone: true,
+      stats: q == null
+          ? const []
+          : [
+              AppHeroStat(value: '$total', label: t('إجابة', 'Answers')),
+              AppHeroStat(value: '$waiting', label: t('تنتظرك', 'Waiting for you')),
+              AppHeroStat(value: '$approvable', label: t('ثقة عالية', 'High confidence')),
+              if (appeals != null) AppHeroStat(value: '${open.length}', label: t('اعتراضات', 'Appeals')),
+            ],
+      actions: [
+        if (approvable > 0 && onBulk != null)
+          AppButton.hot(key: const ValueKey('review.bulk'), label: bulkApproveLabel(approvable), icon: Icons.done_all_rounded, onPressed: onBulk),
+      ],
+    );
+    final main = <Widget>[
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        AppChip(label: t('المفتوحة', 'Open'), selected: state == 'open', onTap: () => onState?.call('open')),
+        AppChip(label: t('الكل', 'All'), selected: state == 'all', onTap: () => onState?.call('all')),
+      ]),
+      AppSpace.gapSm,
+      if (error != null) AppBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
+      if (q == null && error == null) const AppListSkeleton(items: 3),
+      if (q != null && q.items.isEmpty) AppEmpty(icon: Icons.task_alt_rounded, title: t('لا توجد إجابات تنتظر التصحيح', 'Nothing waits for marking')),
+      ...cards,
+    ];
+    final rail = <Widget>[
+      if (q != null)
+        AppCard(
+          key: const ValueKey('review.progress'),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _RailHead(t('التقدّم', 'Progress'), trailing: Text(t('$done من $total', '$done of $total'), style: AppType.meta(context))),
+            AppSpace.gapSm,
+            AppProgressBar(value: done.toDouble(), max: total == 0 ? 1 : total.toDouble(), height: AppSpace.xs),
+            AppSpace.gapXs,
+            _Kv(t('اعتمدتها', 'Approved'), '$done'),
+            _Kv(t('تنتظرك', 'Waiting for you'), '$waiting'),
+          ]),
+        ),
+      if (open.isNotEmpty)
+        AppCard(
+          key: const ValueKey('review.appeals'),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _RailHead(t('اعتراضات الطلاب', 'Student appeals'), trailing: AppStatusBadge(label: '${open.length}', tone: AppTone.warning, dense: true)),
+            for (final a in open.take(4))
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.sm),
+                child: Row(children: [
+                  AppAvatar(name: _appealName(a), size: AppIconSize.xl),
+                  AppSpace.gapSm,
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(_appealName(a), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+                      Text(a.reason.trim().isEmpty ? a.questionLabel : '${a.questionLabel}: «${a.reason.trim()}»', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                    ]),
+                  ),
+                  AppButton.ghost(label: t('راجع', 'Review'), size: AppButtonSize.sm, onPressed: onAppeals),
+                ]),
+              ),
+          ]),
+        ),
+      if (onSheets != null)
+        AppCard(
+          key: const ValueKey('review.sheetBanner'),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _RailHead(t('أوراق التظليل', 'Scanned sheets')),
+            AppSpace.gapXs,
+            Text(t('بعض هذه الإجابات قُرئت من أوراق ممسوحة، شوف القص جنب كل إجابة.', 'Some of these answers were read from scanned papers: see the crop next to each answer.'),
+                style: AppType.meta(context).copyWith(height: 1.5)),
+            AppSpace.gapSm,
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton.secondary(label: t('مراجعة القراءة', 'Review the reading'), icon: Icons.document_scanner_outlined, size: AppButtonSize.sm, onPressed: onSheets),
+            ),
+          ]),
+        ),
+    ];
+    return T2HeroScroll(
+      hero: hero,
+      children: [
+        LayoutBuilder(builder: (context, box) {
+          Widget col(List<Widget> w, {double gap = AppSpace.md}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = 0; i < w.length; i++) ...[if (i > 0) SizedBox(height: gap), w[i]],
+              ]);
+          final list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: main);
+          if (box.maxWidth < Breakpoints.desktop || rail.isEmpty) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [list, if (rail.isNotEmpty) ...[AppSpace.gapSm, col(rail)]]);
+          }
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(flex: 2, child: list),
+            AppSpace.gapMd,
+            Expanded(child: col(rail)),
+          ]);
+        }),
+      ],
+    );
+  }
+
+  String _appealName(Appeal a) {
+    final id = a.studentId;
+    final n = id == null ? '' : (names[id]?.trim() ?? '');
+    if (n.isNotEmpty) return n;
+    return id == null ? (a.studentCode ?? '—') : t('طالب #$id', 'Student #$id');
+  }
+}
+
+/// "Approve 22 high-confidence proposals" (Arabic 1 / 2 / 3–10 / 11+ forms).
+String bulkApproveLabel(int n) => countText(n,
+    ar1: 'اعتمد اقتراحًا واحدًا عالي الثقة',
+    ar2: 'اعتمد اقتراحين عاليي الثقة',
+    arFew: 'اعتمد {n} اقتراحات عالية الثقة',
+    arMany: 'اعتمد {n} اقتراح عالي الثقة',
+    en1: 'Approve 1 high-confidence proposal',
+    en: 'Approve {n} high-confidence proposals');
+
+class _RailHead extends StatelessWidget {
+  const _RailHead(this.title, {this.trailing});
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
+        ?trailing,
+      ]);
+}
+
+class _Kv extends StatelessWidget {
+  const _Kv(this.label, this.value);
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+        child: Row(children: [
+          Expanded(child: Text(label, style: AppType.body(context))),
+          Text(value, style: AppType.bodyStrong(context)),
+        ]),
+      );
 }
 
 /// "Locks after: <session>" on an exam card (plain values; under the layout harness). [name] null = still loading.

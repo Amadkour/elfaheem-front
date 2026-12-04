@@ -69,20 +69,23 @@ String hubWhereText(AllExam e, {String? course, String? org}) => [
 // ═══════════════════════════════════════ needs you now ═════════════════════════════════════════════════════════════
 
 AppTone _attentionTone(HubAttentionKind k) => switch (k) {
-      HubAttentionKind.toCorrect => AppTone.warning,
+      HubAttentionKind.toCorrect => AppTone.brand,
       HubAttentionKind.inCorrection => AppTone.warning,
-      HubAttentionKind.unpublished => AppTone.gold,
-      HubAttentionKind.drafts => AppTone.brand,
+      HubAttentionKind.unpublished => AppTone.danger,
+      HubAttentionKind.drafts => AppTone.info,
     };
 
-IconData _attentionIcon(HubAttentionKind k) => switch (k) {
-      HubAttentionKind.toCorrect => Icons.assignment_late_outlined,
-      HubAttentionKind.inCorrection => Icons.autorenew_rounded,
-      HubAttentionKind.unpublished => Icons.campaign_outlined,
-      HubAttentionKind.drafts => Icons.edit_note_rounded,
+/// The card's short name (Tea2Exams "Needs you now").
+String _attentionTitle(HubAttentionKind k) => switch (k) {
+      HubAttentionKind.toCorrect => t('تنتظر التصحيح', 'Waiting to be graded'),
+      HubAttentionKind.inCorrection => t('تصحيح ما كمل', 'Grading not finished'),
+      HubAttentionKind.unpublished => t('نتائج ما انتشرت', 'Results not out'),
+      HubAttentionKind.drafts => t('مسودات ما كملت', 'Unfinished drafts'),
     };
 
-/// "Needs you now": a card per thing the teacher owes, most urgent first. Nothing owed: nothing drawn.
+/// "Needs you now" (Tea2Exams): a card per thing the teacher owes, most urgent first, two to a row on a phone and
+/// side by side on a wide page, each with its tone on the top edge, the count large, the short name and the sentence.
+/// Nothing owed: nothing drawn.
 class HubAttentionCards extends StatelessWidget {
   const HubAttentionCards({super.key, required this.items, required this.onTap, this.active});
   final List<HubAttention> items;
@@ -95,102 +98,84 @@ class HubAttentionCards extends StatelessWidget {
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
     final c = context.colors;
-    return Column(key: const ValueKey('exam.hub.attention'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      Text(t('يحتاجك الآن', 'Needs you now'), style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
-      AppSpace.gapXs,
-      LayoutBuilder(builder: (context, box) {
-        // a phone: one card, a line per thing owed, so the list still shows under it
-        if (box.maxWidth < 600) {
-          return AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (var i = 0; i < items.length; i++) ...[
-                if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, indent: AppSpace.md, endIndent: AppSpace.md, color: c.divider),
-                _AttentionCard(key: ValueKey('exam.hub.attention.${items[i].kind.name}'), item: items[i], compact: true, active: items[i].kind == active, onTap: () => onTap(items[i].kind)),
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth >= 600;
+      final cards = [
+        for (final a in items) _AttentionCard(key: ValueKey('exam.hub.attention.${a.kind.name}'), item: a, active: a.kind == active, onTap: () => onTap(a.kind)),
+      ];
+      // two to a row on a phone; on a wide page side by side while each keeps room, rows balanced (4 → 2 + 2 when narrow)
+      final room = wide ? (box.maxWidth / 220).floor().clamp(1, 4) : 2;
+      final rows = (cards.length / room).ceil();
+      final perRow = (cards.length / rows).ceil();
+      return Column(key: const ValueKey('exam.hub.attention'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        // the label sits on the hero's bleed on a wide page; a phone shows the cards alone
+        if (wide) ...[
+          Semantics(header: true, child: Text(t('يحتاج الحين', 'Needs you now'), style: AppType.tileTitle(context).copyWith(color: c.onHero))),
+          AppSpace.gapSm,
+        ],
+        for (var r = 0; r < cards.length; r += perRow) ...[
+          if (r > 0) AppSpace.gapSm,
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var k = 0; k < perRow; k++) ...[
+                if (k > 0) AppSpace.gapSm,
+                Expanded(child: r + k < cards.length ? cards[r + k] : const SizedBox.shrink()),
               ],
             ]),
-          );
-        }
-        final cards = [
-          for (final a in items) _AttentionCard(key: ValueKey('exam.hub.attention.${a.kind.name}'), item: a, active: a.kind == active, onTap: () => onTap(a.kind)),
-        ];
-        // side by side while each card keeps room for its sentence, rows balanced (4 → 2 + 2, never 3 + 1)
-        final room = (box.maxWidth / 220).floor().clamp(1, 4);
-        final rows = (cards.length / room).ceil();
-        final perRow = (cards.length / rows).ceil();
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (var r = 0; r < cards.length; r += perRow) ...[
-            if (r > 0) AppSpace.gapXs,
-            IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (var k = 0; k < perRow; k++) ...[
-                  if (k > 0) AppSpace.gapXs,
-                  Expanded(child: r + k < cards.length ? cards[r + k] : const SizedBox.shrink()),
-                ],
-              ]),
-            ),
-          ],
-        ]);
-      }),
-    ]);
+          ),
+        ],
+      ]);
+    });
   }
 }
 
-/// One thing the teacher owes: a tinted mark, the plain sentence, and its one way in. [compact]: a line inside the
-/// phone's single card instead of a card of its own.
+/// One thing the teacher owes: the tone on the top edge, the count large in the tone's ink, the short name and the
+/// plain sentence with its way in.
 class _AttentionCard extends StatelessWidget {
-  const _AttentionCard({super.key, required this.item, required this.onTap, this.compact = false, this.active = false});
+  const _AttentionCard({super.key, required this.item, required this.onTap, this.active = false});
   final HubAttention item;
   final VoidCallback onTap;
-  final bool compact, active;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final tone = appToneColor(context, _attentionTone(item.kind));
-    final well = appTintOn(context, tone, surface: c.cardBg);
-    final ink = appInkOn(context, tone, well);
+    final ink = appInkOn(context, tone, c.cardBg);
     final text = hubAttentionText(item);
     final action = hubAttentionAction(item.kind);
-    final mark = compact ? AppIconSize.xl : AppIconSize.hero;
-    final body = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Container(
-        width: mark,
-        height: mark,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: well, borderRadius: AppRadius.chipAll),
-        child: Icon(_attentionIcon(item.kind), size: compact ? AppIconSize.sm : AppIconSize.md, color: ink),
-      ),
-      AppSpace.gapSm,
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, style: compact ? AppType.row(context).copyWith(fontWeight: FontWeight.w600) : AppType.bodyStrong(context)),
-          const SizedBox(height: AppSpace.xxs),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(
-              child: Text(action,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: _toneFg(context, AppTone.brand), fontWeight: FontWeight.w600)),
-            ),
-            const SizedBox(width: AppSpace.xxs),
-            Icon(Icons.arrow_forward_rounded, size: AppIconSize.xs, color: _toneFg(context, AppTone.brand)),
-          ]),
-        ]),
-      ),
-    ]);
+    final radius = AppRadius.cardAll;
     return Semantics(
       button: true,
-      label: '$text. $action',
+      label: '${item.count} ${_attentionTitle(item.kind)}. $text. $action',
       selected: active,
       excludeSemantics: true,
-      child: compact
-          ? Material(
-              color: active ? appTintOn(context, c.primary, surface: c.cardBg) : c.cardBg,
-              child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm), child: body)),
-            )
-          : Container(
-              foregroundDecoration: active ? BoxDecoration(border: Border.all(color: _toneFg(context, AppTone.brand), width: AppBorder.focus), borderRadius: AppRadius.cardAll) : null,
-              child: AppCard(onTap: onTap, padding: const EdgeInsets.all(AppSpace.sm), child: body),
+      child: Container(
+        foregroundDecoration: active ? BoxDecoration(border: Border.all(color: _toneFg(context, AppTone.brand), width: AppBorder.focus), borderRadius: radius) : null,
+        decoration: BoxDecoration(borderRadius: radius, boxShadow: AppShadow.card(context)),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Material(
+            color: c.cardBg,
+            child: InkWell(
+              onTap: onTap,
+              child: DecoratedBox(
+                decoration: BoxDecoration(border: Border(top: BorderSide(color: tone, width: AppBorder.focus * 2))),
+                child: Padding(
+                  padding: AppSpace.card,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text('${item.count}', style: AppType.headline(context).copyWith(color: ink)),
+                    const SizedBox(height: AppSpace.xs),
+                    Text(_attentionTitle(item.kind), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                    const SizedBox(height: AppSpace.xxs),
+                    Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                  ]),
+                ),
+              ),
             ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -446,17 +431,28 @@ class HubExamTile extends StatelessWidget {
     final e = exam;
     final next = hubNextStep(e, now: now);
     final more = hubMenuActions(e, now: now);
-    final button = AppButton.tonal(
-      key: ValueKey('exam.hub.next.${e.id}'),
-      label: hubNextLabel(e, now: now),
-      icon: hubActionIcon(next),
-      size: AppButtonSize.sm,
-      busy: busy,
-      onPressed: busy ? null : () => onAction(next),
-    );
+    // Tea2Exams: the next step is a filled button; grading the teacher owes now is the danger fill
+    final urgent = hubStageOf(e) == HubStage.finished && hubMoodOf(e, now: now) == HubMood.todo;
+    Widget button({bool expand = false}) => urgent
+        ? AppButton.danger(
+            key: ValueKey('exam.hub.next.${e.id}'),
+            label: hubNextLabel(e, now: now),
+            size: AppButtonSize.sm,
+            busy: busy,
+            expand: expand,
+            onPressed: busy ? null : () => onAction(next),
+          )
+        : AppButton.primary(
+            key: ValueKey('exam.hub.next.${e.id}'),
+            label: hubNextLabel(e, now: now),
+            size: AppButtonSize.sm,
+            busy: busy,
+            expand: expand,
+            onPressed: busy ? null : () => onAction(next),
+          );
     final menu = more.isEmpty ? const SizedBox(width: AppTouch.min) : _ExamMenu(actions: more, onAction: onAction);
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(e.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+      Text(e.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
       const SizedBox(height: AppSpace.xxs),
       Text(hubWhereText(e, course: course, org: org), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
       AppSpace.gapXs,
@@ -464,26 +460,30 @@ class HubExamTile extends StatelessWidget {
     ]);
     return LayoutBuilder(builder: (context, box) {
       final inline = box.maxWidth >= 560;
+      final set = AppAreaScope.of(context);
       return Material(
         key: ValueKey('exam.hub.card.${e.id}'),
-        color: selected ? appTintOn(context, c.primary, surface: c.cardBg) : Colors.transparent,
-        borderRadius: AppRadius.cardAll,
-        child: InkWell(
+        color: selected ? set.tint : c.cardBg,
+        shape: RoundedRectangleBorder(
           borderRadius: AppRadius.cardAll,
+          side: BorderSide(color: selected ? set.a : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
           onTap: onOpen,
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.xxs, AppSpace.sm),
+            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.md, AppSpace.xxs, AppSpace.md),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 _TypeWell(type: e.type),
                 AppSpace.gapSm,
                 Expanded(child: text),
-                if (inline) ...[AppSpace.gapSm, Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: button)],
+                if (inline) ...[AppSpace.gapSm, Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: button())],
                 menu,
               ]),
               if (!inline) ...[
-                AppSpace.gapXs,
-                Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.sm), child: Align(alignment: AlignmentDirectional.centerEnd, child: button)),
+                AppSpace.gapSm,
+                Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.sm), child: button(expand: true)),
               ],
             ]),
           ),
@@ -1025,7 +1025,6 @@ class ExamHubBody extends StatelessWidget {
     required List<AllExam> shown,
     required Widget Function(AllExam e, {bool selected, VoidCallback? open}) tile,
   }) {
-    final c = context.colors;
     final selected = wide ? (shown.where((e) => e.id == selectedId).firstOrNull ?? shown.firstOrNull) : null;
     final list = <Widget>[
       if (d.fallback) _fallbackBanner(),
@@ -1037,7 +1036,7 @@ class ExamHubBody extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (toolbar != null) ...[toolbar, const SizedBox(height: AppSpace.sm)],
             for (var i = 0; i < shown.length; i++) ...[
-              if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, indent: AppSpace.md, endIndent: AppSpace.md, color: c.kit.line),
+              if (i > 0) AppSpace.gapSm,
               AppReveal(
                 index: i + 1,
                 group: _revealGroup,

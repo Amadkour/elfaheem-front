@@ -11,12 +11,11 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2HeroScroll;
 import 'package:flutter_education_app/features/exams/exam_all.dart' show NewExamPlace;
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show OmrTemplateItem, versionsBubbleText;
-import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dart' show SetupChoiceTile, SetupProgress;
+import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dart' show SetupChoiceTile;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_logic.dart';
 
 /// From this width the summary is a rail beside the step.
 const createRailFrom = 960.0;
-const _bodyMax = 720.0;
 const _railWidth = 300.0;
 
 enum CreateItemState { done, current, todo }
@@ -78,241 +77,229 @@ class ExamCreateShell extends StatelessWidget {
   final VoidCallback onClose;
   final List<(String, String)> estimate;
 
+  /// Tea2Exams wizard: the step's question on the teacher's hero with "New exam" above it, Exit at the end (wide)
+  /// and the steps as numbered dots under it (the chosen values as chips on a phone); the step's card rides up over
+  /// the hero with Back / Next inside it and "Your choices" beside it on a wide window. A phone pins Back / Next.
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final motion = AppMotion.of(context);
     return ColoredBox(
       color: c.background,
       child: LayoutBuilder(builder: (context, box) {
         final wide = box.maxWidth >= createRailFrom;
-        final main = _main(context, wide);
-        if (wide) {
-          return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(width: _railWidth, child: _Rail(items: items, estimate: estimate, onClose: onClose)),
-            Expanded(child: main),
-          ]);
-        }
+        final chips = [for (final x in items) if (x.value != null && x.state == CreateItemState.done) x];
+        final close = wide
+            ? AppButton.secondary(key: const ValueKey('create.close'), label: t('خروج', 'Exit'), icon: Icons.close_rounded, size: AppButtonSize.sm, onPressed: onClose)
+            : IconButton(key: const ValueKey('create.close'), tooltip: t('إغلاق', 'Close'), onPressed: onClose, icon: Icon(Icons.close_rounded, color: c.onHero));
+        final hero = AppHero(
+          kicker: t('اختبار جديد', 'New exam'),
+          title: title,
+          subtitle: wide ? subtitle : null,
+          wipe: false,
+          headAction: close,
+          bottom: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            _StepDots(items: items, index: index, labels: wide),
+            if (!wide && chips.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.sm),
+              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [for (final x in chips) _SummaryChip(item: x)]),
+            ],
+          ]),
+        );
+        final card = AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            body,
+            if (wide) ...[
+              AppSpace.gapLg,
+              Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
+              AppSpace.gapMd,
+              _footer(context, wide: true),
+            ],
+          ]),
+        );
+        final scroll = AnimatedSwitcher(
+          duration: motion.base,
+          switchInCurve: AppMotion.curve,
+          layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+          child: KeyedSubtree(
+            key: ValueKey(stepKey),
+            child: T2HeroScroll(
+              width: wide ? AppWidth.content : AppWidth.reading,
+              hero: hero,
+              children: [
+                if (error != null) AppBanner(key: const ValueKey('create.error'), icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+                if (wide)
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: card),
+                    AppSpace.gapLg,
+                    SizedBox(width: _railWidth, child: _Choices(items: items, estimate: estimate)),
+                  ])
+                else
+                  card,
+              ],
+            ),
+          ),
+        );
+        if (wide) return scroll;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _PhoneHeader(items: items, index: index, stepLabel: stepLabel, onClose: onClose),
-          Expanded(child: main),
+          Expanded(child: scroll),
+          DecoratedBox(
+            decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+                child: _footer(context, wide: false),
+              ),
+            ),
+          ),
         ]);
       }),
     );
   }
 
-  Widget _main(BuildContext context, bool wide) {
-    final c = context.colors;
-    final motion = AppMotion.of(context);
-    Widget column(Widget child) => Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: _bodyMax), child: child));
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(
-        child: AnimatedSwitcher(
-          duration: motion.base,
-          switchInCurve: AppMotion.curve,
-          layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
-          // the redesign (Tea2Exams wizard): the step's question on the teacher's hero, the step riding up over it
-          child: KeyedSubtree(
-            key: ValueKey(stepKey),
-            child: T2HeroScroll(
-              width: AppWidth.reading,
-              hero: AppHero(kicker: stepLabel, title: title, subtitle: subtitle, wipe: false),
-              children: [
-                if (error != null)
-                  AppBanner(key: const ValueKey('create.error'), icon: Icons.error_outline_rounded, color: c.danger, text: error!),
-                AppCard(child: body),
-              ],
-            ),
-          ),
-        ),
-      ),
-      DecoratedBox(
-        decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: wide ? AppSpace.xl : AppSpace.md, vertical: AppSpace.sm),
-            child: column(Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (hint != null) ...[
-                Text(hint!, key: const ValueKey('create.hint'), textAlign: TextAlign.center, style: AppType.meta(context)),
-                const SizedBox(height: AppSpace.xs),
-              ],
-              Row(children: [
-                AppButton.ghost(key: const ValueKey('create.back'), label: backLabel, onPressed: onBack),
-                AppSpace.gapSm,
-                Expanded(
-                  child: KeyedSubtree(
-                    key: const ValueKey('create.primary'),
-                    child: AppButton.primary(label: primaryLabel, icon: primaryIcon, busy: busy, expand: true, onPressed: onPrimary),
-                  ),
-                ),
-              ]),
-            ])),
-          ),
-        ),
-      ),
+  /// Back and the step's primary action, with why the primary waits above them.
+  Widget _footer(BuildContext context, {required bool wide}) {
+    final primary = KeyedSubtree(
+      key: const ValueKey('create.primary'),
+      child: AppButton.primary(label: primaryLabel, icon: primaryIcon, busy: busy, expand: !wide, onPressed: onPrimary),
+    );
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (hint != null) ...[
+        Text(hint!, key: const ValueKey('create.hint'), textAlign: wide ? TextAlign.end : TextAlign.center, style: AppType.meta(context)),
+        const SizedBox(height: AppSpace.xs),
+      ],
+      Row(children: [
+        wide
+            ? AppButton.secondary(key: const ValueKey('create.back'), label: backLabel, icon: Icons.arrow_back_rounded, onPressed: onBack)
+            : AppButton.ghost(key: const ValueKey('create.back'), label: backLabel, onPressed: onBack),
+        wide ? const Spacer() : AppSpace.gapSm,
+        if (wide) primary else Expanded(child: primary),
+      ]),
     ]);
   }
 }
 
-class _Rail extends StatelessWidget {
-  const _Rail({required this.items, required this.estimate, required this.onClose});
-  final List<CreateSummaryItem> items;
-  final List<(String, String)> estimate;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(color: c.cardBg, border: BorderDirectional(end: BorderSide(color: c.divider, width: AppBorder.hairline))),
-      child: SafeArea(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const AppAccentStrip(),
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.lg, AppSpace.md, AppSpace.xs, AppSpace.sm),
-            child: Row(children: [
-              Expanded(child: Text(t('اختبار جديد', 'New exam'), style: AppType.pageTitle(context))),
-              IconButton(key: const ValueKey('create.close'), tooltip: t('إغلاق', 'Close'), onPressed: onClose, icon: Icon(Icons.close_rounded, color: c.textMedium)),
-            ]),
-          ),
-          Expanded(
-            child: ListView(padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm), children: [
-              for (var i = 0; i < items.length; i++) _RailRow(item: items[i], number: i + 1, last: i == items.length - 1),
-            ]),
-          ),
-          if (estimate.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.all(AppSpace.md),
-              // what the exam will come to, as it is planned: a quiet paper block (D-728: the sage block competed with
-              // the steps above it)
-              child: AppBlock(
-                key: const ValueKey('create.estimate'),
-                tone: AppBlockTone.paper,
-                padding: const EdgeInsets.all(AppSpace.md),
-                child: Builder(builder: (context) {
-                  final b = AppBlock.colorsOf(context);
-                  return Column(children: [
-                    for (var i = 0; i < estimate.length; i++) ...[
-                      if (i > 0) AppSpace.gapXs,
-                      Row(children: [
-                        Expanded(child: Text(estimate[i].$1, style: AppType.meta(context).copyWith(color: b.muted))),
-                        Text(estimate[i].$2, style: AppType.figure(context).copyWith(color: b.ink)),
-                      ]),
-                    ],
-                  ]);
-                }),
-              ),
-            ),
-        ]),
-      ),
-    );
-  }
-}
-
-class _RailRow extends StatelessWidget {
-  const _RailRow({required this.item, required this.number, required this.last});
-  final CreateSummaryItem item;
-  final int number;
-  final bool last;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final current = item.state == CreateItemState.current;
-    final done = item.state == CreateItemState.done;
-    final dot = Container(
-      width: AppIconSize.lg,
-      height: AppIconSize.lg,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: done || current ? c.primaryFill : null,
-        border: done || current ? null : Border.all(color: c.divider, width: AppBorder.strong),
-      ),
-      child: done
-          ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero)
-          : Text('$number', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w700, color: current ? c.onHero : c.textMedium)),
-    );
-    return Semantics(
-      button: item.onTap != null,
-      selected: current,
-      child: InkWell(
-        onTap: item.onTap,
-        borderRadius: BorderRadius.circular(AppRadius.chip),
-        child: IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(
-              width: AppIconSize.hero,
-              child: Column(children: [
-                const SizedBox(height: AppSpace.xs),
-                dot,
-                if (!last) Expanded(child: Center(child: Container(width: AppBorder.strong, color: done ? c.primary.withValues(alpha: .5) : c.divider))),
-              ]),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(top: AppSpace.sm, bottom: AppSpace.md, end: AppSpace.xs),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(item.label, style: AppType.row(context).copyWith(fontWeight: current ? FontWeight.w700 : FontWeight.w500, color: item.state == CreateItemState.todo ? c.textMedium : c.textDark)),
-                  if (item.value != null) ...[
-                    const SizedBox(height: 2),
-                    Text(item.value!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(height: 1.35)),
-                  ],
-                ]),
-              ),
-            ),
-            if (item.locked)
-              Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: Icon(Icons.lock_outline_rounded, size: AppIconSize.xs, color: c.textLight))
-            else if (item.onTap != null && done)
-              Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: Icon(Icons.edit_outlined, size: AppIconSize.xs, color: c.textLight)),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _PhoneHeader extends StatelessWidget {
-  const _PhoneHeader({required this.items, required this.index, required this.stepLabel, required this.onClose});
+/// The steps as numbered dots on the hero, joined by short rules: a done step is the ok tone with a tick, the current
+/// one a light disc with its number (and its name), the rest outlined. A step that can be opened is a button.
+class _StepDots extends StatelessWidget {
+  const _StepDots({required this.items, required this.index, required this.labels});
   final List<CreateSummaryItem> items;
   final int index;
-  final String stepLabel;
-  final VoidCallback onClose;
+
+  /// Every step's name (wide); a phone names only the current step.
+  final bool labels;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final chips = [for (final x in items) if (x.value != null && x.state == CreateItemState.done) x];
-    return DecoratedBox(
-      decoration: BoxDecoration(color: c.cardBg, border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.only(top: AppSpace.xs, bottom: AppSpace.sm),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, 0, AppSpace.xxs, 0),
-              child: Row(children: [
-                Expanded(child: SetupProgress(index: index, total: items.length, label: stepLabel)),
-                IconButton(key: const ValueKey('create.close'), tooltip: t('إغلاق', 'Close'), onPressed: onClose, icon: Icon(Icons.close_rounded, color: c.textMedium)),
+    final dot = AppIconSize.lg + AppSpace.xs;
+    Widget one(int i) {
+      final x = items[i];
+      final current = x.state == CreateItemState.current;
+      final done = x.state == CreateItemState.done;
+      final disc = Container(
+        width: dot,
+        height: dot,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: done ? c.kit.ok.color : (current ? c.onHero : null),
+          border: done || current ? null : Border.all(color: c.onHero.withValues(alpha: .45), width: AppBorder.strong),
+          boxShadow: current ? [BoxShadow(color: c.onHero.withValues(alpha: .25), spreadRadius: AppSpace.xxs)] : null,
+        ),
+        child: done
+            ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero)
+            : Text('${i + 1}', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w700, color: current ? AppAreaScope.of(context).ink : c.onHero)),
+      );
+      final name = (labels && !done) || current;
+      return Semantics(
+        button: x.onTap != null,
+        selected: current,
+        label: '${i + 1}. ${x.label}',
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: x.onTap,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.xxs),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              disc,
+              if (name) ...[
+                const SizedBox(width: AppSpace.xs),
+                Text(x.label, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: current ? FontWeight.w700 : FontWeight.w500)),
+              ],
+            ]),
+          ),
+        ),
+      );
+    }
+
+    final rule = Container(width: AppSpace.md, height: AppBorder.strong, color: c.onHero.withValues(alpha: .35));
+    return Wrap(
+      key: const ValueKey('create.steps'),
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpace.xxs,
+      runSpacing: AppSpace.xxs,
+      children: [
+        for (var i = 0; i < items.length; i++) ...[if (i > 0) rule, one(i)],
+      ],
+    );
+  }
+}
+
+/// "Your choices" beside the step on a wide window: what each finished step chose, a line that any step can be
+/// changed, and what the exam comes to.
+class _Choices extends StatelessWidget {
+  const _Choices({required this.items, required this.estimate});
+  final List<CreateSummaryItem> items;
+  final List<(String, String)> estimate;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final chosen = [for (final x in items) if (x.value != null && x.state != CreateItemState.todo) x];
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Semantics(header: true, child: Text(t('اختياراتك', 'Your choices'), style: AppType.tileTitle(context))),
+        AppSpace.gapSm,
+        for (final x in chosen)
+          InkWell(
+            onTap: x.onTap,
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(x.label, style: AppType.meta(context)),
+                AppSpace.gapSm,
+                Expanded(
+                  child: Text(x.value!, textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: AppType.label(context).copyWith(color: set.ink, fontWeight: FontWeight.w600)),
+                ),
               ]),
             ),
-            if (chips.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.xxs),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-                child: Row(children: [
-                  for (var i = 0; i < chips.length; i++) ...[
-                    if (i > 0) const SizedBox(width: AppSpace.xs),
-                    _SummaryChip(item: chips[i]),
-                  ],
+          ),
+        if (estimate.isNotEmpty) ...[
+          AppSpace.gapSm,
+          Container(
+            key: const ValueKey('create.estimate'),
+            padding: const EdgeInsets.all(AppSpace.sm),
+            decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.tile)),
+            child: Column(children: [
+              for (var i = 0; i < estimate.length; i++) ...[
+                if (i > 0) AppSpace.gapXs,
+                Row(children: [
+                  Expanded(child: Text(estimate[i].$1, style: AppType.meta(context))),
+                  Text(estimate[i].$2, style: AppType.figure(context)),
                 ]),
-              ),
-            ],
-          ]),
-        ),
-      ),
+              ],
+            ]),
+          ),
+        ],
+        AppSpace.gapSm,
+        Text(t('تقدر ترجع لأي خطوة وتغيّرها.', 'You can go back to any step and change it.'), style: AppType.meta(context)),
+      ]),
     );
   }
 }

@@ -4,18 +4,23 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
+import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency, AppCurrencyX;
 
 /// A step card's head: the glyph in the area ink, the title, [trailing] at the end.
 class WzHead extends StatelessWidget {
-  const WzHead({super.key, required this.icon, required this.title, this.trailing});
+  const WzHead({super.key, required this.icon, required this.title, this.trailing, this.note});
 
   final IconData icon;
   final String title;
   final Widget? trailing;
+
+  /// A quiet word after the title ("optional").
+  final String? note;
 
   /// Below this width the trailing piece moves under the title.
   static const double narrow = 340;
@@ -26,7 +31,19 @@ class WzHead extends StatelessWidget {
     final head = Row(children: [
       Icon(icon, size: AppIconSize.md, color: set.ink),
       const SizedBox(width: AppSpace.xs),
-      Expanded(child: Semantics(header: true, child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)))),
+      Expanded(
+        child: Semantics(
+          header: true,
+          child: Text.rich(
+            TextSpan(text: title, children: [
+              if (note != null) TextSpan(text: '  $note', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
+            ]),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppType.section(context),
+          ),
+        ),
+      ),
     ]);
     final end = trailing;
     if (end == null) return head;
@@ -137,7 +154,7 @@ class WzPlan extends StatelessWidget {
         Row(children: [
           Expanded(child: Text(title, style: AppType.tileTitle(context))),
           const SizedBox(width: AppSpace.xs),
-          AppStatusBadge(label: tag, tone: main ? AppTone.brand : AppTone.neutral),
+          AppStatusBadge(label: tag, tone: main ? AppTone.brand : AppTone.neutral, dense: true),
         ]),
         const SizedBox(height: AppSpace.sm),
         field,
@@ -152,12 +169,13 @@ class WzPlan extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: AppTouch.min),
               child: Row(children: [
+                Icon(isDefault ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
+                    size: AppIconSize.lg, color: isDefault ? set.ink : c.textLight),
+                const SizedBox(width: AppSpace.xs),
                 Expanded(
                   child: Text('t1_wz_default_plan'.tr,
                       style: AppType.label(context).copyWith(color: isDefault ? set.ink : c.textMedium, fontWeight: FontWeight.w600)),
                 ),
-                Icon(isDefault ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
-                    size: AppIconSize.lg, color: isDefault ? set.ink : c.textLight),
               ]),
             ),
           ),
@@ -220,35 +238,48 @@ class WzWeekStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final set = AppAreaScope.of(context);
-    return Row(children: [
+    // Tea1Wizard: tall day tiles; a day with a class on the area gradient with its time in a glass pill, an empty
+    // day on the input well with a dashed edge
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (var i = 0; i < days.length; i++) ...[
-        if (i > 0) const SizedBox(width: AppSpace.xxs),
+        if (i > 0) const SizedBox(width: AppSpace.xs),
         Expanded(
           child: Semantics(
             label: days[i].$2 == null ? days[i].$1 : '${days[i].$1} ${days[i].$2}',
             excludeSemantics: true,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs, horizontal: AppSpace.xxs),
-              decoration: BoxDecoration(
-                gradient: days[i].$2 == null ? null : LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [set.a, set.b]),
-                color: days[i].$2 == null ? c.cardBg : null,
-                borderRadius: BorderRadius.circular(AppRadius.control),
-                border: days[i].$2 == null ? Border.all(color: c.kit.line, width: AppBorder.strong) : null,
-              ),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(days[i].$1,
-                      maxLines: 1,
-                      style: AppType.label(context).copyWith(color: days[i].$2 == null ? c.textMedium : c.onHero, fontWeight: FontWeight.w600)),
+            child: () {
+              final on = days[i].$2 != null;
+              final tile = Container(
+                constraints: const BoxConstraints(minHeight: AppTouch.primary * 1.8),
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.xxs),
+                decoration: BoxDecoration(
+                  gradient: on ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [set.a, set.b]) : null,
+                  color: on ? null : c.inputBg,
+                  borderRadius: BorderRadius.circular(AppRadius.tile),
+                  boxShadow: on ? AppShadow.card(context) : null,
                 ),
-                const SizedBox(height: AppSpace.xxs),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(days[i].$2 ?? ' ', maxLines: 1, style: AppType.meta(context).copyWith(color: c.onHero)),
-                ),
-              ]),
-            ),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(days[i].$1,
+                        maxLines: 1,
+                        style: AppType.label(context).copyWith(color: on ? c.onHero : c.textMedium, fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
+                  ),
+                  if (on) ...[
+                    const SizedBox(height: AppSpace.xs),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                      decoration: BoxDecoration(color: c.onHero.withValues(alpha: .2), borderRadius: BorderRadius.circular(AppRadius.pill)),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(days[i].$2!, maxLines: 1, style: AppType.meta(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                  ],
+                ]),
+              );
+              return on ? tile : WzDashedBox(child: tile);
+            }(),
           ),
         ),
       ],
@@ -426,6 +457,321 @@ class WzBar extends StatelessWidget {
           child: Row(children: [
             for (final s in secondary) ...[s, const SizedBox(width: AppSpace.sm)],
             Expanded(flex: 2, child: primary),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// A number field with its unit at the end ("450  SAR", "15  %", "10  days"); [big] sets the figure large (a plan's
+/// price).
+class WzUnitField extends StatelessWidget {
+  const WzUnitField({
+    super.key,
+    required this.controller,
+    required this.label,
+    required this.unit,
+    this.decimals = false,
+    this.big = false,
+    this.validator,
+  });
+
+  final TextEditingController controller;
+
+  /// What a screen reader says (the field shows no label of its own).
+  final String label;
+  final String unit;
+  final bool decimals, big;
+  final FormFieldValidator<String>? validator;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final style = big ? AppType.section(context) : AppType.bodyStrong(context);
+    return Semantics(
+      label: label,
+      textField: true,
+      child: TextFormField(
+        controller: controller,
+        validator: validator,
+        keyboardType: TextInputType.numberWithOptions(decimal: decimals),
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(decimals ? r'[0-9.]' : r'[0-9]'))],
+        style: style,
+        decoration: InputDecoration(
+          suffixText: unit,
+          suffixStyle: AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+}
+
+/// The currency as a compact dropdown at the end of the plans' head ("Saudi riyal (SAR)").
+class WzCurrencyMenu extends StatelessWidget {
+  const WzCurrencyMenu({super.key, required this.selected, required this.onChanged});
+
+  final AppCurrency selected;
+  final ValueChanged<AppCurrency> onChanged;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppWidth.control * 0.6),
+        child: AppDropdown<AppCurrency>(
+          key: const ValueKey('wizard.currency'),
+          value: selected,
+          decoration: InputDecoration(labelText: 'currency_label'.tr),
+          items: [
+            for (final cur in AppCurrency.values)
+              DropdownMenuItem(value: cur, child: Text('${cur.labelKey.tr} (${cur.code})', maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (v) {
+            if (v != null) onChanged(v);
+          },
+        ),
+      );
+}
+
+/// Three equal pieces across from [from] px (the plans), one under the other below it.
+class WzThree extends StatelessWidget {
+  const WzThree({super.key, required this.children});
+
+  final List<Widget> children;
+
+  /// The narrowest box that takes three across.
+  static const double from = 600;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < from) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.sm), children[i]],
+          ]);
+        }
+        // start-aligned, not stretched: a text field's intrinsic height is not its laid-out height
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(child: children[i])],
+        ]);
+      });
+}
+
+/// A soft note on the area tint with an info glyph (under the plans).
+class WzNote extends StatelessWidget {
+  const WzNote({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+      decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ExcludeSemantics(child: Icon(Icons.info_outline_rounded, size: AppIconSize.md, color: set.ink)),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(child: Text(text, style: AppType.label(context).copyWith(color: set.ink))),
+      ]),
+    );
+  }
+}
+
+/// A rounded dashed outline around [child] (the "add" buttons and the empty week days of Tea1Wizard).
+class WzDashedBox extends StatelessWidget {
+  const WzDashedBox({super.key, required this.child, this.color, this.radius = AppRadius.tile});
+
+  final Widget child;
+  final Color? color;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(foregroundPainter: _DashedOutline(color ?? context.colors.kit.line, radius), child: child);
+}
+
+class _DashedOutline extends CustomPainter {
+  _DashedOutline(this.color, this.radius);
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(AppBorder.strong / 2);
+    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.strong;
+    const dash = AppSpace.xs, gap = AppSpace.xxs;
+    for (final m in path.computeMetrics()) {
+      for (double d = 0; d < m.length; d += dash + gap) {
+        canvas.drawPath(m.extractPath(d, (d + dash).clamp(0, m.length)), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedOutline old) => old.color != color || old.radius != radius;
+}
+
+/// The full-width dashed "+ Add …" button under a list (tools, prerequisites, certificates).
+class WzAddButton extends StatelessWidget {
+  const WzAddButton({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    final radius = BorderRadius.circular(AppRadius.tile);
+    return Semantics(
+      button: true,
+      child: WzDashedBox(
+        color: set.a.withValues(alpha: .45),
+        child: Material(
+          color: set.tint.withValues(alpha: .5),
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppTouch.min),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(Icons.add_rounded, size: AppIconSize.md, color: set.ink),
+                  const SizedBox(width: AppSpace.xs),
+                  Flexible(child: Text(label, style: AppType.label(context).copyWith(color: set.ink))),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One item of a list the teacher builds (a tool, a prerequisite, a certificate): a glyph, the text and a remove ×.
+class WzItemRow extends StatelessWidget {
+  const WzItemRow({super.key, required this.icon, required this.text, required this.onRemove});
+
+  final IconData icon;
+  final String text;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.xxs),
+      constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.xs),
+      decoration: BoxDecoration(
+        color: c.inputBg,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.kit.line, width: AppBorder.strong),
+      ),
+      child: Row(children: [
+        ExcludeSemantics(child: Icon(icon, size: AppIconSize.md, color: c.textMedium)),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(child: Text(text, style: AppType.label(context).copyWith(color: c.textDark))),
+        IconButton(
+          tooltip: '${'remove'.tr} $text',
+          onPressed: onRemove,
+          icon: Icon(Icons.close_rounded, size: AppIconSize.md, color: c.textMedium),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A topic word: a pill on the area tint with a remove ×.
+class WzTagPill extends StatelessWidget {
+  const WzTagPill({super.key, required this.text, required this.onRemove});
+
+  final String text;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    final radius = BorderRadius.circular(AppRadius.pill);
+    return Material(
+      color: set.tint,
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onRemove,
+        child: Semantics(
+          button: true,
+          label: '${'remove'.tr} $text',
+          excludeSemantics: true,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(child: Text(text, style: AppType.label(context).copyWith(color: set.ink))),
+                const SizedBox(width: AppSpace.xs),
+                Icon(Icons.close_rounded, size: AppIconSize.sm, color: set.ink),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small paper preview of the course certificate: a double gold frame, the certificate's name in the display face
+/// and "completed the course …" under a rule, with a seal at the corner.
+class WzCertPreview extends StatelessWidget {
+  const WzCertPreview({super.key, required this.title, required this.course});
+
+  final String title;
+  final String course;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final gold = c.accent2;
+    final set = AppAreaScope.of(context);
+    return ExcludeSemantics(
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.xxs),
+        decoration: BoxDecoration(
+          color: c.cardBg,
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          border: Border.all(color: gold, width: AppBorder.focus),
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.xl),
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(gold.withValues(alpha: .05), c.cardBg),
+            borderRadius: BorderRadius.circular(AppRadius.tile - AppSpace.xxs),
+            border: Border.all(color: gold.withValues(alpha: .5), width: AppBorder.strong),
+          ),
+          child: Stack(clipBehavior: Clip.none, children: [
+            Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: AppType.headline(context).copyWith(color: set.ink)),
+              const SizedBox(height: AppSpace.sm),
+              Center(child: SizedBox(width: AppWidth.control / 2, child: Divider(color: gold, thickness: AppBorder.strong))),
+              const SizedBox(height: AppSpace.xs),
+              if (course.isNotEmpty)
+                Text('${'t1_wz_cert_done'.tr} $course', textAlign: TextAlign.center, style: AppType.meta(context)),
+            ]),
+            PositionedDirectional(
+              start: -AppSpace.sm,
+              bottom: -AppSpace.lg,
+              child: Container(
+                width: AppIconSize.lg + AppSpace.md,
+                height: AppIconSize.lg + AppSpace.md,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: gold, border: Border.all(color: c.cardBg, width: AppBorder.focus)),
+              ),
+            ),
           ]),
         ),
       ),
