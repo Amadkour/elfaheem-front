@@ -425,7 +425,7 @@ class _Stats extends StatelessWidget {
   final List<AppHeroStat> stats;
   final bool wide;
 
-  static const double _oneRowMin = 360;
+  static const double _oneRowMin = 340; // v7: a 390 phone (358 inside) shows four across, as the reference heroes do
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
