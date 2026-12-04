@@ -5,13 +5,14 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
-import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp;
 
 import '../admin_common.dart' show t;
+import '../sup/sup_parts_e.dart' show SupNote;
 import 'landing_admin_api.dart';
 
 // ── small shared bits ────────────────────────────────────────────────────────
@@ -32,37 +33,6 @@ class _StarRow extends StatelessWidget {
                 size: 16, color: i <= stars ? c.warning : c.textLight),
         ]),
       ),
-    );
-  }
-}
-
-class _SectionHead extends StatelessWidget {
-  const _SectionHead({required this.icon, required this.title, required this.subtitle});
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xs),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: AppTouch.min - AppSpace.xs,
-          height: AppTouch.min - AppSpace.xs,
-          decoration: BoxDecoration(color: c.inputBg, borderRadius: AppRadius.controlAll),
-          child: Icon(icon, size: AppIconSize.md, color: c.textDark),
-        ),
-        const SizedBox(width: AppSpace.sm),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: AppType.section(context)),
-            const SizedBox(height: AppSpace.xxs),
-            Text(subtitle, style: AppType.meta(context).copyWith(height: 1.45)),
-          ]),
-        ),
-      ]),
     );
   }
 }
@@ -114,35 +84,33 @@ class LandingRateLimitCard extends StatelessWidget {
     final c = context.colors;
     final v = value.perMinute.clamp(min, max);
     return AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _SectionHead(
-          icon: Icons.shield_outlined,
-          title: t('حماية أرقام الصفحة الرئيسية', 'Public numbers protection'),
-          subtitle: t(
-              'تحمي الأرقام العامة التي تظهر في الصفحة الرئيسية: عند تجاوز الزائر الحد في الدقيقة يرد الخادم بخطأ 429 حتى تنتهي الدقيقة.',
-              'Protects the public numbers on the landing page: a visitor above the limit per minute gets a 429 until the minute ends.'),
-        ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('a2e_site_prot_title'.tr, style: AppType.section(context)),
+        const SizedBox(height: AppSpace.sm),
         AppSwitchTile(
-          icon: Icons.speed_rounded,
-          title: t('تحديد عدد الطلبات', 'Limit requests'),
-          subtitle: value.enabled
-              ? t('مفعّل: يُحسب الحد لكل عنوان زائر.', 'On: the limit is counted per visitor.')
-              : t('متوقف: لا يوجد حد على الطلبات.', 'Off: requests are not limited.'),
+          title: 'a2e_site_prot_switch'.tr,
+          subtitle: 'a2e_site_prot_switch_m'.tr,
           value: value.enabled,
           onChanged: saving ? null : (on) => onChanged(value.copyWith(enabled: on)),
         ),
-        const SizedBox(height: AppSpace.xxs),
+        Divider(height: AppSpace.lg, color: c.divider),
         Opacity(
           opacity: value.enabled ? 1 : 0.45,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: AppSpace.xs, children: [
-              AppCountUp('$v', memoryKey: 'landing.rate_limit', style: AppType.figureLarge(context)),
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-                child: Text(t('طلب في الدقيقة لكل زائر', 'requests per minute per visitor'),
-                    style: AppType.meta(context).copyWith(color: c.textMedium)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('a2e_site_prot_per_min'.tr, style: AppType.label(context).copyWith(color: c.textDark)),
+            const SizedBox(height: AppSpace.xs),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+              decoration: BoxDecoration(
+                color: c.inputBg,
+                borderRadius: AppRadius.controlAll,
+                border: Border.all(color: c.divider, width: AppBorder.hairline),
               ),
-            ]),
+              child: Row(children: [
+                Expanded(child: AppCountUp('$v', memoryKey: 'landing.rate_limit', style: AppType.figure(context).copyWith(color: c.textDark))),
+                Text('$min – $max', textDirection: TextDirection.ltr, style: AppType.meta(context)),
+              ]),
+            ),
             Slider(
               min: min.toDouble(),
               max: max.toDouble(),
@@ -150,19 +118,17 @@ class LandingRateLimitCard extends StatelessWidget {
               label: '$v',
               onChanged: (value.enabled && !saving) ? (x) => onChanged(value.copyWith(perMinute: x.round())) : null,
             ),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text('$min', style: AppType.meta(context).copyWith(color: c.textLight)),
-              Text('$max', style: AppType.meta(context).copyWith(color: c.textLight)),
-            ]),
           ]),
         ),
-        const SizedBox(height: AppSpace.md),
-        AppButton.primary(
-          label: t('حفظ', 'Save'),
-          icon: Icons.check_rounded,
-          busy: saving,
-          expand: true,
-          onPressed: dirty && !saving ? onSave : null,
+        const SizedBox(height: AppSpace.xs),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.primary(
+            label: t('حفظ', 'Save'),
+            icon: Icons.check_rounded,
+            busy: saving,
+            onPressed: dirty && !saving ? onSave : null,
+          ),
         ),
       ]),
     );
@@ -242,26 +208,31 @@ class LandingTestimonialsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _SectionHead(
-          icon: Icons.format_quote_rounded,
-          title: t('آراء الطلاب في الصفحة الرئيسية', 'Testimonials on the landing page'),
-          subtitle: t(
-              'تقييمات حقيقية كتبها الطلاب فقط، وتظهر بالاسم الأول مع حرف من اسم العائلة. اسحب لإعادة الترتيب.',
-              'Only real reviews students wrote, shown as first name + initial. Drag to reorder.'),
-        ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('a2e_site_reviews_title'.tr, style: AppType.section(context))),
+          Flexible(
+            child: AppStatusBadge(
+              label: '${reviews.length} ${'a2e_site_of'.tr} $kLandingMaxTestimonials',
+              tone: AppTone.info,
+              dense: true,
+            ),
+          ),
+        ]),
+        const SizedBox(height: AppSpace.xs),
+        Text('a2e_site_reviews_line'.tr, style: AppType.meta(context)),
+        const SizedBox(height: AppSpace.sm),
         if (reviews.isEmpty)
           Container(
             width: double.infinity,
-            margin: const EdgeInsets.symmetric(vertical: AppSpace.xs),
             padding: const EdgeInsets.all(AppSpace.md),
             decoration: BoxDecoration(
               color: c.inputBg,
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: c.divider),
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              border: Border.all(color: c.divider, width: AppBorder.hairline),
             ),
             child: Column(children: [
-              Icon(Icons.rate_review_outlined, size: 30, color: c.textLight),
+              Icon(Icons.rate_review_outlined, size: AppIconSize.xl, color: c.textLight),
               const SizedBox(height: AppSpace.xs),
               Text(
                 t('لم تُختر أي تقييمات — يبقى هذا القسم مخفياً في الصفحة الرئيسية حتى تختار تقييمات حقيقية.',
@@ -283,56 +254,108 @@ class LandingTestimonialsCard extends StatelessWidget {
               final r = reviews[i];
               return Padding(
                 key: ValueKey('landing_review_${r.id}'),
-                padding: const EdgeInsets.only(bottom: AppSpace.xs),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: LandingReviewPreview(review: r)),
-                  Column(children: [
-                    ReorderableDragStartListener(
-                      index: i,
-                      child: SizedBox(
-                        width: AppTouch.min,
-                        height: AppTouch.min,
-                        child: Icon(Icons.drag_indicator_rounded, color: c.textMedium, semanticLabel: t('اسحب لإعادة الترتيب', 'Drag to reorder')),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: t('إزالة', 'Remove'),
-                      icon: Icon(Icons.close_rounded, color: c.danger),
-                      onPressed: saving ? null : () => onRemove(r.id),
-                    ),
-                  ]),
-                ]),
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                child: LandingReviewRow(
+                  review: r,
+                  index: i,
+                  onRemove: saving ? null : () => onRemove(r.id),
+                ),
               );
             },
           ),
         const SizedBox(height: AppSpace.xs),
-        Text(
-          countText(reviews.length,
-                  ar1: 'تقييم واحد مختار',
-                  ar2: 'تقييمان مختاران',
-                  arFew: '${reviews.length} تقييمات مختارة',
-                  arMany: '${reviews.length} تقييماً مختاراً',
-                  ar0: 'لا تقييمات مختارة',
-                  en1: '1 review chosen',
-                  en: '${reviews.length} reviews chosen',
-                  en0: 'No reviews chosen') +
-              t(' (الحد الأقصى $kLandingMaxTestimonials)', ' (max $kLandingMaxTestimonials)'),
-          style: AppType.meta(context).copyWith(color: c.textMedium),
-        ),
-        const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          AppButton.secondary(
+          AppButton.primary(
             label: t('إضافة تقييمات', 'Add reviews'),
             icon: Icons.add_rounded,
             onPressed: saving ? null : onAdd,
           ),
-          AppButton.primary(
+          AppButton.secondary(
             label: t('حفظ الترتيب', 'Save testimonials'),
-            icon: Icons.check_rounded,
             busy: saving,
             onPressed: dirty && !saving ? onSave : null,
           ),
         ]),
+      ]),
+    );
+  }
+}
+
+/// One featured review as a row: the drag handle, the initial, the name and stars, the course / teacher, the text,
+/// and Remove at the end.
+class LandingReviewRow extends StatelessWidget {
+  const LandingReviewRow({super.key, required this.review, required this.index, this.onRemove});
+
+  final LandingReview review;
+  final int index;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final r = review;
+    final k = c.kit.role(AppRoleAccent.superAdmin);
+    final name = r.displayName.trim();
+    final danger = appKitTone(context, AppTone.danger);
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xxs, AppSpace.sm, AppSpace.sm, AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.divider, width: AppBorder.hairline),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ReorderableDragStartListener(
+          index: index,
+          child: SizedBox(
+            width: AppSpace.xl,
+            height: AppTouch.min,
+            child: Icon(Icons.drag_indicator_rounded, size: AppIconSize.md, color: c.textLight, semanticLabel: t('اسحب لإعادة الترتيب', 'Drag to reorder')),
+          ),
+        ),
+        Container(
+          width: AppSpace.xl,
+          height: AppSpace.xl,
+          margin: const EdgeInsets.only(top: AppSpace.xxs),
+          decoration: BoxDecoration(gradient: LinearGradient(colors: [k.btnA, k.btnB]), shape: BoxShape.circle),
+          alignment: Alignment.center,
+          child: Text(name.isEmpty ? '?' : name.characters.first, style: AppType.label(context).copyWith(color: k.btnFg, fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              _ownText(r.displayName, AppType.row(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark)),
+              _StarRow(r.stars),
+            ]),
+            if (r.subject != null) ...[
+              const SizedBox(height: AppSpace.xxs),
+              _subjectChip(context, r),
+            ],
+            const SizedBox(height: AppSpace.xxs),
+            _ownText(r.text, AppType.body(context).copyWith(color: c.textDark, height: 1.6), maxLines: 4, fill: true),
+          ]),
+        ),
+        const SizedBox(width: AppSpace.xs),
+        Semantics(
+          button: true,
+          label: t('إزالة', 'Remove'),
+          child: Material(
+            color: c.cardBg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.chip),
+              side: BorderSide(color: danger.color.withValues(alpha: .4), width: AppBorder.hairline),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.chip),
+              onTap: onRemove,
+              child: SizedBox.square(
+                dimension: AppSpace.xl + AppSpace.xxs,
+                child: Icon(Icons.close_rounded, size: AppIconSize.md, color: danger.ink),
+              ),
+            ),
+          ),
+        ),
       ]),
     );
   }
@@ -376,10 +399,10 @@ class LandingAdminBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      LandingRateLimitCard(
-        value: rate,
-        min: minPerMinute,
-        max: maxPerMinute,
+      LandingProtectionTab(
+        rate: rate,
+        minPerMinute: minPerMinute,
+        maxPerMinute: maxPerMinute,
         dirty: rateDirty,
         saving: savingRate,
         onChanged: onRate,
@@ -396,6 +419,50 @@ class LandingAdminBody extends StatelessWidget {
         onSave: onSaveList,
       ),
     ]);
+  }
+}
+
+/// The Protection tab: the rate-limit card and, beside it on wide windows, what a visitor over the limit sees.
+class LandingProtectionTab extends StatelessWidget {
+  const LandingProtectionTab({
+    super.key,
+    required this.rate,
+    required this.minPerMinute,
+    required this.maxPerMinute,
+    required this.dirty,
+    required this.saving,
+    required this.onChanged,
+    required this.onSave,
+  });
+
+  final LandingRateLimit rate;
+  final int minPerMinute, maxPerMinute;
+  final bool dirty, saving;
+  final ValueChanged<LandingRateLimit> onChanged;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = LandingRateLimitCard(
+      value: rate,
+      min: minPerMinute,
+      max: maxPerMinute,
+      dirty: dirty,
+      saving: saving,
+      onChanged: onChanged,
+      onSave: onSave,
+    );
+    final note = SupNote(text: 'a2e_site_prot_note'.tr, tone: AppTone.info);
+    return LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth < AppWidth.form.max + AppSpace.xxl) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [card, const SizedBox(height: AppSpace.md), note]);
+      }
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: card),
+        const SizedBox(width: AppSpace.md),
+        Expanded(child: note),
+      ]);
+    });
   }
 }
 
