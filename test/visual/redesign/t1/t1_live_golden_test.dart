@@ -80,39 +80,6 @@ class _Board extends StatelessWidget {
   }
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile(this.name, {this.hand = false, this.muted = true});
-
-  final String name;
-  final bool hand, muted;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 140,
-        padding: const EdgeInsets.all(AppSpace.sm),
-        decoration: BoxDecoration(
-          color: LivePalette.surface,
-          borderRadius: BorderRadius.circular(AppRadius.tile),
-          border: Border.all(color: LivePalette.glassBorder, width: AppBorder.hairline),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                CircleAvatar(radius: AppSpace.lg, backgroundColor: LivePalette.avatarColor(name), child: Text(name.characters.first)),
-                if (hand) const PositionedDirectional(top: -AppSpace.sm, start: -AppSpace.sm, child: Text('✋')),
-              ],
-            ),
-            const SizedBox(height: AppSpace.xs),
-            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: LivePalette.textHigh)),
-            Icon(muted ? Icons.mic_off_outlined : Icons.mic_none_rounded, size: AppIconSize.sm, color: LivePalette.textMid),
-          ],
-        ),
-      );
-}
-
 List<LiveControlAction> _actions() => [
       LiveControlAction(key: const ValueKey('live_room.mic'), icon: Icons.mic_none_rounded, label: _t('الميكروفون', 'Microphone'), active: true, onTap: () {}),
       LiveControlAction(key: const ValueKey('live_room.camera'), icon: Icons.videocam_outlined, label: _t('الكاميرا', 'Camera'), active: true, onTap: () {}),
