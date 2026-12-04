@@ -667,7 +667,6 @@ class _IncomeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final palette = appChartPalette(context);
     final main = data.mainCurrency;
     final recent = data.recent(15);
     final revenue = main == null
@@ -689,8 +688,6 @@ class _IncomeCard extends StatelessWidget {
             label: 'a2h_sub_income'.tr,
             value: supMoney(subAmount),
             currency: subCur,
-            bars: [for (final p in recent) p.enrollments.toDouble()],
-            barColor: palette.first,
             caption: 'a2h_sub_caption'.tr.replaceAll('{n}', supMoney(data.activeSubscriptions)),
           );
     return AppSectionCard(
