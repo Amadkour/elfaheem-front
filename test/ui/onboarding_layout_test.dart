@@ -5,7 +5,7 @@ import 'package:flutter_education_app/features/onboarding/onboarding_screen.dart
 import 'package:flutter_education_app/features/onboarding/onboarding_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:flutter_education_app/features/auth/auth_widgets.dart' show AuthButton;
+
 
 import 'layout_harness.dart';
 
@@ -30,7 +30,7 @@ void main() {
   testWidgets('OnboardingScreen last page', (tester) async {
     await expectNoLayoutErrors(tester, () => OnboardingScreen(onLanguage: (_) {}, onFinish: () {}), scaffold: false, act: (t) async {
       for (var i = 0; i < 2; i++) {
-        await t.tap(find.byType(AuthButton), warnIfMissed: false);
+        await t.tap(find.byKey(const ValueKey('onboarding.next')), warnIfMissed: false);
         await t.pump(const Duration(milliseconds: 400));
       }
     });

@@ -27836,5 +27836,8 @@
   "s7m_pay_check": {"en": "Check again", "ar": "تحقّق مرة ثانية"},
   "s7m_pay_later": {"en": "Later", "ar": "لاحقًا"},
   "s7m_pay_card_sub": {"en": "On the payment provider's secure page", "ar": "على صفحة الدفع الآمنة"},
-  "s7m_pay_points_sub": {"en": "You need {n} points", "ar": "تحتاج {n} نقطة"}
+  "s7m_pay_points_sub": {"en": "You need {n} points", "ar": "تحتاج {n} نقطة"},
+  "s7a_gs_kicker": {"en": "Welcome", "ar": "هلا فيك"},
+  "s7a_gs_hero": {"en": "Try first, sign up when you're sure", "ar": "جرّب أول، وسجّل لما تقتنع"},
+  "s7a_gs_squiggle": {"en": "sure", "ar": "تقتنع"}
 }
