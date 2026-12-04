@@ -119,11 +119,13 @@ class _ParentAlertsPageState extends State<ParentAlertsPage> {
             }),
       subtitle: unread == 0 ? 'pa_alerts_all_read'.tr : paFmt('pa_alerts_unread', {'n': appDigits('$unread')}),
       statsOnPhone: true,
+      statColumns: 4,
       stats: [
         for (final k in _prios)
-          AppHeroStat(
+          PaHeroStat(
             key: ValueKey('pa.alerts.prio.$k'),
-            icon: Icons.circle,
+            dot: _prioTone(context, k).color,
+            valueFirst: true,
             label: 'pl_prio_$k'.tr + (p.priority == k ? ' ✓' : ''),
             value: appDigits('${counts[k]}'),
             onTap: () => p.setPriority(k),

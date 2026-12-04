@@ -193,7 +193,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
                 : _offer(context, _options),
           );
     return BasePage(
-      appBar: ScreenAppBar(title: 'pa_book_for_child'.tr),
+      appBar: ScreenAppBar(title: 'pa_book_for_child'.tr, actions: paBarTools(context)),
       child: Column(children: [
         PaSwitcherBand(showAll: false, selectedId: _child, onSelect: (id) => setState(() {
               _child = id;

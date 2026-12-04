@@ -64,7 +64,7 @@ class ParentChildReportScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => paRole(BasePage(
-        appBar: ScreenAppBar(title: 'pa_report_of'.tr.replaceAll('{name}', studentName.split(' ').first)),
+        appBar: ScreenAppBar(title: 'pa_report_of'.tr.replaceAll('{name}', studentName.split(' ').first), actions: paBarTools(context)),
         child: Column(children: [
           PaSwitcherBand(
             showAll: false,

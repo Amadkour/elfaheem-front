@@ -290,7 +290,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
         Icons.link_rounded,
         'pl_tab_link',
         () => _refresh('link'),
-        _lazy('link', _ParentTab(titleKey: 'pl_tab_link', epoch: _epochs['link'], width: AppWidth.reading, child: const ParentLinkPage())),
+        _lazy('link', _ParentTab(titleKey: 'pl_tab_link', epoch: _epochs['link'], width: AppWidth.full, child: const ParentLinkPage())),
         attentionKeys: const [AttentionTabs.parentLink],
         section: 'shell_section_children',
       ),
@@ -435,8 +435,11 @@ class _ParentTab extends StatelessWidget {
         actions: ShellChrome.ownsHeaderOf(context)
             ? const []
             : [
-                const ChatEntryIcon(),
-                NotificationIcon(unreadCount: context.select<NotificationsProvider, int>((p) => p.unreadCount)),
+                // the shell's phone tools for the parent (Pa2 `mtools`): messages, the bell, the avatar menu
+                ShellPhoneTools(
+                  helpPageId: helpPageId,
+                  unread: context.select<NotificationsProvider, int>((p) => p.unreadCount),
+                ),
               ],
       ),
       // on a wide window the shell's top bar carries the chips (DashboardItem.barAccessory)

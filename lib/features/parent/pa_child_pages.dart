@@ -123,7 +123,7 @@ class _ParentChildPageState extends State<ParentChildPage> {
             : AppEmpty(icon: Icons.person_off_outlined, title: 'pl_no_children'.tr))
         : _page(context, row, p!.profiles[widget.childId], p.profiles.containsKey(widget.childId), _overview(context, widget.childId));
     return BasePage(
-      appBar: ScreenAppBar(title: name.split(' ').first),
+      appBar: ScreenAppBar(title: name.split(' ').first, actions: paBarTools(context)),
       child: Column(children: [
         PaSwitcherBand(showAll: false, selectedId: widget.childId, onSelect: _switch),
         Expanded(child: body),
@@ -245,7 +245,7 @@ class _ParentChildPageState extends State<ParentChildPage> {
           style: AppType.meta(context),
         ),
         const SizedBox(height: AppSpace.xs),
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
           AppButton.ghost(
             key: ValueKey('pa.child.panel.$id'),
             label: 'pa_as_child_sees'.tr,
@@ -253,12 +253,12 @@ class _ParentChildPageState extends State<ParentChildPage> {
             size: AppButtonSize.sm,
             onPressed: () => EntityNavigator.open(context, EntityRef(EntityKind.student, id, label: name)),
           ),
+          // Pa2Kids `.kd-revoke`: a red, underlined text link (a destructive step, never a button)
           if (canRevoke)
-            AppButton.ghost(
+            PaDangerLink(
               key: ValueKey('consent.revoke.$id'),
               label: 'pa_withdraw_consent'.tr,
-              size: AppButtonSize.sm,
-              onPressed: () async {
+              onTap: () async {
                 final p = context.read<ParentLinkProvider>();
                 if (await revokeParentConsentFlow(context, id, name)) await p.refreshChildrenAndRequests();
               },
@@ -536,7 +536,7 @@ class ParentChildCoursePage extends StatelessWidget {
       ],
     );
     return BasePage(
-      appBar: ScreenAppBar(title: 'pa_course'.tr),
+      appBar: ScreenAppBar(title: 'pa_course'.tr, actions: paBarTools(context)),
       child: PaHeroPage(
         hero: hero,
         body: PaColumns(
