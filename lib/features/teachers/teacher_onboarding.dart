@@ -32,6 +32,7 @@ import 'package:flutter_education_app/features/admin/admin_required_documents_pa
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/features/quran/quran_api.dart' show kQuranTabKey;
 import 'package:flutter_education_app/features/quran/quran_teacher_hub.dart' show QuranTeacherHubPage;
+import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart' show T2bHeroFigures;
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
 import 'package:flutter_education_app/features/teachers/teacher_dashboard.dart' show TeacherDashboardPage;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
@@ -212,13 +213,14 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
       onRefresh: _load,
       hero: AppHero(
         title: t('ملفك يظهر في صفحة «المعلمين» للطلاب', 'Your profile shows on the Teachers page for students'),
-        stats: p != null && p.approved && !packagesOff()
-            ? [
+        // the figures in one row on every width (Tea2Teach hub)
+        bottom: p != null && p.approved && !packagesOff()
+            ? T2bHeroFigures(stats: [
                 AppHeroStat(value: '${pk.length}', label: t('باقات', 'Packages')),
                 AppHeroStat(value: '$seats', label: t('طالب حجز', 'Students booked')),
                 AppHeroStat(value: '$waiting', label: t('في قائمة الانتظار', 'On the waiting list')),
-              ]
-            : const [],
+              ])
+            : null,
       ),
       children: body,
     );

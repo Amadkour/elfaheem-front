@@ -132,7 +132,7 @@ class T2bHeroFigures extends StatelessWidget {
         Widget row(List<AppHeroStat> s) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               for (var i = 0; i < s.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.xs), Expanded(child: s[i])],
             ]);
-        if (box.maxWidth >= _wideFrom || stats.length <= 3) return row(stats);
+        if (box.maxWidth >= _wideFrom) return row(stats);
         if (box.maxWidth >= _oneRowFrom) {
           // a phone: four small glass tiles in one row, the label free to take two lines (the reference)
           return IntrinsicHeight(
