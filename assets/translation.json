@@ -27747,5 +27747,9 @@
   "sc2_more_weeks": {"en": "Show two more weeks", "ar": "اعرض أسبوعين زيادة"},
   "sc2_past": {"en": "Past", "ar": "اللي فاتت"},
   "sc2_invite_title": {"en": "Invitation for you", "ar": "دعوة لك"},
-  "sc2_invite_open": {"en": "See the invitation", "ar": "شوف الدعوة"}
+  "sc2_invite_open": {"en": "See the invitation", "ar": "شوف الدعوة"},
+  "sc2_chat_kicker": {"en": "Messages", "ar": "الرسائل"},
+  "sc2_chat_title": {"en": "Talk to your teachers", "ar": "كلّم معلمينك"},
+  "sc2_chat_calm": {"en": "No new messages", "ar": "ما عندك رسائل جديدة"},
+  "sc2_chat_new": {"en": "New message", "ar": "رسالة جديدة"}
 }

@@ -143,6 +143,9 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
     // a teacher's messages wear the teacher hero (redesign T2b, Tea2Chat): what is waiting, New message, and the
     // list's filters as its pills; the list's own chips step aside
     final teacher = _isTeacher(context);
+    // a student's messages wear the student hero (redesign Stu1Comm?screen=chat): "Talk to your teachers", what is new
+    // and New message; the list keeps its own search and chips
+    final student = !teacher && _isStudent(context);
     final page = BasePage(
       child: SafeArea(
         child: LayoutBuilder(builder: (context, box) {
@@ -160,10 +163,13 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
                 onBack: Navigator.of(context).canPop() ? () => Navigator.of(context).maybePop() : null,
                 heroFilters: teacher,
               );
-              Widget withHero(Widget body) => !teacher
+              Widget withHero(Widget body) => !teacher && !student
                   ? body
                   : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      T2bChatHero(hub: _hub, onNewChat: _newChat),
+                      if (teacher)
+                        T2bChatHero(hub: _hub, onNewChat: _newChat)
+                      else
+                        ScChatHero(unread: _hub.conversations.where((c) => c.unread > 0).length, onNewChat: _newChat),
                       Expanded(child: body),
                     ]);
               if (!split) {
@@ -190,7 +196,16 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
         }),
       ),
     );
+    if (student) return AppAreaScope(area: AppArea.chat, child: page);
     return teacher ? T2Scope(child: page) : page;
+  }
+
+  bool _isStudent(BuildContext context) {
+    try {
+      return context.read<MyAuthProvider>().currentUser?.role == 'student';
+    } on ProviderNotFoundException {
+      return false;
+    }
   }
 
   bool _isTeacher(BuildContext context) {
@@ -199,6 +214,39 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
     } on ProviderNotFoundException {
       return false;
     }
+  }
+}
+
+/// A student's messages hero (Stu1Comm chat, plain values): "Talk to your teachers", how many chats have something
+/// new, and New message (the page's one filled button: the end side on wide, under the words on a phone).
+class ScChatHero extends StatelessWidget {
+  const ScChatHero({super.key, required this.unread, required this.onNewChat});
+
+  final int unread;
+  final VoidCallback onNewChat;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= kChatSplitFrom;
+    final newButton = AppButton.primary(
+        key: const ValueKey('chat.hero.new'), label: 'sc2_chat_new'.tr, icon: Icons.add_rounded, onPressed: onNewChat);
+    return AppHero(
+      overlap: false,
+      wipe: false,
+      kicker: wide ? 'sc2_chat_kicker'.tr : null,
+      title: 'sc2_chat_title'.tr,
+      subtitle: unread == 0
+          ? 'sc2_chat_calm'.tr
+          : countText(unread,
+              ar1: 'عندك رسالة جديدة',
+              ar2: 'عندك رسالتين جديدة',
+              arFew: 'عندك {n} رسائل جديدة',
+              arMany: 'عندك {n} رسالة جديدة',
+              en1: 'You have 1 new message',
+              en: 'You have {n} new messages'),
+      trailing: wide ? Align(alignment: AlignmentDirectional.centerEnd, child: newButton) : null,
+      actions: [if (!wide) Align(alignment: AlignmentDirectional.centerStart, child: newButton)],
+    );
   }
 }
 
