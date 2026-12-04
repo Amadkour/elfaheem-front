@@ -99,7 +99,8 @@ Future<void> _frames(WidgetTester tester, [int n = 8]) async {
 const kitGoldenSizes = [Size(390, 844), Size(1360, 900)];
 
 /// Renders [build] for every size × language × brightness into `goldens/<name>_<w>_<lang>_<mode>.png`. [grow]: the
-/// window grows to show the whole scroll extent. [act] runs before the capture (open a sheet).
+/// window grows to show the whole scroll extent. [act] runs before the capture (open a sheet). [root]: capture the whole
+/// app, the root overlay too (a sheet or dialog [act] opened).
 Future<void> kitRender(
   WidgetTester tester,
   String name,
@@ -111,6 +112,7 @@ Future<void> kitRender(
   bool grow = true,
   bool scaffold = true,
   Future<void> Function(WidgetTester tester)? act,
+  bool root = false,
 }) async {
   final prevLang = AppConfig.lang;
   debugDisableShadows = false;
@@ -142,7 +144,7 @@ Future<void> kitRender(
           }
           expect(tester.takeException(), isNull);
           await expectLater(
-            find.byKey(_shot),
+            root ? find.byType(MaterialApp) : find.byKey(_shot),
             matchesGoldenFile('goldens/${name}_${size.width.toInt()}_${lang}_${dark ? 'dark' : 'light'}.png'),
           );
         }

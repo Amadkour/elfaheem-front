@@ -32,6 +32,7 @@ import 'package:flutter_education_app/features/admin/admin_required_documents_pa
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/features/quran/quran_api.dart' show kQuranTabKey;
 import 'package:flutter_education_app/features/quran/quran_teacher_hub.dart' show QuranTeacherHubPage;
+import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart' show T2bHeroFigures;
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
 import 'package:flutter_education_app/features/teachers/teacher_dashboard.dart' show TeacherDashboardPage;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
@@ -151,6 +152,8 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
                     subjects: teacherPackageSubjects(p),
                     recurrenceSlot: widget.recurrenceSlot,
                     onChanged: _load,
+                    // "New package" sits in the hero while there are packages (Tea2Teach hub)
+                    newButton: pk.isEmpty,
                   )
                 : AppBanner(
                     key: ValueKey('teacher.hub.packages_locked.${p.status}'),
@@ -212,13 +215,31 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
       onRefresh: _load,
       hero: AppHero(
         title: t('ملفك يظهر في صفحة «المعلمين» للطلاب', 'Your profile shows on the Teachers page for students'),
-        stats: p != null && p.approved && !packagesOff()
-            ? [
+        // the one filled button above the fold (Tea2Teach hub); an empty list keeps its own
+        actions: [
+          if (p != null && p.approved && !packagesOff() && pk.isNotEmpty)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton.primary(
+                key: const ValueKey('package.new'),
+                label: t('باقة جديدة', 'New package'),
+                icon: Icons.add_rounded,
+                onPressed: () async {
+                  final r = await openPackageWizard(context,
+                      api: _api, subjects: teacherPackageSubjects(p), recurrenceSlot: widget.recurrenceSlot);
+                  if (r != null && mounted) unawaited(_load());
+                },
+              ),
+            ),
+        ],
+        // the figures in one row on every width (Tea2Teach hub)
+        bottom: p != null && p.approved && !packagesOff()
+            ? T2bHeroFigures(stats: [
                 AppHeroStat(value: '${pk.length}', label: t('باقات', 'Packages')),
                 AppHeroStat(value: '$seats', label: t('طالب حجز', 'Students booked')),
                 AppHeroStat(value: '$waiting', label: t('في قائمة الانتظار', 'On the waiting list')),
-              ]
-            : const [],
+              ])
+            : null,
       ),
       children: body,
     );
@@ -352,12 +373,20 @@ class TeacherStatusCard extends StatelessWidget {
           const SizedBox(height: AppSpace.md),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: AppButton.primary(
-              key: const ValueKey('teacher.status.action'),
-              label: action,
-              icon: p.rejected ? Icons.edit_rounded : Icons.arrow_forward_rounded,
-              onPressed: onTap,
-            ),
+            // an approved profile's "Edit" is a quiet button: the hero's "New package" is the page's one filled button
+            child: p.approved
+                ? AppButton.secondary(
+                    key: const ValueKey('teacher.status.action'),
+                    label: action,
+                    icon: Icons.edit_outlined,
+                    onPressed: onTap,
+                  )
+                : AppButton.primary(
+                    key: const ValueKey('teacher.status.action'),
+                    label: action,
+                    icon: p.rejected ? Icons.edit_rounded : Icons.arrow_forward_rounded,
+                    onPressed: onTap,
+                  ),
           ),
         ],
       ]),

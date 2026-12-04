@@ -581,7 +581,7 @@ class _ShapeRow extends StatelessWidget {
           onTap: () => onShape(s),
           child: Container(
             constraints: const BoxConstraints(minHeight: AppTouch.min, minWidth: AppTouch.min),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: on ? c.cardBg : null,
@@ -607,12 +607,15 @@ class _ShapeRow extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(AppSpace.xxs),
           decoration: BoxDecoration(color: c.kit.track, borderRadius: BorderRadius.circular(AppRadius.pill)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(child: option(SelfViewShape.box, 't1_lv_shape_box'.tr)),
-              Flexible(child: option(SelfViewShape.circle, 't1_lv_shape_circle'.tr)),
-            ],
+          // two hugging pills beside the label; IntrinsicWidth keeps the track as wide as its pills, the Flexibles
+          // let them ellipsize on the narrowest phone
+          child: IntrinsicWidth(
+            child: Row(
+              children: [
+                Flexible(child: option(SelfViewShape.box, 't1_lv_shape_box'.tr)),
+                Flexible(child: option(SelfViewShape.circle, 't1_lv_shape_circle'.tr)),
+              ],
+            ),
           ),
         ),
       ],

@@ -45,7 +45,7 @@ import 'package:flutter_education_app/features/profile/public_profile/public_pro
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_view.dart';
 import 'package:flutter_education_app/design/app_header.dart' show AppHeader;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
-import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart' show T2bHeroButton;
+import 'package:flutter_education_app/features/profile/teacher/t3_public_panel.dart';
 
 /// True when the signed-in person is [username] (a confirmed name): their link opens the owner's page.
 bool _isMe(BuildContext context, String username) {
@@ -216,30 +216,25 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         : (p == null
             ? const PublicProfileResult(PublicProfileStatus.notFound)
             : PublicProfileResult(PublicProfileStatus.found, profile: p));
-    final view = PublicProfileView(
-      result: result,
-      onRetry: _load,
-      onOpenCourse: (c) {
-        final id = int.tryParse(c.id);
-        if (id != null) AppNavigator.openCourse(id);
-      },
-      onOpenCourseId: (id) => AppNavigator.openCourse(id),
-      ownerPanel: m == null
-          ? null
-          : ProfileOwnerPanel(
-              mine: m,
-              busy: _busy,
-              onPublic: (v) => _save(isPublic: v),
-              onField: (k, v) => _save(fields: {k: v}),
-              onEdit: _edit,
-              onShare: share,
-              onAccount: () => Navigator.of(context).pushNamed('/profile'),
-              onDocuments: _documents(),
-            ),
-    );
     // a teacher's own page (redesign T2b, Tea2Account public): the teacher hero says what this page is, with Edit
     // profile and Share on it; the page as visitors see it scrolls under it
     if (context.read<MyAuthProvider>().isTeacher) {
+      final teacherView = PublicProfileView(
+        result: result,
+        onRetry: _load,
+        onOpenCourse: (c) {
+          final id = int.tryParse(c.id);
+          if (id != null) AppNavigator.openCourse(id);
+        },
+        onOpenCourseId: (id) => AppNavigator.openCourse(id),
+        ownerPanel: m == null
+            ? null
+            : T3PublicLinksCard(
+                link: m.link != null && m.live ? m.link : null,
+                onDocuments: _documents(),
+                onAccount: () => Navigator.of(context).pushNamed('/profile'),
+              ),
+      );
       return T2Scope(
         child: BasePage(
           key: const ValueKey(kMyProfileFeatureKey),
@@ -253,19 +248,30 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                   wipe: false,
                   title: 't2_pub_headline'.tr,
                   subtitle: 't2_pub_sub'.tr,
-                  actions: [
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
-                        AppButton.primary(label: t('تعديل الملف', 'Edit profile'), icon: Icons.edit_outlined, onPressed: _edit),
-                        if (share != null) T2bHeroButton(label: t('مشاركة', 'Share'), icon: Icons.qr_code_2_rounded, onTap: share),
-                      ]),
-                    ),
-                  ],
+                  // Public, the sections, Edit and Share on one glass panel (Tea2Account public)
+                  bottom: m == null
+                      ? Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: AppButton.primary(label: t('تعديل الملف', 'Edit profile'), icon: Icons.edit_outlined, onPressed: _edit),
+                        )
+                      : T3PublicHeroPanel(
+                          isPublic: m.isPublic,
+                          status: m.live ? null : profilePublicStatus(m),
+                          busy: _busy,
+                          sections: [
+                            for (final k in m.available)
+                              if (k != 'stats' || !AppConfig.disableList.contains(kPublicStatsFeatureKey))
+                                (k, t3SectionChipLabel(k), m.fields[k] ?? false),
+                          ],
+                          onPublic: (v) => _save(isPublic: v),
+                          onSection: (k, v) => _save(fields: {k: v}),
+                          onEdit: _edit,
+                          onShare: share,
+                        ),
                 ),
               ),
             ],
-            body: view,
+            body: teacherView,
           ),
         ),
       );
@@ -321,6 +327,21 @@ String profileSectionLabel(String key) => switch (key) {
       _ => key,
     };
 
+/// What the public switch means right now (D-850): why the page cannot be reached, or who sees it.
+String profilePublicStatus(MyPublicProfile m) {
+    switch (m.blocked) {
+      case 'username_unconfirmed':
+        return t('أكّد اسم المستخدم من «تعديل الملف» ليصبح لك رابط عام.',
+            'Confirm your username in Edit profile to get a public link.');
+      case 'links_disabled':
+        return t('روابط الملفات العامة متوقفة حالياً على المنصة.', 'Public profile links are switched off on the platform right now.');
+      case 'account_incomplete':
+        return t('أكمل تسجيل حسابك ليصبح ملفك عاماً.', 'Finish setting up your account to make your profile public.');
+    }
+    if (!m.isPublic) return t('ملفك خاص: لا يراه أحد غيرك.', 'Your profile is private: only you can see it.');
+    return t('يراه أي شخص معه الرابط، حتى دون حساب.', 'Anyone with the link can see it, even without an account.');
+}
+
 /// The owner panel under the hero (D-850): public on / off with what it means right now, the sections, and the
 /// owner's actions. Plain values: the screen does the calls.
 class ProfileOwnerPanel extends StatelessWidget {
@@ -342,20 +363,7 @@ class ProfileOwnerPanel extends StatelessWidget {
   final void Function(String key, bool value) onField;
   final VoidCallback? onEdit, onShare, onAccount, onDocuments;
 
-  String _status() {
-    final m = mine;
-    switch (m.blocked) {
-      case 'username_unconfirmed':
-        return t('أكّد اسم المستخدم من «تعديل الملف» ليصبح لك رابط عام.',
-            'Confirm your username in Edit profile to get a public link.');
-      case 'links_disabled':
-        return t('روابط الملفات العامة متوقفة حالياً على المنصة.', 'Public profile links are switched off on the platform right now.');
-      case 'account_incomplete':
-        return t('أكمل تسجيل حسابك ليصبح ملفك عاماً.', 'Finish setting up your account to make your profile public.');
-    }
-    if (!m.isPublic) return t('ملفك خاص: لا يراه أحد غيرك.', 'Your profile is private: only you can see it.');
-    return t('يراه أي شخص معه الرابط، حتى دون حساب.', 'Anyone with the link can see it, even without an account.');
-  }
+  String _status() => profilePublicStatus(mine);
 
   @override
   Widget build(BuildContext context) {
