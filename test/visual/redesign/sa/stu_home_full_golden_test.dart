@@ -189,6 +189,46 @@ Map<String, dynamic> stuMyCourses() {
   return {'items': items, 'total': items.length};
 }
 
+/// The student's schedule (StuSchedule's list): a class that ended, the live maths class, tonight's exam, an
+/// empty tomorrow, Thursday's English class and a meeting invitation; a few other days for the strip's dots.
+Map<String, dynamic> stuCalendar(DateTime nowUtc) {
+  final now = nowUtc.toLocal();
+  final day = DateTime(now.year, now.month, now.day);
+  DateTime at(int d, int h, [int m = 0]) => day.add(Duration(days: d, hours: h, minutes: m));
+  Map<String, dynamic> ev(String id, String source, String title, DateTime s, int minutes,
+          {String? subtitle, int? courseId, int? meetingId, String? mode, String? myStatus, String? kind}) =>
+      {
+        'id': id,
+        'source': source,
+        'title': title,
+        'starts_at': _iso(s),
+        'ends_at': _iso(s.add(Duration(minutes: minutes))),
+        'subtitle': ?subtitle,
+        'course_id': ?courseId,
+        'meeting_id': ?meetingId,
+        'mode': ?mode,
+        'my_status': ?myStatus,
+        'kind': ?kind,
+      };
+  final live = nowUtc.subtract(const Duration(minutes: 12)).toLocal();
+  return {
+    'items': [
+      ev('session:5', 'course_session', _t('الفيزياء: مراجعة الفصل', 'Physics: chapter review'), at(0, 16).isBefore(live) ? at(0, 16) : live.subtract(const Duration(hours: 2)), 50,
+          subtitle: _t('أ. فهد المطيري', 'Mr. Fahad Al-Mutairi'), courseId: 2),
+      ev('session:7', 'course_session', _t('الرياضيات: الدوال الأسية', 'Maths: exponential functions'), live, 50,
+          subtitle: _t('أ. ماجد الشهري', 'Mr. Majed Al-Shehri'), courseId: 1, mode: 'online'),
+      ev('exam:3', 'exam', _t('اختبار الدوال', 'Functions quiz'), live.add(const Duration(hours: 2)), 30,
+          subtitle: _t('الرياضيات ٢ ث، ٢٠ سؤال', 'Maths 2, 20 questions'), courseId: 1),
+      ev('session:9', 'course_session', _t('الإنجليزي: Unit 5', 'English: Unit 5'), at(2, 16), 50,
+          subtitle: _t('أ. خالد العتيبي', 'Mr. Khalid Al-Otaibi'), courseId: 3, mode: 'online'),
+      ev('m:11', 'meeting', _t('مذاكرة الفيزياء', 'Physics study group'), at(2, 21), 40,
+          meetingId: 11, mode: 'online', myStatus: 'pending', subtitle: _t('من عبدالعزيز القحطاني', 'From Abdulaziz')),
+      ev('session:4', 'course_session', _t('الكيمياء: المادة', 'Chemistry: matter'), at(-2, 17), 50, courseId: 5),
+      ev('session:3', 'course_session', _t('القدرات: النسبة', 'Qudurat: ratio'), at(-1, 18), 50, courseId: 4),
+    ],
+  };
+}
+
 late StorageService _storage;
 
 String _pubCache() =>
@@ -202,6 +242,7 @@ Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, {S
     ...homeRoutes(),
     'GET /api/v1/me/home': (_) => stuHomePayload(now),
     'GET /api/v1/my-enrolled-courses': (_) => stuMyCourses(),
+    'GET /api/v1/me/calendar': (_) => stuCalendar(now),
   }, fallback: (_) => const <String, dynamic>{}, latency: const Duration(milliseconds: 5));
   api.install();
   AppModeController.applyContext = (_) {};

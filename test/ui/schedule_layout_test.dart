@@ -12,6 +12,7 @@ import 'package:flutter_education_app/features/calendar/schedule_logic.dart';
 import 'package:flutter_education_app/features/calendar/schedule_page.dart';
 import 'package:flutter_education_app/features/calendar/schedule_parts.dart';
 import 'package:flutter_education_app/features/calendar/schedule_store.dart';
+import 'package:flutter_education_app/features/calendar/student_schedule_parts.dart' show StuSchRow;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -322,7 +323,8 @@ void main() {
         tester,
         SchedulePage(api: _Api(), store: CalendarStore(), now: _now, initialView: CalView.agenda, liveKeys: const {}, role: 'student', weeklyGet: (_) async => throw Exception('500')),
       );
-      expect(find.byType(CalAgendaTile), findsWidgets);
+      // a student's own list draws its rows as StuSchRow (Stu2Schedule)
+      expect(find.byType(StuSchRow), findsWidgets);
       expect(find.text('Could not load your schedule'), findsNothing);
     });
 
@@ -352,6 +354,7 @@ void main() {
           },
         ),
       );
+      await tester.dragUntilVisible(find.text('Business English'), find.byType(ListView).first, const Offset(0, -200));
       expect(find.text('Business English'), findsWidgets);
     });
 
