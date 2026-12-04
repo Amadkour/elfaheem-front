@@ -296,10 +296,15 @@ void main() {
       await tester.tap(find.text('a2j_cd_manage'.tr).last);
       await frames(tester, 4);
       for (final key in ['a2j_cd_code', 'a2j_cd_methods', 'a2j_cd_state']) {
-        await tester.scrollUntilVisible(find.text(key.tr), 200, scrollable: find.byType(Scrollable).last);
+        // the Management tab holds horizontal rows (code digits, method chips): the last Scrollable is not the sheet's
+        await tester.ensureVisible(find.text(key.tr, skipOffstage: false));
+        await frames(tester, 2);
         expect(find.text(key.tr), findsOneWidget, reason: key);
       }
-      await tester.tap(find.text('btn_edit'.tr).last);
+      // the sheet's head holds Edit (A2x/j); it may sit above the scrolled Management tab
+      await tester.ensureVisible(find.byKey(const ValueKey('course_manage_edit')));
+      await frames(tester, 2);
+      await tester.tap(find.byKey(const ValueKey('course_manage_edit')));
       await frames(tester, 12);
       expect(find.text('a2h2_edit_course'.tr), findsOneWidget); // A2x-h: the course drawer's title
       await tester.pumpWidget(const SizedBox());
