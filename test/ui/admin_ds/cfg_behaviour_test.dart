@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_buttons.dart';
+import 'package:flutter_education_app/design/app_kit.dart' show AppPrimaryButton;
 import 'package:flutter_education_app/design/app_inputs.dart' show AppField;
 import 'package:flutter_education_app/design/app_search_field.dart';
 import 'package:flutter_education_app/design/app_switch.dart';
@@ -178,10 +179,11 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('Live performance: Save is the header action and the section jump list is there', (tester) async {
+  // the reference (SupSystems live): Save sits in the page's save bar, the hero keeps Reset to recommended
+  testWidgets('Live performance: Save is the save bar action and the section jump list is there', (tester) async {
     await open(tester, const LiveSettingsPage());
-    expect(primary(tester).label, 'Save');
-    expect(primary(tester).onPressed, isNull);
+    // a clean form has nothing to save: the save bar (n unsaved changes, Discard, Save) only shows once something changed
+    expect(find.widgetWithText(AppPrimaryButton, 'Save'), findsNothing, reason: 'clean form: nothing to save');
     for (final s in ['Video', 'Cameras', 'Screen share', 'Audio', 'Recording']) {
       expect(find.text(s), findsWidgets);
     }
