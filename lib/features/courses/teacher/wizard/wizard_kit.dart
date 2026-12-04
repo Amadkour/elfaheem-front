@@ -562,3 +562,152 @@ class WzNote extends StatelessWidget {
     );
   }
 }
+
+/// A rounded dashed outline around [child] (the "add" buttons and the empty week days of Tea1Wizard).
+class WzDashedBox extends StatelessWidget {
+  const WzDashedBox({super.key, required this.child, this.color, this.radius = AppRadius.tile});
+
+  final Widget child;
+  final Color? color;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(foregroundPainter: _DashedOutline(color ?? context.colors.kit.line, radius), child: child);
+}
+
+class _DashedOutline extends CustomPainter {
+  _DashedOutline(this.color, this.radius);
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(AppBorder.strong / 2);
+    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.strong;
+    const dash = AppSpace.xs, gap = AppSpace.xxs;
+    for (final m in path.computeMetrics()) {
+      for (double d = 0; d < m.length; d += dash + gap) {
+        canvas.drawPath(m.extractPath(d, (d + dash).clamp(0, m.length)), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedOutline old) => old.color != color || old.radius != radius;
+}
+
+/// The full-width dashed "+ Add …" button under a list (tools, prerequisites, certificates).
+class WzAddButton extends StatelessWidget {
+  const WzAddButton({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    final radius = BorderRadius.circular(AppRadius.tile);
+    return Semantics(
+      button: true,
+      child: WzDashedBox(
+        color: set.a.withValues(alpha: .45),
+        child: Material(
+          color: set.tint.withValues(alpha: .5),
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppTouch.min),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(Icons.add_rounded, size: AppIconSize.md, color: set.ink),
+                  const SizedBox(width: AppSpace.xs),
+                  Flexible(child: Text(label, style: AppType.label(context).copyWith(color: set.ink))),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One item of a list the teacher builds (a tool, a prerequisite, a certificate): a glyph, the text and a remove ×.
+class WzItemRow extends StatelessWidget {
+  const WzItemRow({super.key, required this.icon, required this.text, required this.onRemove});
+
+  final IconData icon;
+  final String text;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.xxs),
+      constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.xs),
+      decoration: BoxDecoration(
+        color: c.inputBg,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.kit.line, width: AppBorder.strong),
+      ),
+      child: Row(children: [
+        ExcludeSemantics(child: Icon(icon, size: AppIconSize.md, color: c.textMedium)),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(child: Text(text, style: AppType.label(context).copyWith(color: c.textDark))),
+        IconButton(
+          tooltip: '${'remove'.tr} $text',
+          onPressed: onRemove,
+          icon: Icon(Icons.close_rounded, size: AppIconSize.md, color: c.textMedium),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A topic word: a pill on the area tint with a remove ×.
+class WzTagPill extends StatelessWidget {
+  const WzTagPill({super.key, required this.text, required this.onRemove});
+
+  final String text;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    final radius = BorderRadius.circular(AppRadius.pill);
+    return Material(
+      color: set.tint,
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onRemove,
+        child: Semantics(
+          button: true,
+          label: '${'remove'.tr} $text',
+          excludeSemantics: true,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(child: Text(text, style: AppType.label(context).copyWith(color: set.ink))),
+                const SizedBox(width: AppSpace.xs),
+                Icon(Icons.close_rounded, size: AppIconSize.sm, color: set.ink),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

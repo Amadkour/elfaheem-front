@@ -237,19 +237,36 @@ class WizardStepBody extends StatelessWidget {
         ),
         ParentComponent(
           featureKey: 'course_form.advanced',
+          // Tea1Wizard: the question at the start, a compact stepper at the end
           child: _card(WzHead(icon: Icons.schedule_rounded, title: 't1_wz_hours'.tr), [
-            Text('t1_wz_hours_q'.tr, style: AppType.meta(context)),
-            const SizedBox(height: AppSpace.sm),
-            CfHoursField(draft: draft),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpace.md,
+              runSpacing: AppSpace.sm,
+              children: [
+                Text('t1_wz_hours_q'.tr, style: AppType.meta(context)),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: AppWidth.control * 0.5),
+                  child: CfHoursField(draft: draft, compact: true),
+                ),
+              ],
+            ),
           ]),
         ),
+        if (CfLevelTagsFields.show(context, draft))
+          ParentComponent(
+            featureKey: 'course_form.advanced',
+            child: ParentComponent(
+              featureKey: 'course_form.relations',
+              child: _card(WzHead(icon: Icons.sell_outlined, title: 't1_wz_level_words'.tr), [const CfLevelTagsFields()]),
+            ),
+          ),
         ParentComponent(
           featureKey: 'course_form.advanced',
           child: ParentComponent(
             featureKey: 'course_form.relations',
-            child: _card(WzHead(icon: Icons.route_rounded, title: 'course_relations_title'.tr), [
-              CfRelationsFields(draft: draft, onOpenPath: actions.openPath),
-            ]),
+            child: _card(WzHead(icon: Icons.route_rounded, title: 't1_wz_path'.tr), [CfPathFields(onOpenPath: actions.openPath)]),
           ),
         ),
       ];

@@ -8,14 +8,14 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart' show EduGeoLabels;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/course_setup_views.dart';
-import 'package:flutter_education_app/features/courses/roadmap/roadmap_editor.dart' show RoadmapLevelChips, RoadmapTagsInput;
+import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart' show RoadmapDraft, roadmapLevels, roadmapLevelLabel;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_tab.dart' show roadmapAllowedHere;
 import 'package:flutter_education_app/features/courses/teacher/component/next_courses_field.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/recommended_courses_field.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_privacy_card.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/course_form_draft.dart';
-import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzOption, WzUnitField;
+import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzDashedBox, WzOption, WzTagPill, WzUnitField;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/quran/quran_api.dart' show quranOff;
 import 'package:flutter_education_app/utils/widget/primary_menue.dart';
@@ -201,15 +201,20 @@ class CfAudienceFields extends StatelessWidget {
   }
 }
 
-/// Expected hours.
+/// Expected hours. [compact]: the stepper alone (the wizard row draws the question beside it).
 class CfHoursField extends StatelessWidget {
-  const CfHoursField({super.key, required this.draft});
+  const CfHoursField({super.key, required this.draft, this.compact = false});
 
   final CourseFormDraft draft;
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) =>
-      AppNumberField(controller: draft.hours, label: 'expected_hours_label'.tr, min: 0, decimals: 1);
+  Widget build(BuildContext context) => compact
+      ? Semantics(
+          label: 'expected_hours_label'.tr,
+          child: AppNumberField(controller: draft.hours, min: 0, decimals: 1),
+        )
+      : AppNumberField(controller: draft.hours, label: 'expected_hours_label'.tr, min: 0, decimals: 1);
 }
 
 /// The discount: the percent (1 to 100) and how many days (empty: until the teacher stops it), side by side on a
@@ -254,37 +259,128 @@ class CfDiscountFields extends StatelessWidget {
       );
 }
 
-/// Course relations: next courses (or the Path tab's editor), level, topic words and recommended courses.
-class CfRelationsFields extends StatelessWidget {
-  const CfRelationsFields({super.key, required this.draft, required this.onOpenPath});
+/// Tea1Wizard "Level and keywords": the level as a segmented pill (no level · beginner · intermediate · advanced),
+/// the topic words as pills with a dashed "+ Add a word", and the line on why they matter. Personal courses only
+/// (D-120): [show] is false for an organization course.
+class CfLevelTagsFields extends StatefulWidget {
+  const CfLevelTagsFields({super.key});
 
-  final CourseFormDraft draft;
+  static bool show(BuildContext context, CourseFormDraft draft) => roadmapAllowedHere(context) && draft.course?.org == null;
+
+  @override
+  State<CfLevelTagsFields> createState() => _CfLevelTagsFieldsState();
+}
+
+class _CfLevelTagsFieldsState extends State<CfLevelTagsFields> {
+  final _ctrl = TextEditingController();
+  bool _adding = false;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _add(CourseFormProvider p) {
+    if (p.addTag(_ctrl.text)) {
+      _ctrl.clear();
+      setState(() => _adding = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<CourseFormProvider>();
+    const levels = <String?>[null, ...roadmapLevels];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      AppTabs(
+        key: const ValueKey('wizard.level'),
+        expand: true,
+        items: [for (final l in levels) AppTabItem(roadmapLevelLabel(l))],
+        index: levels.indexOf(p.level).clamp(0, levels.length - 1),
+        onChanged: (i) => p.setLevel(levels[i]),
+      ),
+      const SizedBox(height: AppSpace.md),
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        for (final tag in p.tags) WzTagPill(text: tag, onRemove: () => p.removeTag(tag)),
+        if (p.tags.length < RoadmapDraft.maxTags && !_adding)
+          WzDashedBox(
+            radius: AppRadius.pill,
+            child: AppButton.ghost(
+              key: const ValueKey('wizard.tag.add'),
+              label: 't1_wz_add_word'.tr,
+              icon: Icons.add_rounded,
+              size: AppButtonSize.sm,
+              onPressed: () => setState(() => _adding = true),
+            ),
+          ),
+      ]),
+      if (_adding) ...[
+        const SizedBox(height: AppSpace.sm),
+        Row(children: [
+          Expanded(
+            child: AppField(
+              key: const ValueKey('wizard.tag.field'),
+              controller: _ctrl,
+              label: 't1_wz_add_word'.tr,
+              hint: _t('مثال: تفاضل', 'e.g. Calculus'),
+              maxLength: RoadmapDraft.tagLength,
+              autofocus: true,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _add(p),
+            ),
+          ),
+          const SizedBox(width: AppSpace.xs),
+          AppButton.secondary(label: 'add'.tr, size: AppButtonSize.sm, onPressed: () => _add(p)),
+        ]),
+      ],
+      const SizedBox(height: AppSpace.sm),
+      Text('t1_wz_words_hint'.tr, style: AppType.meta(context)),
+    ]);
+  }
+}
+
+/// Tea1Wizard "Path": next courses (or a note with "Edit path" when the Path tab owns them, D-120) and the
+/// recommended courses.
+class CfPathFields extends StatelessWidget {
+  const CfPathFields({super.key, required this.onOpenPath});
+
   final VoidCallback onOpenPath;
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CourseFormProvider>();
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('next_course_label'.tr, style: AppType.label(context)),
-      const SizedBox(height: AppSpace.xxs),
-      if (provider.nextCoursesInPath) ...[
+    final set = AppAreaScope.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (provider.nextCoursesInPath)
         // ONE place to edit the path: the course's Path tab (D-120)
-        Text(
-          _t('تُحدَّد الكورسات التالية والمتطلبات السابقة في تبويب «المسار» للكورس.',
-              'Next courses and prerequisites are set in the course’s Path tab.'),
-          style: AppType.meta(context),
-        ),
-        const SizedBox(height: AppSpace.xxs),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            onPressed: onOpenPath,
-            style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
-            icon: const Icon(Icons.route_rounded, size: 18),
-            label: Text(_t('تعديل المسار', 'Edit path')),
+        Container(
+          key: const ValueKey('wizard.path.note'),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+          decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpace.md,
+            runSpacing: AppSpace.sm,
+            children: [
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                ExcludeSemantics(child: Icon(Icons.info_outline_rounded, size: AppIconSize.md, color: set.ink)),
+                const SizedBox(width: AppSpace.xs),
+                Flexible(child: Text('t1_wz_path_note'.tr, style: AppType.label(context).copyWith(color: set.ink))),
+              ]),
+              AppButton.secondary(
+                key: const ValueKey('wizard.path.edit'),
+                label: 't1_wz_path_edit'.tr,
+                size: AppButtonSize.sm,
+                onPressed: onOpenPath,
+              ),
+            ],
           ),
-        ),
-      ] else ...[
+        )
+      else ...[
+        Text('next_course_label'.tr, style: AppType.label(context)),
+        const SizedBox(height: AppSpace.xxs),
         Text('next_course_hint'.tr, style: AppType.meta(context)),
         const SizedBox(height: AppSpace.xs),
         NextCoursesField(
@@ -294,19 +390,6 @@ class CfRelationsFields extends StatelessWidget {
           onRemoveAt: provider.removeNextCourseAt,
           onReorder: provider.moveNextCourse,
         ),
-      ],
-      if (roadmapAllowedHere(context) && draft.course?.org == null) ...[
-        const SizedBox(height: AppSpace.lg),
-        Text(_t('المستوى', 'Level'), style: AppType.label(context)),
-        const SizedBox(height: AppSpace.xs),
-        RoadmapLevelChips(value: provider.level, onChanged: provider.setLevel),
-        const SizedBox(height: AppSpace.lg),
-        Text(_t('كلمات مفتاحية', 'Topic words'), style: AppType.label(context)),
-        const SizedBox(height: AppSpace.xxs),
-        Text(_t('تساعد على اقتراح كورسك للطلاب المهتمين.', 'They help suggest your course to interested students.'),
-            style: AppType.meta(context)),
-        const SizedBox(height: AppSpace.xs),
-        RoadmapTagsInput(tags: provider.tags, onAdd: provider.addTag, onRemove: provider.removeTag),
       ],
       const SizedBox(height: AppSpace.lg),
       Text('recommended_courses_label'.tr, style: AppType.label(context)),

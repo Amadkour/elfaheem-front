@@ -27790,5 +27790,17 @@
   "t1_wz_disc_ends": {"en": "the discount ends in", "ar": "ينتهي الخصم بعد"},
   "t1_wz_or": {"en": "or", "ar": "أو"},
   "t1_wz_for_price": {"en": "for", "ar": "بـ"},
-  "t1_wz_where_q": {"en": "Where do you teach?", "ar": "وين تدرّس؟"}
+  "t1_wz_where_q": {"en": "Where do you teach?", "ar": "وين تدرّس؟"},
+  "t1_wz_public_title": {"en": "Public course", "ar": "دورة عامة"},
+  "t1_wz_private_title": {"en": "Private course", "ar": "دورة خاصة"},
+  "t1_wz_pub_on": {"en": "Publishing: shown to students", "ar": "حالة النشر: تُنشر للطلاب"},
+  "t1_wz_pub_on_sub": {"en": "Turn it off and it is kept as a draft; students don't see it until you publish it.", "ar": "لو قفلتها تنحفظ مسودة، والطلاب ما يشوفونها لين تنشرها."},
+  "t1_wz_pub_off": {"en": "Publishing: a draft", "ar": "حالة النشر: مسودة"},
+  "t1_wz_pub_off_sub": {"en": "Only you see it. Turn it on to show it to students.", "ar": "ما يشوفها غيرك. شغّلها عشان تطلع للطلاب."},
+  "t1_wz_level_words": {"en": "Level and keywords", "ar": "المستوى والكلمات المفتاحية"},
+  "t1_wz_add_word": {"en": "Add a word", "ar": "أضف كلمة"},
+  "t1_wz_words_hint": {"en": "They help us suggest your course to the right students.", "ar": "تساعدنا نقترح دورتك للطلاب المناسبين."},
+  "t1_wz_path": {"en": "Path", "ar": "المسار"},
+  "t1_wz_path_note": {"en": "The courses after this one and the prerequisites are set in the Path tab of the course page.", "ar": "الدورات اللي بعدها والمتطلبات تتحدد من تبويب «المسار» في صفحة الدورة."},
+  "t1_wz_path_edit": {"en": "Edit the path", "ar": "تعديل المسار"}
 }
