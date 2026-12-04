@@ -29,7 +29,7 @@ import 'package:flutter_education_app/features/auth/world_phone_field.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppBlock, AppBlockTone, AppButton, AppButtonSize, AppCard, AppIconBox, AppIconButton, AppSkeletonBox, AppStatusBadge, AppTabItem,
+    show AppButton, AppButtonSize, AppCard, AppIconBox, AppIconButton, AppSkeletonBox, AppStatusBadge, AppTabItem,
         AppTabs, AppTone, AppType, appConfirm;
 import 'package:flutter_education_app/design/app_image_cropper.dart' show showAppImageCropper;
 import 'package:flutter_education_app/core/app_time.dart';
@@ -42,10 +42,8 @@ import 'package:flutter_education_app/design/app_header.dart' show AppHeader;
 import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope, T2HeroScroll;
 import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart';
-import 'package:flutter_education_app/design/app_back_button.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_number_field.dart';
-import 'package:flutter_education_app/design/app_image_cropper.dart' show showAppImageCropper;
 import 'package:flutter_education_app/design/app_kit.dart' show AppWidth, appConfirm;
 
 class EditAccountScreen extends StatefulWidget {
@@ -483,18 +481,6 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
   /// The hero column's width beside the form on a wide page.
   static const double _heroWidth = 320;
 
-  Widget _hero(ProfileProvider p, ThemeConfigProvider c, {required bool showBack, bool card = false}) => _MobileHero(
-        p: p,
-        c: c,
-        showBack: showBack,
-        card: card,
-        onImageChange: (f) async {
-          await p.changeImage(f);
-          setState(() {});
-        },
-        onImageRemove: () => _removeImage(p),
-      );
-
   /// Remove picture (D-880): the confirm is EditableImage's; a stored picture is deleted at once and the account
   /// saved, so every avatar (headers, chat, the public profile) shows the initial.
   Future<void> _removeImage(ProfileProvider p) async {
@@ -642,95 +628,6 @@ class _DocumentsTabView extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-// ═════════════════════════════════════════════════════════════════════════════
-// _MobileHero
-// ═════════════════════════════════════════════════════════════════════════════
-
-class _MobileHero extends StatelessWidget {
-  final ProfileProvider p;
-  final ThemeConfigProvider c;
-  final Future<void> Function(XFile) onImageChange;
-  final Future<void> Function()? onImageRemove;
-
-  /// Off when an [AppHeader] above already carries the back button.
-  final bool showBack;
-
-  /// A free-standing card beside the form, rather than the phone's banner under the status bar.
-  final bool card;
-
-  const _MobileHero({
-    required this.p,
-    required this.c,
-    required this.onImageChange,
-    this.onImageRemove,
-    this.showBack = true,
-    this.card = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // the page's one tinted block (D-613): on a phone it sits under the status bar with the page gutter, beside the
-    // form on a wide page
-    final hero = AppBlock(
-      tone: AppBlockTone.identity,
-      hero: true,
-      child: Builder(builder: (context) {
-        final b = AppBlock.colorsOf(context);
-        return SizedBox(
-          width: double.infinity,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (showBack)
-                const Align(
-                  alignment: AlignmentDirectional.topStart,
-                  child: AppBackButton(),
-                ),
-              Center(
-                child: EditableImage(
-                  onChange: onImageChange,
-                  imageFile: p.imageFile,
-                  imageByte: p.imageByte,
-                  imageUrl: p.imageUrl,
-                  size: context.height / 8,
-                  isCircle: true,
-                  name: p.name, // no photo: the initial, as everywhere else (N10)
-                  onRemove: onImageRemove,
-                  removeMessage: 'avatar_remove_confirm'.tr,
-                ),
-              ),
-              const SizedBox(height: AppSpace.md),
-
-              // ── Name ────────────────────────────────────────────────────────
-              Text(
-                p.name.isNotEmpty ? p.name : '—',
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppType.headline(context).copyWith(color: b.ink),
-              ),
-              const SizedBox(height: AppSpace.xxs),
-              Text(
-                p.email,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textDirection: TextDirection.ltr,
-                style: AppType.label(context).copyWith(color: b.muted),
-              ),
-            ],
-          ),
-        );
-      }),
-    );
-    if (card) return hero;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, 0),
-      child: SafeArea(bottom: false, child: hero),
     );
   }
 }

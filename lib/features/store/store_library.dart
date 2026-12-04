@@ -32,7 +32,6 @@ import 'package:flutter_education_app/features/store/store_shelf.dart';
 import 'package:flutter_education_app/features/help/help_info_button.dart';
 import 'package:flutter_education_app/features/store/store_vault.dart';
 import 'package:flutter_education_app/features/store/store_widgets.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/core/share/external_link.dart' show openExternalLink;
 

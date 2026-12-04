@@ -742,6 +742,96 @@ class HubFilterChips extends StatelessWidget {
 
 // ── one complaint ───────────────────────────────────────────────────────────────────────────────────────────────
 
+/// A student's complaint row (Stu1Comm screen=complaints): the category in a tinted box, the title, a "New reply"
+/// pill, "kind, date", and the status as a pill on the end; a row with an unread reply wears the area's edge.
+class HubStudentRow extends StatelessWidget {
+  const HubStudentRow({super.key, required this.row, required this.now, required this.onTap});
+
+  final HubRow row;
+  final DateTime now;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = c.kit;
+    final r = row;
+    final set = AppAreaScope.of(context);
+    final box = switch (r.category) {
+      'technical' => k.accent(AppAccent.sky),
+      'payment' || 'financial' => k.accent(AppAccent.sun),
+      'course_content' || 'academic' => k.ok,
+      _ => KitTone(c.textMedium, c.inputBg, c.textMedium),
+    };
+    final status = switch (r.status) {
+      HubStatus.open => k.accent(AppAccent.sun),
+      HubStatus.inProgress => k.accent(AppAccent.sky),
+      HubStatus.waiting => k.accent(AppAccent.grape),
+      HubStatus.resolved => k.ok,
+      HubStatus.closed => KitTone(c.textMedium, c.inputBg, c.textMedium),
+    };
+    final place = hubPlaceLabel(r);
+    final meta = [if (place.isNotEmpty) place, hubTimeLabel(r.updatedAt, now)].join(AppConfig.lang == 'ar' ? '، ' : ', ');
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+      decoration: BoxDecoration(color: status.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+      child: Text(hubStatusLabel(r.status, mine: true),
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: status.ink, fontWeight: FontWeight.w600)),
+    );
+    return Semantics(
+      button: true,
+      label: r.title,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: AppRadius.cardAll,
+          onTap: onTap,
+          child: Ink(
+            decoration: BoxDecoration(
+              color: r.unread ? set.tint.withValues(alpha: 0.4) : c.cardBg,
+              borderRadius: AppRadius.cardAll,
+              border: Border.all(color: r.unread ? set.tone.color : k.line, width: r.unread ? AppBorder.strong : AppBorder.hairline),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Row(children: [
+                Container(
+                  width: AppTouch.min,
+                  height: AppTouch.min,
+                  decoration: BoxDecoration(color: box.tint, borderRadius: BorderRadius.circular(AppRadius.control)),
+                  child: Icon(_categoryIcon(r.category), size: AppIconSize.md, color: box.ink),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  flex: 3,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(r.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: AppType.bodyStrong(context).copyWith(color: r.status.active ? c.textDark : c.textMedium)),
+                    if (r.unread) ...[
+                      const SizedBox(height: AppSpace.xxs),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                        decoration: BoxDecoration(color: k.error.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                        child: Text('sc_chub_new_reply'.tr, style: AppType.meta(context).copyWith(color: k.error.ink, fontWeight: FontWeight.w600)),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpace.xxs),
+                    Text(appDigits(meta), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                  ]),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                // the status gives way on a narrow phone (it ellipsizes) rather than squeezing the title out
+                Flexible(flex: 2, child: Align(alignment: AlignmentDirectional.centerEnd, child: pill)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
 class HubRowCard extends StatelessWidget {
   const HubRowCard({super.key, required this.row, required this.now, required this.onTap, required this.onAction, this.busy = false});
 
