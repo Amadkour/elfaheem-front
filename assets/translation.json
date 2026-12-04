@@ -27751,5 +27751,9 @@
   "sc2_chat_kicker": {"en": "Messages", "ar": "الرسائل"},
   "sc2_chat_title": {"en": "Talk to your teachers", "ar": "كلّم معلمينك"},
   "sc2_chat_calm": {"en": "No new messages", "ar": "ما عندك رسائل جديدة"},
-  "sc2_chat_new": {"en": "New message", "ar": "رسالة جديدة"}
+  "sc2_chat_new": {"en": "New message", "ar": "رسالة جديدة"},
+  "stu_learn_games": {"en": "Games", "ar": "الألعاب"},
+  "stu_learn_quran": {"en": "Quran", "ar": "القرآن"},
+  "stu_learn_nahw": {"en": "Nahw", "ar": "النحو"},
+  "stu_learn_store": {"en": "Store", "ar": "المتجر"}
 }
