@@ -22,6 +22,7 @@ import 'package:flutter_education_app/design/master_detail/entity_chip.dart';
 import 'package:flutter_education_app/design/master_detail/entity_panel_controller.dart';
 import 'package:flutter_education_app/design/master_detail/master_detail_scaffold.dart';
 import 'package:flutter_education_app/features/analytics/student/flags/student_flags_api.dart';
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon, courseSubjectKeyOf;
 import 'package:flutter_education_app/features/analytics/student/flags/student_flags_screen.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/sc_exam_widgets.dart';
@@ -289,12 +290,13 @@ class _StageList extends StatelessWidget {
     return ScExamCard(
       key: ValueKey('sc.exam.${e.id}'),
       title: e.name,
-      subject: e.courseName,
+      // the subject's colour and glyph (Stu2Exams): from the course name, else the exam's own title
+      subject: courseSubjectKeyOf(e.courseName ?? e.name),
       icon: switch (stage) {
         ScExamStage.handedIn => e.passed == true ? Icons.emoji_events_outlined : Icons.task_alt_rounded,
         ScExamStage.closed => Icons.lock_outline_rounded,
         ScExamStage.coming => Icons.schedule_rounded,
-        ScExamStage.open => Icons.quiz_outlined,
+        ScExamStage.open => courseSubjectIcon(courseSubjectKeyOf(e.courseName ?? e.name)),
       },
       subtitle: e.courseName == null
           ? null
