@@ -56,6 +56,7 @@ class ProfileProvider extends BaseProvider {
     imageUrl = u?.imageUrl ?? '';
     role = u?.role ?? '';
     phone = u?.phone ?? '';
+    bio = u?.bio ?? '';
     username = u?.username ?? '';
     usernameChangeAvailableAt = u?.usernameChangeAvailableAt;
     isLoading = false;
