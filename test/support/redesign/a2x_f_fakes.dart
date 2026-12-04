@@ -269,3 +269,34 @@ Widget a2xfOverlay(Widget page, {required String title, required Widget body, Li
           ),
       ]);
     });
+
+/// The admin's support tickets (AdmSupport tickets): open, in progress, waiting, resolved, with one urgent.
+Map<String, FakeHandler> a2xfSupportRoutes() {
+  Map<String, dynamic> c(int id, String user, String title, String cat, String status, String pri, String at, {int replies = 0}) => {
+        'id': id,
+        'user_id': 100 + id,
+        'user_name': user,
+        'title': title,
+        'description': title,
+        'category': cat,
+        'status': status,
+        'priority': pri,
+        'created_at': at,
+        'updated_at': at,
+        'is_read_by_user': true,
+        'replies_count': replies,
+      };
+  final items = [
+    c(1204, 'سارة المطيري', 'الدفع ما اكتمل والمبلغ انخصم', 'payment', 'open', 'urgent', '2026-12-03T09:10:00'),
+    c(1203, 'خالد العتيبي', 'الصوت يقطع في القاعة المباشرة', 'technical', 'in_progress', 'high', '2026-12-03T08:00:00', replies: 2),
+    c(1201, 'منى الحربي', 'ابني ما يقدر يدخل على الدورة', 'account', 'open', 'medium', '2026-12-02T18:30:00'),
+    c(1198, 'يوسف الشهري', 'طلب تعديل درجة الاختبار', 'exam', 'waiting', 'medium', '2026-12-02T11:00:00', replies: 1),
+    c(1190, 'ريم القحطاني', 'الشهادة فيها خطأ في الاسم', 'other', 'resolved', 'low', '2026-11-30T14:00:00', replies: 3),
+    c(1185, 'عبدالله الدوسري', 'استرجاع مبلغ اشتراك', 'payment', 'closed', 'medium', '2026-11-28T10:00:00', replies: 4),
+  ];
+  return {
+    'GET /api/v1/complaints': (_) => {'items': items, 'total': items.length},
+    'GET /api/v1/org/public/me/complaints': (_) => {'items': const [], 'total': 0},
+    'GET /api/v1/org/public/me/complaints/to-resolve': (_) => {'items': const [], 'total': 0},
+  };
+}

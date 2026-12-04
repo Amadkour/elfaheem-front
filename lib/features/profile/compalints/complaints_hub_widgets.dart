@@ -29,6 +29,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp, AppPressScale, AppReveal, AppTilt, AppTiltLayer;
 
 import 'package:flutter_education_app/features/profile/compalints/complaints_hub_model.dart';
@@ -138,7 +139,12 @@ class ComplaintsHubView extends StatelessWidget {
     this.failed = false,
     this.busy = const {},
     this.teacher = false,
+    this.admin = false,
   });
+
+  /// The platform admin's page (redesign A2x/f, AdmSupport tickets): the admin hero sits above (SupPage), the list is
+  /// one card with the search, the status chips and the rows.
+  final bool admin;
 
   /// The teacher's page (redesign T2b, Tea2Account complaints): the teacher hero with New complaint and the status
   /// pills on it, the list riding up over its edge.
@@ -178,6 +184,7 @@ class ComplaintsHubView extends StatelessWidget {
     final counts = filterCounts(rows, filters, now);
     final filtered = filter != defaultFilter(seg) || query.trim().isNotEmpty;
     if (teacher) return _teacherPage(context, seg, rows, filters, shown, counts, filtered);
+    if (admin) return _adminList(context, seg, rows, filters, shown, counts, filtered);
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 720;
       final side = wide ? AppSpace.lg : AppSpace.md;
@@ -299,6 +306,49 @@ class ComplaintsHubView extends StatelessWidget {
       ]),
     );
     return AppRefresh(onRefresh: onRefresh, child: T2HeroScroll(hero: hero, width: AppWidth.content, children: [list]));
+  }
+
+  Widget _adminList(BuildContext context, HubSegment seg, List<HubRow> rows, List<HubFilter> filters, List<HubRow> shown,
+      Map<HubFilter, int> counts, bool filtered) {
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    final chips = HubFilterChips(filters: filters, selected: filter, counts: counts, onSelect: onFilter);
+    final card = AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (showToResolve) ...[_segments(context, seg), const SizedBox(height: AppSpace.sm)],
+        HubSearchField(controller: searchController),
+        const SizedBox(height: AppSpace.sm),
+        chips,
+        const SizedBox(height: AppSpace.md),
+        if (failed && !loading) ...[
+          AppBanner(icon: Icons.cloud_off_rounded, text: 'chub_partial'.tr, color: context.colors.warning),
+          const SizedBox(height: AppSpace.sm),
+        ],
+        if (loading)
+          const AppListSkeleton(items: 4, padding: EdgeInsets.zero)
+        else if (shown.isEmpty)
+          _empty(context, seg, filtered)
+        else
+          for (var i = 0; i < shown.length; i++)
+            Padding(
+              padding: i == shown.length - 1 ? EdgeInsets.zero : const EdgeInsets.only(bottom: AppSpace.sm),
+              child: HubRowCard(
+                row: shown[i],
+                now: now,
+                busy: busy.contains(shown[i].key),
+                onTap: () => onOpen(shown[i]),
+                onAction: (a) => onAction(shown[i], a),
+              ),
+            ),
+      ]),
+    );
+    final g = AppSpace.gutter(MediaQuery.sizeOf(context).width);
+    return AppRefresh(
+      onRefresh: onRefresh,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(g, wide ? AppSpace.lg : AppSpace.md, g, AppSpace.xl),
+        children: [card],
+      ),
+    );
   }
 
   /// The first cards follow the hero in; the rest of the list is simply there.

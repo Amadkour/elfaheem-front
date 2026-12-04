@@ -27856,5 +27856,11 @@
   "a2f_trash_students": {"en": "Students affected", "ar": "طالب متأثر"},
   "a2f_trash_payments": {"en": "Linked payments", "ar": "دفعة مرتبطة"},
   "a2f_trash_gone": {"en": "Deleted for good", "ar": "محذوفة نهائيًا"},
-  "a2f_trash_search": {"en": "Course name or number", "ar": "اسم الدورة أو رقمها"}
+  "a2f_trash_search": {"en": "Course name or number", "ar": "اسم الدورة أو رقمها"},
+  "a2f_sup_line": {"en": "Reply to students, teachers and parents, hand a ticket to the right person, and close it once it is solved.", "ar": "رد على الطلاب والمعلمين وأولياء الأمور، حوّل التذكرة للشخص المناسب، وسكّرها لما تنحل."},
+  "a2f_sup_open": {"en": "Open", "ar": "مفتوحة"},
+  "a2f_sup_working": {"en": "In progress", "ar": "قيد المعالجة"},
+  "a2f_sup_urgent": {"en": "Urgent", "ar": "عاجلة"},
+  "a2f_sup_resolved": {"en": "Resolved", "ar": "اتحلّت"},
+  "a2f_sup_kicker": {"en": "Complaints and support", "ar": "الشكاوى والدعم"}
 }
