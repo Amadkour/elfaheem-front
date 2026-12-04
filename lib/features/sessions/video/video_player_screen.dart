@@ -39,7 +39,8 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/sessions/video/vod_player_parts.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_listen.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_lesson_page.dart';
-import 'package:flutter_education_app/features/notebook/notebook_workspace.dart' show NotebookVideoLink, NotebookWorkspace;
+import 'package:flutter_education_app/features/notebook/notebook_workspace.dart'
+    show NotebookVideoLink, NotebookWorkspace, openNotebookFullScreen;
 import 'package:flutter_education_app/features/notebook/notebook_api.dart' show NotebookApi;
 import 'package:flutter_education_app/features/notebook/notebook_quick.dart' show NotebookLessonSession, NotebookQuickNotes;
 import 'package:flutter_education_app/features/sessions/video/vod_notebook_fab.dart';
@@ -234,6 +235,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// lesson's page both of them write (one per lesson; saved by itself).
   bool _nbMenu = false;
   bool _nbNotes = false;
+
+  /// The quick notes over the whole screen (the video keeps playing under them).
+  bool _nbNotesFull = false;
   bool _nbCapturing = false;
   NotebookLessonSession? _nbSession;
 
@@ -1657,15 +1661,21 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         key: ValueKey('vod.nb.notes.${_mat.sessionId}'),
         session: _nbSessionNow(),
         video: _nbVideo,
+        expanded: _nbNotesFull,
+        onExpand: () => setState(() => _nbNotesFull = !_nbNotesFull),
         playButton: _withVc((v) => AppIconButton(
               key: const ValueKey('nb.quick.play'),
               icon: v.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
               tooltip: (v.isPlaying ? 'nb_quick_pause' : 'nb_quick_play').tr,
               onPressed: _togglePlayPause,
             )),
-        onClose: () => setState(() => _nbNotes = false),
+        onClose: () => setState(() {
+          _nbNotes = false;
+          _nbNotesFull = false;
+        }),
       ),
     );
+    if (_nbNotesFull) return Positioned.fill(child: notes);
     if (upright) {
       return Positioned(left: 0, right: 0, bottom: 0, height: size.height * 0.62, child: notes);
     }
@@ -1765,6 +1775,18 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       }
     }
     final svc = OfflineVideoService.instance;
+    final courseId = int.tryParse(p.course.id) ?? 0;
+    final notesVideo = NotebookVideoLink(
+      position: () => _vc?.value.position ?? Duration.zero,
+      seek: (at) {
+        final vc = _vc;
+        if (vc == null || !_vcReady) return;
+        vc.seekTo(at);
+        if (!vc.value.isPlaying) vc.play();
+      },
+      lessonTitle: lessonTitle,
+      materialId: _mat.id == 0 ? null : _mat.id,
+    );
     return VodLessonLayout(
       wide: wide,
       header: VodLessonHeader(
@@ -1792,19 +1814,24 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
           : NotebookWorkspace(
               // another lesson in place: its own notes (what was written is saved as the old one goes)
               key: ValueKey('vod.notes.${_mat.sessionId}'),
-              courseId: int.tryParse('${p.course.id}') ?? 0,
+              courseId: courseId,
               subjectId: p.course.setup.subject?.id,
               lessonId: _mat.sessionId == 0 ? null : _mat.sessionId,
-              video: NotebookVideoLink(
-                position: () => _vc?.value.position ?? Duration.zero,
-                seek: (at) {
-                  final vc = _vc;
-                  if (vc == null || !_vcReady) return;
-                  vc.seekTo(at);
-                  if (!vc.value.isPlaying) vc.play();
-                },
-                lessonTitle: lessonTitle,
-              ),
+              video: notesVideo,
+              // the notebook on its own page, the video still playing under it (its time and frames still work);
+              // the side notebook closes meanwhile and opens again on the way back, reading what was written there
+              onFullScreen: () async {
+                setState(() => _notesOpen = false);
+                await openNotebookFullScreen(
+                  context,
+                  courseId: courseId,
+                  subjectId: p.course.setup.subject?.id,
+                  subjectTitle: course,
+                  lessonId: _mat.sessionId == 0 ? null : _mat.sessionId,
+                  video: notesVideo,
+                );
+                if (mounted) setState(() => _notesOpen = true);
+              },
             ),
       list: VodLessonList(
         position: here >= 0 ? here + 1 : null,
@@ -1900,6 +1927,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     if (!_isFullScreen) {
       _nbMenu = false; // leaving full screen closes the notebook's menu and notes (the page is saved by itself)
       _nbNotes = false;
+      _nbNotesFull = false;
     }
     final nb = _nbAvailable;
     return Focus(

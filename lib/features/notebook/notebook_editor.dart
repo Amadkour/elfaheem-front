@@ -11,6 +11,10 @@
 // (`showWhiteboardOptionsSheet`, `solo`) gives the page format, the paper, Save as PNG, clear and delete page. The
 // notebook adds a page bar (pages of the board) and the page's typed blocks — time stamps, captured video frames — as
 // a rail above the board. What is drawn is stored as the ink's `b` (notebook_board.dart).
+//
+// Captured video frames are pinned ON the page like photos (notebook_photos.dart): moved, resized and turned by hand,
+// their place kept in the board's `ph`. A frame not pinned yet (a page from before) stays on the rail, where a tap
+// shows it large with "Pin it on the page".
 library;
 
 import 'dart:async';
@@ -32,6 +36,7 @@ import 'package:flutter_education_app/features/live/room/whiteboard/board_stage.
 import 'package:flutter_education_app/features/notebook/notebook_board.dart';
 import 'package:flutter_education_app/features/notebook/notebook_models.dart';
 import 'package:flutter_education_app/features/notebook/notebook_paper.dart';
+import 'package:flutter_education_app/features/notebook/notebook_photos.dart';
 
 /// The tray the tools sit in (`nb-tools`): a soft well, chips wrapping onto a second row when they do not fit.
 class NotebookToolTray extends StatelessWidget {
@@ -246,6 +251,16 @@ class _NotebookPenEditorState extends State<NotebookPenEditor> {
   BoardBackground? _bg;
   bool _keys = false;
 
+  /// The frames pinned on the board's pages, the one selected, and the one being moved (lifted).
+  List<NotePhoto> _photos = const [];
+  String? _selected, _moving;
+
+  /// The page's frames by key (their picture and time).
+  Map<String, NoteBlock> get _frames => {
+    for (final b in widget.blocks)
+      if (b.isImage && b.imageKey != null) b.imageKey!: b,
+  };
+
   bool get _keyboardOn =>
       widget.keyboard ??
       (kIsWeb ||
@@ -290,6 +305,9 @@ class _NotebookPenEditorState extends State<NotebookPenEditor> {
   void _open(NoteInk? ink) {
     final b = NoteBoard.of(ink);
     _c.openLocal(items: b.items, pages: b.pages, page: b.page, background: b.background, format: b.format);
+    _photos = b.photos;
+    _selected = null;
+    _moving = null;
     _bg = null;
     _fitColor();
   }
@@ -306,13 +324,65 @@ class _NotebookPenEditorState extends State<NotebookPenEditor> {
 
   void _onBoard() {
     _fitColor();
+    _emit();
+  }
+
+  void _emit() {
     final b = _c.localBoard;
-    final board = NoteBoard(items: b.items, pages: b.pages, page: b.page, background: b.background, format: b.format);
+    final photos = [
+      for (final p in _photos)
+        if (b.pages.contains(p.page)) p,
+    ];
+    final board = NoteBoard(
+      items: b.items,
+      pages: b.pages,
+      page: b.page,
+      background: b.background,
+      format: b.format,
+      photos: photos,
+    );
     // an untouched new page stays unsaved
     if (widget.ink == null && _sent == null && board.isEmpty) return;
     final ink = board.toInk();
     _sent = ink;
     widget.onInk(ink);
+  }
+
+  // ── pinned frames ─────────────────────────────────────────────────────────
+
+  void _photoChanged(NotePhoto p, {required bool done}) {
+    setState(() {
+      _photos = [for (final x in _photos) x.id == p.id ? p : x];
+      _moving = done ? null : p.id;
+    });
+    if (done) _emit();
+  }
+
+  void _unpin(NotePhoto p) {
+    setState(() {
+      _photos = [for (final x in _photos) if (x.id != p.id) x];
+      _selected = null;
+    });
+    _emit();
+  }
+
+  /// A frame from the rail onto the page on screen.
+  void _pin(NoteBlock frame) {
+    final key = frame.imageKey;
+    if (key == null) return;
+    final page = _c.localBoard.page;
+    final photo = notebookPlacePhoto(
+      id: 'ph${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}',
+      key: key,
+      page: page,
+      format: _c.format,
+      already: _photos.where((p) => p.page == page).length,
+    );
+    setState(() {
+      _photos = [..._photos.where((p) => p.key != key), photo];
+      _selected = photo.id;
+    });
+    _emit();
   }
 
   Future<void> _options() => showWhiteboardOptionsSheet(
@@ -325,7 +395,13 @@ class _NotebookPenEditorState extends State<NotebookPenEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final rail = [for (final b in widget.blocks) if (!b.isBlank) b];
+    // a frame pinned on the page is not on the rail too
+    final pinned = {for (final p in _photos) p.key};
+    final rail = [
+      for (final b in widget.blocks)
+        if (!b.isBlank && !(b.isImage && pinned.contains(b.imageKey))) b,
+    ];
+    final frames = _frames;
     return LayoutBuilder(
       builder: (context, box) {
         final h = box.maxHeight.isFinite ? box.maxHeight : notebookPenFallbackHeight(context);
@@ -334,7 +410,7 @@ class _NotebookPenEditorState extends State<NotebookPenEditor> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (widget.showCaption || rail.isNotEmpty)
-              NotebookPenRail(caption: widget.showCaption ? widget.caption : null, blocks: rail),
+              NotebookPenRail(caption: widget.showCaption ? widget.caption : null, blocks: rail, onPin: _pin),
             ListenableBuilder(
               listenable: Listenable.merge([_c, _c.scene.settled]),
               builder: (context, _) => NotebookPageBar(
@@ -363,6 +439,25 @@ class _NotebookPenEditorState extends State<NotebookPenEditor> {
                           controller: _c,
                           showEmptyHint: false,
                           fallbackRtl: AppConfig.lang == 'ar',
+                          pageDecor: _photos.isEmpty
+                              ? null
+                              : (context, f) =>
+                                  NotebookPhotosDecor(frame: f, photos: _photos, frameOf: (k) => frames[k], moving: _moving),
+                          pageControls: _photos.isEmpty
+                              ? null
+                              : (context, f) => NotebookPhotosControls(
+                                  frame: f,
+                                  photos: _photos,
+                                  frameOf: (k) => frames[k],
+                                  selected: _selected,
+                                  onSelect: (id) => setState(() => _selected = id),
+                                  onChange: _photoChanged,
+                                  onRemove: _unpin,
+                                  onView: (p) {
+                                    final b = frames[p.key];
+                                    if (b != null) showNotebookFrame(context, b);
+                                  },
+                                ),
                         ),
                       ),
                     ),
@@ -458,10 +553,13 @@ class NotebookPageBar extends StatelessWidget {
 /// Above the board: the page's caption, then what was typed on it — time stamps (they seek the video when one is
 /// beside), captured frames (tap: the frame large), lines — in one row that scrolls sideways.
 class NotebookPenRail extends StatelessWidget {
-  const NotebookPenRail({super.key, this.caption, required this.blocks});
+  const NotebookPenRail({super.key, this.caption, required this.blocks, this.onPin});
 
   final String? caption;
   final List<NoteBlock> blocks;
+
+  /// A frame on the rail pinned on the page (offered when it is shown large).
+  final ValueChanged<NoteBlock>? onPin;
 
   @override
   Widget build(BuildContext context) {
@@ -482,7 +580,7 @@ class NotebookPenRail extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 itemCount: blocks.length,
                 separatorBuilder: (_, _) => const SizedBox(width: AppSpace.xs),
-                itemBuilder: (context, i) => Center(child: _RailItem(block: blocks[i])),
+                itemBuilder: (context, i) => Center(child: _RailItem(block: blocks[i], onPin: onPin)),
               ),
             ),
           ],
@@ -496,9 +594,10 @@ class NotebookPenRail extends StatelessWidget {
 const double kNotebookRailHeight = 56;
 
 class _RailItem extends StatelessWidget {
-  const _RailItem({required this.block});
+  const _RailItem({required this.block, this.onPin});
 
   final NoteBlock block;
+  final ValueChanged<NoteBlock>? onPin;
 
   @override
   Widget build(BuildContext context) {
@@ -506,7 +605,10 @@ class _RailItem extends StatelessWidget {
     if (block.isImage) {
       return SizedBox(
         height: kNotebookRailHeight,
-        child: AspectRatio(aspectRatio: 16 / 9, child: NotebookFrameImage(block: block, compact: true)),
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: NotebookFrameImage(block: block, compact: true, onPin: onPin == null ? null : () => onPin!(block)),
+        ),
       );
     }
     final stamp = notebookStampLine(block);

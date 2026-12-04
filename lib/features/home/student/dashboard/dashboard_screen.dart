@@ -50,8 +50,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// Every tab this home can have, built once.
   final List<DashboardItem> _allItems = [];
 
-  /// The phone bar's "Learn" slot (D-1340): the store, games, Quran, grammar and analysis share it on a phone.
-  static const _learn = ShellMobileGroup('learn', Icons.school_outlined, Icons.school_rounded, 'learn_hub');
+  /// "Play and learn" (D-1340, the redesign's StuHome nav): the store, games, Quran, teachers, grammar and analysis
+  /// share ONE slot on a phone and ONE expandable row on the sidebar.
+  static const _learn =
+      ShellMobileGroup('learn', Icons.sports_esports_outlined, Icons.sports_esports_rounded, 'learn_hub');
 
   void _applyDisableList() {
     final open = dashboardItems.isEmpty ? null : dashboardItems[_currentIndex.clamp(0, dashboardItems.length - 1)].tabId;
