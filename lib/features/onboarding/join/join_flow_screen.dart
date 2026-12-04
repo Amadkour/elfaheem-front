@@ -15,7 +15,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/core/edu/edu_countries.dart';
-import 'package:flutter_education_app/design/app_language_switch.dart' show refreshWholeUi;
+import 'package:flutter_education_app/design/app_language_switch.dart' show refreshWholeUi, switchAppLanguage;
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/auth/register_screen.dart';
@@ -266,6 +266,8 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
           ? PaJoinChildFields(
               country: _d.country, stageId: _d.stageId, gradeId: _d.gradeId, track: _d.trackKey, delivery: _d.delivery)
           : null,
+      onLogin: auth.isAuthenticated ? null : () => Navigator.of(context).pushNamed('/login'),
+      onLanguage: () => switchAppLanguage(context, AppConfig.lang == 'ar' ? 'en' : 'ar'),
     );
   }
 }

@@ -5,7 +5,6 @@
 // soft: no counts, the button still works.
 library;
 
-import 'package:flutter_education_app/features/guest/sa_hero_page.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -14,7 +13,10 @@ import '../../config/app_config.dart';
 import '../../config/theme/theme_config_provider.dart';
 import '../../core/plural.dart';
 import '../../design/app_kit.dart';
+import '../../design/app_language_switch.dart' show switchAppLanguage;
 import '../../design/motion/motion.dart' show AppJelly;
+import '../auth/auth_shell.dart' show AuthLayout, AuthLangButton;
+import '../auth/auth_widgets.dart' show AuthButton;
 import 'explore_launcher.dart';
 import 'landing_api.dart';
 import 'onboarding_store.dart';
@@ -129,86 +131,85 @@ class _GuestSearchScreenState extends State<GuestSearchScreen> {
     final levels = _current?.levels ?? const <LandingLevel>[];
     final level = levels.where((l) => l.id == _level).firstOrNull;
     final n = _count?.courses;
-    final words = AppType.headline(context).copyWith(color: c.textDark);
+    final words = AppType.section(context).copyWith(color: c.textDark);
+    // redesign (Stu1Auth?screen=guestsearch): the sign-in pages' chrome (the hero band with the brand and the
+    // language, "try first, sign up when you are sure"), the card asks "what do you want to learn?" and holds ONE
+    // sentence, each choice a coloured pill that opens its sheet; the count rides on the one button as a pill
     return Scaffold(
       backgroundColor: c.background,
-      body: SafeArea(
-        child: SaHeroPage(area: AppArea.home, kicker: 'sa_gs_kicker'.tr, title: 'sa_gs_title'.tr, squiggle: 'sa_gs_squiggle'.tr, child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: AppWidth.form.max),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpace.md),
-              // redesign (Stu1Auth?screen=guestsearch, S-A2): the search is ONE sentence on a card, each choice a
-              // coloured pill that opens its sheet; the count rides on the one button
-              child: AppCard(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text('sa_gs_sub'.tr, style: AppType.body(context)),
-                  AppSpace.gapLg,
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: AppSpace.xs,
-                    runSpacing: AppSpace.sm,
-                    children: [
-                      Text('sa_gs_i_want'.tr, style: words),
-                      _SentencePill(
-                        key: const ValueKey('guest_search.subject'),
-                        label: _current?.name ?? 'sa_gs_any_subject'.tr,
-                        tone: _current == null ? kit.warmTone : kit.subject(subjectKeyFor(_current!.nameAr)).tone,
-                        onTap: _loading || _subjects.isEmpty ? null : _pickSubject,
-                      ),
-                      Text('sa_gs_for'.tr, style: words),
-                      _SentencePill(
-                        key: const ValueKey('guest_search.level'),
-                        label: level?.name ?? 'sa_gs_any_level'.tr,
-                        tone: kit.accent(AppAccent.grape),
-                        onTap: levels.isEmpty ? null : () => _pickLevel(levels),
-                      ),
-                      Text('sa_gs_study'.tr, style: words),
-                      _SentencePill(
-                        key: const ValueKey('guest_search.mode'),
-                        label: 'sa_gs_mode_$_mode'.tr,
-                        tone: kit.accent(AppAccent.sky),
-                        onTap: _pickMode,
-                      ),
-                    ],
-                  ),
-                  AppSpace.gapLg,
-                  AppButton.primary(
-                    key: const ValueKey('guest_search.show'),
-                    label: n == null ? 'sa_gs_show'.tr : '${'sa_gs_show'.tr} (${_courses(n)})',
-                    icon: Icons.search_rounded,
-                    expand: true,
-                    size: AppButtonSize.lg,
-                    onPressed: _show,
-                  ),
-                  AppSpace.gapSm,
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: AppSpace.xxs,
-                    children: [
-                      Text('sa_gs_have'.tr, style: AppType.meta(context)),
-                      AppButton.ghost(
-                        key: const ValueKey('guest_search.login'),
-                        label: 'sa_gs_login'.tr,
-                        size: AppButtonSize.sm,
-                        onPressed: () => _go('/login', widget.onLogin),
-                      ),
-                      Text('•', style: AppType.meta(context)),
-                      AppButton.ghost(
-                        key: const ValueKey('guest_search.register'),
-                        label: 'sa_gs_create'.tr,
-                        size: AppButtonSize.sm,
-                        onPressed: () => _go('/register', widget.onRegister),
-                      ),
-                    ],
-                  ),
-                ]),
+      body: AuthLayout(
+        maxWidth: AppWidth.strip + AppSpace.xxl,
+        kicker: 's7a_gs_kicker'.tr,
+        heroTitle: 's7a_gs_hero'.tr,
+        squiggle: 's7a_gs_squiggle'.tr,
+        title: 'sa_gs_title'.tr,
+        subtitle: 'sa_gs_sub'.tr,
+        actions: (onHero) => AuthLangButton(
+          arabic: AppConfig.lang == 'ar',
+          onHero: onHero,
+          onTap: () => switchAppLanguage(context, AppConfig.lang == 'ar' ? 'en' : 'ar'),
+        ),
+        body: (context, wide) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpace.xs,
+            runSpacing: AppSpace.sm,
+            children: [
+              Text('sa_gs_i_want'.tr, style: words),
+              _SentencePill(
+                key: const ValueKey('guest_search.subject'),
+                label: _current?.name ?? 'sa_gs_any_subject'.tr,
+                tone: _current == null ? kit.warmTone : kit.subject(subjectKeyFor(_current!.nameAr)).tone,
+                onTap: _loading || _subjects.isEmpty ? null : _pickSubject,
               ),
+              Text('sa_gs_for'.tr, style: words),
+              _SentencePill(
+                key: const ValueKey('guest_search.level'),
+                label: level?.name ?? 'sa_gs_any_level'.tr,
+                tone: kit.accent(AppAccent.grape),
+                onTap: levels.isEmpty ? null : () => _pickLevel(levels),
+              ),
+              Text('sa_gs_study'.tr, style: words),
+              _SentencePill(
+                key: const ValueKey('guest_search.mode'),
+                label: 'sa_gs_mode_$_mode'.tr,
+                tone: kit.accent(AppAccent.sky),
+                onTap: _pickMode,
+              ),
+            ],
+          ),
+          AppSpace.gapLg,
+          KeyedSubtree(
+            key: const ValueKey('guest_search.show'),
+            child: AuthButton(
+              label: 'sa_gs_show'.tr,
+              trailing: n == null ? null : _CountPill(text: _courses(n)),
+              onPressed: _show,
             ),
           ),
-        )),
+          AppSpace.gapSm,
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpace.xxs,
+            children: [
+              Text('sa_gs_have'.tr, style: AppType.label(context).copyWith(color: c.textMedium)),
+              AppButton.ghost(
+                key: const ValueKey('guest_search.login'),
+                label: 'sa_gs_login'.tr,
+                size: AppButtonSize.sm,
+                onPressed: () => _go('/login', widget.onLogin),
+              ),
+              ExcludeSemantics(child: Text('•', style: AppType.meta(context).copyWith(color: c.textLight))),
+              AppButton.ghost(
+                key: const ValueKey('guest_search.register'),
+                label: 'sa_gs_create'.tr,
+                size: AppButtonSize.sm,
+                onPressed: () => _go('/register', widget.onRegister),
+              ),
+            ],
+          ),
+        ]),
       ),
     );
   }
@@ -264,6 +265,23 @@ class _SentencePill extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The live course count riding on the Show button: a small pill in the button's own ink, a faint fill of it.
+class _CountPill extends StatelessWidget {
+  const _CountPill({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = AppAreaScope.of(context).btnFg;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+      decoration: BoxDecoration(color: ink.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(AppRadius.pill)),
+      child: Text(text, maxLines: 1, style: AppType.meta(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
     );
   }
 }
@@ -381,7 +399,8 @@ class _SubjectTile extends StatelessWidget {
       excludeSemantics: true,
       child: AppJelly(
         child: Material(
-          color: c.cardBg,
+          // the picked subject sits on its own tint (the design's chosen tile)
+          color: selected ? tone.tint : c.cardBg,
           shape: RoundedRectangleBorder(
             borderRadius: radius,
             side: BorderSide(color: selected ? tone.color : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),

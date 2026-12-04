@@ -748,30 +748,53 @@ class CourseFavoriteMark extends StatelessWidget {
 
 /// An enrolled student's progress: a thin bar and the percentage.
 class CourseProgressFooter extends StatelessWidget {
-  const CourseProgressFooter({super.key, required this.progress});
+  const CourseProgressFooter({super.key, required this.progress, this.next, this.subject, this.certified = false});
 
   final int progress;
+
+  /// The next lesson's name (a student's card): "Next" over it in the subject's ink instead of "Your progress".
+  final String? next;
+
+  /// The subject key (subjectKeyFor) that tints the ring and the lesson; null = the area's tone.
+  final String? subject;
+
+  /// Finished with a certificate: "Your certificate is ready" under "Finished".
+  final bool certified;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = progress.clamp(0, 100);
     final done = p >= 100;
+    final tone = subject == null ? null : c.kit.subject(subject).tone;
+    final second = done ? (certified ? 'sa_course_cert_ready'.tr : null) : next;
+    final label = Text(
+      done ? 'sa_course_done'.tr : (next != null ? 'sa_course_next'.tr : 'sa_course_progress'.tr),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: (second == null ? AppType.label(context) : AppType.meta(context)).copyWith(color: c.textMedium, height: 1.2),
+    );
     return ParentComponent(
       featureKey: 'course_card.progress',
       child: Semantics(
         label: 'course_list_progress_sem'.tr.replaceAll('{n}', '$p'),
         excludeSemantics: true,
         child: Row(children: [
-          AppProgressRing(value: p / 100, tone: done ? c.kit.ok : null),
+          done
+              ? AppProgressRing(value: 1, tone: c.kit.ok, label: '✓')
+              : AppProgressRing(value: p / 100, tone: tone),
           const SizedBox(width: AppSpace.sm),
           Flexible(
-            child: Text(
-              done ? 'sa_course_done'.tr : 'sa_course_progress'.tr,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppType.label(context).copyWith(color: c.textMedium, height: 1.2),
-            ),
+            child: second == null
+                ? label
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    label,
+                    Text(second,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.bodyStrong(context)
+                            .copyWith(color: done ? c.kit.ok.ink : (tone?.ink ?? coursePrimaryInk(context)), fontWeight: FontWeight.w700, height: 1.25)),
+                  ]),
           ),
         ]),
       ),

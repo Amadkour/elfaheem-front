@@ -70,6 +70,9 @@ class ScExamCard extends StatelessWidget {
   /// Anything under the facts (a best-score bar).
   final Widget? below;
 
+  /// From this card width the deadline and the button move to the end side.
+  static const double _wideFrom = 560;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -89,10 +92,9 @@ class ScExamCard extends StatelessWidget {
             ScExamAction.link => AppButton.ghost(label: actionLabel!, onPressed: onAction, size: AppButtonSize.sm),
           };
 
-    final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AppIconBox(icon: icon, tone: sub.tone, solid: true),
-        const SizedBox(width: AppSpace.sm),
+    final head = (bool wide) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        AppIconBox(icon: icon, tone: sub.tone, solid: true, size: AppTouch.primary),
+        const SizedBox(width: AppSpace.md),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
@@ -108,27 +110,30 @@ class ScExamCard extends StatelessWidget {
             ],
           ]),
         ),
-      ]),
+        // wide (Stu2Exams web): the deadline and the button stand in a column on the end side, no rule above them
+        if (wide && (foot != null || button != null)) ...[
+          const SizedBox(width: AppSpace.md),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppWidth.strip / 2),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              if (foot != null) _footLine(context, footColor),
+              if (foot != null && button != null) const SizedBox(height: AppSpace.xs),
+              ?button,
+            ]),
+          ),
+        ],
+      ]);
+    final body = LayoutBuilder(builder: (context, outer) {
+      final wide = outer.maxWidth >= _wideFrom;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      head(wide),
       if (below != null) ...[const SizedBox(height: AppSpace.sm), below!],
-      if (foot != null || button != null) ...[
+      if (!wide && (foot != null || button != null)) ...[
         const SizedBox(height: AppSpace.sm),
         Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
         const SizedBox(height: AppSpace.sm),
         LayoutBuilder(builder: (context, box) {
-          final footText = foot == null
-              ? null
-              : Row(children: [
-                  if (footTone == ScFootTone.live) ...[
-                    const HomePulseDot(),
-                    const SizedBox(width: AppSpace.xs),
-                  ],
-                  Flexible(
-                    child: Text(appDigits(foot!),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.label(context).copyWith(color: footColor, fontWeight: FontWeight.w600)),
-                  ),
-                ]);
+          final footText = foot == null ? null : _footLine(context, footColor);
           // a narrow card (a small phone, large text): the button goes under the line instead of squeezing it
           if (box.maxWidth < AppTouch.min * 6 && footText != null && button != null) {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -143,7 +148,8 @@ class ScExamCard extends StatelessWidget {
           ]);
         }),
       ],
-    ]);
+      ]);
+    });
 
     return Semantics(
       container: true,
@@ -183,6 +189,22 @@ class ScExamCard extends StatelessWidget {
       ),
     );
   }
+}
+
+extension on ScExamCard {
+  /// The deadline line: the pulsing dot while time runs out, then the words in the line's tone.
+  Widget _footLine(BuildContext context, Color color) => Row(mainAxisSize: MainAxisSize.min, children: [
+        if (footTone == ScFootTone.live) ...[
+          const HomePulseDot(),
+          const SizedBox(width: AppSpace.xs),
+        ],
+        Flexible(
+          child: Text(appDigits(foot!),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.label(context).copyWith(color: color, fontWeight: FontWeight.w600)),
+        ),
+      ]);
 }
 
 /// "For review": two figures (saved by the student, got wrong) and "Open them".

@@ -30,6 +30,9 @@ import 'package:flutter_education_app/design/master_detail/entity_viewer_actions
 import 'package:flutter_education_app/design/master_detail/master_detail_scaffold.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/features/home/student/record/student_record_pages.dart';
+import 'package:flutter_education_app/core/home/me_home.dart' show MeHomeService;
+import 'package:flutter_education_app/features/courses/student/student_course_facts.dart' show studentNextLessonOf;
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 
 /// The student's "My courses": which side (scope chips, only when the courses live on several), then ONE calm
 /// toolbar (search · All / In progress / Completed with their counts · Left), then the shared course cards
@@ -98,7 +101,8 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
     // a desktop window: the wide page, the grid takes as many columns as fit and the panel opens beside it
     return BasePage(
       key: const ValueKey('my_courses'),
-      appBar: ScreenAppBar(title: 'sv_courses'.tr, showBack: !kIsWeb),
+      // a tab of the dashboard (Stu1Discover?screen=mycourses: "دوراتي", no back arrow); pushed, it keeps its back
+      appBar: ScreenAppBar(title: 'sv_my_courses'.tr, showBack: !kIsWeb && Navigator.of(context).canPop()),
       useWebCard: true,
       width: AppWidth.wide,
       child: SafeArea(
@@ -158,6 +162,7 @@ class _MyCoursesBodyState extends State<MyCoursesBody> {
               ? const SizedBox(width: double.infinity)
               : MyCoursesHead(
                   onContinue: widget.onContinue,
+                  onBrowse: () => _browseCourses(context),
                   // the card itself opens the course, like a card of the list (D-1929)
                   onOpen: (c) => _openCoursePage(context, c),
                 ),
@@ -178,18 +183,21 @@ class _MyCoursesBodyState extends State<MyCoursesBody> {
 /// The head of My courses: the learn hero with how many courses are going, and the course to pick up (the most
 /// advanced one not finished) on a card riding over the hero with ONE forward button. Nothing while loading.
 class MyCoursesHead extends StatelessWidget {
-  const MyCoursesHead({super.key, this.onContinue, this.onOpen});
+  const MyCoursesHead({super.key, this.onContinue, this.onOpen, this.onBrowse});
 
   final ValueChanged<CourseModel>? onContinue;
   final ValueChanged<CourseModel>? onOpen;
+
+  /// "Browse new courses" (a wide hero's end).
+  final VoidCallback? onBrowse;
 
   @override
   Widget build(BuildContext context) {
     final p = context.watch<MyCoursesProvider>();
     if (p.allCourses.isEmpty) return const SizedBox(width: double.infinity);
     final going = p.inProgressCount;
-    final ip = [...p.allCourses.where((c) => c.progress < 100)]..sort((a, b) => b.progress.compareTo(a.progress));
-    final pick = ip.firstOrNull;
+    // the course to pick up: the first one still going in the server's order (the one I touched last, as the home)
+    final pick = p.allCourses.where((c) => c.progress < 100).firstOrNull;
     final title = going == 0
         ? 'sa_my_hero_none'.tr
         : countText(going,
@@ -199,7 +207,27 @@ class MyCoursesHead extends StatelessWidget {
             arMany: 'عندك {n} دورة شغّالة',
             en1: 'You have 1 course going',
             en: 'You have {n} courses going');
-    final hero = AppHero(kicker: 'sa_my_kicker'.tr, title: title);
+    // a wide window: the figures under the title and "Browse new courses" at the end (Stu1Discover web)
+    final today = MeHomeService.instance.home?.today.where((e) => !e.declined).length;
+    final avg = p.allCourses.isEmpty
+        ? 0
+        : (p.allCourses.fold<int>(0, (s, c) => s + c.progress.clamp(0, 100)) / p.allCourses.length).round();
+    final hero = AppHero(
+      kicker: 'sa_my_kicker'.tr,
+      title: title,
+      stats: [
+        AppHeroStat(icon: Icons.menu_book_rounded, value: '$going', label: 'sa_my_stat_going'.tr),
+        AppHeroStat(icon: Icons.check_rounded, value: '${p.completedCount}', label: 'sa_my_stat_done'.tr),
+        AppHeroStat(icon: Icons.bar_chart_rounded, value: '$avg%', label: 'sa_my_stat_avg'.tr),
+        if (today != null) AppHeroStat(icon: Icons.sensors_rounded, value: '$today', label: 'sa_stat_today'.tr),
+      ],
+      trailing: onBrowse == null
+          ? null
+          : Align(
+              alignment: AlignmentDirectional.bottomEnd,
+              child: _HeroGlassButton(icon: Icons.search_rounded, label: 'sa_my_browse'.tr, onTap: onBrowse!),
+            ),
+    );
     if (pick == null) return hero;
     return AppHeroOverlap(
       hero: hero,
@@ -219,6 +247,12 @@ class MyCoursesHead extends StatelessWidget {
 class MyCoursesContinueCard extends StatelessWidget {
   const MyCoursesContinueCard({super.key, required this.course, this.onContinue, this.onTap});
 
+  /// From this width the card is one row (glyph · text · ring · button).
+  static const double _rowMin = 640;
+
+  /// "الرياضيات ٢ ثانوي، الفصل الأول" → "الرياضيات" (the subject part of a course name).
+  static String _subjectOf(String title) => title.split(RegExp(r'[:،,]')).first.trim().split(RegExp(r'\s+[0-9٠-٩]')).first.trim();
+
   final CourseModel course;
   final VoidCallback? onContinue;
   final VoidCallback? onTap;
@@ -230,35 +264,47 @@ class MyCoursesContinueCard extends StatelessWidget {
     final title = (ar ? course.titleAr ?? course.titleEn : course.titleEn ?? course.titleAr) ?? '';
     final key = courseSubjectKeyOf(title);
     final s = c.kit.subject(key);
+    // the lesson I am on ("Lesson 8 of 24") when the course counts its lessons, else how far I am
+    final next = studentNextLessonOf(course);
+    final total = course.materialsTotal > 0 ? course.materialsTotal : course.sessionsCount;
+    final at = (course.materialsCompleted + 1).clamp(1, total < 1 ? 1 : total);
+    final line = total > 0
+        ? 'sa_my_lesson_of'.tr.replaceAll('{n}', '$at').replaceAll('{t}', '$total')
+        : 'sa_my_progress_line'.tr.replaceAll('{n}', '${course.progress}');
+    final head = next == null || next.isEmpty ? title : '${_subjectOf(title)}: $next';
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text('sa_home_cont_card'.tr, style: AppType.label(context).copyWith(color: s.tone.ink, fontWeight: FontWeight.w700)),
+      const SizedBox(height: AppSpace.xxs),
+      Text(head, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+      const SizedBox(height: AppSpace.xxs),
+      Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+    ]);
+    final glyph = AppIconBox(icon: courseSubjectIcon(key), tone: s.tone, solid: true, size: AppDashSize.avatarSm);
+    final button = onContinue == null
+        ? null
+        : AppButton.hot(label: 'sa_my_continue'.tr, icon: Icons.arrow_right_rounded, onPressed: onContinue);
     return AppCard(
       variant: AppCardVariant.tint,
       tone: s.tone,
       onTap: onTap,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          AppIconBox(icon: courseSubjectIcon(key), tone: s.tone, solid: true, size: AppDashSize.avatarSm),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('sa_home_cont_card'.tr,
-                  style: AppType.label(context).copyWith(color: s.tone.ink, fontWeight: FontWeight.w600)),
-              const SizedBox(height: AppSpace.xxs),
-              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
-              const SizedBox(height: AppSpace.xxs),
-              Text('sa_my_progress_line'.tr.replaceAll('{n}', '${course.progress}'),
-                  style: AppType.meta(context).copyWith(color: c.textMedium)),
-            ]),
-          ),
-        ]),
-        if (onContinue != null) ...[
-          const SizedBox(height: AppSpace.md),
-          AppButton.hot(
-            expand: true,
-            label: 'sa_my_continue'.tr,
-            onPressed: onContinue,
-          ),
-        ],
-      ]),
+      child: LayoutBuilder(
+        builder: (context, box) => box.maxWidth >= _rowMin
+            ? Row(children: [
+                glyph,
+                const SizedBox(width: AppSpace.sm),
+                Expanded(child: text),
+                const SizedBox(width: AppSpace.md),
+                AppProgressRing(value: course.progress / 100, tone: s.tone, size: AppDashSize.avatarSm),
+                if (button != null) ...[const SizedBox(width: AppSpace.md), button],
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [glyph, const SizedBox(width: AppSpace.sm), Expanded(child: text)]),
+                if (button != null) ...[
+                  const SizedBox(height: AppSpace.md),
+                  AppButton.hot(expand: true, label: 'sa_my_continue'.tr, icon: Icons.arrow_right_rounded, onPressed: onContinue),
+                ],
+              ]),
+      ),
     );
   }
 }
@@ -295,6 +341,9 @@ class _ScopeBar extends StatelessWidget {
 class _Toolbar extends StatelessWidget {
   const _Toolbar({required this.controller});
 
+  /// A phone shows the search once the list is longer than this (the design's phone has none for a few courses).
+  static const int _searchFrom = 6;
+
   final TextEditingController controller;
 
   @override
@@ -305,7 +354,7 @@ class _Toolbar extends StatelessWidget {
     final hasFilter = !courseFeatureOff('my_courses.filters');
     if (!hasSearch && !hasFilter) return const SizedBox(height: AppSpace.xs);
     return CourseListToolbar(
-      search: hasSearch
+      search: hasSearch && (MediaQuery.sizeOf(context).width >= Breakpoints.mobile || p.allCount > _searchFrom)
           ? CourseSearchField(controller: controller, hint: 'search_course_by_name_description', onChanged: p.setQuery)
           : null,
       filter: hasFilter
@@ -316,10 +365,10 @@ class _Toolbar extends StatelessWidget {
                 CourseSegment(CourseStatus.all, 'filter_all'.tr, count: counts ? p.allCount : null),
                 CourseSegment(
                   CourseStatus.inProgress,
-                  'course_list_in_progress'.tr,
+                  'sa_my_tab_going'.tr,
                   count: counts ? p.inProgressCount : null,
                 ),
-                CourseSegment(CourseStatus.completed, 'completed_courses'.tr, count: counts ? p.completedCount : null),
+                CourseSegment(CourseStatus.completed, 'sa_my_tab_done'.tr, count: counts ? p.completedCount : null),
                 CourseSegment(CourseStatus.withdrawn, 'md_p7_left'.tr),
               ],
             )
@@ -394,6 +443,8 @@ class _CourseList extends StatelessWidget {
                     pageName: 'My-courses-profile-filtered',
                     maxWidth: AppWidth.wide.max,
                     badgeFor: mixed ? (c) => CourseOrgBadge(org: c.org) : null,
+                    // Stu1Discover: "Add a new course" closes the list (the catalogue)
+                    trailing: provider.hasMore || scope.isOrg ? null : _AddCourseCard(onTap: () => _browseCourses(context)),
                   ),
                 ),
         ),
@@ -427,9 +478,113 @@ class _CourseList extends StatelessWidget {
       icon: Icons.menu_book_rounded,
       message: 'sv_course_list_empty'.tr,
       actionLabel: 'sv_course_list_browse'.tr,
-      onAction: () => Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => CoursesListScreen(homeCourses: context.read<HomeProvider>().otherCourses, forMyCourses: false),
-      )),
+      onAction: () => _browseCourses(context),
+    );
+  }
+}
+
+/// The catalogue (the empty state's "Browse", the hero's "Browse new courses", the "Add a new course" card).
+void _browseCourses(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => CoursesListScreen(homeCourses: context.read<HomeProvider>().otherCourses, forMyCourses: false),
+    ));
+
+/// "Add a new course · Browse subjects and teachers": a dashed card at the end of the list.
+class _AddCourseCard extends StatelessWidget {
+  const _AddCourseCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final warm = context.colors.kit.warmTone;
+    final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: warm.tint,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+          child: CustomPaint(
+            foregroundPainter: _DashedRim(warm.color, radius.topLeft.x),
+            child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Row(children: [
+                AppIconBox(icon: Icons.add_rounded, tone: warm, size: AppDashSize.ringSm),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text('sa_my_add'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                    Text('sa_my_add_sub'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The dashed rim of the "Add a new course" card (the design draws it dashed).
+class _DashedRim extends CustomPainter {
+  _DashedRim(this.color, this.radius);
+
+  final Color color;
+  final double radius;
+
+  static const double _dash = 6, _gap = 4;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(AppBorder.strong / 2);
+    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.strong;
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += _dash + _gap) {
+        canvas.drawPath(m.extractPath(d, d + _dash), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedRim old) => old.color != color || old.radius != radius;
+}
+
+/// A glass button on the hero ("Browse new courses").
+class _HeroGlassButton extends StatelessWidget {
+  const _HeroGlassButton({required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return TextButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon, size: AppIconSize.md),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      style: TextButton.styleFrom(
+        minimumSize: const Size(AppTouch.min, AppTouch.min),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.ml),
+        foregroundColor: c.onHero,
+        backgroundColor: c.heroGlass,
+        textStyle: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          side: BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline),
+        ),
+      ),
     );
   }
 }

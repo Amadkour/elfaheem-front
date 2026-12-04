@@ -40,6 +40,9 @@ import 'package:provider/provider.dart';
 const kChatFeatureKey = 'chat';
 const double kChatSplitFrom = 760;
 
+/// From this width a student's hero has room for New message beside the words (Stu1Comm chat).
+const double _kRoomyPhone = 360;
+
 String chatErrorText(Object e) {
   final x = ApiException.from(e);
   final d = apiErrorDetail(x);
@@ -146,6 +149,9 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
     final teacher = _isTeacher(context);
     // a parent's messages wear the parent hero with the chats in one card over it (Pa2Shared)
     final parent = !teacher && _isParent(context);
+    // a student's messages wear the student hero (redesign Stu1Comm?screen=chat): "Talk to your teachers", what is new
+    // and New message; the list keeps its own search and chips
+    final student = !teacher && _isStudent(context);
     final page = BasePage(
       child: SafeArea(
         child: LayoutBuilder(builder: (context, box) {
@@ -162,13 +168,50 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
                 onRequests: _openRequests,
                 onBack: Navigator.of(context).canPop() ? () => Navigator.of(context).maybePop() : null,
                 heroFilters: teacher,
+                bare: student,
               );
-              Widget withHero(Widget body) => !teacher
-                  ? (parent ? PaChatFrame(child: body) : body)
-                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      T2bChatHero(hub: _hub, onNewChat: _newChat),
-                      Expanded(child: body),
-                    ]);
+              Widget withHero(Widget body) {
+                if (student) {
+                  // Stu1Comm chat: the list (and on wide the open chat) is ONE card riding up over the hero
+                  final gutter = AppSpace.gutter(box.maxWidth);
+                  const ride = AppSpace.xl;
+                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    ScChatHero(
+                      unread: _hub.conversations.where((c) => c.unread > 0).length,
+                      onNewChat: _newChat,
+                      onBack: Navigator.of(context).canPop() ? () => Navigator.of(context).maybePop() : null,
+                      onBlocked: AppConfig.disableList.contains('chat.blocking')
+                          ? null
+                          : () => AppShellNav.navigatorFor(context).pushNamed('/chat/blocks'),
+                      ride: ride,
+                    ),
+                    Expanded(
+                      child: Transform.translate(
+                        offset: const Offset(0, -ride),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: gutter),
+                          child: Container(
+                            key: const ValueKey('chat.student.card'),
+                            clipBehavior: Clip.antiAlias,
+                            decoration: BoxDecoration(
+                              color: context.colors.cardBg,
+                              borderRadius: AppRadius.blockAll,
+                              boxShadow: AppElevation.of(context, 2),
+                            ),
+                            child: body,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ]);
+                }
+                return !teacher
+                    ? (parent ? PaChatFrame(child: body) : body)
+                    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        T2bChatHero(hub: _hub, onNewChat: _newChat),
+                        Expanded(child: body),
+                      ]);
+              }
               if (!split) {
                 // the window was narrowed with a chat open: it stays open, full-screen
                 if (selected == null) return withHero(list);
@@ -193,6 +236,7 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
         }),
       ),
     );
+    if (student) return AppAreaScope(area: AppArea.chat, child: page);
     return teacher ? T2Scope(child: page) : page;
   }
 
@@ -204,12 +248,98 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
     }
   }
 
+  bool _isStudent(BuildContext context) {
+    try {
+      return context.read<MyAuthProvider>().currentUser?.role == 'student';
+    } on ProviderNotFoundException {
+      return false;
+    }
+  }
+
   bool _isTeacher(BuildContext context) {
     try {
       return context.read<MyAuthProvider>().currentUser?.role == 'teacher';
     } on ProviderNotFoundException {
       return false;
     }
+  }
+}
+
+/// A student's messages hero (Stu1Comm chat, plain values): "Talk to your teachers", how many chats have something
+/// new, and New message (the page's one filled button: the end side on wide, under the words on a phone).
+class ScChatHero extends StatelessWidget {
+  const ScChatHero({super.key, required this.unread, required this.onNewChat, this.onBack, this.onBlocked, this.ride = 0});
+
+  final int unread;
+  final VoidCallback onNewChat;
+
+  /// The head row over the hero (a phone's page bar): back, "Messages" and the blocked people; null hides each.
+  final VoidCallback? onBack, onBlocked;
+
+  /// How far the card under it rides up (added to the hero's bottom room).
+  final double ride;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final wide = MediaQuery.sizeOf(context).width >= kChatSplitFrom;
+    final newButton = AppButton.hot(
+        key: const ValueKey('chat.hero.new'), label: 'sc2_chat_new'.tr, icon: Icons.add_rounded, onPressed: onNewChat);
+    final side = wide ? AppSpace.lg : AppSpace.md;
+    final roomy = MediaQuery.sizeOf(context).width >= _kRoomyPhone && MediaQuery.textScalerOf(context).scale(10) <= 11;
+    final headRow = onBack == null && onBlocked == null
+        ? null
+        : Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(side - AppSpace.xs, AppSpace.xs, side - AppSpace.xs, 0),
+            child: Row(children: [
+              if (onBack != null) ...[
+                AppBackButton(onPressed: onBack, onHero: true),
+                const SizedBox(width: AppSpace.xs),
+              ],
+              // wide: the kicker already says "Messages" (and the shell's bar the page)
+              Expanded(
+                child: wide
+                    ? const SizedBox.shrink()
+                    : Text('chat_title'.tr,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
+              ),
+              if (onBlocked != null)
+                AppIconButton(icon: Icons.shield_outlined, tooltip: 'chat_blocked_people'.tr, onHero: true, onPressed: onBlocked),
+            ]),
+          );
+    final hero = AppHero(
+      surface: headRow == null && ride == 0,
+      overlap: false,
+      wipe: false,
+      kicker: wide ? 'sc2_chat_kicker'.tr : null,
+      title: 'sc2_chat_title'.tr,
+      subtitle: unread == 0
+          ? 'sc2_chat_calm'.tr
+          : countText(unread,
+              ar1: 'عندك رسالة جديدة',
+              ar2: 'عندك رسالتين جديدة',
+              arFew: 'عندك {n} رسائل جديدة',
+              arMany: 'عندك {n} رسالة جديدة',
+              en1: 'You have 1 new message',
+              en: 'You have {n} new messages'),
+      // Stu1Comm: New message sits on the hero's end side (phones too, beside the words)
+      trailing: wide ? Align(alignment: AlignmentDirectional.centerEnd, child: newButton) : null,
+      // a narrow phone or large text keeps it under the words, where it has the whole width
+      headAction: wide || !roomy ? null : newButton,
+      actions: [if (!wide && !roomy) Align(alignment: AlignmentDirectional.centerStart, child: newButton)],
+    );
+    if (headRow == null && ride == 0) return hero;
+    return AppCarvedHead(
+      child: AppHeroSurface(
+        child: Padding(
+          padding: EdgeInsets.only(bottom: ride + AppCarvedHead.roomOf(context)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            ?headRow,
+            hero,
+          ]),
+        ),
+      ),
+    );
   }
 }
 
@@ -300,7 +430,11 @@ class _NoChatSelected extends StatelessWidget {
 /// The inbox: message requests on top, then the chats by their last message, pinned first (D-542).
 class ChatListView extends StatelessWidget {
   const ChatListView(
-      {super.key, required this.hub, required this.onOpen, required this.onNewChat, this.onRequests, this.onBack, this.heroFilters = false});
+      {super.key, required this.hub, required this.onOpen, required this.onNewChat, this.onRequests, this.onBack, this.heroFilters = false, this.bare = false});
+
+  /// The list sits in the student's card under the hero (Stu1Comm chat): no title bar of its own (the hero row holds
+  /// back, the title and the blocked people), the search and the chips with the card's padding.
+  final bool bare;
 
   /// The filters sit on a hero above the list (a teacher's page, T2b): no chips row of its own.
   final bool heroFilters;
@@ -327,7 +461,7 @@ class ChatListView extends StatelessWidget {
     return Material(
       color: c.cardBg,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(
+        if (bare) const SizedBox(height: AppSpace.md) else Container(
           height: kChatBarHeight,
           padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, 0, AppSpace.xs, 0),
           child: Row(children: [
@@ -356,15 +490,15 @@ class ChatListView extends StatelessWidget {
           builder: (_, online, _) => online ? const SizedBox.shrink() : const ChatOfflineStrip(),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.xs),
-          child: AppSearchField(hint: 'chat_search_hint'.tr, dense: true, onChanged: (q) => hub.applyFilters(search: q)),
+          padding: EdgeInsets.fromLTRB(bare ? AppSpace.md : AppSpace.sm, 0, bare ? AppSpace.md : AppSpace.sm, bare ? AppSpace.sm : AppSpace.xs),
+          child: AppSearchField(hint: 'chat_search_hint'.tr, dense: !bare, onChanged: (q) => hub.applyFilters(search: q)),
         ),
         if (!heroFilters)
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.xs),
           child: AppHScroll(
             thumbVisibility: false,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+            padding: EdgeInsets.symmetric(horizontal: bare ? AppSpace.md : AppSpace.sm),
             child: Row(children: [
               for (var i = 0; i < filterChips.length; i++) ...[
                 if (i > 0) const SizedBox(width: AppSpace.xs),
@@ -373,7 +507,7 @@ class ChatListView extends StatelessWidget {
             ]),
           ),
         ),
-        Divider(height: 1, thickness: 1, color: c.divider.withValues(alpha: 0.5)),
+        if (!bare) Divider(height: 1, thickness: 1, color: c.divider.withValues(alpha: 0.5)),
         Expanded(child: _rows(context)),
       ]),
     );
@@ -435,11 +569,24 @@ class ChatListView extends StatelessWidget {
           return false;
         },
         child: ListView.builder(
-          padding: const EdgeInsets.fromLTRB(AppSpace.xs - 2, AppSpace.xxs, AppSpace.xs - 2, AppSpace.lg),
+          padding: bare
+              ? const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.xxs, AppSpace.sm, AppSpace.lg)
+              : const EdgeInsets.fromLTRB(AppSpace.xs - 2, AppSpace.xxs, AppSpace.xs - 2, AppSpace.lg),
           itemCount: entries.length,
           itemBuilder: (context, i) {
             final e = entries[i];
-            if (e == 'requests') return ChatRequestsRow(count: hub.requestCount, onTap: () => onRequests?.call());
+            if (e == 'requests') {
+              final row = ChatRequestsRow(count: hub.requestCount, onTap: () => onRequests?.call());
+              if (!bare) return row;
+              // Stu1Comm: the requests are a sun-tinted strip on top of the list
+              return Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                child: ClipRRect(
+                  borderRadius: AppRadius.cardAll,
+                  child: ColoredBox(color: context.colors.kit.accent(AppAccent.sun).tint, child: row),
+                ),
+              );
+            }
             final conv = e as ChatConversation;
             return ChatConversationTile(
               key: ValueKey('chat-row-${conv.id}'),

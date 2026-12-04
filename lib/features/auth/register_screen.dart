@@ -322,6 +322,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           title: 'sa_register_title'.tr,
           subtitle: 'sa_register_sub'.tr,
           pageKey: const ValueKey('register'),
+          header: false, // the step bar sits above the heading (Stu1Auth register)
           // the longest form of the module: a wider card on desktop (phones are limited by the screen anyway)
           maxWidth: 640,
           builder: (context, isWide) => _buildForm(provider),
@@ -346,7 +347,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const ProgressBar(currentStep: 0, totalSteps: 3),
+            Row(children: [
+              const Expanded(child: ProgressBar(currentStep: 0, totalSteps: 3)),
+              const SizedBox(width: AppSpace.sm),
+              Text('s7l_step_of'.tr.replaceAll('{n}', '1').replaceAll('{m}', '3'),
+                  style: AppType.label(context).copyWith(color: c.textMedium)),
+            ]),
+            const SizedBox(height: AppSpace.lg),
+            Semantics(header: true, child: Text('sa_register_title'.tr, style: AppType.pageTitle(context))),
+            const SizedBox(height: AppSpace.xs),
+            Text('sa_register_sub'.tr, style: AppType.body(context).copyWith(color: c.textMedium)),
             const SizedBox(height: AppSpace.lg),
 
             // A child whose parent made the account signs in the first time with the parent's code (WP7, D-1922)
@@ -474,7 +484,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               onToggle: () =>
                   setState(() => _obscurePassword = !_obscurePassword),
             ),
-            AnimatedSize(
+            AuthAnimatedSize(
               duration: AppMotion.of(context).base,
               curve: AppMotion.curve,
               alignment: Alignment.topCenter,
@@ -535,7 +545,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
             // Verification way — everything the admin allows; the student picks one here
             // and can still switch on the verification page.
-            AnimatedSize(
+            AuthAnimatedSize(
               duration: AppMotion.of(context).slow,
               curve: AppMotion.curve,
               alignment: Alignment.topCenter,
