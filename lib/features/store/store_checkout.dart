@@ -343,7 +343,7 @@ class StoreCheckoutView extends StatelessWidget {
   }
 
   Widget _dashes(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs / 2),
+        padding: const EdgeInsets.symmetric(vertical: AppBorder.focus),
         child: CustomPaint(
           size: const Size(double.infinity, AppBorder.hairline),
           painter: StoreDashPainter(context.colors.kit.line),

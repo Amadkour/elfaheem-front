@@ -167,10 +167,10 @@ class StoreBookCover extends StatelessWidget {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final colors = storeCoverColors(context, item);
     final spineR = Radius.circular(mini ? AppRadius.chip : AppRadius.nav);
-    final pageR = Radius.circular(mini ? AppBorder.focus * 1.5 : AppRadius.chip / 2);
+    final pageR = Radius.circular(mini ? AppBorder.line : AppSpace.xxs);
     final radius = BorderRadiusDirectional.only(topStart: spineR, bottomStart: spineR, topEnd: pageR, bottomEnd: pageR);
     final tag = Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppBorder.focus),
       decoration: BoxDecoration(color: colors.fg.withValues(alpha: .26), borderRadius: AppRadius.chipAll),
       child: Text(storeKindLabel(item.kind),
           maxLines: 1, style: AppType.overline(context).copyWith(color: colors.fg, fontWeight: FontWeight.w700)),
