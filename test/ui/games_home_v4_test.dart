@@ -7,6 +7,8 @@ import 'package:flutter_education_app/features/games/core/game_audio.dart';
 import 'package:flutter_education_app/features/games/learner/games_home_v4.dart';
 import 'package:flutter_education_app/features/games/learner/games_settings_sheet.dart';
 import 'package:flutter_education_app/features/games/learner/level_map.dart';
+import 'package:flutter_education_app/features/games/champions/champions_models.dart';
+import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';
@@ -59,6 +61,46 @@ void main() {
     for (final band in ['6-9', '10-13', '18+']) {
       await expectNoLayoutErrors(tester, () => view(band: band), scaffold: true);
     }
+  });
+
+  testWidgets('home (Stu2Games): champions banner, the week board, shortcuts, continue on the hero', (tester) async {
+    const long = 'اسم مستعار طويل جدا جدا للاعب في لوحة الأبطال Very long nickname';
+    final champs = ChampionsStripData(
+      period: 'weekly',
+      periodEnd: DateTime.now().toUtc().add(const Duration(hours: 5)),
+      top: const [ChampionRow(rank: 1, name: long, points: 420), ChampionRow(rank: 2, name: long, points: 395), ChampionRow(rank: 3, name: long, points: 371)],
+      me: const ChampionRow(rank: 12, name: long, points: 240, isMe: true),
+    );
+    await expectNoLayoutErrors(
+      tester,
+      () => GamesHomeV4View(
+        home: homeOf(),
+        levels: levelsOf(),
+        subjectId: 1,
+        showCoins: true,
+        champions: champs,
+        onChampions: () {},
+        onContinue: () {},
+        onProgress: () {},
+        onWardrobe: () {},
+        onChallenges: () {},
+        onNickname: () {},
+        onQuranPath: () {},
+        onNahwPath: () {},
+      ),
+      scaffold: true,
+    );
+  });
+
+  testWidgets('the play-and-learn switch: four, two, one (hidden)', (tester) async {
+    await expectNoLayoutErrors(
+      tester,
+      () => ListView(children: [
+        StuLearnSwitch(current: 'games', available: kStuLearnTabs, onOpen: (_) {}),
+        StuLearnSwitch(current: 'quran', available: const ['games', 'quran'], onOpen: (_) {}),
+        StuLearnSwitch(current: 'nahw', available: const ['nahw'], onOpen: (_) {}),
+      ]),
+    );
   });
 
   testWidgets('home: empty and loading levels', (tester) async {

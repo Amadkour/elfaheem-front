@@ -27755,5 +27755,7 @@
   "stu_learn_games": {"en": "Games", "ar": "الألعاب"},
   "stu_learn_quran": {"en": "Quran", "ar": "القرآن"},
   "stu_learn_nahw": {"en": "Nahw", "ar": "النحو"},
-  "stu_learn_store": {"en": "Store", "ar": "المتجر"}
+  "stu_learn_store": {"en": "Store", "ar": "المتجر"},
+  "stu_games_dress": {"en": "Dress up your player", "ar": "زيّن شخصيتك"},
+  "stu_games_pick_up": {"en": "Carry on where you stopped", "ar": "كمّل من وين وقفت"}
 }

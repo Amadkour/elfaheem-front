@@ -248,6 +248,17 @@ Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, {S
     'GET /api/v1/games/v4/home': (_) => homeOf().raw,
     'GET /api/v1/games': (_) => {
           'items': [for (var i = 1; i <= 7; i++) level(10 + i, i, stars: i < 4 ? 4 - i : 0, locked: i > 4)],
+          'champions': {
+            'scope': 'platform',
+            'period': 'weekly',
+            'period_end': _iso(DateTime.now().toUtc().add(const Duration(hours: 5))),
+            'top': [
+              {'rank': 1, 'name': _t('نجم سهيل', 'Suhail Star'), 'points': 420},
+              {'rank': 2, 'name': _t('صقر الأرقام', 'Number Falcon'), 'points': 395},
+              {'rank': 3, 'name': _t('بطل الكسور', 'Fraction Hero'), 'points': 371},
+            ],
+            'me': {'rank': 12, 'name': _t('فيصل', 'Faisal'), 'points': 240, 'is_me': true},
+          },
         },
     'GET /api/v1/module-settings/games': (_) => {'values': {'points_rewards': true}},
   }, fallback: (_) => const <String, dynamic>{}, latency: const Duration(milliseconds: 5));
