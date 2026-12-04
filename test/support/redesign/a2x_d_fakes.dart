@@ -92,3 +92,89 @@ FakeApi a2dInstall([Map<String, FakeHandler>? routes]) {
   ApiClient.instance; // the client exists before the page asks
   return fake;
 }
+
+// ── modules (SupPlatform screen=modules) ─────────────────────────────────────
+
+Map<String, dynamic> _feat(String key, String ar, String en, String tab, {List<String> off = const [], bool org = false}) => {
+      'key': key,
+      'title_ar': ar,
+      'title_en': en,
+      'tab': tab,
+      'platforms': off,
+      'hidden': off.isNotEmpty,
+      'hidden_everywhere': off.length >= 3,
+      'org_manageable': org,
+      'builtin': true,
+    };
+
+/// GET /api/v1/admin/features/catalog: a dozen features, three hidden (one on iOS only), every emergency key running.
+Map<String, dynamic> a2dFeatureCatalog() => {
+      'is_super_admin': true,
+      'platforms': ['android', 'ios', 'web'],
+      'tabs': [
+        {'key': 'student', 'title_ar': 'الطالب', 'title_en': 'Student'},
+        {'key': 'teacher', 'title_ar': 'المعلم', 'title_en': 'Teacher'},
+        {'key': 'platform', 'title_ar': 'المنصة', 'title_en': 'Platform'},
+      ],
+      'items': [
+        _feat('register', 'التسجيل الجديد', 'New sign-ups', 'platform'),
+        _feat('payments', 'الدفع', 'Payments', 'platform'),
+        _feat('live_sessions', 'الحصص المباشرة', 'Live sessions', 'teacher', org: true),
+        _feat('chat', 'الرسائل', 'Messages', 'platform', org: true),
+        _feat('student_tab_games', 'الألعاب', 'Games', 'student', org: true),
+        _feat('student_tab_quran', 'القرآن', 'Quran', 'student', off: ['ios']),
+        _feat('profile.logout', 'تسجيل الخروج', 'Sign out', 'student'),
+        _feat('teacher_tab_analysis', 'التحليلات', 'Analytics', 'teacher', off: ['android', 'ios', 'web']),
+        _feat('help.info', 'زر المساعدة', 'Help button', 'platform'),
+        _feat('models.admin', 'نماذج الذكاء', 'AI models', 'platform', off: ['android', 'ios', 'web']),
+      ],
+    };
+
+Map<String, dynamic> a2dAiControls() => {
+      'items': [
+        {'key': 'rag.assistant', 'title_ar': 'المساعد الذكي', 'title_en': 'The assistant', 'off_ar': 'يختفي الزر العائم', 'off_en': 'The floating button goes', 'on': true},
+        {'key': 'exam.ai_grading', 'title_ar': 'التصحيح بالذكاء', 'title_en': 'AI grading', 'off_ar': 'التصحيح يدوي', 'off_en': 'Grading by hand', 'on': true, 'partial': true},
+        {'key': 'exam.generate', 'title_ar': 'توليد الأسئلة', 'title_en': 'Question generation', 'on': false},
+        {'key': 'bg.remove', 'title_ar': 'إزالة الخلفية', 'title_en': 'Background removal', 'on': true, 'enforced': 'app'},
+      ],
+    };
+
+Map<String, dynamic> a2dModulePayload(String module, String scope, {String key = ''}) {
+  final defaults = switch (module) {
+    'store' => {'download_daily_limit': 10, 'points_enabled': true, 'teacher_items': true, 'review_required': true},
+    'games' => {'points_rewards': true, 'points_daily_cap': 20},
+    'self_learning' => {
+        'enabled': true, 'subject_quran': true, 'subject_tajweed': true, 'subject_fiqh': false, 'subject_nahw': true,
+        'interval_minutes': 240, 'daily_limit': 3, 'active_from_min': 480, 'active_to_min': 1260, 'quiet_from_min': 1320,
+        'quiet_to_min': 420, 'student_can_toggle': true, 'notify': true,
+      },
+    _ => {'teacher_verification_required': true, 'content_review_required': false, 'gender_matching': 'same', 'self_log': true},
+  };
+  return {
+    'module': module,
+    'scope': scope,
+    'scope_key': key,
+    'values': <String, dynamic>{},
+    'effective': defaults,
+    'defaults': defaults,
+    'fields': [
+      for (final e in defaults.entries)
+        {
+          'key': e.key,
+          'type': e.value is bool ? 'bool' : (e.value is int ? 'int' : 'str'),
+          'default': e.value,
+          if (e.key == 'gender_matching') 'choices': ['off', 'same', 'prefer'],
+        },
+    ],
+    'rows': [
+      {'scope': 'country', 'scope_key': 'EG', 'values': {'points_enabled': true}},
+    ],
+  };
+}
+
+Map<String, FakeHandler> a2dModuleRoutes() => {
+      'GET /api/v1/admin/features/catalog': (_) => a2dFeatureCatalog(),
+      'GET /api/v1/admin/ai-controls': (_) => a2dAiControls(),
+      for (final m in ['store', 'games', 'quran', 'self_learning'])
+        'GET /api/v1/admin/module-settings/$m': (_) => a2dModulePayload(m, 'platform'),
+    };

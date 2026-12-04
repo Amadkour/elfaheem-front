@@ -9,6 +9,9 @@
 // The super admin sees the AI controls first (admin_ai_controls.dart, D-780): the same keys, switched on every platform.
 // The app bar opens the app features guide (admin_feature_guide.dart): user-level features built on these switches,
 // with what the app assistant explains about each.
+// Drawn as the reference's SupPlatform `tab=feats`: one card with the search, the filters and "New feature", a table
+// (feature · group · where it shows · state · switch; a card per row on a phone), and the feature sheet (`sheet=feat`).
+// `embedded: true` is the Modules page's Features tab.
 //
 // GET/POST /api/v1/admin/features/catalog · PUT …/catalog/{key}/org-manageable · PUT …/catalog/{key}/description ·
 // DELETE …/catalog/{key} · PUT /api/v1/admin/features/{key} {hidden, platforms} · PUT /api/v1/admin/features/{key}/access
@@ -16,6 +19,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
@@ -26,13 +30,20 @@ import 'admin_feature_guide.dart' show AdminFeatureGuidePage;
 import 'admin_labels.dart' show disposeAfterRoute;
 import 'cfg_common.dart';
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_d.dart';
 
 const _catalog = '/api/v1/admin/features/catalog';
 const _features = '/api/v1/admin/features';
 const _platformNames = {'android': 'Android', 'ios': 'iOS', 'web': 'Web'};
 
 class AdminFeaturesPage extends StatefulWidget {
-  const AdminFeaturesPage({super.key});
+  const AdminFeaturesPage({super.key, this.embedded = false, this.onChanged});
+
+  /// The list only (the Features tab of the Modules page): no frame, no AI controls (they have their own tab).
+  final bool embedded;
+
+  /// After a load or a change (the host's figures).
+  final ValueChanged<Map<String, dynamic>>? onChanged;
 
   @override
   State<AdminFeaturesPage> createState() => _AdminFeaturesPageState();
@@ -84,20 +95,19 @@ class _AdminFeaturesPageState extends State<AdminFeaturesPage> {
         _error = r.error;
       }
     });
+    if (r.ok) widget.onChanged?.call(r.map);
   }
 
   void _take(OrgCall r) {
-    if (r.ok && r.map['items'] is List) setState(() => _data = r.map);
+    if (r.ok && r.map['items'] is List) {
+      setState(() => _data = r.map);
+      widget.onChanged?.call(r.map);
+    }
   }
 
   String _title(Map<String, dynamic> f) {
     final s = t('${f['title_ar'] ?? ''}', '${f['title_en'] ?? ''}').trim();
     return s.isEmpty ? '${f['key']}' : s;
-  }
-
-  String? _desc(Map<String, dynamic> f) {
-    final s = t('${f['description_ar'] ?? ''}', '${f['description_en'] ?? ''}').trim();
-    return s.isEmpty ? null : s;
   }
 
   List<Map<String, dynamic>> get _filtered {
@@ -148,6 +158,8 @@ class _AdminFeaturesPageState extends State<AdminFeaturesPage> {
         f['hidden'] = cur.isNotEmpty;
         f['hidden_everywhere'] = cur.length >= _platforms.length;
       });
+      final d = _data;
+      if (d != null) widget.onChanged?.call(d);
     }
   }
 
@@ -183,166 +195,265 @@ class _AdminFeaturesPageState extends State<AdminFeaturesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final body = _error != null
+        ? cfgErrorState(_error, onRetry: _load)
+        : _data == null
+            ? const AppListSkeleton(items: 8)
+            : _list(context);
+    if (widget.embedded) return body;
     return SupPage(
-        kicker: 'a2_modules_kicker'.tr, headline: 'a2_features_head'.tr,
-        helpPageId: 'admin.features',
-        width: AppWidth.wide,
-        title: t('الميزات', 'Features'),
-        onRefresh: _refresh,
-        body: _error != null
-          ? cfgErrorState(_error, onRetry: _load)
-          : _data == null
-              ? const AppListSkeleton(items: 8)
-              : _list(context),
-        actions: [?(_super && _data != null
-          ? AppButton.primary(label: t('ميزة جديدة', 'New feature'), icon: Icons.add_rounded, onPressed: _openCreate)
-          : null), ...[
+      kicker: 'a2_modules_kicker'.tr,
+      headline: 'a2_features_head'.tr,
+      helpPageId: 'admin.features',
+      width: AppWidth.wide,
+      title: t('الميزات', 'Features'),
+      onRefresh: _refresh,
+      body: body,
+      actions: [
         AppIconButton(
             onHero: true,
             tooltip: t('دليل ميزات التطبيق (للمساعد)', 'App features guide (assistant)'),
             icon: Icons.menu_book_rounded,
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFeatureGuidePage()))),
-      ]],
-      );
+      ],
+    );
+  }
+
+  Map<String, String> get _groupNames => {for (final tb in _tabs) '${tb['id']}': t('${tb['title_ar']}', '${tb['title_en']}')};
+
+  String _groupOf(Map<String, dynamic> f) =>
+      _groupNames['${f['tab']}'] ?? t('${f['tab_ar'] ?? f['tab'] ?? ''}', '${f['tab_en'] ?? f['tab'] ?? ''}');
+
+  /// "All platforms", "Android, iOS", or "—" (hidden everywhere).
+  String _placesOf(Map<String, dynamic> f) {
+    final off = {for (final p in (f['platforms'] as List? ?? const [])) '$p'};
+    final on = [for (final p in _platforms) if (!off.contains(p)) p];
+    if (on.isEmpty) return '—';
+    if (on.length == _platforms.length) return 'a2d_all_platforms'.tr;
+    return on.map((p) => _platformNames[p] ?? p).join('، ');
+  }
+
+  (String, AppTone) _statusOf(Map<String, dynamic> f) {
+    final plats = f['platforms'] as List? ?? const [];
+    if (f['hidden_everywhere'] == true || (f['hidden'] == true && plats.length >= _platforms.length)) {
+      return ('a2d_st_hidden'.tr, AppTone.danger);
+    }
+    if (plats.isNotEmpty) return ('a2d_st_partial'.tr, AppTone.warning);
+    return ('a2d_st_shown'.tr, AppTone.success);
   }
 
   Widget _list(BuildContext context) {
+    final c = context.colors;
     final shown = _filtered;
-    // flatten: group header rows + feature rows (one lazy list, fine for hundreds of features)
-    final order = [for (final tb in _tabs) '${tb['id']}'];
-    final names = {for (final tb in _tabs) '${tb['id']}': t('${tb['title_ar']}', '${tb['title_en']}')};
-    final byGroup = <String, List<Map<String, dynamic>>>{};
-    for (final f in shown) {
-      byGroup.putIfAbsent('${f['tab']}', () => []).add(f);
-    }
-    final rows = <Object>[];
-    for (final g in [...order, ...byGroup.keys.where((k) => !order.contains(k))]) {
-      final list = byGroup[g];
-      if (list == null || list.isEmpty) continue;
-      rows.add((g, names[g] ?? t('${list.first['tab_ar']}', '${list.first['tab_en']}'), list.length, list.where((f) => f['hidden'] == true).length));
-      rows.addAll(list);
-    }
     final counts = asMap(_data!['counts']);
+    final hiddenCount = (counts['hidden'] as num?)?.toInt() ?? _items.where((f) => f['hidden'] == true).length;
     final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
+    final wide = MediaQuery.sizeOf(context).width >= AppWidth.reading.max;
+    const pad = SupPanel.pad;
+    final edge = BorderSide(color: c.divider, width: AppBorder.hairline);
+    final radius = Radius.circular(AppRadius.card);
+
+    final tools = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppWidth.control),
+        child: AppSearchField(
+          hint: 'a2d_feat_search'.tr,
+          dense: true,
+          onChanged: (v) => setState(() => _q = v),
+        ),
+      ),
+      AppChoiceChip(label: t('الكل', 'All'), selected: _state == _State.all, onTap: () => setState(() => _state = _State.all)),
+      AppChoiceChip(label: t('ظاهرة', 'Shown'), selected: _state == _State.on, onTap: () => setState(() => _state = _State.on)),
+      AppChoiceChip(
+          label: t('مخفية', 'Hidden'),
+          count: hiddenCount == 0 ? null : hiddenCount,
+          selected: _state == _State.off,
+          onTap: () => setState(() => _state = _State.off)),
+      AppChoiceChip(
+          label: t('بيد المؤسسات', 'Org-managed'), selected: _orgOnly, onTap: () => setState(() => _orgOnly = !_orgOnly)),
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppWidth.chip + AppSpace.xxl),
+        child: AppPicker<String>(
+          label: t('المجموعة', 'Group'),
+          value: _group,
+          allowNone: true,
+          noneLabel: t('كل المجموعات', 'All groups'),
+          options: {for (final tb in _tabs) '${tb['id']}': '${_groupNames['${tb['id']}']} (${tb['count']})'},
+          onChanged: (v) => setState(() => _group = v),
+        ),
+      ),
+      if (_super)
+        AppButton.ghost(
+            key: const ValueKey('features.new'),
+            label: t('ميزة جديدة', 'New feature'),
+            icon: Icons.add_rounded,
+            size: AppButtonSize.sm,
+            onPressed: _openCreate),
+      if (widget.embedded)
+        AppButton.ghost(
+            label: t('دليل الميزات', 'Features guide'),
+            icon: Icons.menu_book_rounded,
+            size: AppButtonSize.sm,
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFeatureGuidePage()))),
+    ]);
+
+    Widget head = Container(
+      padding: const EdgeInsets.fromLTRB(pad, pad, pad, AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: BorderRadius.vertical(top: radius),
+        border: Border(top: edge, left: edge, right: edge),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (_super && !widget.embedded) ...[AiControlsSection(onChanged: _load, generation: _aiGeneration), AppSpace.gapMd],
+        tools,
+        if (wide && shown.isNotEmpty) ...[
+          AppSpace.gapSm,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.strong))),
+            child: DefaultTextStyle.merge(
+              style: AppType.meta(context).copyWith(fontWeight: FontWeight.w700),
+              child: Row(children: [
+                Expanded(flex: 20, child: Text('a2d_col_feature'.tr)),
+                Expanded(flex: 10, child: Text('a2d_col_group'.tr)),
+                Expanded(flex: 13, child: Text('a2d_col_places'.tr)),
+                Expanded(flex: 8, child: Text('a2d_col_status'.tr)),
+                const SizedBox(width: AppTouch.primary),
+              ]),
+            ),
+          ),
+        ],
+      ]),
+    );
 
     return AppRefresh(
       onRefresh: _refresh,
-      child: CustomScrollView(slivers: [
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(gutter, AppSpace.md, gutter, 0),
-          sliver: SliverList.list(children: [
-            // D-780: the AI features first — one platform-wide switch each, enforced by the server too
-            if (_super) ...[AiControlsSection(onChanged: _load, generation: _aiGeneration), AppSpace.gapMd],
-            AppKpiGrid(maxColumns: 3, children: [
-              AppStatCard(icon: Icons.widgets_rounded, value: '${counts['total'] ?? _items.length}', label: t('ميزة', 'Features')),
-              AppStatCard(icon: Icons.visibility_off_rounded, value: '${counts['hidden'] ?? 0}', label: t('مخفية', 'Hidden')),
-              AppStatCard(icon: Icons.account_balance_rounded, value: '${counts['org_manageable'] ?? 0}', label: t('بيد المؤسسات', 'Org-managed')),
-            ]),
-            AppSpace.gapMd,
-            AppSearchField(
-              hint: t('ابحث بالاسم أو المفتاح أو الوصف', 'Search by name, key or description'),
-              onChanged: (v) => setState(() => _q = v),
+      child: CustomScrollView(primary: true, slivers: [
+        SliverPadding(padding: EdgeInsets.fromLTRB(gutter, AppSpace.md, gutter, 0), sliver: SliverToBoxAdapter(child: head)),
+        if (shown.isEmpty)
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: gutter),
+            sliver: SliverToBoxAdapter(
+              child: Container(
+                decoration: BoxDecoration(color: c.cardBg, border: Border(left: edge, right: edge)),
+                child: AppEmpty(
+                    icon: Icons.search_off_rounded,
+                    title: t('لا توجد ميزات مطابقة', 'No matching features'),
+                    actionLabel: t('مسح الفلاتر', 'Clear filters'),
+                    onAction: () => setState(() {
+                          _q = '';
+                          _group = null;
+                          _state = _State.all;
+                          _orgOnly = false;
+                        })),
+              ),
             ),
-            AppSpace.gapSm,
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              AppChoiceChip(label: t('الكل', 'All'), selected: _state == _State.all, onTap: () => setState(() => _state = _State.all)),
-              AppChoiceChip(label: t('ظاهرة', 'Shown'), icon: Icons.visibility_rounded, selected: _state == _State.on, onTap: () => setState(() => _state = _State.on)),
-              AppChoiceChip(label: t('مخفية', 'Hidden'), icon: Icons.visibility_off_rounded, selected: _state == _State.off, onTap: () => setState(() => _state = _State.off)),
-              AppChoiceChip(
-                  label: t('بيد المؤسسات', 'Org-managed'),
-                  icon: Icons.account_balance_rounded,
-                  selected: _orgOnly,
-                  onTap: () => setState(() => _orgOnly = !_orgOnly)),
-            ]),
-            AppSpace.gapSm,
-            AppPicker<String>(
-              label: t('المجموعة', 'Group'),
-              icon: Icons.folder_open_rounded,
-              value: _group,
-              allowNone: true,
-              noneLabel: t('كل المجموعات', 'All groups'),
-              options: {for (final tb in _tabs) '${tb['id']}': '${names['${tb['id']}']} (${tb['count']})'},
-              onChanged: (v) => setState(() => _group = v),
-            ),
-            AppSpace.gapXs,
-          ]),
-        ),
-        if (rows.isEmpty)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: AppEmpty(icon: Icons.search_off_rounded, title: t('لا توجد ميزات مطابقة', 'No matching features'),
-                actionLabel: t('مسح الفلاتر', 'Clear filters'),
-                onAction: () => setState(() {
-                      _q = '';
-                      _group = null;
-                      _state = _State.all;
-                      _orgOnly = false;
-                    })),
           )
         else
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(gutter, AppSpace.xxs, gutter, AppSpace.xxl),
+            padding: EdgeInsets.symmetric(horizontal: gutter),
             sliver: SliverList.builder(
-              itemCount: rows.length,
-              itemBuilder: (_, i) {
-                final row = rows[i];
-                if (row is (String, String, int, int)) {
-                  return Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xxs, AppSpace.md, AppSpace.xxs, AppSpace.xs),
-                    child: Row(children: [
-                      Expanded(child: Text(row.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
-                      AppSpace.gapXs,
-                      Text(row.$4 > 0 ? t('${row.$3} · ${row.$4} مخفية', '${row.$3} · ${row.$4} hidden') : '${row.$3}',
-                          style: AppType.meta(context)),
-                    ]),
-                  );
-                }
-                return _row(context, row as Map<String, dynamic>);
-              },
+              itemCount: shown.length,
+              itemBuilder: (_, i) => Container(
+                padding: const EdgeInsets.symmetric(horizontal: pad - AppSpace.sm),
+                decoration: BoxDecoration(color: c.cardBg, border: Border(left: edge, right: edge)),
+                child: wide ? _row(context, shown[i]) : _rowCard(context, shown[i]),
+              ),
             ),
           ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, AppSpace.xxl),
+          sliver: SliverToBoxAdapter(
+            child: Container(
+              height: pad,
+              decoration: BoxDecoration(
+                color: c.cardBg,
+                borderRadius: BorderRadius.vertical(bottom: radius),
+                border: Border(bottom: edge, left: edge, right: edge),
+              ),
+            ),
+          ),
+        ),
       ]),
     );
   }
 
+  Widget _toggle(Map<String, dynamic> f) => AppSwitch(
+        value: f['hidden'] != true,
+        semanticLabel: _title(f),
+        onChanged: _busy.contains('${f['key']}') ? null : (v) => _setVisible(f, v),
+      );
+
+  Widget _nameCell(BuildContext context, Map<String, dynamic> f) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(_title(f), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+        Text('${f['key']}', maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(context)),
+      ]);
+
+  /// One table row (a wide body): the feature, its group, where it shows, its state and the switch.
   Widget _row(BuildContext context, Map<String, dynamic> f) {
-    final key = '${f['key']}';
-    final plats = [for (final p in (f['platforms'] as List? ?? const [])) '$p'];
-    final partial = plats.isNotEmpty && f['hidden_everywhere'] != true;
-    final desc = _desc(f);
+    final c = context.colors;
+    final (st, tone) = _statusOf(f);
+    return InkWell(
+      key: ValueKey('features.row.${f['key']}'),
+      onTap: () => _openDetail(f),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm - AppSpace.xxs / 2),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
+        child: Row(children: [
+          Expanded(flex: 20, child: _nameCell(context, f)),
+          Expanded(flex: 10, child: Text(_groupOf(f), style: AppType.row(context))),
+          Expanded(flex: 13, child: Text(_placesOf(f), style: AppType.row(context))),
+          Expanded(
+              flex: 8,
+              child: Align(
+                  alignment: AlignmentDirectional.centerStart, child: AppStatusBadge(label: st, tone: tone, dense: true))),
+          SizedBox(width: AppTouch.primary, child: Align(alignment: AlignmentDirectional.centerEnd, child: _toggle(f))),
+        ]),
+      ),
+    );
+  }
+
+  /// One row on a phone: a bordered card, the name and the switch on top, then labelled lines.
+  Widget _rowCard(BuildContext context, Map<String, dynamic> f) {
+    final c = context.colors;
+    final (st, tone) = _statusOf(f);
+    final radius = BorderRadius.circular(AppRadius.card);
+    Widget line(String label, Widget value) => Container(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+          constraints: const BoxConstraints(minHeight: AppSpace.xl),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+          child: Row(children: [
+            Text(label, style: AppType.meta(context)),
+            AppSpace.gapSm,
+            Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: value)),
+          ]),
+        );
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.xs),
-      child: AppCard(
-        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.xs, AppSpace.xs),
-        onTap: () => _openDetail(f),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_title(f), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context)),
-              Text(key, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(context)),
-              if (desc != null) Text(desc, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-              if (partial || f['org_manageable'] == true || f['is_custom'] == true) ...[
-                const SizedBox(height: AppSpace.xs),
-                Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-                  if (partial)
-                    AppStatusBadge(
-                        label: t('مخفية على: ', 'Hidden on: ') + plats.map((p) => _platformNames[p] ?? p).join('، '),
-                        tone: AppTone.warning,
-                        icon: Icons.devices_rounded),
-                  if (f['org_manageable'] == true)
-                    AppStatusBadge(label: t('بيد المؤسسات', 'Org-managed'), tone: AppTone.brand, icon: Icons.account_balance_rounded),
-                  if (f['is_custom'] == true) AppStatusBadge(label: t('مضافة', 'Custom')),
-                ]),
-              ],
+      child: Material(
+        color: c.cardBg,
+        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.divider, width: AppBorder.hairline)),
+        child: InkWell(
+          key: ValueKey('features.row.${f['key']}'),
+          borderRadius: radius,
+          onTap: () => _openDetail(f),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.md - AppSpace.xxs / 2, AppSpace.sm, AppSpace.md - AppSpace.xxs / 2, AppSpace.xxs),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: _nameCell(context, f)),
+                AppSpace.gapXs,
+                _toggle(f),
+              ]),
+              AppSpace.gapXs,
+              line('a2d_col_group'.tr, Text(_groupOf(f), style: AppType.label(context), textAlign: TextAlign.end)),
+              line('a2d_col_places'.tr, Text(_placesOf(f), style: AppType.label(context), textAlign: TextAlign.end)),
+              line('a2d_col_status'.tr, AppStatusBadge(label: st, tone: tone, dense: true)),
             ]),
           ),
-          AppSpace.gapXs,
-          AppSwitch(
-            value: f['hidden'] != true,
-            semanticLabel: _title(f),
-            onChanged: _busy.contains(key) ? null : (v) => _setVisible(f, v),
-          ),
-        ]),
+        ),
       ),
     );
   }
@@ -350,92 +461,52 @@ class _AdminFeaturesPageState extends State<AdminFeaturesPage> {
   Future<void> _openDetail(Map<String, dynamic> f) async {
     final descAr = TextEditingController(text: '${f['description_ar'] ?? ''}');
     final descEn = TextEditingController(text: '${f['description_en'] ?? ''}');
-    await showAppSheet<void>(context, (ctx) => StatefulBuilder(builder: (ctx, set) {
-          final busyAccess = _busy.contains('access:${f['key']}');
-          final busyOrg = _busy.contains('org:${f['key']}');
-          final plats = {for (final p in (f['platforms'] as List? ?? const [])) '$p'};
-          Future<void> run(Future<void> Function() fn) async {
-            await fn();
-            if (ctx.mounted) set(() {});
-          }
+    await showAppSheet<void>(
+        context,
+        mode: AppSheetMode.side,
+        (ctx) => StatefulBuilder(builder: (ctx, set) {
+              Future<void> run(Future<void> Function() fn) async {
+                await fn();
+                if (ctx.mounted) set(() {});
+              }
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.lg),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              AppSheetHeader(_title(f)),
-              SelectableText('${f['key']}', textDirection: TextDirection.ltr, style: AppType.meta(ctx)),
-              AppSpace.gapSm,
-              Text(t('الظهور حسب المنصة', 'Visibility per platform'), style: AppType.label(ctx)),
-              for (final p in _platforms)
-                AppSwitchTile(
-                  dense: true,
-                  icon: p == 'web' ? Icons.language_rounded : (p == 'ios' ? Icons.phone_iphone_rounded : Icons.android_rounded),
-                  title: _platformNames[p] ?? p,
-                  value: !plats.contains(p),
-                  onChanged: _busy.contains('${f['key']}') ? null : (v) => run(() => _setVisible(f, v, platforms: [p])),
-                ),
-              if (_super) ...[
-                const Divider(height: AppSpace.lg),
-                Text(t('من يمكنه التحكم', 'Who may control it'), style: AppType.label(ctx)),
-                AppSwitchTile(
-                  icon: Icons.admin_panel_settings_rounded,
-                  title: t('مديرو المنصة', 'Platform admins'),
-                  subtitle: t('يظهر لهم المفتاح ويمكنهم إخفاؤها.', 'They see this switch and may hide it.'),
-                  value: f['allow_to_admin'] == true,
-                  onChanged: busyAccess ? null : (v) => run(() => _setAccess(f, v)),
-                ),
-                AppSwitchTile(
-                  icon: Icons.account_balance_rounded,
-                  title: t('مديرو المؤسسات', 'Organization admins'),
-                  subtitle: t('يمكنهم إيقافها داخل مؤسستهم فقط. إيقافك هنا يغلب دائماً.',
-                      'They may switch it off inside their organization only. Your OFF here always wins.'),
-                  value: f['org_manageable'] == true,
-                  onChanged: busyOrg ? null : (v) => run(() => _setOrg(f, v)),
-                ),
-                const Divider(height: AppSpace.lg),
-                Text(t('الوصف', 'Description'), style: AppType.label(ctx)),
-                const SizedBox(height: AppSpace.xs),
-                AppField(controller: descAr, label: t('بالعربية', 'Arabic'), maxLines: 2),
-                AppField(controller: descEn, label: t('بالإنجليزية', 'English'), maxLines: 2, ltr: true),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: AppButton.secondary(
-                    icon: Icons.save_rounded,
-                    label: t('حفظ الوصف', 'Save description'),
-                    onPressed: () => run(() async {
-                      final r = await orgCall(
-                          () => ApiClient().put('$_catalog/${Uri.encodeComponent('${f['key']}')}/description',
-                              body: {'description_ar': descAr.text.trim(), 'description_en': descEn.text.trim()}),
-                          ok: t('تم الحفظ', 'Saved'));
-                      if (r.ok) {
-                        f['description_ar'] = descAr.text.trim();
-                        f['description_en'] = descEn.text.trim();
-                        _take(r);
-                      }
-                    }),
-                  ),
-                ),
-                if (f['deletable'] == true) ...[
-                  AppSpace.gapSm,
-                  AppButton.danger(
-                    dangerOutline: true,
-                    icon: Icons.delete_outline_rounded,
-                    label: t('حذف الميزة', 'Delete feature'),
-                    onPressed: () async {
-                      Navigator.pop(ctx);
-                      await _delete(f);
-                    },
-                  ),
-                ] else
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpace.xs),
-                    child: Text(t('ميزة أساسية في التطبيق — يمكن إخفاؤها ولا يمكن حذفها.', 'A built-in feature — it can be hidden but not deleted.'),
-                        style: AppType.meta(ctx)),
-                  ),
-              ],
-            ]),
-          );
-        }));
+              return FeatureDetailView(
+                title: _title(f),
+                featureKey: '${f['key']}',
+                platforms: [
+                  for (final p in _platforms)
+                    (p, _platformNames[p] ?? p, !{for (final x in (f['platforms'] as List? ?? const [])) '$x'}.contains(p)),
+                ],
+                busy: _busy.contains('${f['key']}'),
+                isSuper: _super,
+                allAdmins: f['allow_to_admin'] == true,
+                orgManaged: f['org_manageable'] == true,
+                deletable: f['deletable'] == true,
+                descAr: descAr,
+                descEn: descEn,
+                onPlatform: (p, v) => run(() => _setVisible(f, v, platforms: [p])),
+                onAllAdmins: (v) => run(() => _setAccess(f, v)),
+                onOrg: (v) => run(() => _setOrg(f, v)),
+                onGuide: () => Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => const AdminFeatureGuidePage())),
+                onDelete: () async {
+                  Navigator.pop(ctx);
+                  await _delete(f);
+                },
+                onCancel: () => Navigator.pop(ctx),
+                onSave: () => run(() async {
+                  final r = await orgCall(
+                      () => ApiClient().put('$_catalog/${Uri.encodeComponent('${f['key']}')}/description',
+                          body: {'description_ar': descAr.text.trim(), 'description_en': descEn.text.trim()}),
+                      ok: t('تم الحفظ', 'Saved'));
+                  if (r.ok) {
+                    f['description_ar'] = descAr.text.trim();
+                    f['description_en'] = descEn.text.trim();
+                    _take(r);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  }
+                }),
+              );
+            }));
     disposeAfterRoute([descAr, descEn]);
     if (mounted) setState(() {});
   }
@@ -521,5 +592,118 @@ class _AdminFeaturesPageState extends State<AdminFeaturesPage> {
           );
         }));
     disposeAfterRoute([key, ar, en, dAr, dEn, gAr, gEn]);
+  }
+}
+
+/// The feature sheet (the reference's SupPlatform `sheet=feat`) from plain values: the key, where it shows (one switch
+/// per platform), who controls it, the description, the guide link, Save and Cancel.
+class FeatureDetailView extends StatelessWidget {
+  const FeatureDetailView({
+    super.key,
+    required this.title,
+    required this.featureKey,
+    required this.platforms,
+    required this.descAr,
+    required this.descEn,
+    required this.onPlatform,
+    required this.onAllAdmins,
+    required this.onOrg,
+    required this.onSave,
+    required this.onCancel,
+    this.onGuide,
+    this.onDelete,
+    this.busy = false,
+    this.isSuper = true,
+    this.allAdmins = false,
+    this.orgManaged = false,
+    this.deletable = false,
+  });
+
+  final String title;
+  final String featureKey;
+
+  /// (id, name, shown).
+  final List<(String, String, bool)> platforms;
+  final TextEditingController descAr, descEn;
+  final void Function(String platform, bool shown) onPlatform;
+  final ValueChanged<bool> onAllAdmins, onOrg;
+  final VoidCallback onSave, onCancel;
+  final VoidCallback? onGuide, onDelete;
+  final bool busy, isSuper, allAdmins, orgManaged, deletable;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget sec(String s) => Padding(
+          padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.xxs),
+          child: Text(s, style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w700)),
+        );
+    return AppSheetContent(
+      title: title,
+      subtitle: 'a2d_feat_sheet_sub'.tr,
+      children: [
+        Text(featureKey, textDirection: TextDirection.ltr, textAlign: TextAlign.start, style: AppType.meta(context)),
+        sec('a2d_col_places'.tr),
+        for (var i = 0; i < platforms.length; i++)
+          SupSwitchRow(
+            key: ValueKey('features.platform.${platforms[i].$1}'),
+            leading: SupGlyph(
+                switch (platforms[i].$1) {
+                  'web' => Icons.language_rounded,
+                  'ios' => Icons.phone_iphone_rounded,
+                  'android' => Icons.android_rounded,
+                  _ => Icons.laptop_rounded,
+                },
+                c.kit.accent(AppAccent.sky),
+                size: AppTouch.min - AppSpace.sm),
+            title: platforms[i].$2,
+            value: platforms[i].$3,
+            last: i == platforms.length - 1,
+            onChanged: busy ? null : (v) => onPlatform(platforms[i].$1, v),
+          ),
+        if (isSuper) ...[
+          sec('a2d_feat_who'.tr),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppTabs(
+              hug: true,
+              items: [AppTabItem('a2d_feat_who_super'.tr), AppTabItem('a2d_feat_who_all'.tr)],
+              index: allAdmins ? 1 : 0,
+              onChanged: (i) => onAllAdmins(i == 1),
+            ),
+          ),
+          SupSwitchRow(
+            title: t('مديرو المؤسسات', 'Organization admins'),
+            subtitle: t('يمكنهم إيقافها داخل مؤسستهم فقط. إيقافك هنا يغلب دائماً.',
+                'They may switch it off inside their organization only. Your OFF here always wins.'),
+            value: orgManaged,
+            last: true,
+            onChanged: onOrg,
+          ),
+          sec(t('الوصف', 'Description')),
+          AppField(controller: descAr, label: t('بالعربية', 'Arabic'), maxLines: 3),
+          AppField(controller: descEn, label: t('بالإنجليزية', 'English'), maxLines: 3, ltr: true),
+        ],
+        if (onGuide != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.ghost(label: 'a2d_feat_guide'.tr, size: AppButtonSize.sm, onPressed: onGuide),
+          ),
+        if (isSuper && deletable && onDelete != null)
+          AppButton.danger(
+              dangerOutline: true, icon: Icons.delete_outline_rounded, label: t('حذف الميزة', 'Delete feature'), onPressed: onDelete)
+        else if (isSuper)
+          Text(t('ميزة أساسية في التطبيق — يمكن إخفاؤها ولا يمكن حذفها.', 'A built-in feature — it can be hidden but not deleted.'),
+              style: AppType.meta(context)),
+        AppSpace.gapMd,
+        Row(children: [
+          if (isSuper) ...[
+            Expanded(child: AppButton.primary(label: 'a2d_save'.tr, icon: Icons.check_rounded, expand: true, onPressed: onSave)),
+            AppSpace.gapSm,
+          ],
+          Expanded(child: AppButton.secondary(label: 'a2d_cancel'.tr, expand: true, onPressed: onCancel)),
+        ]),
+      ],
+    );
   }
 }
