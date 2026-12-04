@@ -22,6 +22,7 @@ import 'package:flutter_education_app/design/master_detail/entity_panel.dart';
 import 'package:flutter_education_app/design/master_detail/entity_panel_controller.dart';
 import 'package:flutter_education_app/design/master_detail/entity_specs.dart'
     show mdCourseInsight, mdReasonLabel, mdStateLabel, mdTrendChange;
+import 'package:flutter_education_app/design/master_detail/entity_specs.dart' as specs show mdStudents;
 import 'package:flutter_education_app/design/master_detail/entity_timeline.dart' show EntityTimelineTile;
 import 'package:flutter_education_app/design/master_detail/master_detail_scaffold.dart';
 import 'package:flutter_education_app/core/entities/entity_models.dart';
@@ -144,7 +145,7 @@ void main() {
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)));
       expect(find.text('Python Programming Basics'), findsWidgets);
       expect(find.byType(EntityChip), findsWidgets);
-      expect(find.text('148'), findsWidgets, reason: 'the students column');
+      expect(find.text(specs.mdStudents(148)), findsWidgets, reason: 'the students column (A2x-h: the count with its noun)');
       expect(find.text('EGP 900'), findsWidgets);
       expect(find.textContaining('3 pending payments'), findsOneWidget);
       expect(find.textContaining('120,000.50 EGP'), findsOneWidget, reason: 'the income of every course');
@@ -300,7 +301,7 @@ void main() {
       }
       await tester.tap(find.text('btn_edit'.tr).last);
       await frames(tester, 12);
-      expect(find.text('admin_edit_course'.tr), findsOneWidget);
+      expect(find.text('a2h2_edit_course'.tr), findsOneWidget); // A2x-h: the course drawer's title
       await tester.pumpWidget(const SizedBox());
     });
 
@@ -325,13 +326,15 @@ void main() {
     testWidgets('a teacher and a category cell open their own panels; the row stays unselected', (tester) async {
       final wrap = await signIn();
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)));
+      // the category first: an open side panel narrows the table under 1400, where the category column folds into
+      // the title's line (A2x-h, the reference has no column)
+      await tester.tap(find.text('Science').first);
+      await frames(tester, 8);
+      expect(api.calls.map((c) => c.path), contains('/api/v1/entities/categories/3'));
       await tester.tap(find.widgetWithText(EntityChip, mdTeachers[1]).first);
       await frames(tester, 8);
       expect(api.calls.map((c) => c.path), contains('/api/v1/entities/teachers/21'));
       expect(find.byKey(const ValueKey('app_table_current_bar')), findsNothing);
-      await tester.tap(find.text('Science').first);
-      await frames(tester, 8);
-      expect(api.calls.map((c) => c.path), contains('/api/v1/entities/categories/3'));
       expect(find.byKey(const ValueKey('md.course.manage')), findsNothing, reason: 'course actions on courses only');
       await tester.pumpWidget(const SizedBox());
     });

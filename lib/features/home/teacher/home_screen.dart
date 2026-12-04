@@ -609,8 +609,9 @@ class TeacherGreeting extends StatelessWidget {
           ]);
         }
         // Tea1Home phone: the app mark and the page's name, the round buttons at the end; the headline, the day, Go live
+        // the switcher (an organization's name can be long) shares what the tools leave with the page's name
+        final phoneSwitcher = switcherOnPhone ? switcher : null;
         final buttons = [
-          if (switcherOnPhone) ?switcher,
           ?sync,
           // the shell's phone tools carry Meet now and help (in the avatar menu)
           ...shellActions,
@@ -638,6 +639,7 @@ class TeacherGreeting extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpace.xs),
+              if (phoneSwitcher != null) Flexible(child: phoneSwitcher),
               // the shell's phone tools keep their own width; the title gives way
               Row(mainAxisSize: MainAxisSize.min, children: buttons),
             ]),

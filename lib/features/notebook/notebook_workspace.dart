@@ -292,7 +292,7 @@ class NotebookStampChip extends StatelessWidget {
     final tone = c.kit.live;
     final seek = NotebookSeekScope.maybeOf(context)?.seek;
     final chip = Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.hair),
       decoration: BoxDecoration(
         color: tone.tint,
         borderRadius: BorderRadius.circular(AppRadius.pill),

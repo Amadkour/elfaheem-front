@@ -188,15 +188,28 @@ class SupPage extends StatelessWidget {
             ]),
     );
 
-    final scroll = NestedScrollView(
-      headerSliverBuilder: (context, _) => [SliverToBoxAdapter(child: hero)],
-      body: Builder(
-        builder: (context) => PrimaryScrollController(
-          controller: PrimaryScrollController.of(context),
-          automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
-          child: Align(
-            alignment: AlignmentDirectional.topCenter,
-            child: ConstrainedBox(constraints: BoxConstraints(maxWidth: width.max), child: body),
+    // The body's sliver is only as tall as what the hero leaves on screen (a phone at a large text size: a few
+    // pixels) and grows as the hero scrolls away. A table under a line (Column + Expanded) would overflow there and
+    // build no rows, so the body is laid out at least half as tall as the scroll view (a desktop body that already
+    // has more keeps its own height, the table's pager in sight); what falls below the screen's edge is clipped until
+    // the hero scrolls away.
+    final scroll = LayoutBuilder(
+      builder: (context, outer) => NestedScrollView(
+        headerSliverBuilder: (context, _) => [SliverToBoxAdapter(child: hero)],
+        body: Builder(
+          builder: (context) => PrimaryScrollController(
+            controller: PrimaryScrollController.of(context),
+            automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
+            child: LayoutBuilder(
+              builder: (context, c) => OverflowBox(
+                alignment: AlignmentDirectional.topCenter,
+                minWidth: 0,
+                maxWidth: c.maxWidth < width.max ? c.maxWidth : width.max,
+                minHeight: 0,
+                maxHeight: outer.maxHeight.isFinite && outer.maxHeight / 2 > c.maxHeight ? outer.maxHeight / 2 : c.maxHeight,
+                child: body,
+              ),
+            ),
           ),
         ),
       ),

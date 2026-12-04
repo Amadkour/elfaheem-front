@@ -342,7 +342,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _isAdmin) {
-        unawaited(AdminPerms.instance.load()); // custom admin roles: once per admin home (governance.md §3.4)
+        // custom admin roles: once per admin home (governance.md §3.4); a super admin has no limit by definition, so
+        // the home skips the call (the perf budget, test/perf/home_requests_harness.dart)
+        if (context.read<MyAuthProvider>().currentUser?.role != 'super-admin') unawaited(AdminPerms.instance.load());
         _payouts.refresh();
         _complaints.refreshCount();
         context.read<TeacherTransfersProvider>().ensureLoaded();

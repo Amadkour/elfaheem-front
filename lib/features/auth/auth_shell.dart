@@ -402,7 +402,7 @@ class AuthHeroPanelBody extends StatelessWidget {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: Padding(
-              padding: const EdgeInsetsDirectional.only(start: AppSpace.xxl * 2),
+              padding: const EdgeInsetsDirectional.only(start: AppSpace.xxxl + AppSpace.xl),
               child: _FloatCard(
                 lead: const _FloatGlyph(icon: Icons.local_fire_department_rounded, tone: AppTone.warning),
                 title: 's7l_float_streak_title'.tr,

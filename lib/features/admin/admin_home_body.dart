@@ -405,7 +405,11 @@ class _HomeHero extends StatelessWidget {
             ],
             if (!wide && health != null) ...[health, AppSpace.gapMd],
             statRow,
-            for (final b in banners) ...[AppSpace.gapMd, b],
+            // a warning on the hero sits on the card colour: its tint and its action are measured against it
+            for (final b in banners) ...[
+              AppSpace.gapMd,
+              DecoratedBox(decoration: BoxDecoration(color: context.colors.cardBg, borderRadius: AppRadius.cardAll), child: b),
+            ],
           ]),
         );
       },

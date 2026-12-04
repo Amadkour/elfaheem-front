@@ -266,7 +266,7 @@ class SupAdBanner extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.hair),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(kindIcon, size: AppIconSize.xs, color: ink),
                     const SizedBox(width: AppSpace.xxs),

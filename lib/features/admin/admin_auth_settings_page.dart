@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:provider/provider.dart';
 
@@ -125,7 +126,7 @@ class _AdminAuthSettingsPageState extends State<AdminAuthSettingsPage> {
           'سيتغيّر ما يقبله نموذج تسجيل الدخول (البريد / الهاتف / اسم المستخدم). من يستخدم طريقة تم إيقافها لن يتمكن من الدخول بها.',
           'The sign-in form will accept different identifiers (e-mail / phone / username). People who sign in with a method you switched off will no longer be able to use it.',
         ),
-        icon: Icons.login_rounded,
+        icon: DirIcons.login,
         danger: true,
         confirmLabel: 'save'.tr,
         consequences: [

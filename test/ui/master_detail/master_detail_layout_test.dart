@@ -310,6 +310,9 @@ void main() {
       tester.view.physicalSize = const Size(390, 844);
       await tester.pumpWidget(peopleProviders(auth, layoutHost(const AdminUsersPage(role: 'student', embedded: true), scale: 1)));
       await frames(tester, 10);
+      // the redesigned hero is tall on a phone: the rows start under the screen's edge until the page scrolls
+      await tester.drag(find.byType(NestedScrollView), const Offset(0, -600));
+      await frames(tester, 4);
       await tester.tap(find.text('Omar Khaled 2').first);
       await frames(tester, 10);
       expect(find.byKey(const ValueKey('md.sheet')), findsOneWidget);

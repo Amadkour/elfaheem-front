@@ -178,7 +178,8 @@ class AppStatusBadge extends StatelessWidget {
         : accent != null
             ? kit.accent(accent!)
             : appKitTone(context, tone);
-    final ink = t.ink;
+    // the kit ink, lifted where the drawn 11 px label would miss AA on its tint (dark mode keeps a margin)
+    final ink = appInkOn(context, t.ink, t.tint);
     final icon = this.icon ?? (subject == null && accent == null ? appToneGlyph(tone) : null);
     final style = AppType.overline(context).copyWith(color: ink, fontWeight: FontWeight.w600, letterSpacing: 0, height: 1.2);
     return Container(

@@ -193,7 +193,7 @@ class NotebookBlockView extends StatelessWidget {
     };
     if (stamp != null) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs / 2),
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.hair),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

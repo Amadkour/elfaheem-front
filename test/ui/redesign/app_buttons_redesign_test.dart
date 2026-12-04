@@ -1,5 +1,6 @@
 // AppButton in the redesign kit (KIT_SPEC §5.4, §7.2).
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -49,17 +50,25 @@ void main() {
     expect(deco('accent').gradient, deco('hot').gradient);
   });
 
-  testWidgets('primary takes the area set\'s button stops', (tester) async {
+  // D-1940: a palette with the cta keys (NextBrain's default) fills the primary with the orange cta; without them
+  // the primary takes the area set's button stops
+  testWidgets('primary takes the cta fill, else the area set\'s button stops', (tester) async {
     late KitSet set;
+    Color? cta;
     await tester.pumpWidget(kitHost(Builder(builder: (c) {
       set = AppAreaScope.of(c);
+      cta = c.colors.cta;
       return AppButton.primary(label: 'go', onPressed: () {});
     }), area: AppArea.learn));
-    final d = tester
+    final decos = tester
         .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
         .map((a) => a.decoration)
-        .whereType<BoxDecoration>()
-        .firstWhere((d) => d.gradient != null);
+        .whereType<BoxDecoration>();
+    if (cta != null) {
+      expect(decos.any((d) => d.color == cta), isTrue);
+      return;
+    }
+    final d = decos.firstWhere((d) => d.gradient != null);
     expect((d.gradient! as LinearGradient).colors, [set.btnA, set.btnA]); // D-1920: flat
   });
 

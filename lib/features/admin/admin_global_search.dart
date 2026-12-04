@@ -449,7 +449,8 @@ class AdminSearchLauncher extends StatelessWidget {
                   child: Text(hint,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppType.body(context).copyWith(color: glass ? c.onHeroMuted : c.textLight)),
+                      // on the hero the hint takes the full on-hero ink: the muted one misses AA on the glass (4.2:1)
+                      style: AppType.body(context).copyWith(color: glass ? c.onHero : c.textLight)),
                 ),
                 if (MediaQuery.sizeOf(context).width >= 720) const _KeyCap('Ctrl K'),
               ]),
