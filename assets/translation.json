@@ -7,6 +7,7 @@
   "t2_earn_empty": {"en": "No earnings yet. They show here month by month once students pay.", "ar": "لسه مفيش أرباح. هتظهر هنا شهر بشهر أول ما الطلاب يدفعوا."},
   "t2_earn_by_course": {"en": "{month} by course", "ar": "{month} حسب الدورة"},
   "t2_earn_other": {"en": "Store and packages", "ar": "المتجر والباقات"},
+  "t3_pay_which_account": {"en": "To which account?", "ar": "لأي حساب؟"},
   "t3_pay_statement_title": {"en": "Earnings statement", "ar": "كشف الأرباح"},
   "t3_pay_col_date": {"en": "Date", "ar": "التاريخ"},
   "t3_pay_col_course": {"en": "Course", "ar": "الدورة"},

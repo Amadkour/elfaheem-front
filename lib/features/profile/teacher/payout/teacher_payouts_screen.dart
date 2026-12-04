@@ -18,8 +18,12 @@ import 'package:flutter_education_app/features/admin/admin_models.dart';
 import 'package:flutter_education_app/features/admin/receipt_viewer.dart';
 import 'package:flutter_education_app/features/profile/teacher/payout/teacher_earnings_chart.dart';
 import 'package:flutter_education_app/features/profile/teacher/payout/teacher_payout_provider.dart';
+import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart' show currencySymbolFor;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:provider/provider.dart';
+
+/// An amount with the payout currency's mark when the server sent a currency ("8,420.50 ج.م"); none = the number.
+String _money(num v, String? code) => money(v, code == null ? null : currencySymbolFor(code));
 
 class TeacherPayoutsScreen extends StatelessWidget {
   const TeacherPayoutsScreen({super.key});
@@ -98,13 +102,13 @@ class TeacherPayoutsView extends StatelessWidget {
           (p.inFlight, 'admin_in_progress_2'.tr),
         ].indexed) ...[
           if (i > 0) SizedBox(width: wide ? AppSpace.md : AppSpace.xs),
-          Expanded(child: AppHeroStat(value: money(v), label: l)),
+          Expanded(child: AppHeroStat(value: _money(v, p.currency), label: l)),
         ],
       ]);
       hero = AppHero(
         key: const ValueKey('teacher_payouts.balance'),
         kicker: 'admin_available_to_withdraw'.tr,
-        title: money(p.available),
+        title: _money(p.available, p.currency),
         subtitle: 't2_pay_after_fees'.tr,
         // wide: the buttons at the end beside the figure; phones: the request under the line, then the totals
         trailing: Align(
@@ -128,10 +132,10 @@ class TeacherPayoutsView extends StatelessWidget {
             text: 't2_pay_open_rest'.tr,
           ),
         if (p.allowed && !p.hasOpenRequest && p.available < p.minAmount)
-          _Notice(icon: Icons.info_outline_rounded, text: '${'admin_minimum_withdrawal'.tr}: ${money(p.minAmount)}'),
+          _Notice(icon: Icons.info_outline_rounded, text: '${'admin_minimum_withdrawal'.tr}: ${_money(p.minAmount, p.currency)}'),
         T2Columns(
           start: [TeacherEarningsCard(rows: p.earnings), _HistoryCard(p: p)],
-          end: [_AccountsCard(p: p), _HowCard(min: p.minAmount)],
+          end: [_AccountsCard(p: p), _HowCard(min: p.minAmount, currency: p.currency)],
           startFlex: 2,
           endFlex: 1,
         ),
@@ -263,7 +267,7 @@ class _HistoryCardState extends State<_HistoryCard> {
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (var i = 0; i < shown.length; i++) ...[
                 if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
-                _WithdrawalTile(shown[i]),
+                _WithdrawalTile(shown[i], currency: p.currency),
               ],
             ]),
     );
@@ -305,15 +309,16 @@ class _AccountsCard extends StatelessWidget {
 
 /// "How does the money reach you?": three numbered steps on the dark card.
 class _HowCard extends StatelessWidget {
-  const _HowCard({required this.min});
+  const _HowCard({required this.min, this.currency});
 
   final double min;
+  final String? currency;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final steps = [
-      trp('t2_pay_how_1', {'min': money(min)}),
+      trp('t2_pay_how_1', {'min': _money(min, currency)}),
       't2_pay_how_2'.tr,
       't2_pay_how_3'.tr,
     ];
@@ -421,9 +426,10 @@ class _AccountTile extends StatelessWidget {
 /// One request (Tea2Money earn): a status glyph box, the amount, the status pill + date, what happened (where it
 /// went, the reference, the reason) and, at the end, the receipt or Cancel.
 class _WithdrawalTile extends StatelessWidget {
-  const _WithdrawalTile(this.w);
+  const _WithdrawalTile(this.w, {this.currency});
 
   final Withdrawal w;
+  final String? currency;
 
   @override
   Widget build(BuildContext context) {
@@ -496,7 +502,7 @@ class _WithdrawalTile extends StatelessWidget {
             child: Icon(glyph, size: AppIconSize.sm, color: kitTone.ink),
           ),
           const SizedBox(width: AppSpace.sm),
-          Text(money(w.amount), style: AppType.figure(context)),
+          Text(_money(w.amount, currency), style: AppType.figure(context)),
         ]);
         if (roomy) {
           // wide: glyph · amount | status + details | the action at the end
@@ -615,6 +621,7 @@ class _RequestFormState extends State<_RequestForm> {
     final ok = c.kit.ok;
     final acct = p.accounts.firstWhere((a) => a.id == _accountId, orElse: () => p.accounts.first);
     final picks = [for (final q in _quick) if (q <= p.available && q >= p.minAmount) q];
+    final cur = acct.currency ?? p.currency;
     return AppSheetContent(
       title: 't2_pay_request'.tr,
       icon: Icons.payments_outlined,
@@ -625,23 +632,28 @@ class _RequestFormState extends State<_RequestForm> {
           decoration: BoxDecoration(color: ok.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
           child: Row(children: [
             Expanded(child: Text('admin_available_to_withdraw'.tr, style: AppType.label(context).copyWith(color: ok.ink))),
-            Text(money(p.available), style: AppType.figure(context).copyWith(color: ok.ink)),
+            Text(_money(p.available, cur), style: AppType.figure(context).copyWith(color: ok.ink)),
           ]),
         ),
         const SizedBox(height: AppSpace.md),
-        AppNumberField(
+        // the amount as typed with the currency mark at the field's end (Tea2Money withdraw), no steppers
+        AppField(
+          key: const ValueKey('teacher_payouts.amount'),
           controller: _amount,
           label: 'admin_amount'.tr,
-          min: 0,
-          step: 50,
-          decimals: 2,
-          helper: trp('t2_pay_range', {'min': money(p.minAmount)}),
+          keyboard: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [AppNumberFormatter(decimals: 2, negative: false)],
+          suffix: cur == null
+              ? null
+              : Center(widthFactor: 1, child: Text(currencySymbolFor(cur), style: AppType.meta(context))),
+          onChanged: (_) => setState(() {}),
+          helper: trp('t2_pay_range', {'min': _money(p.minAmount, cur)}),
         ),
         const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (final q in picks)
             AppChip(
-              label: _plain(q),
+              label: money(q),
               selected: _amount.text == _plain(q),
               onTap: () => setState(() => _amount.text = _plain(q)),
             ),
@@ -652,7 +664,7 @@ class _RequestFormState extends State<_RequestForm> {
           ),
         ]),
         const SizedBox(height: AppSpace.md),
-        AppFieldLabel('admin_to_account'.tr),
+        AppFieldLabel('t3_pay_which_account'.tr),
         for (final a in p.accounts) ...[
           AppTile(
             icon: _methodIcon(a.method),
@@ -668,7 +680,7 @@ class _RequestFormState extends State<_RequestForm> {
           const SizedBox(height: AppSpace.xs),
         ],
         const SizedBox(height: AppSpace.xs),
-        AppField(controller: _note, label: 'admin_note_optional'.tr, hint: 't2_pay_note_hint'.tr, maxLines: 2),
+        AppField(controller: _note, label: 'admin_note_optional'.tr, hint: 't2_pay_note_hint'.tr),
         const SizedBox(height: AppSpace.sm),
         Container(
           padding: const EdgeInsets.all(AppSpace.sm),
@@ -687,17 +699,34 @@ class _RequestFormState extends State<_RequestForm> {
           ]),
         ),
         const SizedBox(height: AppSpace.md),
-        AppButtonRow(
+        _SheetFooter(
           primary: AppButton.primary(
             label: 'admin_send_request'.tr,
             icon: Icons.send_rounded,
             busy: _busy,
+            expand: true,
             onPressed: () => _send(p, acct),
           ),
-          secondary: [AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.pop(context))],
         ),
       ],
     );
+  }
+}
+
+/// The sheets' footer (Tea2Money withdraw / addacc): the filled action fills the row from the start, Cancel sits
+/// small at the end.
+class _SheetFooter extends StatelessWidget {
+  const _SheetFooter({required this.primary});
+
+  final Widget primary;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(children: [
+      Expanded(child: primary),
+      const SizedBox(width: AppSpace.sm),
+      AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.pop(context)),
+    ]);
   }
 }
 
@@ -965,9 +994,8 @@ class _AccountFormState extends State<_AccountForm> {
             onChanged: (v) => setState(() => _makeDefault = v),
           ),
         const SizedBox(height: AppSpace.sm),
-        AppButtonRow(
-          primary: AppButton.primary(label: 't2_pay_save_account'.tr, busy: _busy, onPressed: () => _save(p)),
-          secondary: [AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.pop(context))],
+        _SheetFooter(
+          primary: AppButton.primary(label: 't2_pay_save_account'.tr, busy: _busy, expand: true, onPressed: () => _save(p)),
         ),
       ],
     );

@@ -61,6 +61,13 @@ class TeacherPayoutProvider extends AdminBase {
   double get totalNet => asDouble(summary['total_net']);
   bool get hasOpenRequest => withdrawals.any((w) => w.status == 'pending' || w.status == 'approved');
 
+  /// The payout currency's code when the server sent one (the default account's, else the first method's); null =
+  /// amounts are drawn without a currency mark.
+  String? get currency {
+    final a = accounts.where((x) => x.isDefault).firstOrNull ?? accounts.firstOrNull;
+    return a?.currency ?? methods.map((m) => m.currency).whereType<String>().firstOrNull;
+  }
+
   Future<void> load() async {
     final st = await run(() => api.get('/api/v1/teacher/payout/status'));
     final hist = await run(() => api.get('/api/v1/teacher/withdrawals', queryParams: {'limit': 50}),
