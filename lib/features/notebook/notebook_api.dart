@@ -58,6 +58,16 @@ class NotebookApi {
 
   static const _base = '/api/v1/me/notebook';
 
+  /// The saves still on their way, from any notebook on screen (one that closes saves what it holds as it goes).
+  static final Set<Future<void>> _saving = {};
+
+  /// Done when every save started so far has landed (or failed): a notebook that opens reads the pages after them.
+  static Future<void> settled() async {
+    while (_saving.isNotEmpty) {
+      await Future.wait([..._saving]);
+    }
+  }
+
   static Map<String, dynamic> _map(Object? r) => r is Map ? Map<String, dynamic>.from(r) : <String, dynamic>{};
 
   Future<List<NoteSummaryItem>> summary() async {
@@ -131,7 +141,15 @@ class NotebookApi {
   /// Saves [draft]: a create when it has no id, else an update on top of its version. On 409 `note_stale` the
   /// server's copy is the base: the device's text and ink (what the student just wrote) are sent again on top of
   /// the stored version, once.
-  Future<NotePage> save(NotePage draft) async {
+  Future<NotePage> save(NotePage draft) {
+    final f = _save(draft);
+    final done = f.then<void>((_) {}, onError: (Object _) {});
+    _saving.add(done);
+    done.whenComplete(() => _saving.remove(done));
+    return f;
+  }
+
+  Future<NotePage> _save(NotePage draft) async {
     if (draft.id == 0) return create(draft);
     try {
       return await update(draft, baseVersion: draft.version);

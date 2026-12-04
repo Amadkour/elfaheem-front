@@ -372,12 +372,13 @@ class CourseCodeBoxes extends StatelessWidget {
       height: boxHeight,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: filled || current ? c.cardBg : kit.well,
+        // a wrong code: every box in the coral tint, its digit in coral ink (Stu1Learn pin=wrong)
+        color: error ? kit.error.tint : (filled || current ? c.cardBg : kit.well),
         borderRadius: BorderRadius.circular(AppRadius.control),
         border: Border.all(color: edge, width: current ? AppBorder.focus : AppBorder.strong),
         boxShadow: current ? [BoxShadow(color: set.tint, spreadRadius: AppSpace.xxs)] : null,
       ),
-      child: Text(appDigits(d), style: AppType.figureLarge(context).copyWith(color: c.textDark)),
+      child: Text(appDigits(d), style: AppType.figureLarge(context).copyWith(color: error ? kit.error.ink : c.textDark)),
     );
   }
 }

@@ -14,7 +14,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/config/app_config.dart' as Helpers;
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/editable_image.dart';
 import 'package:flutter_education_app/utils/widget/text_field.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -28,7 +27,6 @@ import 'package:flutter_education_app/features/auth/username.dart';
 import 'package:flutter_education_app/features/auth/username_field.dart';
 import 'package:flutter_education_app/features/auth/world_phone_field.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
-import 'package:flutter_education_app/features/courses/student/details/components/app_responsive.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
     show AppBlock, AppBlockTone, AppButton, AppButtonSize, AppCard, AppSettingsTile, AppSkeletonBox, AppStatusBadge, AppTabItem,
@@ -42,6 +40,8 @@ import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart';
 import 'package:flutter_education_app/design/app_back_button.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_number_field.dart';
+import 'package:flutter_education_app/design/app_image_cropper.dart' show showAppImageCropper;
+import 'package:flutter_education_app/design/app_kit.dart' show AppWidth, appConfirm;
 
 class EditAccountScreen extends StatefulWidget {
   final bool isTeacher;
@@ -321,36 +321,159 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
       );
     }
 
-    final c = context.colors;
-    final isWide = context.showSidebar;
-
+    // a student's page (Stu2Profile screen=edit): the hero "Edit your account", the form card riding up over its
+    // edge with the fields two by two on a wide page, and the photo card beside it (under it on a phone)
     return SdArea(area: AppArea.me, child: BasePage(
-      useWebCard: true,
-      width: AppWidth.content,
-      appBar: isWide ? ScreenAppBar(helpPageId: 'account.edit', title: 'update_account'.tr) : null,
-      // The same hero for every role; a teacher's Personal info / Documents switch sits under it (M18). A wide page
-      // keeps the hero beside the form instead of above it.
-      child: SafeArea(
-        child: LayoutBuilder(builder: (context, box) {
-          if (box.maxWidth < 860) return _mobileLayout(p, c, showBack: !isWide);
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(
-              width: _heroWidth,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(start: AppSpace.md, top: AppSpace.md),
-                child: _hero(p, c, showBack: false, card: true),
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                child: Column(children: _formArea(p, c)),
-              ),
-            ),
-          ]);
-        }),
+      appBar: AppHeader(title: 'update_account'.tr, actions: const [HelpInfoButton(pageId: 'account.edit')]),
+      child: SdHeroList(
+        width: AppWidth.content,
+        hero: kit.AppHero(title: 's7f_edit_h'.tr, subtitle: 's7f_edit_sub'.tr),
+        children: [
+          LayoutBuilder(builder: (context, box) {
+            final form = _ready ? _studentForm(p) : const _FormSkeleton();
+            final photo = _photoCard(p);
+            if (box.maxWidth < 760) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                form,
+                const SizedBox(height: AppSpace.md),
+                photo,
+              ]);
+            }
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: form),
+              const SizedBox(width: AppSpace.lg),
+              SizedBox(width: _heroWidth, child: photo),
+            ]);
+          }),
+        ],
       ),
     ));
+  }
+
+  /// The student's fields (Stu2Profile screen=edit): full name, @username, phone, e-mail, birth date, then the bio
+  /// across, and the note with the save button on one line.
+  Widget _studentForm(ProfileProvider p) {
+    final username = ParentComponent(
+      featureKey: kUsernameFeatureKey,
+      child: UsernameField(
+        controller: _usernameCtrl,
+        currentUsername: _p.username,
+        error: _usernameError,
+        lockedUntil: _usernameLockedUntil,
+        label: 's7f_edit_username'.tr,
+        onStatusChanged: (s) => setState(() => _usernameStatus = s),
+      ),
+    );
+    final fields = <Widget>[
+      _Labeled(label: 's7f_edit_name'.tr, child: MyTextField(controller: _nameCtrl, label: 's7f_edit_name'.tr)),
+      if (_usernameOn) username,
+      // any country (RULES §3): the country-code picker builds the E.164 number
+      WorldPhoneField(controller: _phoneCtrl, label: 's7f_edit_phone'.tr),
+      _Labeled(
+        label: 's7f_edit_email'.tr,
+        child: MyTextField(controller: _emailCtrl, label: 's7f_edit_email'.tr, enable: false), // e-mail cannot change
+      ),
+      _Labeled(label: 's7f_edit_dob'.tr, child: MyTextField(controller: _dobCtrl, label: 's7f_edit_dob'.tr)),
+    ];
+    final changed = _isChanged;
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      child: LayoutBuilder(builder: (context, box) {
+        final two = box.maxWidth >= 520;
+        final rows = <Widget>[];
+        for (var i = 0; i < fields.length; i += two ? 2 : 1) {
+          if (rows.isNotEmpty) rows.add(const SizedBox(height: AppSpace.md));
+          rows.add(!two || i + 1 >= fields.length
+              ? fields[i]
+              : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: fields[i]),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(child: fields[i + 1]),
+                ]));
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ...rows,
+          const SizedBox(height: AppSpace.md),
+          _Labeled(label: 's7f_edit_bio'.tr, child: MyTextField(controller: _bioCtrl, label: 's7f_edit_bio'.tr, maxLine: 3)),
+          const SizedBox(height: AppSpace.md),
+          // the note and the save button on one line; a narrow card puts the button over the note
+          if (box.maxWidth < 400) ...[
+            AppButton.primary(expand: true, label: 's7f_edit_save'.tr, busy: _saving, onPressed: changed ? _save : null),
+            const SizedBox(height: AppSpace.xs),
+            Text(changed ? 's7f_edit_note'.tr : 'no_changes_yet'.tr, textAlign: TextAlign.center, style: AppType.meta(context)),
+          ] else
+            Row(children: [
+              Expanded(
+                child: Text(changed ? 's7f_edit_note'.tr : 'no_changes_yet'.tr, style: AppType.meta(context)),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              AppButton.primary(label: 's7f_edit_save'.tr, busy: _saving, onPressed: changed ? _save : null),
+            ]),
+        ]);
+      }),
+    );
+  }
+
+  /// The photo card: the picture (or the initial) in a rounded square, its name and line, change and back to the
+  /// initial.
+  Widget _photoCard(ProfileProvider p) {
+    final hasPicture = p.imageByte != null || p.imageUrl.isNotEmpty;
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        EditableImage(
+          onChange: (f) async {
+            await p.changeImage(f);
+            setState(() {});
+          },
+          imageFile: p.imageFile,
+          imageByte: p.imageByte,
+          imageUrl: p.imageUrl,
+          size: AppSpace.xxxl * 2,
+          isCircle: false,
+          name: p.name, // no photo: the initial, as everywhere else (N10)
+          onRemove: () => _removeImage(p),
+          removeMessage: 'avatar_remove_confirm'.tr,
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Text('s7f_edit_photo'.tr, textAlign: TextAlign.center, style: AppType.tileTitle(context)),
+        const SizedBox(height: AppSpace.xxs),
+        Text('s7f_edit_photo_sub'.tr, textAlign: TextAlign.center, style: AppType.meta(context)),
+        const SizedBox(height: AppSpace.md),
+        Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          AppButton.secondary(label: 's7f_edit_photo_pick'.tr, size: AppButtonSize.sm, onPressed: () => _pickPhoto(p)),
+          if (hasPicture)
+            AppButton.secondary(
+              label: 's7f_edit_photo_initial'.tr,
+              size: AppButtonSize.sm,
+              onPressed: () async {
+                final ok = await appConfirm(context,
+                    message: 'avatar_remove_confirm'.tr, danger: true, confirmLabel: 's7f_edit_photo_initial'.tr);
+                if (ok && mounted) await _removeImage(p);
+              },
+            ),
+        ]),
+      ]),
+    );
+  }
+
+  /// "Change picture": gallery or camera, then the app's cropper, as a tap on the picture does.
+  Future<void> _pickPhoto(ProfileProvider p) async {
+    final choice = await showAppSideSheet<ImageSheetChoice>(context, builder: (_) => const ImageSourceSheet());
+    if (choice == null || choice == ImageSheetChoice.remove || !mounted) return;
+    final x = await ImagePicker().pickImage(
+      source: choice == ImageSheetChoice.camera ? ImageSource.camera : ImageSource.gallery,
+      maxWidth: 2400,
+      maxHeight: 2400,
+      imageQuality: 92,
+    );
+    if (x == null) return;
+    final bytes = await x.readAsBytes();
+    if (!mounted) return;
+    final cropped = await showAppImageCropper(context, bytes);
+    if (cropped == null || !mounted) return;
+    await p.changeImage(XFile.fromData(cropped, name: 'photo.png', mimeType: 'image/png'));
+    if (mounted) setState(() {});
   }
 
   /// The hero column's width beside the form on a wide page.
@@ -379,23 +502,6 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
       showAppNotice(ApiException.from(e).message, error: true);
     }
     if (mounted) setState(() {});
-  }
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // MOBILE LAYOUT — hero header + form
-  // ══════════════════════════════════════════════════════════════════════════
-
-  Widget _mobileLayout(ProfileProvider p, ThemeConfigProvider c, {required bool showBack}) {
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      child: Column(
-        children: [
-          // ── Hero header ────────────────────────────────────────────────
-          _hero(p, c, showBack: showBack),
-          ..._formArea(p, c),
-        ],
-      ),
-    );
   }
 
   List<Widget> _formArea(ProfileProvider p, ThemeConfigProvider c, {bool switcher = true}) => [

@@ -12,6 +12,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/main.dart' show navigatorKey;
 import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 
@@ -154,4 +155,18 @@ class StuLearnHero extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A student tab's phone bar tools (the v7 shell's ShellPhoneTools: messages, the bell, the menu holding help and the
+/// rest); nothing on a wide window (the shell's top bar has them) or for a guest.
+class StuPhoneTools extends StatelessWidget {
+  const StuPhoneTools({super.key, this.helpPageId});
+
+  final String? helpPageId;
+
+  /// True on a phone: the page passes its help to these tools instead of its own bar.
+  static bool on(BuildContext context) => MediaQuery.sizeOf(context).width < Breakpoints.mobile && !GuestState.active;
+
+  @override
+  Widget build(BuildContext context) => on(context) ? ShellPhoneTools(helpPageId: helpPageId) : const SizedBox.shrink();
 }

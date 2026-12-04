@@ -6295,3 +6295,30 @@ of an upright one, pen first, the video's own play / pause, saved by itself; the
 open). Both go through one `NotebookLessonSession` (the lesson's latest page, else a new one titled with the lesson —
 the side notebook's rule), so a frame taken while the notes are open lands in what they show. An app from before shows
 an image block as an empty line and drops it if it re-saves that page's text (accepted: old apps are short-lived).
+
+## D-1962 — Frames pinned ON the notebook page; the course page's notebook as a resizable dock; Full screen everywhere · 2026-12-04 · accepted
+Owner (four asks): where is full screen; the new-page button has no icon; a captured frame must land INSIDE the page
+as a photo pinned to the paper that the student moves, resizes and turns; the course page's notebook panel must be
+resizable and shrink into a floating card that can be dragged anywhere. (1) Pinned frames (`notebook_photos.dart`):
+the board protocol has no image item and a new sealed item would touch the live room, so the frame is NOT a board
+item: the board's `b` gets `ph: [{id, k, pg, x, y, w, r}]` (`NotePhoto`: the frame key, its page, its centre in page
+coordinates, its width in page widths, its turn) and the picture stays the page's image block (the server signs `u`
+on blocks only). `WhiteboardStage` gained two host layers: `pageDecor` (on the page, under the ink: the pen writes on
+the print, Save as PNG takes it) and `pageControls` (over the drawing layer: drag moves, two fingers move / resize /
+turn, a tap shows the corner handles resize · turn · view · take off the page; their pointers are `claim`ed so the
+board neither draws nor pinches under them). A white print with a strip (the video time) and a drawn push pin.
+Capture (the full-screen button, and a new 📷 beside the video when the link has `materialId`) pins the frame on the
+board's current page (`NoteBoard.pinFrame`, each one lower and turned the other way); a frame of a page from before
+stays on the rail, whose large view offers "Pin it on the page"; taking a print off the page sends it back to the
+rail. Server: back `check_board_photos` (frame keys only, a pin of a gone page dropped). A D-1961 app re-saving the
+board drops `ph` (its frames go back to the rail: accepted). (2) `NotebookDock` (`notebook_dock.dart`) replaces the
+subject panel for the notebook on the course page (`NotebookDockHost` around it, so pushed pages cover it and leaving
+closes it): wide = an end-side panel without scrim whose start-edge grip resizes it (360 .. 75 % of the window,
+remembered in `nb.dock.width`, double tap resets, screen-reader increase / decrease); phone = a 92 % sheet over a
+scrim that shrinks instead of closing; "–" shrinks either into a card (bottom end corner) dragged anywhere and
+snapped to the nearest side (`nb.dock.card`); the panel stays alive meanwhile. (3) Full screen is a labelled
+`NotebookFullScreenButton` (the icon alone on narrow headers) in the dock header, the bar beside a lesson's video
+(the full-screen page then keeps the video link; the side notebook closes and reopens around it) and the quick notes
+over the full-screen video (notes over the whole screen), plus Ctrl+Shift+F (`NotebookFullScreenKeys`, the top
+route only); `NotebookApi.settled()` makes a notebook that opens wait for the saves of the one that just closed.
+(4) Every notebook button has an icon (`AppEmpty.actionIcon` added for the empty state's "Write a note").

@@ -3,8 +3,9 @@
 //
 //   QuranTab           the tab: GET /api/v1/quran/teachers with the gender / goal / session-type filters, the
 //                      "My progress" button (students; a guest is asked to sign in)
-//   QuranBrowseView    the tab's body with plain values (test/ui/quran_layout_test.dart)
-//   QuranFilterBar     THE course filter bar's pattern (CourseFilterBar): a "Filters" button + the active chips and a
+//   QuranBrowseView    the tab's body with plain values (test/ui/quran_layout_test.dart): Stu2Quran `screen=quran`
+//   QuranFilterChips   the design's one row of filter chips (the view's filters)
+//   QuranFilterBar     (kept; no longer on the tab) THE course filter bar's pattern (CourseFilterBar): a "Filters" button + the active chips and a
 //                      sheet on a phone, one row of fields on a desktop, the result count and "Clear"
 //   QuranTeacherCard   one teacher in the list
 library;
@@ -21,9 +22,15 @@ import 'package:flutter_education_app/features/quran/quran_api.dart';
 import 'package:flutter_education_app/features/quran/quran_models.dart';
 import 'package:flutter_education_app/features/quran/quran_progress.dart';
 import 'package:flutter_education_app/features/quran/quran_teacher_page.dart';
-import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' show SelfLearningSection;
+import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' show openSelfLearning;
+import 'package:flutter_education_app/features/self_learning/sl_daily_cards.dart';
+import 'package:flutter_education_app/features/self_learning/sl_models.dart' show SlState;
+import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart' show StuLearnHero, StuPhoneTools;
+import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
+import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
+import 'package:flutter_education_app/design/app_motion_kit.dart' show AppInkRing;
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show packagesText, teacherInitialName;
-import 'package:flutter_education_app/features/self_learning/sl_models.dart' show kSlQuranSubjects;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
@@ -132,10 +139,12 @@ class _QuranTabState extends State<QuranTab> {
               icon: Icons.auto_graph_rounded,
               onPressed: _openProgress,
             ),
+            const StuPhoneTools(),
           ],
         ),
         child: SafeArea(
-          child: QuranBrowseView(
+          child: SlStoreBuilder(
+            builder: (context, daily) => QuranBrowseView(
             filters: _filters,
             onFilters: _onFilters,
             items: _items,
@@ -147,8 +156,10 @@ class _QuranTabState extends State<QuranTab> {
             onRetry: _load,
             onRefresh: _load,
             onProgress: _openProgress,
-            // today's Quran / tajweed / fiqh lesson and reviews (Learning Hub v2 §5, D-1603)
-            top: const SelfLearningSection(subjects: kSlQuranSubjects),
+            // today's Quran / tajweed / fiqh progress; the lesson and the reviews are on the daily page (D-1603)
+            daily: daily,
+            onDaily: () => openSelfLearning(context),
+          ),
           ),
         ),
       ),
@@ -156,9 +167,10 @@ class _QuranTabState extends State<QuranTab> {
   }
 }
 
-/// The browse body with plain values (Stu2Quran `screen=quran`): the calm hero ("القرآن"), the memorization card
-/// riding up over it, the daily lessons, then "معلمو القرآن" with the count, the filters and the teacher cards.
-/// Calm area: the hero wipes in (M6), nothing loops, no sound.
+/// The browse body with plain values (Stu2Quran `screen=quran`): the hero with the play-and-learn switch ("القرآن",
+/// on wide the kicker line and the "My memorization" pill), on a phone the memorization card riding up over it, the
+/// daily lessons card, then "معلمو القرآن" with the count, one row of filter chips and the teacher cards.
+/// Calm area: the hero wipes in (M6), nothing loops, no sound, no images of living beings.
 class QuranBrowseView extends StatelessWidget {
   const QuranBrowseView({
     super.key,
@@ -174,10 +186,24 @@ class QuranBrowseView extends StatelessWidget {
     this.onRefresh,
     this.onProgress,
     this.top,
+    this.daily,
+    this.onDaily,
+    this.learnTabs,
+    this.onLearnTab,
   });
 
-  /// Drawn under the memorization card (the tab's daily learning section).
+  /// Drawn under the memorization card, before the daily lessons.
   final Widget? top;
+
+  /// The daily lessons (null: off, a guest, or not loaded: no card).
+  final SlState? daily;
+
+  /// Opens the daily lessons page.
+  final VoidCallback? onDaily;
+
+  /// The hero switch's tabs and tap (tests; default: the dashboard's).
+  final List<String>? learnTabs;
+  final ValueChanged<String>? onLearnTab;
 
   final QuranFilters filters;
   final ValueChanged<QuranFilters> onFilters;
@@ -192,27 +218,25 @@ class QuranBrowseView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final set = AppAreaScope.of(context);
-    final hero = AppHero(title: 'sd_quran_title'.tr, subtitle: 'sd_quran_sub'.tr, icon: Icons.menu_book_outlined);
-    final progress = AppCard(
-      key: const ValueKey('quran.progress.card'),
-      onTap: onProgress,
-      child: Semantics(
-        button: onProgress != null,
-        label: t('تقدّمي في الحفظ', 'My memorization'),
-        excludeSemantics: true,
-        child: Row(children: [
-          AppIconBox(icon: Icons.menu_book_outlined, tone: set.tone),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(t('تقدّمي في الحفظ', 'My memorization'),
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
-              Text('sd_quran_progress_sub'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-            ]),
-          ),
-          if (onProgress != null) Icon(Icons.chevron_right_rounded, color: context.colors.textLight),
-        ]),
+    final c = context.colors;
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    final hero = StuLearnHero(
+      current: 'quran',
+      available: learnTabs,
+      onOpen: onLearnTab,
+      hero: AppHero(
+        surface: false,
+        kicker: wide ? 's7q_quran_kicker'.tr : null,
+        title: 'sd_quran_title'.tr,
+        subtitle: 'sd_quran_sub'.tr,
+        headAction: wide && onProgress != null
+            ? QuranHeroPill(
+                key: const ValueKey('quran.progress.card'),
+                icon: Icons.bar_chart_rounded,
+                label: 's7q_memo'.tr,
+                onTap: onProgress!,
+              )
+            : null,
       ),
     );
     final Widget body;
@@ -230,19 +254,45 @@ class QuranBrowseView extends StatelessWidget {
         onAction: filters.isEmpty ? null : () => onFilters(QuranFilters.empty),
       );
     } else {
-      body = AppGrid(
-        minTile: 320,
-        padding: EdgeInsets.zero,
-        children: [for (final it in items) QuranTeacherCard(teacher: it, onTap: () => onOpen?.call(it))],
-      );
+      body = LayoutBuilder(builder: (context, box) {
+        // the design's three columns on a wide page, one on a phone
+        final cols = box.maxWidth >= Breakpoints.contentMax ? 3 : (box.maxWidth >= Breakpoints.mobile ? 2 : 1);
+        final rows = <Widget>[];
+        for (var i = 0; i < items.length; i += cols) {
+          if (i > 0) rows.add(const SizedBox(height: AppSpace.sm));
+          rows.add(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (var j = i; j < i + cols; j++) ...[
+                if (j > i) const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: j < items.length ? QuranTeacherCard(teacher: items[j], onTap: () => onOpen?.call(items[j])) : const SizedBox.shrink(),
+                ),
+              ],
+            ]));
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: rows);
+      });
     }
-    // a tighter card: the filter bar needs the room on a 320 px phone
+    final n = total;
     final teachers = AppCard(
-      padding: const EdgeInsets.all(AppSpace.sm),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Semantics(header: true, child: Text('sd_quran_teachers'.tr, style: AppType.section(context))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text('sd_quran_teachers'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+            ),
+          ),
+          if (n != null && n > 0) ...[
+            const SizedBox(width: AppSpace.xs),
+            Semantics(
+              liveRegion: true,
+              child: Text(quranTeacherCountText(n, gender: filters.gender),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+            ),
+          ],
+        ]),
         const SizedBox(height: AppSpace.sm),
-        QuranFilterBar(value: filters, resultCount: total, onChanged: onFilters),
+        QuranFilterChips(value: filters, onChanged: onFilters),
         if (genderMatching == 'same') ...[
           const SizedBox(height: AppSpace.sm),
           AppBanner(
@@ -254,13 +304,136 @@ class QuranBrowseView extends StatelessWidget {
         body,
       ]),
     );
+    final d = daily;
+    final dailyCard = d == null ? null : SlDailyLessonsCard(state: d, subjects: const ['quran', 'tajweed', 'fiqh'], onOpen: onDaily);
     final list = SdHeroList(hero: hero, width: AppWidth.wide, children: [
-      progress,
-      if (top != null) ...[const SizedBox(height: AppSpace.md), top!],
-      const SizedBox(height: AppSpace.md),
+      if (!wide) ...[QuranMemoCard(key: const ValueKey('quran.progress.card'), onTap: onProgress), const SizedBox(height: AppSpace.md)],
+      if (top != null) ...[top!, const SizedBox(height: AppSpace.md)],
+      if (dailyCard != null && (d!.on || slInviteCard(d, onDaily) != null)) ...[dailyCard, const SizedBox(height: AppSpace.md)],
       teachers,
     ]);
     return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
+  }
+}
+
+/// The glass pill on the hero (wide): "My memorization".
+class QuranHeroPill extends StatelessWidget {
+  const QuranHeroPill({super.key, required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final shape = BorderRadius.circular(AppRadius.pill);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: c.heroGlass,
+        shape: RoundedRectangleBorder(borderRadius: shape, side: BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline)),
+        child: InkWell(
+          borderRadius: shape,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: AppIconSize.sm, color: c.onHero),
+                const SizedBox(width: AppSpace.xs),
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The phone's memorization card under the hero: the ring with the mushaf glyph, "My memorization", the chevron.
+/// (The design's figures need the progress call, which the tab does not make: the card names the page instead.)
+class QuranMemoCard extends StatelessWidget {
+  const QuranMemoCard({super.key, this.onTap});
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final mint = c.kit.accent(AppAccent.mint);
+    return AppCard(
+      onTap: onTap,
+      child: Semantics(
+        button: onTap != null,
+        label: 's7q_memo'.tr,
+        excludeSemantics: true,
+        child: Row(children: [
+          AppInkRing(
+            value: 0,
+            color: mint.color,
+            track: mint.tint,
+            size: AppDashSize.avatarSm,
+            stroke: AppBorder.line * 2,
+            center: Icon(Icons.menu_book_outlined, size: AppIconSize.md, color: appInkOn(context, mint.ink, c.cardBg)),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('s7q_memo'.tr,
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark)),
+              Text('sd_quran_progress_sub'.tr,
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+            ]),
+          ),
+          if (onTap != null) Icon(Icons.chevron_right_rounded, color: c.textLight),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The design's one row of filter chips: Teacher (m / f) | goals | session types, a tap toggles; it scrolls sideways
+/// when the row is wider than the card.
+class QuranFilterChips extends StatelessWidget {
+  const QuranFilterChips({super.key, required this.value, required this.onChanged});
+
+  final QuranFilters value;
+  final ValueChanged<QuranFilters> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final v = value;
+    Widget sep() => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+          child: SizedBox(height: AppIconSize.lg, child: VerticalDivider(width: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line)),
+        );
+    Widget chip(String key, String label, bool on, VoidCallback tap) => Padding(
+          padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
+          child: AppChip(key: ValueKey('quran_filters.$key'), label: label, selected: on, onTap: tap),
+        );
+    return SingleChildScrollView(
+      key: const ValueKey('quran_filters.chips'),
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [
+        for (final g in quranGenders) chip(g, quranGenderLabel(g), v.gender == g, () => onChanged(v.withGender(v.gender == g ? null : g))),
+        sep(),
+        for (final g in quranGoals) chip(g, quranGoalLabel(g), v.goal == g, () => onChanged(v.withGoal(v.goal == g ? null : g))),
+        sep(),
+        for (final s in quranSessionTypes)
+          chip(s, quranSessionLabel(s), v.sessionType == s, () => onChanged(v.withSession(v.sessionType == s ? null : s))),
+      ]),
+    );
   }
 }
 
@@ -467,57 +640,84 @@ class _QuranFilterSheetState extends State<_QuranFilterSheet> {
 //  The card
 // ═════════════════════════════════════════════════════════════════════════════
 
+/// One teacher (Stu2Quran's `.qr-tc`): the initial disc, the name, "Verified", the ijazah line; the goal and session
+/// tags; the lowest program price at the start and "Profile" at the end (or why it is not open).
 class QuranTeacherCard extends StatelessWidget {
   const QuranTeacherCard({super.key, required this.teacher, this.onTap});
 
   final QuranTeacher teacher;
   final VoidCallback? onTap;
 
+  static AppAccent _goalAccent(String g) => switch (g) {
+        'tajweed' => AppAccent.grape,
+        'revision' => AppAccent.sky,
+        _ => AppAccent.mint,
+      };
+
+  /// "From 220 EGP": the cheapest open program.
+  static String? priceText(QuranTeacher tr) {
+    QuranCourse? low;
+    for (final c in tr.courses) {
+      if (low == null || c.fees < low.fees) low = c;
+    }
+    if (low == null) return null;
+    final p = coursePriceLabel(AppCurrencyX.fromCode(low.currency), low.fees);
+    return low.fees == 0 ? p : 's7q_from_price'.tr.replaceAll('{p}', p);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final tr = teacher;
-    final meta = [quranGenderLabel(tr.gender), ...tr.sessionTypes.map(quranSessionLabel)].join(' · ');
+    final mint = c.kit.accent(AppAccent.mint);
+    final blocked = tr.genderOk == false;
+    final noPrograms = tr.courses.isEmpty && !quranShowsPackages(tr);
+    final price = priceText(tr);
+    final Widget end = blocked
+        ? AppStatusBadge(label: t('غير متاح لك', 'Not open to you'), tone: AppTone.warning, icon: Icons.block_rounded, dense: true)
+        : noPrograms
+            ? AppStatusBadge(label: t('لا برامج متاحة الآن', 'No programs open now'), icon: Icons.event_busy_rounded, dense: true)
+            : AppButton(
+                label: 's7q_profile'.tr,
+                variant: AppButtonVariant.ghost,
+                size: AppButtonSize.sm,
+                onPressed: onTap,
+              );
     return AppCard(
       key: ValueKey('quran.teacher.${tr.userId}'),
+      variant: AppCardVariant.flat,
+      padding: AppSpace.card,
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          AppAvatar(name: teacherInitialName(tr.name), url: tr.avatarUrl, size: AppTouch.min),
+          AppAvatar(name: teacherInitialName(tr.name), url: tr.avatarUrl, size: AppDashSize.avatarSm),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Row(children: [
-                Flexible(
-                  child: Text(tr.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
+              Text(tr.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark)),
+              if (tr.verified)
+                Tooltip(
+                  message: t('موثّق من المنصة', 'Verified by the platform'),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.verified_user_outlined, size: AppIconSize.xs, color: appInkOn(context, mint.ink, c.cardBg)),
+                    const SizedBox(width: AppSpace.xxs),
+                    Flexible(
+                      child: Text('s7q_verified'.tr,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.meta(context).copyWith(color: appInkOn(context, mint.ink, c.cardBg), fontWeight: FontWeight.w700)),
+                    ),
+                  ]),
                 ),
-                if (tr.verified) ...[
-                  const SizedBox(width: AppSpace.xxs),
-                  Tooltip(
-                    message: t('موثّق من المنصة', 'Verified by the platform'),
-                    child: Icon(Icons.verified_rounded, size: AppIconSize.sm, color: c.primary),
-                  ),
-                ],
-              ]),
-              const SizedBox(height: AppSpace.xxs),
-              Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+              if ((tr.ijazah ?? '').isNotEmpty)
+                Text(tr.ijazah!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
             ]),
           ),
-          Icon(Icons.chevron_right_rounded, color: c.textLight),
         ]),
-        if ((tr.ijazah ?? '').isNotEmpty) ...[
-          const SizedBox(height: AppSpace.xs),
-          Row(children: [
-            Icon(Icons.workspace_premium_rounded, size: AppIconSize.sm, color: c.accent2),
-            const SizedBox(width: AppSpace.xxs),
-            Expanded(
-              child: Text(tr.ijazah!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
-            ),
-          ]),
-        ],
         const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          for (final g in tr.goals) AppStatusBadge(label: quranGoalLabel(g), tone: AppTone.brand, dense: true),
+          for (final g in tr.goals) AppStatusBadge(label: quranGoalLabel(g), accent: _goalAccent(g), dense: true),
+          for (final s in tr.sessionTypes) AppStatusBadge(label: quranSessionLabel(s), tone: AppTone.neutral, dense: true),
           // the teacher's Learning Hub v2 packages (D-1664): one teacher, so the card says what is open in both
           if (quranShowsPackages(tr))
             AppStatusBadge(
@@ -527,18 +727,24 @@ class QuranTeacherCard extends StatelessWidget {
               icon: Icons.inventory_2_outlined,
               dense: true,
             ),
-          if (tr.courses.isNotEmpty || !quranShowsPackages(tr))
-          AppStatusBadge(
-            label: tr.courses.isEmpty
-                ? t('لا برامج متاحة الآن', 'No programs open now')
-                : countText(tr.courses.length,
-                    ar1: 'برنامج واحد', ar2: 'برنامجان', arFew: '${tr.courses.length} برامج', arMany: '${tr.courses.length} برنامجاً',
-                    en1: '1 program', en: '${tr.courses.length} programs'),
-            icon: Icons.event_available_rounded,
-            dense: true,
+          if (tr.courses.isNotEmpty)
+            AppStatusBadge(
+              label: countText(tr.courses.length,
+                  ar1: 'برنامج واحد', ar2: 'برنامجان', arFew: '${tr.courses.length} برامج', arMany: '${tr.courses.length} برنامجاً',
+                  en1: '1 program', en: '${tr.courses.length} programs'),
+              icon: Icons.event_available_rounded,
+              dense: true,
+            ),
+        ]),
+        const SizedBox(height: AppSpace.sm),
+        Row(children: [
+          Expanded(
+            child: price == null
+                ? const SizedBox.shrink()
+                : Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
           ),
-          if (tr.genderOk == false)
-            AppStatusBadge(label: t('غير متاح لك', 'Not open to you'), tone: AppTone.warning, icon: Icons.block_rounded, dense: true),
+          const SizedBox(width: AppSpace.xs),
+          Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, child: end)),
         ]),
       ]),
     );

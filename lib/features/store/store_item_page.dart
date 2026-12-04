@@ -17,6 +17,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/routing/pending_intent.dart';
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/store/store_api.dart';
@@ -193,7 +194,10 @@ class _StoreItemPageState extends State<StoreItemPage> {
   }
 }
 
-/// The page's body with plain values.
+/// The page's body with plain values (Stu2Store `screen=item`): the store hero with the big book on its start side,
+/// the kind tag, the title and the pages / size; then (side by side from [_twoFrom]) the about card with its figures
+/// and the preview, and the buy column: the price box (sun) with ONE forward button, the cart and the preview link,
+/// then what you get. Buying off (`state=off`): the warning note instead of the buttons.
 class StoreItemView extends StatelessWidget {
   const StoreItemView({
     super.key,
@@ -209,33 +213,28 @@ class StoreItemView extends StatelessWidget {
   final bool inCart, buyOff;
   final VoidCallback? onBuy, onToggleCart, onPreview;
 
+  /// From this body width the about card and the buy column sit side by side.
+  static const double _twoFrom = 760;
+
   @override
   Widget build(BuildContext context) {
-    final kit = context.colors.kit;
+    final c = context.colors;
+    final kit = c.kit;
     final sun = kit.accent(AppAccent.sun);
-    final meta = [
-      if (item.pages != null && item.pages! > 0) storePagesText(item.pages!),
-      if (item.fileSize > 0) storeSizeText(item.fileSize),
-    ].join((AppConfig.lang == 'ar' ? '، ' : ', '));
-    // Stu2Store `screen=item`: the book on the store hero, the price card riding up over it, ONE forward button,
-    // the cart, three rows of what you get, then about and the preview
-    final hero = AppHero(
-      kicker: storeKindLabel(item.kind),
-      title: item.title,
-      subtitle: meta.isEmpty ? null : appDigits(meta),
-      leading: StoreBookCover(item: item, showTitle: false),
-      icon: storeKindIcon(item.kind),
-    );
     final price = item.price;
-    final priceCard = AppCard(
+    final priceBox = Container(
       key: const ValueKey('store.price'),
-      variant: AppCardVariant.tint,
-      tone: sun,
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: sun.tint,
+        borderRadius: BorderRadius.circular(AppRadius.cardWide),
+        border: Border.all(color: Color.alphaBlend(sun.color.withValues(alpha: .45), sun.tint), width: AppBorder.strong),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(price.isFree ? '' : t('الإجمالي شامل الضريبة', 'Total including VAT'), style: AppType.meta(context)),
+        if (!price.isFree) Text(t('شامل الضريبة', 'Including VAT'), style: AppType.meta(context)),
         Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: AppSpace.xs, children: [
-          Text(appDigits(price.isFree ? 'sd_no_fee'.tr : storeMoney(price.gross, price.currency)),
-              style: AppType.figureLarge(context).copyWith(color: context.colors.textDark)),
+          Text(appDigits(price.isFree ? 'sd_no_fee'.tr : storeShortMoney(price.gross, price.currency)),
+              style: AppType.figureLarge(context).copyWith(color: c.textDark, fontWeight: FontWeight.w800)),
           if (item.pointsPrice != null && !price.isFree)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpace.xxs),
@@ -246,9 +245,9 @@ class StoreItemView extends StatelessWidget {
           Text(appDigits('${t('ضريبة القيمة المضافة', 'VAT')} (${price.vatPercentText})'), style: AppType.meta(context)),
       ]),
     );
-    final card = AppCard(
+    final buyCard = AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        priceCard,
+        priceBox,
         const SizedBox(height: AppSpace.md),
         _actions(context),
         if (item.previewUrl != null && !item.previewIsImage)
@@ -261,37 +260,98 @@ class StoreItemView extends StatelessWidget {
           ),
       ]),
     );
-    return SdHeroList(hero: hero, width: AppWidth.reading, children: [
-      card,
-      const SizedBox(height: AppSpace.md),
-      AppCard(
-        child: AppRules(items: [
-          (icon: Icons.download_rounded, text: 'sd_store_offline'.tr),
-          (icon: Icons.sync_rounded, text: 'sd_store_updates'.tr),
-          (icon: Icons.lock_outline_rounded, text: 'sd_store_yours'.tr),
-        ]),
-      ),
-      if (item.description.trim().isNotEmpty) ...[
-        const SizedBox(height: AppSpace.md),
-        AppCard(
-          title: 'sd_store_about'.tr,
-          child: Text(item.description, style: AppType.body(context)),
+    final perks = AppCard(
+      variant: AppCardVariant.flat,
+      child: AppRules(items: [
+        (icon: Icons.download_rounded, text: 'sd_store_offline'.tr),
+        (icon: Icons.sync_rounded, text: 'sd_store_updates'.tr),
+        (icon: Icons.lock_outline_rounded, text: 'sd_store_yours'.tr),
+      ]),
+    );
+    final facts = [
+      if (item.pages != null && item.pages! > 0) (appDigits('${item.pages}'), t('صفحة', 'pages')),
+      if (item.fileSize > 0) (storeSizeText(item.fileSize), t('حجم الملف', 'file size')),
+    ];
+    final about = item.description.trim().isEmpty && facts.isEmpty
+        ? null
+        : AppCard(
+            key: const ValueKey('store.item.about'),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Semantics(
+                header: true,
+                child: Text('s7m_item_about_${storeKinds.contains(item.kind) ? item.kind : 'other'}'.tr, style: AppType.section(context)),
+              ),
+              if (item.description.trim().isNotEmpty) ...[
+                const SizedBox(height: AppSpace.sm),
+                Text(item.description, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.8)),
+              ],
+              if (facts.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.md),
+                Row(children: [
+                  for (final (i, f) in facts.indexed) ...[
+                    if (i > 0) const SizedBox(width: AppSpace.sm),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(AppRadius.tile),
+                          border: Border.all(color: kit.line, width: AppBorder.strong),
+                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(f.$1, maxLines: 1, style: AppType.figure(context).copyWith(color: c.textDark)),
+                          Text(f.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                        ]),
+                      ),
+                    ),
+                  ],
+                ]),
+              ],
+            ]),
+          );
+    final preview = item.previewUrl != null && item.previewIsImage
+        ? AppCard(
+            title: t('معاينة', 'Preview'),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              child: AppNetworkImage(url: item.previewUrl!, fit: BoxFit.contain, enableFullscreen: true),
+            ),
+          )
+        : null;
+    final body = LayoutBuilder(builder: (context, box) {
+      List<Widget> gap(List<Widget?> xs) => [
+            for (final (i, x) in xs.whereType<Widget>().indexed) ...[if (i > 0) const SizedBox(height: AppSpace.ml), x],
+          ];
+      if (box.maxWidth < _twoFrom) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: gap([buyCard, perks, about, preview]));
+      }
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: gap([about, preview]))),
+        const SizedBox(width: AppSpace.ml),
+        SizedBox(
+          width: AppWidth.control,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: gap([buyCard, perks])),
         ),
-      ],
-      if (item.previewUrl != null && item.previewIsImage) ...[
-        const SizedBox(height: AppSpace.md),
-        AppCard(
-          title: t('معاينة', 'Preview'),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.tile),
-            child: AppNetworkImage(url: item.previewUrl!, fit: BoxFit.contain, enableFullscreen: true),
+      ]);
+    });
+    return LayoutBuilder(builder: (context, box) {
+      final side = AppSpace.gutter(box.maxWidth);
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: AppSpace.xxl),
+        children: [
+          AppHeroOverlap(
+            hero: StoreItemHero(item: item),
+            body: Padding(
+              padding: EdgeInsets.symmetric(horizontal: side),
+              child: AppWidthBox(width: AppWidth.content, gutters: false, child: body),
+            ),
           ),
-        ),
-      ],
-    ]);
+        ],
+      );
+    });
   }
 
-  /// Owned / buying off ("الشراء متوقف") / Buy now (the forward button) + the cart.
+  /// Owned / buying off ("الشراء موقف الحين") / Buy now (the forward button) + the cart.
   Widget _actions(BuildContext context) {
     final c = context.colors;
     if (item.owned) {
@@ -302,7 +362,12 @@ class StoreItemView extends StatelessWidget {
       );
     }
     if (buyOff) {
-      return AppBanner(icon: Icons.block_rounded, text: t('الشراء متوقف حالياً', 'Buying is switched off right now'), color: c.warning);
+      return AppBanner(
+        key: const ValueKey('store.item.off'),
+        icon: Icons.warning_amber_rounded,
+        text: 's7m_item_off'.tr,
+        color: c.warning,
+      );
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppButton.hot(
@@ -313,14 +378,84 @@ class StoreItemView extends StatelessWidget {
         size: AppButtonSize.lg,
         onPressed: onBuy,
       ),
-      const SizedBox(height: AppSpace.xs),
+      const SizedBox(height: AppSpace.sm),
       AppButton.secondary(
         key: const ValueKey('store.item.cart'),
-        label: inCart ? 'sd_store_cart_remove'.tr : t('أضف إلى السلة', 'Add to cart'),
+        label: inCart ? 'sd_store_cart_remove'.tr : t('أضفه للسلة', 'Add to cart'),
         icon: inCart ? Icons.remove_rounded : Icons.add_shopping_cart_rounded,
         expand: true,
+        size: AppButtonSize.lg,
         onPressed: onToggleCart,
       ),
     ]);
+  }
+}
+
+/// The item's hero (Stu2Store `.st-ihero`): the drawn book large on the start side, the kind tag, the title and the
+/// pages / size, on the store's hero surface with the carved edge; the body rides up over its bottom.
+class StoreItemHero extends StatelessWidget {
+  const StoreItemHero({super.key, required this.item});
+
+  final StoreItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    final sun = c.kit.accent(AppAccent.sun);
+    final meta = [
+      if (item.pages != null && item.pages! > 0) storePagesText(item.pages!),
+      if (item.fileSize > 0) storeSizeText(item.fileSize),
+    ].join((AppConfig.lang == 'ar' ? '، ' : ', '));
+    final coverW = wide ? AppDashSize.courseTile : AppDashSize.avatar * 1.15;
+    final side = wide ? AppSpace.lg : AppSpace.md;
+    final overlap = AppHeroOverlap.defaultOverlap(context);
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+        decoration: BoxDecoration(color: sun.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+        child: Text(storeKindLabel(item.kind),
+            maxLines: 1, style: AppType.label(context).copyWith(color: sun.ink, fontWeight: FontWeight.w700)),
+      ),
+      const SizedBox(height: AppSpace.xs),
+      Semantics(
+        header: true,
+        child: Text(item.title,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: (wide ? AppType.display(context) : AppType.headline(context)).copyWith(color: c.onHero)),
+      ),
+      if (meta.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.xs),
+        Text(appDigits(meta), style: AppType.body(context).copyWith(color: c.onHero.withValues(alpha: .85))),
+      ],
+    ]);
+    return AppCarvedHead(
+      child: AppHeroSurface(
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              side,
+              wide ? AppHeroMetrics.padTopWide : AppHeroMetrics.padTopPhone,
+              side,
+              AppHeroMetrics.padBottom(overlap) + AppCarvedHead.roomOf(context),
+            ),
+            child: AppWidthBox(
+              width: AppWidth.content,
+              gutters: false,
+              child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                SizedBox(
+                  width: coverW,
+                  child: AspectRatio(aspectRatio: 3 / 4, child: StoreBookCover(item: item, showTitle: wide)),
+                ),
+                SizedBox(width: wide ? AppSpace.xl : AppSpace.md),
+                Expanded(child: text),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

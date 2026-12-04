@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/config/theme/kit_palette_defaults.dart';
+import 'package:flutter_education_app/design/app_area.dart' show AppArea;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_contrast.dart';
@@ -142,10 +143,12 @@ void main() {
 
     final m = await pump(tester, MobileShell(currentIndex: 0, onTap: (_) {}, dashboardItems: items()),
         colors: prod, size: const Size(390, 844));
-    expect(pill(tester), b.navSelFg, reason: 'the open phone tab: the deep ink on the orange pill');
+    // the paper bar (KIT_SPEC §6.1): the open tab in the shell set's ink on its tint, the orange stays on the panel
+    expect(pill(tester), m.kit.area(AppArea.home).ink, reason: 'the open phone tab: the set ink');
     expect(m.navSel, b.navSel);
     final g = await pump(tester, MobileShell(currentIndex: 0, onTap: (_) {}, dashboardItems: items()),
         colors: glassKit, size: const Size(390, 844));
-    expect(pill(tester), g.onHero);
+    // no nav_sel keys: the paper bar's open icon takes the shell set's ink (KIT_SPEC §6.1)
+    expect(pill(tester), g.kit.area(AppArea.home).ink);
   });
 }

@@ -17,6 +17,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/design/calendar_entry.dart';
 import 'package:flutter_education_app/core/offline/offline_video_service.dart';
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/profile/student_delete_sheet.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_entry.dart';
 import 'package:flutter_education_app/features/downloads/downloads_screen.dart';
@@ -151,11 +154,16 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
     }
 
     Future<void> deleteAccount() async {
-      final ok = await Helpers.confirmDialog(
-        context,
-        title: "are_you_sure_to_delete_account".tr,
-        confirm: "delete".tr,
-      );
+      // a student gets the Stu2Profile sheet (what goes, 14 days to change one's mind, type the word); others the
+      // plain confirm
+      final ok = student
+          ? await showStudentDeleteSheet(context,
+              onExport: AppConfig.disableList.contains('profile.data_export') ? null : () => _push(const DataExportPage()))
+          : await Helpers.confirmDialog(
+              context,
+              title: "are_you_sure_to_delete_account".tr,
+              confirm: "delete".tr,
+            );
       if (ok != true || !context.mounted) return;
       final re = await askReauth(context); // current password (+ two-step code), S9
       if (re == null || !context.mounted) return;
@@ -745,11 +753,24 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
       if (!kIsWeb)
         SdAccentRow(
           accent: AppAccent.mint,
-          child: AppSettingsTile(
-            featureKey: 'profile.downloads',
-            icon: Icons.download_rounded,
-            label: offlineT('downloads'),
-            onTap: () => _push(const DownloadsScreen()),
+          // Stu2Profile: how many lessons are saved on this device, from the device's own list (no request)
+          child: ValueListenableBuilder<Set<String>>(
+            valueListenable: OfflineVideoService.instance.downloadedIds,
+            builder: (context, ids, _) => AppSettingsTile(
+              featureKey: 'profile.downloads',
+              icon: Icons.download_rounded,
+              label: offlineT('downloads'),
+              subtitle: ids.isEmpty
+                  ? null
+                  : appDigits(countText(ids.length,
+                      ar1: 'درس واحد على جوالك',
+                      ar2: 'درسين على جوالك',
+                      arFew: '{n} دروس على جوالك',
+                      arMany: '{n} درس على جوالك',
+                      en1: '1 lesson on this device',
+                      en: '{n} lessons on this device')),
+              onTap: () => _push(const DownloadsScreen()),
+            ),
           ),
         ),
       SdAccentRow(accent: AppAccent.sun, child: MyRewardsTile(onOpen: () => _push(const MyRewardsPage()))),

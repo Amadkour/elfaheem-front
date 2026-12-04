@@ -8,10 +8,17 @@
 //   StoreBrowseView  the tab's body with plain values (test/ui/store_layout_test.dart)
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/courses/category/categories_provider.dart';
 import 'package:flutter_education_app/features/courses/course_filters.dart';
@@ -60,6 +67,7 @@ class _StoreTabState extends State<StoreTab> {
   CourseFilterEdu? _edu;
   String _user = 'guest';
   int? _categoryId;
+  String? _kind;
   String _search = '';
   List<StoreCategory> _categories = const [];
 
@@ -133,6 +141,7 @@ class _StoreTabState extends State<StoreTab> {
         gradeId: courseFiltersOff() ? null : _filters.gradeId,
         subjectId: courseFiltersOff() ? null : _filters.subjectId,
         categoryId: _categoryId,
+        kind: _kind,
         search: _search,
       );
 
@@ -192,6 +201,11 @@ class _StoreTabState extends State<StoreTab> {
     _load();
   }
 
+  void _onKind(String? k) {
+    setState(() => _kind = k);
+    _load();
+  }
+
   void _onSearch(String q) {
     if (q.trim() == _search.trim()) return;
     _search = q;
@@ -226,7 +240,12 @@ class _StoreTabState extends State<StoreTab> {
       area: AppArea.store,
       child: BasePage(
         width: AppWidth.wide,
-        appBar: ScreenAppBar(title: t('المتجر', 'Store'), showBack: false, helpPageId: 'store.browse'),
+        appBar: ScreenAppBar(
+          title: t('المتجر', 'Store'),
+          showBack: false,
+          helpPageId: StuPhoneTools.on(context) ? null : 'store.browse',
+          actions: const [StuPhoneTools(helpPageId: 'store.browse')],
+        ),
         child: SafeArea(
           child: StoreBrowseView(
             filters: _filters,
@@ -236,6 +255,8 @@ class _StoreTabState extends State<StoreTab> {
             categories: _categories,
             categoryId: _categoryId,
             onCategory: _onCategory,
+            kind: _kind,
+            onKind: _onKind,
             onSearch: _onSearch,
             items: _items,
             total: _loading ? null : _total,
@@ -260,9 +281,20 @@ class _StoreTabState extends State<StoreTab> {
   }
 }
 
-/// The browse body with plain values (Stu2Store `screen=store`): the hero ("ملخصات وكتب من معلمينك") with the search
-/// pill, My Library and the cart; the filter card riding up over it (level and subject, the count, the kind chips);
-/// then the shelf of book cards, dealt in (M5).
+/// The kinds the chip row offers, in the design's order (Stu2Store: الكل · ملخصات · مذكرات · كتب · ملفات).
+const List<String> kStoreKindChips = ['summary', 'notes', 'ebook', 'other'];
+
+String storeKindChipLabel(String kind) => switch (kind) {
+      'summary' => 's7m_kind_summary'.tr,
+      'notes' => 's7m_kind_notes'.tr,
+      'ebook' => 's7m_kind_ebook'.tr,
+      _ => 's7m_kind_other'.tr,
+    };
+
+/// The browse body with plain values (Stu2Store `screen=store`): the play-and-learn hero (the switch, "ملخصات وكتب
+/// من معلمينك", the search pill, My Library and the cart); then ONE card riding up over it: the level and subject
+/// selects with the count, the kind chips (and the section select when the store has sections), and the shelf of
+/// book cards, dealt in (M5), with "اعرض المزيد".
 class StoreBrowseView extends StatelessWidget {
   const StoreBrowseView({
     super.key,
@@ -274,6 +306,8 @@ class StoreBrowseView extends StatelessWidget {
     this.categories = const [],
     this.categoryId,
     this.onCategory,
+    this.kind,
+    this.onKind,
     this.onSearch,
     this.total,
     this.loading = false,
@@ -290,6 +324,7 @@ class StoreBrowseView extends StatelessWidget {
     this.onRetry,
     this.onLoadMore,
     this.onRefresh,
+    this.learnTabs,
   });
 
   final CourseFilters filters;
@@ -299,6 +334,10 @@ class StoreBrowseView extends StatelessWidget {
   final List<StoreCategory> categories;
   final int? categoryId;
   final ValueChanged<int?>? onCategory;
+
+  /// The kind chip (null = all).
+  final String? kind;
+  final ValueChanged<String?>? onKind;
   final ValueChanged<String>? onSearch;
   final List<StoreItem> items;
   final int? total;
@@ -314,74 +353,161 @@ class StoreBrowseView extends StatelessWidget {
   final VoidCallback? onRetry, onLoadMore;
   final Future<void> Function()? onRefresh;
 
-  @override
-  Widget build(BuildContext context) {
-    final hero = AppHero(
-      title: 'sd_store_title'.tr,
-      icon: Icons.local_mall_outlined,
-      wipe: false, // the cards are dealt in (M5): the screen's one hero move
-      bottom: Row(children: [
-        Expanded(
-          child: AppSearchField(
-            key: const ValueKey('store.search'),
-            hint: 'sd_store_search'.tr,
-            onChanged: (q) => onSearch?.call(q),
+  /// The hero switch's tabs (tests); default: the dashboard's.
+  final List<String>? learnTabs;
+
+  CourseFilterBar _bar() => CourseFilterBar(
+        value: filters,
+        edu: edu,
+        loadEdu: loadEdu,
+        resultCount: total,
+        withPlace: false,
+        countLabel: storeCountText,
+        sheetTitle: t('تصفية المتجر', 'Filter the store'),
+        applyLabel: t('عرض النتائج', 'Show results'),
+        onChanged: onFilters,
+      );
+
+  String get _levelLabel {
+    final cat = edu?.catalog;
+    final g = cat?.grade(filters.gradeId);
+    if (g != null) return g.name;
+    final s = cat?.stage(filters.stageId);
+    if (s != null) return s.name;
+    return filters.hasLevel ? t('صفّك', 'Your grade') : 's7m_store_all_grades'.tr;
+  }
+
+  String get _subjectLabel =>
+      edu?.catalog.subject(filters.subjectId)?.name ??
+      (filters.subjectId == null ? 's7m_store_all_subjects'.tr : t('المادة', 'Subject'));
+
+  Future<void> _pickCategory(BuildContext context) async {
+    final picked = await showAppSheet<int>(
+      context,
+      (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final (id, name) in [(0, 's7m_store_all_sections'.tr), for (final c in categories) (c.id, c.name)])
+          ListTile(
+            key: ValueKey('store.category.$id'),
+            title: Text(name, style: AppType.row(ctx)),
+            trailing: (id == 0 ? categoryId == null : id == categoryId)
+                ? Icon(Icons.check_rounded, color: ctx.colors.primary, size: AppIconSize.md)
+                : null,
+            onTap: () => Navigator.of(ctx).pop(id),
           ),
-        ),
-        const SizedBox(width: AppSpace.xs),
-        AppIconButton(
-          key: const ValueKey('store.library'),
-          icon: Icons.local_library_outlined,
-          tooltip: t('مكتبتي', 'My Library'),
-          onHero: true,
-          onPressed: onLibrary,
-        ),
-        const SizedBox(width: AppSpace.xs),
-        AppIconButton(
-          key: const ValueKey('store.cart'),
-          icon: Icons.shopping_cart_outlined,
-          tooltip: cartCount == 0 ? t('السلة', 'Cart') : '${t('السلة', 'Cart')} ($cartCount)',
-          onHero: true,
-          badge: cartCount,
-          onPressed: onCart,
-        ),
       ]),
     );
-    // a tighter card: the filter bar needs the room on a 320 px phone
-    final filterCard = AppCard(
-      padding: const EdgeInsets.all(AppSpace.sm),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ParentComponent(
-          featureKey: kCourseFiltersKey,
-          child: CourseFilterBar(
-            value: filters,
-            edu: edu,
-            loadEdu: loadEdu,
-            resultCount: total,
-            withPlace: false,
-            countLabel: storeCountText,
-            sheetTitle: t('تصفية المتجر', 'Filter the store'),
-            applyLabel: t('عرض النتائج', 'Show results'),
-            onChanged: onFilters,
+    if (picked != null) onCategory?.call(picked == 0 ? null : picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    final narrowed = filters.hasLevel || filters.subjectId != null || categoryId != null || kind != null;
+    final nothing = !loading && error == null && items.isEmpty;
+    final hero = StuLearnHero(
+      current: 'store',
+      available: learnTabs,
+      hero: AppHero(
+        surface: false,
+        title: nothing && filters.hasLevel ? 's7m_store_empty_hero'.tr : 'sd_store_title'.tr,
+        wipe: false, // the cards are dealt in (M5): the screen's one hero move
+        bottom: Padding(
+          padding: const EdgeInsets.only(top: AppSpace.xxs),
+          child: Row(children: [
+            Flexible(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: AppWidth.form.max),
+                child: StoreSearchPill(
+                  key: const ValueKey('store.search'),
+                  hint: 'sd_store_search'.tr,
+                  onChanged: (q) => onSearch?.call(q),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            StoreHeroButton(
+              key: const ValueKey('store.library'),
+              icon: Icons.menu_book_outlined,
+              label: 's7m_store_library'.tr,
+              showLabel: wide,
+              onPressed: onLibrary,
+            ),
+            const SizedBox(width: AppSpace.sm),
+            StoreHeroButton(
+              key: const ValueKey('store.cart'),
+              icon: Icons.shopping_cart_outlined,
+              label: 's7m_store_cart'.tr,
+              showLabel: wide,
+              badge: cartCount,
+              onPressed: onCart,
+            ),
+          ]),
+        ),
+      ),
+    );
+    final selects = Wrap(
+      spacing: AppSpace.xs,
+      runSpacing: AppSpace.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        StoreSelectPill(
+          key: const ValueKey('course_filters.open'),
+          icon: Icons.school_outlined,
+          label: _levelLabel,
+          active: filters.hasLevel,
+          onTap: () => _bar().openSheet(context),
+        ),
+        StoreSelectPill(
+          key: const ValueKey('store.subject'),
+          label: _subjectLabel,
+          active: filters.subjectId != null,
+          onTap: () => _bar().openSheet(context),
+        ),
+      ],
+    );
+    final head = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: ParentComponent(featureKey: kCourseFiltersKey, child: selects)),
+      if (total != null && !nothing) ...[
+        const SizedBox(width: AppSpace.xs),
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpace.sm),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(appDigits(storeCountText(total!)), maxLines: 1, style: AppType.meta(context)),
           ),
         ),
+      ],
+    ]);
+    final chips = SingleChildScrollView(
+      key: const ValueKey('store.kinds'),
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [
+        AppChip(
+          key: const ValueKey('store.kind.all'),
+          label: 'sd_all'.tr,
+          selected: kind == null,
+          onTap: () => onKind?.call(null),
+        ),
+        for (final k in kStoreKindChips) ...[
+          const SizedBox(width: AppSpace.xs),
+          AppChip(
+            key: ValueKey('store.kind.$k'),
+            label: storeKindChipLabel(k),
+            selected: kind == k,
+            onTap: () => onKind?.call(kind == k ? null : k),
+          ),
+        ],
         if (categories.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.sm),
-          SingleChildScrollView(
-            key: const ValueKey('store.categories'),
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              AppChip(label: 'sd_all'.tr, selected: categoryId == null, onTap: () => onCategory?.call(null)),
-              for (final c in categories) ...[
-                const SizedBox(width: AppSpace.xs),
-                AppChip(
-                  key: ValueKey('store.category.${c.id}'),
-                  label: c.name,
-                  selected: c.id == categoryId,
-                  onTap: () => onCategory?.call(c.id == categoryId ? null : c.id),
-                ),
-              ],
-            ]),
+          const SizedBox(width: AppSpace.xs),
+          Builder(
+            builder: (context) => StoreSelectPill(
+              key: const ValueKey('store.categories'),
+              icon: Icons.category_outlined,
+              label: categories.where((x) => x.id == categoryId).map((x) => x.name).firstOrNull ??
+                  's7m_store_all_sections'.tr,
+              active: categoryId != null,
+              onTap: () => _pickCategory(context),
+            ),
           ),
         ],
       ]),
@@ -390,45 +516,39 @@ class StoreBrowseView extends StatelessWidget {
     if (loading && items.isEmpty) {
       body = const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
     } else if (error != null && offline && items.isEmpty) {
-      body = AppCard(child: AppNeedsConnection(onRetry: onRetry));
+      body = AppNeedsConnection(onRetry: onRetry);
     } else if (error != null) {
-      body = AppCard(child: AppErrorState(message: error, onRetry: onRetry));
+      body = AppErrorState(message: error, onRetry: onRetry);
     } else if (items.isEmpty) {
-      final narrowed = filters.hasLevel || categoryId != null;
-      body = AppCard(
-        child: AppEmpty(
-          key: const ValueKey('store.empty'),
-          icon: Icons.local_mall_outlined,
-          title: narrowed ? 'sd_store_empty_title'.tr : t('المتجر فارغ الآن', 'The store is empty for now'),
-          message: narrowed ? 'sd_store_empty_msg'.tr : null,
-          actionLabel: filters.hasLevel ? 'sd_store_empty_action'.tr : null,
-          onAction: filters.hasLevel ? () => onFilters(filters.withLevel(null, null)) : null,
-        ),
+      body = AppEmpty(
+        key: const ValueKey('store.empty'),
+        icon: Icons.search_rounded,
+        title: narrowed ? 's7m_store_empty_title'.tr : t('المتجر فارغ الآن', 'The store is empty for now'),
+        message: narrowed ? 's7m_store_empty_msg'.tr : null,
+        actionLabel: filters.hasLevel ? 'sd_store_empty_action'.tr : null,
+        onAction: filters.hasLevel ? () => onFilters(filters.withLevel(null, null)) : null,
       );
     } else {
       body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppGrid(
-          minTile: _tile,
-          children: [
-            for (final (i, it) in items.indexed)
-              AppDeal(
-                index: i,
-                group: 'store.shelf',
-                child: StoreItemCard(
-                  item: it,
-                  inCart: cartIds.contains(it.id),
-                  onTap: () => onOpen?.call(it),
-                  onAdd: onAdd == null ? null : () => onAdd!(it),
-                ),
+        StoreShelfGrid(children: [
+          for (final (i, it) in items.indexed)
+            AppDeal(
+              index: i,
+              group: 'store.shelf',
+              child: StoreItemCard(
+                item: it,
+                inCart: cartIds.contains(it.id),
+                onTap: () => onOpen?.call(it),
+                onAdd: onAdd == null ? null : () => onAdd!(it),
               ),
-          ],
-        ),
+            ),
+        ]),
         if (hasMore) ...[
           const SizedBox(height: AppSpace.md),
           Center(
             child: AppButton.secondary(
               key: const ValueKey('store.more'),
-              label: t('عرض المزيد', 'Show more'),
+              label: 's7m_store_more'.tr,
               busy: loadingMore,
               onPressed: loadingMore ? null : onLoadMore,
             ),
@@ -436,13 +556,247 @@ class StoreBrowseView extends StatelessWidget {
         ],
       ]);
     }
-    final list = SdHeroList(
-      hero: hero,
-      width: AppWidth.wide,
-      children: [filterCard, const SizedBox(height: AppSpace.md), body],
+    final card = AppCard(
+      padding: wide ? AppSpace.cardWide : const EdgeInsets.all(AppSpace.md),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        head,
+        const SizedBox(height: AppSpace.md),
+        chips,
+        const SizedBox(height: AppSpace.ml),
+        body,
+      ]),
     );
+    final list = SdHeroList(hero: hero, width: AppWidth.wide, children: [card]);
     return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
   }
+}
 
-  static const double _tile = 156;
+/// The hero's search pill (Stu2Store `.st-search`): white, fully round, the glass of the hero around it. Types are
+/// debounced like [AppSearchField]; Esc clears.
+class StoreSearchPill extends StatefulWidget {
+  const StoreSearchPill({super.key, required this.hint, required this.onChanged});
+
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<StoreSearchPill> createState() => _StoreSearchPillState();
+}
+
+class _StoreSearchPillState extends State<StoreSearchPill> {
+  final _ctl = TextEditingController();
+  Timer? _timer;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  void _typed(String v) {
+    _timer?.cancel();
+    setState(() {});
+    if (v.isEmpty) {
+      widget.onChanged('');
+      return;
+    }
+    _timer = Timer(const Duration(milliseconds: 350), () => widget.onChanged(v));
+  }
+
+  void _clear() {
+    _timer?.cancel();
+    _ctl.clear();
+    setState(() {});
+    widget.onChanged('');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final shape = BorderRadius.circular(AppRadius.pill);
+    final none = OutlineInputBorder(borderRadius: shape, borderSide: BorderSide.none);
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (node, e) {
+        if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape && _ctl.text.isNotEmpty) {
+          _clear();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: SizedBox(
+        height: AppTouch.min,
+        child: TextField(
+          controller: _ctl,
+          textInputAction: TextInputAction.search,
+          onChanged: _typed,
+          onSubmitted: (v) {
+            _timer?.cancel();
+            widget.onChanged(v);
+          },
+          style: appFieldTextStyle(context),
+          textAlignVertical: TextAlignVertical.center,
+          decoration: InputDecoration(
+            isDense: true,
+            filled: true,
+            fillColor: c.cardBg,
+            hintText: widget.hint,
+            hintStyle: AppType.body(context).copyWith(color: c.textMedium),
+            contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+            prefixIcon: Icon(Icons.search_rounded, size: AppIconSize.md, color: c.textMedium),
+            suffixIcon: _ctl.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: t('مسح', 'Clear'),
+                    icon: Icon(Icons.close_rounded, size: AppIconSize.sm, color: c.textMedium),
+                    onPressed: _clear,
+                  ),
+            border: none,
+            enabledBorder: none,
+            focusedBorder: OutlineInputBorder(borderRadius: shape, borderSide: BorderSide(color: c.kit.warm, width: AppBorder.focus)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A glass button on the hero (Stu2Store `.st-hb`): a round icon on phones, an icon + label pill on wide pages,
+/// with the count badge (the cart).
+class StoreHeroButton extends StatelessWidget {
+  const StoreHeroButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.showLabel = false,
+    this.badge = 0,
+    this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool showLabel;
+  final int badge;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final shape = BorderRadius.circular(AppRadius.pill);
+    final count = badge > 0 ? AppCountBadge(count: badge) : null;
+    final body = Container(
+      height: AppTouch.min,
+      constraints: const BoxConstraints(minWidth: AppTouch.min),
+      padding: EdgeInsets.symmetric(horizontal: showLabel ? AppSpace.md : 0),
+      decoration: BoxDecoration(
+        color: c.heroGlass,
+        borderRadius: shape,
+        border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(icon, size: AppIconSize.sm, color: c.onHero),
+        if (showLabel) ...[
+          const SizedBox(width: AppSpace.xs),
+          Text(label, maxLines: 1, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+          if (count != null) ...[const SizedBox(width: AppSpace.xs), count],
+        ],
+      ]),
+    );
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: badge > 0 ? '$label ($badge)' : label,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: label,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Material(
+            type: MaterialType.transparency,
+            child: InkWell(borderRadius: shape, onTap: onPressed, child: body),
+          ),
+          if (!showLabel && count != null) PositionedDirectional(top: -AppSpace.xxs, start: -AppSpace.xxs, child: count),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A select pill in the filter row (Stu2Store `.st-sel`): an optional glyph, the picked value and a chevron.
+class StoreSelectPill extends StatelessWidget {
+  const StoreSelectPill({super.key, required this.label, this.icon, this.active = false, this.onTap});
+
+  final String label;
+  final IconData? icon;
+  final bool active;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final shape = BorderRadius.circular(AppRadius.pill);
+    final ink = active ? appInk(context, c.primary) : c.textDark;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: active ? c.primary.withValues(alpha: .08) : c.cardBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: shape,
+          side: BorderSide(color: active ? c.primary : c.kit.line, width: AppBorder.strong),
+        ),
+        child: InkWell(
+          borderRadius: shape,
+          onTap: onTap,
+          child: Container(
+            height: AppTouch.min,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (icon != null) ...[Icon(icon, size: AppIconSize.sm, color: ink), const SizedBox(width: AppSpace.xs)],
+              Flexible(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              Icon(Icons.keyboard_arrow_down_rounded, size: AppIconSize.sm, color: ink),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The shelf (Stu2Store `.st-grid`): two columns on phones, then one more per [_tile] of width, at most four;
+/// every row as tall as its tallest card (the price rows line up).
+class StoreShelfGrid extends StatelessWidget {
+  const StoreShelfGrid({super.key, required this.children});
+
+  final List<Widget> children;
+
+  static const double _tile = 220;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final wide = box.maxWidth >= AppWidth.phoneMax;
+        final gap = wide ? AppSpace.md : AppSpace.sm;
+        final cols = wide ? (box.maxWidth / _tile).floor().clamp(3, 4) : 2;
+        final rows = <Widget>[];
+        for (var i = 0; i < children.length; i += cols) {
+          if (rows.isNotEmpty) rows.add(SizedBox(height: gap));
+          rows.add(IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var j = 0; j < cols; j++) ...[
+                if (j > 0) SizedBox(width: gap),
+                Expanded(child: i + j < children.length ? children[i + j] : const SizedBox.shrink()),
+              ],
+            ]),
+          ));
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+      });
 }

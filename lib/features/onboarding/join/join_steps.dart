@@ -11,7 +11,7 @@
 library;
 
 import 'package:flutter_education_app/features/auth/world_phone_field.dart';
-import 'package:flutter_education_app/features/auth/auth_shell.dart' show AuthLayout;
+import 'package:flutter_education_app/features/auth/auth_shell.dart' show AuthLayout, AuthLangButton;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -160,7 +160,15 @@ class JoinFlowView extends StatelessWidget {
     this.onLinkChild,
     this.parentExtra,
     this.interestChoices = const [],
+    this.onLogin,
+    this.onLanguage,
   });
+
+  /// "Have an account? Sign in" under the buttons (the design's last line); null = not shown (signed in).
+  final VoidCallback? onLogin;
+
+  /// The hero's language switch; null = none.
+  final VoidCallback? onLanguage;
 
   /// A student's interests chips on the delivery step (owner 2026-11-27); empty = none shown.
   final List<(int, String)> interestChoices;
@@ -214,30 +222,33 @@ class JoinFlowView extends StatelessWidget {
     return Scaffold(
       backgroundColor: c.background,
       body: AuthLayout(
-        showBack: false,
         kicker: _t('ابدأ صح', 'Start right'),
         heroTitle: _t('نرتّب لك كل شي من أول يوم', 'We set everything up from day one'),
         squiggle: _t('أول يوم', 'day one'),
         title: title,
         subtitle: subtitle,
+        // the card draws the step rule first, then the question (the design's order)
+        header: false,
         maxWidth: AppWidth.form.max,
+        actions: onLanguage == null
+            ? null
+            : (onHero) => AuthLangButton(arabic: AppConfig.lang == 'ar', onHero: onHero, onTap: onLanguage!),
         body: (context, wide) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(children: [
-              if (onBack != null) ...[AppBackButton(onPressed: onBack), AppSpace.gapXs],
               Expanded(
                 child: Semantics(
                   label: _t('الخطوة ${at + 1} من ${steps.length}', 'Step ${at + 1} of ${steps.length}'),
                   child: ExcludeSemantics(
                     child: Row(children: [
                       for (var i = 0; i < steps.length; i++) ...[
-                        if (i > 0) const SizedBox(width: AppSpace.xxs),
+                        if (i > 0) const SizedBox(width: AppSpace.xs),
                         Expanded(
                           child: AnimatedContainer(
                             duration: AppMotion.of(context).base,
-                            height: AppSpace.xxs + 2,
+                            height: AppSpace.xs - 2,
                             decoration: BoxDecoration(
                               color: i <= at ? AppAreaScope.of(context).a : c.kit.track,
                               borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -249,16 +260,41 @@ class JoinFlowView extends StatelessWidget {
                   ),
                 ),
               ),
-              AppSpace.gapSm,
+              AppSpace.gapMd,
               Flexible(
                 child: Text(_t('خطوة ${at + 1} من ${steps.length}', 'Step ${at + 1} of ${steps.length}'),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
               ),
             ]),
-            AppSpace.gapMd,
+            AppSpace.gapLg,
+            Semantics(header: true, child: Text(title, style: AppType.pageTitle(context))),
+            if (subtitle.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.xs),
+              Text(subtitle, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.5)),
+            ],
+            AppSpace.gapLg,
             AppWipeSwitcher(switchKey: step, child: _body(context)),
             AppSpace.gapLg,
-            _actions(),
+            _actions(at),
+            if (onLogin != null) ...[
+              AppSpace.gapXs,
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpace.xxs,
+                children: [
+                  Text(_t('عندك حساب؟', 'Have an account?'), style: AppType.label(context).copyWith(color: c.textMedium)),
+                  AppButton.ghost(
+                    key: const ValueKey('join.login'),
+                    label: _t('سجّل دخولك', 'Sign in'),
+                    size: AppButtonSize.sm,
+                    onPressed: onLogin,
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -373,6 +409,28 @@ class JoinFlowView extends StatelessWidget {
       );
     }
     final stage = catalog?.stage(draft.stageId);
+    // the design's grade step: the stages as one segmented strip, the grades as number tiles (a first stage without
+    // grades, before any choice, keeps the chip picker so a tap can still choose it)
+    final shown = stage ?? (stages.isEmpty ? null : stages.first);
+    if (shown != null && (stage != null || shown.hasGrades)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          JoinGradeTiles(
+            stages: stages,
+            stageId: shown.id,
+            gradeId: draft.gradeId,
+            trackKey: draft.trackKey,
+            onChanged: (s, g, tr) => onEdit(() {
+              draft.stageId = s;
+              draft.gradeId = g;
+              draft.trackKey = tr;
+            }),
+          ),
+          if (stage != null && stage.contactOnly) ...[AppSpace.gapMd, const ContactOnlyNote()],
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -520,7 +578,7 @@ class JoinFlowView extends StatelessWidget {
     );
   }
 
-  Widget _actions() {
+  Widget _actions(int at) {
     if (step == JoinStep.confirm) {
       final primaryLabel = draft.isTeacher
           ? _t('أنشئ حساب المعلم', 'Create my teacher account')
@@ -528,38 +586,195 @@ class JoinFlowView extends StatelessWidget {
       final secondaryLabel = draft.isTeacher
           ? _t('تصفّح الدورات', 'Browse courses')
           : _t('أنشئ حسابًا', 'Create an account');
-      return AppButtonRow(
-        primary: AppButton.primary(
-          key: const ValueKey('join.finish'),
-          label: primaryLabel,
-          icon: draft.isTeacher ? Icons.person_add_alt_1_rounded : Icons.search_rounded,
-          busy: busy,
-          onPressed: busy ? null : onNext,
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        _primaryRow(
+          at,
+          AppButton.primary(
+            key: const ValueKey('join.finish'),
+            label: primaryLabel,
+            icon: draft.isTeacher ? Icons.person_add_alt_1_rounded : Icons.search_rounded,
+            expand: true,
+            size: AppButtonSize.lg,
+            busy: busy,
+            onPressed: busy ? null : onNext,
+          ),
         ),
-        secondary: [
-          if (onLinkChild != null)
-            AppButton.tonal(
-                key: const ValueKey('join.link_child'),
-                label: _t('اربط ابني', 'Link my child'),
-                icon: Icons.link_rounded,
-                onPressed: busy ? null : onLinkChild),
-          if (onSecondary != null)
-            AppButton.ghost(key: const ValueKey('join.secondary'), label: secondaryLabel, onPressed: busy ? null : onSecondary),
+        if (onLinkChild != null || onSecondary != null) ...[
+          AppSpace.gapXs,
+          Wrap(alignment: WrapAlignment.center, spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
+            if (onLinkChild != null)
+              AppButton.tonal(
+                  key: const ValueKey('join.link_child'),
+                  label: _t('اربط ابني', 'Link my child'),
+                  icon: Icons.link_rounded,
+                  onPressed: busy ? null : onLinkChild),
+            if (onSecondary != null)
+              AppButton.ghost(key: const ValueKey('join.secondary'), label: secondaryLabel, onPressed: busy ? null : onSecondary),
+          ]),
         ],
-      );
+      ]);
     }
     final optional = step == JoinStep.area || step == JoinStep.contact;
-    return AppButtonRow(
-      primary: AppButton.primary(
-        key: const ValueKey('join.next'),
-        label: _t('التالي', 'Next'),
-        trailingIcon: Icons.arrow_forward_rounded,
-        onPressed: canNext ? onNext : null,
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      _primaryRow(
+        at,
+        AppButton.primary(
+          key: const ValueKey('join.next'),
+          label: _t('التالي', 'Next'),
+          expand: true,
+          size: AppButtonSize.lg,
+          onPressed: canNext ? onNext : null,
+        ),
       ),
-      secondary: [
-        if (optional && onSkip != null)
-          AppButton.ghost(key: const ValueKey('join.skip'), label: _t('تخطَّ', 'Skip'), onPressed: onSkip),
+      if (optional && onSkip != null) ...[
+        AppSpace.gapXs,
+        Center(child: AppButton.ghost(key: const ValueKey('join.skip'), label: _t('تخطَّ', 'Skip'), onPressed: onSkip)),
       ],
+    ]);
+  }
+
+  /// The wide forward button with "Back" beside it at the end (every step after the first; the design's pair).
+  Widget _primaryRow(int at, Widget primary) {
+    if (at == 0 || onBack == null) return primary;
+    return Row(children: [
+      Expanded(child: primary),
+      AppSpace.gapSm,
+      AppButton.secondary(key: const ValueKey('join.back'), label: _t('رجوع', 'Back'), size: AppButtonSize.lg, onPressed: onBack),
+    ]);
+  }
+}
+
+/// A learner's stage and grade as the design draws them: the stages in a segmented strip (it scrolls when they do
+/// not fit), the open stage's grades as tiles with the year's number large and its name under it, the chosen tile on
+/// the area's tint with a check; a grade with tracks shows them as chips under the tiles.
+class JoinGradeTiles extends StatelessWidget {
+  const JoinGradeTiles({
+    super.key,
+    required this.stages,
+    required this.stageId,
+    required this.onChanged,
+    this.gradeId,
+    this.trackKey,
+  });
+
+  final List<EduStage> stages;
+
+  /// The stage whose grades show (the chosen one, else the first).
+  final int stageId;
+  final int? gradeId;
+  final String? trackKey;
+  final void Function(int? stageId, int? gradeId, String? trackKey) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final at = stages.indexWhere((s) => s.id == stageId).clamp(0, stages.length - 1);
+    final stage = stages[at];
+    EduGrade? grade;
+    for (final g in stage.grades) {
+      if (g.id == gradeId) grade = g;
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (stages.length > 1)
+        AppTabs(
+          key: const ValueKey('join.stages'),
+          expand: true,
+          items: [for (final s in stages) AppTabItem(s.name)],
+          index: at,
+          onChanged: (i) => onChanged(stages[i].id, null, null),
+        ),
+      if (stage.hasGrades && stage.grades.isNotEmpty) ...[
+        AppSpace.gapMd,
+        LayoutBuilder(builder: (context, box) {
+          final cols = box.maxWidth >= 280 ? 3 : 2;
+          final w = (box.maxWidth - AppSpace.sm * (cols - 1)) / cols;
+          return Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
+            for (var i = 0; i < stage.grades.length; i++)
+              SizedBox(
+                width: w,
+                child: _GradeTile(
+                  key: ValueKey('join.grade.${stage.grades[i].id}'),
+                  number: stage.grades[i].number > 0 ? stage.grades[i].number : i + 1,
+                  name: stage.grades[i].name,
+                  selected: stage.grades[i].id == gradeId,
+                  onTap: () => onChanged(stage.id, stage.grades[i].id, null),
+                ),
+              ),
+          ]);
+        }),
+      ],
+      if (grade != null && grade.tracks.isNotEmpty) ...[
+        AppSpace.gapMd,
+        Text(_t('الشعبة', 'Track'), style: AppType.label(context).copyWith(color: context.colors.textMedium)),
+        AppSpace.gapXs,
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          for (final t in grade.tracks)
+            EduChoiceChip(label: t.name, selected: t.key == trackKey, onTap: () => onChanged(stage.id, grade!.id, t.key)),
+        ]),
+      ],
+    ]);
+  }
+}
+
+/// One grade: the year's number large in the area's ink, its name under it; chosen = the area's edge, its tint and a
+/// check at the top corner.
+class _GradeTile extends StatelessWidget {
+  const _GradeTile({super.key, required this.number, required this.name, required this.selected, required this.onTap});
+
+  final int number;
+  final String name;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final radius = BorderRadius.circular(AppRadius.tile);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: name,
+      excludeSemantics: true,
+      child: AppJelly(
+        child: Material(
+          color: c.cardBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(color: selected ? set.a : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Ink(
+              decoration: selected ? BoxDecoration(gradient: LinearGradient(colors: [c.cardBg, set.tint])) : null,
+              child: Stack(fit: StackFit.passthrough, children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.md),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text('$number', style: AppType.display(context).copyWith(color: set.ink, height: 1.1)),
+                    AppSpace.gapXs,
+                    Text(name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+                if (selected)
+                  PositionedDirectional(
+                    top: AppSpace.xs,
+                    start: AppSpace.xs,
+                    child: Container(
+                      decoration: BoxDecoration(color: set.ink, shape: BoxShape.circle),
+                      padding: const EdgeInsets.all(AppSpace.xxs),
+                      child: Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.cardBg),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

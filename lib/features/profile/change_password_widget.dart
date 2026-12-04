@@ -18,16 +18,14 @@ import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/profile/profile_provider.dart';
 import 'package:flutter_education_app/utils/helpers.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/password_text_field.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
-import 'package:flutter_education_app/features/auth/auth_widgets.dart';
 import 'package:flutter_education_app/features/auth/login_screen.dart';
-import 'package:flutter_education_app/features/courses/student/details/components/app_responsive.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase;
 
 class ChangePasswordScreen extends StatefulWidget {
@@ -178,7 +176,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   Widget build(BuildContext context) {
     final c      = context.colors;
     final p      = context.watch<ProfileProvider>();
-    final isWide = context.showSidebar;
 
     // the reset flow (signed out, S-A row 21 Stu1Auth?step=new&screen=forgot): the auth hero and the form card
     if (!widget.fromProfile) {
@@ -220,109 +217,165 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         ),
       );
     }
-    return SdArea(area: AppArea.me, child: BasePage(
-      appBar: ScreenAppBar(helpPageId: 'account.change_password', title: 'change_password'.tr),
-      // the sign-in sidebar belongs to the password-reset flow (signed out); from the Account page the form
-      // stands alone in its centred column
-      child: SdHeroColumn(title: 'sd_h_security'.tr, subtitle: 'sd_h_security_d'.tr, icon: Icons.verified_user_outlined, child: SafeArea(child: isWide && !widget.fromProfile ? _webLayout(p, c) : _mobileLayout(p, c))),
-    ));
-  }
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // WEB — centered card
-  // ══════════════════════════════════════════════════════════════════════════
-
-  Widget _webLayout(ProfileProvider p, ThemeConfigProvider c) {
-    Widget w = Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxl, vertical: AppSpace.xl),
-        child: Center(child: _buildForm(p, c)),
-      ),
+    // from the Account page (Stu2Profile screen=security): the hero "Security and devices", the password card
+    // riding up over its edge and the rules beside it on a wide page (under it on a phone)
+    final pwCard = _ProfilePasswordCard(
+      oldCtrl: _oldCtrl,
+      newCtrl: _newCtrl,
+      confCtrl: _confCtrl,
+      obscureOld: _obscureOld,
+      obscureNew: _obscureNew,
+      obscureConf: _obscureConf,
+      onToggleOld: () => setState(() => _obscureOld = !_obscureOld),
+      onToggleNew: () => setState(() => _obscureNew = !_obscureNew),
+      onToggleConf: () => setState(() => _obscureConf = !_obscureConf),
+      strength: _strength,
+      strengthLabel: _strengthLabel(),
+      busy: p.isLoading,
+      onSubmit: _canSubmit ? _submit : null,
     );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AuthSidebar(),
-        Expanded(
-          child: Center(
-            child: SingleChildScrollView(
-              padding:
-              const EdgeInsets.symmetric(horizontal: AppSpace.xxl, vertical: AppSpace.xl),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: AppWidth.form.max),
-                child: w,
-              ),
-            ),
-          ),
-        ),
+    final rules = _PasswordRules(
+      allMet: _reqMinLength && _reqUppercase && _reqDigit && _reqDifferent && _reqMatch,
+      rules: [
+        (_reqMinLength, 'req_min_length'.tr),
+        (_reqUppercase, 'req_uppercase'.tr),
+        (_reqDigit, 'req_digit'.tr),
+        (_reqDifferent, 'req_different'.tr),
+        (_reqMatch, 'req_match'.tr),
       ],
     );
+    return SdArea(area: AppArea.me, child: BasePage(
+      appBar: AppHeader(
+        title: 'sd_h_security'.tr,
+        actions: const [HelpInfoButton(pageId: 'account.change_password')],
+      ),
+      child: SdHeroList(
+        width: AppWidth.content,
+        hero: AppHero(title: 'sd_h_security'.tr, subtitle: 'sd_h_security_d'.tr),
+        children: [
+          LayoutBuilder(builder: (context, box) {
+            if (box.maxWidth < 760) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                pwCard,
+                const SizedBox(height: AppSpace.md),
+                rules,
+              ]);
+            }
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: pwCard),
+              const SizedBox(width: AppSpace.lg),
+              Expanded(child: rules),
+            ]);
+          }),
+        ],
+      ),
+    ));
   }
+}
 
-  // ══════════════════════════════════════════════════════════════════════════
-  // MOBILE — full scroll
-  // ══════════════════════════════════════════════════════════════════════════
+/// The Account page's password card (Stu2Profile screen=security): "Change your password", the current and the new
+/// one under their names, the four-step strength bar with its word, the confirmation, and "Change it" at the start.
+class _ProfilePasswordCard extends StatelessWidget {
+  const _ProfilePasswordCard({
+    required this.oldCtrl,
+    required this.newCtrl,
+    required this.confCtrl,
+    required this.obscureOld,
+    required this.obscureNew,
+    required this.obscureConf,
+    required this.onToggleOld,
+    required this.onToggleNew,
+    required this.onToggleConf,
+    required this.strength,
+    required this.strengthLabel,
+    required this.busy,
+    required this.onSubmit,
+  });
 
-  Widget _buildForm(ProfileProvider p, ThemeConfigProvider c) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      // ── The lead: the hint beside a quiet lock well. The page title is the app bar's alone (it was repeated here
-      // as a headline, word for word) ──
-      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        Container(
-          width: AppTouch.min,
-          height: AppTouch.min,
-          decoration: BoxDecoration(
-            color: appTintOn(context, c.primaryFill),
-            borderRadius: BorderRadius.circular(AppRadius.control),
-          ),
-          child: Icon(Icons.lock_rounded,
-              size: AppIconSize.lg, color: appInkOn(context, c.primary, appTintOn(context, c.primary))),
+  final TextEditingController oldCtrl, newCtrl, confCtrl;
+  final bool obscureOld, obscureNew, obscureConf;
+  final VoidCallback onToggleOld, onToggleNew, onToggleConf;
+  final int strength;
+  final String strengthLabel;
+  final bool busy;
+
+  /// Null until every rule is met.
+  final VoidCallback? onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = strength >= 3 ? c.kit.ok : (strength == 2 ? c.kit.warn : c.kit.error);
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(header: true, child: Text('s7f_sec_pw_h'.tr, style: AppType.section(context))),
+        const SizedBox(height: AppSpace.md),
+        AppFieldLabel('s7f_sec_current'.tr),
+        MyPasswordTextField(controller: oldCtrl, label: 's7f_sec_current'.tr, obscurePassword: obscureOld, onPressed: onToggleOld),
+        const SizedBox(height: AppSpace.md),
+        AppFieldLabel('s7f_sec_new'.tr),
+        MyPasswordTextField(controller: newCtrl, label: 's7f_sec_new'.tr, obscurePassword: obscureNew, onPressed: onToggleNew),
+        const SizedBox(height: AppSpace.sm),
+        // four steps, each one lit in the strength's tone
+        Semantics(
+          label: strengthLabel,
+          child: Row(children: [
+            for (var i = 0; i < 4; i++) ...[
+              if (i > 0) const SizedBox(width: AppSpace.xxs),
+              Expanded(
+                child: AnimatedContainer(
+                  duration: AppMotion.of(context).base,
+                  curve: AppEase.out,
+                  height: AppSpace.xxs + AppSpace.xxs / 2,
+                  decoration: BoxDecoration(
+                    color: i < strength ? tone.color : c.divider,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                ),
+              ),
+            ],
+          ]),
         ),
-        const SizedBox(width: AppSpace.md),
-        Expanded(
-          child: Text('change_password_hint'.tr, style: AppType.body(context)),
+        if (strengthLabel.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Text(strengthLabel, style: AppType.meta(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700)),
+        ],
+        const SizedBox(height: AppSpace.md),
+        AppFieldLabel('s7f_sec_confirm'.tr),
+        MyPasswordTextField(controller: confCtrl, label: 's7f_sec_confirm'.tr, obscurePassword: obscureConf, onPressed: onToggleConf),
+        const SizedBox(height: AppSpace.lg),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.primary(label: 's7f_sec_change'.tr, busy: busy, onPressed: onSubmit),
         ),
       ]),
-      const SizedBox(height: AppSpace.lg),
+    );
+  }
+}
 
-      _PasswordCard(
-        p: p,
-        c: c,
-        oldCtrl:       _oldCtrl,
-        newCtrl:       _newCtrl,
-        confCtrl:      _confCtrl,
-        obscureOld:    _obscureOld,
-        obscureNew:    _obscureNew,
-        obscureConf:   _obscureConf,
-        onToggleOld:  () { if (mounted) setState(() => _obscureOld  = !_obscureOld); },
-        onToggleNew:  () { if (mounted) setState(() => _obscureNew  = !_obscureNew); },
-        onToggleConf: () { if (mounted) setState(() => _obscureConf = !_obscureConf); },
-        strength:       _strength,
-        strengthColor:  _strengthColor(c),
-        strengthLabel:  _strengthLabel(),
-        reqMinLength:   _reqMinLength,
-        reqUppercase:   _reqUppercase,
-        reqDigit:       _reqDigit,
-        reqDifferent:   _reqDifferent,
-        reqMatch:       _reqMatch,
-        canSubmit:      _canSubmit && !_busy,
-        busy:           _busy,
-        onSubmit:       _submit,
-        onSubmitForget: _resetPassword,
-        fromProfile:    widget.fromProfile,
-      ),
-    ],
-  );
+/// The rules a new password meets: a sky block that turns emerald once every rule is met.
+class _PasswordRules extends StatelessWidget {
+  const _PasswordRules({required this.allMet, required this.rules});
 
-  Widget _mobileLayout(ProfileProvider p, ThemeConfigProvider c) {
-    final side = AppSpace.gutter(MediaQuery.sizeOf(context).width);
-    return SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(side, AppSpace.lg, side, AppSpace.xl),
-        child: Center(
-          child: ConstrainedBox(constraints: BoxConstraints(maxWidth: AppWidth.form.max), child: _buildForm(p, c)),
-        ));
+  final bool allMet;
+  final List<(bool, String)> rules;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AppBlock(
+      tone: allMet ? AppBlockTone.emerald : AppBlockTone.sky,
+      padding: const EdgeInsets.all(AppSpace.lg),
+      child: Builder(builder: (context) {
+        final b = AppBlock.colorsOf(context);
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('s7f_sec_rules_h'.tr, style: AppType.section(context).copyWith(color: b.ink)),
+          const SizedBox(height: AppSpace.sm),
+          for (final (met, label) in rules) PasswordReq(met: met, label: label, c: c),
+        ]);
+      }),
+    );
   }
 }
 
