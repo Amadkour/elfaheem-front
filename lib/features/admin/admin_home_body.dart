@@ -33,6 +33,7 @@ import 'admin_global_search.dart';
 import 'admin_home_data.dart';
 import 'admin_recents.dart';
 import 'admin_services_hub.dart' show AdminService, AdminServiceGroup, adminServiceGroups;
+import 'sup/sup_home_body.dart';
 import 'sup/sup_kit.dart' show SupHeroButton;
 import '../auth/auth_provider.dart' show MyAuthProvider;
 
@@ -58,6 +59,9 @@ class AdminHomeActions {
     this.sendMessage,
     this.exportData,
     this.addCourse,
+    this.openLedger,
+    this.inviteAdmin,
+    this.buildRelease,
   });
 
   final VoidCallback? openStudents, openCourses, openTeachers;
@@ -70,6 +74,9 @@ class AdminHomeActions {
 
   /// The shortcuts card.
   final VoidCallback? addStudent, sendMessage, exportData, addCourse;
+
+  /// The super admin's home: the full ledger (Income card) and the quick commands.
+  final VoidCallback? openLedger, inviteAdmin, buildRelease;
 }
 
 /// Translation key of an alert's title (`alerts[].key`); an unknown key reads as itself.
@@ -160,6 +167,19 @@ class AdminHomeBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final role = admRole(context);
     final sup = role == AppRoleAccent.superAdmin;
+    // the super admin's home is its own layout (the reference's SupHome); the admin keeps this one
+    if (sup) {
+      return SupHomeBody(
+        data: data,
+        name: name,
+        pendingPayouts: pendingPayouts,
+        actions: actions,
+        notice: notice,
+        todoTabKey: todoTabKey,
+        assistant: assistant,
+        updatedAt: updatedAt,
+      );
+    }
     return AppAreaScope.role(
       role: role,
       budget: false,

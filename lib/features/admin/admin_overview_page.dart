@@ -39,6 +39,9 @@ import 'admin_users_page.dart';
 import 'admin_analytics_page.dart';
 import 'admin_common.dart' show isSuperNow;
 import 'admin_courses_page.dart';
+import 'admin_admins_page.dart' show AdminAdminsPage;
+import 'admin_app_versions_page.dart' show AdminAppVersionsPage;
+import 'admin_finance_page.dart' show AdminFinancePage;
 import 'admin_datacenter_page.dart';
 import 'admin_send_message_page.dart';
 import 'admin_view_as_page.dart';
@@ -298,6 +301,9 @@ class _ViewState extends State<_View> with WidgetsBindingObserver {
           sendMessage: () => _open(const AdminSendMessagePage()),
           exportData: () => _open(const DataCenterPage()),
           addCourse: () => _open(const AdminCoursesPage(autoAdd: true)),
+          openLedger: sup && !AppConfig.disableList.contains('profile.historical_payment') ? () => _open(const AdminFinancePage()) : null,
+          inviteAdmin: sup ? () => _open(const AdminAdminsPage()) : null,
+          buildRelease: sup ? () => _open(const AdminAppVersionsPage()) : null,
         ),
       ),
     );

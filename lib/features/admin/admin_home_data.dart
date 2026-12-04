@@ -167,6 +167,9 @@ class AdminHomeData {
     this.alerts = const [],
     this.hasRealtime = false,
     this.eventsLast24h,
+    this.admins = 0,
+    this.activeStudents = 0,
+    this.subscriptionIncomeByCurrency = const {},
   });
 
   /// Tolerant of every missing key: an empty map gives a home with every block hidden.
@@ -195,6 +198,9 @@ class AdminHomeData {
       alerts: [for (final r in asMapList(j['alerts'])) AdminAlert.fromJson(r)],
       hasRealtime: rt != null,
       eventsLast24h: rt == null || rt['events_24h'] == null ? null : asInt(rt['events_24h']),
+      admins: asInt(j['admins']),
+      activeStudents: asInt(j['active_students']),
+      subscriptionIncomeByCurrency: money('subscription_income_by_currency'),
     );
   }
 
@@ -218,6 +224,10 @@ class AdminHomeData {
 
   /// Live events in the last 24 h; null = unknown (no Redis, or an older server).
   final int? eventsLast24h;
+
+  /// Admins and super admins; active student accounts; subscription income (active + expired), per currency.
+  final int admins, activeStudents;
+  final Map<String, double> subscriptionIncomeByCurrency;
 
   int get users => students + teachers;
   bool get hasOrganizations => orgTotal != null;
@@ -289,6 +299,9 @@ class AdminHomeData {
       alerts: [...alerts, ...extra],
       hasRealtime: hasRealtime,
       eventsLast24h: eventsLast24h,
+      admins: admins,
+      activeStudents: activeStudents,
+      subscriptionIncomeByCurrency: subscriptionIncomeByCurrency,
     );
   }
 
