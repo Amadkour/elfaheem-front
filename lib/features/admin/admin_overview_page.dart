@@ -28,6 +28,7 @@ import 'package:flutter_education_app/features/rag/rag_admin_console.dart' show 
 import 'package:flutter_education_app/features/rag/rag_alerts.dart' show RagAlertsApi, RagAlertsData, ragAdminAlert;
 import 'admin_features_page.dart';
 import 'admin_home_body.dart';
+import 'sup/sup_home_body.dart' show SupJobsSheetView;
 import 'admin_home_data.dart';
 import 'admin_page.dart' show AdminRefreshScope;
 import 'admin_income_breakdown.dart';
@@ -224,31 +225,9 @@ class _ViewState extends State<_View> with WidgetsBindingObserver {
 
   /// The failed jobs of the last 24 h per kind (there is no jobs page in the app yet).
   void _showJobsSheet(Map<String, int> byKind, int total) {
-    final c = context.colors;
-    final rows = byKind.entries.where((e) => e.value > 0).toList();
     showAppSheet<void>(
       context,
-      (_) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppSheetHeader('admin_alert_jobs_failed_24h'.tr),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpace.lg, 0, AppSpace.lg, AppSpace.lg),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (rows.isEmpty)
-              Text('$total', style: AppType.figureLarge(context).copyWith(color: appInk(context, c.danger)))
-            else
-              for (final e in rows)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-                  child: Row(children: [
-                    Expanded(child: Text(adminJobKindKey(e.key).tr, style: AppType.row(context).copyWith(color: c.textDark))),
-                    Text('${e.value}', style: AppType.figure(context).copyWith(color: appInk(context, c.danger))),
-                  ]),
-                ),
-            AppSpace.gapSm,
-            Text('admin_alert_jobs_hint'.tr, style: AppType.meta(context).copyWith(height: 1.4)),
-          ]),
-        ),
-      ]),
+      (sheet) => SupJobsSheetView(byKind: byKind, total: total, onClose: () => Navigator.of(sheet).maybePop()),
     );
   }
 

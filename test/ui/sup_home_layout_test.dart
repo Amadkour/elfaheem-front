@@ -97,4 +97,10 @@ void main() {
     await expectNoLayoutErrors(tester, () => host(big));
     await expectNoLayoutErrors(tester, () => host(const {}));
   });
+
+  testWidgets('failed jobs sheet: per kind, unknown kind, none', (tester) async {
+    await expectNoLayoutErrors(tester,
+        () => Material(child: SupJobsSheetView(byKind: {'outbox': 2, 'schedule_run': 1, 'a_new_kind_${'x' * 80}': 99999}, total: 3, onClose: () {})));
+    await expectNoLayoutErrors(tester, () => Material(child: SupJobsSheetView(byKind: const {}, total: 0, onClose: () {})));
+  });
 }

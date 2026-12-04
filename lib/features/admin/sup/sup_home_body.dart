@@ -1232,3 +1232,72 @@ class _RecentChip extends StatelessWidget {
     );
   }
 }
+
+/// "Jobs that failed in the last 24 hours" (the reference's SupHome `sheet=jobs`): one card per job kind with its
+/// failure count, the note on where the details are, and Close. The overview carries counts per kind only, so the
+/// reference's per-job retry is not offered (no endpoint yet).
+class SupJobsSheetView extends StatelessWidget {
+  const SupJobsSheetView({super.key, required this.byKind, required this.total, this.onClose});
+
+  final Map<String, int> byKind;
+  final int total;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final rows = byKind.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value));
+    final sky = c.kit.accent(AppAccent.sky);
+    Widget card(String title, int n) => Container(
+          padding: const EdgeInsets.all(AppSpace.md),
+          decoration: BoxDecoration(
+            color: c.cardBg,
+            borderRadius: BorderRadius.circular(AppRadius.cardWide),
+            border: Border.all(color: c.divider, width: AppBorder.hairline),
+          ),
+          child: Row(children: [
+            Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark))),
+            AppSpace.gapSm,
+            AppStatusBadge(label: 'a2h_jobs_n_failed'.tr.replaceAll('{n}', '$n'), tone: AppTone.danger, dense: true),
+          ]),
+        );
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppSheetHeader('a2h_jobs_24h'.tr),
+      Flexible(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.lg, AppSpace.lg),
+          children: [
+            if (rows.isEmpty) card('a2h_jobs_24h'.tr, total),
+            for (final e in rows) ...[card(adminJobKindKey(e.key).tr, e.value), AppSpace.gapSm],
+            AppSpace.gapXs,
+            Container(
+              padding: const EdgeInsets.all(AppSpace.md),
+              decoration: BoxDecoration(
+                color: sky.tint.withValues(alpha: .6),
+                borderRadius: BorderRadius.circular(AppRadius.cardWide),
+                border: Border.all(color: sky.color.withValues(alpha: .3), width: AppBorder.hairline),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.help_outline_rounded, size: AppIconSize.md, color: sky.ink),
+                AppSpace.gapXs,
+                Text('admin_alert_jobs_hint'.tr, style: AppType.body(context).copyWith(color: c.textDark, height: 1.5)),
+              ]),
+            ),
+          ],
+        ),
+      ),
+      if (onClose != null)
+        DecoratedBox(
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.md),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton.secondary(label: 'close'.tr, onPressed: onClose),
+            ),
+          ),
+        ),
+    ]);
+  }
+}

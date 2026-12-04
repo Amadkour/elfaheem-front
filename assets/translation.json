@@ -27745,5 +27745,6 @@
   "a2h_inc_count": {"en": "From {n} completed payments", "ar": "من {n} دفعة مكتملة"},
   "a2h_inc_export": {"en": "Export to Excel", "ar": "صدّر Excel"},
   "a2h_inc_ledger": {"en": "Open the ledger", "ar": "افتح الدفتر"},
-  "a2h_inc_currency": {"en": "Currency", "ar": "العملة"}
+  "a2h_inc_currency": {"en": "Currency", "ar": "العملة"},
+  "a2h_jobs_n_failed": {"en": "{n} failed", "ar": "{n} فشل"}
 }

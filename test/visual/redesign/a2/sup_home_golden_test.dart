@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/admin/admin_home_body.dart';
 import 'package:flutter_education_app/features/admin/admin_home_data.dart';
 import 'package:flutter_education_app/features/admin/admin_income_breakdown.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_home_body.dart' show SupJobsSheetView;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/redesign/a1_fakes.dart' show a1SignIn;
@@ -71,6 +72,26 @@ void main() {
       ),
       storage: storage,
       sizes: const [Size(390, 1500)],
+      modes: const [false],
+      grow: false,
+      scaffold: false,
+    );
+  });
+
+  testWidgets('a2 sup jobs sheet', (tester) async {
+    final storage = await kitGoldenSetUp();
+    await a1SignIn(role: 'super-admin');
+    await kitRender(
+      tester,
+      'a2_sup_jobs',
+      () => Builder(
+        builder: (context) => Material(
+          color: Theme.of(context).colorScheme.surface,
+          child: SupJobsSheetView(byKind: const {'outbox': 2, 'schedule_run': 1}, total: 3, onClose: () {}),
+        ),
+      ),
+      storage: storage,
+      sizes: const [Size(390, 844)],
       modes: const [false],
       grow: false,
       scaffold: false,
