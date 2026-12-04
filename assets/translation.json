@@ -27799,7 +27799,6 @@
   "a2a_col_course": {"en": "Course", "ar": "الدورة"},
   "a2a_col_income_all": {"en": "Income, all time", "ar": "الدخل، كل الوقت"},
   "a2a_avg_payment": {"en": "Average payment", "ar": "متوسط الدفعة"},
-  "a2a_refund_rate": {"en": "Refund rate", "ar": "نسبة الاسترداد"},
   "a2a_paid_teachers": {"en": "Paid to teachers", "ar": "مدفوع للمعلمين"},
   "a2a_of_income": {"en": "{p} of income", "ar": "{p} من الدخل"},
   "a2a_by_method": {"en": "By payment method", "ar": "حسب وسيلة الدفع"},
@@ -27829,5 +27828,16 @@
   "a2a_w_popularity": {"en": "Most wanted", "ar": "الأكثر طلبًا"},
   "a2a_w_popularity_d": {"en": "Trending this week", "ar": "الرائج هالأسبوع"},
   "a2a_w_note": {"en": "The total is always 100%. The weights are saved scaled to their share.", "ar": "المجموع دائمًا ١٠٠٪. الأوزان تنحفظ بنسبة كل واحد منها."},
-  "a2a_w_reset": {"en": "Back to the default weights", "ar": "الرجوع للأوزان الافتراضية"}
+  "a2a_w_reset": {"en": "Back to the default weights", "ar": "الرجوع للأوزان الافتراضية"},
+  "a2a_led_all_dates": {"en": "All dates", "ar": "كل التواريخ"},
+  "a2a_led_by_teacher": {"en": "By teacher", "ar": "حسب المعلّم"},
+  "a2a_led_by_month": {"en": "By month", "ar": "حسب الشهر"},
+  "a2a_led_by_org": {"en": "By organization", "ar": "حسب المؤسسة"},
+  "a2a_led_csv": {"en": "Export CSV", "ar": "تصدير CSV"},
+  "a2a_led_where": {"en": "Where the income went", "ar": "وين راح الدخل"},
+  "a2a_led_links": {"en": "Quick links", "ar": "روابط سريعة"},
+  "a2a_led_fees": {"en": "Fees and their policy", "ar": "الرسوم وسياستها"},
+  "a2a_led_payouts": {"en": "Teacher payouts", "ar": "مدفوعات المعلمين"},
+  "a2a_led_payments": {"en": "Transfers and payments", "ar": "التحويلات والمدفوعات"},
+  "a2a_led_refund_note": {"en": "Manual and forced refunds are yours alone.", "ar": "الاسترداد اليدوي والإجباري لك أنت فقط."}
 }

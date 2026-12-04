@@ -70,7 +70,33 @@ Map<String, dynamic> a2xRecStats() => {
       'defaults': {'similar_students': .4, 'content': .3, 'same_teacher': .2, 'popularity': .1},
     };
 
+Map<String, double> _led(double col, double ref, double paid, double bal) => {
+      'collected': col,
+      'refunded': ref,
+      'teacher_net': (col - ref) * .82,
+      'clawback': 0,
+      'paid_out': paid,
+      'teacher_balance': bal,
+      'platform': (col - ref) * .14,
+      'tax': (col - ref) * .02,
+      'gateway': (col - ref) * .02,
+    };
+
+/// GET /api/v1/admin/finance/ledger-report?group_by=teacher.
+Map<String, dynamic> a2xLedger() => {
+      'group_by': 'teacher',
+      'rows': [
+        {'key': '7', 'label': 'أ. نورة القحطاني', 'currency': 'EGP', ..._led(62400, 800, 44000, 7200)},
+        {'key': '8', 'label': 'أ. ماجد الشهري', 'currency': 'EGP', ..._led(48100, 0, 39800, 0)},
+        {'key': '9', 'label': 'أ. خالد المطيري', 'currency': 'EGP', ..._led(44900, 1200, 28000, 8100)},
+        {'key': '10', 'label': 'أ. سارة الغامدي', 'currency': 'EGP', ..._led(21300, 0, 17466, 0)},
+      ],
+      'totals': {'EGP': _led(486200, 4200, 230000, 81910)},
+      'integrity': {'groups': 6214, 'unbalanced_groups': 0},
+    };
+
 Map<String, FakeHandler> a2xRoutes() => {
+      'GET /api/v1/admin/finance/ledger-report': (_) => a2xLedger(),
       'GET /api/v1/admin/overview': (_) => a2xOverview(),
       'GET /api/v1/admin/overview/income-breakdown': (_) => a2xIncomeBreakdown(),
       'GET /api/v1/admin/recommendations/stats': (_) => a2xRecStats(),

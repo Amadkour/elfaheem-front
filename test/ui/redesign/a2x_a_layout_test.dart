@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/features/admin/admin_analytics_page.dart';
+import 'package:flutter_education_app/features/admin/admin_money_p8.dart' show AdminMoneyPage, RefundSheet;
 import 'package:flutter_education_app/features/admin/admin_recs_page.dart' show RecsWeightsView;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,5 +64,10 @@ void main() {
             onCancel: () {},
           ),
         ),
+      ));
+  testWidgets('money ledger', (t) => layout(t, () => const AdminMoneyPage(initialTab: 2, superAdmin: true)));
+  testWidgets('refund sheet', (t) => layout(
+        t,
+        () => const Material(child: RefundSheet(paymentId: 48199, remaining: 240, currency: 'EGP', superAdmin: true)),
       ));
 }
