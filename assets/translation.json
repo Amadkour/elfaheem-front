@@ -27755,5 +27755,19 @@
   "stu_learn_games": {"en": "Games", "ar": "الألعاب"},
   "stu_learn_quran": {"en": "Quran", "ar": "القرآن"},
   "stu_learn_nahw": {"en": "Nahw", "ar": "النحو"},
-  "stu_learn_store": {"en": "Store", "ar": "المتجر"}
+  "stu_learn_store": {"en": "Store", "ar": "المتجر"},
+  "s7m_store_owned": {"en": "Owned", "ar": "عندك"},
+  "s7m_store_empty_hero": {"en": "Nothing for your grade yet", "ar": "ما لقينا شي لصفّك"},
+  "s7m_store_empty_title": {"en": "Nothing for this choice", "ar": "ما لقينا شي لهالاختيار"},
+  "s7m_store_empty_msg": {"en": "Try another subject or see every grade.", "ar": "جرّب مادة ثانية أو شوف كل الصفوف."},
+  "s7m_store_library": {"en": "My Library", "ar": "مكتبتي"},
+  "s7m_store_cart": {"en": "Cart", "ar": "السلة"},
+  "s7m_store_all_grades": {"en": "All grades", "ar": "كل الصفوف"},
+  "s7m_store_all_subjects": {"en": "All subjects", "ar": "كل المواد"},
+  "s7m_store_all_sections": {"en": "All sections", "ar": "كل الأقسام"},
+  "s7m_kind_summary": {"en": "Summaries", "ar": "ملخصات"},
+  "s7m_kind_notes": {"en": "Notes", "ar": "مذكرات"},
+  "s7m_kind_ebook": {"en": "Books", "ar": "كتب"},
+  "s7m_kind_other": {"en": "Files", "ar": "ملفات"},
+  "s7m_store_more": {"en": "Show more", "ar": "اعرض المزيد"}
 }

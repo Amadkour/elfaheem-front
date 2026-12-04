@@ -10,7 +10,9 @@ import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
-import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseCoverArt;
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseCoverArt, courseSubjectKeyOf;
+import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
+import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency, AppCurrencyX;
 import 'package:flutter_education_app/features/store/store_models.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
@@ -125,65 +127,117 @@ class StorePriceBlock extends StatelessWidget {
 /// The accent of an item's drawn cover: the same item keeps its colour on every screen.
 AppAccent storeAccentOf(StoreItem item) => AppAccent.values[item.id.abs() % AppAccent.values.length];
 
-/// A drawn book (an item without a picture): the accent's colour fading to its deep end, a darker spine on the
-/// closing edge, the kind as a glass tag at the top and the title at the bottom. With [url] the picture is drawn
-/// instead, in the same frame.
+/// The colour of an item's drawn cover and the ink on it (Stu2Store): the subject its title names (the course
+/// covers' colours, "ملخص الرياضيات" → maths), else the item's own accent.
+({Color color, Color fg}) storeCoverColors(BuildContext context, StoreItem item) {
+  final c = context.colors;
+  final key = courseSubjectKeyOf(item.titleAr.trim().isNotEmpty ? item.titleAr : item.titleEn);
+  if (key != 'other') {
+    final s = c.kit.subject(key);
+    return (color: s.tone.color, fg: s.fg);
+  }
+  final tone = c.kit.accent(storeAccentOf(item)).color;
+  return (color: tone, fg: ThemeData.estimateBrightnessForColor(tone) == Brightness.dark ? c.onHero : c.kit.ink);
+}
+
+/// "45 ر.س" / "SAR 45" (whole amounts without decimals; the currency is the server's): the card's price.
+String storeShortMoney(double amount, String currency) {
+  final code = currency.trim().toUpperCase();
+  final known = AppCurrency.values.where((x) => x.code == code);
+  if (known.isNotEmpty) return coursePriceLabel(known.first, amount);
+  final n = amount.toStringAsFixed(amount == amount.truncateToDouble() ? 0 : 2);
+  return appDigits(code.isEmpty ? n : (AppConfig.lang == 'ar' ? '$n $code' : '$code $n'));
+}
+
+/// A drawn book (Stu2Store `.st-cv`): the subject's colour under a light-to-dark wash, the spine on the binding edge,
+/// the pages' edge peeking out on the other side, a soft disc in the closing corner, the kind as a glass tag at the
+/// top and the title at the bottom. With a picture ([StoreItem.coverUrl]) the picture is drawn in the same frame.
 class StoreBookCover extends StatelessWidget {
-  const StoreBookCover({super.key, required this.item, this.showTitle = true});
+  const StoreBookCover({super.key, required this.item, this.showTitle = true, this.mini = false});
 
   final StoreItem item;
   final bool showTitle;
 
+  /// A small cover in a row (the checkout lines, My Library): no tag, no title, tighter corners.
+  final bool mini;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tone = c.kit.accent(storeAccentOf(item));
-    final end = Color.lerp(tone.color, c.kit.deep, .28)!;
-    final radius = BorderRadiusDirectional.only(
-      topStart: const Radius.circular(AppRadius.tile),
-      bottomStart: const Radius.circular(AppRadius.tile),
-      topEnd: const Radius.circular(AppRadius.chip),
-      bottomEnd: const Radius.circular(AppRadius.chip),
-    );
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final colors = storeCoverColors(context, item);
+    final spineR = Radius.circular(mini ? AppRadius.chip : AppRadius.nav);
+    final pageR = Radius.circular(mini ? AppBorder.focus * 1.5 : AppRadius.chip / 2);
+    final radius = BorderRadiusDirectional.only(topStart: spineR, bottomStart: spineR, topEnd: pageR, bottomEnd: pageR);
     final tag = Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-      decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.pill)),
-      child: Text(storeKindLabel(item.kind), maxLines: 1, style: AppType.overline(context).copyWith(color: c.onHero)),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
+      decoration: BoxDecoration(color: colors.fg.withValues(alpha: .26), borderRadius: AppRadius.chipAll),
+      child: Text(storeKindLabel(item.kind),
+          maxLines: 1, style: AppType.overline(context).copyWith(color: colors.fg, fontWeight: FontWeight.w700)),
     );
-    return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: radius,
-        child: item.coverUrl.isNotEmpty
-            ? Stack(fit: StackFit.expand, children: [
-                AppNetworkImage(url: item.coverUrl),
-                PositionedDirectional(top: AppSpace.xs, start: AppSpace.xs, child: tag),
-              ])
-            : DecoratedBox(
+    final Widget face = item.coverUrl.isNotEmpty
+        ? Stack(fit: StackFit.expand, children: [
+            AppNetworkImage(url: item.coverUrl),
+            if (!mini) PositionedDirectional(top: AppSpace.sm, start: AppSpace.md, child: tag),
+          ])
+        : LayoutBuilder(builder: (context, box) {
+            final w = box.maxWidth.isFinite ? box.maxWidth : AppDashSize.courseTile;
+            final disc = w * .62;
+            return DecoratedBox(
+              decoration: BoxDecoration(color: colors.color),
+              child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [tone.color, end]),
+                  gradient: LinearGradient(
+                    begin: AlignmentDirectional.topEnd.resolve(Directionality.of(context)),
+                    end: AlignmentDirectional.bottomStart.resolve(Directionality.of(context)),
+                    colors: [c.onHero.withValues(alpha: .18), c.kit.deep.withValues(alpha: .22)],
+                  ),
                 ),
                 child: Stack(fit: StackFit.expand, children: [
-                  // the spine on the closing edge
+                  PositionedDirectional(
+                    end: -w * .18,
+                    bottom: -disc * .36,
+                    width: disc,
+                    height: disc,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: c.onHero.withValues(alpha: .16)),
+                    ),
+                  ),
+                  // the spine on the binding edge
                   PositionedDirectional(
                     top: 0,
                     bottom: 0,
-                    end: 0,
-                    width: AppSpace.sm,
+                    start: 0,
+                    width: mini ? AppSpace.xxs : AppSpace.xs,
                     child: ColoredBox(color: c.kit.deep.withValues(alpha: .18)),
                   ),
-                  PositionedDirectional(top: AppSpace.xs, start: AppSpace.xs, child: tag),
-                  if (showTitle)
+                  if (!mini) PositionedDirectional(top: AppSpace.sm, start: AppSpace.md, child: tag),
+                  if (showTitle && !mini)
                     PositionedDirectional(
-                      start: AppSpace.sm,
-                      end: AppSpace.md,
+                      start: AppSpace.md,
+                      end: AppSpace.sm,
                       bottom: AppSpace.sm,
                       child: Text(item.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: AppType.tileTitle(context).copyWith(color: c.onHero)),
+                          style: AppType.tileTitle(context).copyWith(color: colors.fg, fontWeight: FontWeight.w700)),
                     ),
                 ]),
               ),
+            );
+          });
+    final edge = mini ? AppBorder.focus : AppBorder.focus * 1.5;
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            // the pages' edge on the open side
+            BoxShadow(color: c.kit.warmTone.tint, offset: Offset(rtl ? -edge : edge, edge)),
+            if (!mini) ...AppElevation.of(context, 2),
+          ],
+        ),
+        child: ClipRRect(borderRadius: radius, child: face),
       ),
     );
   }
@@ -196,8 +250,8 @@ String storeCardPrice(StoreItem item) {
   return item.pointsPrice == null || p.isFree ? money : '$money ${'sd_or_points'.tr.replaceAll('{n}', '${item.pointsPrice}')}';
 }
 
-/// A browse card (Stu2Store): the drawn book, the title, the pages, the price, and "في مكتبتك" / "في السلة" / a
-/// round add button.
+/// A browse card (Stu2Store `.st-it`): the drawn book, the title, the pages, then the price (large) with the points
+/// price beside it, and on the end "عندك" / "في السلة" / the round add button.
 class StoreItemCard extends StatelessWidget {
   const StoreItemCard({super.key, required this.item, this.inCart = false, this.onTap, this.onAdd});
 
@@ -210,13 +264,16 @@ class StoreItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final set = AppAreaScope.of(context);
+    final c = context.colors;
+    final p = item.price;
     final price = storeCardPrice(item);
+    final money = p.isFree ? 'sd_no_fee'.tr : storeShortMoney(p.gross, p.currency);
+    final points = item.pointsPrice == null || p.isFree ? null : 'sd_or_points'.tr.replaceAll('{n}', '${item.pointsPrice}');
     final Widget? foot = item.owned
-        ? AppStatusBadge(label: t('في مكتبتك', 'Owned'), tone: AppTone.success, dense: true)
+        ? AppStatusBadge(label: 's7m_store_owned'.tr, icon: Icons.check_rounded, tone: AppTone.success, dense: true)
         : inCart
             ? AppStatusBadge(label: t('في السلة', 'In cart'), tone: AppTone.warning, dense: true)
-            : onAdd == null || item.price.isFree
+            : onAdd == null || p.isFree
                 ? null
                 : AppPop(
                     child: Semantics(
@@ -225,14 +282,24 @@ class StoreItemCard extends StatelessWidget {
                       child: AppJelly(
                         child: Material(
                           key: ValueKey('store.add.${item.id}'),
-                          color: set.a,
-                          shape: const CircleBorder(),
+                          type: MaterialType.transparency,
                           child: InkWell(
                             customBorder: const CircleBorder(),
                             onTap: onAdd,
                             child: SizedBox.square(
                               dimension: AppTouch.min,
-                              child: Icon(Icons.add_rounded, color: set.btnFg, size: AppIconSize.md),
+                              child: Center(
+                                child: Container(
+                                  width: AppIconSize.xl + AppSpace.xxs / 2,
+                                  height: AppIconSize.xl + AppSpace.xxs / 2,
+                                  decoration: BoxDecoration(
+                                    color: c.kit.warm,
+                                    shape: BoxShape.circle,
+                                    boxShadow: AppElevation.of(context, 1),
+                                  ),
+                                  child: Icon(Icons.add_rounded, color: c.kit.ink, size: AppIconSize.sm),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -251,26 +318,43 @@ class StoreItemCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            ExcludeSemantics(child: AspectRatio(aspectRatio: 3 / 4, child: StoreBookCover(item: item))),
+            AspectRatio(aspectRatio: 3 / 4, child: StoreBookCover(item: item)),
             const SizedBox(height: AppSpace.sm),
             ExcludeSemantics(
-              child: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+              child: Text(item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.tileTitle(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
             ),
             if (item.pages != null && item.pages! > 0)
               ExcludeSemantics(
                 child: Text(appDigits(storePagesText(item.pages!)), maxLines: 1, style: AppType.meta(context)),
               ),
-            const SizedBox(height: AppSpace.xs),
+            const Spacer(),
+            const SizedBox(height: AppSpace.xxs),
             ExcludeSemantics(
-              child: Text(appDigits(price),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppType.bodyStrong(context).copyWith(color: context.colors.textDark)),
+              // the price and the points on one line where they fit; the tag / add button after them, on the end,
+              // or on its own line on a narrow card (the design's flex-wrap)
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpace.xs,
+                runSpacing: AppSpace.xxs,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    spacing: AppSpace.xs,
+                    children: [
+                      Text(appDigits(money),
+                          maxLines: 1,
+                          style: AppType.figure(context).copyWith(color: c.textDark, fontWeight: FontWeight.w800)),
+                      if (points != null) Text(appDigits(points), maxLines: 1, style: AppType.meta(context)),
+                    ],
+                  ),
+                  ?foot,
+                ],
+              ),
             ),
-            if (foot != null) ...[
-              const SizedBox(height: AppSpace.xs),
-              Align(alignment: AlignmentDirectional.centerStart, child: foot),
-            ],
           ],
         ),
       ),
