@@ -10,10 +10,14 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
+import 'package:flutter_education_app/features/analytics/student/flags/student_flags_provider.dart';
+import 'package:flutter_education_app/features/analytics/student/flags/student_flags_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_consent_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_result_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_list_screen.dart';
+import 'package:flutter_education_app/features/exams/offline/offline_exam_core.dart';
+import 'package:flutter_education_app/features/exams/offline/offline_exam_screen.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -145,4 +149,50 @@ void main() {
           result: {'visible': true, 'state': 'graded', 'score': 44, 'max_score': 50, 'percentage': 88, 'passed': true, 'answers': resultAnswers},
         ), storage: storage, modes: const [false]);
   });
+
+  testWidgets('result pending', (tester) async {
+    await kitRender(tester, 'stu_exams_result_pending', () => ExamResultBody(
+          examTitle: 'اختبار الدوال الأسية، الرياضيات', firstName: _ar ? 'فيصل' : 'Faisal', onDone: () {},
+          result: const {'visible': false, 'state': 'submitted', 'needs_review': true},
+        ), storage: storage, modes: const [false], langs: const ['ar']);
+  });
+
+  testWidgets('result fail', (tester) async {
+    await kitRender(tester, 'stu_exams_result_fail', () => ExamResultBody(
+          examTitle: 'اختبار الدوال الأسية، الرياضيات', firstName: _ar ? 'فيصل' : 'Faisal', onDone: () {}, onAppeal: (_) {},
+          result: {'visible': true, 'state': 'graded', 'score': 27, 'max_score': 50, 'percentage': 54, 'passed': false, 'answers': resultAnswers},
+        ), storage: storage, modes: const [false], langs: const ['ar']);
+  });
+
+  for (final (i, tab) in ['flag', 'wrong'].indexed) {
+    testWidgets('review $tab', (tester) async {
+      await kitRender(tester, 'stu_exams_review_$tab', () => StudentFlagsScreen(
+            initialTab: i, courseNames: scCourseNames,
+            provider: StudentFlagsProvider(api: ScFakeFlagsApi())..load(),
+          ), storage: storage, modes: const [false], langs: i == 0 ? const ['ar', 'en'] : const ['ar']);
+    });
+  }
+
+  testWidgets('review empty', (tester) async {
+    await kitRender(tester, 'stu_exams_review_empty', () => StudentFlagsScreen(
+          courseNames: scCourseNames,
+          provider: StudentFlagsProvider(api: ScFakeFlagsApi(empty: true))..load(),
+        ), storage: storage, modes: const [false], langs: const ['ar']);
+  });
+
+  testWidgets('offline ready', (tester) async {
+    await kitRender(tester, 'stu_exams_offline_ready', () => OfflineExamReadyScreen(
+          title: 'اختبار الفصل الثاني، الرياضيات', opensAt: DateTime.now().add(const Duration(hours: 14, minutes: 32)), questions: 20, durationMinutes: 45,
+        ), storage: storage, modes: const [false], langs: const ['ar'], scaffold: false);
+  });
+
+  for (final st in [OfflineStage.waitingToSync, OfflineStage.submitted]) {
+    testWidgets('offline ${st.name}', (tester) async {
+      await kitRender(tester, 'stu_exams_offline_${st.name}', () => OfflineExamStatusScreen(
+            title: 'اختبار الفصل الثاني، الرياضيات',
+            sitting: OfflineSitting(examId: 3, n: 1, packageHash: 'h', studentId: 7, bundleId: 'b', stage: st,
+                finishedAt: DateTime(2026, 12, 3, 10, 40), bundle: const {'k': 1}),
+          ), storage: storage, modes: const [false], langs: const ['ar'], scaffold: false);
+    });
+  }
 }

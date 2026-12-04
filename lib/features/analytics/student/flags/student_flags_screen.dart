@@ -139,7 +139,7 @@ class _ViewState extends State<_View> {
                   const SizedBox(width: AppSpace.xs),
                   AppChip(
                     label: widget.courseNames[id] ?? 'sc_course_n'.tr.replaceAll('{n}', appDigits('$id')),
-                    leading: _Dot(color: subjectColors(context, widget.courseNames[id]).tone.color),
+                    leading: Center(child: _Dot(color: subjectColors(context, widget.courseNames[id]).tone.color)),
                     selected: _course == id,
                     onTap: () => setState(() => _course = id),
                   ),
