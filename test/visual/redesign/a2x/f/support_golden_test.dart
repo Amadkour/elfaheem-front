@@ -6,7 +6,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/admin/governance/audit_log_page.dart';
+import 'package:flutter_education_app/features/admin/governance/gov_api.dart';
 import 'package:flutter_education_app/features/profile/compalints/complaints_hub_page.dart';
+import 'package:dio/dio.dart' show RequestOptions;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../support/fake_api.dart';
@@ -21,12 +24,19 @@ void main() {
     final storage = await kitGoldenSetUp();
     await a1SignIn(role: 'admin');
     mockRequestPlugins();
-    final fake = FakeApi(a2xfSupportRoutes(), latency: const Duration(milliseconds: 10))..install();
+    final fake = FakeApi({...a2xfSupportRoutes(), ...a2xfAuditRoutes()}, latency: const Duration(milliseconds: 10))..install();
     addTearDown(fake.uninstall);
     await kitRender(tester, 'a2x_f/$name', build,
         storage: storage, sizes: _sizes, modes: const [false], langs: en ? const ['ar', 'en'] : const ['ar'], grow: false,
         scaffold: false);
   }
 
+  testWidgets('audit log', (t) => render(t, 'audit', () => const AdminAuditLogPage(), en: true));
+  testWidgets('audit details', (t) {
+    final j = a2xfAuditRoutes()['GET /api/v1/admin/audit-log']!(RequestOptions(path: '')) as Map;
+    final row = AuditRow.fromJson(Map<String, dynamic>.from((j['items'] as List).first as Map));
+    return render(t, 'audit_details',
+        () => a2xfOverlay(const AdminAuditLogPage(), drawer: true, title: 'تفاصيل العملية', body: AuditLogDetails(row: row)));
+  });
   testWidgets('support tickets', (t) => render(t, 'support_tickets', () => const ComplaintsHubPage(), en: true));
 }

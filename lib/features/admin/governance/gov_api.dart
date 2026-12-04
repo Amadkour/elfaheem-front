@@ -128,10 +128,14 @@ class GovApi {
 // ── audit log ─────────────────────────────────────────────────────────────────
 
 class AuditFilter {
-  const AuditFilter({this.actorId, this.action, this.from, this.to});
+  const AuditFilter({this.actorId, this.action, this.from, this.to, this.q, this.ok});
 
   final int? actorId;
   final String? action;
+
+  /// Part of the text (the server matches the person, the action and the target); [ok] false = refused only.
+  final String? q;
+  final bool? ok;
 
   /// Local calendar days (sent as yyyy-mm-dd; the server takes a bare `date_to` as that whole day).
   final DateTime? from, to;
@@ -144,7 +148,21 @@ class AuditFilter {
         if (action != null && action!.isNotEmpty) 'action': action,
         if (from != null) 'date_from': _day(from!),
         if (to != null) 'date_to': _day(to!),
+        if (q != null && q!.trim().isNotEmpty) 'q': q!.trim(),
+        if (ok != null) 'ok': ok,
       };
+
+  /// The same filter with some fields changed ([clearDays] drops both days).
+  AuditFilter copy({int? actorId, String? action, DateTime? from, DateTime? to, String? q, bool? ok, bool clearActor = false,
+          bool clearAction = false, bool clearDays = false, bool clearOk = false}) =>
+      AuditFilter(
+        actorId: clearActor ? null : actorId ?? this.actorId,
+        action: clearAction ? null : action ?? this.action,
+        from: clearDays ? null : from ?? this.from,
+        to: clearDays ? null : to ?? this.to,
+        q: q ?? this.q,
+        ok: clearOk ? null : ok ?? this.ok,
+      );
 
   bool get isEmpty => actorId == null && (action ?? '').isEmpty && from == null && to == null;
 }

@@ -27862,5 +27862,13 @@
   "a2f_sup_working": {"en": "In progress", "ar": "قيد المعالجة"},
   "a2f_sup_urgent": {"en": "Urgent", "ar": "عاجلة"},
   "a2f_sup_resolved": {"en": "Resolved", "ar": "اتحلّت"},
-  "a2f_sup_kicker": {"en": "Complaints and support", "ar": "الشكاوى والدعم"}
+  "a2f_sup_kicker": {"en": "Complaints and support", "ar": "الشكاوى والدعم"},
+  "a2f_al_head": {"en": "Who did what, and when", "ar": "مين سوّى إيش ومتى"},
+  "a2f_al_line": {"en": "Every change, approval or export is recorded here with its details.", "ar": "كل تعديل أو موافقة أو تصدير يتسجّل هنا بتفاصيله."},
+  "a2f_al_search": {"en": "Search by person, action or item", "ar": "ابحث بالشخص أو العملية أو العنصر"},
+  "a2f_al_done": {"en": "Succeeded", "ar": "نجحت"},
+  "a2f_al_refused": {"en": "Refused", "ar": "مرفوضة"},
+  "a2f_al_week": {"en": "Actions this week", "ar": "عملية هالأسبوع"},
+  "a2f_al_people": {"en": "People in the log", "ar": "شخص في السجل"},
+  "a2f_al_kinds": {"en": "Kinds of action", "ar": "نوع عملية"}
 }

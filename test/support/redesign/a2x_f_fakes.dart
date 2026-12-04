@@ -300,3 +300,49 @@ Map<String, FakeHandler> a2xfSupportRoutes() {
     'GET /api/v1/org/public/me/complaints/to-resolve': (_) => {'items': const [], 'total': 0},
   };
 }
+
+/// The admin activity log (AdmSupport audit): approvals, edits, an export, a suspension, a refused call.
+Map<String, FakeHandler> a2xfAuditRoutes() {
+  Map<String, dynamic> r(int id, String action, String who, String method, int code, String at, String? type, int? tid,
+          {String summary = '', Map<String, dynamic> changes = const {}}) =>
+      {
+        'id': id,
+        'at': at,
+        'actor': {'id': 3, 'name': who, 'role': 'admin'},
+        'method': method,
+        'path': '/api/v1/admin/$action',
+        'action': action,
+        'target': type == null ? null : {'type': type, 'id': tid},
+        'status_code': code,
+        'ok': code < 400,
+        'ip': '185.24.0.12',
+        'user_agent': 'Windows · Chrome',
+        'summary': summary,
+        'changes': changes,
+      };
+  final items = [
+    r(901, 'publish_queue.approve', 'سلمان الدوسري', 'POST', 200, '2026-12-03T09:50:00', 'course', 41,
+        summary: 'وافق على نشر الدورة', changes: {'status': 'pending → published'}),
+    r(900, 'courses.update', 'سلمان الدوسري', 'PUT', 200, '2026-12-03T09:00:00', 'course', 37, changes: {'price': '620 → 690'}),
+    r(899, 'exports.run', 'نورة السالم', 'POST', 200, '2026-12-03T08:00:00', 'export', 12),
+    r(898, 'users.suspend', 'سلمان الدوسري', 'PUT', 200, '2026-12-02T15:00:00', 'user', 512),
+    r(897, 'roles.update', 'نورة السالم', 'PUT', 403, '2026-12-02T11:00:00', 'role', 4),
+    r(896, 'categories.delete', 'سلمان الدوسري', 'DELETE', 200, '2026-12-01T10:00:00', 'category', 9),
+  ];
+  return {
+    'GET /api/v1/admin/audit-log': (o) {
+      final q = o.queryParameters;
+      if ('${q['size']}' == '1') return {'items': const [], 'total': q['ok'] == false || q['ok'] == 'false' ? 7 : 1284, 'has_more': false};
+      return {'items': items, 'total': 1284, 'page': 1, 'size': 50, 'has_more': true};
+    },
+    'GET /api/v1/admin/audit-log/facets': (_) => {
+          'actors': [
+            {'id': 3, 'name': 'سلمان الدوسري', 'count': 840},
+            {'id': 4, 'name': 'نورة السالم', 'count': 444},
+          ],
+          'actions': [
+            for (final a in ['publish_queue.approve', 'courses.update', 'exports.run', 'users.suspend', 'roles.update']) {'action': a, 'count': 10},
+          ],
+        },
+  };
+}
