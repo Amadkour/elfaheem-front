@@ -164,7 +164,7 @@ class _TeacherCoursesScreenState extends State<TeacherCoursesScreen> {
                   list: TeacherCoursesBody(controller: _searchCtrl, panel: _panel, onSpace: tabs ? _setSpace : null),
                 )
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  TeacherSpaceHero(space: _space, onSelect: _setSpace, overlap: false),
+                  TeacherSpaceHero(space: _space, onSelect: _setSpace, overlap: false, teacherId: me),
                   Expanded(child: TeacherSpaceList(space: _space, teacherId: me)),
                 ]),
         ),
