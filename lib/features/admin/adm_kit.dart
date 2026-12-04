@@ -67,6 +67,8 @@ class AdmQueueRow extends StatelessWidget {
     this.tagTone = AppTone.danger,
     this.onTap,
     this.review = true,
+    this.chip,
+    this.end,
   });
 
   final IconData icon;
@@ -80,6 +82,12 @@ class AdmQueueRow extends StatelessWidget {
 
   /// Draw the "Review" button at the end (a one-column list); off in a two-column grid.
   final bool review;
+
+  /// A soft pill under the title (the request's kind in the inbox).
+  final String? chip;
+
+  /// A column at the row's end (the inbox: the age chip over the amount); drawn before the Review button.
+  final Widget? end;
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +112,10 @@ class AdmQueueRow extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-            child: Row(children: [
+            child: LayoutBuilder(builder: (context, box) {
+            // a narrow row takes the end column under the text
+            final endBelow = end != null && box.maxWidth < AppWidth.control;
+            return Row(children: [
               Container(
                 width: AppDashSize.ringSm,
                 height: AppDashSize.ringSm,
@@ -125,19 +136,27 @@ class AdmQueueRow extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark)),
+                  if (chip != null) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    AppStatusBadge(label: chip!, tone: AppTone.neutral, dense: true),
+                    const SizedBox(height: AppSpace.xxs),
+                  ],
                   if (sub != null && sub.isNotEmpty)
                     Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
                   if (t != null) ...[
                     const SizedBox(height: AppSpace.xxs),
                     AppStatusBadge(label: t, tone: tagTone, dense: true),
                   ],
+                  if (endBelow) ...[const SizedBox(height: AppSpace.xxs), end!],
                 ]),
               ),
+              if (end != null && !endBelow) ...[AppSpace.gapSm, ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppWidth.chip), child: end!)],
               if (review && onTap != null) ...[
                 AppSpace.gapSm,
                 AppButton.secondary(label: 'a1_review'.tr, size: AppButtonSize.sm, onPressed: onTap),
               ],
-            ]),
+            ]);
+            }),
           ),
         ),
       ),
