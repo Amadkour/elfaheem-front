@@ -313,7 +313,6 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
   // ── UI ────────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    context.watch<LangProvider>();
     final p = context.watch<ProfileProvider>();
     final dirty = _dirty;
     final ready = !_loading && !_failed;
