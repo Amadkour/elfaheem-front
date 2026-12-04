@@ -189,12 +189,21 @@ class _Card extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        item.studentName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.bodyStrong(context),
-                      ),
+                      // the name, and when it was sent at the end (Tea2Account devices)
+                      Row(children: [
+                        Expanded(
+                          child: Text(
+                            item.studentName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.bodyStrong(context),
+                          ),
+                        ),
+                        if (_when() != null) ...[
+                          const SizedBox(width: AppSpace.xs),
+                          Text(_when()!, style: AppType.meta(context)),
+                        ],
+                      ]),
                       // the student and the course open their detail where the server allows it (D-290)
                       if (item.studentId != null || item.courseId != null)
                         Wrap(spacing: AppSpace.xs, children: [
@@ -215,10 +224,6 @@ class _Card extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (_when() != null) ...[
-                  const SizedBox(width: AppSpace.xs),
-                  Text(_when()!, style: AppType.meta(context)),
-                ],
               ],
             ),
             const SizedBox(height: AppSpace.md),
