@@ -33,6 +33,7 @@ import 'ai_models_sheets.dart';
 import 'ai_models_view.dart';
 import 'models_hub_text.dart';
 import '../sup/sup_kit.dart';
+import '../sup/sup_parts_e.dart' show SupSplit;
 
 /// The model's name with its variant when another model of the role shares the name (models_hub_text.hubModelLabel).
 String _modelName(HubModel? m, String fallback, [HubRole? r]) => hubModelLabel(m, role: r, ref: fallback);
@@ -73,6 +74,7 @@ class AiModelsPageState extends State<AiModelsPage> {
   List<HubAlert> _alerts = const [];
   List<HubAudit>? _audit;
   String? _error;
+  // the reference's tabs: 0 tasks (the roles and the server) · 1 models (one table) · 2 history · 3 benchmarks
   int _tab = 0;
   String? _historyRole;
   final _busy = <int>{};
@@ -158,8 +160,8 @@ class AiModelsPageState extends State<AiModelsPage> {
         _sysTried = true;
         _error = null;
       });
-      if (_tab == 1) unawaited(_loadAudit());
-      if (_tab == 2) unawaited(_loadBench());
+      if (_tab == 2) unawaited(_loadAudit());
+      if (_tab == 3) unawaited(_loadBench());
       if (_moving != _fast) _restartPoller(fast: _moving);
       _maybePrompt();
       _checkAwaiting();
@@ -682,110 +684,119 @@ class AiModelsPageState extends State<AiModelsPage> {
       onReindexNow: _reindexNow,
       onAdd: _add,
     );
+    final tabs = [
+      supTab(t('المهام', 'Tasks')),
+      supTab(t('النماذج', 'Models')),
+      supTab(t('السجل', 'History')),
+      if (_benchOn) supTab(t('القياس', 'Benchmarks')),
+    ];
+    final tab = _tab.clamp(0, tabs.length - 1);
+    void openTab(int i) {
+      setState(() => _tab = i);
+      if (i == 2) _loadAudit();
+      if (i == 3) _loadBench();
+    }
+
+    Widget content() {
+      if (_error != null && ov == null) {
+        return AppEmpty(icon: Icons.cloud_off_rounded, title: _error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load);
+      }
+      if (ov == null) return const AppListSkeleton(items: 5, withAvatar: false, padding: EdgeInsets.zero);
+      switch (tab) {
+        case 0:
+          return SupSplit(
+            main: [AiModelsView(overview: ov, downloads: downloads, alerts: _alerts, system: _sys, busy: _busy, actions: actions, showSystem: false)],
+            side: [HubServerCard(system: _sys, onApplyDefaults: _applyDefaults)],
+          );
+        case 1:
+          return AiModelsFlatList(overview: ov, downloads: downloads, busy: _busy, actions: actions);
+        case 2:
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.sm),
+              child: AppDropdown<String?>(
+                value: _historyRole,
+                decoration: InputDecoration(labelText: t('الدور', 'Role')),
+                items: [
+                  DropdownMenuItem(value: null, child: Text(t('كل الأدوار', 'All roles'))),
+                  for (final r in ov.roles) DropdownMenuItem(value: r.role, child: Text(hubRoleName(r.role))),
+                ],
+                onChanged: (v) {
+                  setState(() {
+                    _historyRole = v;
+                    _audit = null;
+                  });
+                  _loadAudit();
+                },
+              ),
+            ),
+            if (_audit == null)
+              const AppListSkeleton(items: 6, withAvatar: false, padding: EdgeInsets.zero)
+            else
+              AiModelsHistory(audit: _audit!, overview: ov, me: me),
+          ]);
+        default:
+          return _bench == null
+              ? (_benchError != null
+                  ? AppEmpty(icon: Icons.cloud_off_rounded, title: _benchError!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _loadBench)
+                  : const AppListSkeleton(items: 4, withAvatar: false, padding: EdgeInsets.zero))
+              : HubBenchView(
+                  data: _bench!,
+                  judge: ov.role('nli')?.judge,
+                  names: {
+                    for (final r in _bench!.roles)
+                      for (final x in r.results)
+                        if (x.modelId != null) x.modelId!: _benchName(x),
+                  },
+                  running: _benchStarting,
+                  busy: _benchBusy,
+                  judgeBusy: _judgeBusy,
+                  onRun: _runBench,
+                  onChoose: _choose,
+                  onFollowDefault: _followDefault,
+                  onJudge: _setJudge,
+                );
+      }
+    }
+
+    // the hero's figures: tasks, models on the server, roles serving a model, downloads running (with the first one's %)
+    final stats = <AppHeroStat>[];
+    if (ov != null) {
+      final onServer = {for (final r in ov.roles) for (final m in r.models) if (m.onDisk) m.id}.length;
+      final first = _dl.live.isEmpty ? null : _dl.live.first.fraction;
+      stats.addAll([
+        AppHeroStat(value: '${ov.roles.length}', label: t('مهام', 'Tasks')),
+        AppHeroStat(value: '$onServer', label: t('نماذج على الخادم', 'Models on the server')),
+        AppHeroStat(value: '${ov.roles.where((r) => r.activeId != null).length}', label: t('مهام لها نموذج مُفعّل', 'Tasks with an active model')),
+        AppHeroStat(
+            value: '${_dl.live.length}',
+            label: t('تنزيل جاري', 'Downloading'),
+            delta: first == null ? null : '${(first * 100).round()}%'),
+      ]);
+    }
+
     return BasePage(
       key: const ValueKey(kModelsAdminFeatureKey),
       child: SupPage(
         title: t('نماذج الذكاء الاصطناعي', 'AI Models'),
-        kicker: 'a2_ai_kicker'.tr,
-        headline: 'a2_ai_head'.tr,
-        line: 'a2_ai_line'.tr,
+        kicker: 'a2e_sys_ai_kicker'.tr,
+        headline: 'a2e_sys_ai_head'.tr,
+        line: 'a2e_sys_ai_line'.tr,
         helpPageId: 'admin.models',
+        width: AppWidth.wide,
         onRefresh: _load,
+        tabs: tabs,
+        tab: tab,
+        onTab: openTab,
+        stats: stats,
         actions: [
-          SupHeroButton(key: const ValueKey('add_model'), label: 'a2_ai_add'.tr, icon: Icons.add_rounded, onTap: _add),
+          SupHeroButton(key: const ValueKey('add_model'), label: 'a2e_sys_ai_add'.tr, icon: Icons.add_rounded, onTap: _addByName),
+          if (_benchOn)
+            SupHeroButton(key: const ValueKey('ai_bench'), label: 'a2e_sys_ai_bench'.tr, icon: Icons.bolt_rounded, onTap: () => openTab(3)),
         ],
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.xxl * 2),
-          children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: AppWidth.wide.max),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-                    AppChoiceChip(
-                      label: t('النماذج', 'Models'),
-                      icon: Icons.view_list_rounded,
-                      selected: _tab == 0,
-                      onTap: () => setState(() => _tab = 0),
-                    ),
-                    AppChoiceChip(
-                      key: const ValueKey('tab_history'),
-                      label: t('السجل', 'History'),
-                      icon: Icons.history_rounded,
-                      selected: _tab == 1,
-                      onTap: () {
-                        setState(() => _tab = 1);
-                        _loadAudit();
-                      },
-                    ),
-                    if (_benchOn)
-                      AppChoiceChip(
-                        key: const ValueKey('tab_benchmarks'),
-                        label: t('القياس', 'Benchmarks'),
-                        icon: Icons.speed_rounded,
-                        selected: _tab == 2,
-                        onTap: () {
-                          setState(() => _tab = 2);
-                          _loadBench();
-                        },
-                      ),
-                  ]),
-                  const SizedBox(height: AppSpace.md),
-                  if (_error != null && ov == null)
-                    AppEmpty(icon: Icons.cloud_off_rounded, title: _error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load)
-                  else if (ov == null)
-                    const AppListSkeleton(items: 5, withAvatar: false, padding: EdgeInsets.zero)
-                  else if (_tab == 2 && _benchOn)
-                    (_bench == null
-                        ? (_benchError != null
-                            ? AppEmpty(icon: Icons.cloud_off_rounded, title: _benchError!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _loadBench)
-                            : const AppListSkeleton(items: 4, withAvatar: false, padding: EdgeInsets.zero))
-                        : HubBenchView(
-                            data: _bench!,
-                            judge: ov.role('nli')?.judge,
-                            names: {
-                              for (final r in _bench!.roles)
-                                for (final x in r.results)
-                                  if (x.modelId != null) x.modelId!: _benchName(x),
-                            },
-                            running: _benchStarting,
-                            busy: _benchBusy,
-                            judgeBusy: _judgeBusy,
-                            onRun: _runBench,
-                            onChoose: _choose,
-                            onFollowDefault: _followDefault,
-                            onJudge: _setJudge,
-                          ))
-                  else if (_tab == 0)
-                    AiModelsView(overview: ov, downloads: downloads, alerts: _alerts, system: _sys, busy: _busy, actions: actions)
-                  else ...[
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                      child: AppDropdown<String?>(
-                        value: _historyRole,
-                        decoration: InputDecoration(labelText: t('الدور', 'Role')),
-                        items: [
-                          DropdownMenuItem(value: null, child: Text(t('كل الأدوار', 'All roles'))),
-                          for (final r in ov.roles) DropdownMenuItem(value: r.role, child: Text(hubRoleName(r.role))),
-                        ],
-                        onChanged: (v) {
-                          setState(() {
-                            _historyRole = v;
-                            _audit = null;
-                          });
-                          _loadAudit();
-                        },
-                      ),
-                    ),
-                    if (_audit == null)
-                      const AppListSkeleton(items: 6, withAvatar: false, padding: EdgeInsets.zero)
-                    else
-                      AiModelsHistory(audit: _audit!, overview: ov, me: me),
-                  ],
-                ]),
-              ),
-            ),
-          ],
+          padding: SupPage.bodyPadding(context, fab: true),
+          children: [content()],
         ),
       ),
     );

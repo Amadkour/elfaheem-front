@@ -1,0 +1,23 @@
+{
+  "a2e_sys_live_kicker": {"en": "Live performance", "ar": "أداء البث المباشر"},
+  "a2e_sys_live_head": {"en": "Live class quality, in clear numbers", "ar": "جودة الحصص المباشرة، بأرقام واضحة"},
+  "a2e_sys_live_line": {"en": "Every change applies to classes that start after you save. Classes running now are not touched.", "ar": "كل تعديل يطبّق على الحصص اللي تبدأ بعد الحفظ. الحصص الشغالة الحين ما تتأثر."},
+  "a2e_sys_live_reset": {"en": "Back to recommended", "ar": "الرجوع للمستحسن"},
+  "a2e_sys_live_s_viewer": {"en": "Download per student", "ar": "تحميل لكل طالب"},
+  "a2e_sys_live_s_cam": {"en": "Teacher camera, top", "ar": "أعلى جودة لكاميرا المعلّم"},
+  "a2e_sys_live_s_codec": {"en": "Video codec", "ar": "ترميز الفيديو"},
+  "a2e_sys_live_s_away": {"en": "Changes from recommended", "ar": "اختلاف عن المستحسن"},
+  "a2e_sys_ex_kicker": {"en": "Exam settings", "ar": "إعدادات الاختبارات"},
+  "a2e_sys_ex_head": {"en": "One exam system with clear rules", "ar": "نظام اختبارات واحد بقواعد واضحة"},
+  "a2e_sys_ex_line": {"en": "Teachers see the defaults when they create an exam, and can't go past the limits. Zero means no limit.", "ar": "القيم الافتراضية تظهر للمعلّم وقت إنشاء الاختبار، والحدود ما يقدر يتجاوزها. صفر يعني بلا حد."},
+  "a2e_sys_ex_hub": {"en": "Open the exams hub", "ar": "افتح مركز الاختبارات"},
+  "a2e_sys_ex_tab_def": {"en": "Defaults", "ar": "الافتراضيات"},
+  "a2e_sys_ex_tab_lim": {"en": "Limits", "ar": "الحدود"},
+  "a2e_sys_ex_tab_meth": {"en": "Methods", "ar": "الطرق"},
+  "a2e_sys_ex_tab_more": {"en": "Parents, sheets and data", "ar": "الأهل والأوراق والبيانات"},
+  "a2e_sys_ai_kicker": {"en": "AI models", "ar": "نماذج الذكاء الاصطناعي"},
+  "a2e_sys_ai_head": {"en": "What runs the assistant and the grading, and the fallback", "ar": "وش يشغّل المساعد والتصحيح، ومين الاحتياطي"},
+  "a2e_sys_ai_line": {"en": "Each task has an active model and a fallback that takes over by itself if the first fails. Switching never stops the service.", "ar": "لكل مهمة نموذج مُفعّل واحتياطي يشتغل تلقائيًا إذا تعطّل الأول. التبديل ما يوقف الخدمة."},
+  "a2e_sys_ai_add": {"en": "Add a model by name", "ar": "إضافة نموذج بالاسم"},
+  "a2e_sys_ai_bench": {"en": "Measure performance", "ar": "قياس الأداء"}
+}

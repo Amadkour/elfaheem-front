@@ -85,18 +85,54 @@ String vectorsReadyText(HubReindex r) => t(
     'متجهات هذا النموذج مبنية مسبقاً لكل المستندات (${_chunks(r.chunks)} + ${_answers(r.qa)})، فالتفعيل يبدّل الفهرس فوراً دون إعادة بناء.',
     'This model\'s vectors are already built for every document (${_chunks(r.chunks)} + ${_answers(r.qa)}), so activating switches the index at once — no rebuild.');
 
-Widget _sheetBody(BuildContext context, {required String title, required List<Widget> children, required List<Widget> buttons}) {
+/// The reference's sheet (`.su-modal`): an optional toned mark, the title in the headline face, one line under it, the
+/// body, then the buttons — side by side on a wide sheet, stacked (the main one on top) on a phone.
+Widget _sheetBody(BuildContext context,
+    {required String title, required List<Widget> children, required List<Widget> buttons, IconData? icon, AppTone tone = AppTone.warning, String? subtitle}) {
+  final c = context.colors;
+  final k = appKitTone(context, tone);
+  // the mark and the title scroll with the body (a 320-wide phone with text at 130 % has no room to pin them); the
+  // buttons stay pinned under it
   return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    AppSheetHeader(title),
     Flexible(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(AppSpace.lg, 0, AppSpace.lg, AppSpace.sm),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+        padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.sm),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (icon != null) ...[
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Container(
+                width: AppDashSize.avatarSm,
+                height: AppDashSize.avatarSm,
+                decoration: BoxDecoration(color: k.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+                child: Icon(icon, size: AppIconSize.lg, color: k.ink),
+              ),
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          Text(title, style: AppType.headline(context).copyWith(color: c.textDark)),
+          if (subtitle != null) ...[
+            const SizedBox(height: AppSpace.xxs),
+            Text(subtitle, style: AppType.meta(context)),
+          ],
+          AppSpace.gapSm,
+          ...children,
+        ]),
       ),
     ),
     Padding(
       padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.lg),
-      child: Wrap(alignment: WrapAlignment.end, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: buttons),
+      child: LayoutBuilder(builder: (context, box) {
+        Widget sized(Widget b) => ConstrainedBox(constraints: const BoxConstraints(minHeight: AppTouch.min), child: b);
+        if (box.maxWidth >= AppWidth.strip - AppSpace.xxl) {
+          return Row(children: [
+            for (var i = 0; i < buttons.length; i++) ...[if (i > 0) AppSpace.gapXs, Expanded(child: sized(buttons[i]))],
+          ]);
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = buttons.length - 1; i >= 0; i--) ...[if (i < buttons.length - 1) AppSpace.gapXs, sized(buttons[i])],
+        ]);
+      }),
     ),
   ]);
 }
@@ -164,6 +200,7 @@ class ActivatePrompt extends StatelessWidget {
     void pop(ActivateChoice v) => Navigator.of(context).pop(v);
     return _sheetBody(
       context,
+      icon: Icons.bolt_rounded,
       title: t('تفعيل هذا النموذج لدور ${hubRoleName(role)}؟', 'Activate this model for ${hubRoleName(role)}?'),
       children: [
         Text(model, style: AppType.section(context).copyWith(color: c.textDark)),
@@ -518,7 +555,10 @@ class _AddModelSheetState extends State<AddModelSheet> {
     final c = context.colors;
     return _sheetBody(
       context,
+      icon: Icons.add_rounded,
+      tone: AppTone.info,
       title: t('إضافة نموذج', 'Add model'),
+      subtitle: t('ينزل في الخلفية وتقدر تكمل شغلك', 'It downloads in the background while you carry on'),
       children: [
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (final s in const ['registry', 'hf', 'ollama', 'url'])
