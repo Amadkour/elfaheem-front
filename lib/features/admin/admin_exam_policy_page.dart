@@ -16,7 +16,8 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/config/app_config.dart' show Trans;
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredExamHub;
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
@@ -24,8 +25,10 @@ import 'package:flutter_education_app/features/exams/exam_policy.dart';
 
 import '../org/org_v3.dart';
 import 'admin_common.dart' show asMapList, t;
+import 'admin_flags_settings_page.dart' show AdminFlagsSettingsPage;
 import 'cfg_common.dart';
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_e.dart' show SupBox;
 
 /// One method switch as the server lists it.
 class ExamMethod {
@@ -69,11 +72,34 @@ String _groupTitle(String g) => switch (g) {
       _ => t('إنشاء الاختبار', 'Creating exams'),
     };
 
-String _minutes(int m) => m <= 0 ? t('بلا حد', 'No limit') : t('$m دقيقة', '$m min');
 
-String _attempts(int n) => n == 0 ? t('غير محدودة', 'Unlimited') : (n == 1 ? t('محاولة واحدة', 'One attempt') : t('$n محاولات', '$n attempts'));
 
-/// The whole page body from plain values.
+/// The page's tabs (the reference's SupSystems exams: defaults · limits · methods · parents, sheets and data).
+List<AppTabItem> examPolicyTabs() => [
+      supTab('a2e_sys_ex_tab_def'.tr),
+      supTab('a2e_sys_ex_tab_lim'.tr),
+      supTab('a2e_sys_ex_tab_meth'.tr),
+      supTab('a2e_sys_ex_tab_more'.tr),
+    ];
+
+/// The hero's four figures: methods on, the new exam's length, attempts, when results show.
+List<AppHeroStat> examPolicyStats(ExamPolicy p, List<ExamMethod> methods) => [
+      AppHeroStat(
+          value: t('${methods.where((m) => m.on).length} من ${methods.length}', '${methods.where((m) => m.on).length} of ${methods.length}'),
+          label: t('طرق مفعّلة', 'Methods on')),
+      AppHeroStat(value: p.durationMinutes <= 0 ? t('بلا حد', 'No limit') : t('${p.durationMinutes} د', '${p.durationMinutes} min'), label: t('مدة الاختبار الجديد', 'New exam length')),
+      AppHeroStat(value: p.maxAttempts == 0 ? '∞' : '${p.maxAttempts}', label: t('محاولة', 'Attempts')),
+      AppHeroStat(value: examResultsWhenShort(p.resultsPolicy), label: t('ظهور النتائج', 'Results show')),
+    ];
+
+/// When results show, in the reference's short words (the segmented control and the hero).
+String examResultsWhenShort(String v) => switch (v) {
+      'after_submit' => t('فورًا', 'At once'),
+      'when_published' => t('عند النشر', 'On publish'),
+      _ => t('مخفية', 'Hidden'),
+    };
+
+/// The page body from plain values: one tab ([tab] 0 – 3), or every part stacked when [tab] is null.
 class ExamPolicyBody extends StatelessWidget {
   const ExamPolicyBody({
     super.key,
@@ -83,6 +109,7 @@ class ExamPolicyBody extends StatelessWidget {
     required this.onToggle,
     this.busy = const {},
     this.links = const [],
+    this.tab,
   });
 
   final ExamPolicy policy;
@@ -93,75 +120,81 @@ class ExamPolicyBody extends StatelessWidget {
 
   /// The related exam pages: (icon, title, subtitle, onTap).
   final List<(IconData, String, String, VoidCallback)> links;
+  final int? tab;
+
+  List<Widget> _tab(BuildContext context, int i) {
+    final p = policy;
+    switch (i) {
+      case 0:
+        return [
+          SupBox(title: t('افتراضيات الاختبار الجديد', 'A new exam starts with'), children: [_Defaults(policy: p, onChanged: onChanged)]),
+          SupBox(title: t('خيارات', 'Options'), children: [_Options(policy: p, onChanged: onChanged)]),
+        ];
+      case 1:
+        return [
+          SupBox(title: t('الحدود القصوى', 'Upper limits'), children: [_Limits(policy: p, onChanged: onChanged)]),
+          SupBox(title: t('استثناءات', 'Exceptions'), children: [_Exceptions(policy: p, onChanged: onChanged)]),
+        ];
+      case 2:
+        return [
+          for (final g in const ['create', 'grade', 'results'])
+            if (methods.any((m) => m.group == g))
+              SupBox(title: _groupTitle(g), children: [
+                for (final m in methods.where((m) => m.group == g))
+                  AppSwitchTile(
+                    title: m.title,
+                    subtitle: m.about.isEmpty ? null : m.about,
+                    subtitleWidget: m.partial
+                        ? AppStatusBadge(
+                            label: t('مخفية على بعض المنصات فقط', 'Hidden on some platforms only'),
+                            tone: AppTone.warning,
+                            icon: Icons.devices_rounded,
+                            dense: true)
+                        : null,
+                    value: m.on,
+                    onChanged: busy.contains(m.key) ? null : (v) => onToggle(m, v),
+                  ),
+              ]),
+        ];
+      default:
+        return [
+          for (final l in links)
+            SupBox(title: l.$2, icon: l.$1, children: [
+              Text(l.$3, style: AppType.meta(context)),
+              AppSpace.gapSm,
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: AppButton.secondary(label: t('افتح', 'Open'), icon: Icons.open_in_new_rounded, size: AppButtonSize.sm, onPressed: l.$4),
+              ),
+            ]),
+        ];
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final p = policy;
-    final on = methods.where((m) => m.on).length;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppKpiGrid(children: [
-        AppStatCard(
-          icon: Icons.toggle_on_rounded,
-          value: '$on/${methods.length}',
-          label: t('طرق مفعّلة', 'Methods on'),
-          tone: AppBlockTone.emerald,
-        ),
-        AppStatCard(icon: Icons.timer_rounded, value: _minutes(p.durationMinutes), label: t('مدة الاختبار الجديد', 'New exam length'), tone: AppBlockTone.sky),
-        AppStatCard(icon: Icons.replay_rounded, value: _attempts(p.maxAttempts), label: t('المحاولات', 'Attempts'), tone: AppBlockTone.gold),
-        AppStatCard(
-            icon: Icons.visibility_rounded,
-            value: p.resultsPolicy == 'after_submit' ? t('فورًا', 'At once') : (p.resultsPolicy == 'when_published' ? t('عند النشر', 'On publish') : t('مخفية', 'Hidden')),
-            label: t('ظهور النتائج', 'Results show'),
-            tone: AppBlockTone.peach),
-      ]),
-      AppSpace.gapLg,
-      AppSectionCard(
-        title: t('الاختبار الجديد يبدأ بـ', 'A new exam starts with'),
-        subtitle: t('يغيّرها المعلم لكل اختبار داخل الحدود أدناه.', 'Teachers change them per exam, inside the limits below.'),
-        child: _Defaults(policy: p, onChanged: onChanged),
-      ),
-      AppSpace.gapLg,
-      AppSectionCard(
-        title: t('حدود المنصة', 'Platform limits'),
-        subtitle: t('يرفض الخادم ما يتجاوزها. 0 يعني بلا حد.', 'The server refuses anything past them. 0 means no limit.'),
-        child: _Limits(policy: p, onChanged: onChanged),
-      ),
-      for (final g in const ['create', 'grade', 'results'])
-        if (methods.any((m) => m.group == g)) ...[
-          AppSpace.gapLg,
-          AppSectionCard(
-            title: _groupTitle(g),
-            subtitle: t('مفتاح على المنصة كلها؛ الإيقاف يخفي الميزة ويرفضها الخادم. لا يُحذف شيء.',
-                'One switch for the whole platform; off hides it and the server refuses it. Nothing is deleted.'),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final m in methods.where((m) => m.group == g))
-                AppSwitchTile(
-                  icon: examMethodIcon(m.key),
-                  title: m.title,
-                  subtitle: m.about.isEmpty ? null : m.about,
-                  subtitleWidget: m.partial
-                      ? AppStatusBadge(
-                          label: t('مخفية على بعض المنصات فقط', 'Hidden on some platforms only'),
-                          tone: AppTone.warning,
-                          icon: Icons.devices_rounded,
-                          dense: true)
-                      : null,
-                  value: m.on,
-                  onChanged: busy.contains(m.key) ? null : (v) => onToggle(m, v),
-                ),
-            ]),
-          ),
-        ],
-      if (links.isNotEmpty) ...[
-        AppSpace.gapLg,
-        AppSectionCard(
-          title: t('صفحات أخرى للاختبارات', 'More exam pages'),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final l in links) AppSettingsTile(icon: l.$1, label: l.$2, subtitle: l.$3, onTap: l.$4),
+    final tabs = tab == null ? const [0, 1, 2, 3] : [tab!];
+    final cards = [for (final i in tabs) ..._tab(context, i)];
+    final cols = tab == 2 ? 3 : 2;
+    return LayoutBuilder(builder: (context, box) {
+      final n = box.maxWidth >= AppWidth.control * cols ? cols : (box.maxWidth >= AppWidth.control * 2 ? 2 : 1);
+      if (n == 1) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < cards.length; i++) ...[if (i > 0) AppSpace.gapMd, cards[i]],
+        ]);
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var r = 0; r < cards.length; r += n) ...[
+          if (r > 0) AppSpace.gapMd,
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var j = r; j < r + n; j++) ...[
+              if (j > r) AppSpace.gapMd,
+              Expanded(child: j < cards.length ? cards[j] : const SizedBox.shrink()),
+            ],
           ]),
-        ),
-      ],
-    ]);
+        ],
+      ]);
+    });
   }
 }
 
@@ -197,21 +230,6 @@ class _Defaults extends StatelessWidget {
         ),
       ),
       AppSpace.gapMd,
-      _Pair(
-        AppDropdown<String>(
-          decoration: InputDecoration(labelText: t('متى تظهر النتيجة', 'When results show')),
-          value: p.resultsPolicy,
-          items: [for (final v in kResultsPolicies) DropdownMenuItem(value: v, child: Text(policyResultsWhenLabel(v)))],
-          onChanged: (v) => v == null ? null : onChanged(p.copyWith(resultsPolicy: v)),
-        ),
-        AppDropdown<String>(
-          decoration: InputDecoration(labelText: t('ما يراه الطالب', 'What students see')),
-          value: p.resultsView,
-          items: [for (final v in views) DropdownMenuItem(value: v, child: Text(resultsViewLabel(v)))],
-          onChanged: (v) => v == null ? null : onChanged(p.copyWith(resultsView: v)),
-        ),
-      ),
-      AppSpace.gapMd,
       AppNumberField(
         label: t('درجة النجاح (%)', 'Pass mark (%)'),
         initialValue: p.passingPercent.round(),
@@ -220,16 +238,42 @@ class _Defaults extends StatelessWidget {
         step: 5,
         onChanged: (v) => v == null ? null : onChanged(p.copyWith(passingPercent: v.toDouble())),
       ),
-      AppSpace.gapSm,
+      AppSpace.gapMd,
+      Text(t('متى تظهر النتيجة', 'When results show'), style: AppType.label(context)),
+      AppSpace.gapXs,
+      AppTabs(
+        items: [for (final v in kResultsPolicies) AppTabItem(examResultsWhenShort(v))],
+        index: kResultsPolicies.indexOf(p.resultsPolicy).clamp(0, kResultsPolicies.length - 1),
+        onChanged: (i) => onChanged(p.copyWith(resultsPolicy: kResultsPolicies[i])),
+      ),
+      AppSpace.gapMd,
+      Text(t('وش يشوف الطالب بعد النتيجة', 'What students see after the result'), style: AppType.label(context)),
+      AppSpace.gapXs,
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        for (final v in views)
+          AppChoiceChip(label: resultsViewLabel(v), selected: p.resultsView == v, onTap: () => onChanged(p.copyWith(resultsView: v))),
+      ]),
+    ]);
+  }
+}
+
+class _Options extends StatelessWidget {
+  const _Options({required this.policy, required this.onChanged});
+
+  final ExamPolicy policy;
+  final ValueChanged<ExamPolicy> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = policy;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppSwitchTile(
-        icon: Icons.shuffle_rounded,
         title: t('خلط الأسئلة والاختيارات', 'Shuffle questions and choices'),
-        subtitle: t('لكل طالب ترتيب مختلف في الاختبار الإلكتروني.', 'Each student gets their own order in an online exam.'),
+        subtitle: t('كل طالب يشوف ترتيب مختلف في الاختبار الإلكتروني.', 'Each student gets their own order in an online exam.'),
         value: p.shuffle,
         onChanged: (v) => onChanged(p.copyWith(shuffle: v)),
       ),
       AppSwitchTile(
-        icon: Icons.verified_user_rounded,
         title: t('اختبار عالي الأهمية', 'High-stakes exam'),
         subtitle: t('يراجع المعلم كل درجة قبل ظهورها. عند الإيقاف: اختبار فصلي تظهر درجاته تلقائيًا.',
             'The teacher approves every grade before it shows. Off: a class exam whose grades show by themselves.'),
@@ -278,15 +322,27 @@ class _Limits extends StatelessWidget {
         step: 10,
         onChanged: (v) => v == null ? null : onChanged(p.copyWith(maxQuestions: v.toInt())),
       ),
-      AppSpace.gapSm,
+    ]);
+  }
+}
+
+class _Exceptions extends StatelessWidget {
+  const _Exceptions({required this.policy, required this.onChanged});
+
+  final ExamPolicy policy;
+  final ValueChanged<ExamPolicy> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = policy;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppSwitchTile(
-        icon: Icons.all_inclusive_rounded,
         title: t('السماح بمحاولات غير محدودة', 'Allow unlimited attempts'),
+        subtitle: t('للتدريب، والمعلّم يختارها لكل اختبار.', 'For practice; the teacher picks it per exam.'),
         value: p.allowUnlimitedAttempts,
         onChanged: (v) => onChanged(fitPolicyDefaults(p.copyWith(allowUnlimitedAttempts: v))),
       ),
       AppSwitchTile(
-        icon: Icons.key_rounded,
         title: t('السماح بإظهار الإجابات النموذجية للطلاب', 'Allow showing the answer key to students'),
         subtitle: t('تظهر بعد انتهاء الاختبار أو نشر النتائج فقط.', 'Only after the exam ends or results are published.'),
         value: p.allowAnswerKey,
@@ -294,7 +350,6 @@ class _Limits extends StatelessWidget {
       ),
     ]);
   }
-
 }
 
 /// A tighter limit pulls the defaults inside it, so the page never saves a default the server refuses.
@@ -313,7 +368,7 @@ class _Pair extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, box) => box.maxWidth < 520
+        builder: (context, box) => box.maxWidth < AppWidth.control + AppSpace.xxl
             ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, AppSpace.gapMd, b])
             : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(child: a),
@@ -331,10 +386,13 @@ String examPolicySaveError(String? code) => switch (code) {
     };
 
 class AdminExamPolicyPage extends StatefulWidget {
-  const AdminExamPolicyPage({super.key, this.links = const []});
+  const AdminExamPolicyPage({super.key, this.links = const [], this.initialTab = 0});
 
   /// The related pages, built by the caller (they live in other files).
   final List<(IconData, String, String, VoidCallback)> links;
+
+  /// The tab it opens on (0 defaults · 1 limits · 2 methods · 3 parents, sheets and data).
+  final int initialTab;
 
   @override
   State<AdminExamPolicyPage> createState() => _AdminExamPolicyPageState();
@@ -347,6 +405,7 @@ class _AdminExamPolicyPageState extends State<AdminExamPolicyPage> {
   ApiException? _error;
   bool _saving = false;
   final Set<String> _busy = {};
+  late int _tab = widget.initialTab.clamp(0, 3);
 
   bool get _dirty =>
       _saved != null && _draft != null && ('${_saved!.defaultsJson()}${_saved!.limitsJson()}' != '${_draft!.defaultsJson()}${_draft!.limitsJson()}');
@@ -409,30 +468,52 @@ class _AdminExamPolicyPageState extends State<AdminExamPolicyPage> {
   @override
   Widget build(BuildContext context) {
     final d = _draft;
+    Widget tabBody(int i) => AppRefresh(
+          onRefresh: _load,
+          child: ListView(padding: SupPage.bodyPadding(context), children: [
+            ExamPolicyBody(
+              tab: i,
+              policy: d!,
+              methods: _methods,
+              busy: _busy,
+              // the reference's fourth card: the students' review and read flags (their own page, Features group)
+              links: [
+                ...widget.links,
+                (Icons.flag_rounded, t('علامات المراجعة والقراءة', 'Review and read flags'),
+                    t('الطالب يعلّم سؤال يرجع له، والحدود لكل اختبار ولكل دورة', 'Students mark questions to come back to; the limits per exam and per course'),
+                    () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFlagsSettingsPage()))),
+              ],
+              onChanged: (p) => setState(() => _draft = p),
+              onToggle: _toggle,
+            ),
+          ]),
+        );
     return SupPage(
-        kicker: 'a2_exams_kicker'.tr, headline: 'a2_exams_head'.tr, line: 'a2_exams_line'.tr,
-        width: AppWidth.reading,
-        title: t('إعدادات الاختبارات', 'Exam settings'),
-        onRefresh: _load,
-        dirty: _dirty,
-        body: _error != null && d == null
+      kicker: 'a2e_sys_ex_kicker'.tr,
+      headline: 'a2e_sys_ex_head'.tr,
+      line: 'a2e_sys_ex_line'.tr,
+      width: AppWidth.wide,
+      title: t('إعدادات الاختبارات', 'Exam settings'),
+      onRefresh: _load,
+      dirty: _dirty,
+      tabs: examPolicyTabs(),
+      tab: _tab,
+      onTab: (i) => setState(() => _tab = i),
+      stats: d == null ? const [] : examPolicyStats(d, _methods),
+      body: _error != null && d == null
           ? cfgErrorState(_error, onRetry: _load)
           : d == null
               ? const AppListSkeleton(items: 5)
-              : AppRefresh(
-                  onRefresh: _load,
-                  child: ListView(padding: const EdgeInsets.only(bottom: AppSpace.xxl), children: [
-                    ExamPolicyBody(
-                      policy: d,
-                      methods: _methods,
-                      busy: _busy,
-                      links: widget.links,
-                      onChanged: (p) => setState(() => _draft = p),
-                      onToggle: _toggle,
-                    ),
-                  ]),
-                ),
-        actions: [?(d == null ? null : cfgSaveButton(dirty: _dirty, busy: _saving, onSave: _save))],
-      );
+              : SupTabStack(index: _tab, children: [for (var i = 0; i < 4; i++) tabBody(i)]),
+      actions: [
+        if (!AppConfig.disableList.contains('exam.hub'))
+          SupHeroButton(
+            icon: Icons.fact_check_rounded,
+            label: 'a2e_sys_ex_hub'.tr,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => deferredExamHub())),
+          ),
+        if (d != null) cfgSaveButton(dirty: _dirty, busy: _saving, onSave: _save),
+      ],
+    );
   }
 }

@@ -37,6 +37,7 @@ import 'app_releases_models.dart';
 import 'app_releases_text.dart';
 import 'app_releases_view.dart';
 import '../sup/sup_kit.dart';
+import '../sup/sup_parts_e.dart';
 
 /// Saves a downloaded artifact (tests pass their own).
 typedef ReleaseFileSaver = Future<void> Function(Uint8List bytes, String name);
@@ -190,8 +191,23 @@ class AppReleaseDetailPageState extends State<AppReleaseDetailPage> {
 
   Future<void> _retry() => _run('retry', () => _api.retry(widget.id), t('أُعيد البناء إلى الطابور', 'The build is queued again'));
 
+  /// The reference's sheets carry the password field; a test's own prompt keeps the two steps.
+  bool get _ownSheets => identical(widget.askPassword, askReleasePassword);
+
   Future<void> _publish() async {
     final r = _r!;
+    if (_ownSheets) {
+      final pw = await showSupConfirm(context,
+          icon: Icons.rocket_launch_rounded,
+          title: t('تنشر ${releasePlatformShort(r.platform)} ${r.label} الحين؟', 'Make ${releasePlatformShort(r.platform)} ${r.label} live now?'),
+          message: t('البناء والنشر يحتاجون كلمة مرورك، حتى لو كنت داخل.', 'Building and publishing need your password, even when signed in.'),
+          consequences: [SupConseq('${releasePolicyHint(r.policy)}.', tone: AppTone.info)],
+          password: true,
+          confirmLabel: t('انشره الحين', 'Make live'));
+      if (pw == null || !mounted) return;
+      await _run('publish', () => _api.publish(widget.id, password: pw), t('${r.label} منشور الآن', '${r.label} is live now'));
+      return;
+    }
     final ok = await appConfirm(context,
         confirmLabel: t('انشره الآن', 'Make live'),
         message: t('نشر ${releasePlatformShort(r.platform)} ${r.label} الآن؟ ${releasePolicyHint(r.policy)}.',
@@ -204,6 +220,26 @@ class AppReleaseDetailPageState extends State<AppReleaseDetailPage> {
 
   Future<void> _rollback() async {
     final r = _r!;
+    if (_ownSheets) {
+      final name = releasePlatformShort(r.platform);
+      final pw = await showSupConfirm(context,
+          icon: Icons.undo_rounded,
+          danger: true,
+          title: t('ترجع $name عن ${r.label}؟', 'Roll $name back from ${r.label}?'),
+          message: t('الإصدار ${r.label} ينسحب من «الأحدث»، ويرجع الإصدار المنشور اللي قبله.',
+              '${r.label} leaves “latest”, and the live version before it comes back.'),
+          consequences: [
+            SupConseq(t('اللي حدّثوا لـ ${r.version} يبقون عليه، الرجوع ما يحذف التطبيق من أجهزتهم',
+                'Whoever updated to ${r.version} keeps it; a rollback removes nothing from their devices'), tone: AppTone.info),
+            SupConseq(t('رسالة التحديث ترجع تشير للإصدار السابق', 'The update prompt points at the previous version again'), tone: AppTone.info),
+          ],
+          password: true,
+          passwordFirst: false,
+          confirmLabel: t('رجوع للسابق', 'Roll back'));
+      if (pw == null || !mounted) return;
+      await _run('rollback', () => _api.rollback(widget.id, password: pw), t('عاد الإصدار السابق', 'The previous version is live again'));
+      return;
+    }
     final ok = await appConfirm(context,
         danger: true,
         confirmLabel: t('ارجع للسابق', 'Roll back'),
@@ -237,31 +273,111 @@ class AppReleaseDetailPageState extends State<AppReleaseDetailPage> {
   Widget build(BuildContext context) {
     final r = _r;
     final name = r == null ? t('الإصدار', 'Version') : '${releasePlatformShort(r.platform)} ${r.label}';
+    SupHeroButton hero(String key, String label, IconData icon, VoidCallback onTap) => SupHeroButton(
+        key: ValueKey('release.action.$key'), label: label, icon: icon, busy: _busy == key, onTap: _busy == null ? onTap : null);
     return BasePage(
       key: const ValueKey('admin.app_releases'),
       child: SupPage(
-      title: name,
-      kicker: 'a2_rel_kicker'.tr,
-      headline: r == null ? name : '${'a2_build_of'.tr} $name',
-      line: 'a2_build_detail_line'.tr,
-      onRefresh: _load,
-      body: _error != null && r == null
-          ? AppEmpty(icon: Icons.cloud_off_rounded, title: _error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load)
-          : r == null
-              ? const AppListSkeleton(items: 4, withAvatar: false)
-              : ReleaseDetailView(
-                  release: r,
-                  busy: _busy,
-                  onCancel: r.canCancel ? _cancel : null,
-                  onRetry: r.canRetry ? _retry : null,
-                  onPublish: r.canPublish ? _publish : null,
-                  onRollback: r.canRollback ? _rollback : null,
-                  onDownload: _download,
-                  codemagicLink: r.codemagicLink(appId: widget.codemagicAppId),
-                  onOpenLink: widget.openLink,
-                ),
+        title: t('تفاصيل البناء', 'Build details'),
+        kicker: r == null ? 'a2_rel_kicker'.tr : t('بناء ${r.label}', 'Build ${r.label}'),
+        headline: r == null ? name : releaseHeadline(r),
+        line: r != null && r.active ? t('تقدر تطلع من الصفحة، والحالة تتحدّث هنا لحالها.', 'You can leave this page; the status updates here by itself.') : null,
+        onRefresh: _load,
+        actions: [
+          if (r != null && r.canCancel) hero('cancel', t('إلغاء البناء', 'Cancel the build'), Icons.close_rounded, _cancel),
+          if (r != null && r.canRetry) hero('retry', t('أعد المحاولة', 'Retry'), Icons.replay_rounded, _retry),
+          if (r != null && r.canRollback) hero('rollback', t('ارجع للإصدار السابق', 'Back to the previous version'), Icons.undo_rounded, _rollback),
+        ],
+        heroBottom: r == null ? null : ReleaseHeroProgress(release: r),
+        body: _error != null && r == null
+            ? AppEmpty(icon: Icons.cloud_off_rounded, title: _error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load)
+            : r == null
+                ? const AppListSkeleton(items: 4, withAvatar: false)
+                : ReleaseDetailView(
+                    release: r,
+                    busy: _busy,
+                    onCancel: r.canCancel ? _cancel : null,
+                    onRetry: r.canRetry ? _retry : null,
+                    onPublish: r.canPublish ? _publish : null,
+                    onRollback: r.canRollback ? _rollback : null,
+                    onDownload: _download,
+                    codemagicLink: r.codemagicLink(appId: widget.codemagicAppId),
+                    onOpenLink: widget.openLink,
+                  ),
       ),
     );
+  }
+}
+
+/// The hero's one sentence about a release.
+String releaseHeadline(AppRelease r) {
+  final p = releasePlatformShort(r.platform);
+  return switch (r.shownStatus) {
+    'queued' => t('$p بانتظار دوره في البناء', '$p is waiting for its build'),
+    'testing' => t('يختبر $p الحين', 'Testing $p now'),
+    'building' => t('يبني $p الحين', 'Building $p now'),
+    'uploading' => t('يرفع $p الحين', 'Uploading $p now'),
+    'ready' => t('$p ${r.label} جاهز للنشر', '$p ${r.label} is ready to go live'),
+    'live' => t('$p ${r.label} منشور', '$p ${r.label} is live'),
+    'failed' => t('فشل بناء $p', 'The $p build failed'),
+    'canceled' => t('أُلغي بناء $p', 'The $p build was canceled'),
+    _ => '$p · ${releaseStatusName(r.shownStatus)}',
+  };
+}
+
+/// What the release does now: the server's step, else the newest log line while it builds, else its state.
+String? releaseStepText(AppRelease r) =>
+    r.step ??
+    (r.active && r.log.isNotEmpty ? r.log.last.text : null) ??
+    switch (r.status) {
+      'queued' => r.viaRunner
+          ? t('ينتظر مشغّل البناء على حاسوبك', 'Waiting for the build runner on your computer')
+          : (r.viaCodemagic ? t('في طابور Codemagic', 'Waiting in the Codemagic queue') : t('ينتظر خادم البناء', 'Waiting for the build server')),
+      'building' || 'testing' || 'uploading' => releaseStatusName(r.status),
+      'ready' => r.autoPublish && (r.viaCodemagic || r.source != 'google_play') ? t('يُنشر الآن', 'Publishing') : t('جاهز — اضغط «انشره الآن»', 'Ready — press Make live'),
+      'live' when !r.current => t('استبدله إصدار أحدث', 'A newer version replaced it'),
+      'live' => r.liveAt == null ? t('منشور', 'Live') : t('منشور منذ ${AppTime.dateTime(r.liveAt!)}', 'Live since ${AppTime.dateTime(r.liveAt!)}'),
+      _ => null,
+    };
+
+/// The hero's progress: the step on the start side, the percentage at the end, the bar under them.
+class ReleaseHeroProgress extends StatelessWidget {
+  const ReleaseHeroProgress({super.key, required this.release});
+
+  final AppRelease release;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final r = release;
+    final step = releaseStepText(r);
+    final pct = r.progress?.round();
+    final bar = r.active || r.status == 'ready' || r.progress != null;
+    if (step == null && !bar) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        Expanded(
+          child: Text(step ?? '',
+              key: const ValueKey('release.step'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+        ),
+        if (pct != null)
+          Text('$pct%',
+              textDirection: TextDirection.ltr,
+              style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
+      ]),
+      if (bar) ...[
+        const SizedBox(height: AppSpace.xs),
+        AppProgressBar(
+          key: const ValueKey('release.progress'),
+          value: r.status == 'live' || r.status == 'ready' ? 100 : (r.progress ?? 0),
+          color: c.accent2,
+          height: AppSpace.xs,
+        ),
+      ],
+    ]);
   }
 }
 
@@ -293,67 +409,98 @@ class ReleaseDetailView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= 1000;
-      final main = [
-        _Header(
-          release: release,
-          busy: busy,
-          onCancel: onCancel,
-          onRetry: onRetry,
-          onPublish: onPublish,
-          onRollback: onRollback,
-          codemagicLink: codemagicLink,
-          onOpenLink: onOpenLink,
-        ),
-        const SizedBox(height: AppSpace.md),
-        if (release.builds) ReleaseLogCard(lines: release.log, running: release.active, codemagic: release.viaCodemagic, runner: release.viaRunner),
-      ];
-      final side = [
-        _Facts(release: release),
-        if (release.artifacts.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.md),
-          _Artifacts(release: release, busy: busy, onDownload: onDownload),
+    return ListView(padding: SupPage.bodyPadding(context), children: [
+      SupSplit(
+        main: [
+          if (release.builds) ReleaseLogCard(lines: release.log, running: release.active, codemagic: release.viaCodemagic, runner: release.viaRunner),
+          if (release.artifacts.isNotEmpty) _Artifacts(release: release, busy: busy, onDownload: onDownload),
+          _Header(release: release, codemagicLink: codemagicLink, onOpenLink: onOpenLink),
         ],
-        const SizedBox(height: AppSpace.md),
-        _Notes(release: release),
-      ];
-      final pad = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.xl);
-      if (!wide) {
-        return ListView(padding: pad, children: [...main, const SizedBox(height: AppSpace.md), ...side]);
-      }
-      return SingleChildScrollView(
-        padding: pad,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: AppWidth.wide.max),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(flex: 3, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: main)),
-              const SizedBox(width: AppSpace.md),
-              Expanded(flex: 2, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: side)),
+        side: [
+          if (release.builds) ReleaseStepsCard(release: release),
+          _Facts(release: release, busy: busy, onPublish: onPublish),
+          _Notes(release: release),
+        ],
+      ),
+    ]);
+  }
+}
+
+/// The build's steps from its status: done, now, waiting (the reference's `.su-steps`).
+class ReleaseStepsCard extends StatelessWidget {
+  const ReleaseStepsCard({super.key, required this.release});
+
+  final AppRelease release;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final r = release;
+    final steps = <(String, String)>[
+      ('queued', t('تجهيز', 'Preparing')),
+      if (r.gate == 'test_first') ('testing', t('الاختبارات', 'Tests')),
+      ('building', t('بناء ${releasePlatformShort(r.platform)}', 'Build ${releasePlatformShort(r.platform)}')),
+      ('uploading', t('التوقيع والرفع', 'Signing and upload')),
+      ('ready', t('جاهز للنشر', 'Ready')),
+      ('live', t('النشر', 'Going live')),
+    ];
+    final order = [for (final s in steps) s.$1];
+    final finished = r.status == 'live' || r.status == 'rolled_back';
+    final at = finished ? order.length : order.indexOf(r.status);
+    final stopped = r.status == 'failed' || r.status == 'canceled';
+    final ok = appKitTone(context, AppTone.success), now = appKitTone(context, AppTone.warning);
+    return SupBox(
+      title: t('الخطوات', 'Steps'),
+      trailing: stopped ? AppStatusBadge(label: releaseStatusName(r.status), tone: AppTone.danger, dense: true) : null,
+      children: [
+        for (var i = 0; i < steps.length; i++)
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Column(children: [
+                Container(
+                  width: AppIconSize.xl,
+                  height: AppIconSize.xl,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i < at ? ok.color : (i == at ? now.tint : c.inputBg),
+                    border: Border.all(color: i == at ? now.color : c.divider, width: i == at ? AppBorder.focus : AppBorder.hairline),
+                  ),
+                  child: Text('${i + 1}',
+                      style: AppType.label(context).copyWith(
+                          fontWeight: FontWeight.w700, color: i < at ? c.onHero : (i == at ? now.ink : c.textMedium))),
+                ),
+                if (i < steps.length - 1)
+                  Expanded(child: Container(width: AppBorder.focus, color: i < at ? ok.color : c.divider)),
+              ]),
+              AppSpace.gapSm,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(steps[i].$2, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark)),
+                    Text(
+                      i < at
+                          ? t('تم', 'Done')
+                          : i == at
+                              ? (r.progress != null && r.active ? t('الحين، ${r.progress!.round()}٪', 'Now, ${r.progress!.round()}%') : t('الحين', 'Now'))
+                              : (steps[i].$1 == 'live' && !r.autoPublish ? t('ينتظر قرارك', 'Waits for you') : t('ينتظر', 'Waiting')),
+                      style: AppType.meta(context),
+                    ),
+                  ]),
+                ),
+              ),
             ]),
           ),
-        ),
-      );
-    });
+      ],
+    );
   }
 }
 
 class _Header extends StatelessWidget {
-  const _Header({
-    required this.release,
-    this.busy,
-    this.onCancel,
-    this.onRetry,
-    this.onPublish,
-    this.onRollback,
-    this.codemagicLink,
-    this.onOpenLink,
-  });
+  const _Header({required this.release, this.codemagicLink, this.onOpenLink});
 
   final AppRelease release;
-  final String? busy;
-  final VoidCallback? onCancel, onRetry, onPublish, onRollback;
   final String? codemagicLink;
   final ValueChanged<String>? onOpenLink;
 
@@ -361,92 +508,17 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final r = release;
-    final col = releaseStatusColor(context, r.shownStatus);
-    final pct = r.progress?.round();
-    // the server sends no step: while it builds, the newest log line says what it does
-    final stepText = r.step ??
-        (r.active && r.log.isNotEmpty ? r.log.last.text : null) ??
-        switch (r.status) {
-          'queued' => r.viaRunner
-              ? t('ينتظر مشغّل البناء على حاسوبك', 'Waiting for the build runner on your computer')
-              : (r.viaCodemagic ? t('في طابور Codemagic', 'Waiting in the Codemagic queue') : t('ينتظر خادم البناء', 'Waiting for the build server')),
-          'building' || 'testing' || 'uploading' => releaseStatusName(r.status),
-          'ready' => r.autoPublish && (r.viaCodemagic || r.source != 'google_play') ? t('يُنشر الآن', 'Publishing') : t('جاهز — اضغط «انشره الآن»', 'Ready — press Make live'),
-          'live' when !r.current => t('استبدله إصدار أحدث', 'A newer version replaced it'),
-          'live' => r.liveAt == null ? t('منشور', 'Live') : t('منشور منذ ${AppTime.dateTime(r.liveAt!)}', 'Live since ${AppTime.dateTime(r.liveAt!)}'),
-          _ => null,
-        };
-    Widget action(String key, String label, IconData icon, VoidCallback? onTap, {bool filled = false, Color? color}) {
-      final running = busy == key;
-      final child = Row(mainAxisSize: MainAxisSize.min, children: [
-        running
-            ? SizedBox(width: AppIconSize.sm, height: AppIconSize.sm, child: CircularProgressIndicator(strokeWidth: AppBorder.focus, color: filled ? c.onHero : (color ?? c.primary)))
-            : Icon(icon, size: AppIconSize.md),
-        const SizedBox(width: AppSpace.xs),
-        Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: AppFonts.family, fontWeight: FontWeight.w600))),
-      ]);
-      final onPressed = busy == null ? onTap : null;
-      return filled
-          ? FilledButton(
-              key: ValueKey('release.action.$key'),
-              onPressed: onPressed,
-              style: FilledButton.styleFrom(backgroundColor: color ?? c.primaryFill, foregroundColor: c.onHero, minimumSize: const Size(48, AppTouch.min)),
-              child: child)
-          : OutlinedButton(
-              key: ValueKey('release.action.$key'),
-              onPressed: onPressed,
-              style: OutlinedButton.styleFrom(foregroundColor: color ?? c.primary, minimumSize: const Size(48, AppTouch.min)),
-              child: child);
-    }
-
-    final actions = [
-      if (onPublish != null) action('publish', t('انشره الآن', 'Make live'), Icons.rocket_launch_rounded, onPublish, filled: true),
-      if (onRetry != null) action('retry', t('أعد المحاولة', 'Retry'), Icons.replay_rounded, onRetry, filled: onPublish == null),
-      if (onCancel != null) action('cancel', t('إلغاء', 'Cancel'), Icons.stop_circle_outlined, onCancel, color: c.danger),
-      if (onRollback != null) action('rollback', t('ارجع للسابق', 'Roll back'), Icons.history_rounded, onRollback, color: c.danger),
-    ];
-
-    // the page's one block (sky = information): the platform, the version as the headline, its state and actions
-    return AppBlock(
+    return SupBox(
       key: const ValueKey('release.header'),
-      tone: AppBlockTone.sky,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: AppTouch.min,
-            height: AppTouch.min,
-            decoration: BoxDecoration(color: c.cardBg, borderRadius: AppRadius.controlAll),
-            child: Icon(releasePlatformIcon(r.platform), color: c.textDark, size: AppIconSize.lg),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(releasePlatformName(r.platform), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontFamily: AppFonts.family)),
-              Text(r.label, textDirection: TextDirection.ltr, style: AppType.pageTitle(context).copyWith(fontFamily: AppFonts.family)),
-              const SizedBox(height: AppSpace.xxs),
-              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-                releaseChipOf(r),
-                if (r.isLive && r.status != 'live') AppBadgePill(t('منشور', 'Live'), color: c.success, icon: Icons.check_circle_rounded),
-                AppBadgePill(releasePolicyName(r.policy), color: r.policy == 'must' ? c.danger : c.textMedium),
-                AppBadgePill(releaseChannelName(r.platform, r.channel), color: c.textMedium, icon: releaseChannelIcon(r.platform, r.channel)),
-              ]),
-            ]),
-          ),
+      title: t('الحالة', 'Status'),
+      icon: releasePlatformIcon(r.platform),
+      children: [
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+          releaseChipOf(r),
+          if (r.isLive && r.status != 'live') AppBadgePill(t('منشور', 'Live'), color: c.success, icon: Icons.check_circle_rounded),
+          AppBadgePill(releasePolicyName(r.policy), color: r.policy == 'must' ? c.danger : c.textMedium),
+          AppBadgePill(releaseChannelName(r.platform, r.channel), color: c.textMedium, icon: releaseChannelIcon(r.platform, r.channel)),
         ]),
-        if (r.active || r.status == 'ready' || r.progress != null) ...[
-          const SizedBox(height: AppSpace.md),
-          Row(children: [
-            Expanded(child: AppProgressBar(key: const ValueKey('release.progress'), value: r.status == 'live' || r.status == 'ready' ? 100 : (r.progress ?? 0), color: col, height: 8)),
-            if (pct != null) ...[
-              const SizedBox(width: AppSpace.sm),
-              Text('$pct%', textDirection: TextDirection.ltr, style: AppType.meta(context).copyWith(fontFamily: AppFonts.family, fontFeatures: const [FontFeature.tabularFigures()])),
-            ],
-          ]),
-        ],
-        if (stepText != null) ...[
-          const SizedBox(height: AppSpace.xs),
-          Text(stepText, key: const ValueKey('release.step'), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontFamily: AppFonts.family, color: c.textMedium)),
-        ],
         if (r.status == 'failed' && r.error != null) ...[
           const SizedBox(height: AppSpace.sm),
           AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: releaseErrorText(r.error, r.error!)),
@@ -464,10 +536,9 @@ class _Header extends StatelessWidget {
                 'Download the AAB from the files, upload it in the Play Console, then press Make live.'),
           ),
         ],
-        if (actions.isNotEmpty || codemagicLink != null) ...[
-          const SizedBox(height: AppSpace.md),
+        if (codemagicLink != null) ...[
+          const SizedBox(height: AppSpace.sm),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            ...actions,
             if (codemagicLink != null)
               TextButton.icon(
                 key: const ValueKey('release.codemagic'),
@@ -479,7 +550,7 @@ class _Header extends StatelessWidget {
               ),
           ]),
         ],
-      ]),
+      ],
     );
   }
 }
@@ -606,9 +677,11 @@ class _ReleaseLogCardState extends State<ReleaseLogCard> {
 }
 
 class _Facts extends StatelessWidget {
-  const _Facts({required this.release});
+  const _Facts({required this.release, this.busy, this.onPublish});
 
   final AppRelease release;
+  final String? busy;
+  final VoidCallback? onPublish;
 
   @override
   Widget build(BuildContext context) {
@@ -638,9 +711,20 @@ class _Facts extends StatelessWidget {
     return AppCard(
       key: const ValueKey('release.facts'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(t('التفاصيل', 'Details'), style: AppType.section(context).copyWith(fontFamily: AppFonts.family)),
+        Text(t('تفاصيل', 'Details'), style: AppType.section(context).copyWith(fontFamily: AppFonts.family)),
         const SizedBox(height: AppSpace.xs),
         for (final (icon, label, value, ltr) in rows) _FactRow(icon: icon, label: label, value: value, ltr: ltr),
+        if (onPublish != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          AppButton.primary(
+            key: const ValueKey('release.action.publish'),
+            icon: Icons.rocket_launch_rounded,
+            label: t('انشره الحين', 'Make live'),
+            busy: busy == 'publish',
+            expand: true,
+            onPressed: busy == null ? onPublish : null,
+          ),
+        ],
       ]),
     );
   }
