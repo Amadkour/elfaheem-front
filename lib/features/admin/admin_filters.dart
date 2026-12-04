@@ -17,10 +17,12 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 
-import '../../utils/widget/primary_button.dart';
 import 'admin_common.dart';
 import 'admin_filter_models.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton;
+import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppChip, AppListSkeleton, AppTabItem, AppTabs;
+import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode;
+import 'package:flutter_education_app/core/app_time.dart';
+import 'sup/sup_parts_g.dart' show AdmSheetHead;
 import 'package:flutter_education_app/design/app_buttons.dart' show AppIconButton, AppIconButtonVariant;
 import 'package:flutter_education_app/design/app_search_field.dart';
 import 'package:flutter_education_app/design/app_username.dart' show usernameFrom;
@@ -405,32 +407,41 @@ class _RemovableChip extends StatelessWidget {
 //  Filter sheet
 // ═════════════════════════════════════════════════════════════════════════════
 
+/// [title]: the sheet's name ("Filter students"); the generic "Filters" without it.
 Future<void> showAdminFilterSheet(
   BuildContext context, {
   required AdminQueryHost host,
   required List<FilterSpec> specs,
   SortSpec? sort,
+  String? title,
 }) => showAdminSheet(
   context,
-  (ctx) => _FilterSheet(host: host, specs: specs, sort: sort),
+  mode: AppSheetMode.side,
+  (ctx) => AdminFilterSheet(host: host, specs: specs, sort: sort, title: title),
 );
 
-class _FilterSheet extends StatefulWidget {
-  const _FilterSheet({
+/// The filter sheet (redesign, the reference's `فلتر الطلاب`): the header with its glyph box, one section per
+/// filter divided by hairlines (chips, a yes / no segment per row for the yes-no filters, the date fields), then the
+/// pinned footer: Apply and Clear filters.
+class AdminFilterSheet extends StatefulWidget {
+  const AdminFilterSheet({
+    super.key,
     required this.host,
     required this.specs,
     required this.sort,
+    this.title,
   });
 
   final AdminQueryHost host;
   final List<FilterSpec> specs;
   final SortSpec? sort;
+  final String? title;
 
   @override
-  State<_FilterSheet> createState() => _FilterSheetState();
+  State<AdminFilterSheet> createState() => _FilterSheetState();
 }
 
-class _FilterSheetState extends State<_FilterSheet> {
+class _FilterSheetState extends State<AdminFilterSheet> {
   late final Map<String, Object?> draft = Map.of(widget.host.adv);
   late String? draftSort = widget.host.sort;
 
@@ -466,69 +477,96 @@ class _FilterSheetState extends State<_FilterSheet> {
     Navigator.pop(context);
   }
 
+  /// The sections: the yes / no filters that follow one another share one section, a row each.
+  List<Widget> _sections() {
+    final out = <Widget>[];
+    final specs = widget.specs;
+    for (var i = 0; i < specs.length; i++) {
+      final spec = specs[i];
+      if (spec.kind == FilterKind.tri) {
+        final group = <FilterSpec>[];
+        while (i < specs.length && specs[i].kind == FilterKind.tri) {
+          group.add(specs[i]);
+          i++;
+        }
+        i--;
+        out.add(_Section(
+          title: null,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final t in group) _TriRow(
+              label: t.labelKey.tr,
+              yes: t.yesKey.tr,
+              no: t.noKey.tr,
+              value: draft[t.key] is bool ? draft[t.key] as bool : null,
+              onChanged: (v) => _set(t.key, v),
+            ),
+          ]),
+        ));
+      } else {
+        out.add(_Section(title: spec.labelKey.tr, child: _build(spec)));
+      }
+    }
+    if (widget.sort != null) {
+      out.add(_Section(
+        title: 'admin_filter_sort'.tr,
+        child: _Chips<String>(
+          anyLabel: null,
+          value: draftSort ?? widget.sort!.defaultKey,
+          options: {
+            for (final e in widget.sort!.options.entries)
+              e.key: e.value.tr,
+          },
+          onChanged: (v) => setState(() => draftSort = v),
+        ),
+      ));
+    }
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final sections = _sections();
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetHeader('admin_filter_title'.tr),
+        AdmSheetHead(icon: Icons.filter_alt_outlined, title: widget.title ?? 'admin_filter_title'.tr),
+        Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.lg),
+            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.md),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (widget.sort != null)
-                  _Section(
-                    title: 'admin_filter_sort'.tr,
-                    child: _Chips<String>(
-                      anyLabel: null,
-                      value: draftSort ?? widget.sort!.defaultKey,
-                      options: {
-                        for (final e in widget.sort!.options.entries)
-                          e.key: e.value.tr,
-                      },
-                      onChanged: (v) => setState(() => draftSort = v),
-                    ),
+                for (var i = 0; i < sections.length; i++) ...[
+                  if (i > 0) Divider(height: AppSpace.lg, thickness: AppBorder.hairline, color: c.divider),
+                  sections[i],
+                ],
+              ],
+            ),
+          ),
+        ),
+        // the pinned footer: the one filled button, Clear filters beside it
+        DecoratedBox(
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.md),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AppButton.primary(
+                    key: const ValueKey('admin.filter_apply'),
+                    label: _count == 0 ? 'admin_filter_apply'.tr : '${'admin_filter_apply'.tr} ($_count)',
+                    expand: true,
+                    onPressed: _apply,
                   ),
-                for (final s in widget.specs)
-                  _Section(title: s.labelKey.tr, child: _build(s)),
-                const SizedBox(height: AppSpace.xs),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: c.danger,
-                          side: BorderSide(
-                            color: c.danger.withValues(alpha: 0.5),
-                          ),
-                          minimumSize: const Size.fromHeight(48),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.control),
-                          ),
-                        ),
-                        icon: const Icon(Icons.restart_alt_rounded, size: 19),
-                        label: Text(
-                          'admin_filter_reset'.tr,
-                          style: AppType.body(context),
-                        ),
-                        onPressed: _count == 0 ? null : _reset,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpace.sm),
-                    Expanded(
-                      flex: 2,
-                      child: PrimaryButton(
-                        label: _count == 0
-                            ? 'admin_filter_apply'.tr
-                            : '${'admin_filter_apply'.tr} ($_count)',
-                        onPressed: _apply,
-                        isLoading: false,
-                      ),
-                    ),
-                  ],
+                ),
+                const SizedBox(width: AppSpace.sm),
+                AppButton.secondary(
+                  key: const ValueKey('admin.filter_reset'),
+                  label: 'a2g_clear_filters'.tr,
+                  onPressed: _count == 0 ? null : _reset,
                 ),
               ],
             ),
@@ -607,27 +645,49 @@ class _FilterSheetState extends State<_FilterSheet> {
 class _Section extends StatelessWidget {
   const _Section({required this.title, required this.child});
 
-  final String title;
+  final String? title;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600),
-          ),
+    final t = title;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (t != null) ...[
+          Text(t, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
           const SizedBox(height: AppSpace.xs),
-          child,
         ],
-      ),
+        child,
+      ],
     );
   }
+}
+
+/// A yes / no filter: its label, then All · Yes · No as a small segment at the row's end.
+class _TriRow extends StatelessWidget {
+  const _TriRow({required this.label, required this.yes, required this.no, required this.value, required this.onChanged});
+
+  final String label, yes, no;
+  final bool? value;
+  final ValueChanged<bool?> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+    child: Row(children: [
+      Expanded(child: Text(label, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600))),
+      AppSpace.gapXs,
+      AppTabs(
+        hug: true,
+        items: [AppTabItem('a2g_all'.tr), AppTabItem(yes), AppTabItem(no)],
+        index: value == null ? 0 : (value! ? 1 : 2),
+        onChanged: (i) => onChanged(i == 0 ? null : i == 1),
+      ),
+    ]),
+  );
 }
 
 class _MiniLoader extends StatelessWidget {
@@ -660,23 +720,12 @@ class _Chips<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    Widget chip(String label, bool selected, VoidCallback onTap) => ChoiceChip(
-      label: Text(
-        label,
-        style: AppType.meta(context).copyWith(color: selected ? c.primary : c.textMedium, fontWeight: FontWeight.w600),
-      ),
-      selected: selected,
-      showCheckmark: false,
-      selectedColor: c.primaryWash,
-      backgroundColor: c.inputBg,
-      side: BorderSide(color: selected ? c.primary : c.divider),
-      onSelected: (_) => onTap(),
-    );
+    Widget chip(String label, bool selected, VoidCallback onTap) =>
+        AppChip(label: label, selected: selected, onTap: onTap);
 
     return Wrap(
-      spacing: 8,
-      runSpacing: 6,
+      spacing: AppSpace.xxs + AppSpace.xxs / 2,
+      runSpacing: 0,
       children: [
         if (anyLabel != null)
           chip(anyLabel!, value == null, () => onChanged(null)),
@@ -725,7 +774,6 @@ class _DateRange extends StatelessWidget {
       ),
       'admin_filter_this_month': (DateTime(today.year, today.month), today),
     };
-    final c = context.colors;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -735,14 +783,10 @@ class _DateRange extends StatelessWidget {
           runSpacing: 6,
           children: [
             for (final e in presets.entries)
-              ActionChip(
-                label: Text(
-                  e.key.tr,
-                  style: AppType.meta(context).copyWith(color: c.textMedium),
-                ),
-                backgroundColor: c.inputBg,
-                side: BorderSide(color: c.divider),
-                onPressed: () => onChanged(e.value.$1, e.value.$2),
+              AppChip(
+                label: e.key.tr,
+                selected: from == e.value.$1 && to == e.value.$2,
+                onTap: () => onChanged(e.value.$1, e.value.$2),
               ),
           ],
         ),
@@ -808,33 +852,26 @@ class _DateTile extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.xxs, AppSpace.xs),
+        constraints: const BoxConstraints(minHeight: AppTouch.min),
         decoration: BoxDecoration(
-          color: c.inputBg,
+          color: c.cardBg,
           borderRadius: BorderRadius.circular(AppRadius.control),
-          border: Border.all(color: value == null ? c.divider : c.primary),
+          border: Border.all(color: value == null ? c.kit.line : c.textMedium, width: AppBorder.strong),
         ),
         child: Row(
           children: [
             Icon(
-              Icons.event_rounded,
-              size: 18,
-              color: value == null ? c.textLight : c.primary,
+              Icons.calendar_today_outlined,
+              size: AppIconSize.sm,
+              color: value == null ? c.textLight : c.textDark,
             ),
             const SizedBox(width: AppSpace.xs),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: AppType.overline(context).copyWith(color: c.textLight),
-                  ),
-                  Text(
-                    value == null ? '—' : _fmtDate(value),
-                    textDirection: TextDirection.ltr,
-                    style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600),
-                  ),
-                ],
+              child: Text(
+                value == null ? label : '$label ${AppTime.wall(value!, pattern: 'd MMMM y')}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.label(context).copyWith(color: value == null ? c.textLight : c.textDark),
               ),
             ),
             if (value != null)
@@ -977,11 +1014,11 @@ class _LookupTile extends StatelessWidget {
       ),
       child: Container(
         padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.xxs, AppSpace.xs),
-        constraints: const BoxConstraints(minHeight: 48),
+        constraints: const BoxConstraints(minHeight: AppTouch.min),
         decoration: BoxDecoration(
-          color: c.inputBg,
+          color: c.cardBg,
           borderRadius: BorderRadius.circular(AppRadius.control),
-          border: Border.all(color: value == null ? c.divider : c.primary),
+          border: Border.all(color: value == null ? c.kit.line : c.textMedium, width: AppBorder.strong),
         ),
         child: Row(
           children: [

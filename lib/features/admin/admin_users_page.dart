@@ -5,6 +5,9 @@
 // (admin_student_manage.dart, AdminTeacherManage), on every host of the panel.
 library;
 
+import 'dart:async';
+import 'dart:math' show Random;
+
 import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart' show StudyProfile;
 import 'admin_study_profile_settings_page.dart' show StudyProfileSection;
 import 'package:flutter/material.dart';
@@ -17,7 +20,6 @@ import '../../utils/widget/phone_field.dart';
 import 'admin_common.dart';
 import 'admin_filter_models.dart';
 import 'admin_filters.dart';
-import 'admin_list.dart';
 import 'admin_page.dart';
 import 'adm_kit.dart' show admRole;
 import 'sup/sup_kit.dart';
@@ -37,8 +39,8 @@ import 'package:flutter_education_app/design/master_detail/entity_navigator.dart
 import 'package:flutter_education_app/core/entities/entities_api.dart';
 import 'package:flutter_education_app/core/entities/entity_models.dart' show EntitySummary;
 import 'admin_send_message_page.dart' show AdminSendMessagePage;
-import 'admin_account_fee_widgets.dart';
-import 'admin_account_approval.dart' show PendingAccountsBanner, approvalStatus, decideAccount;
+import 'admin_account_fee_widgets.dart' show accountFeeRoles, accountFeeStatus, accountFeeStatusLabel;
+import 'admin_account_approval.dart' show AdminPendingAccountsPage, approvalStatus, decideAccount;
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_detail_view.dart' show EntityPanelAction;
 import 'package:flutter_education_app/design/master_detail/entity_panel_controller.dart';
@@ -47,7 +49,13 @@ import 'package:flutter_education_app/design/app_badges.dart';
 import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_data_table.dart';
 import 'package:flutter_education_app/design/app_inputs.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppDropdown, AppEmpty, AppListSkeleton, AppTabItem, AppTabs, AppWidth, showAppNotice;
+import 'package:flutter_education_app/design/app_kit.dart' show AppEmpty, AppHeroStat, AppListSkeleton, AppTabItem, AppTabs, AppWidth, showAppNotice;
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/core/attention/attention_service.dart';
+import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdAgo;
+import 'package:flutter_education_app/features/teachers/teacher_review_admin.dart' show TeacherReviewPage;
+import 'sup/sup_parts_g.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_username.dart' show usernameFrom;
 import '../auth/username.dart' show UsernameError;
@@ -116,13 +124,14 @@ class _UsersViewState extends State<_UsersView> {
 
   List<Widget> _bulkActions(List<AdminUser> rows) {
     final picked = _pickedRows(rows);
+    // the reference's order: Activate, Deactivate, Message, Export selected
     return [
+      adminBulkButton('a2g_bulk_activate'.tr, Icons.check_rounded, () => _bulkActive(picked, true)),
+      adminBulkButton('a2g_bulk_deactivate'.tr, Icons.lock_outline_rounded, () => _bulkActive(picked, false)),
       if (isStudent)
-        adminBulkButton('md_p7_message'.tr, Icons.chat_bubble_outline_rounded,
+        adminBulkButton('a2g_bulk_message'.tr, Icons.send_rounded,
             () => showEntityMessageManySheet(context, [for (final u in picked) _refOf(u)])),
-      adminBulkButton('admin_activate_account'.tr, Icons.check_circle_outline_rounded, () => _bulkActive(picked, true)),
-      adminBulkButton('admin_deactivate_account'.tr, Icons.block_rounded, () => _bulkActive(picked, false)),
-      adminBulkButton('md_p8_export_selected'.tr, Icons.file_download_outlined,
+      adminBulkButton('a2g_bulk_export'.tr, Icons.download_rounded,
           () => showAppExportSheet(context, adminUsersExport(widget.role, [for (final u in picked) u.j]))),
     ];
   }
@@ -164,6 +173,7 @@ class _UsersViewState extends State<_UsersView> {
 
   @override
   void dispose() {
+    _counts.dispose();
     _panel.removeListener(_panelChanged);
     _panel.dispose();
     super.dispose();
@@ -190,7 +200,15 @@ class _UsersViewState extends State<_UsersView> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // the shell's Refresh reloads the list in place: filters, search text and scroll stay
-    AdminRefreshScope.register(context, context.read<AdminUsersProvider>().refresh);
+    AdminRefreshScope.register(context, _reload);
+  }
+
+  /// The hero's figures (redesign: the reference's four counts).
+  late final AdmUserCounts _counts = AdmUserCounts(widget.role)..load();
+
+  Future<void> _reload() async {
+    unawaited(_counts.load());
+    await context.read<AdminUsersProvider>().refresh();
   }
 
   /// The server's sort value -> the table column it belongs to.
@@ -218,6 +236,9 @@ class _UsersViewState extends State<_UsersView> {
     final users = [for (final r in p.rows) AdminUser(r)];
     _panel.siblings = [for (final u in users) _refOf(u)]; // previous / next and the keyboard walk these rows
     _panel.onEntityChanged = p.refresh;
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    // the grade column only when the rows carry a study profile
+    final grades = isStudent && users.any((u) => _gradeOf(u).isNotEmpty);
 
     final state = p.error != null && p.rows.isEmpty
         ? AppTableState.error
@@ -239,51 +260,56 @@ class _UsersViewState extends State<_UsersView> {
         ..addAll(s)),
       bulkActions: (_) => _bulkActions(users),
       onRowHover: (u) => EntitiesApi.instance.prefetch(_refOf(u)),
-      searchHint: 'admin_search_name_email_or_phone'.tr,
+      searchHint: 'a2g_search_people'.tr,
       onSearch: p.setSearch,
-      toolbarTrailing: _controls(context, p, specs),
+      toolbarTrailing: _controls(context, p, specs, wide),
+      maxInlineActions: 0,
       columns: [
         AppTableColumn<AdminUser>(
           key: 'name',
-          label: 'name_label'.tr,
+          label: isStudent ? 'a2g_col_student'.tr : 'a2g_col_teacher'.tr,
           primary: true,
           sortable: true,
-          flex: 3,
+          flex: 4,
           cell: (ctx, u) => _NameCell(u),
-        ),
-        AppTableColumn<AdminUser>(
-          key: 'contact',
-          label: 'admin_email'.tr,
-          flex: 3,
-          cell: (ctx, u) => _ContactCell(u),
         ),
         AppTableColumn<AdminUser>(
           key: 'status',
           label: 'status'.tr,
-          flex: 2,
+          flex: 3,
           cell: (ctx, u) => _StatusCell(u, isStudent: isStudent),
         ),
-        AppTableColumn<AdminUser>.text(
+        if (grades)
+          AppTableColumn<AdminUser>.text(
+            key: 'grade',
+            label: 'a2g_col_grade'.tr,
+            flex: 2,
+            showOnPhone: false,
+            text: _gradeOf,
+          ),
+        AppTableColumn<AdminUser>(
           key: 'courses',
-          label: t('الدورات', 'Courses'),
+          label: 'a2g_col_courses'.tr,
           flex: 2,
-          text: (u) => _coursesText(isStudent ? u.enrolledCourses.length : u.coursesCount),
+          cell: (ctx, u) => Text(
+            isStudent ? '${u.enrolledCourses.length}' : _coursesText(u.coursesCount),
+            style: AppType.bodyStrong(ctx),
+          ),
         ),
         AppTableColumn<AdminUser>.text(
           key: 'joined',
-          label: 'admin_joined'.tr,
+          label: 'a2g_col_joined'.tr,
           sortable: true,
           flex: 2,
           showOnPhone: false,
-          text: (u) => shortDate(u.createdAt),
+          text: (u) => _dayText(u.createdAt),
         ),
         AppTableColumn<AdminUser>.text(
           key: 'last_login',
-          label: 'admin_last_login'.tr,
+          label: 'a2g_col_last_login'.tr,
           sortable: true,
           flex: 2,
-          showOnPhone: false,
-          text: (u) => shortDateTime(u.lastLogin),
+          text: (u) => _agoText(u.lastLogin),
         ),
       ],
       sortKey: _sortKey(p.sort),
@@ -291,17 +317,17 @@ class _UsersViewState extends State<_UsersView> {
       onSort: (k, asc) => _onSort(p, k, asc),
       onRowTap: (u) => _panel.open(_refOf(u)),
       rowActions: (u) => [
+        AppRowAction<AdminUser>(
+          icon: Icons.open_in_new_rounded,
+          label: t('فتح', 'Open'),
+          onTap: () => _panel.open(_refOf(u)),
+        ),
         if (canViewAs && (u.role == 'student' || u.role == 'teacher'))
           AppRowAction<AdminUser>(
             icon: Icons.visibility_rounded,
             label: 'view_as_user'.tr,
             onTap: () => startViewAs(Navigator.of(context, rootNavigator: true), id: u.id, name: u.name, role: u.role),
           ),
-        AppRowAction<AdminUser>(
-          icon: Icons.open_in_new_rounded,
-          label: t('فتح', 'Open'),
-          onTap: () => _panel.open(_refOf(u)),
-        ),
       ],
       empty: p.hasActiveQuery
           ? AppEmpty(
@@ -321,37 +347,60 @@ class _UsersViewState extends State<_UsersView> {
       loadingMore: p.loadingMore,
     );
 
-    // redesign A1 (AdmStudents / AdmTeachers list): the role's hero with the count, Export and Add, then the table
-    final page = SupPage(
-      role: admRole(context),
-      helpPageId: 'admin.users',
-      title: isStudent ? 'admin_students'.tr : 'admin_teachers'.tr,
-      // no kicker: it would repeat the page's name
-      headline: p.loaded ? _totalText(p.total) : (isStudent ? 'admin_students'.tr : 'admin_teachers'.tr),
-      line: isStudent ? 'a1_students_line'.tr : 'a1_teachers_line'.tr,
-      showBack: !widget.embedded,
-      width: AppWidth.full,
-      onRefresh: p.refresh,
-      actions: [
-        SupHeroButton(
-          label: t('تصدير', 'Export'),
-          icon: Icons.download_rounded,
-          onTap: p.rows.isEmpty ? null : () => exportPagedList(context, p, (rows) => adminUsersExport(widget.role, rows)),
+    final reviewOn = !isStudent && !AppConfig.disableList.contains('teacher_onboarding');
+    // redesign (AdmStudents / AdmTeachers list): the kicker, "N students, M subscribed now", the line, Export and
+    // Add (teachers: Review files and Add), the four figures; the pending-accounts banner; then the table
+    final page = ListenableBuilder(
+      listenable: _counts,
+      builder: (context, _) => SupPage(
+        role: admRole(context),
+        helpPageId: 'admin.users',
+        title: isStudent ? 'admin_students'.tr : 'admin_teachers'.tr,
+        kicker: isStudent ? 'admin_students'.tr : 'admin_teachers'.tr,
+        headline: p.loaded ? _headline(p.total) : (isStudent ? 'admin_students'.tr : 'admin_teachers'.tr),
+        line: isStudent ? 'a1_students_line'.tr : 'a2g_teachers_line'.tr,
+        showBack: !widget.embedded,
+        width: AppWidth.full,
+        onRefresh: _reload,
+        actions: [
+          if (isStudent)
+            SupHeroButton(
+              label: t('تصدير', 'Export'),
+              icon: Icons.download_rounded,
+              onTap: p.rows.isEmpty ? null : () => exportPagedList(context, p, (rows) => adminUsersExport(widget.role, rows)),
+            )
+          else if (reviewOn)
+            SupHeroButton(
+              label: 'a2g_review_files'.tr,
+              icon: Icons.fact_check_outlined,
+              onTap: _openReview,
+            ),
+          AppButton.hot(
+            key: const ValueKey('users_add'),
+            label: isStudent ? 'admin_add_student'.tr : 'admin_add_teacher'.tr,
+            icon: Icons.add_rounded,
+            onPressed: () => _openForm(context, p),
+          ),
+        ],
+        stats: _stats(p),
+        body: Padding(
+          padding: SupPage.bodyPadding(context),
+          child: LayoutBuilder(builder: (context, box) {
+            final head = [
+              if (isStudent) const _PendingBanner(), // D-1121: new accounts waiting for approval (hidden at 0)
+              _ChipsLine(host: p, specs: specs, total: p.loaded ? p.total : null, isStudent: isStudent),
+            ];
+            // a short window (a phone at large text): the banner and the chips scroll away above a table of the
+            // window's height instead of squeezing it
+            if (box.maxHeight < AppWidth.strip) {
+              return ListView(primary: false, padding: EdgeInsets.zero, children: [
+                ...head,
+                SizedBox(height: box.maxHeight, child: table),
+              ]);
+            }
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...head, Expanded(child: table)]);
+          }),
         ),
-        AppButton.hot(
-          key: const ValueKey('users_add'),
-          label: isStudent ? 'admin_add_student'.tr : 'admin_add_teacher'.tr,
-          icon: Icons.person_add_alt_1_rounded,
-          onPressed: () => _openForm(context, p),
-        ),
-      ],
-      body: Padding(
-        padding: SupPage.bodyPadding(context),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const PendingAccountsBanner(), // D-1121: new accounts waiting for approval (hidden at 0)
-          AdminActiveFilterChips(host: p, specs: specs, sort: _userSort, quickKeys: const {'status'}),
-          Expanded(child: table),
-        ]),
       ),
     );
     return MasterDetailScaffold(
@@ -363,69 +412,195 @@ class _UsersViewState extends State<_UsersView> {
     );
   }
 
-  String _totalText(int n) => isStudent
-      ? countText(n,
-          ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالباً', en1: '1 student', en: '{n} students')
-      : countText(n,
-          ar1: 'معلم واحد', ar2: 'معلمان', arFew: '{n} معلمين', arMany: '{n} معلماً', en1: '1 teacher', en: '{n} teachers');
+  void _openReview() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TeacherReviewPage()));
 
-  /// The search lives in the table toolbar; this is the rest of the ONE row of controls: the status filter, the
-  /// advanced filter sheet (everything else, subscription filter included) and Export.
-  Widget _controls(BuildContext context, AdminUsersProvider p, List<FilterSpec> specs) {
-    const statuses = ['all', 'active', 'inactive', 'pending_deletion'];
-    final labels = ['filter_all'.tr, 'exam_status_active'.tr, 'admin_inactive'.tr, 'admin_pending_deletion'.tr];
-    // the design's segmented status on a wide screen; the dropdown on a phone
-    final segmented = MediaQuery.sizeOf(context).width >= 1100;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      if (segmented)
-        AppTabs(
-          hug: true,
-          items: [for (final l in labels) AppTabItem(l)],
-          index: statuses.indexOf(p.status ?? 'all').clamp(0, statuses.length - 1),
-          onChanged: (i) => p.setStatus(i == 0 ? null : statuses[i]),
-        )
-      else
-      Flexible(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 168),
-          child: AppDropdown<String>(
-          value: p.status ?? 'all',
-          decoration: InputDecoration(labelText: 'admin_filter_status'.tr),
-          items: [
-            DropdownMenuItem(value: 'all', child: Text('filter_all'.tr)),
-            DropdownMenuItem(value: 'active', child: Text('exam_status_active'.tr)),
-            DropdownMenuItem(value: 'inactive', child: Text('admin_inactive'.tr)),
-            DropdownMenuItem(value: 'pending_deletion', child: Text('admin_pending_deletion'.tr)),
-          ],
-          onChanged: (v) => p.setStatus(v == null || v == 'all' ? null : v),
-          ),
-        ),
-      ),
-      const SizedBox(width: AppSpace.xxs),
-      AdminFilterButton(host: p, specs: specs, sort: _userSort, quickKeys: const {'status'}),
-      AppIconButton(
-        icon: Icons.ios_share_rounded,
-        tooltip: t('تصدير', 'Export'),
-        onPressed: p.rows.isEmpty
-            ? null
-            : () => exportPagedList(context, p, (rows) => adminUsersExport(widget.role, rows)),
-      ),
-    ]);
+  /// "24,810 students, 8,430 subscribed now" / "318 teachers, 14 waiting for your decision".
+  String _headline(int n) {
+    final total = _totalText(n);
+    if (isStudent) {
+      final s = _counts.subscribed;
+      return s == null ? total : 'a2g_students_head'.tr.replaceAll('{total}', total).replaceAll('{n}', money(s));
+    }
+    final w = _counts.pendingReview;
+    return w == null || w == 0 ? total : 'a2g_teachers_head'.tr.replaceAll('{total}', total).replaceAll('{n}', money(w));
   }
+
+  List<AppHeroStat> _stats(AdminUsersProvider p) {
+    final c = _counts;
+    String v(int? n) => n == null ? '—' : money(n);
+    if (isStudent) {
+      return [
+        AppHeroStat(value: v(c.active), label: 'a2g_stat_active'.tr, onTap: () => p.setStatus('active')),
+        AppHeroStat(value: v(c.joinedThisMonth), label: 'a2g_stat_joined_month'.tr),
+        AppHeroStat(
+          value: v(c.pendingSubscriptions),
+          label: 'a2g_stat_pending_subs'.tr,
+          onTap: () => p.setAdv('subscription_status', 'pending'),
+        ),
+        AppHeroStat(value: v(c.pendingDeletion), label: 'a2g_stat_pending_deletion'.tr, onTap: () => p.setStatus('pending_deletion')),
+      ];
+    }
+    return [
+      AppHeroStat(value: v(c.active), label: 'a2g_stat_active'.tr, onTap: () => p.setStatus('active')),
+      AppHeroStat(value: v(c.pendingReview), label: 'a2g_stat_waiting_approval'.tr, onTap: _openReview),
+      AppHeroStat(value: v(c.verified), label: 'a2g_stat_verified'.tr, onTap: () => p.setAdv('verified', true)),
+      AppHeroStat(value: v(c.joinedThisMonth), label: 'a2g_stat_joined_month'.tr),
+    ];
+  }
+
+  String _totalText(int n) {
+    final x = money(n);
+    return isStudent
+        ? countText(n,
+            ar1: 'طالب واحد', ar2: 'طالبان', arFew: '$x طلاب', arMany: '$x طالب', en1: '1 student', en: '$x students')
+        : countText(n,
+            ar1: 'معلم واحد', ar2: 'معلمان', arFew: '$x معلمين', arMany: '$x معلم', en1: '1 teacher', en: '$x teachers');
+  }
+
+  /// The search lives in the table toolbar; this is the rest of the reference's toolbar: the status segments (a
+  /// row of their own on a phone), the Filters pill with its count, and (teachers) Export.
+  Widget _controls(BuildContext context, AdminUsersProvider p, List<FilterSpec> specs, bool wide) {
+    const statuses = ['all', 'active', 'inactive', 'pending_deletion'];
+    final labels = ['filter_all'.tr, 'exam_status_active'.tr, 'admin_inactive'.tr, 'a2g_pending_deletion'.tr];
+    final seg = AppTabs(
+      hug: wide,
+      expand: !wide,
+      items: [for (final l in labels) AppTabItem(l)],
+      index: statuses.indexOf(p.status ?? 'all').clamp(0, statuses.length - 1),
+      onChanged: (i) => p.setStatus(i == 0 ? null : statuses[i]),
+    );
+    final filters = AdmFiltersChip(
+      label: 'a2g_filters'.tr,
+      count: activeFilterCount(p, specs, const {'status'}),
+      onTap: () => showAdminFilterSheet(context,
+          host: p, specs: specs, sort: _userSort, title: isStudent ? 'a2g_filter_students'.tr : 'a2g_filter_teachers'.tr),
+    );
+    final export = isStudent
+        ? null
+        : AdmFiltersChip(
+            label: t('تصدير', 'Export'),
+            icon: Icons.download_rounded,
+            count: 0,
+            onTap: () {
+              if (p.rows.isNotEmpty) exportPagedList(context, p, (rows) => adminUsersExport(widget.role, rows));
+            },
+          );
+    if (wide) {
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        seg,
+        AppSpace.gapXs,
+        filters,
+        if (export != null) ...[AppSpace.gapXs, export],
+      ]);
+    }
+    return SizedBox(
+      width: double.infinity,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Wrap(spacing: AppSpace.xs, children: [filters, ?export]),
+        ),
+        AppSpace.gapXs,
+        seg,
+      ]),
+    );
+  }
+}
+
+/// The grade from the row's study profile (empty when the list does not send it).
+String _gradeOf(AdminUser u) {
+  final sp = u.j['study_profile'];
+  if (sp is! Map) return '';
+  return asStr(sp['grade_name'] ?? sp['grade']);
+}
+
+/// "5 September 2025" on the platform's calendar.
+String _dayText(String? iso) {
+  final d = iso == null ? null : DateTime.tryParse(iso);
+  if (d == null) return '—';
+  return AppTime.date(d.isUtc ? d : d.toUtc(), pattern: 'd MMMM y');
+}
+
+/// "2 hours ago"; a date after a week.
+String _agoText(String? iso) {
+  final d = iso == null ? null : DateTime.tryParse(iso);
+  return d == null ? '—' : mdAgo(d.toUtc());
 }
 
 /// "3 courses" / "ثلاث دورات" (the number is part of the text).
 String _coursesText(int n) => countText(
       n,
-      ar0: 'لا دورات',
+      ar0: '0 دورات',
       ar1: 'دورة واحدة',
       ar2: 'دورتان',
       arFew: '{n} دورات',
       arMany: '{n} دورة',
-      en0: 'No courses',
+      en0: '0 courses',
       en1: '1 course',
       en: '{n} courses',
     );
+
+/// New accounts waiting for approval (D-1121), the reference's blue banner; hidden at 0.
+class _PendingBanner extends StatelessWidget {
+  const _PendingBanner();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: AttentionService.instance,
+        builder: (context, _) {
+          final n = AttentionService.instance.count(AttentionTabs.adminUsers);
+          if (n <= 0) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+            child: AdmNoticeBanner(
+              key: const ValueKey('pending_accounts.banner'),
+              icon: Icons.group_outlined,
+              text: countText(n,
+                  ar1: 'حساب جديد ينتظر الموافقة',
+                  ar2: 'حسابان جديدان ينتظران الموافقة',
+                  arFew: '{n} حسابات جديدة تنتظر الموافقة',
+                  arMany: '{n} حساب جديد ينتظر الموافقة',
+                  en1: '1 new account is waiting for approval',
+                  en: '{n} new accounts are waiting for approval'),
+              link: 'a2g_review_them'.tr,
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => const AdminPendingAccountsPage())),
+            ),
+          );
+        },
+      );
+}
+
+/// The removable chips of the active filters, "Clear all", and the result count at the end.
+class _ChipsLine extends StatelessWidget {
+  const _ChipsLine({required this.host, required this.specs, required this.total, required this.isStudent});
+
+  final AdminUsersProvider host;
+  final List<FilterSpec> specs;
+  final int? total;
+  final bool isStudent;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = total;
+    final count = n == null
+        ? null
+        : Text(
+            isStudent
+                ? 'a2g_results'.tr.replaceAll('{n}', money(n))
+                : countText(n, ar1: 'معلم واحد', ar2: 'معلمان', arFew: '{n} معلمين', arMany: '{n} معلم', en1: '1 teacher', en: '{n} teachers')
+                    .replaceAll('$n', money(n)),
+            style: AppType.label(context).copyWith(color: context.colors.textMedium, fontWeight: FontWeight.w600),
+          );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.xs),
+      child: Row(children: [
+        Expanded(child: AdminActiveFilterChips(host: host, specs: specs, sort: _userSort, quickKeys: const {'status'})),
+        ?count,
+      ]),
+    );
+  }
+}
 
 class _NameCell extends StatelessWidget {
   const _NameCell(this.u);
@@ -434,33 +609,9 @@ class _NameCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(children: [
-      AdminAvatar(name: u.name, url: u.imageUrl, size: 36),
-      const SizedBox(width: AppSpace.sm),
-      Expanded(
-        child: Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-      ),
-    ]);
-  }
-}
-
-/// Email on the first line, the @username (or the phone) under it.
-class _ContactCell extends StatelessWidget {
-  const _ContactCell(this.u);
-
-  final AdminUser u;
-
-  @override
-  Widget build(BuildContext context) {
     final uname = usernameFrom(u.j);
-    final second = uname != null ? '@$uname' : u.phone;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(u.gmail.isEmpty ? '—' : u.gmail,
-          maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.row(context)),
-      if (second.isNotEmpty)
-        Text(second,
-            maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(context)),
-    ]);
+    final line = u.gmail.isNotEmpty ? u.gmail : (uname != null ? '@$uname' : u.phone);
+    return AdmPersonCell(name: u.name, line: line, url: u.imageUrl, seed: u.id, lineLtr: true);
   }
 }
 
@@ -473,25 +624,34 @@ class _StatusCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sub = u.subscription;
+    final st = sub?.status;
     return Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
       if (u.pendingDeletion)
-        AppStatusBadge(label: 'admin_pending_deletion'.tr, tone: AppTone.danger, dense: true)
+        AppStatusBadge(label: 'a2g_pending_deletion'.tr, tone: AppTone.danger, dense: true)
       else
         AppStatusBadge(
           label: u.isActive ? 'exam_status_active'.tr : 'admin_inactive'.tr,
-          tone: u.isActive ? AppTone.success : AppTone.warning,
+          tone: u.isActive ? AppTone.success : AppTone.neutral,
           dense: true,
         ),
       if (isStudent)
         AppStatusBadge(
-          label: u.hasActiveSubscription
-              ? 'admin_subscribed'.tr
-              : (sub?.status == 'pending' ? 'admin_sub_pending'.tr : 'admin_no_sub'.tr),
-          tone: u.hasActiveSubscription
-              ? AppTone.success
-              : (sub?.status == 'pending' ? AppTone.warning : AppTone.neutral),
+          label: switch (st) {
+            'active' when u.hasActiveSubscription => 'admin_subscribed'.tr,
+            'pending' => 'a2g_sub_pending'.tr,
+            'expired' => 'admin_expired'.tr,
+            _ => 'a2g_sub_none'.tr,
+          },
+          tone: switch (st) {
+            'active' when u.hasActiveSubscription => AppTone.info,
+            'pending' => AppTone.warning,
+            'expired' => AppTone.gold,
+            _ => AppTone.neutral,
+          },
           dense: true,
-        ),
+        )
+      else if (u.isVerified)
+        AppStatusBadge(label: 'a2g_verified'.tr, tone: AppTone.info, icon: Icons.check_rounded, dense: true),
     ]);
   }
 }
@@ -507,6 +667,8 @@ const _userSort = SortSpec({
   'most_logins': 'admin_sort_most_logins',
 });
 
+// the reference's order: status, subscription state, the course, the yes / no rows, last sign-in, joined, country
+// and registration step
 List<FilterSpec> _userSpecs(bool isStudent) => [
   const FilterSpec.choice('status', 'admin_filter_status', {
     'active': 'exam_status_active',
@@ -514,12 +676,6 @@ List<FilterSpec> _userSpecs(bool isStudent) => [
     'pending_deletion': 'admin_pending_deletion',
   }),
   if (isStudent) ...[
-    const FilterSpec.tri(
-      'subscribed',
-      'admin_filter_subscription',
-      yesKey: 'admin_subscribed',
-      noKey: 'admin_not_subscribed',
-    ),
     const FilterSpec.choice(
       'subscription_status',
       'admin_filter_subscription_status',
@@ -532,6 +688,12 @@ List<FilterSpec> _userSpecs(bool isStudent) => [
       },
     ),
     const FilterSpec.lookup('course_id', 'admin_filter_enrolled_in', 'courses'),
+    const FilterSpec.tri(
+      'subscribed',
+      'admin_filter_subscription',
+      yesKey: 'admin_subscribed',
+      noKey: 'admin_not_subscribed',
+    ),
     const FilterSpec.tri('has_enrollments', 'admin_filter_has_enrollments'),
   ] else ...[
     const FilterSpec.lookup('course_id', 'admin_filter_teaches', 'courses'),
@@ -541,17 +703,6 @@ List<FilterSpec> _userSpecs(bool isStudent) => [
   const FilterSpec.tri('email_verified', 'admin_filter_email_verified'),
   const FilterSpec.tri('phone_verified', 'admin_filter_phone_verified'),
   const FilterSpec.tri('has_phone', 'admin_filter_has_phone'),
-  const FilterSpec.lookup('country', 'admin_filter_country', 'countries'),
-  const FilterSpec.remoteChoice(
-    'registration_step',
-    'admin_filter_registration_step',
-    'registration_steps',
-  ),
-  const FilterSpec.dateRange(
-    'created_from',
-    'created_to',
-    'admin_filter_joined',
-  ),
   const FilterSpec.choice('last_login', 'admin_filter_last_login', {
     'today': 'admin_filter_today',
     '7d': 'admin_filter_last_7_days',
@@ -560,7 +711,24 @@ List<FilterSpec> _userSpecs(bool isStudent) => [
     'inactive_30d': 'admin_filter_inactive_30d',
     'never': 'admin_filter_never_logged_in',
   }),
+  const FilterSpec.dateRange(
+    'created_from',
+    'created_to',
+    'admin_filter_joined',
+  ),
+  const FilterSpec.lookup('country', 'admin_filter_country', 'countries'),
+  const FilterSpec.remoteChoice(
+    'registration_step',
+    'admin_filter_registration_step',
+    'registration_steps',
+  ),
 ];
+
+/// The users filter sheet (the students page's own copy of its specs, for the review renders).
+List<FilterSpec> adminUserFilterSpecs(String role) => _userSpecs(role == 'student');
+
+/// The users sort options.
+SortSpec get adminUserSort => _userSort;
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  Detail / control sheet
@@ -1094,21 +1262,22 @@ Future<void> _openForm(
 }) {
   return showAdminSheet(
     context, mode: AppSheetMode.side,
-    (ctx) => _UserForm(provider: p, existing: existing),
+    (ctx) => AdminUserFormSheet(provider: p, existing: existing),
   );
 }
 
-class _UserForm extends StatefulWidget {
-  const _UserForm({required this.provider, this.existing});
+/// The new-account / edit-account sheet (opened by [openAdminUserForm] and the list's Add).
+class AdminUserFormSheet extends StatefulWidget {
+  const AdminUserFormSheet({super.key, required this.provider, this.existing});
 
   final AdminUsersProvider provider;
   final AdminUser? existing;
 
   @override
-  State<_UserForm> createState() => _UserFormState();
+  State<AdminUserFormSheet> createState() => _UserFormState();
 }
 
-class _UserFormState extends State<_UserForm> {
+class _UserFormState extends State<AdminUserFormSheet> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.existing?.name);
   late final _email = TextEditingController(text: widget.existing?.gmail);
@@ -1183,24 +1352,38 @@ class _UserFormState extends State<_UserForm> {
     if (ok) Navigator.pop(context);
   }
 
+  /// "Generate a strong password": 14 letters, digits and signs, shown so the admin can pass it on.
+  void _generatePassword() {
+    const pool = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#%*?';
+    final r = Random.secure();
+    setState(() => _password.text = String.fromCharCodes([for (var i = 0; i < 14; i++) pool.codeUnitAt(r.nextInt(pool.length))]));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    // the reference's `حساب جديد` sheet: the header with its warm glyph box, Student / Parent, the fields, the account
+    // fee as radio cards, then the pinned footer
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetHeader(
-          editing
+        AdmSheetHead(
+          icon: editing ? Icons.edit_outlined : Icons.add_rounded,
+          tone: c.kit.warmTone,
+          title: editing
               ? 'admin_edit_user'.tr
               : (role == 'teacher' ? 'admin_add_teacher'.tr : 'a1_new_account'.tr),
         ),
+        Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xxs, AppSpace.md, AppSpace.lg),
+            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.md),
             child: Form(
               key: _form,
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // the students list also creates parent accounts
                   // the students list also creates parent accounts: the design's segmented Student / Parent
                   if (!editing && role == 'student')
                     Padding(
@@ -1209,8 +1392,8 @@ class _UserFormState extends State<_UserForm> {
                         key: const ValueKey('admin.user_role'),
                         expand: true,
                         items: [
-                          AppTabItem(t('طالب', 'Student'), icon: Icons.school_rounded),
-                          AppTabItem(t('ولي أمر', 'Parent'), icon: Icons.family_restroom_rounded),
+                          AppTabItem(t('طالب', 'Student')),
+                          AppTabItem(t('ولي أمر', 'Parent')),
                         ],
                         index: _role == 'parent' ? 1 : 0,
                         onChanged: (i) => setState(() => _role = i == 1 ? 'parent' : 'student'),
@@ -1218,13 +1401,13 @@ class _UserFormState extends State<_UserForm> {
                     ),
                   Field(
                     controller: _name,
-                    label: 'name_label'.tr,
+                    label: editing ? 'name_label'.tr : 'a2g_full_name'.tr,
                     validator: (v) => (v == null || v.trim().length < 2)
                         ? 'admin_name_is_required'.tr
                         : null,
                   ),
-                  AppEmailField(controller: _email, label: 'admin_email'.tr),
-                  PhoneInputField(controller: _phone, label: 'admin_phone'.tr),
+                  AppEmailField(controller: _email, label: 'a2g_email'.tr),
+                  PhoneInputField(controller: _phone, label: 'a2g_phone'.tr),
                   if (editing)
                     AdminUsernameField(
                       controller: _username,
@@ -1237,36 +1420,65 @@ class _UserFormState extends State<_UserForm> {
                       padding: const EdgeInsets.only(bottom: AppSpace.sm),
                       child: AppNumberField(controller: _years, label: 'admin_experience_years'.tr, min: 0),
                     ),
-                  if (!editing && _feeOn(context, _role))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                      child: AccountFeeChoice(
-                        value: _fee,
-                        feeLabel: _feeLabel(context, _role),
-                        onChanged: (v) => setState(() => _fee = v),
-                      ),
+                  AppPasswordField(
+                    controller: _password,
+                    label: editing ? 'admin_new_password_optional'.tr : 'password'.tr,
+                    required: !editing,
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: AppButton.ghost(
+                      key: const ValueKey('admin.user_gen_password'),
+                      label: 'a2g_gen_password'.tr,
+                      icon: Icons.auto_awesome_outlined,
+                      size: AppButtonSize.sm,
+                      onPressed: _generatePassword,
                     ),
-                  AppPasswordField(controller: _password, label: editing
-                        ? 'admin_new_password_optional'.tr
-                        : 'password'.tr, required: !editing),
-                  AppSpace.gapSm,
-                  // the design's footer: the one filled button, Cancel beside it
-                  Row(children: [
-                    Expanded(
-                      child: AppButton.primary(
-                        key: const ValueKey('admin.user_save'),
-                        label: editing ? 'save'.tr : 'a1_create_account'.tr,
-                        busy: busy,
-                        expand: true,
-                        onPressed: _submit,
-                      ),
-                    ),
+                  ),
+                  if (!editing && _feeOn(context, _role)) ...[
                     AppSpace.gapSm,
-                    AppButton.ghost(label: 'cancel'.tr, onPressed: () => Navigator.pop(context)),
-                  ]),
+                    Text('${'a2g_account_fee'.tr} · ${_feeLabel(context, _role)}',
+                        style: AppType.label(context).copyWith(fontWeight: FontWeight.w700)),
+                    AppSpace.gapXs,
+                    for (final (k, title, line) in [
+                      ('paid', 'a2g_fee_paid'.tr, 'a2g_fee_paid_line'.tr),
+                      ('waived', 'a2g_fee_waived'.tr, 'a2g_fee_waived_line'.tr),
+                      ('pay_later', 'a2g_fee_later'.tr, 'a2g_fee_later_line'.tr),
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                        child: AdmOption(
+                          key: ValueKey('account_fee_choice.$k'),
+                          title: title,
+                          line: line,
+                          selected: _fee == k,
+                          onTap: () => setState(() => _fee = k),
+                        ),
+                      ),
+                  ],
                 ],
               ),
             ),
+          ),
+        ),
+        // the design's footer: the one filled button, Cancel beside it
+        DecoratedBox(
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.md),
+            child: Row(children: [
+              Expanded(
+                child: AppButton.primary(
+                  key: const ValueKey('admin.user_save'),
+                  label: editing ? 'save'.tr : 'a1_create_account'.tr,
+                  busy: busy,
+                  expand: true,
+                  onPressed: _submit,
+                ),
+              ),
+              AppSpace.gapSm,
+              AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.pop(context)),
+            ]),
           ),
         ),
       ],
