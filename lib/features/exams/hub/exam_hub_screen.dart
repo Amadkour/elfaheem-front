@@ -20,7 +20,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
-import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeIconButton;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
@@ -299,14 +298,11 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
             )));
   }
 
+  /// Tea2Exams: one line on what the hub holds (the organization's name first when the hub is scoped to one).
   String? get _subtitle {
-    final d = _data;
-    if (d == null) return t('كل اختبار تديره في مكان واحد', 'Every exam you manage, in one place');
-    final n = d.exams.where((e) => e.status != 'archived').length;
-    final count = countText(n,
-        ar1: 'اختبار واحد', ar2: 'اختباران', arFew: '{n} اختبارات', arMany: '{n} اختباراً', en1: '1 exam', en: '{n} exams', ar0: 'لا اختبارات بعد', en0: 'No exams yet');
+    final line = t('إلكتروني أو ورقي أو درجات من Excel، بنفس الخطوات ونفس الشكل.', 'Online, on paper or grades from Excel: the same steps and the same look.');
     final org = widget.orgName ?? '';
-    return org.isEmpty ? count : '$org · $count';
+    return org.isEmpty ? line : '$org · $line';
   }
 
   /// The hero's figures: exams, running now, waiting to be graded, drafts.
@@ -352,6 +348,7 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
         appBar: AppHeader(
           title: t('الاختبارات', 'Exams'),
           actions: [
+            // the hero holds two actions (New exam, Grade paper sheets); Review grades stays in the header
             if (!AppConfig.disableList.contains(kHubRevisionKey))
               ChromeIconButton(
                 key: const ValueKey('exam.hub.start_revision'),
