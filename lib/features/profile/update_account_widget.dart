@@ -6,7 +6,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
-import 'package:flutter_education_app/design/app_area.dart' show AppArea;
+import 'package:flutter_education_app/design/app_area.dart' show AppArea, AppAreaScope;
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/features/profile/profile_provider.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -31,8 +31,13 @@ import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/courses/student/details/components/app_responsive.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppBlock, AppBlockTone, AppButton, AppButtonSize, AppCard, AppSettingsTile, AppSkeletonBox, AppStatusBadge, AppTabItem,
-        AppTabs, AppTone, AppType, appInkOn, appTintOn;
+    show AppBlock, AppBlockTone, AppButton, AppButtonSize, AppCard, AppIconBox, AppIconButton, AppSkeletonBox, AppStatusBadge, AppTabItem,
+        AppTabs, AppTone, AppType, appConfirm;
+import 'package:flutter_education_app/design/app_image_cropper.dart' show showAppImageCropper;
+import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/features/admin/admin_common.dart' show trp;
+import 'package:flutter_education_app/core/share/external_link.dart' show openExternalLink;
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitTone;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_kit.dart' as kit show AppHero, AppWidth;
 import 'package:flutter_education_app/design/app_header.dart' show AppHeader;
@@ -312,7 +317,6 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
                 ),
               ),
               children: [
-                if (_tab == 0) _hero(p, context.colors, showBack: false, card: true),
                 ..._formArea(p, context.colors, switcher: false),
               ],
             ),
@@ -454,6 +458,7 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
               isSaving: _saving,
               onSave: _save,
               showAvatar: false,
+              teacherPhoto: widget.isTeacher,
               // avatar is in the hero, not the card
               onImageChange: (f) async {
                 await p.changeImage(f);
@@ -499,8 +504,8 @@ class _DocumentsTabView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final well = appTintOn(context, c.primary, surface: c.cardBg);
+    final o = context.watch<TeacherDocumentProvider>().overview;
+    final approved = o == null ? 0 : o.requirements.where((r) => r.document?.isApproved == true).length;
     // Inside the page's scroll view, under the hero and the tab switch (M18).
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.xxl),
@@ -512,28 +517,19 @@ class _DocumentsTabView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: AppSettingsTile.well,
-                      height: AppSettingsTile.well,
-                      decoration: BoxDecoration(color: well, borderRadius: AppRadius.chipAll),
-                      child: Icon(Icons.description_rounded, size: AppIconSize.md, color: appInkOn(context, c.primary, well)),
-                    ),
-                    const SizedBox(width: AppSpace.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('required_documents_section'.tr, style: AppType.section(context)),
-                          const SizedBox(height: AppSpace.xxs / 2),
-                          Text('documents_manage_subtitle'.tr, style: AppType.meta(context)),
-                        ],
-                      ),
+                // the title and how many are approved (Tea2Account docs)
+                Row(children: [
+                  Expanded(child: Text('required_documents_section'.tr, style: AppType.section(context))),
+                  if (o != null && o.requirements.isNotEmpty) ...[
+                    const SizedBox(width: AppSpace.xs),
+                    AppStatusBadge(
+                      label: trp('t3_docs_approved_of', {'n': approved, 'total': o.requirements.length}),
+                      tone: AppTone.success,
+                      dense: true,
                     ),
                   ],
-                ),
-                const SizedBox(height: AppSpace.lg),
+                ]),
+                const SizedBox(height: AppSpace.md),
                 const _TeacherDocumentsManager(),
               ],
             ),
@@ -657,6 +653,9 @@ class _FormCard extends StatelessWidget {
   final Future<void> Function()? onImageRemove;
   final bool showAvatar;
 
+  /// A teacher's page draws the photo as a row inside the card (Tea2Account edit) and the @username above the e-mail.
+  final bool teacherPhoto;
+
   /// The @username field, under the e-mail (null = not shown).
   final Widget? usernameField;
 
@@ -680,6 +679,7 @@ class _FormCard extends StatelessWidget {
     this.onImageRemove,
     this.showAvatar = true,
     this.usernameField,
+    this.teacherPhoto = false,
   });
 
   @override
@@ -710,8 +710,13 @@ class _FormCard extends StatelessWidget {
           // ── Section: Personal info ───────────────────────────────────────
           _SectionHeader(label: 'personal_info_section'.tr, c: c),
           const SizedBox(height: AppSpace.md),
+          if (teacherPhoto) ...[
+            _TeacherPhotoRow(p: p, onChange: onImageChange, onRemove: onImageRemove),
+            const SizedBox(height: AppSpace.md),
+          ],
 
           _Labeled(label: 'name_label'.tr, child: MyTextField(controller: nameCtrl, label: 'name_label'.tr)),
+          if (teacherPhoto) ?usernameField,
           const SizedBox(height: AppSpace.md),
           _Labeled(
             label: 'email_label'.tr,
@@ -721,7 +726,7 @@ class _FormCard extends StatelessWidget {
               enable: false, // email cannot be changed
             ),
           ),
-          ?usernameField,
+          if (!teacherPhoto) ?usernameField,
           const SizedBox(height: AppSpace.md),
           // any country (RULES §3): the country-code picker builds the E.164 number
           WorldPhoneField(controller: phoneCtrl, label: 'phone_label'.tr),
@@ -922,91 +927,124 @@ class _ManagedRequirementRow extends StatelessWidget {
   final TeacherDocumentProvider docs;
   final String email;
 
+  /// The document type's glyph (the server's icon token, as in registration).
+  static IconData _glyph(String token) => switch (token) {
+        'badge' => Icons.badge_outlined,
+        'school' => Icons.school_outlined,
+        'account_balance' => Icons.account_balance_outlined,
+        'work' => Icons.work_outline_rounded,
+        'credit_card' => Icons.credit_card_outlined,
+        'fingerprint' => Icons.fingerprint_rounded,
+        'verified' => Icons.verified_outlined,
+        'star' => Icons.workspace_premium_outlined,
+        _ => Icons.description_outlined,
+      };
+
+  // A card per document (Tea2Account docs): the type's glyph box, the name, the file and when it was sent, the
+  // reason of a rejection; the state at the start of the foot, its one action at the end (View / Replace / Upload a
+  // new copy), Delete beside it while a file is there.
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final kit = c.kit;
     final doc = requirement.document;
     final uploading = docs.isUploadingFor('req_${requirement.typeId}');
-
+    final rejected = doc?.isRejected == true;
+    final file = [
+      if ((doc?.fileName ?? '').trim().isNotEmpty) doc!.fileName!.trim(),
+      if (doc != null) trp('t3_doc_sent_on', {'date': AppTime.date(doc.uploadedAt)}),
+    ].join('، ');
+    final reason = (doc?.rejectionReason ?? '').trim();
+    final Widget action;
+    if (uploading) {
+      action = const SizedBox.square(dimension: AppIconSize.md, child: AppLoadingIndicator());
+    } else if (doc == null || rejected) {
+      action = AppButton.primary(
+        key: ValueKey('edit.doc.${requirement.typeId}.upload'),
+        size: AppButtonSize.sm,
+        label: doc == null ? 'upload_document'.tr : 't3_doc_upload_new'.tr,
+        icon: Icons.upload_rounded,
+        onPressed: () => _showPicker(context),
+      );
+    } else if (doc.isApproved) {
+      action = AppButton.secondary(
+        key: ValueKey('edit.doc.${requirement.typeId}.view'),
+        size: AppButtonSize.sm,
+        label: 't3_doc_view'.tr,
+        icon: Icons.visibility_outlined,
+        onPressed: () => openExternalLink(doc.fileUrl, webOnlyWindowName: '_blank'),
+      );
+    } else {
+      action = AppButton.secondary(
+        key: ValueKey('edit.doc.${requirement.typeId}.replace'),
+        size: AppButtonSize.sm,
+        label: 't3_doc_replace'.tr,
+        icon: Icons.upload_rounded,
+        onPressed: () => _showPicker(context),
+      );
+    }
     return Container(
-      margin: const EdgeInsets.only(bottom: AppSpace.xs),
-      padding: const EdgeInsets.all(AppSpace.sm),
+      key: ValueKey('edit.doc.${requirement.typeId}'),
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
+      padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
-        color: c.inputBg,
-        borderRadius: BorderRadius.circular(AppRadius.control),
+        color: rejected ? kit.live.tint.withValues(alpha: .5) : c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: rejected ? kit.live.color.withValues(alpha: .35) : kit.line),
       ),
-      child: Row(
-        children: [
-          Icon(
-            doc == null
-                ? Icons.upload_file_outlined
-                : (doc.isPdf
-                      ? Icons.picture_as_pdf_outlined
-                      : Icons.image_outlined),
-            size: 20,
-            color: c.textLight,
-          ),
-          const SizedBox(width: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          AppIconBox(icon: _glyph(requirement.iconName), tone: KitTone(c.textLight, c.inputBg, c.textMedium)),
+          const SizedBox(width: AppSpace.sm),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        requirement.title,
-                        style: AppType.bodyStrong(context),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (requirement.isRequired) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        '*',
-                        style: TextStyle(
-                          color: c.danger,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 4),
-                _StatusChip(doc: doc),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: requirement.title),
+                  if (requirement.isRequired) TextSpan(text: ' *', style: TextStyle(color: c.danger)),
+                ]),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.bodyStrong(context).copyWith(color: c.textDark),
+              ),
+              if (file.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.xxs),
+                Text(file, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
               ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (uploading)
-            const SizedBox(width: 20, height: 20, child: AppLoadingIndicator())
-          else
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: doc == null
-                      ? 'upload_document'.tr
-                      : 'replace_document'.tr,
-                  icon: Icon(
-                    doc == null
-                        ? Icons.add_circle_outline_rounded
-                        : Icons.refresh_rounded,
-                    color: c.primary,
-                  ),
-                  onPressed: () => _showPicker(context),
+              if (rejected && reason.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.xxs),
+                Text(
+                  trp('t3_doc_reason', {'reason': reason}),
+                  style: AppType.meta(context).copyWith(color: c.blockAccentInk(c.danger, c.cardBg)),
                 ),
-                if (doc != null)
-                  IconButton(
+              ],
+            ]),
+          ),
+        ]),
+        const SizedBox(height: AppSpace.sm),
+        Row(children: [
+          _StatusChip(doc: doc, reason: false),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: AppSpace.xxs,
+              runSpacing: AppSpace.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                action,
+                if (doc != null && !uploading)
+                  AppIconButton(
+                    key: ValueKey('edit.doc.${requirement.typeId}.delete'),
+                    icon: Icons.delete_outline_rounded,
                     tooltip: 'delete_document'.tr,
-                    icon: Icon(Icons.delete_outline_rounded, color: c.danger),
                     onPressed: () => docs.deleteDocument(doc.id, email: email),
                   ),
               ],
             ),
-        ],
-      ),
+          ),
+        ]),
+      ]),
     );
   }
 
@@ -1263,9 +1301,12 @@ class _ManagedCustomEntryRow extends StatelessWidget {
 }
 
 class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.doc});
+  const _StatusChip({required this.doc, this.reason = true});
 
   final TeacherDocumentModel? doc;
+
+  /// False: the card draws the rejection's reason itself.
+  final bool reason;
 
   @override
   Widget build(BuildContext context) {
@@ -1291,7 +1332,7 @@ class _StatusChip extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppStatusBadge(label: label, tone: tone, dense: true),
-        if (doc?.isRejected == true && doc?.rejectionReason != null) ...[
+        if (reason && doc?.isRejected == true && doc?.rejectionReason != null) ...[
           const SizedBox(height: AppSpace.xxs),
           Text(
             doc!.rejectionReason!,
@@ -1365,4 +1406,113 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Semantics(header: true, child: Text(label, style: AppType.section(context)));
+}
+
+/// A teacher's photo row (Tea2Account edit): the rounded picture (or the initial), "Your photo", then Change and,
+/// while a picture is shown, Remove. Change opens the same sources and cropper as the picture itself.
+class _TeacherPhotoRow extends StatelessWidget {
+  const _TeacherPhotoRow({required this.p, required this.onChange, this.onRemove});
+
+  final ProfileProvider p;
+  final Future<void> Function(XFile file) onChange;
+  final Future<void> Function()? onRemove;
+
+  bool get _hasPicture => p.imageByte != null || p.imageUrl.isNotEmpty;
+
+  Future<void> _pick(BuildContext context) async {
+    final choice = await showAppSideSheet<ImageSheetChoice>(context, builder: (_) => const ImageSourceSheet());
+    if (choice == null || choice == ImageSheetChoice.remove || !context.mounted) return;
+    final x = await ImagePicker().pickImage(
+      source: choice == ImageSheetChoice.camera ? ImageSource.camera : ImageSource.gallery,
+      maxWidth: 2400,
+      maxHeight: 2400,
+      imageQuality: 92,
+    );
+    if (x == null || !context.mounted) return;
+    final cropped = await showAppImageCropper(context, await x.readAsBytes());
+    if (cropped == null || !context.mounted) return;
+    await onChange(XFile.fromData(cropped, name: 'photo.png', mimeType: 'image/png'));
+  }
+
+  Future<void> _remove(BuildContext context) async {
+    final ok = await appConfirm(context,
+        message: 'avatar_remove_confirm'.tr, danger: true, confirmLabel: 'remove'.tr);
+    if (ok && context.mounted) await onRemove!();
+  }
+
+  /// The picture, or the initial on the area's button gradient; a tap opens the sources like Change.
+  Widget _photo(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    final n = p.name.trim();
+    final initial = Container(
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [set.btnA, set.btnB],
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+        ),
+      ),
+      child: Text(n.isEmpty ? '?' : n.characters.first.toUpperCase(),
+          style: AppType.figureLarge(context).copyWith(color: set.btnFg)),
+    );
+    final url = p.imageUrl.trim();
+    final Widget img = p.imageByte != null
+        ? Image.memory(p.imageByte!, fit: BoxFit.cover)
+        : url.isNotEmpty
+            ? Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => initial)
+            : initial;
+    return Semantics(
+      button: true,
+      label: 'change'.tr,
+      child: GestureDetector(
+        onTap: () => _pick(context),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          child: SizedBox.square(dimension: AppDashSize.avatar, child: img),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      key: const ValueKey('edit.photo'),
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: c.kit.primaryTone.tint.withValues(alpha: .5),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: c.kit.line),
+      ),
+      child: Row(children: [
+        _photo(context),
+        const SizedBox(width: AppSpace.md),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('t3_your_photo'.tr, style: AppType.label(context).copyWith(color: c.textDark)),
+            const SizedBox(height: AppSpace.xs),
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              AppButton.secondary(
+                key: const ValueKey('edit.photo.change'),
+                size: AppButtonSize.sm,
+                label: 'change'.tr,
+                icon: Icons.photo_camera_outlined,
+                onPressed: () => _pick(context),
+              ),
+              if (onRemove != null && _hasPicture)
+                AppButton.danger(
+                  key: const ValueKey('edit.photo.remove'),
+                  size: AppButtonSize.sm,
+                  dangerOutline: true,
+                  label: 'remove'.tr,
+                  onPressed: () => _remove(context),
+                ),
+            ]),
+          ]),
+        ),
+      ]),
+    );
+  }
 }
