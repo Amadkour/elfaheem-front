@@ -118,7 +118,7 @@ class SupNote extends StatelessWidget {
       ),
       child: LayoutBuilder(builder: (context, box) {
         final a = action;
-        if (a == null || box.maxWidth >= AppWidth.strip) {
+        if (a == null || box.maxWidth >= (dense ? AppWidth.chip * 1.5 : AppWidth.strip)) {
           return Row(children: [
             mark,
             AppSpace.gapSm,

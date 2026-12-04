@@ -27783,5 +27783,11 @@
   "a1h_ai_none": {"en": "No answer", "ar": "بلا إجابة"},
   "a1h_ai_p50": {"en": "Median reply", "ar": "وسيط الرد"},
   "a2e_password": {"en": "Password", "ar": "كلمة المرور"},
-  "a2e_password_needed": {"en": "Type your password first", "ar": "اكتب كلمة مرورك أول"}
+  "a2e_password_needed": {"en": "Type your password first", "ar": "اكتب كلمة مرورك أول"},
+  "a2e_rel_kicker": {"en": "App versions", "ar": "إصدارات التطبيق"},
+  "a2e_rel_head": {"en": "Who is on which version, and who must update", "ar": "مين على أي إصدار، ومين لازم يحدّث"},
+  "a2e_rel_line": {"en": "Below the minimum = blocked until they update. Between the minimum and the latest = a prompt they can put off for 3 days.", "ar": "أقل من «الأدنى» = محجوب لين يحدّث. بين الأدنى والأحدث = رسالة يقدر يأجلها ٣ أيام."},
+  "a2e_prompt_kicker": {"en": "Update prompt", "ar": "رسالة التحديث"},
+  "a2e_prompt_head": {"en": "What users see when their version is old", "ar": "وش يشوف المستخدم لما يكون إصداره قديم"},
+  "a2e_prompt_line": {"en": "Per platform: the latest version, the minimum allowed and the message. The preview is the very prompt the app shows.", "ar": "تعدّل لكل منصة: أحدث إصدار، وأقل إصدار مسموح، ونص الرسالة. المعاينة هي نفس الرسالة اللي تطلع في التطبيق."}
 }
