@@ -178,3 +178,27 @@ Map<String, FakeHandler> a2dModuleRoutes() => {
       for (final m in ['store', 'games', 'quran', 'self_learning'])
         'GET /api/v1/admin/module-settings/$m': (_) => a2dModulePayload(m, 'platform'),
     };
+
+// ── sign-in (SupPlatform screen=auth) ────────────────────────────────────────
+
+/// GET /api/v1/admin/settings with the sign-in keys: e-mail and WhatsApp on, SMS not set up on the server.
+Map<String, dynamic> a2dAuthSettings() => {
+      ...a2dDeviceSettings(),
+      'verification_methods': ['email', 'whatsapp'],
+      'login_identifiers': ['email', 'phone'],
+      'verification_require_all': false,
+      'default_verification_way': 'auto',
+      'whatsapp_delivery': 'auto',
+      'username_login': true,
+      'availability': {
+        'email': {'ok': true},
+        'telegram': {'ok': true},
+        'whatsapp_link': {'ok': true},
+        'whatsapp_code': {'ok': true},
+        'sms': {'ok': false, 'missing': ['SMS_PROVIDER', 'SMS_API_KEY']},
+      },
+    };
+
+Map<String, FakeHandler> a2dAuthRoutes() => {
+      'GET /api/v1/admin/settings': (_) => a2dAuthSettings(),
+    };
