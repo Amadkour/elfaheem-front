@@ -50,6 +50,108 @@ import 'package:flutter_education_app/features/exams/hub/revision/exam_revision_
 /// "Run this once that page is on top again" (`whenBackOn` bound to the page a flow started from).
 typedef HubBackOn = void Function(VoidCallback act);
 
+/// Runs [a] on [e] as the Exam Hub does: opens the step's flow (editor, results, paper, deliver, grading, getting
+/// the result, degrees, revision, a copy) or publishes. [flow] wraps a pushed flow (default: run it, then [onDone]);
+/// [onDone] reads the caller's list again after a change made in place; [onBusy] marks the exam busy while a publish
+/// or a copy talks to the server. Shared by the hub and any page that lists exams (a course's exams).
+Future<void> runHubStep(
+  BuildContext context,
+  AllExam e,
+  HubAction a, {
+  String course = '',
+  VoidCallback? onDone,
+  Future<void> Function(Future<void> Function() open)? flow,
+  ValueChanged<bool>? onBusy,
+}) async {
+  final nav = Navigator.of(context);
+  Future<void> run(Future<void> Function() open) async {
+    if (flow != null) return flow(open);
+    await open();
+    onDone?.call();
+  }
+
+  switch (a) {
+    case HubAction.edit:
+      await run(() => nav.push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: e.id, courseId: e.courseId, orgId: e.orgId))));
+    case HubAction.results:
+      await run(() => nav.push(MaterialPageRoute(builder: (_) => ExamResultsScreen(examId: e.id, examTitle: e.displayTitle, courseId: e.courseId))));
+    case HubAction.paper:
+      await run(() => openExamPaper(context, examId: e.id, course: course));
+    case HubAction.publish:
+      await _hubPublish(context, e, onDone: onDone, onBusy: onBusy);
+    case HubAction.deliver:
+      await run(() => openExamDeliver(context, examId: e.id, title: e.displayTitle, courseId: e.courseId, course: course));
+    case HubAction.correct:
+      // grading, after the question an exam still running deserves
+      if (hubCorrectionOf(e) == HubCorrection.notEnded) {
+        final anyway = await showAppSheet<bool>(
+            context,
+            (ctx) => AppSheetContent(tone: AppTone.warning, icon: Icons.warning_amber_rounded, title: t('لم ينتهِ هذا الاختبار بعد', 'This exam has not ended yet'), children: [
+                  HubNotEndedBody(text: hubNotEndedText(e), onWait: () => Navigator.pop(ctx, false), onCorrectAnyway: () => Navigator.pop(ctx, true)),
+                ]));
+        if (anyway != true || !context.mounted) return;
+      }
+      // a written-papers run has its own screen (D-662); everything else decides its route in the correction flow
+      if (e.grading?.run == 'essay') return run(() => openEssayRunScreen(context, examId: e.id));
+      await run(() => openExamCorrection(context, examId: e.id, title: e.displayTitle, courseId: e.courseId));
+    case HubAction.getResult:
+      await run(() => openExamGetResult(context, examId: e.id, title: e.displayTitle, courseId: e.courseId));
+    case HubAction.addDegrees:
+      // no degrees yet: from a file, or by grading
+      final pick = await showAppSheet<HubAction>(
+          context,
+          (ctx) => AppSheetContent(tone: AppTone.warning, icon: Icons.warning_amber_rounded, title: t('لا درجات لهذا الاختبار بعد', 'This exam has no grades yet'), children: [
+                HubNoDegreesBody(
+                  canImport: hubCanImport(e),
+                  importRecommended: hubImportRecommended(e),
+                  noCourse: e.courseId == null,
+                  onImport: () => Navigator.pop(ctx, HubAction.importDegrees),
+                  onCorrect: () => Navigator.pop(ctx, HubAction.correct),
+                ),
+              ]));
+      if (pick != null && context.mounted) await runHubStep(context, e, pick, course: course, onDone: onDone, flow: flow, onBusy: onBusy);
+    case HubAction.importDegrees:
+      if (await openHubDegreesImport(context, examId: e.id, title: e.displayTitle)) onDone?.call();
+    case HubAction.revision:
+      await run(() => openExamRevision(context, examId: e.id, courseId: e.courseId, orgId: e.orgId, title: e.displayTitle));
+    case HubAction.duplicate:
+      // a new draft with the same questions (D-665), opened in the editor like any draft; the list shows it on return
+      onBusy?.call(true);
+      final r = await ExamDuplicateApi().duplicate(e.id);
+      if (!context.mounted) return;
+      onBusy?.call(false);
+      final id = duplicatedExamId(r);
+      if (id == null) {
+        showAppNotice(r.ok ? t('تعذر فتح النسخة', 'The copy could not be opened') : duplicateErrorText(r), error: true);
+        if (r.ok) onDone?.call();
+        return;
+      }
+      showAppNotice(t('أُنشئت نسخة مسودة من «${e.displayTitle}»', 'A draft copy of "${e.displayTitle}" is ready'));
+      await run(() => nav.push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: id, courseId: e.courseId, orgId: e.orgId))));
+  }
+}
+
+Future<void> _hubPublish(BuildContext context, AllExam e, {VoidCallback? onDone, ValueChanged<bool>? onBusy}) async {
+  if (e.questionCount == 0) {
+    showAppNotice(t('أضف أسئلة قبل النشر، افتح الاختبار في المحرر', 'Add questions before publishing: open the exam in the editor'), error: true);
+    return;
+  }
+  final online = e.type == AllExamType.online;
+  final ok = await appConfirm(context,
+      message: online
+          ? t('إرسال «${e.displayTitle}» للطلاب؟ يرونه ويمكنهم أداؤه في موعده.', 'Send "${e.displayTitle}" to students? They will see it and can take it when it opens.')
+          : t('نشر «${e.displayTitle}»؟ يصبح جاهزاً للطباعة والتسليم.', 'Publish "${e.displayTitle}"? It becomes ready to print and hand out.'),
+      confirmLabel: online ? t('أرسل', 'Send') : t('نشر', 'Publish'));
+  if (!ok || !context.mounted) return;
+  onBusy?.call(true);
+  final r = await ExamAuthoringApi().lifecycle(e.id, ExamAction.publish);
+  if (!context.mounted) return;
+  onBusy?.call(false);
+  showAppNotice(r.ok ? (online ? t('أُرسل الاختبار للطلاب', 'The exam is sent to students') : t('نُشر الاختبار', 'The exam is published')) : authoringError(r),
+      error: !r.ok);
+  if (r.ok) onDone?.call();
+}
+
 class ExamHubScreen extends StatefulWidget {
   const ExamHubScreen({super.key, this.orgId, this.orgName, this.initialTab = 0, this.loader, this.now});
 
@@ -72,7 +174,6 @@ class ExamHubScreen extends StatefulWidget {
 }
 
 class _ExamHubScreenState extends State<ExamHubScreen> {
-  final _api = ExamAuthoringApi();
   final _search = TextEditingController();
 
   /// Bumped on every change a pushed detail page draws (the list, the busy set).
@@ -171,100 +272,17 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
     });
   }
 
-  Future<void> _publish(AllExam e) async {
-    if (e.questionCount == 0) {
-      showAppNotice(t('أضف أسئلة قبل النشر، افتح الاختبار في المحرر', 'Add questions before publishing: open the exam in the editor'), error: true);
-      return;
-    }
-    final ok = await appConfirm(context,
-        message: e.type == AllExamType.online
-            ? t('إرسال «${e.displayTitle}» للطلاب؟ يرونه ويمكنهم أداؤه في موعده.', 'Send "${e.displayTitle}" to students? They will see it and can take it when it opens.')
-            : t('نشر «${e.displayTitle}»؟ يصبح جاهزاً للطباعة والتسليم.', 'Publish "${e.displayTitle}"? It becomes ready to print and hand out.'),
-        confirmLabel: e.type == AllExamType.online ? t('أرسل', 'Send') : t('نشر', 'Publish'));
-    if (!ok || !mounted) return;
-    _changed(() => _busy.add(e.id));
-    final r = await _api.lifecycle(e.id, ExamAction.publish);
-    if (!mounted) return;
-    _changed(() => _busy.remove(e.id));
-    showAppNotice(r.ok ? (e.type == AllExamType.online ? t('أُرسل الاختبار للطلاب', 'The exam is sent to students') : t('نُشر الاختبار', 'The exam is published')) : authoringError(r),
-        error: !r.ok);
-    if (r.ok) _load();
-  }
-
-  /// Grading, after the question an exam still running deserves.
-  Future<void> _correct(AllExam e, HubBackOn? from) async {
-    if (hubCorrectionOf(e) == HubCorrection.notEnded) {
-      final anyway = await showAppSheet<bool>(
-          context,
-          (ctx) => AppSheetContent(tone: AppTone.warning, icon: Icons.warning_amber_rounded, title: t('لم ينتهِ هذا الاختبار بعد', 'This exam has not ended yet'), children: [
-                HubNotEndedBody(text: hubNotEndedText(e), onWait: () => Navigator.pop(ctx, false), onCorrectAnyway: () => Navigator.pop(ctx, true)),
-              ]));
-      if (anyway != true || !mounted) return;
-    }
-    // a written-papers run has its own screen (D-662); everything else decides its route in the correction flow
-    if (e.grading?.run == 'essay') return _flow(() => openEssayRunScreen(context, examId: e.id), from: from);
-    await _flow(() => openExamCorrection(context, examId: e.id, title: e.displayTitle, courseId: e.courseId), from: from);
-  }
-
-  /// No degrees yet: from a file, or by grading.
-  Future<void> _addDegrees(AllExam e, HubBackOn? from) async {
-    final pick = await showAppSheet<HubAction>(
+  /// One step of [e], through the shared runner: the list is read again when the flow's page is back on top
+  /// ([from]: the exam's own page; else the hub), and the row shows busy while a publish or a copy runs.
+  Future<void> _act(AllExam e, HubAction a, {HubBackOn? from}) => runHubStep(
         context,
-        (ctx) => AppSheetContent(tone: AppTone.warning, icon: Icons.warning_amber_rounded, title: t('لا درجات لهذا الاختبار بعد', 'This exam has no grades yet'), children: [
-              HubNoDegreesBody(
-                canImport: hubCanImport(e),
-                importRecommended: hubImportRecommended(e),
-                noCourse: e.courseId == null,
-                onImport: () => Navigator.pop(ctx, HubAction.importDegrees),
-                onCorrect: () => Navigator.pop(ctx, HubAction.correct),
-              ),
-            ]));
-    if (pick != null && mounted) await _act(e, pick, from: from);
-  }
-
-  Future<void> _act(AllExam e, HubAction a, {HubBackOn? from}) async {
-    final nav = Navigator.of(context);
-    switch (a) {
-      case HubAction.edit:
-        await _flow(() => nav.push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: e.id, courseId: e.courseId, orgId: e.orgId))), from: from);
-      case HubAction.results:
-        await _flow(() => nav.push(MaterialPageRoute(builder: (_) => ExamResultsScreen(examId: e.id, examTitle: e.displayTitle, courseId: e.courseId))), from: from);
-      case HubAction.paper:
-        await _flow(() => openExamPaper(context, examId: e.id, course: _data?.courseName(e) ?? ''), from: from);
-      case HubAction.publish:
-        await _publish(e);
-      case HubAction.deliver:
-        await _flow(() => openExamDeliver(context, examId: e.id, title: e.displayTitle, courseId: e.courseId, course: _data?.courseName(e) ?? ''), from: from);
-      case HubAction.correct:
-        await _correct(e, from);
-      case HubAction.getResult:
-        await _flow(() => openExamGetResult(context, examId: e.id, title: e.displayTitle, courseId: e.courseId), from: from);
-      case HubAction.addDegrees:
-        await _addDegrees(e, from);
-      case HubAction.importDegrees:
-        if (await openHubDegreesImport(context, examId: e.id, title: e.displayTitle)) _load();
-      case HubAction.revision:
-        await _flow(() => openExamRevision(context, examId: e.id, courseId: e.courseId, orgId: e.orgId, title: e.displayTitle), from: from);
-      case HubAction.duplicate:
-        await _duplicate(e, from);
-    }
-  }
-
-  /// A new draft with the same questions (D-665), opened in the editor like any draft; the list shows it on return.
-  Future<void> _duplicate(AllExam e, HubBackOn? from) async {
-    _changed(() => _busy.add(e.id));
-    final r = await ExamDuplicateApi().duplicate(e.id);
-    if (!mounted) return;
-    _changed(() => _busy.remove(e.id));
-    final id = duplicatedExamId(r);
-    if (id == null) {
-      showAppNotice(r.ok ? t('تعذر فتح النسخة', 'The copy could not be opened') : duplicateErrorText(r), error: true);
-      if (r.ok) _load();
-      return;
-    }
-    showAppNotice(t('أُنشئت نسخة مسودة من «${e.displayTitle}»', 'A draft copy of "${e.displayTitle}" is ready'));
-    await _flow(() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: id, courseId: e.courseId, orgId: e.orgId))), from: from);
-  }
+        e,
+        a,
+        course: _data?.courseName(e) ?? '',
+        onDone: _load,
+        flow: (open) => _flow(open, from: from),
+        onBusy: (on) => _changed(() => on ? _busy.add(e.id) : _busy.remove(e.id)),
+      );
 
   /// A phone: the exam's steps as their own page, kept current while flows run from it.
   void _openPage(AllExam e) {
