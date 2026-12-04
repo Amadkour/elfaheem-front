@@ -168,12 +168,16 @@ class AttendanceProjectorView extends StatelessWidget {
     final warn = Color.lerp(c.warning, onHero, 0.45)!;
     final qr = view == AttView.qr && usesCode && code.length == 6;
     final grouped = code.length == 6 ? '${code.substring(0, 3)} ${code.substring(3)}' : code;
+    // the two buttons are compact pills side by side in the middle (the reference), never two half-width slabs
+    const pill = StadiumBorder();
+    const pad = EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.sm);
     final bigButton = OutlinedButton.styleFrom(
         foregroundColor: onHero,
-        minimumSize: const Size.fromHeight(AppTouch.primary),
+        backgroundColor: c.heroGlass,
+        minimumSize: const Size(AppTouch.primary * 2, AppTouch.primary),
         side: BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.controlAll));
+        padding: pad,
+        shape: pill);
     return Scaffold(
       // Projector mode: a deep shade of the app's OWN primary colour (follows the theme).
       backgroundColor: Color.alphaBlend(c.heroShade.withValues(alpha: 0.82), c.primary),
@@ -235,36 +239,48 @@ class AttendanceProjectorView extends StatelessWidget {
                                   curve: AppMotion.curve,
                                   builder: (_, v, _) => CircularProgressIndicator(
                                     value: v,
-                                    strokeWidth: AppSpace.xs,
+                                    strokeWidth: AppSpace.sm,
                                     strokeCap: StrokeCap.round,
-                                    color: Color.lerp(c.success, onHero, 0.25),
+                                    color: Color.lerp(c.success, onHero, 0.1),
                                     backgroundColor: c.heroGlass,
                                   ),
                                 ),
                               ),
-                              Padding(
-                                padding: EdgeInsets.all(ring / 7),
-                                child: FittedBox(
-                                  child: Semantics(
-                                    label: attT('att_code_hint'),
-                                    value: code,
-                                    excludeSemantics: true,
-                                    child: Directionality(
-                                      textDirection: TextDirection.ltr,
-                                      child: Text(grouped,
-                                          style: AppType.figureLarge(context).copyWith(color: onHero, letterSpacing: AppSpace.xxs)),
+                              // the code fills two thirds of the ring, "changes in 18 s" under it inside the ring
+                              Column(mainAxisSize: MainAxisSize.min, children: [
+                                SizedBox(
+                                  width: ring * 0.64,
+                                  child: FittedBox(
+                                    child: Semantics(
+                                      label: attT('att_code_hint'),
+                                      value: code,
+                                      excludeSemantics: true,
+                                      child: Directionality(
+                                        textDirection: TextDirection.ltr,
+                                        child: Text(grouped,
+                                            style: AppType.figureLarge(context).copyWith(color: onHero, letterSpacing: AppSpace.xxs)),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
+                                SizedBox(height: ring / 24),
+                                SizedBox(
+                                  width: ring * 0.64,
+                                  child: Text(attT('t1_cl_code_change', args: {'n': '$secondsLeft'}),
+                                      textAlign: TextAlign.center,
+                                      maxLines: 2,
+                                      style: AppType.label(context).copyWith(color: c.onHeroMuted)),
+                                ),
+                              ]),
                             ]),
                           )
                         else
-                          Icon(CupertinoIcons.person_3_fill, size: ring / 2.5, color: c.onHeroMuted),
-                        AppSpace.gapSm,
-                        if (usesCode)
+                          Icon(Icons.groups_rounded, size: ring / 2.5, color: c.onHeroMuted),
+                        if (usesCode && qr) ...[
+                          AppSpace.gapSm,
                           Text(attT('t1_cl_code_change', args: {'n': '$secondsLeft'}),
                               textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.onHeroMuted)),
+                        ],
                       ],
                       AppSpace.gapLg,
                       _CountTile(value: present),
@@ -281,40 +297,35 @@ class AttendanceProjectorView extends StatelessWidget {
                 );
               }),
             ),
-            Row(children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: bigButton,
-                  onPressed: onMinimize,
-                  icon: const Icon(CupertinoIcons.fullscreen_exit, size: AppIconSize.md),
-                  label: Text(attT('att_t_minimize'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
+            Wrap(alignment: WrapAlignment.center, spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
+              OutlinedButton.icon(
+                style: bigButton,
+                onPressed: onMinimize,
+                icon: const Icon(Icons.close_fullscreen_rounded, size: AppIconSize.md),
+                label: Text(attT('att_t_minimize'), maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
-              AppSpace.gapSm,
-              Expanded(
-                child: (ended || closing)
+              (ended || closing)
                     ? FilledButton(
                         style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(AppTouch.primary),
+                            minimumSize: const Size(AppTouch.primary * 2, AppTouch.primary),
                             backgroundColor: onHero,
                             foregroundColor: c.primary,
-                            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-                            shape: RoundedRectangleBorder(borderRadius: AppRadius.controlAll)),
+                            padding: pad,
+                            shape: pill),
                         onPressed: closing ? null : onDone,
                         child: Text(attT('att_done'), maxLines: 1, overflow: TextOverflow.ellipsis),
                       )
                     : FilledButton.icon(
                         style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(AppTouch.primary),
+                            minimumSize: const Size(AppTouch.primary * 2, AppTouch.primary),
                             backgroundColor: c.dangerBase,
                             foregroundColor: appInkOnFill(context, c.dangerBase),
-                            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-                            shape: RoundedRectangleBorder(borderRadius: AppRadius.controlAll)),
+                            padding: pad,
+                            shape: pill),
                         onPressed: loading ? null : onClose,
-                        icon: const Icon(CupertinoIcons.lock, size: AppIconSize.md),
+                        icon: const Icon(Icons.stop_rounded, size: AppIconSize.md),
                         label: Text(attT('att_t_close'), maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
-              ),
             ]),
           ]),
         ),
@@ -371,7 +382,7 @@ class _CountTile extends StatelessWidget {
             borderRadius: AppRadius.cardAll,
             border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(CupertinoIcons.person_3_fill, color: c.onHero, size: AppIconSize.lg),
+          Icon(Icons.groups_outlined, color: c.onHero, size: AppIconSize.lg),
           AppSpace.gapSm,
           AppOdometer('$value', memoryKey: 'att_live_present', style: AppType.figureLarge(context).copyWith(color: c.onHero)),
           AppSpace.gapXs,

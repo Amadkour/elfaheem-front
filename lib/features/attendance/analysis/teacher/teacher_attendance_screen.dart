@@ -196,7 +196,7 @@ class _TeacherAttendanceViewState extends State<_TeacherAttendanceView> {
               sliver: SliverGrid(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: cols,
-                  mainAxisExtent: AppTouch.primary * 2,
+                  mainAxisExtent: AppTouch.primary + AppSpace.lg,
                   crossAxisSpacing: AppSpace.sm,
                   mainAxisSpacing: AppSpace.sm,
                 ),
@@ -221,7 +221,7 @@ class _TeacherAttendanceViewState extends State<_TeacherAttendanceView> {
       child: SafeArea(
         top: false,
         child: LayoutBuilder(builder: (context, box) {
-          final narrow = box.maxWidth < 480;
+          final narrow = box.maxWidth < AppWidth.phoneMax / 2;
           final note = Text(
             n == 0
                 ? attT('t1_cl_no_changes')
@@ -248,8 +248,9 @@ class _TeacherAttendanceViewState extends State<_TeacherAttendanceView> {
                     showAppNotice(ok ? 'attendance_saved'.tr : 'save_failed'.tr, error: !ok);
                   },
           );
+          // the reference: Save at the start, the note after it; stacked only on the narrowest phones
           if (narrow) return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [note, AppSpace.gapXs, save]);
-          return Row(children: [Expanded(child: note), AppSpace.gapSm, save]);
+          return Row(children: [save, AppSpace.gapSm, Expanded(child: note)]);
         }),
       ),
     );
@@ -300,7 +301,8 @@ class _StudentTile extends StatelessWidget {
     final c = context.colors;
     final present = student.isPresent;
     final tone = present ? c.success : c.danger;
-    final surface = present ? c.cardBg : appTintOn(context, c.danger);
+    // absent: a soft wash of the danger tint (the reference), present: the plain card
+    final surface = present ? c.cardBg : Color.lerp(c.cardBg, appTintOn(context, c.danger), .55)!;
     final meta = student.durationMinutes != null
         ? attT('t1_cl_duration_min', args: {'n': '${student.durationMinutes}'})
         : (present ? '' : attT('t1_cl_no_show'));
@@ -310,9 +312,9 @@ class _StudentTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: surface,
         borderRadius: AppRadius.cardAll,
-        border: Border.all(color: present ? c.divider : c.danger.withValues(alpha: 0.4), width: AppBorder.hairline),
+        border: Border.all(color: present ? c.divider : c.danger.withValues(alpha: 0.22), width: AppBorder.hairline),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
       child: Row(children: [
         AppAvatar(name: student.name, url: student.imageUrl, size: AppTouch.min),
         AppSpace.gapSm,
@@ -340,7 +342,7 @@ class _StudentTile extends StatelessWidget {
         Text(present ? attT('t1_cl_present') : attT('t1_cl_absent'),
             style: AppType.label(context).copyWith(color: appInkOn(context, tone, surface))),
         AppSpace.gapXs,
-        AppSwitch(value: present, activeColor: c.success, inactiveColor: c.danger, onChanged: onToggle, semanticLabel: student.name),
+        AppSwitch(value: present, onChanged: onToggle, semanticLabel: student.name),
       ]),
     );
   }
