@@ -41,7 +41,6 @@ import 'package:flutter_education_app/core/home/me_home.dart' show MeHomeService
 import 'package:flutter_education_app/core/offline/app_connectivity.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/calendar_entry.dart';
 import 'package:flutter_education_app/design/context_switcher.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
 import 'package:flutter_education_app/design/sync_status_chip.dart' show SyncStatusChip;
@@ -91,7 +90,6 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/messaging/notification/notifications_provider.dart';
-import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/teacher_stats.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
@@ -298,13 +296,15 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
                   : T1GlassButton(icon: Icons.videocam_outlined, label: t('روابط الاجتماعات', 'Meeting links'), onTap: () => openMeetingLinks(context)),
               // the top bar carries these on desktop / tablet: drawn here on phones only (M7); while the inbox entry
               // is on the page it carries the count (to-dos + unread), so the bell stays plain
+              // (v7 shell) one set for every teacher phone header: meet, calendar, messages, the bell, the avatar menu
+              // (help, refresh, the switcher inside it); the inbox entry on the page carries the to-dos, so the bell
+              // counts the unread only while it is there
               shellActions: [
-                const CalendarEntryIcon(),
-                const ChatEntryIcon(),
-                if (provider.extra != null && !isOrg && !AppConfig.disableList.contains(kInboxFeatureKey))
-                  const NotificationIcon(unreadCount: 0, withTodos: false)
-                else
-                  NotificationIcon(unreadCount: unread),
+                ShellPhoneTools(
+                  helpPageId: 'home.teacher',
+                  onRefresh: provider.refreshSilently,
+                  unread: provider.extra != null && !isOrg && !AppConfig.disableList.contains(kInboxFeatureKey) ? 0 : unread,
+                ),
               ],
               switcher: const ContextSwitcher(),
               switcherOnPhone: isOrg, // Individual mode: under the hero's chips (TeacherHomeBody.switcher)
@@ -612,9 +612,8 @@ class TeacherGreeting extends StatelessWidget {
         final buttons = [
           if (switcherOnPhone) ?switcher,
           ?sync,
-          ...actions,
+          // the shell's phone tools carry Meet now and help (in the avatar menu)
           ...shellActions,
-          if (helpPageId != null) HelpInfoButton(pageId: helpPageId!),
         ];
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           ChromeBar(
@@ -630,12 +629,17 @@ class TeacherGreeting extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpace.xs),
-              Flexible(child: Text('home'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.pageTitle(context).copyWith(color: c.onHero))),
-              const SizedBox(width: AppSpace.sm),
+              // the page's name shrinks a little rather than lose letters beside the five tools
               Expanded(
-                flex: 3,
-                child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.end, children: buttons),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text('home'.tr, maxLines: 1, style: AppType.pageTitle(context).copyWith(color: c.onHero)),
+                ),
               ),
+              const SizedBox(width: AppSpace.xs),
+              // the shell's phone tools keep their own width; the title gives way
+              Row(mainAxisSize: MainAxisSize.min, children: buttons),
             ]),
           ),
           const SizedBox(height: AppSpace.lg),
