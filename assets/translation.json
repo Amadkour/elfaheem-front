@@ -27781,5 +27781,14 @@
   "s7q_nahw_guest_card": {"en": "Short lessons are waiting for you", "ar": "دروس قصيرة بانتظارك"},
   "s7q_nahw_guest_msg": {"en": "We keep your progress and bring back what you need to review.", "ar": "نحفظ تقدّمك ونرجّع لك اللي تحتاج تراجعه."},
   "s7q_sign_in": {"en": "Sign in", "ar": "سجّل دخولك"},
-  "s7q_no_account": {"en": "No account? Create one", "ar": "ما عندك حساب؟ أنشئ حساب"}
+  "s7q_no_account": {"en": "No account? Create one", "ar": "ما عندك حساب؟ أنشئ حساب"},
+  "s7q_res_high": {"en": "Excellent!", "ar": "ممتاز!"},
+  "s7q_res_high_msg": {"en": "You have this rule now.", "ar": "صار الدرس سهل عليك."},
+  "s7q_res_mid": {"en": "A good start", "ar": "بداية حلوة"},
+  "s7q_res_mid_msg": {"en": "A little practice and you have it.", "ar": "شوي تدريب وتمسكها."},
+  "s7q_res_low": {"en": "Try again", "ar": "جرّب مرة ثانية"},
+  "s7q_res_low_msg": {"en": "Never mind, the exercises change every time.", "ar": "ولا يهمك، التمارين تتغيّر كل مرة."},
+  "s7q_res_right": {"en": "{n} of {t} right.", "ar": "{n} من {t} صحيحة."},
+  "s7q_res_again_mid": {"en": "Practise again", "ar": "تدرّب مرة ثانية"},
+  "s7q_res_back": {"en": "Back to the lessons", "ar": "رجوع للدروس"}
 }

@@ -10,6 +10,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/nahw/nahw_models.dart';
+import 'package:flutter_education_app/features/nahw/nahw_path_views.dart';
 import 'package:flutter_education_app/features/nahw/nahw_tab.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/quran/quran_models.dart';
@@ -169,6 +170,32 @@ void main() {
   testWidgets('nahw', (tester) async {
     await kitRender(tester, 'sa_nahw', _nahw, storage: _storage, modes: const [false]);
   });
+
+  for (final (name, score) in [('high', 4), ('mid', 3), ('low', 1)]) {
+    testWidgets('nahw result $name', (tester) async {
+      await kitRender(
+        tester,
+        'sa_nahw_result_$name',
+        () => SdArea(
+          area: AppArea.nahw,
+          child: ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
+            NahwResultCard(
+              score: score,
+              max: 4,
+              onReplay: () {},
+              onNext: score >= 3 ? () {} : null,
+              nextLabel: _ar ? 'إلى الاختبار' : 'On to the test',
+              onDone: () {},
+            ),
+          ]),
+        ),
+        storage: _storage,
+        sizes: const [Size(390, 844)],
+        langs: const ['ar'],
+        modes: const [false],
+      );
+    });
+  }
 
   testWidgets('nahw guest', (tester) async {
     await kitRender(tester, 'sa_nahw_guest', () => _nahw(guest: true), storage: _storage, langs: const ['ar'], modes: const [false]);
