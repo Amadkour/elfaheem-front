@@ -157,9 +157,14 @@ List<(String, AppTone)> _badgesOf(AdminCourse c) => [
       else
         (mdCourseStatusLabel('published'), AppTone.success),
       if (c.isPrivate) ('a2h2_private'.tr, AppTone.brand),
-      if (c.pendingPayments > 0) ('a2h2_pending_payments'.tr, AppTone.warning),
+      if (c.pendingPayments > 0) (_pendingText(c.pendingPayments), AppTone.warning),
       if (c.status == 'completed') ('a2h2_completed'.tr, AppTone.neutral),
     ];
+
+/// How many payments wait (the badge keeps the count the old status line carried).
+String _pendingText(int n) => countText(n,
+    ar1: 'دفعة معلقة', ar2: 'دفعتان معلقتان', arFew: '{n} دفعات معلقة', arMany: '{n} دفعة معلقة',
+    en1: '1 pending payment', en: '{n} pending payments');
 
 /// The badges in a wrap.
 Widget _badges(AdminCourse c) => Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
