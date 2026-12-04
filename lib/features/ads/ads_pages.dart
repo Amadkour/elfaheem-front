@@ -26,6 +26,9 @@ import '../org/org_ui.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_parts_e.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_parts_e_ads.dart';
+import 'admin_ad_editor_page.dart';
 import 'package:flutter_education_app/core/startup_gate.dart';
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -544,18 +547,6 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
   return saved;
 }
 
-/// One performance figure of an ad: a quiet vector mark and the number (tabular, so a column of rows lines up).
-Widget _adStat(BuildContext context, IconData icon, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, size: AppIconSize.sm, color: context.colors.textLight),
-      const SizedBox(width: AppSpace.xxs),
-      Flexible(
-        child: Text(text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppType.meta(context).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-      ),
-    ]);
-
 // ═════════════════════════════════════════════════════════════════════════════
 //  Super admin
 // ═════════════════════════════════════════════════════════════════════════════
@@ -566,9 +557,279 @@ class AdminAdsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => OrgPaged('/api/v1/admin/ads')..refresh(),
+      create: (_) => OrgPaged(kAdminAdsBase)..refresh(),
       child: const _AdminAdsView(),
     );
+  }
+}
+
+/// The super admin's ads API base.
+const String kAdminAdsBase = '/api/v1/admin/ads';
+
+/// Approve a waiting ad: an ad with a cost asks whether the teacher paid (two options, no default, SupAds 092), one
+/// without a cost asks once. True when the server approved it.
+Future<bool> adminApproveAd(BuildContext context, Map<String, dynamic> a) async {
+  final cost = a['cost'];
+  bool? paid;
+  if (cost is num && cost > 0) {
+    final ok = await showAppSheet<bool>(
+      context,
+      (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SingleChildScrollView(
+          child: SupAdApproveView(
+            ad: a,
+            paid: paid,
+            onPaid: (v) => set(() => paid = v),
+            onCancel: () => Navigator.pop(ctx),
+            onConfirm: () => Navigator.pop(ctx, true),
+          ),
+        ),
+      ),
+      width: AppConfirmDialog.maxWidth + AppSpace.xxl,
+    );
+    if (ok != true || paid == null) return false;
+  } else {
+    final ok = await showSupConfirm(
+      context,
+      icon: Icons.campaign_outlined,
+      title: 'a2e_ads_publish_q'.tr,
+      message: '«${a['title'] ?? ''}»',
+      confirmLabel: 'a2e_ads_approve_publish'.tr,
+    );
+    if (ok == null) return false;
+  }
+  final r = await OrgApi.i.post('$kAdminAdsBase/${a['id']}/approve', {'paid': ?paid}, t('تمت الموافقة', 'Approved'));
+  return r != null;
+}
+
+/// Reject a waiting ad with a reason (the server needs one). True when it did.
+Future<bool> adminRejectAd(BuildContext context, Map<String, dynamic> a) async {
+  final note = await askText(context, title: t('سبب الرفض', 'Reason'), multiline: true);
+  if (note == null) return false;
+  return await OrgApi.i.post('$kAdminAdsBase/${a['id']}/reject', {'note': note}, t('تم', 'Done')) != null;
+}
+
+/// The list's views (SupAds 091): all · waiting · live · ended · rejected. Live and ended both read the server's
+/// `approved`; an ended ad is an approved one whose end has passed.
+const _adViews = <String?>[null, 'pending', 'approved', 'approved', 'rejected'];
+
+class _AdminAdsView extends StatefulWidget {
+  const _AdminAdsView();
+
+  @override
+  State<_AdminAdsView> createState() => _AdminAdsViewState();
+}
+
+class _AdminAdsViewState extends State<_AdminAdsView> {
+  static const _base = kAdminAdsBase;
+  DateTime? _loadedAt;
+  final Set<Object> _busy = {};
+  int _view = 0;
+
+  Future<void> _refresh(OrgPaged p) async {
+    await p.refresh();
+    if (mounted) setState(() => _loadedAt = DateTime.now());
+  }
+
+  Future<void> _approve(OrgPaged p, Map<String, dynamic> a) => _run(a, () async {
+        if (await adminApproveAd(context, a)) p.refresh();
+      });
+
+  Future<void> _reject(OrgPaged p, Map<String, dynamic> a) => _run(a, () async {
+        if (await adminRejectAd(context, a)) p.refresh();
+      });
+
+  Future<void> _delete(OrgPaged p, Map<String, dynamic> a) async {
+    if (!await appConfirm(context, message: t('حذف الإعلان «${a['title']}»؟', 'Delete the ad "${a['title']}"?'), danger: true) || !mounted) return;
+    await _run(a, () async {
+      if (await OrgApi.i.del('$_base/${a['id']}', t('تم الحذف', 'Deleted')) != null) p.refresh();
+    });
+  }
+
+  /// One action at a time per ad (no double tap).
+  Future<void> _run(Map<String, dynamic> a, Future<void> Function() fn) async {
+    final id = a['id'] as Object;
+    if (!_busy.add(id)) return;
+    setState(() {});
+    try {
+      await fn();
+    } finally {
+      _busy.remove(id);
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _edit(OrgPaged p, [Map<String, dynamic>? a]) async {
+    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => AdminAdEditorPage(ad: a)));
+    if (changed == true) p.refresh();
+  }
+
+  void _setView(OrgPaged p, int i) {
+    final before = _adViews[_view];
+    setState(() => _view = i);
+    if (before != _adViews[i] || i == 0) p.setFilter('status', _adViews[i]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<OrgPaged>();
+    final first = p.rows.isEmpty;
+    final rows = switch (_view) {
+      2 => p.rows.where((a) => a['status'] == 'approved' && !supAdEnded(a)).toList(),
+      3 => p.rows.where((a) => a['status'] == 'approved' && supAdEnded(a)).toList(),
+      _ => p.rows,
+    };
+    final waiting = p.rows.where((a) => a['status'] == 'pending').toList();
+    final waitingPaid = waiting.where((a) => a['paid'] == true && a['cost'] is num && (a['cost'] as num) > 0).length;
+    final live = p.rows.where((a) => a['status'] == 'approved' && a['is_active'] != false && !supAdEnded(a)).length;
+    final views = p.rows.fold<num>(0, (n, a) => n + (a['impressions'] is num ? a['impressions'] as num : 0));
+    final income = p.rows
+        .where((a) => a['owner_kind'] == 'teacher' && a['paid'] == true)
+        .fold<num>(0, (n, a) => n + (a['cost'] is num ? a['cost'] as num : 0));
+    return SupPage(
+      helpPageId: 'admin.ads',
+      title: t('الإعلانات', 'Ads'),
+      kicker: 'a2e_ads_kicker'.tr,
+      headline: 'a2e_ads_head'.tr,
+      line: 'a2e_ads_line'.tr,
+      onRefresh: p.isLoading ? null : () => _refresh(p),
+      updatedAt: _loadedAt,
+      actions: [
+        SupHeroButton(
+          key: const ValueKey('sup_ads.settings'),
+          label: 'a2e_ads_tset'.tr,
+          icon: Icons.tune_rounded,
+          onTap: () => _settings(context),
+        ),
+        AppButton.primary(
+          key: const ValueKey('sup_ads.new'),
+          label: t('إعلان جديد', 'New ad'),
+          icon: Icons.add_rounded,
+          onPressed: () => _edit(p),
+        ),
+      ],
+      stats: first
+          ? const []
+          : [
+              AppHeroStat(value: appCompactNumber(live), label: 'a2e_ads_s_live'.tr),
+              AppHeroStat(
+                value: appCompactNumber(waiting.length),
+                label: 'a2e_ads_s_wait'.tr,
+                delta: waitingPaid > 0 ? 'a2e_ads_s_paid'.tr.replaceAll('{n}', appCompactNumber(waitingPaid)) : null,
+              ),
+              AppHeroStat(value: appCompactNumber(views), label: 'a2e_ads_s_views'.tr),
+              AppHeroStat(value: supAdNum(income), label: 'a2e_ads_s_income'.tr),
+            ],
+      tabs: [
+        supTab('a2e_ads_t_all'.tr),
+        supTab('a2e_ads_t_wait'.tr, count: waiting.length),
+        supTab('a2e_ads_t_live'.tr),
+        supTab('a2e_ads_t_ended'.tr),
+        supTab('a2e_ads_t_rejected'.tr),
+      ],
+      tab: _view,
+      onTab: (i) => _setView(p, i),
+      body: Builder(builder: (context) {
+        if (p.isLoading && first) {
+          return ListView(padding: SupPage.bodyPadding(context), children: const [AppListSkeleton(items: 4, padding: EdgeInsets.zero)]);
+        }
+        if (p.error != null && first) return AppErrorState(message: p.error, onRetry: p.refresh);
+        if (rows.isEmpty) {
+          return ListView(padding: SupPage.bodyPadding(context), children: [
+            AppEmpty(
+              icon: Icons.campaign_outlined,
+              title: t('لا إعلانات بعد', 'No ads yet'),
+              actionLabel: t('إعلان جديد', 'New ad'),
+              onAction: () => _edit(p),
+            ),
+          ]);
+        }
+        return ListView(padding: SupPage.bodyPadding(context), children: [
+          LayoutBuilder(
+            builder: (context, box) => supGridOf(
+              box.maxWidth,
+              [
+                for (final a in rows)
+                  SupAdCard(
+                    ad: a,
+                    busy: _busy.contains(a['id']),
+                    onOpen: () => _edit(p, a),
+                    onApprove: () => _approve(p, a),
+                    onReject: () => _reject(p, a),
+                    onDelete: () => _delete(p, a),
+                  ),
+              ],
+              min: AppWidth.chip * 1.45,
+              max: 4,
+            ),
+          ),
+          if (p.hasMore) ...[
+            AppSpace.gapMd,
+            Center(
+              child: AppButton.secondary(
+                label: t('عرض المزيد', 'Show more'),
+                busy: p.loadingMore,
+                onPressed: p.loadingMore ? null : p.loadMore,
+              ),
+            ),
+          ],
+        ]);
+      }),
+    );
+  }
+
+  Future<void> _settings(BuildContext context) async {
+    final s = await OrgApi.i.getMap('$_base/settings');
+    if (s == null || !context.mounted) return;
+    bool enabled = s['teacher_ads_enabled'] == true, approval = s['requires_approval'] != false, busy = false;
+    final price = TextEditingController(text: supAdNum(s['price_per_day'] ?? 0));
+    final days = TextEditingController(text: '${s['max_days'] ?? 30}');
+    String? priceErr, daysErr;
+    await showAppSheet<void>(
+      context,
+      (ctx) => StatefulBuilder(builder: (ctx, set) {
+        Future<void> save() async {
+          if (busy) return;
+          final pr = double.tryParse(price.text.trim());
+          final dy = int.tryParse(days.text.trim());
+          set(() {
+            priceErr = pr == null || pr < 0 ? t('أدخل سعرًا صحيحًا (0 = مجاني)', 'Enter a valid price (0 = free)') : null;
+            daysErr = dy == null || dy < 1 || dy > 365 ? t('أدخل عددًا من 1 إلى 365', 'Enter a number from 1 to 365') : null;
+          });
+          if (priceErr != null || daysErr != null) return;
+          set(() => busy = true);
+          final r = await OrgApi.i.put('$_base/settings', {
+            'teacher_ads_enabled': enabled, 'requires_approval': approval,
+            'price_per_day': pr, 'max_days': dy,
+          }, t('تم الحفظ', 'Saved'));
+          if (!ctx.mounted) return;
+          if (r != null) {
+            Navigator.pop(ctx);
+          } else {
+            set(() => busy = false);
+          }
+        }
+
+        return SingleChildScrollView(
+          child: SupAdSettingsView(
+            enabled: enabled,
+            approval: approval,
+            price: price,
+            days: days,
+            priceError: priceErr,
+            daysError: daysErr,
+            busy: busy,
+            onEnabled: (v) => set(() => enabled = v),
+            onApproval: (v) => set(() => approval = v),
+            onChanged: () => set(() {}),
+            onSave: save,
+            onCancel: () => Navigator.pop(ctx),
+          ),
+        );
+      }),
+      mode: AppSheetMode.side,
+    );
+    disposeAfterRoute([price, days]);
   }
 }
 
@@ -585,249 +846,6 @@ String _adStatusLabel(String s) => switch (s) {
       'rejected' => t('مرفوض', 'Rejected'),
       _ => statusLabel(s),
     };
-
-class _AdminAdsView extends StatefulWidget {
-  const _AdminAdsView();
-
-  @override
-  State<_AdminAdsView> createState() => _AdminAdsViewState();
-}
-
-class _AdminAdsViewState extends State<_AdminAdsView> {
-  static const _base = '/api/v1/admin/ads';
-  DateTime? _loadedAt;
-  final Set<Object> _busy = {};
-
-  Future<void> _refresh(OrgPaged p) async {
-    await p.refresh();
-    if (mounted) setState(() => _loadedAt = DateTime.now());
-  }
-
-  /// Approve asks whether the teacher paid for it (the server still receives `paid`, now chosen) and confirms.
-  Future<void> _approve(OrgPaged p, Map<String, dynamic> a) async {
-    final cost = a['cost'];
-    // Paid by default, as Approve always recorded before; the admin picks Not paid when it was not.
-    bool paid = a['paid'] != false;
-    final ok = await showAppSheet<bool>(context, (ctx) => StatefulBuilder(builder: (ctx, set) {
-          return AppSheetContent(title: t('الموافقة على الإعلان', 'Approve the ad'), icon: Icons.verified_outlined, tone: AppTone.success, children: [
-            Text('${a['title']}', style: AppType.section(ctx)),
-            AppSpace.gapXs,
-            Text(
-              (cost is num) && cost > 0
-                  ? t('تكلفة الإعلان $cost. هل دفع المعلّن؟', 'The ad costs $cost. Has the advertiser paid?')
-                  : t('هذا الإعلان لا تكلفة له.', 'This ad has no cost.'),
-              style: AppType.body(ctx),
-            ),
-            AppSpace.gapSm,
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              AppChoiceChip(label: t('مدفوع', 'Paid'), icon: Icons.check_circle_rounded, selected: paid, onTap: () => set(() => paid = true)),
-              AppChoiceChip(label: t('غير مدفوع', 'Not paid'), icon: Icons.money_off_rounded, selected: !paid, onTap: () => set(() => paid = false)),
-            ]),
-            AppSpace.gapMd,
-            AppButton.primary(label: t('موافقة ونشر', 'Approve and publish'), icon: Icons.check_rounded, expand: true, onPressed: () => Navigator.pop(ctx, true)),
-          ]);
-        }));
-    if (ok != true || !mounted) return;
-    await _run(a, () async {
-      if (await OrgApi.i.post('$_base/${a['id']}/approve', {'paid': paid}, t('تمت الموافقة', 'Approved')) != null) p.refresh();
-    });
-  }
-
-  Future<void> _reject(OrgPaged p, Map<String, dynamic> a) async {
-    final note = await askText(context, title: t('سبب الرفض', 'Reason'), multiline: true);
-    if (note == null || !mounted) return;
-    await _run(a, () async {
-      if (await OrgApi.i.post('$_base/${a['id']}/reject', {'note': note}, t('تم', 'Done')) != null) p.refresh();
-    });
-  }
-
-  Future<void> _delete(OrgPaged p, Map<String, dynamic> a) async {
-    if (!await appConfirm(context, message: t('حذف الإعلان «${a['title']}»؟', 'Delete the ad "${a['title']}"?'), danger: true) || !mounted) return;
-    await _run(a, () async {
-      if (await OrgApi.i.del('$_base/${a['id']}', t('تم الحذف', 'Deleted')) != null) p.refresh();
-    });
-  }
-
-  /// One action at a time per ad (no double tap).
-  Future<void> _run(Map<String, dynamic> a, Future<void> Function() fn) async {
-    final id = a['id'] as Object;
-    if (!_busy.add(id)) return;
-    try {
-      await fn();
-    } finally {
-      _busy.remove(id);
-    }
-  }
-
-  Future<void> _edit(OrgPaged p, [Map<String, dynamic>? a]) async {
-    if (await showAdEditor(context, base: _base, edit: a)) p.refresh();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.watch<OrgPaged>();
-    final first = p.rows.isEmpty;
-    // the redesign (SupAds): the waiting ads lead the hero, the status is the hero's segmented pill
-    const statuses = <String?>[null, 'pending', 'approved', 'rejected'];
-    final status = (p.filters['status'] as String?)?.isEmpty ?? true ? null : '${p.filters['status']}';
-    final waiting = p.rows.where((a) => a['status'] == 'pending').length;
-    final live = p.rows.where((a) => a['status'] == 'approved' && a['is_active'] != false).length;
-    num sum(String k) => p.rows.fold<num>(0, (n, a) => n + (a[k] is num ? a[k] as num : 0));
-    return SupPage(
-      helpPageId: 'admin.ads',
-      title: t('الإعلانات', 'Ads'),
-      kicker: 't2_sads_kicker'.tr,
-      headline: waiting > 0 ? 't2_sads_waiting'.tr.replaceAll('{n}', '$waiting') : 't2_sads_head'.tr,
-      line: 't2_sads_line'.tr,
-      onRefresh: p.isLoading ? null : () => _refresh(p),
-      updatedAt: _loadedAt,
-      actions: [
-        AppButton.primary(label: t('إعلان جديد', 'New ad'), icon: Icons.add_rounded, onPressed: () => _edit(p)),
-        SupHeroButton(label: t('إعدادات إعلانات المعلمين', 'Teacher ads settings'), icon: Icons.tune_rounded, onTap: () => _settings(context)),
-      ],
-      stats: first
-          ? const []
-          : [
-              AppHeroStat(value: '$live', label: 't2_sads_live'.tr),
-              AppHeroStat(value: '$waiting', label: 't2_sads_wait'.tr),
-              AppHeroStat(value: '${sum('impressions')}', label: 't2_sads_views'.tr),
-              AppHeroStat(value: '${sum('clicks')}', label: 't2_sads_clicks'.tr),
-            ],
-      tabs: [
-        AppTabItem(t('الكل', 'All')),
-        AppTabItem(t('بانتظار المراجعة', 'Waiting')),
-        AppTabItem(t('نشطة', 'Live')),
-        AppTabItem(t('مرفوضة', 'Rejected')),
-      ],
-      tab: statuses.indexOf(status).clamp(0, statuses.length - 1),
-      onTab: (i) => p.setFilter('status', statuses[i]),
-      body: Padding(
-        padding: SupPage.bodyPadding(context),
-        child: AppDataTable<Map<String, dynamic>>(
-          state: p.isLoading && first
-              ? AppTableState.loading
-              : p.error != null && first
-                  ? AppTableState.error
-                  : AppTableState.ready,
-          errorText: p.error,
-          onRetry: p.refresh,
-          rows: p.rows,
-          empty: AppEmpty(icon: Icons.ads_click_rounded, title: t('لا إعلانات بعد', 'No ads yet')),
-          hasMore: p.hasMore,
-          loadingMore: p.loadingMore,
-          onLoadMore: p.loadMore,
-          onRowTap: (a) => _edit(p, a),
-          columns: [
-            AppTableColumn<Map<String, dynamic>>(
-              key: 'title',
-              label: t('الإعلان', 'Ad'),
-              primary: true,
-              flex: 3,
-              cell: (context, a) {
-                final isTeacher = a['owner'] != null && a['owner_kind'] == 'teacher';
-                return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text('${a['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
-                  if (isTeacher) Text('${asMap(a['owner'])['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                ]);
-              },
-            ),
-            AppTableColumn<Map<String, dynamic>>(
-              key: 'status',
-              label: t('الحالة', 'Status'),
-              cell: (context, a) {
-                final st = '${a['status']}';
-                return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-                  AppStatusBadge(label: _adStatusLabel(st), tone: _adTone(st)),
-                  if (a['is_active'] == false && st != 'rejected') AppStatusBadge(label: t('متوقف', 'Off'), tone: AppTone.neutral),
-                ]);
-              },
-            ),
-            AppTableColumn<Map<String, dynamic>>(
-              key: 'stats',
-              label: t('الأداء', 'Performance'),
-              flex: 2,
-              cell: (context, a) => Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, children: [
-                _adStat(context, Icons.visibility_rounded, '${a['impressions'] ?? 0}'),
-                _adStat(context, Icons.ads_click_rounded, '${a['clicks'] ?? 0} · ${a['ctr'] ?? 0}%'),
-                _adStat(context, Icons.thumb_up_alt_outlined, '${a['likes'] ?? 0}'),
-                _adStat(context, Icons.thumb_down_alt_outlined, '${a['dislikes'] ?? 0}'),
-              ]),
-            ),
-            AppTableColumn<Map<String, dynamic>>(
-              key: 'cost',
-              label: t('التكلفة', 'Cost'),
-              showOnPhone: false,
-              cell: (context, a) {
-                final cost = a['cost'];
-                if (cost is! num || cost <= 0) return Text('—', style: AppType.meta(context));
-                return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  Text('$cost', style: AppType.row(context)),
-                  AppStatusBadge(label: a['paid'] == true ? t('مدفوع', 'Paid') : t('غير مدفوع', 'Not paid'), tone: a['paid'] == true ? AppTone.success : AppTone.warning, dense: true),
-                ]);
-              },
-            ),
-          ],
-          rowActions: (a) => [
-            if (a['status'] == 'pending') AppRowAction(icon: Icons.check_circle_rounded, label: t('موافقة', 'Approve'), onTap: () => _approve(p, a)),
-            if (a['status'] == 'pending') AppRowAction(icon: Icons.cancel_rounded, label: t('رفض', 'Reject'), onTap: () => _reject(p, a)),
-            AppRowAction(icon: Icons.edit_rounded, label: t('تعديل', 'Edit'), onTap: () => _edit(p, a)),
-            AppRowAction(icon: Icons.delete_outline_rounded, label: t('حذف', 'Delete'), danger: true, onTap: () => _delete(p, a)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _settings(BuildContext context) async {
-    final s = await OrgApi.i.getMap('$_base/settings');
-    if (s == null || !context.mounted) return;
-    bool enabled = s['teacher_ads_enabled'] == true, approval = s['requires_approval'] != false, busy = false;
-    final price = TextEditingController(text: '${s['price_per_day'] ?? 0}');
-    final days = TextEditingController(text: '${s['max_days'] ?? 30}');
-    String? priceErr, daysErr;
-    await showAppSheet<void>(context, (ctx) => StatefulBuilder(builder: (ctx, set) {
-          Future<void> save() async {
-            if (busy) return;
-            final pr = double.tryParse(price.text.trim());
-            final dy = int.tryParse(days.text.trim());
-            set(() {
-              priceErr = pr == null || pr < 0 ? t('أدخل سعرًا صحيحًا (0 = مجاني)', 'Enter a valid price (0 = free)') : null;
-              daysErr = dy == null || dy < 1 || dy > 365 ? t('أدخل عددًا من 1 إلى 365', 'Enter a number from 1 to 365') : null;
-            });
-            if (priceErr != null || daysErr != null) return;
-            set(() => busy = true);
-            final r = await OrgApi.i.put('$_base/settings', {
-              'teacher_ads_enabled': enabled, 'requires_approval': approval,
-              'price_per_day': pr, 'max_days': dy,
-            }, t('تم الحفظ', 'Saved'));
-            if (!ctx.mounted) return;
-            if (r != null) {
-              Navigator.pop(ctx);
-            } else {
-              set(() => busy = false);
-            }
-          }
-
-          Widget err(String? e) => e == null
-              ? const SizedBox.shrink()
-              : Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: Text(e, style: AppType.meta(ctx).copyWith(color: ctx.colors.danger)));
-          return AppSheetContent(title: t('إعلانات المعلمين', 'Teacher ads'), icon: Icons.tune_rounded, tone: AppTone.info, children: [
-            AppSwitchTile(
-                title: t('السماح للمعلمين بالإعلان', 'Allow teachers to advertise'),
-                subtitle: t('لطلاب كورساتهم فقط', 'To their own students only'),
-                value: enabled,
-                onChanged: (v) => set(() => enabled = v)),
-            AppSwitchTile(title: t('مراجعة كل إعلان قبل نشره', 'Review every ad before it goes live'), value: approval, onChanged: (v) => set(() => approval = v)),
-            AppNumberField(controller: price, label: t('السعر لكل يوم', 'Price per day'), min: 0, decimals: 2),
-            err(priceErr),
-            AppNumberField(controller: days, label: t('أقصى مدة (أيام)', 'Max duration (days)'), min: 0),
-            err(daysErr),
-            AppButton.primary(label: t('حفظ', 'Save'), busy: busy, expand: true, onPressed: busy ? null : save),
-          ]);
-        }));
-    disposeAfterRoute([price, days]);
-  }
-}
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  Teachers
