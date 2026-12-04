@@ -14,6 +14,7 @@ import 'package:flutter_education_app/features/home/teacher/teacher_home_extra.d
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_models.dart';
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_page.dart';
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_widgets.dart';
+import 'package:flutter_education_app/features/home/teacher/t1_home_cards.dart' show T1TasksCard;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';
@@ -185,7 +186,7 @@ void main() {
         ),
       )));
       await tester.pump(const Duration(milliseconds: 600));
-      expect(find.byType(TeacherTodoCard), findsOneWidget);
+      expect(find.byType(T1TasksCard), findsOneWidget);
       expect(find.byType(HomeStatStrip), findsNothing); // attendance / grading are on the to-do now
       await tester.pumpWidget(const SizedBox());
     });
