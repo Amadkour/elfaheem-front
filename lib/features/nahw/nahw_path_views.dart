@@ -6,7 +6,8 @@
 //   NahwExamplesView     the worked examples: each exercise filled in with its answer marked and its explanation
 //                        always shown; "Got it" finishes the stage
 //   NahwLockedView       a locked stage: what opens it, and the button to the stage that does
-//   NahwStageResultView  after Practice / Test: the score, then one card per exercise. A wrong one is open and shows
+//   NahwResultCard       the result card in three tiers (Stu2Nahw `step=result`, `state=mid|low`)
+//   NahwStageResultView  after Practice / Test: the result card, then one card per exercise. A wrong one is open and shows
 //                        the student's answer, the right answer and the explanation; a right one is folded (tap to
 //                        read its explanation). Calm tones: success and the warning amber, never the error red
 //   nahwAnswerText / nahwGivenText   the right answer / the student's answer as one line (pure)
@@ -17,7 +18,9 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show AutoDirText;
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_motion_kit.dart' show appMotionOff;
+import 'package:flutter_education_app/config/app_config.dart' show Trans;
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/app_motion_kit.dart' show appMotionOff, AppInkRing, AppPopIn;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/learn_kit/learn_kit.dart';
 
@@ -371,6 +374,155 @@ String nahwGivenText(NahwExercise e, NahwResponse? r) {
   return '';
 }
 
+/// The three result tiers of Stu2Nahw `step=result`: all right (ممتاز!), passed (بداية حلوة), not yet (جرّب مرة ثانية).
+enum NahwResultTier { high, mid, low }
+
+NahwResultTier nahwResultTier(int score, int max) => max > 0 && score >= max
+    ? NahwResultTier.high
+    : nahwPassed(score, max)
+        ? NahwResultTier.mid
+        : NahwResultTier.low;
+
+/// The result card (Stu2Nahw `step=result`, `state=mid|low`): the big ring with the percent, the tier's stamp, "3 of
+/// 4 right" with a line, the save state, then the tier's forward button and the quiet way back. Every way out of the
+/// old result screen stays: [onNext] (to the test / finished), [onReplay], [onDone], the save retry.
+class NahwResultCard extends StatelessWidget {
+  const NahwResultCard({
+    super.key,
+    required this.score,
+    required this.max,
+    this.saving = false,
+    this.saveError,
+    this.onRetrySave,
+    this.note,
+    this.onReplay,
+    this.onNext,
+    this.nextLabel,
+    this.onDone,
+  });
+
+  final int score, max;
+  final bool saving;
+  final String? saveError;
+  final VoidCallback? onRetrySave;
+  final String? note;
+  final VoidCallback? onReplay, onNext, onDone;
+  final String? nextLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final kit = c.kit;
+    final tier = nahwResultTier(score, max);
+    final pct = max <= 0 ? 0 : (score * 100 / max).round();
+    final tone = switch (tier) {
+      NahwResultTier.high => kit.accent(AppAccent.mint),
+      NahwResultTier.mid => kit.accent(AppAccent.sun),
+      NahwResultTier.low => kit.hotTone,
+    };
+    final ink = appInkOn(context, tone.ink, c.cardBg);
+    final (head, line) = switch (tier) {
+      NahwResultTier.high => ('s7q_res_high'.tr, 's7q_res_high_msg'.tr),
+      NahwResultTier.mid => ('s7q_res_mid'.tr, 's7q_res_mid_msg'.tr),
+      NahwResultTier.low => ('s7q_res_low'.tr, 's7q_res_low_msg'.tr),
+    };
+    final right = 's7q_res_right'.tr.replaceAll('{n}', appDigits('$score')).replaceAll('{t}', appDigits('$max'));
+    // the forward button: all right → on (next / done); passed → practise again; not yet → try again
+    final VoidCallback? primaryTap;
+    final String primaryLabel;
+    final Key primaryKey;
+    if (tier == NahwResultTier.high || onReplay == null) {
+      primaryTap = onNext ?? onDone;
+      primaryLabel = onNext != null ? (nextLabel ?? t('التالي', 'Next')) : 's7q_res_back'.tr;
+      primaryKey = ValueKey(onNext != null ? 'nahw.result.next' : 'learn.result.done');
+    } else {
+      primaryTap = onReplay;
+      primaryLabel = tier == NahwResultTier.mid ? 's7q_res_again_mid'.tr : 's7q_res_low'.tr;
+      primaryKey = const ValueKey('learn.result.replay');
+    }
+    final quiet = <Widget>[
+      if (primaryTap != onNext && onNext != null)
+        AppButton.ghost(key: const ValueKey('nahw.result.next'), label: nextLabel ?? t('التالي', 'Next'), onPressed: onNext),
+      if (tier == NahwResultTier.high && onReplay != null)
+        AppButton.ghost(label: t('أعد المرحلة', 'Do this stage again'), icon: Icons.replay_rounded, onPressed: onReplay),
+      if (primaryTap != onDone && onDone != null)
+        AppButton.ghost(key: const ValueKey('learn.result.done'), label: 's7q_res_back'.tr, onPressed: onDone),
+    ];
+    return AppPopIn(
+      child: AppCard(
+        key: const ValueKey('nahw.result.card'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          const SizedBox(height: AppSpace.sm),
+          Center(
+            child: AppInkRing(
+              value: max <= 0 ? 0 : score / max,
+              color: tone.color,
+              track: tone.tint,
+              size: AppDashSize.avatar * 2,
+              stroke: AppSpace.md,
+              center: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(appDigits('$pct%'),
+                    key: const ValueKey('learn.result.score'),
+                    maxLines: 1,
+                    style: AppType.display(context).copyWith(color: c.textDark)),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+          Center(
+            child: Semantics(
+              header: true,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xxs),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.tile),
+                  border: Border.all(color: ink, width: AppBorder.line),
+                ),
+                child: Text(head, textAlign: TextAlign.center, style: AppType.headline(context).copyWith(color: ink)),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Text('$right $line', textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.textMedium)),
+          if (note != null && note!.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(note!, textAlign: TextAlign.center, style: AppType.meta(context)),
+          ],
+          if (saving) ...[
+            const SizedBox(height: AppSpace.sm),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              SizedBox.square(
+                dimension: AppIconSize.sm,
+                child: CircularProgressIndicator(strokeWidth: AppBorder.strong, color: c.primary),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              Flexible(child: Text(t('جارٍ حفظ النتيجة…', 'Saving your result…'), style: AppType.meta(context))),
+            ]),
+          ],
+          if (saveError != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(saveError!, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.danger)),
+            if (onRetrySave != null)
+              Center(
+                child: AppButton.secondary(
+                  key: const ValueKey('learn.result.retry'),
+                  label: t('أعد محاولة الحفظ', 'Try saving again'),
+                  icon: Icons.refresh_rounded,
+                  onPressed: onRetrySave,
+                ),
+              ),
+          ],
+          const SizedBox(height: AppSpace.md),
+          if (primaryTap != null)
+            AppButton.hot(key: primaryKey, label: primaryLabel, expand: true, onPressed: primaryTap),
+          for (final q in quiet) Center(child: q),
+        ]),
+      ),
+    );
+  }
+}
+
 class NahwStageResultView extends StatelessWidget {
   const NahwStageResultView({
     super.key,
@@ -412,37 +564,19 @@ class NahwStageResultView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final byId = {for (final e in exercises) e.id: e};
-    final passed = nahwPassed(score, max);
     return ListView(padding: AppSpace.card, children: [
-      LearnResultView(
+      NahwResultCard(
         score: score,
         max: max,
-        stars: stars,
-        title: passed
-            ? (stage == 'test' ? t('نجحت في الاختبار', 'You passed the test') : t('نجحت في التدريب', 'You passed the practice'))
-            : t('اقتربت، راجع الشرح وحاول مرة أخرى', 'Nearly there: read the explanations and try again'),
         saving: saving,
         saveError: saveError,
         onRetrySave: onRetrySave,
         note: note,
-        onReplay: passed ? null : onReplay,
-        replayLabel: t('حاول مرة أخرى', 'Try again'),
-        onDone: onNext == null ? onDone : null,
+        onReplay: onReplay,
+        onNext: onNext,
+        nextLabel: nextLabel,
+        onDone: onDone,
       ),
-      if (onNext != null) ...[
-        AppSpace.gapSm,
-        AppButton.primary(
-          key: const ValueKey('nahw.result.next'),
-          label: nextLabel ?? t('التالي', 'Next'),
-          icon: Icons.arrow_forward_rounded,
-          expand: true,
-          onPressed: onNext,
-        ),
-        if (passed && onReplay != null)
-          Align(
-            child: AppButton.ghost(label: t('أعد المرحلة', 'Do this stage again'), icon: Icons.replay_rounded, onPressed: onReplay),
-          ),
-      ],
       AppSpace.gapLg,
       Text(t('إجاباتك واحدة واحدة', 'Your answers, one by one'), style: AppType.section(context)),
       AppSpace.gapSm,
