@@ -12,17 +12,17 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'sl_api.dart';
+import 'sl_daily_cards.dart' show SlStreakPill, slStreakText;
 import 'sl_models.dart';
 import 'sl_review_session.dart';
 import 'sl_store.dart';
@@ -304,8 +304,9 @@ class _SelfLearningPageState extends State<SelfLearningPage> {
     final s = _store.state;
     return SdArea(area: AppArea.quran, child: BasePage(
       width: AppWidth.reading,
-      appBar: ScreenAppBar(title: t('تعلّمي اليومي', 'My daily learning')),
-      child: SdHeroColumn(title: 'sd_h_daily'.tr, subtitle: 'sd_h_daily_d'.tr, icon: Icons.today_rounded, child: SafeArea(
+      appBar: AppHeader(title: t('دروسك اليومية', 'Your daily lessons')),
+      // the view draws its own hero (Stu2Quran screen=daily)
+      child: SafeArea(
         child: AppRefresh(
           onRefresh: () => _store.load(force: true),
           child: SlDailyView(
@@ -319,15 +320,19 @@ class _SelfLearningPageState extends State<SelfLearningPage> {
             onGotIt: _gotIt,
             submit: (id, choice, clientId) => _store.api.review(id, choice: choice, clientId: clientId),
             onReviewed: (item, right) => _store.reviewed(item, right: right),
+            onBack: () => Navigator.of(context).maybePop(),
           ),
         ),
-      )),
+      ),
     ));
   }
 }
 
-/// The page body over plain values.
-class SlDailyView extends StatelessWidget {
+/// The page body over plain values (Stu2Quran screen=daily): the hero (the streak pill, "Your daily lessons", the
+/// share learned as a ring, the subjects as tabs), then today's lessons in one card riding up, the review round as
+/// its own dark card (Start → the questions in a card → "You finished today's review"), and the student's switch and
+/// progress per subject under them.
+class SlDailyView extends StatefulWidget {
   const SlDailyView({
     super.key,
     required this.state,
@@ -340,6 +345,7 @@ class SlDailyView extends StatelessWidget {
     this.onSubjects,
     this.onGotIt,
     this.onReviewed,
+    this.onBack,
   });
 
   /// null = loading.
@@ -354,95 +360,287 @@ class SlDailyView extends StatelessWidget {
   final SlSubmit submit;
   final void Function(SlItem item, bool right)? onReviewed;
 
+  /// "Back to the Quran" on the off state (null: the button is not drawn).
+  final VoidCallback? onBack;
+
+  @override
+  State<SlDailyView> createState() => _SlDailyViewState();
+}
+
+class _SlDailyViewState extends State<SlDailyView> {
+  /// The subject tab: null = every subject.
+  String? _subject;
+
+  /// The review round is open (Start pressed).
+  bool _reviewing = false;
+
+  /// This round's answers (for the done card).
+  int _right = 0, _answered = 0;
+
+  /// The questions of the open round, kept while the store drops the answered ones.
+  List<SlItem> _round = const [];
+
+  static double _share(SlProgress p) {
+    final total = p.perSubject.values.fold(0, (a, s) => a + s.total);
+    final all = total > 0 ? total : p.learned + p.due;
+    return all <= 0 ? 0 : (p.learned / all).clamp(0.0, 1.0);
+  }
+
+  Widget _hero(BuildContext context, SlState s, List<String> subjects) {
+    final c = context.colors;
+    final v = _share(s.progress);
+    final pct = '${(v * 100).round()}%';
+    return AppHero(
+      title: t('دروسك اليومية', 'Your daily lessons'),
+      kicker: s.progress.streakDays > 0 ? slStreakText(s.progress.streakDays) : null,
+      kickerPill: true,
+      wipe: false,
+      headAction: Semantics(
+        label: t('اتعلّمت $pct', 'Learned $pct'),
+        child: ExcludeSemantics(
+          child: SizedBox.square(
+            dimension: AppDashSize.avatarSm,
+            child: Stack(alignment: Alignment.center, children: [
+              SizedBox.square(
+                dimension: AppDashSize.avatarSm,
+                child: CircularProgressIndicator(
+                  value: v,
+                  strokeWidth: AppSpace.xxs + AppSpace.xxs,
+                  strokeCap: StrokeCap.round,
+                  color: c.kit.warmOnDark,
+                  backgroundColor: c.heroGlass,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpace.xs),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(appDigits(pct), style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+      bottom: subjects.length < 2
+          ? null
+          : AppTabs(
+              key: const ValueKey('sl.subjects'),
+              expand: true,
+              items: [AppTabItem(t('الكل', 'All')), for (final x in subjects) AppTabItem(slSubjectLabel(x))],
+              index: _subject == null ? 0 : subjects.indexOf(_subject!) + 1,
+              onChanged: (i) => setState(() => _subject = i == 0 ? null : subjects[i - 1]),
+            ),
+    );
+  }
+
+  Widget _framed(Widget hero, List<Widget> cards) => ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
+        AppHeroOverlap(
+          hero: hero,
+          body: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var i = 0; i < cards.length; i++) ...[if (i > 0) AppSpace.gapMd, cards[i]],
+            ]),
+          ),
+        ),
+      ]);
+
+  /// Stu2Quran mode=off: the platform (or the school) has them off.
+  Widget _off(BuildContext context) => _framed(
+        AppHero(
+          title: t('الدروس اليومية مش متفعّلة عندك', 'Daily lessons are not on for you'),
+          subtitle: t('تقدر تحفظ وتسمّع مع معلمك عادي.', 'You can still memorize and recite with your teacher.'),
+          wipe: false,
+        ),
+        [
+          AppCard(
+            padding: AppSpace.card,
+            child: AppEmpty(
+              icon: Icons.calendar_today_rounded,
+              title: t('أول ما تتفعّل، هتلاقيها هنا', 'Once they are on, you find them here'),
+              actionLabel: widget.onBack == null ? null : t('رجوع للقرآن', 'Back to the Quran'),
+              onAction: widget.onBack,
+            ),
+          ),
+        ],
+      );
+
+  Widget _reviewCard(BuildContext context, List<SlItem> reviews) {
+    final c = context.colors;
+    return ClipRRect(
+      borderRadius: AppRadius.cardAll,
+      child: AppHeroSurface(
+        child: Padding(
+          padding: AppSpace.card,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              padding: const EdgeInsets.all(AppSpace.sm),
+              decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.tile)),
+              child: Icon(Icons.repeat_rounded, color: c.onHero, size: AppIconSize.lg),
+            ),
+            AppSpace.gapSm,
+            Text(t('جولة المراجعة', 'The review round'), style: AppType.pageTitle(context).copyWith(color: c.onHero)),
+            AppSpace.gapXs,
+            Text(t('${slReviewsText(reviews.length)} من دروس قبل كده، رجعتلك في وقتها.', '${slReviewsText(reviews.length)} from earlier lessons, back right on time.'),
+                style: AppType.body(context).copyWith(color: c.onHeroMuted)),
+            AppSpace.gapMd,
+            AppButton.hot(
+              key: const ValueKey('sl.review.start'),
+              label: t('ابدأ المراجعة', 'Start the review'),
+              icon: Icons.play_arrow_rounded,
+              expand: true,
+              size: AppButtonSize.lg,
+              onPressed: () => setState(() {
+                _reviewing = true;
+                _round = reviews;
+                _right = 0;
+                _answered = 0;
+              }),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Stu2Quran mode=done.
+  Widget _doneCard(BuildContext context, int streak) {
+    final c = context.colors;
+    final ok = c.kit.ok;
+    return AppCard(
+      padding: AppSpace.card,
+      child: Column(children: [
+        Container(
+          padding: const EdgeInsets.all(AppSpace.md),
+          decoration: BoxDecoration(color: ok.tint, shape: BoxShape.circle),
+          child: Icon(Icons.check_circle_outline_rounded, color: ok.color, size: AppIconSize.xl + AppIconSize.lg),
+        ),
+        AppSpace.gapMd,
+        Text(t('خلّصت مراجعة النهارده', "You finished today's review"), textAlign: TextAlign.center, style: AppType.headline(context)),
+        AppSpace.gapXs,
+        Text(
+            appDigits(t('$_right من $_answered صح. اللي غلطت فيه هيرجعلك بعد كام يوم.',
+                '$_right of $_answered right. What you missed comes back in a few days.')),
+            textAlign: TextAlign.center,
+            style: AppType.body(context)),
+        if (streak > 0) ...[AppSpace.gapSm, SlStreakPill(days: streak)],
+        AppSpace.gapMd,
+        AppButton.primary(
+          key: const ValueKey('sl.review.done'),
+          label: t('تم', 'Done'),
+          onPressed: () => setState(() => _reviewing = false),
+        ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final s = state;
-    final children = <Widget>[];
+    final s = widget.state;
     if (s == null) {
-      children.add(error != null ? AppErrorState(message: error, onRetry: onRetry) : const AppListSkeleton(items: 3, padding: EdgeInsets.zero));
-    } else if (!s.available) {
-      children.add(const SlOffState());
-    } else {
-      final subjects = s.subjects.isEmpty ? kSlSubjects : s.subjects;
-      children.add(SlSettingsCard(
-        enabled: s.enabled,
-        subjects: subjects,
-        canToggle: s.canToggle,
-        busy: saving,
-        onEnabled: onEnabled,
-        onSubjects: onSubjects,
-      ));
-      if (!s.enabled) {
-        children.addAll([
-          if (s.canToggle) AppSpace.gapMd,
-          AppEmpty(
+      return ListView(padding: AppSpace.card, children: [
+        widget.error != null
+            ? AppErrorState(message: widget.error, onRetry: widget.onRetry)
+            : const AppListSkeleton(items: 3, padding: EdgeInsets.zero),
+      ]);
+    }
+    if (!s.available) return _off(context);
+    final subjects = s.subjects.isEmpty ? kSlSubjects : s.subjects;
+    final settings = SlSettingsCard(
+      enabled: s.enabled,
+      subjects: subjects,
+      canToggle: s.canToggle,
+      busy: widget.saving,
+      onEnabled: widget.onEnabled,
+      onSubjects: widget.onSubjects,
+    );
+    final cards = <Widget>[];
+    if (!s.enabled) {
+      cards.addAll([
+        AppCard(
+          padding: AppSpace.card,
+          child: AppEmpty(
             key: const ValueKey('sl.paused'),
             icon: Icons.notifications_paused_rounded,
-            title: t('الدروس اليومية متوقفة عندك', 'Your daily lessons are off'),
+            title: t('الدروس اليومية واقفة عندك', 'Your daily lessons are off'),
             message: s.canToggle
-                ? t('شغّلها من الأعلى ليصلك درس قصير أو سؤال مراجعة بضع مرات في اليوم.',
-                    'Switch them on above to get a short lesson or a review question a few times a day.')
-                : t('تديرها إدارة المنصة أو مدرستك.', 'The platform or your school manages them.'),
+                ? t('شغّلها من تحت عشان يوصلك درس قصير أو سؤال مراجعة كام مرة في اليوم.',
+                    'Switch them on below to get a short lesson or a review question a few times a day.')
+                : t('بتديرها إدارة المنصة أو مدرستك.', 'The platform or your school manages them.'),
           ),
-        ]);
-      } else {
-        if (s.canToggle) children.add(AppSpace.gapMd);
-        children.add(AppCard(
+        ),
+        settings,
+      ]);
+      return _framed(_hero(context, s, subjects), cards);
+    }
+    final view = s.forSubjects(_subject == null ? null : {_subject!});
+    final reviews = [for (final r in view.reviews) if (r.question?.valid == true) r];
+    if (_reviewing) {
+      cards.add(AppCard(
+        padding: AppSpace.card,
+        child: SlReviewRunner(
+          items: _round,
+          submit: widget.submit,
+          onReviewed: (item, right) {
+            setState(() {
+              _answered++;
+              if (right) _right++;
+            });
+            widget.onReviewed?.call(item, right);
+          },
+          done: _doneCard(context, s.progress.streakDays),
+        ),
+      ));
+    } else {
+      if (view.lessons.isEmpty && reviews.isEmpty) {
+        cards.add(AppCard(
           padding: AppSpace.card,
+          child: AppEmpty(
+            key: const ValueKey('sl.caught_up'),
+            icon: Icons.task_alt_rounded,
+            title: t('خلّصت اللي عندك دلوقتي', "You're all caught up"),
+            message: t('الدرس الجاي هيوصلك بعدين النهارده، في أوقات النشاط.', 'The next one comes later today, during active hours.'),
+          ),
+        ));
+      }
+      if (view.lessons.isNotEmpty) {
+        cards.add(AppCard(
+          title: t('دروس اليوم', "Today's lessons"),
+          action: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Text(appDigits(slLessonsText(view.lessons.length)), style: AppType.meta(context)),
+          ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(t('تقدّمي', 'My progress'), style: AppType.section(context)),
-            AppSpace.gapSm,
-            SlProgressRing(progress: s.progress),
-            AppSpace.gapMd,
-            SlSubjectBars(progress: s.progress, subjects: subjects),
+            for (var i = 0; i < view.lessons.length; i++) ...[
+              if (i > 0) AppSpace.gapSm,
+              SlLessonCard(
+                item: view.lessons[i],
+                index: i,
+                busy: widget.busyLessons.contains(view.lessons[i].id),
+                onGotIt: widget.onGotIt == null ? null : () => widget.onGotIt!(view.lessons[i]),
+              ),
+            ],
           ]),
         ));
-        final reviews = [for (final r in s.reviews) if (r.question?.valid == true) r];
-        if (s.lessons.isEmpty && reviews.isEmpty) {
-          children.addAll([
-            AppSpace.gapMd,
-            AppEmpty(
-              key: const ValueKey('sl.caught_up'),
-              icon: Icons.task_alt_rounded,
-              title: t('أنهيت ما لديك الآن', "You're all caught up"),
-              message: t('يصلك الدرس التالي لاحقاً اليوم، في أوقات النشاط.', 'The next one comes later today, during active hours.'),
-            ),
-          ]);
-        }
-        if (s.lessons.isNotEmpty) {
-          children.add(AppSection(
-            title: t('دروس اليوم', "Today's lessons"),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (var i = 0; i < s.lessons.length; i++) ...[
-                if (i > 0) AppSpace.gapSm,
-                SlLessonCard(
-                  item: s.lessons[i],
-                  index: i,
-                  busy: busyLessons.contains(s.lessons[i].id),
-                  onGotIt: onGotIt == null ? null : () => onGotIt!(s.lessons[i]),
-                ),
-              ],
-            ]),
-          ));
-        }
-        if (reviews.isNotEmpty) {
-          children.add(AppSection(
-            title: t('المراجعة', 'Review'),
-            // no count here: the list shrinks as answers go in, while the runner keeps counting "2 of 2" (N16)
-            child: SlReviewRunner(
-              items: reviews,
-              submit: submit,
-              onReviewed: onReviewed,
-              done: AppEmpty(
-                icon: Icons.task_alt_rounded,
-                title: t('أنهيت المراجعة', 'Review done'),
-                message: t('أحسنت. تعود الأسئلة في موعدها لتثبت ما تعلّمته.', 'Well done. The questions come back on time to make it stick.'),
-              ),
-            ),
-          ));
-        }
       }
+      if (reviews.isNotEmpty) cards.add(_reviewCard(context, reviews));
     }
-    return ListView(padding: AppSpace.card, children: [...children, AppSpace.gapLg]);
+    // the switch and the progress per subject stay on the page, under today's work
+    cards.add(AppCard(
+      padding: AppSpace.card,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(t('تقدّمي', 'My progress'), style: AppType.section(context)),
+        AppSpace.gapSm,
+        SlProgressRing(progress: s.progress),
+        AppSpace.gapMd,
+        SlSubjectBars(progress: s.progress, subjects: subjects),
+      ]),
+    ));
+    cards.add(settings);
+    return _framed(_hero(context, s, subjects), cards);
   }
 }
+
+String slLessonsText(int n) =>
+    countText(n, ar1: 'درس واحد', ar2: 'درسين', arFew: '$n دروس', arMany: '$n درس', en1: '1 lesson', en: '$n lessons');
