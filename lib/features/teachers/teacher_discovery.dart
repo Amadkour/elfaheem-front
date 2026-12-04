@@ -29,6 +29,7 @@ import 'package:flutter_education_app/features/payments/points/points_card_check
 import 'package:flutter_education_app/features/rewards/coupon_field.dart';
 import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponQuote, CouponTarget, couponsOff;
 import 'package:flutter_education_app/features/store/store_models.dart' show StoreCheckout;
+import 'package:flutter_education_app/features/courses/student/list/stu_hero_search.dart';
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart';
@@ -184,7 +185,8 @@ class TeachersBrowseView extends StatelessWidget {
   final ValueChanged<TeacherProfile>? onOpen;
   final VoidCallback? onMine;
 
-  static const double _sideBySide = 420;
+  /// Below this the filters button drops under the search (the design keeps them side by side on a phone).
+  static const double _sideBySide = 280;
 
   Future<void> _more(BuildContext context) async {
     final f = await showAppSheet<TeacherFilters>(
@@ -201,17 +203,21 @@ class TeachersBrowseView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final extra = filters.count - (filters.subject == null ? 0 : 1);
     final hero = AppHero(
       title: 'sd_teachers_hero'.tr,
-      icon: Icons.person_search_outlined,
+      subtitle: 's7d_teachers_sub'.tr,
+      // the count as a glass chip on the title row (Stu2Teachers: "٣ معلم")
+      headAction: loading || items.isEmpty
+          ? null
+          : AppChip(label: appDigits(teachersText(total)), icon: Icons.groups_2_outlined, onHero: true),
       wipe: false, // the cards are dealt in (M5): the screen's one hero move
       // the filter button sits beside the search, never at the end of the scrolling chips (off-screen in RTL, D-1654)
       bottom: LayoutBuilder(builder: (context, box) {
-        final search = AppSearchField(
+        final search = StuHeroSearch(
           key: const ValueKey('teachers.search'),
           hint: 'sd_teachers_search'.tr,
+          debounce: const Duration(milliseconds: 350),
           onChanged: (q) => onFilters(filters.copyWith(q: q)),
         );
         final button = AppButton.hot(
@@ -228,12 +234,18 @@ class TeachersBrowseView extends StatelessWidget {
             Align(alignment: AlignmentDirectional.centerStart, child: button),
           ]);
         }
-        return Row(children: [Expanded(child: search), const SizedBox(width: AppSpace.xs), button]);
+        // a search row reads best at a form's width, at the hero's start (Stu2Teachers web)
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: AppWidth.form.max),
+            child: Row(children: [Expanded(flex: 2, child: search), const SizedBox(width: AppSpace.xs), Flexible(child: button)]),
+          ),
+        );
       }),
     );
-    final chips = AppCard(
-      padding: const EdgeInsets.all(AppSpace.sm),
-      child: SingleChildScrollView(
+    // the subject chips lead the one white card that holds the list (Stu2Teachers)
+    final chips = SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(children: [
           AppChip(
@@ -247,29 +259,25 @@ class TeachersBrowseView extends StatelessWidget {
             AppChip(
               key: ValueKey('teachers.subject.$s'),
               label: teacherSubjectLabel(s),
-              icon: teacherSubjectIcon(s),
               selected: filters.subject == s,
               onTap: () => onFilters(filters.copyWith(subject: filters.subject == s ? null : s)),
             ),
           ],
         ]),
-      ),
     );
     final Widget body;
     if (loading && items.isEmpty) {
       body = const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
     } else if (error != null && items.isEmpty) {
-      body = AppCard(child: AppErrorState(message: error, onRetry: onRetry));
+      body = AppErrorState(message: error, onRetry: onRetry);
     } else if (items.isEmpty) {
       final narrowed = filters.count > 0 || filters.q.isNotEmpty;
-      body = AppCard(
-        child: AppEmpty(
-          icon: Icons.person_search_outlined,
-          title: t('لا معلمين بهذه الشروط', 'No teachers match'),
-          message: t('خفّف التصفية أو جرّب مادة أخرى.', 'Loosen the filters or try another subject.'),
-          actionLabel: narrowed ? t('امسح التصفية', 'Clear the filters') : t('معلميّ', 'My teachers'),
-          onAction: narrowed ? () => onFilters(TeacherFilters.none) : onMine,
-        ),
+      body = AppEmpty(
+        icon: Icons.person_search_outlined,
+        title: t('لا معلمين بهذه الشروط', 'No teachers match'),
+        message: t('خفّف التصفية أو جرّب مادة أخرى.', 'Loosen the filters or try another subject.'),
+        actionLabel: narrowed ? t('امسح التصفية', 'Clear the filters') : t('معلميّ', 'My teachers'),
+        onAction: narrowed ? () => onFilters(TeacherFilters.none) : onMine,
       );
     } else {
       body = LayoutBuilder(builder: (context, box) {
@@ -308,15 +316,14 @@ class TeachersBrowseView extends StatelessWidget {
       child: AppRefresh(
         onRefresh: onRetry ?? () async {},
         child: SdHeroList(hero: hero, width: AppWidth.wide, children: [
-          chips,
-          const SizedBox(height: AppSpace.md),
-          if (!loading && items.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.sm),
-              child: Text(appDigits(teachersText(total)), style: AppType.meta(context).copyWith(color: c.textMedium)),
-            ),
-          body,
-          if (loadingMore) const AppListSkeleton(items: 1, padding: EdgeInsets.zero),
+          AppCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              chips,
+              const SizedBox(height: AppSpace.md),
+              body,
+              if (loadingMore) const AppListSkeleton(items: 1, padding: EdgeInsets.zero),
+            ]),
+          ),
         ]),
       ),
     );
@@ -458,14 +465,19 @@ class TeacherListCard extends StatelessWidget {
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // the initial on the solid colour, a soft lift in that colour (Stu2Teachers `.t-av`)
           ExcludeSemantics(
             child: p.avatarUrl != null && p.avatarUrl!.isNotEmpty
-                ? AppAvatar(name: initial, url: p.avatarUrl, size: AppTouch.primary)
+                ? AppAvatar(name: initial, url: p.avatarUrl, size: AppDashSize.avatarSm)
                 : Container(
-                    width: AppTouch.primary,
-                    height: AppTouch.primary,
+                    width: AppDashSize.avatarSm,
+                    height: AppDashSize.avatarSm,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: tone.color, borderRadius: BorderRadius.circular(AppRadius.tile)),
+                    decoration: BoxDecoration(
+                      color: tone.color,
+                      borderRadius: BorderRadius.circular(AppRadius.tile),
+                      boxShadow: AppShadow.button(context, tone.color),
+                    ),
                     child: Text(initial.isEmpty ? '؟' : initial.characters.first,
                         style: AppType.section(context).copyWith(color: sub.fg)),
                   ),
@@ -473,7 +485,7 @@ class TeacherListCard extends StatelessWidget {
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              UserText(block: false, p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+              UserText(block: false, p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
               if (p.gender != null)
                 Text(teacherGenderLabel(p.gender), style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600)),
               if (p.subjects.isNotEmpty)

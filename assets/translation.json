@@ -27755,5 +27755,12 @@
   "stu_learn_games": {"en": "Games", "ar": "الألعاب"},
   "stu_learn_quran": {"en": "Quran", "ar": "القرآن"},
   "stu_learn_nahw": {"en": "Nahw", "ar": "النحو"},
-  "stu_learn_store": {"en": "Store", "ar": "المتجر"}
+  "stu_learn_store": {"en": "Store", "ar": "المتجر"},
+  "s7d_explore_title": {"en": "Explore", "ar": "استكشف"},
+  "s7d_explore_courses": {"en": "New courses for you", "ar": "دورات جديدة لك"},
+  "s7d_explore_all_courses": {"en": "All courses", "ar": "كل الدورات"},
+  "s7d_explore_cta_title": {"en": "Not sure where to start?", "ar": "ما تدري من وين تبدأ؟"},
+  "s7d_explore_cta_sub": {"en": "Tell us what interests you and we will lay out the way", "ar": "قل لنا وش يهمك، ونرتّب لك الطريق"},
+  "s7d_explore_cta_btn": {"en": "Build my path", "ar": "ابنِ مساري"},
+  "s7d_teachers_sub": {"en": "Teachers for students, remote and in person", "ar": "معلمين للطلاب، عن بعد وحضوري"}
 }
