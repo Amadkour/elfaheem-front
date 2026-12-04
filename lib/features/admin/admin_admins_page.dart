@@ -35,7 +35,7 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_badges.dart';
 import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_data_table.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppBanner, AppEmpty;
+import 'package:flutter_education_app/design/app_kit.dart' show AppBanner, AppEmpty, AppHeroStat, AppWidth;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_username.dart';
 import '../auth/username.dart' show UsernameError;
@@ -336,6 +336,21 @@ class _AdminsViewState extends State<_AdminsView> {
     return null;
   }
 
+  /// The figures of the loaded rows (the whole list while it fits in one page, which a team of admins does).
+  List<AppHeroStat> _stats(AdminAdminsProvider p) {
+    if (p.items.isEmpty || p.hasActiveQuery) return const [];
+    final rows = [for (final r in p.items) AdminUser(r)];
+    final supers = rows.where((u) => u.role == 'super-admin').length;
+    final never = rows.where((u) => u.lastLogin == null).toList();
+    final off = rows.where((u) => !asBool(u.j['is_active'], true)).length;
+    return [
+      AppHeroStat(value: '$supers', label: 'admin_role_super_admin'.tr),
+      AppHeroStat(value: '${rows.length - supers}', label: 'admin_role_admin'.tr),
+      AppHeroStat(value: '${never.length}', label: 'a2i_adm_stat_never'.tr),
+      AppHeroStat(value: '$off', label: 'admin_inactive'.tr),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.watch<AdminAdminsProvider>();
@@ -358,70 +373,90 @@ class _AdminsViewState extends State<_AdminsView> {
       toolbarTrailing: Row(mainAxisSize: MainAxisSize.min, children: [
         AdminFilterButton(host: p, specs: _adminSpecs, sort: _adminSort),
       ]),
+      filters: [
+        AppTableFilter(
+          label: 'a2i_adm_role'.tr,
+          options: [('super_admin', 'admin_role_super_admin'.tr), ('admin', 'admin_role_admin'.tr)],
+          value: p.adv['admin_role'] as String?,
+          onChanged: (v) => v == null ? p.removeAdv(['admin_role']) : p.applyAdv({...p.adv, 'admin_role': v}, sortKey: p.sort),
+        ),
+      ],
       columns: [
         AppTableColumn<AdminUser>(
           key: 'name',
-          label: 'name_label'.tr,
+          label: 'a2i_adm_col_person'.tr,
           primary: true,
           sortable: true,
-          flex: 3,
-          cell: (ctx, u) => Row(children: [
-            AdminAvatar(name: u.name, url: u.imageUrl, size: 36),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(child: Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(ctx))),
-          ]),
-        ),
-        AppTableColumn<AdminUser>(
-          key: 'contact',
-          label: 'admin_email'.tr,
-          flex: 3,
+          flex: 4,
           cell: (ctx, u) {
             final uname = usernameFrom(u.j);
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(u.gmail.isEmpty ? '—' : u.gmail,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.row(ctx)),
-              if (uname != null)
-                Text('@$uname',
-                    maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(ctx)),
+            final contact = [if (u.gmail.isNotEmpty) u.gmail, if (uname != null) '@$uname'].join(' · ');
+            return Row(children: [
+              AdminAvatar(name: u.name, url: u.imageUrl, size: AppDashSize.glyph),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Row(children: [
+                    Flexible(child: Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(ctx))),
+                    if (u.id == me) ...[
+                      const SizedBox(width: AppSpace.xs),
+                      AppStatusBadge(label: 'a2i_adm_you'.tr, tone: AppTone.neutral, dense: true),
+                    ],
+                  ]),
+                  if (contact.isNotEmpty)
+                    Text(contact,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(ctx)),
+                ]),
+              ),
             ]);
           },
+        ),
+        AppTableColumn<AdminUser>(
+          key: 'role',
+          label: 'a2i_adm_role'.tr,
+          flex: 2,
+          cell: (ctx, u) => Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppStatusBadge(
+              label: u.role == 'super-admin' ? 'admin_role_super_admin'.tr : 'admin_role_admin'.tr,
+              tone: u.role == 'super-admin' ? AppTone.brand : AppTone.info,
+              dense: true,
+            ),
+          ),
+        ),
+        AppTableColumn<AdminUser>(
+          key: 'joined',
+          label: 'admin_joined'.tr,
+          sortable: true,
+          flex: 2,
+          showOnPhone: false,
+          hideBelow: AppWidth.content.max,
+          cell: (ctx, u) => Text(shortDate(u.createdAt), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(ctx)),
+        ),
+        AppTableColumn<AdminUser>(
+          key: 'last_login',
+          label: 'admin_last_login'.tr,
+          sortable: true,
+          flex: 3,
+          cell: (ctx, u) => Text(u.lastLogin == null ? 'a2i_adm_never'.tr : shortDateTime(u.lastLogin),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(ctx)),
         ),
         AppTableColumn<AdminUser>(
           key: 'status',
           label: 'status'.tr,
           flex: 2,
           cell: (ctx, u) {
-            final isSuperRow = u.role == 'super-admin';
             final active = asBool(u.j['is_active'], true);
-            return Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
-              AppStatusBadge(
-                label: isSuperRow ? 'admin_role_super_admin'.tr : 'admin_role_admin'.tr,
-                tone: isSuperRow ? AppTone.brand : AppTone.info,
+            final invited = u.lastLogin == null;
+            return Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppStatusBadge(
+                label: !active ? 'admin_inactive'.tr : (invited ? 'a2i_adm_not_in'.tr : 'exam_status_active'.tr),
+                tone: !active ? AppTone.warning : (invited ? AppTone.info : AppTone.success),
                 dense: true,
               ),
-              AppStatusBadge(
-                label: active ? 'exam_status_active'.tr : 'admin_inactive'.tr,
-                tone: active ? AppTone.success : AppTone.warning,
-                dense: true,
-              ),
-            ]);
+            );
           },
-        ),
-        AppTableColumn<AdminUser>.text(
-          key: 'joined',
-          label: 'admin_joined'.tr,
-          sortable: true,
-          flex: 2,
-          showOnPhone: false,
-          text: (u) => shortDate(u.createdAt),
-        ),
-        AppTableColumn<AdminUser>.text(
-          key: 'last_login',
-          label: 'admin_last_login'.tr,
-          sortable: true,
-          flex: 2,
-          showOnPhone: false,
-          text: (u) => shortDateTime(u.lastLogin),
         ),
       ],
       sortKey: _sortKey(p.sort),
@@ -490,6 +525,7 @@ class _AdminsViewState extends State<_AdminsView> {
         title: 'admin_admins'.tr,
         showBack: !widget.embedded,
         onRefresh: p.refresh,
+        stats: _stats(p),
         body: Padding(
         padding: AdminPage.bodyPadding(context),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -507,7 +543,7 @@ class _AdminsViewState extends State<_AdminsView> {
           Expanded(child: table),
         ]),
       ),
-        actions: [AppButton.primary(
+        actions: [AppButton.hot(
         key: const ValueKey('admins_add'),
         label: 'admin_add_admin'.tr,
         icon: Icons.admin_panel_settings_rounded,

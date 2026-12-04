@@ -120,8 +120,117 @@ Map<String, FakeHandler> a2iRewardsRoutes() => {
       'GET /api/v1/admin/rewards/champions': (_) => {'items': <Object>[], 'total': 0, 'has_more': false},
     };
 
+Map<String, dynamic> _person(int id, String name, String mail, String role,
+        {bool active = true, String? last, bool verified = true, String username = ''}) =>
+    {
+      'id': id,
+      'name': name,
+      'gmail': mail,
+      'phone': null,
+      'username': username.isEmpty ? null : username,
+      'role': role,
+      'image_url': null,
+      'is_active': active,
+      'is_verified': verified,
+      'email_verified': verified,
+      'created_at': '2026-03-0${id % 9 + 1}T09:00:00',
+      'last_login': last,
+      'login_times': last == null ? 0 : 40 + id,
+    };
+
+/// GET /api/v1/admin/users?role=admin: two super admins (the first is the signed-in one) and four admins.
+List<Map<String, dynamic>> a2iAdmins() => [
+      _person(1, 'سلطان مراد', 'sultan@nextbrain.site', 'super-admin', last: '2026-12-04T08:58:00', username: 'sultan'),
+      _person(2, 'هند عبد الله', 'hind@nextbrain.site', 'super-admin', last: '2026-12-04T08:00:00'),
+      _person(3, 'فهد القاضي', 'fahd@nextbrain.site', 'admin', last: '2026-12-04T08:20:00'),
+      _person(4, 'نورا سالم', 'noura@nextbrain.site', 'admin', last: '2026-12-03T14:00:00'),
+      _person(5, 'بدر حسين', 'badr@nextbrain.site', 'admin', last: '2026-12-01T10:00:00'),
+      _person(6, 'لمى شاكر', 'lama@nextbrain.site', 'admin', active: false, verified: false),
+    ];
+
+List<Map<String, dynamic>> _viewAsRows(String role) => switch (role) {
+      'teacher' => [
+          _person(21, 'ريم المالكي', 'reem.m@example.com', 'teacher', last: '2026-12-03T10:00:00'),
+          _person(22, 'خالد منصور', 'khaled@example.com', 'teacher', last: '2026-12-02T10:00:00'),
+        ],
+      'admin' => a2iAdmins(),
+      _ => [
+          _person(11, 'ريم الحربي', 'reem.h@example.com', 'student', last: '2026-12-04T07:00:00', username: 'reem'),
+          _person(12, 'ريما السبيعي', 'reema@example.com', 'student', last: '2026-12-02T07:00:00'),
+          _person(13, 'عمر فاروق', 'omar.f@example.com', 'student', active: false),
+          _person(14, 'سلمى يوسف', 'salma@example.com', 'student', last: '2026-11-30T07:00:00'),
+        ],
+    };
+
+Map<String, dynamic> _role(int id, String key, String ar, String en, List<String> perms, int admins, {bool builtin = false}) =>
+    {'id': id, 'key': key, 'name_ar': ar, 'name_en': en, 'builtin': builtin, 'permissions': perms, 'admins_count': admins};
+
+Map<String, dynamic> _group(String id, String ar, String en, List<(String, String, String)> items) => {
+      'id': id,
+      'title_ar': ar,
+      'title_en': en,
+      'items': [for (final i in items) {'key': i.$1, 'title_ar': i.$2, 'title_en': i.$3}],
+    };
+
+/// GET /api/v1/admin/roles: the catalog (four groups), the two built-in roles and two custom ones.
+Map<String, dynamic> a2iRoles() {
+  final catalog = [
+    _group('courses', 'الدورات والمحتوى', 'Courses and content', [
+      ('courses.view', 'عرض الدورات', 'See courses'),
+      ('courses.edit', 'تعديل ونشر', 'Edit and publish'),
+    ]),
+    _group('people', 'الطلاب والمعلمون', 'Students and teachers', [
+      ('people.view', 'عرض الحسابات', 'See accounts'),
+      ('people.edit', 'إضافة وتفعيل', 'Add and activate'),
+    ]),
+    _group('support', 'الدعم والشكاوى', 'Support and complaints', [
+      ('support.view', 'عرض الشكاوى', 'See complaints'),
+      ('support.reply', 'الرد والإغلاق', 'Reply and close'),
+    ]),
+    _group('money', 'المالية', 'Money', [
+      ('money.view', 'عرض الدخل والطلبات', 'See income and requests'),
+      ('money.pay', 'اعتماد ودفع', 'Approve and pay'),
+    ]),
+  ];
+  final all = [for (final g in catalog) for (final i in g['items'] as List) '${(i as Map)['key']}'];
+  return {
+    'catalog': catalog,
+    'roles': [
+      _role(1, 'super_admin', 'مشرف عام', 'Super admin', all, 2, builtin: true),
+      _role(2, 'admin', 'مشرف', 'Admin', [for (final k in all) if (!k.startsWith('money')) k], 2, builtin: true),
+      _role(3, 'finance', 'المالية', 'Finance', ['money.view', 'money.pay', 'people.view'], 1),
+      _role(4, 'support', 'الدعم', 'Support', ['support.view', 'support.reply', 'people.view'], 1),
+    ],
+    'admins': [
+      for (final a in a2iAdmins())
+        {
+          'id': a['id'],
+          'name': a['name'],
+          'role': a['role'],
+          'role_id': switch (a['id']) { 4 => 4, 5 => 3, _ => null },
+        },
+    ],
+  };
+}
+
+Map<String, FakeHandler> a2iPeopleRoutes() => {
+      'GET /api/v1/admin/users': (o) {
+        final rows = o.queryParameters['role'] == 'admin' && o.queryParameters['admin_role'] == null
+            ? a2iAdmins()
+            : o.queryParameters['admin_role'] == 'super_admin'
+                ? a2iAdmins().where((u) => u['role'] == 'super-admin').toList()
+                : o.queryParameters['admin_role'] == 'admin'
+                    ? a2iAdmins().where((u) => u['role'] == 'admin').toList()
+                    : _viewAsRows('${o.queryParameters['role']}');
+        return {'items': rows, 'total': rows.length, 'page': 1, 'size': 20, 'pages': 1};
+      },
+      'GET /api/v1/admin/roles': (_) => a2iRoles(),
+    };
+
+
 Map<String, FakeHandler> a2iRoutes() => {
       ...a2iRewardsRoutes(),
+      ...a2iPeopleRoutes(),
       'GET /api/v1/admin/fees': (_) => a2iFees(),
       'GET /api/v1/admin/settings': (_) => {'default_payment_provider': 'moyasar', 'platform_fee_percent': 15, 'max_devices': 2},
       'GET /api/v1/admin/payment-methods': (_) => a2iMethods(),
