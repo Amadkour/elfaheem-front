@@ -28780,5 +28780,11 @@
   "a2k_adm_role": {"en": "Role", "ar": "الدور"},
   "a2k_adm_role_sub": {"en": "Content, users, approvals and support", "ar": "المحتوى والمستخدمين والموافقات والدعم"},
   "a2k_adm_role_note": {"en": "New accounts start as admins; some pages stay with the super admin only.", "ar": "الحسابات الجديدة بتبدأ مشرفين، وفيه صفحات بتفضل للمشرف العام بس."},
-  "a2k_adm_active_sub": {"en": "Switched off, they can't sign in", "ar": "لو اتقفل مش هيقدر يدخل"}
+  "a2k_adm_active_sub": {"en": "Switched off, they can't sign in", "ar": "لو اتقفل مش هيقدر يدخل"},
+  "a2k_cert_kicker": {"en": "Certificate of completion", "ar": "شهادة إتمام"},
+  "a2k_cert_completed": {"en": "completed the course", "ar": "خلّص بنجاح دورة"},
+  "a2k_cert_progress": {"en": "Completion", "ar": "الإتمام"},
+  "a2k_cert_asked": {"en": "Asked", "ar": "طلبها"},
+  "a2k_cert_waiting": {"en": "Waiting", "ar": "مستني"},
+  "a2k_cert_reject_line": {"en": "The student gets a notice, with the reason if you write one.", "ar": "الطالب هيوصله إشعار، ومعاه السبب لو كتبته."}
 }

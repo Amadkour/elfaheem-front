@@ -285,10 +285,14 @@ class SupReasonView extends StatefulWidget {
     this.fieldLabel,
     this.hint,
     this.initial,
+    this.optional = false,
   });
 
   final String title, confirmLabel;
   final String? line, fieldLabel, hint, initial;
+
+  /// The reason may stay empty (Confirm is never disabled).
+  final bool optional;
   final List<String> reasons;
   final bool radio, framed;
   final ValueChanged<String> onConfirm;
@@ -329,7 +333,7 @@ class _SupReasonViewState extends State<SupReasonView> {
       header: true,
       child: Text(widget.title, style: (widget.framed ? AppType.section(context) : AppType.headline(context)).copyWith(color: c.textDark)),
     );
-    final ok = _reason.isNotEmpty;
+    final ok = widget.optional || _reason.isNotEmpty;
     final confirm = AppButton.danger(
       key: const ValueKey('sup_reason.ok'),
       label: widget.confirmLabel,
@@ -463,6 +467,7 @@ Future<String?> showSupReason(
   bool framed = false,
   String? fieldLabel,
   String? hint,
+  bool optional = false,
 }) =>
     showAppSheet<String>(
       context,
@@ -475,6 +480,7 @@ Future<String?> showSupReason(
         framed: framed,
         fieldLabel: fieldLabel,
         hint: hint,
+        optional: optional,
         onConfirm: (r) => Navigator.of(ctx).pop(r),
         onCancel: () => Navigator.of(ctx).pop(),
       ),

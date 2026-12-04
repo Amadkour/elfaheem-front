@@ -1,5 +1,5 @@
 // VISUAL review renders (tag visual, not a CI suite) of the admin people pages left for split k (reference rows
-// 029 links, 031 notices), 390x844 and 1100x900, Arabic (English for the main one).
+// 029 links, 031 notices, 037 certificate requests), 390x844 and 1100x900, Arabic (English for the main one).
 //
 //   flutter test test/visual/redesign/a2x/k/people_golden_test.dart --update-goldens [--plain-name links]
 @Tags(['visual'])
@@ -8,6 +8,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/admin/admin_parent_requests_page.dart';
 import 'package:flutter_education_app/features/admin/admin_requirements_page.dart';
+import 'package:flutter_education_app/features/certificates/certificate_requests_screen.dart';
 import 'package:flutter_education_app/features/parent/parent_link_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -44,4 +45,5 @@ void main() {
         await t.tap(find.byKey(const ValueKey('req.new')));
         await t.pumpAndSettle();
       }));
+  testWidgets('certificates', (t) => render(t, 'certificates', () => const CertificateRequestsScreen(), a1Routes()));
 }
