@@ -27920,5 +27920,14 @@
   "s7f_del_type": {"en": "Type DELETE to confirm", "ar": "اكتب «احذف» للتأكيد"},
   "s7f_del_word": {"en": "DELETE", "ar": "احذف"},
   "s7f_del_confirm": {"en": "Delete my account", "ar": "احذف حسابي"},
-  "s7f_del_back": {"en": "Go back", "ar": "تراجع"}
+  "s7f_del_back": {"en": "Go back", "ar": "تراجع"},
+  "sc_inbox_do_fill": {"en": "Fill in", "ar": "عبّه"},
+  "sc_inbox_do_choose": {"en": "Choose", "ar": "اختر"},
+  "sc_inbox_do_read": {"en": "Read", "ar": "اقرأ"},
+  "sc_inbox_do_review": {"en": "Review", "ar": "راجع"},
+  "sc_inbox_do_open": {"en": "Open", "ar": "افتحه"},
+  "sc_inbox_nearest_first": {"en": "Nearest due first", "ar": "الأقرب موعد أول"},
+  "sc_inbox_done_lately": {"en": "Done lately", "ar": "خلّصتها مؤخرًا"},
+  "sc_inbox_all": {"en": "All", "ar": "الكل"},
+  "sc_notif_mark_all": {"en": "Mark all read", "ar": "علّمها كلها مقروءة"}
 }

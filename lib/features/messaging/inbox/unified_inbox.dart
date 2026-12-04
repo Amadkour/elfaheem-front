@@ -42,7 +42,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
 
-import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, asMapList;
+import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, asMapList, t;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/ads/ads_pages.dart' show AdCard;
 import 'package:flutter_education_app/features/org/home_org_mix.dart' show showPlatformRequirement;
 import 'package:flutter_education_app/features/org/org_terms_pages.dart' show TermCard;
@@ -464,6 +465,114 @@ class InboxCard extends StatelessWidget {
   }
 }
 
+/// A student's inbox row (Stu1Comm screen=inbox): the kind box, the due pill over the title, "what · from where" on
+/// one line, and the ONE action as a pill on the end ("Fill in", "Open", "Choose", "Read"; hot when overdue). A done
+/// row shows its status pill there instead.
+class InboxActionRow extends StatelessWidget {
+  const InboxActionRow({super.key, required this.item, required this.onTap});
+  final InboxItem item;
+  final VoidCallback onTap;
+
+  static String verb(InboxItem x) => switch (x.kind) {
+        'form' => 'sc_inbox_do_fill'.tr,
+        'availability' || 'department_choice' => 'sc_inbox_do_choose'.tr,
+        'complaint_reply' || 'announcement' || 'terms' => 'sc_inbox_do_read'.tr,
+        'approval' => 'sc_inbox_do_review'.tr,
+        _ => 'sc_inbox_do_open'.tr,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = c.kit;
+    final x = item;
+    final now = DateTime.now();
+    final u = inboxUrgency(x, now);
+    final overdue = u == 'overdue' && x.segment != InboxSegment.done;
+    final countdown = inboxCountdown(x, now);
+    final pillText = x.segment == InboxSegment.done
+        ? (x.createdAt == null ? null : relTime(x.createdAt!.toUtc().toIso8601String()))
+        : countdown ?? (x.createdAt == null ? null : relTime(x.createdAt!.toUtc().toIso8601String()));
+    final pillTone = overdue ? k.error : (u == 'due_soon' ? k.warn : null);
+    final box = switch (x.kind) {
+      'form' => k.error,
+      'exam' => k.accent(AppAccent.grape),
+      'availability' => k.accent(AppAccent.sky),
+      'complaint_reply' => k.accent(AppAccent.pink),
+      _ => AppAreaScope.of(context).tone,
+    };
+    final where = _orgLine(x);
+    final meta = [_kindLabel(x), if (where.isNotEmpty) where].join(t('، ', ', '));
+    final status = _statusChip(context, x);
+    final Widget end;
+    if (x.segment == InboxSegment.done) {
+      end = status == null ? Icon(Icons.chevron_right_rounded, color: c.textLight) : AppTag(status.$1, status.$2);
+    } else if (overdue) {
+      end = AppButton.hot(label: verb(x), size: AppButtonSize.sm, onPressed: onTap);
+    } else {
+      end = AppButton.secondary(label: verb(x), size: AppButtonSize.sm, onPressed: onTap);
+    }
+    final boxed = x.segment != InboxSegment.done;
+    return Semantics(
+      button: true,
+      label: _title(x),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: AppRadius.cardAll,
+          onTap: onTap,
+          child: Ink(
+            decoration: !boxed
+                ? null
+                : BoxDecoration(
+                    color: overdue ? k.error.tint : c.cardBg,
+                    borderRadius: AppRadius.cardAll,
+                    border: Border.all(color: overdue ? k.error.color.withValues(alpha: 0.35) : k.line, width: AppBorder.hairline),
+                  ),
+            child: Padding(
+              padding: boxed ? const EdgeInsets.all(AppSpace.md) : const EdgeInsets.symmetric(vertical: AppSpace.sm),
+              child: Row(children: [
+                Container(
+                  width: AppTouch.min,
+                  height: AppTouch.min,
+                  decoration: BoxDecoration(color: boxed ? box.tint : c.inputBg, borderRadius: BorderRadius.circular(AppRadius.control)),
+                  child: Icon(_kindIcon(x), color: boxed ? box.ink : c.textMedium, size: AppIconSize.md),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (boxed && pillText != null) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
+                        decoration: BoxDecoration(color: pillTone?.tint ?? c.inputBg, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                        child: Text(appDigits(pillText),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.meta(context).copyWith(color: pillTone?.ink ?? c.textMedium, fontWeight: FontWeight.w600)),
+                      ),
+                      const SizedBox(height: AppSpace.xxs),
+                    ],
+                    Text(_title(x), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+                    const SizedBox(height: AppSpace.xxs / 2),
+                    Text(boxed ? meta : (pillText == null ? meta : appDigits(pillText)),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                    if (boxed && x.required && x.segment == InboxSegment.todo) ...[
+                      const SizedBox(height: AppSpace.xxs),
+                      AppTag('inbox_mandatory'.tr, c.danger, icon: Icons.priority_high_rounded),
+                    ],
+                  ]),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                end,
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Meta extends StatelessWidget {
   const _Meta({required this.icon, required this.text, required this.color, this.ltr = false});
   final IconData icon;
@@ -697,9 +806,15 @@ Widget _segmentEmpty(InboxSegment s) {
 /// offers), each under a small heading when more than one of them has rows. Skeleton while the first answer is on
 /// its way, a retry on failure, [empty] (else the first segment's) when there is nothing; pull to refresh.
 class InboxSegmentList extends StatelessWidget {
-  const InboxSegmentList({super.key, required this.controller, required this.segments, this.empty, this.onChanged});
+  const InboxSegmentList(
+      {super.key, required this.controller, required this.segments, this.empty, this.onChanged, this.boxed = false, this.onAllDone});
 
   final InboxController controller;
+
+  /// The student's page (Stu1Comm): each group in one card titled with its name ("nearest due first" on To do), the
+  /// rows as [InboxActionRow]; on To do, the last done items under it in a "Done lately" card with "All" ([onAllDone]).
+  final bool boxed;
+  final VoidCallback? onAllDone;
   final List<InboxSegment> segments;
   final Widget? empty;
 
@@ -727,6 +842,52 @@ class InboxSegmentList extends StatelessWidget {
           body = const AppListSkeleton(items: 3, padding: EdgeInsets.symmetric(horizontal: AppSpace.md));
         } else if (c.failed) {
           body = AppEmpty(icon: Icons.wifi_off_rounded, title: 'inbox_failed'.tr, actionLabel: 'inbox_retry'.tr, onAction: c.load);
+        } else if (boxed) {
+          Widget rowOf(InboxItem x) => x.kind == 'ad' ? _inboxRow(context, c, x, () => _open(context, x))
+              : InboxActionRow(item: x, onTap: () => _open(context, x));
+          final recent = segments.contains(InboxSegment.todo) && !segments.contains(InboxSegment.done)
+              ? c.of(InboxSegment.done).take(2).toList()
+              : const <InboxItem>[];
+          body = Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (filled.isEmpty) AppCard(child: empty ?? _segmentEmpty(segments.first)),
+              for (final (gi, (s, rows)) in filled.indexed) ...[
+                if (gi > 0) AppSpace.gapMd,
+                AppCard(
+                  title: inboxSegmentLabel(s),
+                  action: s == InboxSegment.todo
+                      ? Align(alignment: AlignmentDirectional.centerEnd, child: Text('sc_inbox_nearest_first'.tr, style: AppType.meta(context)))
+                      : null,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (final (i, x) in rows.indexed) ...[
+                      if (i > 0) s == InboxSegment.done
+                          ? Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: context.colors.kit.line)
+                          : AppSpace.gapSm,
+                      gi == 0 ? AppReveal(index: i, group: 'inbox-${s.name}', cap: 5, child: rowOf(x)) : rowOf(x),
+                    ],
+                  ]),
+                ),
+              ],
+              if (recent.isNotEmpty) ...[
+                AppSpace.gapMd,
+                AppCard(
+                  title: 'sc_inbox_done_lately'.tr,
+                  action: onAllDone == null
+                      ? null
+                      : Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: AppButton.ghost(label: 'sc_inbox_all'.tr, size: AppButtonSize.sm, onPressed: onAllDone)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (final (i, x) in recent.indexed) ...[
+                      if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: context.colors.kit.line),
+                      rowOf(x),
+                    ],
+                  ]),
+                ),
+              ],
+            ]),
+          );
         } else if (filled.isEmpty) {
           body = empty ?? _segmentEmpty(segments.first);
         } else {
