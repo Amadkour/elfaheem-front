@@ -5,8 +5,8 @@
 //
 //   the header's quick actions   Edit · Message · View as (super admins)
 //   the courses section          Enrol; on a course: Remove (with the reason it is recorded under) · Allow resubscribe
-//   the sections under the data  Subscription (Grant) · Account · Devices · Controls (verify, reset MFA, deactivate,
-//                                delete)
+//   the sections under the data  Subscription & payments (Grant) · Account & devices · Controls (verify, reset MFA,
+//                                deactivate, delete in the dashed danger box) — redesign A2 (AdmStudents)
 //
 // Loaded on demand through loadStudentManage (design/master_detail/student_detail.dart): `deferred`, so learners and
 // teachers never download it. Reads and writes `/api/v1/admin/users/{id}` through AdminUsersProvider.
@@ -17,6 +17,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/entities/entity_models.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/master_detail/entity_detail_view.dart';
 import 'package:flutter_education_app/design/master_detail/entity_specs.dart';
@@ -32,6 +33,7 @@ import 'admin_providers.dart';
 import 'admin_send_message_page.dart';
 import 'admin_users_page.dart' show openAdminUserForm;
 import 'admin_view_as_page.dart' show startViewAs;
+import 'sup/sup_parts_g.dart';
 
 /// See [loadStudentManage].
 StudentManage createStudentManage(EntityRef student, {required VoidCallback onChanged, required VoidCallback onDeleted}) =>
@@ -144,7 +146,7 @@ class _AdminStudentManage extends StudentManage {
           icon: Icons.add_rounded,
           size: AppButtonSize.sm,
           onPressed: () async {
-            final course = await _pickCourse(context, _p);
+            final course = await _pickCourse(context, _p, student.name);
             if (course != null && await _p.enroll(student.id, course.id)) await _changed();
           },
         );
@@ -191,8 +193,8 @@ class _AdminStudentManage extends StudentManage {
   @override
   List<Widget> sections(BuildContext context) {
     final d = _detail;
-    Widget card(String key, IconData icon, Widget child, {Widget? trailing}) => EntitySectionCard(
-          spec: EntitySectionSpec(key, icon: icon, titleKey: key, shape: EntitySectionShape.block),
+    Widget card(String key, String title, IconData icon, Widget child, {Widget? trailing}) => EntitySectionCard(
+          spec: EntitySectionSpec(key, icon: icon, titleKey: title, shape: EntitySectionShape.block),
           trailing: trailing,
           child: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs), child: child),
         );
@@ -200,6 +202,7 @@ class _AdminStudentManage extends StudentManage {
       return [
         card(
           'admin_controls',
+          'a2g_controls',
           Icons.admin_panel_settings_outlined,
           _loading
               ? const AppListSkeleton(items: 2, padding: EdgeInsets.zero)
@@ -208,77 +211,81 @@ class _AdminStudentManage extends StudentManage {
       ];
     }
     final u = d.user;
-    final sub = d.subscriptions.isEmpty ? null : d.subscriptions.first;
+    // redesign A2 (AdmStudents, the reference's tabs folded into the detail's one scroll): Subscription & payments,
+    // Account & devices, then the controls with the danger zone
     return [
-      card(
-        'admin_subscription',
-        Icons.card_membership_rounded,
-        sub == null
-            ? Text('admin_no_subscription'.tr, style: AppType.body(context))
-            : EntityFactGrid([
-                EntityFact('status'.tr, subscriptionStatusLabel(sub.status)),
-                EntityFact('admin_plan'.tr, planLabel(sub.planCode)),
-                EntityFact('admin_from'.tr, shortDate(sub.startsAt)),
-                EntityFact('admin_until'.tr, shortDate(sub.endsAt)),
-                EntityFact('admin_amount'.tr, money(sub.amount, sub.currency)),
-              ]),
-        trailing: AppButton.tonal(
-          key: const ValueKey('md.student.grant'),
-          label: 'admin_grant'.tr,
-          icon: Icons.card_giftcard_rounded,
-          size: AppButtonSize.sm,
-          onPressed: () async {
-            await _grantDialog(context, _p, u.id);
-            await _changed();
-          },
-        ),
-      ),
-      card(
-        'admin_profile_2',
-        Icons.badge_outlined,
-        EntityFactGrid([
-          EntityFact(
-              'status'.tr,
-              u.pendingDeletion
-                  ? 'admin_pending_deletion'.tr
-                  : (u.isActive ? 'exam_status_active'.tr : 'admin_inactive'.tr)),
-          EntityFact('md_p4_verified'.tr, u.isVerified ? 'md_p4_yes'.tr : 'md_p4_no'.tr),
-          EntityFact('country'.tr, u.country.isEmpty ? '—' : u.country),
-          EntityFact('admin_birth_date'.tr, shortDate(u.dob)),
-          EntityFact('admin_logins'.tr, '${u.loginTimes}'),
-        ]),
-      ),
-      card(
-        'admin_devices',
-        Icons.devices_rounded,
-        _devices(context, d, u),
-        trailing: d.devices.isEmpty
-            ? null
-            : AppButton.ghost(
-                key: const ValueKey('md.student.reset_devices'),
-                label: 'admin_reset_all'.tr,
-                size: AppButtonSize.sm,
-                onPressed: () async {
-                  final ok = await confirm(context, message: 'admin_remove_all_devices_and_reset_the'.tr, danger: true);
-                  if (ok && await _p.resetDevices(u.id)) await _changed();
-                },
-              ),
-      ),
-      card('admin_controls', Icons.admin_panel_settings_outlined, _controls(context, u)),
+      card('admin_subscription', 'a2g_sub_pay', Icons.card_membership_rounded, _subscription(context, d, u)),
+      card('admin_devices', 'a2g_account_devices', Icons.devices_rounded, _account(context, d, u)),
+      card('admin_controls', 'a2g_controls', Icons.admin_panel_settings_outlined, _controls(context, u)),
     ];
   }
 
-  Widget _devices(BuildContext context, UserDetail d, AdminUser u) {
-    if (d.devices.isEmpty) return Text('admin_no_registered_devices'.tr, style: AppType.body(context));
+  Widget _subscription(BuildContext context, UserDetail d, AdminUser u) {
+    final sub = d.subscriptions.isEmpty ? null : d.subscriptions.first;
+    final left = _daysLeft(sub);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (var i = 0; i < d.devices.length; i++) ...[
-        if (i > 0) const SizedBox(height: AppSpace.xs),
-        // redesign A1 (AdmStudents account tab): each device a kit tile with its own sign-out
-        AppTile(
-          dense: true,
-          icon: Icons.phone_android_rounded,
+      AdmSubHero(
+        title: 'a2g_sub_title'.tr,
+        badge: sub == null ? null : _subBadge(sub.status),
+        empty: 'admin_no_subscription'.tr,
+        facts: sub == null
+            ? const []
+            : [
+                ('a2g_plan'.tr, planLabel(sub.planCode)),
+                ('a2g_from'.tr, _day(sub.startsAt)),
+                ('a2g_until'.tr, _day(sub.endsAt)),
+                ('a2g_amount'.tr, sub.grantedByAdmin ? 'a2g_admin_grant'.tr : money(sub.amount, sub.currency)),
+                ('a2g_method'.tr, _method(sub)),
+                if (left != null) ('a2g_left'.tr, daysText(left)),
+              ],
+        actions: [
+          AdmHeroSolidButton(
+            key: const ValueKey('md.student.grant'),
+            label: 'a2g_grant_sub'.tr,
+            icon: Icons.add_rounded,
+            onTap: () async {
+              if (await _grantSheet(context, _p, u, sub) && !_disposed) await _changed();
+            },
+          ),
+        ],
+      ),
+      // the history is the detail's own Subscriptions section (lib/design), not repeated here
+    ]);
+  }
+
+  Widget _account(BuildContext context, UserDetail d, AdminUser u) {
+    String verified(String key) => !u.j.containsKey(key)
+        ? '—'
+        : (u.j[key] == true ? 'a2g_verified'.tr : 'a2g_not_verified'.tr);
+    final switched = d.lastDeviceSwitchAt;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AdmFactGrid(facts: [
+        AdmFact(label: 'a2g_country'.tr, value: u.country),
+        AdmFact(label: 'a2g_birth'.tr, value: _day(u.dob)),
+        AdmFact(label: 'a2g_logins'.tr, value: '${u.loginTimes}'),
+        AdmFact(label: 'a2g_col_joined'.tr, value: _day(u.createdAt)),
+        AdmFact(label: 'a2g_email_fact'.tr, value: verified('email_verified')),
+        AdmFact(label: 'a2g_phone_fact'.tr, value: verified('phone_verified')),
+      ]),
+      const SizedBox(height: AppSpace.md),
+      AdmSecHeading(
+        title: 'a2g_devices'.tr,
+        note: switched == null ? null : mdText('a2g_last_switch', {'d': _ago(switched)}),
+      ),
+      if (d.devices.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+          child: Text('admin_no_registered_devices'.tr, style: AppType.body(context)),
+        ),
+      for (var i = 0; i < d.devices.length; i++)
+        AdmListLine(
+          icon: _deviceIcon(d.devices[i].deviceName),
           title: d.devices[i].deviceName,
-          subtitle: '${'admin_since'.tr} ${shortDate(d.devices[i].boundAt)}',
+          line: [
+            mdText('a2g_since', {'d': _day(d.devices[i].boundAt, pattern: 'd MMMM')}),
+            if (d.devices[i].lastSeenAt != null) mdText('a2g_last_used', {'d': _ago(d.devices[i].lastSeenAt)}),
+          ].join(t('، ', ', ')),
+          last: i == d.devices.length - 1,
           trailing: AppIconButton(
             key: ValueKey('md.student.device.${d.devices[i].id}'),
             icon: Icons.delete_outline_rounded,
@@ -288,10 +295,18 @@ class _AdminStudentManage extends StudentManage {
             },
           ),
         ),
-      ],
-      if (d.lastDeviceSwitchAt != null) ...[
-        const SizedBox(height: AppSpace.xs),
-        Text('${'admin_last_switch'.tr}: ${shortDate(d.lastDeviceSwitchAt)}', style: AppType.meta(context)),
+      if (d.devices.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.sm),
+        AppButton.secondary(
+          key: const ValueKey('md.student.reset_devices'),
+          label: 'a2g_reset_devices'.tr,
+          icon: Icons.sync_rounded,
+          expand: true,
+          onPressed: () async {
+            final ok = await confirm(context, message: 'admin_remove_all_devices_and_reset_the'.tr, danger: true);
+            if (ok && await _p.resetDevices(u.id)) await _changed();
+          },
+        ),
       ],
     ]);
   }
@@ -334,87 +349,225 @@ class _AdminStudentManage extends StudentManage {
             onPressed: () => confirmResetUserMfa(context, userId: u.id, name: u.name),
           ),
       ]),
-      // danger zone: only Deactivate and Delete are red
-      Divider(height: AppSpace.xl, thickness: AppBorder.hairline, color: context.colors.divider),
-      Text(t('منطقة الخطر', 'Danger zone'), style: AppType.label(context).copyWith(color: context.colors.danger)),
-      const SizedBox(height: AppSpace.xs),
-      Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
-        if (u.isActive)
+      const SizedBox(height: AppSpace.md),
+      // the reference's dashed danger box: only Deactivate and Delete are red
+      AdmDangerZone(
+        title: 'a2g_danger'.tr,
+        line: 'a2g_danger_line'.tr,
+        actions: [
+          if (u.isActive)
+            AppButton.danger(
+              key: const ValueKey('admin.user_deactivate'),
+              dangerOutline: true,
+              label: 'admin_deactivate_account'.tr,
+              icon: Icons.block_rounded,
+              onPressed: () async {
+                final ok = await confirm(context, message: '${u.name}\n${'admin_deactivate_this_account'.tr}', danger: true);
+                if (ok && await _p.setActive(u.id, false)) await _changed();
+              },
+            ),
           AppButton.danger(
-            key: const ValueKey('admin.user_deactivate'),
+            key: const ValueKey('admin.user_delete'),
             dangerOutline: true,
-            label: 'admin_deactivate_account'.tr,
-            icon: Icons.block_rounded,
+            label: 'delete'.tr,
+            icon: Icons.delete_outline_rounded,
             onPressed: () async {
-              final ok = await confirm(context, message: '${u.name}\n${'admin_deactivate_this_account'.tr}', danger: true);
-              if (ok && await _p.setActive(u.id, false)) await _changed();
+              final ok = await confirm(context,
+                  message: '${u.name}\n${'admin_permanently_delete_this_user_this'.tr}', danger: true);
+              if (ok && await _p.remove(u.id)) onDeleted();
             },
           ),
-        AppButton.danger(
-          key: const ValueKey('admin.user_delete'),
-          dangerOutline: true,
-          label: 'delete'.tr,
-          icon: Icons.delete_outline_rounded,
-          onPressed: () async {
-            final ok = await confirm(context,
-                message: '${u.name}\n${'admin_permanently_delete_this_user_this'.tr}', danger: true);
-            if (ok && await _p.remove(u.id)) onDeleted();
-          },
-        ),
-      ]),
+        ],
+      ),
     ]);
   }
 }
 
+// ── small readers ────────────────────────────────────────────────────────────
+
+DateTime? _utc(String? iso) {
+  final d = iso == null ? null : DateTime.tryParse(iso);
+  return d == null ? null : (d.isUtc ? d : d.toUtc());
+}
+
+/// "26 August 2026" on the platform's calendar; "—" without a date.
+String _day(String? iso, {String pattern = 'd MMMM y'}) {
+  final d = _utc(iso);
+  return d == null ? '—' : AppTime.date(d, pattern: pattern);
+}
+
+String _ago(String? iso) {
+  final d = _utc(iso);
+  return d == null ? '—' : mdAgo(d);
+}
+
+/// The days an active subscription still has; null when it is not running.
+int? _daysLeft(SubInfo? s) {
+  final end = _utc(s?.endsAt);
+  if (s == null || s.status != 'active' || end == null) return null;
+  final left = end.difference(DateTime.now().toUtc()).inDays;
+  return left < 0 ? 0 : left;
+}
+
+String _method(SubInfo s) {
+  final m = s.paymentMethod;
+  if (s.grantedByAdmin || m == 'admin') return 'a2g_admin_grant'.tr;
+  return m == null || m.isEmpty ? '—' : paymentMethodLabel(m);
+}
+
+Widget _subBadge(String status) => AppStatusBadge(
+      label: subscriptionStatusLabel(status),
+      dense: true,
+      tone: switch (status) {
+        'active' => AppTone.success,
+        'pending' => AppTone.warning,
+        'rejected' => AppTone.danger,
+        _ => AppTone.neutral,
+      },
+    );
+
+IconData _deviceIcon(String name) {
+  final n = name.toLowerCase();
+  if (n.contains('mac') || n.contains('windows') || n.contains('laptop') || n.contains('لابتوب')) {
+    return Icons.laptop_rounded;
+  }
+  if (n.contains('ipad') || n.contains('tab')) return Icons.tablet_android_rounded;
+  return Icons.phone_iphone_rounded;
+}
+
 // ── sheets ───────────────────────────────────────────────────────────────────
 
-Future<void> _grantDialog(BuildContext context, AdminUsersProvider p, int userId) async {
-  final daysCtrl = TextEditingController();
-  String plan = 'monthly';
-  await showDialog<void>(
-    context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setS) => Directionality(
-        textDirection: dir,
-        child: AlertDialog(
-          scrollable: true,
-          title: Text('admin_grant_subscription'.tr, style: AppType.section(ctx)),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            ChoiceRow<String>(
-              options: {
-                'monthly': 'admin_monthly'.tr,
-                'yearly': 'admin_yearly'.tr,
-                'custom': 'admin_custom_days'.tr,
-              },
-              value: plan,
-              onChanged: (v) => setS(() => plan = v),
-            ),
-            if (plan == 'custom')
+/// The sheet's pinned footer: the one filled button, Cancel beside it.
+Widget _footer(BuildContext context, Widget primary) => DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.colors.divider, width: AppBorder.hairline)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Row(children: [
+          Expanded(child: primary),
+          AppSpace.gapSm,
+          AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.pop(context)),
+        ]),
+      ),
+    );
+
+/// Grant a subscription (the reference's `منح اشتراك`): monthly / yearly / custom days as radio cards, each with the
+/// day it ends (a running subscription is extended from its end, as the server does), the reason, then Grant.
+/// True when the server granted it.
+Future<bool> _grantSheet(BuildContext context, AdminUsersProvider p, AdminUser u, SubInfo? current) async {
+  final granted = await showAppSheet<bool>(
+    context,
+    (ctx) => AdminGrantSheet(provider: p, user: u, current: current),
+  );
+  return granted == true;
+}
+
+/// The grant sheet's body; public for the layout harness.
+class AdminGrantSheet extends StatefulWidget {
+  const AdminGrantSheet({super.key, required this.provider, required this.user, this.current});
+
+  final AdminUsersProvider provider;
+  final AdminUser user;
+  final SubInfo? current;
+
+  @override
+  State<AdminGrantSheet> createState() => _AdminGrantSheetState();
+}
+
+class _AdminGrantSheetState extends State<AdminGrantSheet> {
+  final _days = TextEditingController();
+  final _note = TextEditingController();
+  String _plan = 'monthly';
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _days.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  /// "30 days, ends 12 December" / "…, extends the current one to 2 August 2028".
+  String _line(int days) {
+    final cur = widget.current;
+    final curEnd = cur != null && cur.status == 'active' ? _utc(cur.endsAt) : null;
+    final now = DateTime.now().toUtc();
+    final from = curEnd != null && curEnd.isAfter(now) ? curEnd : now;
+    final n = daysText(days);
+    final end = AppTime.date(from.add(Duration(days: days)), pattern: 'd MMMM y');
+    return mdText(from == now ? 'a2g_grant_ends' : 'a2g_grant_extends', {'n': n, 'd': end});
+  }
+
+  Future<void> _submit() async {
+    final days = int.tryParse(_days.text.trim());
+    if (_plan == 'custom' && (days == null || days < 1)) {
+      toast('admin_enter_a_valid_number_of_days'.tr, error: true);
+      return;
+    }
+    final note = _note.text.trim();
+    setState(() => _busy = true);
+    final ok = await widget.provider.grant(
+      widget.user.id,
+      planCode: _plan == 'custom' ? null : _plan,
+      days: _plan == 'custom' ? days : null,
+      note: note.isEmpty ? null : note,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AdmSheetHead(
+        icon: Icons.workspace_premium_outlined,
+        tone: c.kit.accent(AppAccent.sun),
+        title: mdText('a2g_grant_title', {'name': widget.user.name}),
+      ),
+      Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
+      Flexible(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('a2g_grant_line'.tr, style: AppType.meta(context)),
+            const SizedBox(height: AppSpace.sm),
+            for (final (k, title, line) in [
+              ('monthly', 'a2g_monthly'.tr, _line(30)),
+              ('yearly', 'a2g_yearly'.tr, _line(365)),
+              ('custom', 'a2g_custom'.tr, 'a2g_custom_line'.tr),
+            ])
               Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                child: AppNumberField(controller: daysCtrl, label: 'admin_days_2'.tr, min: 1),
+                padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                child: AdmOption(
+                  key: ValueKey('md.student.grant.$k'),
+                  title: title,
+                  line: line,
+                  selected: _plan == k,
+                  onTap: () => setState(() => _plan = k),
+                ),
               ),
+            if (_plan == 'custom')
+              AppNumberField(controller: _days, label: 'admin_days_2'.tr, min: 1),
+            const SizedBox(height: AppSpace.xs),
+            AppField(controller: _note, label: 'a2g_reason'.tr, hint: 'a2g_reason_hint'.tr, maxLines: 3),
           ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text('exam_cancel'.tr)),
-            TextButton(
-              onPressed: () async {
-                final days = int.tryParse(daysCtrl.text.trim());
-                if (plan == 'custom' && (days == null || days < 1)) {
-                  toast('admin_enter_a_valid_number_of_days'.tr, error: true);
-                  return;
-                }
-                Navigator.pop(ctx);
-                await p.grant(userId, planCode: plan == 'custom' ? null : plan, days: plan == 'custom' ? days : null);
-              },
-              child: Text('admin_grant'.tr),
-            ),
-          ],
         ),
       ),
-    ),
-  );
-  disposeAfterRoute([daysCtrl]);
+      _footer(
+        context,
+        AppButton.primary(
+          key: const ValueKey('md.student.grant_confirm'),
+          label: 'a2g_grant_cta'.tr,
+          busy: _busy,
+          expand: true,
+          onPressed: _submit,
+        ),
+      ),
+    ]);
+  }
 }
 
 /// Returns 'allow_payment' (student pays again) | 'reopen' (re-activate, no payment) | null.
@@ -438,42 +591,88 @@ Future<String?> _resubscribeDialog(BuildContext context) => showDialog<String>(
       ),
     );
 
-/// The course to enrol the student in, from the courses the admin list returns (a search once there are many).
-Future<AdminCourse?> _pickCourse(BuildContext context, AdminUsersProvider p) async {
+/// The course to enrol the student in (the reference's `سجّل … في دورة`): a search, the courses as radio cards with
+/// their cover, teacher and students, a note that this opens the course without payment, then "Enrol in the course".
+Future<AdminCourse?> _pickCourse(BuildContext context, AdminUsersProvider p, String student) async {
   final courses = await p.courseChoices();
   if (!context.mounted) return null;
   if (courses.isEmpty) {
     toast('admin_no_courses'.tr, error: true);
     return null;
   }
-  var query = '';
-  return showAppSheet<AdminCourse>(
-    context,
-    (ctx) => StatefulBuilder(builder: (ctx, set) {
-      final q = query.trim().toLowerCase();
-      final shown = q.isEmpty
-          ? courses
-          : courses.where((c) => '${c.name} ${c.teacherName}'.toLowerCase().contains(q)).toList();
-      return AppSheetContent(title: 'admin_choose_a_course'.tr, children: [
-        if (courses.length > 6) ...[
-          AppSearchField(hint: 'md_search'.tr, dense: true, onChanged: (v) => set(() => query = v)),
-          const SizedBox(height: AppSpace.xs),
-        ],
-        for (final c in shown)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(c.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(ctx)),
-            subtitle: c.teacherName.isEmpty ? null : Text(c.teacherName, style: AppType.meta(ctx)),
-            onTap: () => Navigator.pop(ctx, c),
-          ),
-        if (shown.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(AppSpace.md),
-            child: Text('md_no_results'.tr, textAlign: TextAlign.center, style: AppType.body(ctx)),
-          ),
-      ]);
-    }),
-  );
+  return showAppSheet<AdminCourse>(context, (ctx) => AdminEnrollSheet(courses: courses, student: student));
+}
+
+/// The enrol sheet's body; public for the layout harness.
+class AdminEnrollSheet extends StatefulWidget {
+  const AdminEnrollSheet({super.key, required this.courses, required this.student});
+
+  final List<AdminCourse> courses;
+  final String student;
+
+  @override
+  State<AdminEnrollSheet> createState() => _AdminEnrollSheetState();
+}
+
+class _AdminEnrollSheetState extends State<AdminEnrollSheet> {
+  String _query = '';
+  AdminCourse? _picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final q = _query.trim().toLowerCase();
+    final shown = q.isEmpty
+        ? widget.courses
+        : widget.courses.where((c) => '${c.name} ${c.teacherName}'.toLowerCase().contains(q)).toList();
+    final first = widget.student.trim().split(RegExp(r'\s+')).first;
+    final picked = _picked;
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AdmSheetHead(icon: Icons.menu_book_outlined, title: mdText('a2g_enroll_title', {'name': first})),
+      Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
+      Flexible(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            AppSearchField(hint: 'a2g_enroll_search'.tr, dense: true, onChanged: (v) => setState(() => _query = v)),
+            const SizedBox(height: AppSpace.sm),
+            for (final course in shown)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                child: AdmOption(
+                  key: ValueKey('md.student.enrol.${course.id}'),
+                  leading: AdmCourseCover(url: course.imageUrl, seed: course.id),
+                  title: course.name,
+                  line: [
+                    if (course.teacherName.isNotEmpty) course.teacherName,
+                    countText(course.studentsCount,
+                        ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالب', en1: '1 student', en: '{n} students', ar0: 'لا طلاب بعد', en0: 'No students yet'),
+                  ].join(t('، ', ', ')),
+                  selected: picked?.id == course.id,
+                  onTap: () => setState(() => _picked = course),
+                ),
+              ),
+            if (shown.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(AppSpace.md),
+                child: Text('md_no_results'.tr, textAlign: TextAlign.center, style: AppType.body(context)),
+              ),
+            const SizedBox(height: AppSpace.xs),
+            AdmNoticeBanner(icon: Icons.help_outline_rounded, text: mdText('a2g_enroll_note', {'name': first})),
+          ]),
+        ),
+      ),
+      _footer(
+        context,
+        AppButton.primary(
+          key: const ValueKey('md.student.enrol_confirm'),
+          label: picked == null ? 'a2g_enroll_pick'.tr : mdText('a2g_enroll_cta', {'course': picked.name}),
+          expand: true,
+          onPressed: picked == null ? null : () => Navigator.pop(context, picked),
+        ),
+      ),
+    ]);
+  }
 }
 
 /// Why the student leaves the course: the reason it is recorded under and an optional note; null when cancelled.

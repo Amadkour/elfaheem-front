@@ -120,7 +120,7 @@ void main() {
       final auth = await peopleSetUp(api);
       await tester.pumpWidget(peopleProviders(auth, layoutHost(const AdminUsersPage(role: 'student', embedded: true), scale: 1)));
       await pumpFrames(tester);
-      expect(find.byIcon(Icons.visibility_rounded), findsWidgets);
+      expect(find.byIcon(Icons.more_vert_rounded), findsWidgets); // the row's menu: Open, View as (redesign)
       await tester.tap(find.text('سارة أحمد 1').first);
       await pumpFrames(tester);
       expect(api.calls.map((c) => c.path), contains('/api/v1/entities/students/100'));
