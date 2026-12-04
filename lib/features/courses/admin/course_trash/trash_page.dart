@@ -16,10 +16,67 @@ import 'package:flutter_education_app/features/courses/admin/course_trash/trash_
 import 'package:flutter_education_app/features/courses/admin/course_trash/trash_models.dart';
 import 'package:flutter_education_app/features/courses/admin/course_trash/trash_widgets.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_parts_f.dart' show supNumber;
 
 String _err(Object e) {
   final ex = ApiException.from(e);
   return trashErrorText(ex.code, ex.message);
+}
+
+/// Restore [item] (the reference's 103): the dialog, then the call; true when it came back.
+Future<bool> trashRestoreFlow(BuildContext context, CourseTrashApi api, TrashItem item) async {
+  final reason = await showAppDialog<String>(
+    context,
+    title: t('ترجع «${item.name}»؟', 'Bring back "${item.name}"?'),
+    icon: Icons.undo_rounded,
+    body: Builder(
+      builder: (ctx) => TrashRestoreForm(item: item, onCancel: () => Navigator.pop(ctx), onConfirm: (r) => Navigator.pop(ctx, r)),
+    ),
+  );
+  if (reason == null || !context.mounted) return false;
+  try {
+    final r = await api.restore(item.courseId, reason: reason);
+    var text = r.legacy
+        ? t('تم استرجاع الدورة (دون طلابها)', 'The course was restored (without its students)')
+        : t('تم استرجاع الدورة و${r.studentsRestored} طالب', 'The course was restored with ${r.studentsRestored} students');
+    if (r.expiredMeanwhile > 0) {
+      text += t('. انتهى اشتراك ${r.expiredMeanwhile} طالب أثناء حذف الدورة ويمكن تمديده من «الدورات والطلاب».',
+          '. ${r.expiredMeanwhile} subscriptions ended while the course was deleted; they can be extended from Courses & students.');
+    }
+    showAppNotice(text);
+    return true;
+  } catch (e) {
+    showAppNotice(_err(e), error: true);
+    return false;
+  }
+}
+
+/// Delete [d]'s course for good (the reference's 104): the dialog with the plan, then the call; true when done.
+Future<bool> trashPurgeFlow(BuildContext context, CourseTrashApi api, TrashDetail d) async {
+  final reason = await showAppDialog<String>(
+    context,
+    title: t('تحذف «${d.item.name}» نهائيًا؟', 'Delete "${d.item.name}" for good?'),
+    icon: Icons.delete_outline_rounded,
+    danger: true,
+    body: Builder(
+      builder: (ctx) => TrashPurgeForm(
+        courseId: d.item.courseId,
+        name: d.item.name,
+        plan: d.plan,
+        onCancel: () => Navigator.pop(ctx),
+        onConfirm: (r) => Navigator.pop(ctx, r),
+      ),
+    ),
+  );
+  if (reason == null || !context.mounted) return false;
+  try {
+    final r = await api.purge(d.item.courseId, reason: reason, confirm: '${d.item.courseId}');
+    showAppNotice(t('تم الحذف النهائي (${r.rowsRemoved} سجل)', 'Permanently deleted (${r.rowsRemoved} records)'));
+    return true;
+  } catch (e) {
+    showAppNotice(_err(e), error: true);
+    return false;
+  }
 }
 
 class CourseTrashPage extends StatefulWidget {
@@ -44,10 +101,42 @@ class _CourseTrashPageState extends State<CourseTrashPage> {
   String? _error;
   int _seq = 0;
 
+  /// How many courses were deleted for good (the hero's figure), read once with the page.
+  int? _purgedTotal;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _loadPurgedTotal();
+  }
+
+  Future<void> _loadPurgedTotal() async {
+    try {
+      final d = await _api.purged(page: 1, size: 1);
+      if (mounted) setState(() => _purgedTotal = d.total);
+    } catch (_) {
+      // the figure just stays away
+    }
+  }
+
+  Future<void> _restore(TrashItem it) async {
+    if (await trashRestoreFlow(context, _api, it)) _load();
+  }
+
+  Future<void> _purge(TrashItem it) async {
+    TrashDetail d;
+    try {
+      d = await _api.detail(it.courseId);
+    } catch (e) {
+      showAppNotice(_err(e), error: true);
+      return;
+    }
+    if (!mounted) return;
+    if (await trashPurgeFlow(context, _api, d)) {
+      _load();
+      _loadPurgedTotal();
+    }
   }
 
   @override
@@ -109,6 +198,8 @@ class _CourseTrashPageState extends State<CourseTrashPage> {
   Widget build(BuildContext context) {
     final items = _tab == 0 ? _trash.items.length : _purged.items.length;
     final total = _tab == 0 ? _trash : _purged;
+    final students = _trash.items.fold<int>(0, (s, it) => s + it.students);
+    final paid = _trash.items.fold<int>(0, (s, it) => s + it.payments);
     return SupPage(
       title: t('سلة الدورات', 'Course trash'),
       kicker: 'a2_trash_kicker'.tr,
@@ -116,51 +207,65 @@ class _CourseTrashPageState extends State<CourseTrashPage> {
       line: 'a2_trash_line'.tr,
       onRefresh: _load,
       stats: [
-        AppHeroStat(value: '${_trash.total}', label: 'a2_trash_in'.tr),
+        AppHeroStat(value: supNumber(_trash.total), label: 'a2_trash_in'.tr),
+        AppHeroStat(value: supNumber(students), label: 'a2f_trash_students'.tr),
+        AppHeroStat(value: supNumber(paid), label: 'a2f_trash_payments'.tr),
+        if (_purgedTotal != null) AppHeroStat(value: supNumber(_purgedTotal!), label: 'a2f_trash_gone'.tr),
       ],
       tabs: [
-        supTab(t('في السلة', 'In the trash'), count: _tab == 0 ? _trash.total : null),
-        supTab(t('محذوفة نهائيًا', 'Permanently deleted'), count: _tab == 1 ? _purged.total : null),
+        supTab(t('في السلة', 'In the trash'), count: _trash.total),
+        supTab(t('محذوفة نهائيًا', 'Permanently deleted')),
       ],
       tab: _tab,
       onTab: _setTab,
       body: ListView(
-          padding: SupPage.bodyPadding(context),
-          children: [
-            AppField(
-              controller: _search,
-              label: t('ابحث باسم الدورة أو رقمها', 'Search by course name or id'),
-              onChanged: (v) => _delay.run(() => _setSearch(v)),
-              onSubmitted: (v) => _delay.flush(() => _setSearch(v)),
-            ),
-            const SizedBox(height: AppSpace.sm),
-            CsAsyncBody(
-              loading: _loading,
-              error: _error,
-              empty: items == 0,
-              onRetry: _load,
-              emptyIcon: _tab == 0 ? Icons.delete_outline_rounded : Icons.delete_forever_outlined,
-              emptyTitle: _q.trim().isNotEmpty
-                  ? t('لا نتائج مطابقة', 'No matching courses')
-                  : (_tab == 0 ? t('السلة فارغة', 'The trash is empty') : t('لا دورات محذوفة نهائيًا', 'No permanently deleted courses')),
-              builder: (_) => Column(children: [
-                LayoutBuilder(builder: (context, box) {
-                  final cols = box.maxWidth >= 900 ? 2 : 1;
-                  final w = (box.maxWidth - AppSpace.sm * (cols - 1)) / cols;
-                  final cards = _tab == 0
-                      ? [for (final it in _trash.items) TrashCourseCard(item: it, onTap: () => _open(it))]
-                      : [for (final it in _purged.items) TrashPurgedCard(item: it)];
-                  // one entrance: the first cards settle in once per tab
-                  return Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
-                    for (final (i, c) in cards.indexed)
-                      SizedBox(width: w, child: AppReveal(index: i, group: 'trash.$_tab', cap: 6, child: c)),
-                  ]);
-                }),
-                CsPager(page: total.page, pages: total.pages, total: total.total, onPage: _setPage),
-              ]),
-            ),
-          ],
-        ),
+        padding: SupPage.bodyPadding(context),
+        children: [
+          AppCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (_tab == 1) ...[
+                Text(t('محذوفة نهائيًا', 'Permanently deleted'), style: AppType.section(context)),
+                AppSpace.gapSm,
+              ],
+              AppSearchField(
+                controller: _search,
+                dense: true,
+                hint: 'a2f_trash_search'.tr,
+                onChanged: (v) => _delay.run(() => _setSearch(v)),
+                onSubmitted: (v) => _delay.flush(() => _setSearch(v)),
+              ),
+              const SizedBox(height: AppSpace.sm),
+              CsAsyncBody(
+                loading: _loading,
+                error: _error,
+                empty: items == 0,
+                onRetry: _load,
+                emptyIcon: _tab == 0 ? Icons.delete_outline_rounded : Icons.delete_forever_outlined,
+                emptyTitle: _q.trim().isNotEmpty
+                    ? t('لا نتائج مطابقة', 'No matching courses')
+                    : (_tab == 0 ? t('السلة فارغة', 'The trash is empty') : t('لا دورات محذوفة نهائيًا', 'No permanently deleted courses')),
+                builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (_tab == 0)
+                    for (final (i, it) in _trash.items.indexed)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                        // one entrance: the first rows settle in once per tab
+                        child: AppReveal(
+                          index: i,
+                          group: 'trash.0',
+                          cap: 6,
+                          child: TrashCourseCard(item: it, onTap: () => _open(it), onRestore: () => _restore(it), onPurge: () => _purge(it)),
+                        ),
+                      )
+                  else
+                    for (final (i, it) in _purged.items.indexed) TrashPurgedCard(item: it, divider: i < _purged.items.length - 1),
+                  CsPager(page: total.page, pages: total.pages, total: total.total, onPage: _setPage),
+                ]),
+              ),
+            ]),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -198,54 +303,26 @@ class _TrashDetailLoaderState extends State<_TrashDetailLoader> {
   }
 
   Future<void> _restore(TrashDetail d) async {
-    final reason = await showAppDialog<String>(
-      context,
-      title: t('استرجاع الدورة', 'Restore the course'),
-      icon: Icons.restore_from_trash_rounded,
-      body: Builder(
-        builder: (ctx) => TrashRestoreForm(item: d.item, onCancel: () => Navigator.pop(ctx), onConfirm: (r) => Navigator.pop(ctx, r)),
-      ),
-    );
-    if (reason == null || !mounted) return;
     setState(() => _busy = true);
-    try {
-      final r = await widget.api.restore(d.item.courseId, reason: reason);
-      var text = r.legacy
-          ? t('تم استرجاع الدورة (دون طلابها)', 'The course was restored (without its students)')
-          : t('تم استرجاع الدورة و${r.studentsRestored} طالب', 'The course was restored with ${r.studentsRestored} students');
-      if (r.expiredMeanwhile > 0) {
-        text += t('. انتهى اشتراك ${r.expiredMeanwhile} طالب أثناء حذف الدورة ويمكن تمديده من «الدورات والطلاب».',
-            '. ${r.expiredMeanwhile} subscriptions ended while the course was deleted; they can be extended from Courses & students.');
-      }
-      showAppNotice(text);
+    final ok = await trashRestoreFlow(context, widget.api, d.item);
+    if (!mounted) return;
+    if (ok) {
       widget.onChanged();
-      if (mounted) Navigator.of(context).pop();
-    } catch (e) {
-      showAppNotice(_err(e), error: true);
-      if (mounted) setState(() => _busy = false);
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _busy = false);
     }
   }
 
   Future<void> _purge(TrashDetail d) async {
-    final reason = await showAppDialog<String>(
-      context,
-      title: t('حذف الدورة نهائيًا', 'Delete the course permanently'),
-      icon: Icons.delete_forever_outlined,
-      danger: true,
-      body: Builder(
-        builder: (ctx) => TrashPurgeForm(courseId: d.item.courseId, plan: d.plan, onCancel: () => Navigator.pop(ctx), onConfirm: (r) => Navigator.pop(ctx, r)),
-      ),
-    );
-    if (reason == null || !mounted) return;
     setState(() => _busy = true);
-    try {
-      final r = await widget.api.purge(d.item.courseId, reason: reason, confirm: '${d.item.courseId}');
-      showAppNotice(t('تم الحذف النهائي (${r.rowsRemoved} سجل)', 'Permanently deleted (${r.rowsRemoved} records)'));
+    final ok = await trashPurgeFlow(context, widget.api, d);
+    if (!mounted) return;
+    if (ok) {
       widget.onChanged();
-      if (mounted) Navigator.of(context).pop();
-    } catch (e) {
-      showAppNotice(_err(e), error: true);
-      if (mounted) setState(() => _busy = false);
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _busy = false);
     }
   }
 

@@ -27852,5 +27852,9 @@
   "a2f_exs_scheduled": {"en": "Scheduled reports", "ar": "تقارير مجدولة"},
   "a2f_exs_active_links": {"en": "Active links", "ar": "رابط نشط"},
   "a2f_exs_paused": {"en": "Stopped schedules", "ar": "جدولة متوقفة"},
-  "a2f_exs_off": {"en": "Exports are switched off", "ar": "التصدير متوقف"}
+  "a2f_exs_off": {"en": "Exports are switched off", "ar": "التصدير متوقف"},
+  "a2f_trash_students": {"en": "Students affected", "ar": "طالب متأثر"},
+  "a2f_trash_payments": {"en": "Linked payments", "ar": "دفعة مرتبطة"},
+  "a2f_trash_gone": {"en": "Deleted for good", "ar": "محذوفة نهائيًا"},
+  "a2f_trash_search": {"en": "Course name or number", "ar": "اسم الدورة أو رقمها"}
 }

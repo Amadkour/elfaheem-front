@@ -10,7 +10,10 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_datacenter_page.dart';
+import 'package:dio/dio.dart' show RequestOptions;
+import 'package:flutter_education_app/features/courses/admin/course_trash/trash_models.dart';
 import 'package:flutter_education_app/features/courses/admin/course_trash/trash_page.dart';
+import 'package:flutter_education_app/features/courses/admin/course_trash/trash_widgets.dart';
 import 'package:flutter_education_app/features/exports/exports_center_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -41,7 +44,8 @@ void main() {
   }
 
   Future<void> tapText(WidgetTester t, String text) async {
-    await t.tap(find.text(text).first);
+    // the tab, not a figure of the same name above it
+    await t.tap(find.text(text).last);
     await t.pump(const Duration(milliseconds: 400));
   }
 
@@ -89,4 +93,26 @@ void main() {
   testWidgets('trash list', (t) => render(t, 'trash', () => const CourseTrashPage(), en: true));
   testWidgets('trash gone',
       (t) => render(t, 'trash_gone', () => const CourseTrashPage(), act: (t) => tapText(t, 'محذوفة نهائيًا')));
+  testWidgets('trash restore', (t) {
+    final it = TrashItem.fromJson(a2xfTrashRoutes()['GET /api/v1/admin/course-trash/41']!(RequestOptions(path: '')));
+    return render(
+        t,
+        'trash_restore',
+        () => a2xfOverlay(const CourseTrashPage(),
+            drawer: false,
+            icon: Icons.undo_rounded,
+            title: 'ترجع «${it.name}»؟',
+            body: TrashRestoreForm(item: it, onCancel: () {}, onConfirm: (_) {})));
+  });
+  testWidgets('trash purge', (t) {
+    final d = TrashDetail.fromJson(a2xfTrashRoutes()['GET /api/v1/admin/course-trash/41']!(RequestOptions(path: '')));
+    return render(
+        t,
+        'trash_purge',
+        () => a2xfOverlay(const CourseTrashPage(),
+            drawer: false,
+            icon: Icons.delete_outline_rounded,
+            title: 'تحذف «${d.item.name}» نهائيًا؟',
+            body: TrashPurgeForm(courseId: 41, name: d.item.name, plan: d.plan, onCancel: () {}, onConfirm: (_) {})));
+  });
 }
