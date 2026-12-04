@@ -19,6 +19,7 @@ import 'package:flutter_education_app/features/live/room/prejoin_teacher.dart';
 import 'package:flutter_education_app/features/live/room/widgets/live_control_bar.dart';
 import 'package:flutter_education_app/features/live/room/widgets/live_teacher_ended.dart';
 import 'package:flutter_education_app/features/live/room/widgets/live_top_row.dart';
+import 'package:flutter_education_app/features/live/room/widgets/participant.dart' show ParticipantTileLayout;
 import 'package:flutter_education_app/features/live/room/widgets/live_palette.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -142,19 +143,23 @@ Widget _room({bool lobby = false}) => ColoredBox(
             ),
             Padding(
               padding: const EdgeInsets.all(AppSpace.md),
-              child: SizedBox(height: 360, child: const _Board()),
+              child: SizedBox(height: 360, width: double.infinity, child: const _Board()),
             ),
             SizedBox(
               height: 130,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                // the room's own tile (ParticipantTileLayout, plain values): the speaker's ring, mic state, names
                 children: [
-                  _Tile(_t('راكان الحربي', 'Rakan'), muted: false),
-                  const SizedBox(width: AppSpace.sm),
-                  _Tile(_t('فيصل العنزي', 'Faisal')),
-                  const SizedBox(width: AppSpace.sm),
-                  _Tile(_t('ليث الدوسري', 'Laith'), hand: true),
+                  for (final (i, (name, speaking, mic)) in [
+                    (_t('راكان الحربي', 'Rakan'), true, true),
+                    (_t('فيصل العنزي', 'Faisal'), false, false),
+                    (_t('ليث الدوسري', 'Laith'), false, false),
+                  ].indexed) ...[
+                    if (i > 0) const SizedBox(width: AppSpace.sm),
+                    SizedBox(width: 160, child: ParticipantTileLayout(name: name, isSpeaking: speaking, audioLevel: speaking ? .6 : 0, micOn: mic)),
+                  ],
                 ],
               ),
             ),
