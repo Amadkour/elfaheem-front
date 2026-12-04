@@ -24,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import '../../../perf/home_requests_harness.dart' show homeRoutes;
+import '../../../ui/games_home_v4_test.dart' show homeOf, level;
 import '../../../support/fake_api.dart';
 import '../kit_golden_harness.dart';
 
@@ -243,6 +244,12 @@ Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, {S
     'GET /api/v1/me/home': (_) => stuHomePayload(now),
     'GET /api/v1/my-enrolled-courses': (_) => stuMyCourses(),
     'GET /api/v1/me/calendar': (_) => stuCalendar(now),
+    // the games tab (Stu2Games): the v4 home, then the subject's levels (the classic list shares the path)
+    'GET /api/v1/games/v4/home': (_) => homeOf().raw,
+    'GET /api/v1/games': (_) => {
+          'items': [for (var i = 1; i <= 7; i++) level(10 + i, i, stars: i < 4 ? 4 - i : 0, locked: i > 4)],
+        },
+    'GET /api/v1/module-settings/games': (_) => {'values': {'points_rewards': true}},
   }, fallback: (_) => const <String, dynamic>{}, latency: const Duration(milliseconds: 5));
   api.install();
   AppModeController.applyContext = (_) {};
