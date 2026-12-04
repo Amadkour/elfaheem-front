@@ -40,6 +40,7 @@ import 'admin_users_page.dart';
 import 'admin_analytics_page.dart';
 import 'admin_common.dart' show isSuperNow;
 import 'admin_courses_page.dart';
+import 'approvals/admin_approvals_inbox.dart' show AdminApprovalsInboxPage;
 import 'admin_admins_page.dart' show AdminAdminsPage;
 import 'admin_app_versions_page.dart' show AdminAppVersionsPage;
 import 'admin_finance_page.dart' show AdminFinancePage;
@@ -283,6 +284,7 @@ class _ViewState extends State<_View> with WidgetsBindingObserver {
           openLedger: sup && !AppConfig.disableList.contains('profile.historical_payment') ? () => _open(const AdminFinancePage()) : null,
           inviteAdmin: sup ? () => _open(const AdminAdminsPage()) : null,
           buildRelease: sup ? () => _open(const AdminAppVersionsPage()) : null,
+          openInbox: () => _open(const AdminApprovalsInboxPage()),
         ),
       ),
     );

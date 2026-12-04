@@ -27746,5 +27746,15 @@
   "a2h_inc_export": {"en": "Export to Excel", "ar": "صدّر Excel"},
   "a2h_inc_ledger": {"en": "Open the ledger", "ar": "افتح الدفتر"},
   "a2h_inc_currency": {"en": "Currency", "ar": "العملة"},
-  "a2h_jobs_n_failed": {"en": "{n} failed", "ar": "{n} فشل"}
+  "a2h_jobs_n_failed": {"en": "{n} failed", "ar": "{n} فشل"},
+  "a1h_signed_30": {"en": "+{n} signed up in 30 days", "ar": "+{n} سجّلوا خلال 30 يوم"},
+  "a1h_teachers_waiting": {"en": "{n} waiting for approval", "ar": "{n} ينتظرون الاعتماد"},
+  "a1h_published": {"en": "{n} published", "ar": "{n} منشورة"},
+  "a1h_all_requests": {"en": "All requests", "ar": "كل الطلبات"},
+  "a1h_vs_before": {"en": "Against the period before: {p}", "ar": "مقارنة بالفترة اللي قبلها: {p}"},
+  "a1h_last_days": {"en": "Last {n} days", "ar": "آخر {n} أيام"},
+  "a1h_on_device": {"en": "On this device", "ar": "على هالجهاز"},
+  "a1h_ai_q": {"en": "Questions", "ar": "سؤال"},
+  "a1h_ai_none": {"en": "No answer", "ar": "بلا إجابة"},
+  "a1h_ai_p50": {"en": "Median reply", "ar": "وسيط الرد"}
 }

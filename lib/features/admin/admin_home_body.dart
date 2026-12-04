@@ -18,7 +18,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart' show NumberFormat;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText, daysText;
@@ -26,7 +25,6 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
 
-import '../org/org_common.dart' show orgTypeLabels;
 import 'adm_kit.dart';
 import 'admin_common.dart' show t;
 import 'admin_global_search.dart';
@@ -62,6 +60,7 @@ class AdminHomeActions {
     this.openLedger,
     this.inviteAdmin,
     this.buildRelease,
+    this.openInbox,
   });
 
   final VoidCallback? openStudents, openCourses, openTeachers;
@@ -77,6 +76,9 @@ class AdminHomeActions {
 
   /// The super admin's home: the full ledger (Income card) and the quick commands.
   final VoidCallback? openLedger, inviteAdmin, buildRelease;
+
+  /// The admin's "All requests" link on the queue card (the approvals inbox).
+  final VoidCallback? openInbox;
 }
 
 /// Translation key of an alert's title (`alerts[].key`); an unknown key reads as itself.
@@ -187,15 +189,6 @@ class AdminHomeBody extends StatelessWidget {
         final wide = box.maxWidth >= Breakpoints.desktop;
         final g = AppSpace.gutter(box.maxWidth);
         final showAi = assistant != null && !AppConfig.disableList.contains('rag.assistant');
-        final hero = _HomeHero(
-          name: name,
-          data: data,
-          pendingPayouts: pendingPayouts,
-          actions: actions,
-          superAdmin: sup,
-          updatedAt: updatedAt,
-          search: search ?? const AdminSearchLauncher(glass: true),
-        );
         final banners = <Widget>[
           if (notice != null) AppBanner(icon: Icons.cloud_off_rounded, text: notice!, color: context.colors.warning),
           for (final a in data.alerts.where(isBannerAlert))
@@ -208,6 +201,16 @@ class AdminHomeBody extends StatelessWidget {
                   : TextButton(onPressed: () => actions.openAlert!(a), child: Text(sup ? 'a1_set_provider'.tr : 'a1_details'.tr)),
             ),
         ];
+        final hero = _HomeHero(
+          name: name,
+          data: data,
+          pendingPayouts: pendingPayouts,
+          actions: actions,
+          superAdmin: sup,
+          updatedAt: updatedAt,
+          search: search ?? const AdminSearchLauncher(glass: true),
+          banners: banners,
+        );
         final needs = _NeedsYou(
           data: data,
           pendingPayouts: pendingPayouts,
@@ -216,12 +219,11 @@ class AdminHomeBody extends StatelessWidget {
           columns: sup && wide ? 2 : 1,
         );
         final shortcuts = _Shortcuts.has(actions) ? _Shortcuts(actions: actions) : null;
-        final orgs = data.hasOrganizations ? _OrgsRing(data: data, actions: actions) : null;
         final ai = showAi
             ? AdminAssistantCard(health: assistant!, onOpen: AppConfig.disableList.contains('rag.admin') ? null : actions.openAssistant)
             : null;
+        // the reference's admin home draws no money and no organizations: those live in Analytics and the hubs
         final chart = data.hasSeries ? _ActivityChart(data: data, onAnalytics: actions.openAnalytics) : null;
-        final donuts = data.hasSeries || data.hasOrganizations ? _Donuts(data: data, sideBySide: wide) : null;
 
         Widget column(List<Widget?> l) {
           final shown = l.whereType<Widget>().toList();
@@ -232,32 +234,28 @@ class AdminHomeBody extends StatelessWidget {
 
         final Widget body = wide
             ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(flex: 7, child: column([needs, chart, donuts])),
+                Expanded(flex: 2, child: column([needs, chart])),
                 AppSpace.gapLg,
-                Expanded(flex: 4, child: column([shortcuts, const _Recents(), ai, orgs])),
+                Expanded(child: column([shortcuts, const _Recents(), ai])),
               ])
-            : column([needs, shortcuts, chart, orgs, donuts, ai, const _Recents()]);
+            : column([needs, chart, shortcuts, const _Recents(), ai]);
 
         return Material(
           type: MaterialType.transparency,
           child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            hero,
-            Padding(
-              padding: EdgeInsets.fromLTRB(g, AppSpace.md, g, AppSpace.xl),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: _maxWidth),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    for (final b in banners) ...[b, AppSpace.gapMd],
-                    body,
-                  ]),
+            padding: EdgeInsets.zero,
+            children: [
+              AppHeroOverlap(
+                hero: hero,
+                body: Padding(
+                  padding: EdgeInsets.fromLTRB(g, 0, g, AppSpace.xl),
+                  child: Center(
+                    child: ConstrainedBox(constraints: BoxConstraints(maxWidth: _maxWidth), child: body),
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         );
       }),
     );
@@ -299,6 +297,7 @@ class _HomeHero extends StatelessWidget {
     required this.superAdmin,
     required this.search,
     this.updatedAt,
+    this.banners = const [],
   });
 
   final String name;
@@ -309,13 +308,16 @@ class _HomeHero extends StatelessWidget {
   final Widget search;
   final DateTime? updatedAt;
 
+  /// The platform warnings (SMS codes off …), on the hero's foot as in the reference.
+  final List<Widget> banners;
+
   List<AppHeroStat> _stats() {
     final spark = data.hasSeries;
     final main = data.mainCurrency;
     String? pct(double? d) => d == null || d == 0 ? null : '${d > 0 ? '+' : ''}${d.round()}%';
     final revenue = spark && main != null
         ? AppHeroStat(
-            value: _money(data.revenue30ByCurrency[main] ?? 0, main),
+            value: supMoney(data.revenue30ByCurrency[main] ?? 0, main),
             label: 'admin_home_revenue_30d'.tr,
             delta: pct(data.revenueDelta),
             onTap: actions.openIncome,
@@ -324,17 +326,22 @@ class _HomeHero extends StatelessWidget {
     final students = AppHeroStat(
       value: appCompactNumber(superAdmin ? data.users : data.students),
       label: superAdmin ? 'a1_all_users'.tr : 'admin_students'.tr,
-      delta: spark && data.signups30 > 0 ? '+${appCompactNumber(data.signups30)}' : null,
+      delta: spark && data.signups30 > 0
+          ? (superAdmin ? '+${appCompactNumber(data.signups30)}' : 'a1h_signed_30'.tr.replaceAll('{n}', appCompactNumber(data.signups30)))
+          : null,
       onTap: actions.openStudents,
     );
+    final docs = data.alert('teacher_documents_pending')?.count ?? 0;
     final teachers = AppHeroStat(
       value: appCompactNumber(data.teachers),
       label: 'a1_teachers'.tr,
+      delta: !superAdmin && docs > 0 ? 'a1h_teachers_waiting'.tr.replaceAll('{n}', appCompactNumber(docs)) : null,
       onTap: actions.openTeachers,
     );
     final courses = AppHeroStat(
       value: appCompactNumber(data.courses),
       label: 'a1_courses'.tr,
+      delta: !superAdmin && data.publishedCourses > 0 ? 'a1h_published'.tr.replaceAll('{n}', appCompactNumber(data.publishedCourses)) : null,
       onTap: actions.openCourses,
     );
     final subscribers = AppHeroStat(
@@ -386,7 +393,6 @@ class _HomeHero extends StatelessWidget {
           title: adminHomeHeadline(waiting, superAdmin: superAdmin),
           subtitle: line,
           wipe: false,
-          overlap: false,
           // the search pill sits under the headline, beside "Activity and health" on wide screens
           actions: [
             wide ? ConstrainedBox(constraints: BoxConstraints(maxWidth: AppWidth.form.max), child: search) : search,
@@ -399,6 +405,7 @@ class _HomeHero extends StatelessWidget {
             ],
             if (!wide && health != null) ...[health, AppSpace.gapMd],
             statRow,
+            for (final b in banners) ...[AppSpace.gapMd, b],
           ]),
         );
       },
@@ -443,26 +450,6 @@ class _HealthPanel extends StatelessWidget {
   }
 }
 
-/// Organizations as a ring: how many of them are active, with the ones waiting for approval under the figure.
-class _OrgsRing extends StatelessWidget {
-  const _OrgsRing({required this.data, required this.actions});
-  final AdminHomeData data;
-  final AdminHomeActions actions;
-
-  @override
-  Widget build(BuildContext context) {
-    final total = data.orgTotal ?? 0;
-    return AppRingStat(
-      label: 'admin_home_organizations'.tr,
-      value: appCompactNumber(total),
-      progress: total <= 0 ? 0 : data.orgActive / total,
-      caption: t('${data.orgActive} نشطة', '${data.orgActive} active'),
-      tone: AppBlockTone.emerald,
-      onTap: actions.openOrganizations,
-    );
-  }
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // 2. Shortcuts
 // ─────────────────────────────────────────────────────────────────────────────
@@ -476,17 +463,74 @@ class _Shortcuts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final kit = context.colors.kit;
     final tiles = [
       if (actions.addStudent != null)
-        AppShortcutTile(icon: Icons.person_add_alt_rounded, label: 'a1_add_student'.tr, onTap: actions.addStudent, tone: AppBlockTone.sky),
+        _ShortcutTile(icon: Icons.add_rounded, label: 'a1_add_student'.tr, onTap: actions.addStudent!, tone: kit.accent(AppAccent.sky)),
       if (actions.sendMessage != null)
-        AppShortcutTile(icon: Icons.send_rounded, label: 'send_message'.tr, onTap: actions.sendMessage, tone: AppBlockTone.sage),
+        _ShortcutTile(icon: Icons.send_outlined, label: 'send_message'.tr, onTap: actions.sendMessage!, tone: kit.ok),
       if (actions.exportData != null)
-        AppShortcutTile(icon: Icons.download_rounded, label: 'a1_export_data'.tr, onTap: actions.exportData, tone: AppBlockTone.peach),
+        _ShortcutTile(icon: Icons.download_rounded, label: 'a1_export_data'.tr, onTap: actions.exportData!, tone: kit.warmTone),
       if (actions.addCourse != null)
-        AppShortcutTile(icon: Icons.menu_book_rounded, label: 'a1_add_course'.tr, onTap: actions.addCourse, tone: AppBlockTone.emerald),
+        _ShortcutTile(icon: Icons.menu_book_outlined, label: 'a1_add_course'.tr, onTap: actions.addCourse!, tone: kit.accent(AppAccent.grape)),
     ];
-    return AppSectionCard(title: 'a1_shortcuts'.tr, child: AppShortcutGrid(maxColumns: 2, children: tiles));
+    return AppSectionCard(
+      title: 'a1_shortcuts'.tr,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < tiles.length; i += 2) ...[
+          if (i > 0) AppSpace.gapSm,
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: tiles[i]),
+              AppSpace.gapSm,
+              Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox.shrink()),
+            ]),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+/// A shortcut of the reference (`.k-qa`): a small tinted glyph box at the top start, the label under it.
+class _ShortcutTile extends StatelessWidget {
+  const _ShortcutTile({required this.icon, required this.label, required this.onTap, required this.tone});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final KitTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(AppRadius.tile);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: c.kit.accent(AppAccent.sky).tint.withValues(alpha: .3),
+        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.divider, width: AppBorder.hairline)),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.md),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: AppDashSize.ringSm - AppSpace.xxs,
+                height: AppDashSize.ringSm - AppSpace.xxs,
+                decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.chip)),
+                child: Icon(icon, size: AppIconSize.md, color: tone.ink),
+              ),
+              AppSpace.gapSm,
+              Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark)),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -612,7 +656,18 @@ class _NeedsYou extends StatelessWidget {
         }
         return AppSectionCard(
           title: 'a1_needs_now'.tr,
-          actions: [if (total > 0) AppCountBadge(count: total, tone: AppTone.warning)],
+          actions: [
+            if (actions.openInbox != null)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AppWidth.chip),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: TextButton(onPressed: actions.openInbox, child: Text('a1h_all_requests'.tr)),
+                ),
+              )
+            else if (total > 0)
+              AppCountBadge(count: total, tone: AppTone.warning),
+          ],
           child: list,
         );
       },
@@ -646,86 +701,65 @@ class _ActivityChartState extends State<_ActivityChart> {
     final data = widget.data;
     final days = _windows[_index];
     final recent = data.recent(days);
+    final c = context.colors;
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.desktop;
+    final signups = recent.fold<int>(0, (s, p) => s + p.signups);
+    final enrolls = recent.fold<int>(0, (s, p) => s + p.enrollments);
+    // the change of the shown window against the same number of days before it (when the series reaches back)
+    String? change() {
+      final all = data.series;
+      if (all.length < days * 2) return null;
+      int sum(Iterable<AdminDayPoint> l) => l.fold(0, (s, p) => s + p.signups + p.enrollments);
+      final before = sum(all.sublist(all.length - days * 2, all.length - days));
+      if (before <= 0) return null;
+      final v = ((sum(recent) - before) / before * 100).round();
+      return v == 0 ? null : '\u2066${v > 0 ? '+' : '−'}${v.abs()}%\u2069';
+    }
+
+    final tabs = data.hasActivity
+        ? AppTabs(
+            hug: true,
+            items: [for (final n in _windows) AppTabItem(daysText(n))],
+            index: _index,
+            onChanged: (i) => setState(() => _index = i),
+          )
+        : null;
+    final delta = change();
     return AppSectionCard(
       title: t('التسجيلات مقابل الالتحاقات', 'Sign-ups vs enrollments'),
-      subtitle: daysText(recent.length),
       actions: [
-        if (widget.onAnalytics != null) TextButton(onPressed: widget.onAnalytics, child: Text('a1_analytics'.tr)),
+        if (wide && tabs != null) tabs,
+        if (widget.onAnalytics != null && !(wide && tabs != null))
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppWidth.chip),
+            child: FittedBox(fit: BoxFit.scaleDown, child: TextButton(onPressed: widget.onAnalytics, child: Text('a1_analytics'.tr))),
+          ),
       ],
-      tabs: data.hasActivity
-          ? AppTabs(
-              hug: true,
-              items: [for (final n in _windows) AppTabItem(daysText(n))],
-              index: _index,
-              onChanged: (i) => setState(() => _index = i),
-            )
-          : null,
+      tabs: wide ? null : tabs,
       child: data.hasActivity
-          ? AppBarChart(
-              title: 'admin_home_activity_title'.tr,
-              labels: [for (final p in recent) p.dayLabel],
-              series: [
-                AppChartSeries('admin_home_signups'.tr, [for (final p in recent) p.signups.toDouble()]),
-                AppChartSeries('admin_home_enrollments'.tr, [for (final p in recent) p.enrollments.toDouble()]),
+          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (delta != null) ...[
+                Text('a1h_vs_before'.tr.replaceAll('{p}', delta),
+                    style: AppType.meta(context).copyWith(color: appInk(context, c.success), fontWeight: FontWeight.w600)),
+                AppSpace.gapXs,
               ],
-            )
+              AppBarChart(
+                title: 'admin_home_activity_title'.tr,
+                integerAxis: true,
+                labels: [for (final p in recent) p.dayLabel],
+                series: [
+                  AppChartSeries('${'admin_home_signups'.tr} ${appCompactNumber(signups)}', [for (final p in recent) p.signups.toDouble()]),
+                  AppChartSeries('${'admin_home_enrollments'.tr} ${appCompactNumber(enrolls)}', [for (final p in recent) p.enrollments.toDouble()],
+                      color: c.kit.warmTone.color),
+                ],
+              ),
+            ])
           : AppEmpty(
               icon: Icons.insights_rounded,
               title: 'admin_home_no_activity'.tr,
               message: 'admin_home_no_activity_hint'.tr,
             ),
     );
-  }
-}
-
-/// Organizations by type and the revenue by currency: two section cards, side by side on desktop.
-class _Donuts extends StatelessWidget {
-  const _Donuts({required this.data, required this.sideBySide});
-  final AdminHomeData data;
-  final bool sideBySide;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final cards = <Widget>[
-      if (data.hasOrganizations)
-        AppSectionCard(
-          title: 'admin_home_orgs_by_type'.tr,
-          child: data.orgByType.values.any((n) => n > 0)
-              ? AppDonut(
-                  title: 'admin_home_orgs_by_type'.tr,
-                  parts: [
-                    for (final e in data.orgByType.entries)
-                      if (e.value > 0) AppChartPart(orgTypeLabels()[e.key] ?? e.key, e.value.toDouble()),
-                  ],
-                )
-              : Text('admin_home_no_orgs'.tr, style: AppType.body(context).copyWith(color: c.textLight)),
-        ),
-      if (data.hasSeries)
-        AppSectionCard(
-          title: 'admin_home_revenue_by_currency'.tr,
-          child: data.revenue30ByCurrency.isNotEmpty
-              ? AppDonut(
-                  title: 'admin_home_revenue_by_currency'.tr,
-                  parts: [for (final e in data.revenue30ByCurrency.entries) AppChartPart(e.key, e.value)],
-                  format: (v) => _money(v),
-                  // amounts in different currencies never add up: the centre names the main currency's share
-                  center: _CurrencyShare(byCurrency: data.revenue30ByCurrency),
-                )
-              : Text('admin_home_no_revenue'.tr, style: AppType.body(context).copyWith(color: c.textLight)),
-        ),
-    ];
-    if (cards.isEmpty) return const SizedBox.shrink();
-    if (sideBySide && cards.length == 2) {
-      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: cards[0]),
-        AppSpace.gapLg,
-        Expanded(child: cards[1]),
-      ]);
-    }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (var i = 0; i < cards.length; i++) ...[if (i > 0) AppSpace.gapLg, cards[i]],
-    ]);
   }
 }
 
@@ -744,41 +778,76 @@ class AdminAssistantCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final h = health;
-    final bad = (h.noAnswerRate ?? 0) >= .3;
-    return AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Icon(Icons.auto_awesome_rounded, size: AppIconSize.md, color: appInk(context, c.primary)),
-          AppSpace.gapXs,
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('admin_home_ai_title'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
-              Text('admin_home_ai_sub'.tr.replaceAll('{n}', '${h.days}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-            ]),
+    Widget figure(String value, String label) => Container(
+          padding: const EdgeInsets.all(AppSpace.sm),
+          decoration: BoxDecoration(
+            color: c.heroGlass,
+            borderRadius: BorderRadius.circular(AppRadius.tile),
+            border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
           ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(value, maxLines: 1, softWrap: false, textDirection: TextDirection.ltr, style: AppType.figure(context).copyWith(color: c.onHero)),
+            ),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+          ]),
+        );
+    return AppHeroSurface(
+      shapes: false,
+      borderRadius: BorderRadius.circular(AppRadius.cardWide),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Icon(Icons.auto_awesome_rounded, size: AppIconSize.md, color: c.kit.warmOnDark),
+            AppSpace.gapXs,
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text('admin_home_ai_title'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
+              ),
+            ),
+            AppSpace.gapXs,
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                child: Text('a1h_last_days'.tr.replaceAll('{n}', '${h.days}'),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.overline(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ]),
+          AppSpace.gapMd,
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: figure(appCompactNumber(h.questions), 'a1h_ai_q'.tr)),
+            AppSpace.gapXs,
+            Expanded(child: figure(h.noAnswerText, 'a1h_ai_none'.tr)),
+            AppSpace.gapXs,
+            // the figures are laid out left to right, so "11.4 s" keeps its order inside Arabic
+            Expanded(child: figure(h.p50Text, 'a1h_ai_p50'.tr)),
+          ]),
+          if (onOpen != null) ...[
+            AppSpace.gapMd,
+            Material(
+              color: c.cardBg,
+              shape: const StadiumBorder(),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: onOpen,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: AppTouch.min),
+                  child: Center(
+                    child: Text('admin_home_ai_open'.tr,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ]),
-        AppSpace.gapSm,
-        // wide enough that "Questions" and "Media answer" never break mid-word
-        AppGrid(minTile: AppSpace.xxxl * 2 + AppSpace.lg - 2, spacing: AppSpace.xs, padding: EdgeInsets.zero, children: [
-          AppStatCard(icon: Icons.forum_rounded, label: 'admin_home_ai_questions'.tr, value: '${appCompactNumber(h.questions)}', tone: appStatToneFor(context, c.primary), warn: appStatWarn(context, c.primary)),
-          AppStatCard(icon: Icons.search_off_rounded, label: 'admin_home_ai_no_answer'.tr, value: '${h.noAnswerText}', tone: appStatToneFor(context, bad ? c.warning : c.success), warn: appStatWarn(context, bad ? c.warning : c.success)),
-          // an LTR isolate keeps "11.4 s" in order inside Arabic
-          AppStatCard(icon: Icons.timer_outlined, label: 'admin_home_ai_p50'.tr, value: '\u2066${h.p50Text}\u2069', tone: appStatToneFor(context, c.primary), warn: appStatWarn(context, c.primary)),
-        ]),
-        if (h.questions > 0) ...[
-          AppSpace.gapSm,
-          AppSparkline(h.spark, height: AppSpace.xl, label: 'admin_home_ai_questions'.tr),
-        ],
-        if (onOpen != null)
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton.icon(
-                onPressed: onOpen,
-                style: TextButton.styleFrom(foregroundColor: appInk(context, c.primary)),
-                icon: const Icon(Icons.open_in_new_rounded, size: AppIconSize.md),
-                label: Text('admin_home_ai_open'.tr)),
-          ),
-      ]),
+      ),
     );
   }
 }
@@ -786,33 +855,6 @@ class AdminAssistantCard extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 // 6. Hubs
 // ─────────────────────────────────────────────────────────────────────────────
-
-/// "631,785 EGP": grouped digits (the raw "631785" was hard to read at a glance).
-String _money(num v, [String? currency]) {
-  final s = NumberFormat(v == v.roundToDouble() ? '#,##0' : '#,##0.00', 'en').format(v);
-  return currency == null || currency.isEmpty ? s : '$s $currency';
-}
-
-/// The revenue donut's centre: the main currency's share ("98%" over "EGP").
-class _CurrencyShare extends StatelessWidget {
-  const _CurrencyShare({required this.byCurrency});
-  final Map<String, double> byCurrency;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final total = byCurrency.values.fold<double>(0, (a, b) => a + b);
-    final main = byCurrency.entries.fold<MapEntry<String, double>?>(null, (m, e) => m == null || e.value > m.value ? e : m);
-    if (main == null || total <= 0) return const SizedBox.shrink();
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text('${(main.value / total * 100).round()}%', textDirection: TextDirection.ltr, style: AppType.figure(context).copyWith(color: c.textDark, height: 1.1)),
-        Text(main.key, style: AppType.overline(context).copyWith(color: c.textMedium)),
-      ]),
-    );
-  }
-}
 
 /// "Recently opened": the admin pages this person opened last on this device (local, no request). Not drawn at all
 /// with no history; a kill-switched or role-hidden service never shows (resolved through [adminServiceGroups]).
@@ -870,32 +912,35 @@ class _RecentsState extends State<_Recents> {
     if (items.isEmpty) return const SizedBox.shrink();
     return AppSectionCard(
       title: t('فُتحت مؤخراً', 'Recently opened'),
-      child: LayoutBuilder(builder: (context, box) {
-        final cols = box.maxWidth >= 360 ? 2 : 1;
-        final w = (box.maxWidth - AppSpace.sm * (cols - 1)) / cols;
-        return Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
-          for (final s in items)
-            SizedBox(
-              width: w,
-              child: _RecentTile(
-                icon: s.icon,
-                label: s.labelText,
-                onTap: () {
-                  AdminRecents.instance.record(s.labelKey);
-                  s.onTap();
-                },
-              ),
-            ),
-        ]);
-      }),
+      actions: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppWidth.chip),
+          child: Text('a1h_on_device'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+        ),
+      ],
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) AppSpace.gapXs,
+          _RecentTile(
+            icon: items[i].icon,
+            label: items[i].labelText,
+            desc: items[i].descText,
+            onTap: () {
+              AdminRecents.instance.record(items[i].labelKey);
+              items[i].onTap();
+            },
+          ),
+        ],
+      ]),
     );
   }
 }
 
 class _RecentTile extends StatelessWidget {
-  const _RecentTile({required this.icon, required this.label, required this.onTap});
+  const _RecentTile({required this.icon, required this.label, required this.onTap, this.desc});
   final IconData icon;
   final String label;
+  final String? desc;
   final VoidCallback onTap;
 
   @override
@@ -907,7 +952,7 @@ class _RecentTile extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
-        color: c.cardBg,
+        color: c.kit.accent(AppAccent.sky).tint.withValues(alpha: .3),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
           side: BorderSide(color: c.divider, width: AppBorder.hairline),
@@ -927,7 +972,13 @@ class _RecentTile extends StatelessWidget {
                   child: Icon(icon, size: AppIconSize.md, color: c.primary),
                 ),
                 AppSpace.gapSm,
-                Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark)),
+                    if (desc != null && desc!.isNotEmpty)
+                      Text(desc!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                  ]),
+                ),
               ]),
             ),
           ),

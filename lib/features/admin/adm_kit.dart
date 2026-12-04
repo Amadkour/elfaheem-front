@@ -83,31 +83,63 @@ class AdmQueueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final n = count ?? 0;
     final sub = subtitle;
     final t = tag;
+    final tone = this.tone ?? c.kit.role(AppAreaScope.roleOf(context) ?? AppRoleAccent.admin).tone;
+    final radius = BorderRadius.circular(AppRadius.tile);
+    // the reference's `.k-tile` row: the glyph box, the count beside it, the title with its line and tag, and the
+    // quiet Review button at the end on wide screens
     return Semantics(
       label: [title, if (n > 0) '$n', ?sub, ?t].join('. '),
       excludeSemantics: true,
       button: onTap != null,
       onTap: onTap,
-      child: AppTile(
-        icon: icon,
-        tone: tone,
-        title: title,
-        subtitle: [?sub, if (t != null && (sub == null || sub.isEmpty)) t].join(),
-        onTap: onTap,
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (t != null && sub != null && sub.isNotEmpty) ...[
-            Flexible(child: AppStatusBadge(label: t, tone: tagTone, dense: true)),
-            const SizedBox(width: AppSpace.sm),
-          ],
-          if (n > 0) Text(appCompactNumber(n), style: AppType.figure(context)),
-          if (review && onTap != null) ...[
-            const SizedBox(width: AppSpace.sm),
-            AppButton.secondary(label: 'a1_review'.tr, size: AppButtonSize.sm, onPressed: onTap),
-          ],
-        ]),
+      child: Material(
+        color: c.kit.accent(AppAccent.sky).tint.withValues(alpha: .3),
+        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.divider, width: AppBorder.hairline)),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+            child: Row(children: [
+              Container(
+                width: AppDashSize.ringSm,
+                height: AppDashSize.ringSm,
+                decoration: BoxDecoration(color: tone.tint, borderRadius: radius),
+                child: Icon(icon, size: AppIconSize.md, color: tone.ink),
+              ),
+              if (n > 0) ...[
+                AppSpace.gapSm,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: AppSpace.xxxl),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(appCompactNumber(n), style: AppType.figure(context).copyWith(color: c.textDark)),
+                  ),
+                ),
+              ],
+              AppSpace.gapSm,
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark)),
+                  if (sub != null && sub.isNotEmpty)
+                    Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                  if (t != null) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    AppStatusBadge(label: t, tone: tagTone, dense: true),
+                  ],
+                ]),
+              ),
+              if (review && onTap != null) ...[
+                AppSpace.gapSm,
+                AppButton.secondary(label: 'a1_review'.tr, size: AppButtonSize.sm, onPressed: onTap),
+              ],
+            ]),
+          ),
+        ),
       ),
     );
   }
