@@ -744,6 +744,14 @@ class RagChatViewState extends State<RagChatView> {
     AppNavigator.openModule('support');
   }
 
+  /// "Hi Faisal" on a student's fresh chat; null for anyone else (the block and list stay).
+  String? _studentGreeting(BuildContext context) {
+    final user = Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser;
+    if (user?.role != 'student') return null;
+    final first = '${user?.name ?? ''}'.trim().split(RegExp(r'\s+')).first;
+    return first.isEmpty ? 'sc_ai_hi'.tr : 'sc_ai_hi_name'.tr.replaceAll('{name}', first);
+  }
+
   @override
   Widget build(BuildContext context) {
     final chat = _chat(context);
@@ -811,7 +819,8 @@ class RagChatViewState extends State<RagChatView> {
                 onPick: send,
                 compact: widget.compact,
                 onNewChat: _sessions == true && _current != null ? newChat : null,
-                onChats: _sessions == true && _convs.isNotEmpty ? showSessions : null),
+                onChats: _sessions == true && _convs.isNotEmpty ? showSessions : null,
+                greeting: _studentGreeting(context)),
           if (_hasMore)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpace.sm),
@@ -871,7 +880,8 @@ class RagChatViewState extends State<RagChatView> {
 /// explains) carries the mark and the editorial greeting; the questions sit under it on one paper card. It enters
 /// once per route: the block rises, the questions follow a beat later.
 class RagStarterPrompts extends StatelessWidget {
-  const RagStarterPrompts({super.key, required this.context_, required this.onPick, this.prompts, this.compact = false, this.onNewChat, this.onChats});
+  const RagStarterPrompts(
+      {super.key, required this.context_, required this.onPick, this.prompts, this.compact = false, this.onNewChat, this.onChats, this.greeting});
   final RagContext context_;
   final ValueChanged<String> onPick;
   /// The server's questions (built from the library's headings); null or empty = [ragStarterPrompts].
@@ -880,9 +890,48 @@ class RagStarterPrompts extends StatelessWidget {
   final VoidCallback? onNewChat;
   final VoidCallback? onChats;
 
+  /// A student's fresh chat (Stu1Comm fresh=1): "Hi Faisal" ([greeting]) over "What do you want to know today?", the
+  /// mark large in the middle and the questions as pills; null = the block and the list.
+  final String? greeting;
+
+  Widget _student(BuildContext context, List<String> list) {
+    final set = AppAreaScope.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.xl),
+      child: Column(children: [
+        if (onNewChat != null || onChats != null)
+          Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            if (onChats != null) AppButton.ghost(label: 'rag_chats'.tr, icon: Icons.history_rounded, size: AppButtonSize.sm, onPressed: onChats),
+            if (onNewChat != null)
+              AppButton.secondary(label: 'rag_new_chat'.tr, icon: Icons.add_comment_outlined, size: AppButtonSize.sm, onPressed: onNewChat),
+          ]),
+        AppReveal(group: 'rag.start', index: 0, child: const RagAssistantMark(size: AppTouch.primary * 2)),
+        AppSpace.gapMd,
+        Text(greeting!, textAlign: TextAlign.center, style: AppType.section(context).copyWith(color: set.ink)),
+        AppSpace.gapXs,
+        Semantics(
+          header: true,
+          child: Text('sc_ai_fresh_title'.tr, textAlign: TextAlign.center, style: AppType.headline(context)),
+        ),
+        AppSpace.gapXs,
+        Text('sc_ai_fresh_sub'.tr, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: context.colors.textMedium)),
+        AppSpace.gapLg,
+        AppReveal(
+          group: 'rag.start',
+          index: 1,
+          rise: AppSpace.xs,
+          child: Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            for (final q in list.take(4)) AppChip(label: q, icon: Icons.auto_awesome_outlined, onTap: () => onPick(q)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final list = (prompts == null || prompts!.isEmpty) ? ragStarterPrompts(context_) : prompts!;
+    if (greeting != null && !compact) return _student(context, list);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (onNewChat != null || onChats != null)
         Padding(

@@ -4,7 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_area.dart' show AppArea;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppAreaScope, AppCard, AppCardVariant, AppSuccess;
+import 'package:flutter_education_app/design/app_kit.dart' show AppAreaScope, AppCard, AppCardVariant, AppHero, AppHeroOverlap, AppSuccess;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show BurstMoment;
 import 'package:flutter_education_app/design/app_badges.dart' show appInkOn, appTintOn;
 import 'package:flutter_education_app/design/app_buttons.dart';
@@ -305,7 +305,12 @@ class PaymentResultView extends StatelessWidget {
     required this.onPrimary,
     this.secondaryLabel,
     this.onSecondary,
+    this.hero,
   });
+
+  /// The course's hero ("You enrolled in · Maths 2 · with Mr Majed", Stu2Money screen=enroll states): the result
+  /// card rides up over its edge. Null: the card alone, centred.
+  final Widget? hero;
 
   @override
   Widget build(BuildContext context) {
@@ -315,13 +320,40 @@ class PaymentResultView extends StatelessWidget {
         : AppButton.ghost(label: secondaryLabel!, onPressed: onSecondary, expand: true);
     final Widget body;
     if (kind == ResultKind.success) {
-      body = AppSuccess(
+      final success = AppSuccess(
         title: title,
         message: message,
         actionLabel: primaryLabel,
         onAction: onPrimary,
         burst: BurstMoment.bookingConfirmed,
         secondary: secondary,
+      );
+      body = hero == null ? success : AppCard(child: success);
+    } else if (hero != null) {
+      // under the course hero: a white card with the toned mark (the tint stays on the mark, the card stays calm)
+      final tone = kind == ResultKind.pending ? c.kit.warn : c.kit.error;
+      final icon = kind == ResultKind.pending ? Icons.hourglass_top_rounded : Icons.error_outline_rounded;
+      body = AppCard(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Center(
+            child: Semantics(
+              liveRegion: true,
+              child: Container(
+                width: AppTouch.primary * 2,
+                height: AppTouch.primary * 2,
+                decoration: BoxDecoration(color: tone.tint, shape: BoxShape.circle),
+                child: Icon(icon, color: tone.ink, size: AppIconSize.hero),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+          Text(title, textAlign: TextAlign.center, style: AppType.pageTitle(context)),
+          const SizedBox(height: AppSpace.xs),
+          Text(message, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.textMedium)),
+          const SizedBox(height: AppSpace.lg),
+          AppButton.hot(label: primaryLabel, onPressed: onPrimary, expand: true),
+          if (secondary != null) ...[const SizedBox(height: AppSpace.xs), secondary],
+        ]),
       );
     } else {
       final tone = kind == ResultKind.pending ? c.kit.warn : c.kit.error;
@@ -351,9 +383,24 @@ class PaymentResultView extends StatelessWidget {
         ]),
       );
     }
+    final h = hero;
+    if (h != null) {
+      return ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
+        AppHeroOverlap(hero: h, body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: body)),
+      ]);
+    }
     return Center(child: SingleChildScrollView(padding: const EdgeInsets.all(AppSpace.md), child: body));
   }
 }
+
+/// The course hero over an enrolment result (Stu2Money screen=enroll): [kicker] ("You enrolled in"), the course's
+/// title and "with" its teacher.
+Widget enrollResultHero({required String kicker, required String course, String? teacher}) => AppHero(
+      kicker: kicker,
+      title: course,
+      subtitle: teacher == null || teacher.isEmpty ? null : 'sc_enroll_with'.tr.replaceAll('{name}', teacher),
+      wipe: false,
+    );
 
 /// Copy for the three result kinds, shared so both flows say the same thing.
 class ResultCopy {

@@ -61,6 +61,8 @@ class _EnrollView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enroll = context.watch<EnrollmentProvider>();
+    final courseTitle = (AppConfig.lang == 'ar' ? enroll.course.titleAr : enroll.course.titleEn) ?? '';
+    Widget hero(String kicker) => enrollResultHero(kicker: kicker, course: courseTitle, teacher: enroll.course.teacher?.name);
 
     return ValueListenableBuilder<bool>(
       valueListenable: offlineReadsOnline(),
@@ -81,6 +83,7 @@ class _EnrollView extends StatelessWidget {
               EnrollStep.pending => PaymentResultView(
                 key: const ValueKey('pending'),
                 kind: ResultKind.pending,
+                hero: hero('sc_enroll_k_pending'.tr),
                 title: enroll.pendingIsManualReview
                     ? ResultCopy.pendingReviewTitle
                     : ResultCopy.pendingTitle,
@@ -105,6 +108,7 @@ class _EnrollView extends StatelessWidget {
               EnrollStep.success => PaymentResultView(
                 key: const ValueKey('success'),
                 kind: ResultKind.success,
+                hero: hero('sc_enroll_k_ok'.tr),
                 title: 'enroll_success_title'.tr,
                 message: 'enroll_success_message'.tr,
                 primaryLabel: 'start_learning_now'.tr,
@@ -113,6 +117,7 @@ class _EnrollView extends StatelessWidget {
               EnrollStep.failed => PaymentResultView(
                 key: const ValueKey('failed'),
                 kind: ResultKind.failed,
+                hero: hero('sc_enroll_k_pending'.tr),
                 title: enroll.refused
                     ? 'enroll_refused_title'.tr
                     : enroll.manualTransferRejected

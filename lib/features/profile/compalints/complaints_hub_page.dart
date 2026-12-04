@@ -272,6 +272,7 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
               onAction: _action,
               onRefresh: _ctl.refresh,
               teacher: teacher,
+              student: student,
               onClearFilters: () => setState(() {
                 _search.clear();
                 _filter = defaultFilter(seg);

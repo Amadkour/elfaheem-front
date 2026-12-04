@@ -58,6 +58,9 @@ class NotificationModel {
   /// The course and teacher this notification is about (D-290): chips, a link only when the viewer has access.
   final List<EntityMention> entities;
 
+  /// When it was sent (UTC), for the row's time; null on an older payload.
+  final DateTime? createdAt;
+
   NotificationModel({
     required this.id,
     required this.title,
@@ -69,6 +72,7 @@ class NotificationModel {
     this.relatedType = '',
     this.type = '',
     this.entities = const [],
+    this.createdAt,
   });
 
   // ── fromJson ────────────────────────────────────────────────────────────────
@@ -108,8 +112,13 @@ class NotificationModel {
       relatedType: type,
       type: (json['type'] as String? ?? '').toLowerCase(),
       entities: EntityMention.listFrom(json['entities']),
+      createdAt: raw == null ? null : _utc(DateTime.tryParse(raw)),
     );
   }
+
+  /// The server stores naive UTC: a time without a zone is read as UTC.
+  static DateTime? _utc(DateTime? d) =>
+      d == null ? null : (d.isUtc ? d : DateTime.utc(d.year, d.month, d.day, d.hour, d.minute, d.second, d.millisecond));
 
   /// Maps API `type` string → icon asset key expected by the screen.
   static String _resolveIconAsset(String type) {

@@ -27,6 +27,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
@@ -140,11 +142,17 @@ class ComplaintsHubView extends StatelessWidget {
     this.busy = const {},
     this.teacher = false,
     this.admin = false,
+    this.student = false,
   });
 
   /// The platform admin's page (redesign A2x/f, AdmSupport tickets): the admin hero sits above (SupPage), the list is
   /// one card with the search, the status chips and the rows.
   final bool admin;
+
+  /// The student's page (Stu1Comm screen=complaints): "We listen" hero with New complaint beside the title, then ONE
+  /// card "Your complaints" with its count and compact rows (category box, title, new-reply pill, kind and date, the
+  /// status pill on the end). Search and the filter chips come in only when the list is long.
+  final bool student;
 
   /// The teacher's page (redesign T2b, Tea2Account complaints): the teacher hero with New complaint and the status
   /// pills on it, the list riding up over its edge.
@@ -184,6 +192,7 @@ class ComplaintsHubView extends StatelessWidget {
     final counts = filterCounts(rows, filters, now);
     final filtered = filter != defaultFilter(seg) || query.trim().isNotEmpty;
     if (teacher) return _teacherPage(context, seg, rows, filters, shown, counts, filtered);
+    if (student && !showToResolve) return _studentPage(context, seg, rows, filters, shown, counts, filtered);
     if (admin) return _adminList(context, seg, rows, filters, shown, counts, filtered);
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 720;
@@ -306,6 +315,56 @@ class ComplaintsHubView extends StatelessWidget {
       ]),
     );
     return AppRefresh(onRefresh: onRefresh, child: T2HeroScroll(hero: hero, width: AppWidth.content, children: [list]));
+  }
+
+  Widget _studentPage(BuildContext context, HubSegment seg, List<HubRow> rows, List<HubFilter> filters, List<HubRow> shown,
+      Map<HubFilter, int> counts, bool filtered) {
+    final hero = AppHero(
+      title: 'sc_chub_hero'.tr,
+      wipe: false,
+      headAction: AppButton.hot(key: const ValueKey('chub.new'), label: 'chub_new'.tr, icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: onNew),
+    );
+    final long = rows.length > 5;
+    final list = AppCard(
+      title: 'sc_chub_yours'.tr,
+      action: rows.isEmpty
+          ? null
+          : Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                  appDigits(countText(rows.length, ar1: 'شكوى وحدة', ar2: 'شكوتين', arFew: '{n} شكاوى', arMany: '{n} شكوى', en1: '1 complaint', en: '{n} complaints')),
+                  style: AppType.meta(context))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (long || filtered) ...[
+          HubSearchField(controller: searchController),
+          const SizedBox(height: AppSpace.sm),
+          HubFilterChips(filters: filters, selected: filter, counts: counts, onSelect: onFilter),
+          const SizedBox(height: AppSpace.md),
+        ],
+        if (failed && !loading) ...[
+          AppBanner(icon: Icons.cloud_off_rounded, text: 'chub_partial'.tr, color: context.colors.warning),
+          const SizedBox(height: AppSpace.sm),
+        ],
+        if (loading)
+          const AppListSkeleton(items: 4, padding: EdgeInsets.zero)
+        else if (shown.isEmpty)
+          _empty(context, seg, filtered)
+        else
+          for (var i = 0; i < shown.length; i++) ...[
+            if (i > 0) const SizedBox(height: AppSpace.sm),
+            _rise(i, HubStudentRow(row: shown[i], now: now, onTap: () => onOpen(shown[i]))),
+          ],
+      ]),
+    );
+    return AppRefresh(
+      onRefresh: onRefresh,
+      child: ListView(padding: const EdgeInsets.only(bottom: AppSpace.xxl), children: [
+        AppHeroOverlap(
+          hero: hero,
+          body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: list),
+        ),
+      ]),
+    );
   }
 
   Widget _adminList(BuildContext context, HubSegment seg, List<HubRow> rows, List<HubFilter> filters, List<HubRow> shown,

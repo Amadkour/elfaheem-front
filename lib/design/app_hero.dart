@@ -218,6 +218,7 @@ class AppHero extends StatelessWidget {
     this.icon,
     this.stats = const [],
     this.kicker,
+    this.kickerPill = false,
     this.squiggle,
     this.leading,
     this.actions = const [],
@@ -241,6 +242,9 @@ class AppHero extends StatelessWidget {
 
   /// The small line above the title ("Good morning, Faisal").
   final String? kicker;
+
+  /// The kicker drawn as a glass pill (an exam or course name above a result title) instead of the bare line.
+  final bool kickerPill;
 
   /// ONE word of [title]; that word gets the squiggle (M7). Not found in the title: ignored.
   final String? squiggle;
@@ -333,11 +337,21 @@ class AppHero extends StatelessWidget {
     final sub = subtitle;
     final textCol = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       if (kicker != null && kicker!.isNotEmpty) ...[
-        Text(kicker!,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppType.kicker(context).copyWith(color: kickerInk(context, s))),
-        const SizedBox(height: AppSpace.xxs),
+        if (kickerPill)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+            decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.pill)),
+            child: Text(kicker!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
+          )
+        else
+          Text(kicker!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.kicker(context).copyWith(color: kickerInk(context, s))),
+        SizedBox(height: kickerPill ? AppSpace.xs : AppSpace.xxs),
       ],
       _title(context, titleStyle, kickerInk(context, s)),
       if (sub != null && sub.isNotEmpty) ...[
