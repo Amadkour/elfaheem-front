@@ -1,0 +1,251 @@
+// Review renders of the REAL student dashboard (shell + home) over FakeApi with the CAST demo data (Faisal, maths
+// live with أ. ماجد الشهري, the functions quiz closing at 9 pm), 390x844 and 1360x900, next to
+// D:/platform/redesign-ref/ref/student/001_StuHome_screen-home.{phone,web}.png. Not a CI suite.
+//
+//   flutter test test/visual/redesign/sa/stu_home_full_golden_test.dart --update-goldens
+@Tags(['visual'])
+library;
+
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/storage_service.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_mode.dart';
+import 'package:flutter_education_app/core/providers.dart';
+import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart';
+import 'package:flutter_education_app/main.dart' show navigatorKey;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+import '../../../perf/home_requests_harness.dart' show homeRoutes;
+import '../../../support/fake_api.dart';
+import '../kit_golden_harness.dart';
+
+String _iso(DateTime d) => d.toUtc().toIso8601String().replaceFirst(RegExp(r'\.\d+Z$'), 'Z');
+
+bool get _ar => AppConfig.lang == 'ar';
+String _t(String ar, String en) => _ar ? ar : en;
+
+/// The CAST student home, relative to [now] (the widgets read the real clock).
+Map<String, dynamic> stuHomePayload(DateTime now) {
+  Map<String, dynamic> ev(String id, Duration from, int minutes, String title, String sub,
+          {String source = 'session', int course = 1, String? mode = 'online'}) =>
+      {
+        'id': id,
+        'source': source,
+        'title': title,
+        'subtitle': sub,
+        'starts_at': _iso(now.add(from)),
+        'ends_at': _iso(now.add(from + Duration(minutes: minutes))),
+        'course_id': course,
+        'mode': mode,
+      };
+  return {
+    'now': _iso(now),
+    'today_date': '2026-11-25',
+    'timezone': 'Asia/Riyadh',
+    'role': 'student',
+    'orgs_enabled': true,
+    'today': [
+      ev('p', const Duration(hours: -3, minutes: -42), 50, _t('الفيزياء', 'Physics'), _t('أ. فهد المطيري', 'Mr. Fahad Al-Mutairi'),
+          course: 2, source: 'timetable'),
+      ev('m', const Duration(minutes: -12), 50, _t('الرياضيات', 'Mathematics'), _t('أ. ماجد الشهري', 'Mr. Majed Al-Shehri'),
+          source: 'timetable'),
+      ev('q', const Duration(hours: 1, minutes: 18), 60, _t('اختبار الدوال', 'Functions quiz'),
+          _t('الرياضيات، ٢٠ سؤال', 'Maths, 20 questions'), source: 'exam', mode: null),
+    ],
+    'upcoming': const [],
+    'attention': {
+      'counts': {'home': 3},
+      'total': 3,
+      'items': [
+        {'key': 'inbox:exam:5', 'kind': 'exam', 'tab': 'home', 'count': 1, 'title': 'اختبار الدوال', 'title_en': 'Functions quiz',
+          'subtitle': _t('يقفل الليلة ٩ المساء', 'Closes tonight at 9 pm'), 'action': {'type': 'exam'}},
+        {'key': 'inbox:form:8', 'kind': 'form', 'tab': 'home', 'count': 1, 'title': 'واجب الفيزياء', 'title_en': 'Physics homework',
+          'subtitle': _t('سلّمه قبل الخميس', 'Hand it in before Thursday'), 'action': {'type': 'form', 'id': 8}},
+        {'key': 'chat:unread', 'kind': 'chat', 'tab': 'home', 'count': 1, 'title': 'رسالة من أ. ماجد', 'title_en': 'A message from Mr. Majed',
+          'subtitle': _t('قبل ساعتين', '2 hours ago'), 'action': {'type': 'chat'}},
+      ],
+    },
+    'inbox_preview': [
+      {
+        'key': 'exam:5',
+        'kind': 'exam',
+        'segment': 'todo',
+        'title': _t('اختبار الدوال', 'Functions quiz'),
+        'subtitle': _t('الرياضيات', 'Maths'),
+        'due_at': _iso(now.add(const Duration(hours: 1, minutes: 18))),
+        'created_at': _iso(now.subtract(const Duration(days: 1))),
+        'action': {'type': 'exam'},
+      },
+      {
+        'key': 'form:8',
+        'kind': 'form',
+        'segment': 'todo',
+        'title': _t('واجب الفيزياء', 'Physics homework'),
+        'subtitle': _t('أ. فهد المطيري', 'Mr. Fahad Al-Mutairi'),
+        'due_at': _iso(now.add(const Duration(days: 1, hours: 4))),
+        'created_at': _iso(now.subtract(const Duration(days: 2))),
+        'action': {'type': 'form', 'id': 8},
+      },
+      {
+        'key': 'ann:3',
+        'kind': 'announcement',
+        'segment': 'news',
+        'title': _t('رسالة من أ. ماجد', 'A message from Mr. Majed'),
+        'subtitle': '',
+        'created_at': _iso(now.subtract(const Duration(hours: 2))),
+        'action': {'type': 'announcement'},
+      },
+    ],
+    'inbox_counts': {'todo': 2, 'news': 1, 'offers': 0, 'done': 0, 'overdue': 0, 'due_soon': 1, 'mandatory': 0},
+    'notifications_unread': 5,
+    'org_overview': {'items': [], 'pending_total': 0},
+    'live_now': [
+      {
+        'id': 7,
+        'kind': 'session',
+        'title': _t('الرياضيات: الدوال الأسية', 'Maths: exponential functions'),
+        'course_id': 1,
+        'host': {'id': 9, 'name': _t('أ. ماجد الشهري', 'Mr. Majed Al-Shehri')},
+        'live_started_at': _iso(now.subtract(const Duration(minutes: 12))),
+      },
+    ],
+    'courses_progress': [
+      {
+        'course_id': 1,
+        'name_ar': 'الرياضيات',
+        'name_en': 'Mathematics',
+        'progress': 38,
+        'next_lecture': {'id': 11, 'name': _t('الدوال الأسية', 'Exponential functions')},
+      },
+      {
+        'course_id': 2,
+        'name_ar': 'الفيزياء',
+        'name_en': 'Physics',
+        'progress': 64,
+        'next_lecture': {'id': 21, 'name': _t('قوانين نيوتن', "Newton's laws")},
+      },
+      {
+        'course_id': 3,
+        'name_ar': 'الإنجليزي من الصفر',
+        'name_en': 'English from zero',
+        'progress': 81,
+        'next_lecture': {'id': 31, 'name': 'Unit 4: Daily routines'},
+      },
+      {'course_id': 4, 'name_ar': 'القدرات: القسم الكمي', 'name_en': 'Qudurat: quantitative', 'progress': 65},
+    ],
+    'streak_days': 5,
+    'library': [
+      for (final (i, ar, en) in [
+        (1, 'الرياضيات', 'Maths'),
+        (2, 'الفيزياء', 'Physics'),
+        (3, 'الإنجليزي', 'English'),
+        (4, 'القدرات', 'Qudurat'),
+        (5, 'البرمجة', 'Coding'),
+        (6, 'الكيمياء', 'Chemistry'),
+        (7, 'التحصيلي', 'Tahsili'),
+        (8, 'لغتي', 'Arabic'),
+        (9, 'الأحياء', 'Biology'),
+      ])
+        {'id': i, 'kind': 'book', 'title_ar': ar, 'title_en': en, 'cover_url': '', 'pages': 120},
+    ],
+  };
+}
+
+late StorageService _storage;
+
+String _pubCache() =>
+    Platform.environment['PUB_CACHE'] ?? '${Platform.environment['LOCALAPPDATA'] ?? ''}/Pub/Cache'.replaceAll(r'\\', '/');
+
+Future<void> _shoot(WidgetTester tester, String name, Size size, String lang) async {
+  AppConfig.lang = lang;
+  await _storage.saveUser({'id': 7, 'name': _t('فيصل العنزي', 'Faisal Al-Anazi'), 'gmail': 'faisal@example.com', 'role': 'student'});
+  final now = DateTime.now().toUtc();
+  final api = FakeApi({
+    ...homeRoutes(),
+    'GET /api/v1/me/home': (_) => stuHomePayload(now),
+  }, fallback: (_) => const <String, dynamic>{}, latency: const Duration(milliseconds: 5));
+  api.install();
+  AppModeController.applyContext = (_) {};
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  final theme = ThemeConfigProvider(api: ApiClient());
+  final key = GlobalKey();
+  await tester.pumpWidget(const SizedBox());
+  await tester.pumpWidget(MultiProvider(
+    providers: appProviders(storage: _storage, api: ApiClient()),
+    child: ThemeConfigScope(
+      provider: theme,
+      child: MaterialApp(
+        navigatorKey: navigatorKey,
+        debugShowCheckedModeBanner: false,
+        theme: theme.materialTheme(dark: false),
+        builder: (context, w) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+          child: Directionality(textDirection: lang == 'ar' ? TextDirection.rtl : TextDirection.ltr, child: w!),
+        ),
+        home: RepaintBoundary(key: key, child: const DashboardScreen()),
+      ),
+    ),
+  ));
+  for (var i = 0; i < 40; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  if (const bool.fromEnvironment('FULL')) {
+    for (var i = 0; i < 4; i++) {
+      var extra = 0.0;
+      for (final e in find.byType(Scrollable).evaluate()) {
+        final s = (e as StatefulElement).state as ScrollableState;
+        if (s.position.axis == Axis.vertical && s.position.hasContentDimensions) extra = math.max(extra, s.position.maxScrollExtent);
+      }
+      if (extra < 1) break;
+      tester.view.physicalSize = Size(size.width, math.min(5000, tester.view.physicalSize.height + extra));
+      for (var j = 0; j < 4; j++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+  }
+  await expectLater(find.byKey(key), matchesGoldenFile('goldens/$name.png'));
+  await tester.pumpWidget(const SizedBox());
+  for (var i = 0; i < 70; i++) {
+    await tester.pump(const Duration(seconds: 1));
+  }
+  api.uninstall();
+}
+
+void main() {
+  setUpAll(() async {
+    _storage = await kitGoldenSetUp();
+    final cupertino = File('${_pubCache()}/hosted/pub.dev/cupertino_icons-1.0.9/assets/CupertinoIcons.ttf');
+    if (cupertino.existsSync()) {
+      await (FontLoader('packages/cupertino_icons/CupertinoIcons')
+            ..addFont(Future.value(ByteData.sublistView(cupertino.readAsBytesSync()))))
+          .load();
+    }
+    mockRequestPlugins();
+  });
+  tearDown(() {
+    debugDisableShadows = true;
+  });
+
+  for (final (w, h) in [(390.0, 844.0), (1360.0, 900.0)]) {
+    for (final lang in ['ar', 'en']) {
+      testWidgets('student home full ${w.toInt()} $lang', (tester) async {
+        debugDisableShadows = false;
+        try {
+          await _shoot(tester, 'stu_home_full_${w.toInt()}_$lang', Size(w, h), lang);
+        } finally {
+          debugDisableShadows = true;
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        }
+      });
+    }
+  }
+}
