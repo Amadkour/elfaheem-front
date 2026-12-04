@@ -89,8 +89,17 @@ class _NahwTabState extends State<NahwTab> {
 
   void _open(NahwLessonRef l) => Navigator.of(context).push(MaterialPageRoute<void>(
         settings: RouteSettings(name: '/nahw/lessons/${l.id}'),
-        builder: (_) => NahwLessonPage(lessonId: l.id, title: l.title, api: _api),
+        builder: (_) => NahwLessonPage(lessonId: l.id, title: l.title, api: _api, kicker: _kicker(l)),
       ));
+
+  /// "Level Beginner, lesson 4" for the lesson's hero (from the list already loaded).
+  String? _kicker(NahwLessonRef l) {
+    for (final level in _levels ?? const <NahwLevel>[]) {
+      final i = level.lessons.indexWhere((x) => x.id == l.id);
+      if (i >= 0) return appDigits(t('المستوى ${level.title}، الدرس ${i + 1}', '${level.title} level, lesson ${i + 1}'));
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
