@@ -1044,6 +1044,7 @@ class MyPackagesSection extends StatefulWidget {
     this.subjects = const [],
     this.recurrenceSlot,
     this.onChanged,
+    this.newButton = true,
   });
 
   final List<TeacherPackage> packages;
@@ -1051,6 +1052,9 @@ class MyPackagesSection extends StatefulWidget {
   final List<String> subjects;
   final RecurrenceSlotBuilder? recurrenceSlot;
   final Future<void> Function()? onChanged;
+
+  /// False: the page draws "New package" itself (the teacher hub's hero, Tea2Teach); the empty state keeps its own.
+  final bool newButton;
 
   @override
   State<MyPackagesSection> createState() => _MyPackagesSectionState();
@@ -1125,11 +1129,13 @@ class _MyPackagesSectionState extends State<MyPackagesSection> {
       );
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: AppButton.primary(key: const ValueKey('package.new'), label: t('باقة جديدة', 'New package'), icon: Icons.add_rounded, onPressed: () => _open()),
-      ),
-      const SizedBox(height: AppSpace.sm),
+      if (widget.newButton) ...[
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.primary(key: const ValueKey('package.new'), label: t('باقة جديدة', 'New package'), icon: Icons.add_rounded, onPressed: () => _open()),
+        ),
+        const SizedBox(height: AppSpace.sm),
+      ],
       for (final p in l) ...[
         MyPackageCard(
           package: p,
