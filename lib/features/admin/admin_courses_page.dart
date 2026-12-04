@@ -16,7 +16,8 @@ import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/entities/entities_api.dart';
-import 'package:flutter_education_app/core/entities/entity_models.dart' show EntitySummary;
+import 'package:flutter_education_app/core/entities/entity_models.dart' show EntitySummary, EnrollmentRow, EntityListQuery;
+import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_badges.dart';
@@ -33,8 +34,6 @@ import 'package:flutter_education_app/design/master_detail/entity_specs.dart'
 import 'package:flutter_education_app/design/master_detail/master_detail_scaffold.dart';
 import 'package:provider/provider.dart';
 
-import '../../utils/widget/outline_button.dart';
-import '../../utils/widget/primary_button.dart';
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
 import 'admin_common.dart';
@@ -53,7 +52,7 @@ import 'package:flutter_education_app/design/app_table_export.dart' show showApp
 import 'admin_models.dart';
 import 'admin_providers.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppCard, AppEmpty, AppField, AppFieldLabel, AppHeroStat, AppListSkeleton, AppPicker, AppTabItem, AppTabs, AppWidth;
+    show AppCard, AppDashSize, AppEmpty, AppField, AppFieldLabel, AppHeroStat, AppListSkeleton, AppPicker, AppTabItem, AppTabs, AppUnderlineTabs, AppWidth;
 import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show EngineReviewSection;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode;
@@ -979,315 +978,590 @@ class _CourseDetailState extends State<_CourseDetail> {
     if (ok) await _load();
   }
 
+  // ── tabs (reference AdmCourses detail 022 – 024) ───────────────────────────
+  int _tab = 0;
+
+  /// The course's students (the Students tab), loaded the first time the tab opens.
+  List<EnrollmentRow>? _students;
+  bool _studentsFailed = false;
+  int _studentFilter = 0; // 0 all · 1 active · 2 ended
+
+  Future<void> _loadStudents() async {
+    setState(() => _studentsFailed = false);
+    try {
+      final page = await EntitiesApi.instance
+          .page(EntityRef(EntityKind.course, widget.id), 'students', query: const EntityListQuery(size: 100));
+      if (!mounted) return;
+      setState(() => _students = [for (final r in page.items) if (r is EnrollmentRow) r]);
+    } catch (_) {
+      if (mounted) setState(() => _studentsFailed = true);
+    }
+  }
+
+  void _openTab(int i) {
+    setState(() => _tab = i);
+    if (i == 1 && _students == null) _loadStudents();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final p = context.read<AdminCoursesProvider>();
     if (loading) {
-      return const SizedBox(
-        height: 260,
-        child: AppListSkeleton(items: 3),
-      );
+      return const SizedBox(height: AppDashSize.courseTile, child: AppListSkeleton(items: 3));
     }
     final co = course;
     if (co == null) {
       return SizedBox(
-        height: 260,
-        child: ErrorRetry(
-          message: 'admin_could_not_load_data'.tr,
-          onRetry: _load,
-        ),
+        height: AppDashSize.courseTile,
+        child: ErrorRetry(message: 'admin_could_not_load_data'.tr, onRetry: _load),
       );
     }
 
+    final body = switch (_tab) {
+      1 => _studentsTab(co),
+      2 => _manageTab(co, p),
+      _ => _overviewTab(co),
+    };
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetHeader(_nameOf(co)),
+        _head(co, p),
         Flexible(
           child: ListView(
             shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.lg),
-            children: [
-              Section(
-                title: 'admin_overview'.tr,
-                child: Column(
-                  children: [
-                    KeyValue('admin_teacher'.tr, co.teacherName),
-                    KeyValue(
-                      'admin_list_price'.tr,
-                      money(co.listPrice, co.currency),
-                    ),
-                    for (final o in co.priceOptions)
-                      KeyValue(
-                        planLabel(asStr(o['plan'])),
-                        asBool(o['discount_active'])
-                            ? '${money(asDouble(o['final_price']), co.currency)}  (${money(asDouble(o['price']))})'
-                            : money(asDouble(o['final_price']), co.currency),
-                      ),
-                    if (co.discountActive)
-                      KeyValue(
-                        'admin_price_after_discount'.tr,
-                        '${money(co.finalPrice, co.currency)}  (-${co.discountPercentage.toStringAsFixed(0)}%)',
-                      ),
-                    KeyValue('admin_students'.tr, '${co.studentsCount}'),
-                    KeyValue('admin_paid'.tr, '${co.paidCount}'),
-                    KeyValue(
-                      'admin_income_after_discount'.tr,
-                      money(co.income, co.currency),
-                    ),
-                    KeyValue(
-                      'admin_collected_from_students_incl_fees'.tr,
-                      money(co.collected, co.currency),
-                    ),
-                    KeyValue(
-                      'admin_effective_platform_fee'.tr,
-                      '${co.paymentSettings.effectiveFeePercent}%',
-                    ),
-                  ],
-                ),
-              ),
-              Section(
-                title: 'admin_access_and_resubscribe'.tr,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppSwitchTile(
-                      dense: true,
-                      title: 'admin_private_course'.tr,
-                      value: raw['is_private'] == true,
-                      activeColor: c.primary,
-                      onChanged: (v) async {
-                        if (await p.update(co.id, {'is_private': v})) await _load();
-                      },
-                    ),
-                    if (raw['is_private'] == true) ...[
-                      KeyValue('admin_access_code'.tr,
-                          (raw['access_code'] ?? '—').toString()),
-                      Row(
-                        children: [
-                          OutlineButton(
-                            label: 'admin_change_access_code'.tr,
-                            color: c.primary,
-                            icon: Icons.password_rounded,
-                            onPressed: () => _changeCode(co.id),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpace.xs),
-                    ],
-                    AppSwitchTile(
-                      dense: true,
-                      title: 'admin_allow_resubscribe'.tr,
-                      subtitle: 'admin_allow_resubscribe_hint'.tr,
-                      value: raw['allow_resubscribe'] != false,
-                      activeColor: c.primary,
-                      onChanged: (v) async {
-                        if (await p.update(co.id, {'allow_resubscribe': v})) await _load();
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              Section(
-                title: 'admin_payment_settings'.tr,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ChoiceRow<String?>(
-                      label: 'admin_card_gateway'.tr,
-                      options: {
-                        null: 'admin_system_default'.tr,
-                        'moyasar': 'Moyasar',
-                        'paymob': 'Paymob',
-                      },
-                      value: provider,
-                      onChanged: (v) => setState(() => provider = v),
-                    ),
-                    AppSwitchTile(
-                      dense: true,
-                      title: 'admin_restrict_payment_methods'.tr,
-                      value: restrictMethods,
-                      activeColor: c.primary,
-                      onChanged: (v) => setState(() => restrictMethods = v),
-                    ),
-                    if (restrictMethods)
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final m in {
-                            'card': 'Moyasar / Paymob',
-                            'bank_transfer': 'admin_bank_transfer'.tr,
-                            'instapay': 'InstaPay',
-                          }.entries)
-                            FilterChip(
-                              label: Text(
-                                m.value,
-                                style: TextStyle(fontFamily: AppFonts.family),
-                              ),
-                              selected: methods.contains(m.key),
-                              selectedColor: c.primary.withValues(alpha: 0.25),
-                              onSelected: (s) => setState(
-                                    () => s
-                                    ? methods.add(m.key)
-                                    : methods.remove(m.key),
-                              ),
-                            ),
-                        ],
-                      ),
-                    const SizedBox(height: AppSpace.sm),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                      child: AppNumberField(
-                        controller: _fee,
-                        label: 'admin_platform_fee_empty_default'.tr,
-                        min: 0,
-                        max: 100,
-                        decimals: 2,
-                      ),
-                    ),
-                    Text(
-                      'admin_instapay_is_only_shown_for_egp_courses'.tr,
-                      style: AppType.overline(context).copyWith(color: c.textLight),
-                    ),
-                    const SizedBox(height: AppSpace.sm),
-                    PrimaryButton(
-                      label: 'admin_save_payment_settings'.tr,
-                      isLoading: saving,
-                      onPressed: _savePayment,
-                    ),
-                  ],
-                ),
-              ),
-              if (co.recentPayments.isNotEmpty)
-                Section(
-                  title: 'admin_recent_payments'.tr,
-                  child: Column(
-                    children: [
-                      for (final pay in co.recentPayments.take(8))
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '#${pay['id']} • ${asStr(pay['method'], '—')} • ${shortDate(asStrOrNull(pay['created_at']))}',
-                                  style: AppType.meta(context).copyWith(color: c.textMedium),
-                                ),
-                              ),
-                              Text(
-                                money(
-                                  asDouble(
-                                    pay['price_paid'],
-                                    asDouble(pay['amount']),
-                                  ),
-                                ),
-                                style: TextStyle(
-                                  fontFamily: AppFonts.family,
-                                  fontWeight: FontWeight.w700,
-                                  color: c.textDark,
-                                ),
-                              ),
-                              const SizedBox(width: AppSpace.xs),
-                              StatusChip(
-                                asStr(pay['status']),
-                                asStr(pay['status']) == 'completed'
-                                    ? c.success
-                                    : (asStr(pay['status']) == 'pending'
-                                    ? c.warning
-                                    : c.danger),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              // the course's exams: the list, New exam and the question bank a teacher has (the engine lets a platform
-              // admin manage any course's exams; it decides the organization scope itself)
-              AppCard(margin: const EdgeInsets.only(bottom: AppSpace.md), child: EngineReviewSection(courseId: co.id, showEmpty: true)),
-              Section(
-                title: 'admin_controls'.tr,
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        OutlineButton(
-                          label: co.isPublished
-                              ? 'admin_unpublish'.tr
-                              : 'publish_exam'.tr,
-                          color: co.isPublished
-                              ? context.colors.warning
-                              : context.colors.success,
-                          icon: co.isPublished
-                              ? Icons.visibility_off_rounded
-                              : Icons.visibility_rounded,
-                          onPressed: () async {
-                            final ok = await p.update(co.id, {
-                              'is_published': !co.isPublished,
-                            });
-                            if (ok && context.mounted) {
-                              Navigator.pop(context, _ManageExit.done); // close the sheet and go back to the list
-                            }
-                          },
-                        ),
-                        const SizedBox(width: AppSpace.xs),
-                        OutlineButton(
-                          label: 'btn_edit'.tr,
-                          color: context.colors.warning,
-                          icon: Icons.edit_rounded,
-                          onPressed: () => Navigator.pop(context, _ManageExit.edit),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    Row(
-                      children: [
-                        OutlineButton(
-                          label: co.status == 'completed'
-                              ? 'admin_reopen'.tr
-                              : 'admin_mark_completed'.tr,
-                          color: context.colors.primary,
-                          icon: co.status == 'completed'
-                              ? Icons.replay_rounded
-                              : Icons.flag_rounded,
-                          onPressed: () async {
-                            final next = co.status == 'completed'
-                                ? 'in_progress'
-                                : 'completed';
-                            if (await p.update(co.id, {'status': next})) {
-                              await _load();
-                            }
-                          },
-                        ),
-                        const SizedBox(width: AppSpace.xs),
-                        OutlineButton(
-                          label: 'delete'.tr,
-                          color: context.colors.danger,
-                          icon: Icons.delete_outline_rounded,
-                          onPressed: () async {
-                            final ok = await confirm(
-                              context,
-                              message: 'course_trash_confirm'.tr,
-                              danger: true,
-                              confirmLabel: 'course_move_to_trash'.tr,
-                            );
-                            if (!ok) return;
-                            if (await p.remove(co.id, force: true) &&
-                                context.mounted) {
-                              Navigator.pop(context, _ManageExit.trashed);
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.lg),
+            children: body,
           ),
         ),
       ],
+    );
+  }
+
+  /// The cover, the name, the category and the teacher, the state badges, Edit / Publish, then the three tabs.
+  Widget _head(AdminCourse co, AdminCoursesProvider p) {
+    final c = context.colors;
+    final sub = [?_categoryRef(co)?.name, if (co.teacherName.isNotEmpty) co.teacherName].join('، ');
+    return Container(
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
+      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          EntityThumb(_refOf(co), size: AppTouch.min + AppSpace.xs),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(_nameOf(co), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+              if (sub.isNotEmpty)
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ]),
+          ),
+          IconButton(
+            tooltip: 'close'.tr,
+            onPressed: () => Navigator.pop(context, _ManageExit.done),
+            icon: Icon(Icons.close_rounded, size: AppIconSize.md, color: c.textMedium),
+          ),
+        ]),
+        const SizedBox(height: AppSpace.sm),
+        Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
+          for (final (label, tone) in _badgesOf(co)) AppStatusBadge(label: label, tone: tone, dense: true),
+          if (_typeOf(co) != null) AppStatusBadge(label: _typeOf(co)!, dense: true),
+        ]),
+        const SizedBox(height: AppSpace.sm),
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          AppButton.primary(
+            key: const ValueKey('course_manage_edit'),
+            label: 'btn_edit'.tr,
+            icon: Icons.edit_rounded,
+            onPressed: () => Navigator.pop(context, _ManageExit.edit),
+          ),
+          AppButton.secondary(
+            key: const ValueKey('course_manage_publish'),
+            label: co.isPublished ? 'admin_unpublish'.tr : 'publish_exam'.tr,
+            icon: co.isPublished ? Icons.lock_outline_rounded : Icons.visibility_rounded,
+            onPressed: () async {
+              final ok = await p.update(co.id, {'is_published': !co.isPublished});
+              if (ok && mounted) Navigator.pop(context, _ManageExit.done); // back to the list
+            },
+          ),
+        ]),
+        const SizedBox(height: AppSpace.xs),
+        AppUnderlineTabs(
+          items: [
+            AppTabItem('a2j_cd_overview'.tr),
+            AppTabItem('a2j_cd_students'.tr, count: co.studentsCount == 0 ? null : co.studentsCount),
+            AppTabItem('a2j_cd_manage'.tr),
+          ],
+          index: _tab,
+          onChanged: _openTab,
+        ),
+      ]),
+    );
+  }
+
+  // ── Overview ──────────────────────────────────────────────────────────────
+  List<Widget> _overviewTab(AdminCourse co) {
+    final c = context.colors;
+    final rating = co.ratingAvg;
+    return [
+      _CoursePerformance(tiles: [
+        ('admin_students'.tr, '${co.studentsCount}', 'a2j_cd_paid_n'.tr.replaceAll('{n}', '${co.paidCount}')),
+        ('a2j_cd_completion'.tr, '${co.completionRate.round()}%', null),
+        (
+          'a2j_cd_rating'.tr,
+          rating == null || co.ratingCount == 0 ? '—' : '${rating.toStringAsFixed(1)} / 5',
+          co.ratingCount == 0 ? null : '(${co.ratingCount})',
+        ),
+        ('a2j_cd_withdrawn'.tr, '${co.withdrawnCount}', null),
+        ('a2j_cd_progress'.tr, '${co.avgProgress.round()}%', null),
+        ('a2j_cd_income'.tr, money(co.income, co.currency), null),
+      ]),
+      const SizedBox(height: AppSpace.md),
+      SupCard(
+        title: 'a2j_cd_plans'.tr,
+        trailing: co.discountActive
+            ? AppStatusBadge(
+                label: ltrIsolate('-${co.discountPercentage.toStringAsFixed(0)}%'), tone: AppTone.warning, dense: true)
+            : null,
+        child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          _PriceTile(label: 'admin_list_price'.tr, value: money(co.listPrice, co.currency)),
+          for (final o in co.priceOptions)
+            _PriceTile(
+              label: planLabel(asStr(o['plan'])),
+              value: money(asDouble(o['final_price']), co.currency),
+              was: asBool(o['discount_active']) ? money(asDouble(o['price'])) : null,
+            ),
+          if (co.discountActive)
+            _PriceTile(label: 'admin_price_after_discount'.tr, value: money(co.finalPrice, co.currency)),
+        ]),
+      ),
+      const SizedBox(height: AppSpace.md),
+      SupCard(
+        title: 'a2j_cd_money'.tr,
+        child: Column(children: [
+          KeyValue('admin_income_after_discount'.tr, money(co.income, co.currency)),
+          KeyValue('admin_collected_from_students_incl_fees'.tr, money(co.collected, co.currency)),
+          KeyValue('admin_effective_platform_fee'.tr, '${co.paymentSettings.effectiveFeePercent}%'),
+        ]),
+      ),
+      if (co.recentPayments.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.md),
+        SupCard(
+          title: 'admin_recent_payments'.tr,
+          child: Column(children: [
+            for (final pay in co.recentPayments.take(8))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(
+                      '#${pay['id']} • ${asStr(pay['method'], '—')} • ${shortDate(asStrOrNull(pay['created_at']))}',
+                      style: AppType.meta(context).copyWith(color: c.textMedium),
+                    ),
+                  ),
+                  Text(money(asDouble(pay['price_paid'], asDouble(pay['amount']))),
+                      style: AppType.label(context).copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(width: AppSpace.xs),
+                  StatusChip(
+                    asStr(pay['status']),
+                    asStr(pay['status']) == 'completed'
+                        ? c.success
+                        : (asStr(pay['status']) == 'pending' ? c.warning : c.danger),
+                  ),
+                ]),
+              ),
+          ]),
+        ),
+      ],
+      const SizedBox(height: AppSpace.md),
+      // the course's exams: the list, New exam and the question bank a teacher has (the engine lets a platform
+      // admin manage any course's exams; it decides the organization scope itself)
+      AppCard(child: EngineReviewSection(courseId: co.id, showEmpty: true)),
+    ];
+  }
+
+  // ── Students ──────────────────────────────────────────────────────────────
+  static bool _ended(String state) => state == 'completed' || state == 'withdrawn' || state == 'expired';
+
+  List<Widget> _studentsTab(AdminCourse co) {
+    final rows = _students;
+    if (rows == null) {
+      return [
+        if (_studentsFailed)
+          ErrorRetry(message: 'a2j_cd_students_failed'.tr, onRetry: _loadStudents)
+        else
+          const SizedBox(height: AppDashSize.courseTile, child: AppListSkeleton(items: 4)),
+      ];
+    }
+    final active = rows.where((r) => !_ended(r.enrollment.state)).length;
+    final shown = switch (_studentFilter) {
+      1 => rows.where((r) => !_ended(r.enrollment.state)).toList(),
+      2 => rows.where((r) => _ended(r.enrollment.state)).toList(),
+      _ => rows,
+    };
+    return [
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: AppTabs(
+          hug: true,
+          items: [
+            AppTabItem('a2j_cd_all'.tr, count: rows.length),
+            AppTabItem('a2j_cd_active'.tr, count: active == 0 ? null : active),
+            AppTabItem('a2j_cd_ended'.tr, count: rows.length - active == 0 ? null : rows.length - active),
+          ],
+          index: _studentFilter,
+          onChanged: (i) => setState(() => _studentFilter = i),
+        ),
+      ),
+      const SizedBox(height: AppSpace.sm),
+      if (shown.isEmpty)
+        AppEmpty(icon: Icons.groups_rounded, title: 'a2j_cd_no_students'.tr)
+      else
+        for (var i = 0; i < shown.length; i++) ...[
+          if (i > 0) Divider(height: AppSpace.md, color: context.colors.divider),
+          _StudentRow(row: shown[i], ended: _ended(shown[i].enrollment.state)),
+        ],
+    ];
+  }
+
+  // ── Management ────────────────────────────────────────────────────────────
+  List<Widget> _manageTab(AdminCourse co, AdminCoursesProvider p) {
+    final c = context.colors;
+    final private = raw['is_private'] == true;
+    final code = (raw['access_code'] ?? '').toString();
+    return [
+      SupCard(
+        title: 'a2j_cd_code'.tr,
+        trailing: Text('a2j_cd_code_d'.tr, style: AppType.meta(context)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          AppSwitchTile(
+            dense: true,
+            title: 'admin_private_course'.tr,
+            value: private,
+            activeColor: c.primary,
+            onChanged: (v) async {
+              if (await p.update(co.id, {'is_private': v})) await _load();
+            },
+          ),
+          if (private) ...[
+            const SizedBox(height: AppSpace.xs),
+            Wrap(
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _CodeDigits(code: code),
+                AppButton.secondary(
+                  key: const ValueKey('course_new_code'),
+                  label: 'a2j_cd_new_code'.tr,
+                  icon: Icons.autorenew_rounded,
+                  onPressed: () => _changeCode(co.id),
+                ),
+              ],
+            ),
+          ],
+          AppSwitchTile(
+            dense: true,
+            title: 'admin_allow_resubscribe'.tr,
+            subtitle: 'admin_allow_resubscribe_hint'.tr,
+            value: raw['allow_resubscribe'] != false,
+            activeColor: c.primary,
+            onChanged: (v) async {
+              if (await p.update(co.id, {'allow_resubscribe': v})) await _load();
+            },
+          ),
+        ]),
+      ),
+      const SizedBox(height: AppSpace.md),
+      SupCard(
+        title: 'a2j_cd_methods'.tr,
+        trailing: Text('a2j_cd_methods_d'.tr, style: AppType.meta(context)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          AppSwitchTile(
+            dense: true,
+            title: 'admin_restrict_payment_methods'.tr,
+            value: restrictMethods,
+            activeColor: c.primary,
+            onChanged: (v) => setState(() => restrictMethods = v),
+          ),
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            for (final m in {
+              'card': 'a2j_cd_cards'.tr,
+              'bank_transfer': 'admin_bank_transfer'.tr,
+              'instapay': 'InstaPay',
+            }.entries)
+              _MethodChip(
+                label: m.value,
+                on: !restrictMethods || methods.contains(m.key),
+                onTap: restrictMethods
+                    ? () => setState(() => methods.contains(m.key) ? methods.remove(m.key) : methods.add(m.key))
+                    : null,
+              ),
+          ]),
+          const SizedBox(height: AppSpace.sm),
+          ChoiceRow<String?>(
+            label: 'admin_card_gateway'.tr,
+            options: {null: 'admin_system_default'.tr, 'moyasar': 'Moyasar', 'paymob': 'Paymob'},
+            value: provider,
+            onChanged: (v) => setState(() => provider = v),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+            child: AppNumberField(
+              controller: _fee,
+              label: 'admin_platform_fee_empty_default'.tr,
+              min: 0,
+              max: 100,
+              decimals: 2,
+            ),
+          ),
+          Text('admin_instapay_is_only_shown_for_egp_courses'.tr,
+              style: AppType.overline(context).copyWith(color: c.textLight)),
+          const SizedBox(height: AppSpace.sm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.primary(
+              key: const ValueKey('course_save_payment'),
+              label: 'admin_save_payment_settings'.tr,
+              icon: Icons.check_rounded,
+              busy: saving,
+              onPressed: _savePayment,
+            ),
+          ),
+        ]),
+      ),
+      const SizedBox(height: AppSpace.md),
+      SupCard(
+        title: 'a2j_cd_state'.tr,
+        child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          AppButton.secondary(
+            label: co.status == 'completed' ? 'admin_reopen'.tr : 'admin_mark_completed'.tr,
+            icon: co.status == 'completed' ? Icons.replay_rounded : Icons.flag_rounded,
+            onPressed: () async {
+              final next = co.status == 'completed' ? 'in_progress' : 'completed';
+              if (await p.update(co.id, {'status': next})) await _load();
+            },
+          ),
+          AppButton.danger(
+            label: 'delete'.tr,
+            icon: Icons.delete_outline_rounded,
+            onPressed: () async {
+              final ok = await confirm(context,
+                  message: 'course_trash_confirm'.tr, danger: true, confirmLabel: 'course_move_to_trash'.tr);
+              if (!ok) return;
+              if (await p.remove(co.id, force: true) && mounted) Navigator.pop(context, _ManageExit.trashed);
+            },
+          ),
+        ]),
+      ),
+    ];
+  }
+}
+
+/// The Overview's "Course performance" card: the role's tint, six figures two to a row.
+class _CoursePerformance extends StatelessWidget {
+  const _CoursePerformance({required this.tiles});
+
+  /// (label, value, an optional note after the value).
+  final List<(String, String, String?)> tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = c.kit.role(admRole(context));
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(color: tone.tint, borderRadius: AppRadius.cardAll),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Text('a2j_cd_perf'.tr, style: AppType.section(context).copyWith(color: tone.ink)),
+        const SizedBox(height: AppSpace.sm),
+        for (var i = 0; i < tiles.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: AppSpace.xs),
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var j = i; j < i + 2; j++) ...[
+                if (j > i) const SizedBox(width: AppSpace.xs),
+                Expanded(child: j < tiles.length ? _tile(context, tiles[j]) : const SizedBox.shrink()),
+              ],
+            ]),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  Widget _tile(BuildContext context, (String, String, String?) t) {
+    final c = context.colors;
+    final (label, value, note) = t;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+      decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.control)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+        Text.rich(
+          TextSpan(children: [
+            TextSpan(text: value, style: AppType.label(context).copyWith(fontWeight: FontWeight.w800)),
+            if (note != null) TextSpan(text: '  $note', style: AppType.meta(context)),
+          ]),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ]),
+    );
+  }
+}
+
+/// One plan of "Plans and prices": its name, the price, the price before a discount struck through.
+class _PriceTile extends StatelessWidget {
+  const _PriceTile({required this.label, required this.value, this.was});
+
+  final String label, value;
+  final String? was;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      constraints: const BoxConstraints(minWidth: AppTouch.min * 3),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        border: Border.all(color: c.divider, width: AppBorder.hairline),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(label, style: AppType.meta(context)),
+        Text(value, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700)),
+        if (was != null)
+          Text(was!,
+              style: AppType.meta(context).copyWith(decoration: TextDecoration.lineThrough, color: c.textLight)),
+      ]),
+    );
+  }
+}
+
+/// A student of the Students tab: the initial, the name, when they joined, the progress and the state.
+class _StudentRow extends StatelessWidget {
+  const _StudentRow({required this.row, required this.ended});
+
+  final EnrollmentRow row;
+  final bool ended;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final e = row.enrollment;
+    final name = row.subject.name;
+    final joined = e.enrolledAt;
+    return Row(children: [
+      EntityThumb(row.subject, size: AppTouch.min - AppSpace.xs),
+      const SizedBox(width: AppSpace.sm),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(name.isEmpty ? '#${row.subject.id}' : name,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context)),
+          if (joined != null)
+            Text('a2j_cd_joined'.tr.replaceAll('{d}', AppTime.date(joined)),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+        ]),
+      ),
+      const SizedBox(width: AppSpace.sm),
+      SizedBox(
+        width: AppTouch.min * 2,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: LinearProgressIndicator(
+            value: ((e.progress ?? 0) / 100).clamp(0, 1).toDouble(),
+            minHeight: AppSpace.xxs,
+            backgroundColor: c.divider,
+            color: c.primary,
+          ),
+        ),
+      ),
+      const SizedBox(width: AppSpace.sm),
+      AppStatusBadge(
+        label: ended ? 'a2j_cd_ended'.tr : 'a2j_cd_active'.tr,
+        tone: ended ? AppTone.neutral : AppTone.success,
+        dense: true,
+      ),
+    ]);
+  }
+}
+
+/// The access code, one box per digit (LTR whatever the language).
+class _CodeDigits extends StatelessWidget {
+  const _CodeDigits({required this.code});
+
+  final String code;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final digits = code.isEmpty ? '——————'.split('') : code.split('');
+    return Semantics(
+      label: '${'a2j_cd_code'.tr} $code',
+      excludeSemantics: true,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (var i = 0; i < digits.length; i++) ...[
+            if (i > 0) const SizedBox(width: AppSpace.xxs),
+            Container(
+              width: AppTouch.min - AppSpace.sm,
+              height: AppTouch.min,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.inputBg,
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                border: Border.all(color: c.fieldEdge, width: AppBorder.hairline),
+              ),
+              child: Text(digits[i], style: AppType.section(context).copyWith(color: c.primary)),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+/// A payment method chip: a check when it is allowed; a tap switches it while the methods are restricted.
+class _MethodChip extends StatelessWidget {
+  const _MethodChip({required this.label, required this.on, this.onTap});
+
+  final String label;
+  final bool on;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = appKitTone(context, on ? AppTone.success : AppTone.neutral);
+    return Semantics(
+      button: onTap != null,
+      checked: on,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: on ? tone.tint : c.cardBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          side: BorderSide(color: on ? tone.color : c.divider, width: AppBorder.hairline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(on ? Icons.check_rounded : Icons.remove_rounded, size: AppIconSize.sm, color: on ? tone.ink : c.textLight),
+                const SizedBox(width: AppSpace.xxs),
+                Text(label, style: AppType.label(context).copyWith(color: on ? tone.ink : c.textMedium)),
+              ]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

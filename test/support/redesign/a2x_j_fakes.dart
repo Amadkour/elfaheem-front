@@ -2,6 +2,9 @@
 // reference's numbers (generic names, NextBrain e-mails) on top of FakeApi, for the goldens.
 library;
 
+import 'dart:convert';
+import 'dart:io';
+
 import '../fake_api.dart';
 import 'a1_fakes.dart' show a1Routes;
 
@@ -63,3 +66,7 @@ Map<String, FakeHandler> a2jRoutes({String role = 'admin'}) => {
             'confirmed_at': '2025-12-22T10:00:00',
           },
     };
+
+/// A recorded payload of test/fixtures/payloads (its `payload`).
+Object? a2jFixture(String name) =>
+    (jsonDecode(File('test/fixtures/payloads/$name.json').readAsStringSync()) as Map)['payload'];

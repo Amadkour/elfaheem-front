@@ -287,7 +287,14 @@ void main() {
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)));
       await tester.tap(find.byKey(const ValueKey('md.course.manage')));
       await frames(tester, 8);
-      for (final key in ['admin_access_and_resubscribe', 'admin_payment_settings', 'admin_recent_payments', 'admin_controls']) {
+      // the sheet's tabs (reference AdmCourses 022 – 024): Overview, then Management
+      for (final key in ['a2j_cd_perf', 'a2j_cd_plans', 'admin_recent_payments']) {
+        await tester.scrollUntilVisible(find.text(key.tr), 200, scrollable: find.byType(Scrollable).last);
+        expect(find.text(key.tr), findsOneWidget, reason: key);
+      }
+      await tester.tap(find.text('a2j_cd_manage'.tr).last);
+      await frames(tester, 4);
+      for (final key in ['a2j_cd_code', 'a2j_cd_methods', 'a2j_cd_state']) {
         await tester.scrollUntilVisible(find.text(key.tr), 200, scrollable: find.byType(Scrollable).last);
         expect(find.text(key.tr), findsOneWidget, reason: key);
       }
