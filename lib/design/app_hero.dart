@@ -20,7 +20,7 @@ import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitSet
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import 'app_area.dart';
-import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppCarveClipper, AppCarveAccent, appBarDepth, appBarJoin, appEdgeSweep;
+import 'app_fold_head.dart' show AppFieldPaint, AppCarveClipper, AppCarveAccent, appBarDepth, appBarJoin, appEdgeSweep;
 import 'app_shell_nav.dart' show ShellScope;
 import 'app_contrast.dart' show passesContrast;
 import 'app_motion_kit.dart';
@@ -62,9 +62,10 @@ class AppHeroSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = set ?? AppAreaScope.of(context);
-    // D-1900: a full-bleed hero inside the shell is the window's green field (one piece with the bar and the sidebar);
-    // a rounded hero card keeps its own gradient
-    final field = borderRadius == BorderRadius.zero && AppFieldScope.keyOf(context) != null;
+    // D-1900: a full-bleed hero is the brand's field — inside the shell (one piece with the sidebar) and on a page
+    // pushed over it alike, so a page never changes colour by how it was opened; a rounded hero card keeps its own
+    // gradient
+    final field = borderRadius == BorderRadius.zero;
     return ClipRRect(
       borderRadius: borderRadius,
       child: Stack(children: [

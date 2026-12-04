@@ -3,8 +3,9 @@
 // The notebook over a full-screen lesson video (D-1961). The player's notebook button offers two things:
 //
 //   Capture this frame   the server grabs the frame at the playing second (POST /me/notebook/frame: nothing is read
-//                        off the screen, so the player's screen protection stays as it is) and it lands on the
-//                        lesson's page as an image with a "⏱ 12:34" line under it
+//                        off the screen, so the player's screen protection stays as it is) and it lands ON the
+//                        lesson's page, pinned like a photo on the board's current page (notebook_photos.dart), with
+//                        a "⏱ 12:34" line on the rail
 //   Quick notes          [NotebookQuickNotes]: the lesson's page over the video, on the pen (the live room's
 //                        whiteboard, notebook_editor.dart) with the keyboard as the second mode, saved by itself;
 //                        the video keeps playing (or is paused from the notes' own button)
@@ -22,6 +23,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/notebook/notebook_api.dart';
+import 'package:flutter_education_app/features/notebook/notebook_board.dart';
 import 'package:flutter_education_app/features/notebook/notebook_editor.dart';
 import 'package:flutter_education_app/features/notebook/notebook_models.dart';
 import 'package:flutter_education_app/features/notebook/notebook_workspace.dart';
@@ -149,13 +151,16 @@ class NotebookLessonSession extends ChangeNotifier {
     }
   }
 
-  /// The frame of [materialId] at [at] onto the page (with its time stamp line), saved at once. Throws what the
-  /// server answered (the caller says it).
+  /// The frame of [materialId] at [at] onto the page — pinned on the board's current page, its time stamp line on
+  /// the rail — saved at once. Throws what the server answered (the caller says it).
   Future<NoteFrame> captureFrame({required int materialId, required Duration at}) async {
     await load();
     final f = await api.captureFrame(materialId: materialId, at: at);
     final p = _page!;
-    edit(blocks: [...p.blocks, f.block, NoteBlock(NoteBlockKind.paragraph, notebookStamped(Duration(seconds: f.at), ''))]);
+    edit(
+      blocks: [...p.blocks, f.block, NoteBlock(NoteBlockKind.paragraph, notebookStamped(Duration(seconds: f.at), ''))],
+      ink: NoteBoard.pinFrame(p.ink, key: f.key),
+    );
     await flush();
     if (state == NotebookSaveState.failed && error != null) throw error!;
     return f;
@@ -185,11 +190,17 @@ class NotebookQuickNotes extends StatefulWidget {
     required this.video,
     required this.onClose,
     this.playButton,
+    this.expanded = false,
+    this.onExpand,
   });
 
   final NotebookLessonSession session;
   final NotebookVideoLink video;
   final VoidCallback onClose;
+
+  /// The notes cover the whole screen; [onExpand] switches (null: not offered).
+  final bool expanded;
+  final VoidCallback? onExpand;
 
   /// The video's play / pause (the player rebuilds it with the video; the notes never do).
   final Widget? playButton;
@@ -290,6 +301,16 @@ class _NotebookQuickNotesState extends State<NotebookQuickNotes> {
     onPressed: () => _mode(!_pen),
   );
 
+  /// The notes over the whole screen / back beside the video (Ctrl+Shift+F too).
+  Widget? _expandButton() => widget.onExpand == null
+      ? null
+      : AppIconButton(
+          key: const ValueKey('nb.quick.expand'),
+          icon: widget.expanded ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+          tooltip: '${(widget.expanded ? 'nb_fs_exit' : 'nb_fs_enter').tr} ($kNotebookFullScreenKeys)',
+          onPressed: widget.onExpand,
+        );
+
   Widget _close() => AppIconButton(
     key: const ValueKey('nb.quick.close'),
     icon: Icons.close_rounded,
@@ -328,14 +349,14 @@ class _NotebookQuickNotesState extends State<NotebookQuickNotes> {
         blocks: page.blocks,
         ink: page.ink,
         onInk: (ink) => _s.edit(ink: ink),
-        barLeading: [_close(), _modeButton(), _stampButton()],
+        barLeading: [_close(), ?_expandButton(), _modeButton(), _stampButton()],
         barTrailing: _actions(),
       );
     } else {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [_close(), _modeButton(), _stampButton(), const Spacer(), ..._actions()]),
+          Row(children: [_close(), ?_expandButton(), _modeButton(), _stampButton(), const Spacer(), ..._actions()]),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.only(top: AppSpace.xs),
@@ -356,7 +377,9 @@ class _NotebookQuickNotesState extends State<NotebookQuickNotes> {
         ],
       );
     }
-    return NotebookSeekScope(
+    return NotebookFullScreenKeys(
+      onToggle: widget.onExpand,
+      child: NotebookSeekScope(
       seek: widget.video.seek,
       child: Semantics(
         container: true,
@@ -368,6 +391,7 @@ class _NotebookQuickNotesState extends State<NotebookQuickNotes> {
             child: Padding(padding: const EdgeInsets.all(AppSpace.sm), child: body),
           ),
         ),
+      ),
       ),
     );
   }

@@ -219,7 +219,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       int i,
       Widget page,
     ) => DashboardItem(o, a, label, () => _refreshTab(i), page,
-        attentionKeys: i == 0 ? const [AttentionTabs.home] : const []);
+        attentionKeys: i == 0 ? const [AttentionTabs.home] : const [],
+        // the sidebar's headings (AdmHome): the day-to-day lists, then the hubs, then the account
+        section: i == 0 ? null : 'shell_section_daily');
 
     final head = [
       data(
@@ -285,6 +287,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             onRefresh: _refreshBadges,
             child: AdminServicesHub(groupId: groupId, onRefresh: _refreshBadges),
           ),
+          section: 'shell_section_hubs',
           attentionKeys: switch (groupId) {
             'finance' => const [AttentionTabs.adminFinance],
             'people' => const [AttentionTabs.adminUsers],
@@ -344,6 +347,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           titleKey: 'admin_my_account',
           child: _MorePage(showServices: false),
         ),
+        section: 'shell_section_account',
       ),
     ];
 

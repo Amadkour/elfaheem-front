@@ -118,6 +118,7 @@ class AppEmpty extends StatelessWidget {
     this.message,
     this.actionLabel,
     this.onAction,
+    this.actionIcon,
     this.tone = AppBlockTone.peach,
   });
 
@@ -126,6 +127,9 @@ class AppEmpty extends StatelessWidget {
   final String? message;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// The action button's icon (none by default).
+  final IconData? actionIcon;
 
   /// The plate's block tone (a category keeps its tone: `AppBlockTone.forKey(id)`).
   final AppBlockTone tone;
@@ -139,7 +143,7 @@ class AppEmpty extends StatelessWidget {
         title: title,
         message: message,
         action: actionLabel != null && onAction != null
-            ? (bool phone) => AppButton.primary(label: actionLabel!, onPressed: onAction, expand: phone)
+            ? (bool phone) => AppButton.primary(label: actionLabel!, icon: actionIcon, onPressed: onAction, expand: phone)
             : null,
         measure: _measure,
       );
