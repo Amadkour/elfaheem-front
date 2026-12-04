@@ -257,7 +257,7 @@ class AccountFeeView extends StatelessWidget {
         else ...[
           // the methods the server offers for this country, as tiles (the chosen one ticked)
           LayoutBuilder(builder: (context, box) {
-            final cols = box.maxWidth >= 360 ? 3 : 2;
+            final cols = box.maxWidth >= 300 ? 3 : 2; // three across on a phone (Stu1Auth fee)
             final w = (box.maxWidth - AppSpace.xs * (cols - 1)) / cols;
             return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
               for (final m in methods)

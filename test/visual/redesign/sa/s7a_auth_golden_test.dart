@@ -11,6 +11,9 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/providers.dart';
 import 'package:flutter_education_app/features/auth/account_approval_page.dart';
 import 'package:flutter_education_app/features/auth/account_fee_page.dart';
+import 'package:flutter_education_app/features/auth/forget_screen.dart';
+import 'package:flutter_education_app/features/auth/login_screen.dart';
+import 'package:flutter_education_app/features/auth/register_screen.dart';
 import 'package:flutter_education_app/features/auth/mfa_verify_screen.dart';
 import 'package:flutter_education_app/features/auth/verified_screen.dart';
 import 'package:flutter_education_app/features/onboarding/guest_search_screen.dart';
@@ -157,6 +160,21 @@ void main() {
 
   testWidgets('fee', (tester) async {
     await kitRender(tester, 's7a_fee', () => _providers(const AccountFeePage()),
+        storage: _storage, modes: const [false], langs: const ['ar'], grow: false);
+  });
+
+  testWidgets('login', (tester) async {
+    await kitRender(tester, 's7a_login', () => _providers(const LoginScreen()),
+        storage: _storage, modes: const [false], grow: false);
+  });
+
+  testWidgets('forgot', (tester) async {
+    await kitRender(tester, 's7a_forgot', () => _providers(const ForgetScreen()),
+        storage: _storage, modes: const [false], langs: const ['ar'], grow: false);
+  });
+
+  testWidgets('register', (tester) async {
+    await kitRender(tester, 's7a_register', () => _providers(const RegisterScreen()),
         storage: _storage, modes: const [false], langs: const ['ar'], grow: false);
   });
 }

@@ -1714,3 +1714,25 @@ class LangDropdown extends StatelessWidget {
     );
   }
 }
+
+/// AnimatedSize, or the bare child when the duration is zero (Reduce motion): a zero-length AnimatedSize finishes
+/// inside its own layout and asserts ("RenderAnimatedSize was mutated in its own performLayout").
+class AuthAnimatedSize extends StatelessWidget {
+  const AuthAnimatedSize({
+    super.key,
+    required this.duration,
+    this.curve = Curves.linear,
+    this.alignment = Alignment.center,
+    required this.child,
+  });
+
+  final Duration duration;
+  final Curve curve;
+  final Alignment alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => duration == Duration.zero
+      ? child
+      : AnimatedSize(duration: duration, curve: curve, alignment: alignment, child: child);
+}

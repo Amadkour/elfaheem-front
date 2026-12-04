@@ -27927,5 +27927,22 @@
   "s7f_del_type": {"en": "Type DELETE to confirm", "ar": "اكتب «احذف» للتأكيد"},
   "s7f_del_word": {"en": "DELETE", "ar": "احذف"},
   "s7f_del_confirm": {"en": "Delete my account", "ar": "احذف حسابي"},
-  "s7f_del_back": {"en": "Go back", "ar": "تراجع"}
+  "s7f_del_back": {"en": "Go back", "ar": "تراجع"},
+  "s7l_float_live_initial": {"en": "M", "ar": "م"},
+  "s7l_float_live_title": {"en": "Mr. Majed Al-Shehri", "ar": "أ. ماجد الشهري"},
+  "s7l_float_live_sub": {"en": "Live now, Maths", "ar": "مباشر الحين، الرياضيات"},
+  "s7l_float_exam_title": {"en": "Passed the functions test", "ar": "اجتزت اختبار الدوال"},
+  "s7l_float_exam_sub": {"en": "90%, open the next lesson", "ar": "90%، افتح الدرس الجاي"},
+  "s7l_float_streak_title": {"en": "5 days in a row", "ar": "5 أيام ورا بعض"},
+  "s7l_float_streak_sub": {"en": "Keep going and earn a star", "ar": "كمّل وخذ نجمة"},
+  "s7l_verify_last": {"en": "Last step", "ar": "آخر خطوة"},
+  "s7l_verify_phone_title": {"en": "Confirm your phone", "ar": "أكّد جوالك"},
+  "s7l_verify_email_title": {"en": "Confirm your email", "ar": "أكّد إيميلك"},
+  "s7l_verify_sent": {"en": "We sent a {n}-digit code to {to}", "ar": "أرسلنا رمز من {n} أرقام إلى {to}"},
+  "s7l_verify_resend_in": {"en": "Didn't get it? We resend in {t}", "ar": "ما وصلك؟ نعيد الإرسال بعد {t}"},
+  "s7l_forgot_send": {"en": "Send the code", "ar": "أرسل الرمز"},
+  "s7l_forgot_remember": {"en": "Remembered it?", "ar": "تذكّرتها؟"},
+  "s7l_forgot_back": {"en": "Back to sign in", "ar": "ارجع للدخول"},
+  "sa_appr_checking": {"en": "Checking…", "ar": "نتحقق…"},
+  "s7l_step_of": {"en": "Step {n} of {m}", "ar": "خطوة {n} من {m}"}
 }
