@@ -42,6 +42,8 @@ import 'admin_filter_models.dart';
 import 'admin_filters.dart';
 import 'admin_labels.dart';
 import 'admin_page.dart';
+import 'governance/gov_api.dart' show GovApi, kPublishQueueKey;
+import 'governance/publish_queue_page.dart' show AdminPublishQueuePage;
 import 'adm_kit.dart' show admRole;
 import 'sup/sup_kit.dart';
 import 'admin_table_export.dart' show adminCoursesExport, exportPagedList;
@@ -50,7 +52,8 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_table_export.dart' show showAppExportSheet;
 import 'admin_models.dart';
 import 'admin_providers.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppCard, AppDropdown, AppEmpty, AppHeroStat, AppListSkeleton, AppWidth;
+import 'package:flutter_education_app/design/app_kit.dart'
+    show AppCard, AppEmpty, AppField, AppFieldLabel, AppHeroStat, AppListSkeleton, AppPicker, AppTabItem, AppTabs, AppWidth;
 import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show EngineReviewSection;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode;
@@ -127,13 +130,6 @@ String _nameOf(AdminCourse c) {
   return n.isEmpty ? '#${c.id}' : n;
 }
 
-/// The one status a row shows: in the trash, a draft, finished, or on sale.
-(String, AppTone) _statusOf(AdminCourse c) {
-  if (c.archived) return (mdCourseStatusLabel('archived'), AppTone.danger);
-  if (!c.isPublished) return (mdCourseStatusLabel('draft'), AppTone.neutral);
-  if (c.status == 'completed') return (mdCourseStatusLabel('completed'), AppTone.brand);
-  return (mdCourseStatusLabel('published'), AppTone.success);
-}
 
 String _priceOf(AdminCourse c) => coursePriceLabel(AppCurrencyX.fromCode(c.currency), c.finalPrice);
 
@@ -144,17 +140,31 @@ String? _typeOf(AdminCourse c) => switch (c.type.toLowerCase()) {
       _ => null,
     };
 
-String _pendingText(int n) => countText(n,
-    ar1: 'دفعة معلقة', ar2: 'دفعتان معلقتان', arFew: '{n} دفعات معلقة', arMany: '{n} دفعة معلقة',
-    en1: '1 pending payment', en: '{n} pending payments');
 
 /// The line under a course's name: its type and what deserves a look.
 String _factsOf(AdminCourse c) => [
+      ?_categoryRef(c)?.name,
       ?_typeOf(c),
-      if (c.isPrivate) 'md_private'.tr,
       if (c.discountActive) ltrIsolate('-${c.discountPercentage.toStringAsFixed(0)}%'),
-      if (c.pendingPayments > 0) _pendingText(c.pendingPayments),
-    ].join(' · ');
+    ].join('، ');
+
+/// The badges of a row (the reference's status column): the state, then private, pending payments and finished.
+List<(String, AppTone)> _badgesOf(AdminCourse c) => [
+      if (c.archived)
+        (mdCourseStatusLabel('archived'), AppTone.danger)
+      else if (!c.isPublished)
+        (mdCourseStatusLabel('draft'), AppTone.neutral)
+      else
+        (mdCourseStatusLabel('published'), AppTone.success),
+      if (c.isPrivate) ('a2h2_private'.tr, AppTone.brand),
+      if (c.pendingPayments > 0) ('a2h2_pending_payments'.tr, AppTone.warning),
+      if (c.status == 'completed') ('a2h2_completed'.tr, AppTone.neutral),
+    ];
+
+/// The badges in a wrap.
+Widget _badges(AdminCourse c) => Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
+      for (final (label, tone) in _badgesOf(c)) AppStatusBadge(label: label, tone: tone, dense: true),
+    ]);
 
 class _CoursesView extends StatefulWidget {
   const _CoursesView({required this.embedded, this.autoAdd = false});
@@ -176,6 +186,41 @@ class _CoursesViewState extends State<_CoursesView> {
 
   /// The rows ticked in the table (bulk actions, D-290 phase 8).
   final Set<Object> _picked = {};
+
+  /// The hero's figures (published, drafts, finished, waiting to publish): each a one-row count of the list.
+  final Map<String, int> _counts = {};
+
+  Future<void> _loadCounts() async {
+    Future<int?> total(Map<String, dynamic> q) async {
+      try {
+        final r = await ApiClient.instance.get('/api/v1/admin/courses', queryParams: {...q, 'page': 1, 'size': 1});
+        return r is Map ? asInt(r['total']) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final queue = !AppConfig.disableList.contains(kPublishQueueKey);
+    final got = await Future.wait([
+      total({'published': true}),
+      total({'published': false}),
+      total({'status': 'completed'}),
+      if (queue)
+        GovApi().queue(size: 1).then<int?>((p) => p.total).catchError((_) => null),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      const keys = ['published', 'draft', 'completed', 'review'];
+      for (var i = 0; i < got.length; i++) {
+        final v = got[i];
+        if (v != null) _counts[keys[i]] = v;
+      }
+    });
+  }
+
+  Future<void> _reload() async {
+    await Future.wait([_p.reloadPage(), _loadCounts()]);
+  }
 
   List<AdminCourse> _pickedRows(List<AdminCourse> rows) => [
         for (final c in rows)
@@ -210,6 +255,7 @@ class _CoursesViewState extends State<_CoursesView> {
   void initState() {
     super.initState();
     _panel.addListener(_panelChanged);
+    _loadCounts();
     if (widget.autoAdd) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _openCourseForm(context, context.read<AdminCoursesProvider>());
@@ -398,22 +444,22 @@ class _CoursesViewState extends State<_CoursesView> {
           key: 'category',
           label: 'category_label'.tr,
           flex: 3,
-          hideBelow: 1040,
+          hideBelow: 1400, // the title's line names it (the reference has no column)
           cell: (ctx, c) => _LinkCell(_categoryRef(c)),
         ),
         AppTableColumn(
           key: 'teacher',
           label: 'admin_teacher'.tr,
           flex: 3,
-          cell: (ctx, c) => _LinkCell(_teacherRef(c), avatar: true),
+          cell: (ctx, c) => _LinkCell(_teacherRef(c)),
         ),
         AppTableColumn.text(
           key: 'students',
           label: 'md_stat_students'.tr,
           sortable: true,
           numeric: true,
-          width: 100,
-          text: (c) => '${c.studentsCount}',
+          width: 104,
+          text: (c) => mdStudents(c.studentsCount),
         ),
         AppTableColumn(
           key: 'completion',
@@ -428,7 +474,7 @@ class _CoursesViewState extends State<_CoursesView> {
           label: 'md_stat_rating'.tr,
           sortable: true,
           numeric: true,
-          width: 88,
+          width: 112,
           hideBelow: 900,
           cell: (ctx, c) => _RatingCell(c),
         ),
@@ -443,11 +489,8 @@ class _CoursesViewState extends State<_CoursesView> {
         AppTableColumn(
           key: 'status',
           label: 'status'.tr,
-          width: 104,
-          cell: (ctx, c) {
-            final (label, tone) = _statusOf(c);
-            return AppStatusBadge(label: label, tone: tone, dense: true);
-          },
+          width: 184,
+          cell: (ctx, c) => _badges(c),
         ),
         AppTableColumn.text(
           key: 'income',
@@ -471,24 +514,21 @@ class _CoursesViewState extends State<_CoursesView> {
   /// (category, teacher, status, dates, the sort …) and Export.
   Widget _controls(BuildContext context, AdminCoursesProvider p) {
     final published = p.published;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Flexible(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 160),
-          child: AppDropdown<String>(
-            value: published == null ? 'all' : (published ? 'pub' : 'draft'),
-            decoration: InputDecoration(labelText: 'admin_filter_publish_state'.tr),
-            items: [
-              DropdownMenuItem(value: 'all', child: Text('filter_all'.tr)),
-              DropdownMenuItem(value: 'pub', child: Text('published'.tr)),
-              DropdownMenuItem(value: 'draft', child: Text('status_draft'.tr)),
-            ],
-            onChanged: (v) => p.setPublished(v == null || v == 'all' ? null : v == 'pub'),
-          ),
-        ),
+    final n = activeFilterCount(p, _courseSpecs, const {'published'});
+    return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      AppTabs(
+        hug: true,
+        items: [AppTabItem('a2h2_all'.tr), AppTabItem('a2h2_published'.tr), AppTabItem('a2h2_drafts'.tr)],
+        index: published == null ? 0 : (published ? 1 : 2),
+        onChanged: (i) => p.setPublished(i == 0 ? null : i == 1),
       ),
-      const SizedBox(width: AppSpace.xxs),
-      AdminFilterButton(host: p, specs: _courseSpecs, sort: _courseSort, quickKeys: const {'published'}),
+      AppButton.secondary(
+        key: const ValueKey('courses_filters'),
+        label: n > 0 ? '${'a2h2_filters'.tr} ${ltrIsolate('($n)')}' : 'a2h2_filters'.tr,
+        icon: Icons.filter_alt_outlined,
+        size: AppButtonSize.sm,
+        onPressed: () => showAdminFilterSheet(context, host: p, specs: _courseSpecs, sort: _courseSort),
+      ),
       AppIconButton(
         icon: Icons.ios_share_rounded,
         tooltip: 'md_p5_export'.tr,
@@ -535,7 +575,7 @@ class _CoursesViewState extends State<_CoursesView> {
         ..addAll(s)),
       bulkActions: (_) => _bulkActions(courses),
       onRowHover: (c) => EntitiesApi.instance.prefetch(_refOf(c)),
-      searchHint: 'admin_search_course_name'.tr,
+      searchHint: 'a2h2_search_course'.tr,
       searchController: _search,
       onSearch: p.setSearch,
       toolbarTrailing: _controls(context, p),
@@ -569,29 +609,47 @@ class _CoursesViewState extends State<_CoursesView> {
     );
 
     // redesign A1 (AdmCourses list): the role's hero with the count and the income after discounts, Add a course
+    // redesign A2x (AdmCourses list, reference 021): the kicker, "N courses, M of them published", the four state
+    // figures, Waiting to publish + Add a course on the hero; the table's toolbar holds the publish-state segments,
+    // Filters and Export; the count (and what every course earned) over the table
+    final all = _counts['published'] != null && _counts['draft'] != null
+        ? _counts['published']! + _counts['draft']!
+        : (p.hasActiveQuery ? null : p.total);
+    final review = _counts['review'];
+    final income = [for (final e in p.incomeByCurrency.entries) ltrIsolate(money(e.value, e.key))].join(' · ');
     final page = SupPage(
       role: admRole(context),
       helpPageId: 'admin.courses',
       title: 'a1_courses'.tr,
-      // no kicker: it would repeat the page's name
-      headline: p.loaded ? _totalText(p.total) : 'a1_courses'.tr,
-      line: 'a1_courses_line'.tr,
+      kicker: 'a1_courses'.tr,
+      headline: all == null
+          ? 'a1_courses'.tr
+          : _counts['published'] == null
+              ? _totalText(all)
+              : '${_totalText(all)}، ${'a2h2_of_them_published'.tr.replaceAll('{n}', '${_counts['published']}')}',
+      line: 'a2h2_courses_line'.tr,
       showBack: !widget.embedded,
       width: AppWidth.full,
-      onRefresh: p.reloadPage,
+      onRefresh: _reload,
       stats: [
-        for (final e in p.incomeByCurrency.entries.take(2))
-          AppHeroStat(value: ltrIsolate(money(e.value, e.key)), label: 'admin_total_course_income_after_discounts'.tr),
+        if (_counts['published'] != null) AppHeroStat(value: '${_counts['published']}', label: 'a2h2_published'.tr),
+        if (_counts['draft'] != null) AppHeroStat(value: '${_counts['draft']}', label: 'a2h2_draft'.tr),
+        if (_counts['completed'] != null) AppHeroStat(value: '${_counts['completed']}', label: 'a2h2_completed'.tr),
+        if (review != null) AppHeroStat(value: '$review', label: 'a2h2_waiting_publish'.tr),
       ],
       actions: [
-        SupHeroButton(
-          label: t('تصدير', 'Export'),
-          icon: Icons.download_rounded,
-          onTap: p.rows.isEmpty ? null : () => exportPagedList(context, p, adminCoursesExport),
-        ),
+        if (review != null)
+          SupHeroButton(
+            label: review > 0 ? '${'a2h2_waiting_publish'.tr} $review' : 'a2h2_waiting_publish'.tr,
+            icon: Icons.fact_check_outlined,
+            onTap: () async {
+              await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AdminPublishQueuePage()));
+              if (mounted) _reload();
+            },
+          ),
         AppButton.hot(
           key: const ValueKey('courses_add'),
-          label: 'admin_add_course'.tr,
+          label: 'a2h2_add_course'.tr,
           icon: Icons.add_rounded,
           onPressed: () => _openCourseForm(context, p),
         ),
@@ -600,6 +658,16 @@ class _CoursesViewState extends State<_CoursesView> {
         padding: SupPage.bodyPadding(context),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           AdminActiveFilterChips(host: p, specs: _courseSpecs, sort: _courseSort, quickKeys: const {'published'}),
+          if (p.loaded)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.xs),
+              child: Text(
+                [_totalText(p.total), if (income.isNotEmpty) '${'a2h2_income_after_discounts'.tr} $income'].join(' · '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.meta(context),
+              ),
+            ),
           Expanded(child: table),
         ]),
       ),
@@ -658,17 +726,16 @@ class _TitleCell extends StatelessWidget {
 
 /// A category or teacher as a link; "—" when the course has none.
 class _LinkCell extends StatelessWidget {
-  const _LinkCell(this.entity, {this.avatar = false});
+  const _LinkCell(this.entity);
 
   final EntityRef? entity;
-  final bool avatar;
 
   @override
   Widget build(BuildContext context) {
     final ref = entity;
     if (ref == null) return Text('—', style: AppType.meta(context));
     return EntityChip(ref,
-        avatar: avatar,
+        avatar: false,
         showIcon: false,
         minHeight: AppDataTable.compactOf(context) ? AppSpace.xl : AppTouch.min);
   }
@@ -702,7 +769,10 @@ class _RatingCell extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.star_rounded, size: AppIconSize.sm, color: context.colors.warning),
         const SizedBox(width: AppSpace.xxs),
-        Flexible(child: Text(r.toStringAsFixed(1), maxLines: 1, style: AppType.row(context))),
+        Flexible(
+          child: Text('${r.toStringAsFixed(1)} ${ltrIsolate('(${course.ratingCount})')}',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
+        ),
       ]),
     );
   }
@@ -717,7 +787,6 @@ class _CourseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final (label, tone) = _statusOf(course);
     final facts = _factsOf(course);
     final category = _categoryRef(course), teacher = _teacherRef(course);
     final rating = course.ratingAvg;
@@ -736,7 +805,7 @@ class _CourseCard extends StatelessWidget {
             Text(_nameOf(course), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
             if (facts.isNotEmpty) Text(facts, maxLines: 1, overflow: TextOverflow.ellipsis, style: meta),
             const SizedBox(height: AppSpace.xxs),
-            AppStatusBadge(label: label, tone: tone, dense: true),
+            _badges(course),
           ]),
         ),
       ]),
@@ -1323,12 +1392,24 @@ class _CourseFormState extends State<_CourseForm> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
+  String? _nameError, _codeError, _priceError;
+
+  Future<void> _submit({bool? publish}) async {
+    final code = _code.text.trim();
+    double? num(TextEditingController c) => c.text.trim().isEmpty ? null : double.tryParse(c.text.trim());
+    final badPrice = [_monthly, _sixMonths].any((c) => c.text.trim().isNotEmpty && num(c) == null) ||
+        (num(_fees) ?? -1) < 0;
+    setState(() {
+      _nameError = _name.text.trim().length < 2 ? 'admin_name_is_required'.tr : null;
+      _codeError = isPrivate && code.isNotEmpty && !RegExp(r'^\d{6}$').hasMatch(code) ? 'admin_code_6_digits'.tr : null;
+      _priceError = badPrice ? 'a2h2_price_invalid'.tr : null;
+    });
+    if (!_form.currentState!.validate() || _nameError != null || _codeError != null || _priceError != null) return;
     if (teacherId == null) {
       toast('admin_choose_a_teacher'.tr, error: true);
       return;
     }
+    if (publish != null) published = publish;
     setState(() => busy = true);
     final body = <String, dynamic>{
       'name': _name.text.trim(),
@@ -1357,234 +1438,209 @@ class _CourseFormState extends State<_CourseForm> {
     if (ok) Navigator.pop(context);
   }
 
-  Future<void> _pickTeacher() async {
-    final r = await showDialog<AdminUser>(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: dir,
-        child: SimpleDialog(
-          title: Text(
-            'admin_choose_teacher'.tr,
-            style: TextStyle(fontFamily: AppFonts.family),
-          ),
-          children: [
-            SizedBox(
-              width: double.maxFinite,
-              height: 340,
-              child: ListView(
-                children: [
-                  for (final u in teachers)
-                    ListTile(
-                      title: Text(
-                        u.name,
-                        style: TextStyle(fontFamily: AppFonts.family),
-                      ),
-                      subtitle: Text(
-                        u.gmail,
-                        style: AppType.meta(context),
-                      ),
-                      onTap: () => Navigator.pop(ctx, u),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (r != null) setState(() => teacherId = r.id);
-  }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final teacherName =
-        teachers
-            .where((u) => u.id == teacherId)
-            .map((u) => u.name)
-            .firstOrNull ??
-            (editing ? widget.existing!.teacherName : null);
+    final cur = currency;
+    // the reference's course drawer (025): an icon header, the Basics / Prices / Access sections as cards, and
+    // Save + Save and publish pinned at the bottom
+    Widget pair(Widget a, Widget b) => LayoutBuilder(builder: (context, box) {
+          if (box.maxWidth < AppWidth.control) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, b]);
+          }
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: a),
+            AppSpace.gapSm,
+            Expanded(child: b),
+          ]);
+        });
+    Widget price(TextEditingController ctl, String label, {bool required = false}) => AppField(
+          controller: ctl,
+          label: '$label ($cur)',
+          required: required,
+          keyboard: const TextInputType.numberWithOptions(decimal: true),
+          ltr: true,
+        );
+    Widget segments<T>(String label, Map<T, String> options, T value, ValueChanged<T> onChanged) {
+      final keys = options.keys.toList();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.sm),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          AppFieldLabel(label),
+          AppTabs(
+            expand: true,
+            items: [for (final k in keys) AppTabItem(options[k]!)],
+            index: keys.indexOf(value).clamp(0, keys.length - 1),
+            onChanged: (i) => onChanged(keys[i]),
+          ),
+        ]),
+      );
+    }
+
+    Widget section(String title, List<Widget> children) => Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.md),
+          child: AppCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Text(title, style: AppType.section(context)),
+              const SizedBox(height: AppSpace.sm),
+              ...children,
+            ]),
+          ),
+        );
+
+    final teacherOptions = <int, String>{
+      for (final u in teachers) u.id: u.name,
+      if (editing && teacherId != null && !teachers.any((u) => u.id == teacherId))
+        teacherId!: widget.existing!.teacherName,
+    };
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SheetHeader(editing ? 'admin_edit_course'.tr : 'admin_add_course'.tr),
+        SheetHeader(editing ? 'a2h2_edit_course'.tr : 'a2h2_new_course'.tr, icon: Icons.menu_book_rounded),
         Flexible(
           child: !ready
-              ? const SizedBox(
-            height: 200,
-            child: AppListSkeleton(items: 3),
-          )
+              ? const SizedBox(height: AppSpace.xxxl * 3, child: AppListSkeleton(items: 3))
               : SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xxs, AppSpace.md, AppSpace.lg),
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Field(
-                    controller: _name,
-                    label: 'admin_course_name'.tr,
-                    validator: (v) => (v == null || v.trim().length < 2)
-                        ? 'admin_name_is_required'.tr
-                        : null,
+                  padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.sm),
+                  child: Form(
+                    key: _form,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      section('a2h2_basics'.tr, [
+                        AppField(
+                          controller: _name,
+                          label: 'a2h2_course_name'.tr,
+                          required: true,
+                          errorText: _nameError,
+                          onChanged: (_) {
+                            if (_nameError != null) setState(() => _nameError = null);
+                          },
+                        ),
+                        AppField(controller: _desc, label: 'description'.tr, maxLines: 3),
+                        pair(
+                          AppPicker<int>(
+                            label: '${'a2h2_teacher'.tr} *',
+                            value: teacherId,
+                            options: teacherOptions,
+                            icon: Icons.school_outlined,
+                            hint: 'admin_choose_teacher'.tr,
+                            onChanged: (v) => setState(() => teacherId = v),
+                          ),
+                          AppPicker<int?>(
+                            label: 'a2h2_category'.tr,
+                            value: categoryId,
+                            allowNone: true,
+                            noneLabel: 'admin_none'.tr,
+                            options: {for (final cat in categories) cat.id: cat.display},
+                            onChanged: (v) => setState(() => categoryId = v),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpace.sm),
+                        pair(
+                          segments<String>(
+                            'a2h2_type'.tr,
+                            {
+                              'live': 'session_type_live'.tr,
+                              'recorded': 'session_type_recorded'.tr,
+                              'both': 'a2h2_type_both'.tr,
+                            },
+                            type,
+                            (v) => setState(() => type = v),
+                          ),
+                          AppNumberField(controller: _max, label: 'admin_max_students'.tr, min: 0),
+                        ),
+                      ]),
+                      section('a2h2_prices'.tr, [
+                        LayoutBuilder(builder: (context, box) {
+                          final fields = [
+                            price(_monthly, 'a2h2_monthly'.tr),
+                            price(_sixMonths, 'a2h2_six_months'.tr),
+                            price(_fees, 'a2h2_yearly'.tr, required: true),
+                          ];
+                          if (box.maxWidth < AppWidth.control) {
+                            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: fields);
+                          }
+                          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            for (var i = 0; i < fields.length; i++) ...[
+                              if (i > 0) AppSpace.gapSm,
+                              Expanded(child: fields[i]),
+                            ],
+                          ]);
+                        }),
+                        if (_priceError != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                            child: Text(_priceError!, style: AppType.meta(context).copyWith(color: context.colors.danger)),
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                          child: Text('price_plans_hint'.tr, style: AppType.meta(context)),
+                        ),
+                        segments<int>(
+                          'a2h2_default_plan'.tr,
+                          {2: 'a2h2_monthly'.tr, 1: 'a2h2_six_months'.tr, 0: 'a2h2_yearly'.tr},
+                          defaultPlan,
+                          (v) => setState(() => defaultPlan = v),
+                        ),
+                        segments<String>(
+                          'currency_label'.tr,
+                          const {'EGP': 'EGP', 'SAR': 'SAR', 'USD': 'USD'},
+                          currency,
+                          (v) => setState(() => currency = v),
+                        ),
+                      ]),
+                      section('a2h2_access'.tr, [
+                        AppSwitchTile(
+                          title: 'a2h2_private_course'.tr,
+                          subtitle: 'a2h2_private_course_d'.tr,
+                          value: isPrivate,
+                          onChanged: (v) => setState(() => isPrivate = v),
+                        ),
+                        if (isPrivate)
+                          AppField(
+                            controller: _code,
+                            label: 'a2h2_access_code'.tr,
+                            keyboard: TextInputType.number,
+                            ltr: true,
+                            maxLength: 6,
+                            errorText: _codeError,
+                            onChanged: (_) {
+                              if (_codeError != null) setState(() => _codeError = null);
+                            },
+                          ),
+                        AppSwitchTile(
+                          title: 'admin_allow_resubscribe'.tr,
+                          subtitle: 'admin_allow_resubscribe_hint'.tr,
+                          value: allowResub,
+                          onChanged: (v) => setState(() => allowResub = v),
+                        ),
+                      ]),
+                    ]),
                   ),
-                  Field(
-                    controller: _desc,
-                    label: 'description'.tr,
-                    maxLines: 3,
-                  ),
-                  _NumberPair(
-                    AppNumberField(
-                      controller: _fees,
-                      label: 'price_yearly_label'.tr,
-                      min: 0,
-                      decimals: 2,
-                      required: true,
-                    ),
-                    AppNumberField(
-                      controller: _max,
-                      label: 'admin_max_students'.tr,
-                      min: 0,
-                    ),
-                  ),
-                  _NumberPair(
-                    AppNumberField(
-                      controller: _sixMonths,
-                      label: 'price_six_months_label'.tr,
-                      min: 0,
-                      decimals: 2,
-                    ),
-                    AppNumberField(
-                      controller: _monthly,
-                      label: 'price_monthly_label'.tr,
-                      min: 0,
-                      decimals: 2,
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                    child: Text(
-                      'price_plans_hint'.tr,
-                      style: AppType.overline(context).copyWith(color: context.colors.textLight),
-                    ),
-                  ),
-                  ChoiceRow<int>(
-                    label: 'default_plan_label'.tr,
-                    options: {
-                      0: 'price_yearly_label'.tr,
-                      1: 'price_six_months_label'.tr,
-                      2: 'price_monthly_label'.tr,
-                    },
-                    value: defaultPlan,
-                    onChanged: (v) => setState(() => defaultPlan = v),
-                  ),
-                  ChoiceRow<String>(
-                    label: 'currency_label'.tr,
-                    options: const {
-                      'EGP': 'EGP',
-                      'SAR': 'SAR',
-                      'USD': 'USD',
-                    },
-                    value: currency,
-                    onChanged: (v) => setState(() => currency = v),
-                  ),
-                  ChoiceRow<String>(
-                    label: 'admin_type'.tr,
-                    options: {
-                      'recorded': 'session_type_recorded'.tr,
-                      'live': 'session_type_live'.tr,
-                      'both': 'session_type_both'.tr,
-                    },
-                    value: type,
-                    onChanged: (v) => setState(() => type = v),
-                  ),
-                  Row(
-                    children: [
-                      OutlineButton(
-                        color: context.colors.primary,
-                        onPressed: _pickTeacher,
-                        icon: Icons.school_rounded,
-                        label: teacherName ?? 'admin_choose_teacher'.tr,
-                      ),
-                      Spacer(flex:3)
-                    ],
-                  ),
-                  if (categories.isNotEmpty)
-                    ChoiceRow<int?>(
-                      label: 'category_label'.tr,
-                      options: {
-                        null: 'admin_none'.tr,
-                        for (final cat in categories) cat.id: cat.display,
-                      },
-                      value: categoryId,
-                      onChanged: (v) => setState(() => categoryId = v),
-                    ),
-                  AppSwitchTile(
-                    title: 'admin_private_course'.tr,
-                    value: isPrivate,
-                    activeColor: c.primary,
-                    onChanged: (v) => setState(() => isPrivate = v),
-                  ),
-                  if (isPrivate)
-                    Field(
-                      controller: _code,
-                      label: 'admin_access_code_hint'.tr,
-                      keyboard: TextInputType.number,
-                      validator: (v) {
-                        final s = (v ?? '').trim();
-                        return (s.isEmpty || RegExp(r'^\d{6}$').hasMatch(s))
-                            ? null
-                            : 'admin_code_6_digits'.tr;
-                      },
-                    ),
-                  AppSwitchTile(
-                    title: 'admin_allow_resubscribe'.tr,
-                    subtitle: 'admin_allow_resubscribe_hint'.tr,
-                    value: allowResub,
-                    activeColor: c.primary,
-                    onChanged: (v) => setState(() => allowResub = v),
-                  ),
-                  AppSwitchTile(
-                    title: 'published'.tr,
-                    value: published,
-                    activeColor: c.primary,
-                    onChanged: (v) => setState(() => published = v),
-                  ),
-                  const SizedBox(height: AppSpace.xs),
-                  PrimaryButton(
-                    label: 'save'.tr,
-                    isLoading: busy,
-                    onPressed: _submit,
-                  ),
-                ],
+                ),
+        ),
+        Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: context.colors.divider),
+        Padding(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Row(children: [
+            Expanded(
+              child: AppButton.primary(
+                key: const ValueKey('course_form.save'),
+                expand: true,
+                label: 'a2h2_save'.tr,
+                busy: busy,
+                onPressed: !ready || busy ? null : () => _submit(),
               ),
             ),
-          ),
+            AppSpace.gapSm,
+            AppButton.secondary(
+              key: const ValueKey('course_form.save_publish'),
+              label: published ? 'a2h2_save_draft'.tr : 'a2h2_save_publish'.tr,
+              onPressed: !ready || busy ? null : () => _submit(publish: !published),
+            ),
+          ]),
         ),
       ],
     );
   }
-}
-
-/// Two number fields side by side once each has room for its two 48 px step buttons; stacked on a phone.
-class _NumberPair extends StatelessWidget {
-  const _NumberPair(this.first, this.second);
-
-  final Widget first, second;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.sm),
-        child: LayoutBuilder(builder: (context, box) {
-          if (box.maxWidth < 420) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [first, AppSpace.gapSm, second]);
-          }
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: first),
-            AppSpace.gapSm,
-            Expanded(child: second),
-          ]);
-        }),
-      );
 }
