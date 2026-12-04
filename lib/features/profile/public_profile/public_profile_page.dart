@@ -216,6 +216,27 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         : (p == null
             ? const PublicProfileResult(PublicProfileStatus.notFound)
             : PublicProfileResult(PublicProfileStatus.found, profile: p));
+    final view = PublicProfileView(
+      result: result,
+      onRetry: _load,
+      onOpenCourse: (c) {
+        final id = int.tryParse(c.id);
+        if (id != null) AppNavigator.openCourse(id);
+      },
+      onOpenCourseId: (id) => AppNavigator.openCourse(id),
+      ownerPanel: m == null
+          ? null
+          : ProfileOwnerPanel(
+              mine: m,
+              busy: _busy,
+              onPublic: (v) => _save(isPublic: v),
+              onField: (k, v) => _save(fields: {k: v}),
+              onEdit: _edit,
+              onShare: share,
+              onAccount: () => Navigator.of(context).pushNamed('/profile'),
+              onDocuments: _documents(),
+            ),
+    );
     // a teacher's own page (redesign T2b, Tea2Account public): the teacher hero says what this page is, with Edit
     // profile and Share on it; the page as visitors see it scrolls under it
     if (context.read<MyAuthProvider>().isTeacher) {
