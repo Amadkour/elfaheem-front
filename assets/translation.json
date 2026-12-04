@@ -3806,8 +3806,8 @@
     "ar": "تعديل الجلسة"
   },
   "new_session_title": {
-    "en": "New session",
-    "ar": "جلسة جديدة"
+    "en": "New class",
+    "ar": "حصة جديدة"
   },
   "session_edited_success": {
     "en": "Lesson updated",
@@ -4106,8 +4106,8 @@
     "ar": "أضف أول درس"
   },
   "add_session_btn": {
-    "en": "New session",
-    "ar": "جلسة جديدة"
+    "en": "New class",
+    "ar": "حصة جديدة"
   },
   "material_type_recorded": {
     "en": "Recorded",
@@ -5955,7 +5955,7 @@
   },
   "course_hero_private": {
     "en": "Private",
-    "ar": "كورس خاص"
+    "ar": "دورة خاصة"
   },
   "course_hero_share": {
     "en": "Share",
@@ -7355,7 +7355,7 @@
   },
   "admin_edit_course": {
     "en": "Edit course",
-    "ar": "تعديل الكورس"
+    "ar": "تعديل الدورة"
   },
   "admin_course_name": {
     "en": "Course name",
@@ -16426,8 +16426,8 @@
     "ar": "لا مواعيد في هذا اليوم"
   },
   "new_session_subtitle": {
-    "en": "Add a new session to the course",
-    "ar": "أضف جلسة جديدة للدورة"
+    "en": "Add a new class to the course",
+    "ar": "أضف حصة جديدة للدورة"
   },
   "reject": {
     "en": "Reject",
@@ -27782,5 +27782,9 @@
   "pa_teachers": {"en": "Teachers", "ar": "المعلمون"},
   "pa_link_card": {"en": "The link", "ar": "الربط"},
   "pa_consent_recorded": {"en": "your consent is on record", "ar": "موافقتك مسجّلة"},
-  "pa_open_course": {"en": "Open the whole course", "ar": "افتح الدورة كاملة"}
+  "pa_open_course": {"en": "Open the whole course", "ar": "افتح الدورة كاملة"},
+  "sb_subj_play": {
+    "en": "Play",
+    "ar": "شغّل"
+  }
 }

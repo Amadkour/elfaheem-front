@@ -900,6 +900,7 @@ class _CoursePageState extends State<_CoursePage> {
         kind: s.isLive ? SubjectStepKind.live : SubjectStepKind.lesson,
         state: i == 0 ? SubjectStepState.todo : SubjectStepState.locked,
         onTap: i == 0 && reel != null ? () => _openPreview(reel, c.imageUrl.isNotEmpty ? c.imageUrl : null, title) : null,
+        play: i == 0 && reel != null,
       ));
     }
 

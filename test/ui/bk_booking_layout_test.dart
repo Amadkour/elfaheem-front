@@ -117,7 +117,8 @@ void main() {
     await t.pump();
     expect(c.step, 4);
     expect(c.quote?.price, 199);
-    expect(c.payInfo?.bookable.map((m) => m.key), ['mada', 'apple_pay', 'card']);
+    // the bank transfer is a booking method too (proof + the team's review, owner 2026-11-27)
+    expect(c.payInfo?.bookable.map((m) => m.key), ['mada', 'apple_pay', 'card', 'bank_transfer']);
     await t.pump();
     await t.runAsync(() async {
       await t.tap(find.textContaining('أكّد وادفع'));

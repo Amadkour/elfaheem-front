@@ -186,6 +186,13 @@ void main() {
                 onReviews: () {},
                 onOpenPathCourse: (_) {},
                 onEditPath: staff ? () {} : null,
+                // Tea1Course: the exams with their next step (a long name and a long sentence on the narrowest phone)
+                examItems: level < 2
+                    ? null
+                    : [
+                        CourseExamItem(id: 1, title: 'اختبار الوحدة الثانية: المتتابعات والمتسلسلات الهندسية والحسابية', status: 'انتهى: 3 إجابات تنتظر التصحيح', action: 'أكمل التصحيح', urgent: true, onAction: () {}, onOpen: () {}),
+                        CourseExamItem(id: 2, title: 'اختبار قصير', status: 'مسودة: 12 سؤالاً، لم تُرسل للطلاب بعد', action: 'أرسل للطلاب', onAction: () {}, onOpen: () {}),
+                      ],
               ),
             )),
           );

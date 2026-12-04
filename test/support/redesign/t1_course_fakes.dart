@@ -97,7 +97,26 @@ Map<String, FakeHandler> t1CourseRoutes({bool draft = false}) => {
       'GET /api/v1/courses/41/sessions': (_) => {'items': draft ? <dynamic>[] : t1SessionsJson(), 'total': draft ? 0 : 5},
       'GET /api/v1/course-profile/41': (_) => t1ProfileJson(draft: draft),
       'GET /api/v1/data-lab/config': (_) => {'enabled': false},
+      'GET /api/v1/exam/exams/mine': (_) => {'items': draft ? <dynamic>[] : t1ExamsJson()},
     };
+
+/// The course's exams (GET /exam/exams/mine, Tea1Course "الاختبارات"): one waiting for grading, one with its results
+/// out, one draft.
+List<Map<String, dynamic>> t1ExamsJson() {
+  Map<String, dynamic> g({required String state, int submitted = 8, int open = 0, bool degrees = false, bool published = false}) => {
+        'ended': true,
+        'state': state,
+        'submitted': submitted,
+        'answers_open': open,
+        'has_degrees': degrees,
+        'results_published': published,
+      };
+  return [
+    {'id': 71, 'course_id': 41, 'title': 'اختبار الوحدة الثانية', 'status': 'closed', 'question_count': 15, 'ends_at': '2026-11-20T18:00:00Z', 'grading': g(state: 'waiting', open: 3)},
+    {'id': 72, 'course_id': 41, 'title': 'اختبار قصير: الدوال', 'status': 'closed', 'question_count': 10, 'ends_at': '2026-11-10T18:00:00Z', 'grading': g(state: 'corrected', degrees: true, published: true)},
+    {'id': 73, 'course_id': 41, 'title': 'اختبار الوحدة الثالثة', 'status': 'draft', 'question_count': 12},
+  ];
+}
 
 TeacherCourse t1Course({bool draft = false}) => TeacherCourse.fromJson(t1CourseJson(draft: draft));
 

@@ -419,7 +419,8 @@ class _SubjectSpaceState extends State<SubjectSpace> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               // the text first, the book on the end side (left in Arabic): its cover opens over the text (D-1929)
-              Expanded(child: info),
+              // the text block sits in the middle of its side (the reference)
+              Expanded(child: Center(child: info)),
               const SizedBox(width: AppSpace.xxl),
               Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.md), child: book),
             ],
@@ -601,11 +602,11 @@ class _SubjectSpaceState extends State<SubjectSpace> {
     return AppCard(
       title: 'sb_subj_path'.tr,
       action: w.total > 0
-          ? _CountAction(children: [
+          ? Flexible(child: _CountAction(children: [
               AppProgressRing(value: _progress ?? 0, showPercent: false, size: AppIconSize.xl),
               const SizedBox(width: AppSpace.xs),
               Flexible(child: Text(_pathCount, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: context.colors.kit.warmTone.ink, fontWeight: FontWeight.w600))),
-            ])
+            ]))
           : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -627,15 +628,20 @@ class _SubjectSpaceState extends State<SubjectSpace> {
   }
 }
 
-/// A card head's count (ring + "1 من 24 درس"): at most 45 % of the card, so a long count never pushes the title out.
+/// A card head's count (ring + "1 من 24 درس") at the card's end: at most 45 % of the screen, so a long count never
+/// pushes the title out.
 class _CountAction extends StatelessWidget {
   const _CountAction({required this.children});
 
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .45),
-        child: Row(mainAxisSize: MainAxisSize.min, children: children),
+  Widget build(BuildContext context) => Align(
+        // the card head gives the action half the row; the count hugs the card's end (the reference)
+        alignment: AlignmentDirectional.centerEnd,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .45),
+          child: Row(mainAxisSize: MainAxisSize.min, children: children),
+        ),
       );
 }

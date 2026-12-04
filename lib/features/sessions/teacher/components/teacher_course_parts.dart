@@ -76,7 +76,7 @@ class TeacherCourseDetails extends StatelessWidget {
               color: c.textMedium,
               children: [
                 Text(
-                  _t('أضف الوصف والمتطلبات والأدوات من تعديل الكورس.',
+                  _t('أضف الوصف والمتطلبات والأدوات من تعديل الدورة.',
                       'Add a description, prerequisites and tools from Edit course.'),
                   style: body,
                 ),
@@ -84,7 +84,7 @@ class TeacherCourseDetails extends StatelessWidget {
             ),
           if (description.isNotEmpty)
             CourseInfoSection(
-              title: _t('عن الكورس', 'About the course'),
+              title: _t('عن الدورة', 'About the course'),
               icon: Icons.info_outline_rounded,
               color: c.textMedium,
               children: [Text(description, style: body.copyWith(height: 1.7))],
@@ -273,7 +273,7 @@ class TeacherSessionsHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CourseSectionHeader(
-      title: _t('الجلسات', 'Sessions'),
+      title: _t('الحصص', 'Classes'),
       count: count,
       trailing: count == 0 || onAdd == null
           ? null

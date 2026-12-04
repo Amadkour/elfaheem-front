@@ -1570,7 +1570,7 @@ class CourseReadinessCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title ?? _t('جهّز كورسك', 'Get your course ready'),
+                      title ?? _t('جهّز دورتك', 'Get your course ready'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppType.section(context),
@@ -1672,7 +1672,7 @@ class CourseActionStrip extends StatelessWidget {
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      builder: (sheet) => AppSheetContent(title: _t('اختصارات الكورس', 'Course shortcuts'), children: [
+      builder: (sheet) => AppSheetContent(title: _t('اختصارات الدورة', 'Course shortcuts'), children: [
         for (final a in rest)
           _ActionRow(
             action: a,
@@ -1798,7 +1798,7 @@ class CourseActionList extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpace.xs, 0, AppSpace.xs, AppSpace.xs),
-            child: Text(title ?? _t('اختصارات الكورس', 'Course shortcuts'), style: AppType.section(context)),
+            child: Text(title ?? _t('اختصارات الدورة', 'Course shortcuts'), style: AppType.section(context)),
           ),
           for (final a in shown) _ActionRow(action: a, onTap: a.onTap),
         ],
@@ -1823,7 +1823,7 @@ class CourseActionRow extends StatelessWidget {
     if (shown.isEmpty) return const SizedBox.shrink();
     return Semantics(
       container: true,
-      label: title ?? _t('اختصارات الكورس', 'Course shortcuts'),
+      label: title ?? _t('اختصارات الدورة', 'Course shortcuts'),
       child: Wrap(
         spacing: AppSpace.xs,
         runSpacing: AppSpace.xs,
