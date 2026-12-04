@@ -13,6 +13,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:provider/provider.dart';
@@ -111,15 +112,13 @@ class _ReportsBodyState extends State<_ReportsBody> {
   Widget _controls(BuildContext context, ParentReportsProvider p) {
     final c = context.colors;
     final next = _step(p.refDate, _period, 1);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      AppTabs(
+    final tabs = AppTabs(
         expand: true,
         items: [for (final x in _periods) AppTabItem('pl_period_$x'.tr)],
         index: _periods.indexOf(_period),
         onChanged: (i) => setState(() => _period = _periods[i]),
-      ),
-      const SizedBox(height: AppSpace.xs),
-      Container(
+      );
+    final nav = Container(
         decoration: BoxDecoration(
           color: c.heroGlass,
           borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -163,10 +162,27 @@ class _ReportsBodyState extends State<_ReportsBody> {
             onPressed: next.isAfter(DateTime.now()) ? null : () => p.setDate(next),
           ),
         ]),
-      ),
-      const SizedBox(height: AppSpace.xs),
-      Text(paFmt('pa_tz_note', {'tz': AppTime.zoneInfo(AppTime.zoneId).label}), style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
-    ]);
+      );
+    final tz = Text(paFmt('pa_tz_note', {'tz': AppTime.zoneInfo(AppTime.zoneId).label}), style: AppType.meta(context).copyWith(color: c.onHeroMuted));
+    // Pa2Reports: the period, the date and the time-zone note in one row on a wide screen, stacked on a phone
+    return LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= Breakpoints.mobile * 1.2) {
+        return Row(children: [
+          Expanded(flex: 3, child: tabs),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(flex: 3, child: nav),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(flex: 2, child: tz),
+        ]);
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        tabs,
+        const SizedBox(height: AppSpace.xs),
+        nav,
+        const SizedBox(height: AppSpace.xs),
+        tz,
+      ]);
+    });
   }
 
   @override
@@ -220,7 +236,6 @@ class _ReportsBodyState extends State<_ReportsBody> {
           );
           return PaHeroPage(
             onRefresh: p.reload,
-            width: AppWidth.reading,
             hero: hero,
             body: rows.isEmpty
                 ? state()
@@ -447,42 +462,59 @@ class _ChildSummaryCard extends StatelessWidget {
     final insights = plList(report['insights']).take(2).toList();
     final tierTone = switch (tier) { 'excellent' || 'good' => AppTone.success, 'fair' => AppTone.warning, _ => AppTone.danger };
     final kit = context.colors.kit;
-    final ringTone = switch (tier) { 'excellent' || 'good' => kit.ok, 'fair' => kit.warn, _ => kit.live };
+    final id = childId;
+    final kid = id == null ? kit.primaryTone : paKidTone(context, id);
     final examNow = s['exams_avg_percentage'] as num?, examOld = prev['exams_avg_percentage'] as num?;
-    String? delta(num? now, num? old) {
+    // a change as an arrow and a figure (▲ up / ▼ down in the tone of good or bad news)
+    (bool, String)? delta(num? now, num? old) {
       if (now == null || old == null || now == old) return null;
-      return appDigits('${now > old ? '▲' : '▼'} ${(now - old).abs().round()}%');
+      return (now > old, appDigits('${(now - old).abs().round()}%'));
     }
 
-    Widget fig(String label, String value, String? change) => Expanded(
+    Widget change((bool, String) d) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(d.$1 ? Icons.arrow_drop_up_rounded : Icons.arrow_drop_down_rounded, size: AppIconSize.md, color: d.$1 ? kit.ok.ink : kit.error.ink),
+          Flexible(child: Text(d.$2, maxLines: 1, style: AppType.meta(context).copyWith(color: d.$1 ? kit.ok.ink : kit.error.ink))),
+        ]);
+    Widget fig(String label, String value, Widget? note) => Expanded(
           child: Container(
             padding: const EdgeInsets.all(AppSpace.sm),
             decoration: BoxDecoration(
-              color: kit.well,
+              color: context.colors.cardBg,
               borderRadius: BorderRadius.circular(AppRadius.tile),
               border: Border.all(color: kit.line, width: AppBorder.strong),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
               Text(value, maxLines: 1, style: AppType.statFigure(context, wide: false)),
-              if (change != null) Text(change, style: AppType.meta(context).copyWith(color: change.startsWith('▲') ? kit.ok.ink : kit.error.ink)),
+              ?note,
             ]),
           ),
         );
-    final id = childId;
-    return AppCard(
-      variant: AppCardVariant.tint,
-      tone: id == null ? null : paKidTone(context, id),
+    final examChange = delta(examNow, examOld);
+    final missing = _n(hw, 'missing');
+    final chips = [for (final i in insights) _InsightChip(level: '${i['level']}', text: plInsightText(i))];
+    final full = AppButton.primary(
+      key: ValueKey('pa.report.full.$id'),
+      label: 'pa_full_report'.tr,
+      trailingIcon: Icons.chevron_right_rounded,
+      size: AppButtonSize.sm,
+      onPressed: id == null ? null : () => paPush<void>(context, ParentChildReportScreen(studentId: id, studentName: name)),
+    );
+    final pad = MediaQuery.sizeOf(context).width < Breakpoints.mobile ? AppSpace.card : AppSpace.cardWide;
+    final ring = AppDashSize.ring * (MediaQuery.sizeOf(context).width < Breakpoints.mobile ? 1.15 : 1.4);
+    final body = Padding(
+      padding: pad,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           AppProgressRing(
             value: _n(score, 'value') / 100,
-            size: AppDashSize.ring,
-            tone: ringTone,
+            size: ring,
+            stroke: AppSpace.xs,
+            tone: kid,
             label: appDigits('${_n(score, 'value').round()}'),
             semanticLabel: paFmt('pa_score_of', {'n': appDigits('${_n(score, 'value').round()}')}),
           ),
-          const SizedBox(width: AppSpace.sm),
+          const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -496,31 +528,75 @@ class _ChildSummaryCard extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: AppSpace.md),
-        Row(children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           fig('pa_attendance'.tr, att['rate'] == null ? '—' : appDigits('${(att['rate'] as num).round()}%'), null),
           const SizedBox(width: AppSpace.xs),
-          fig('pa_exams'.tr, examNow == null ? '—' : appDigits('${examNow.round()}%'), delta(examNow, examOld)),
+          fig('pa_exams'.tr, examNow == null ? '—' : appDigits('${examNow.round()}%'), examChange == null ? null : change(examChange)),
           const SizedBox(width: AppSpace.xs),
           fig(
             'pa_homework'.tr,
             _n(hw, 'due') > 0 ? paFmt('pa_n_of_m', {'n': appDigits('${_n(hw, 'on_time')}'), 'm': appDigits('${_n(hw, 'due')}')}) : '—',
-            _n(hw, 'missing') > 0 ? appDigits('▼ ${_n(hw, 'missing')}') : null,
+            missing > 0 ? change((false, appDigits('${missing.round()}'))) : null,
           ),
         ]),
-        if (insights.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.sm),
-          for (final i in insights) PlInsightTile(level: '${i['level']}', text: plInsightText(i)),
-        ],
-        const SizedBox(height: AppSpace.sm),
-        AppButton.primary(
-          key: ValueKey('pa.report.full.$id'),
-          label: 'pa_full_report'.tr,
-          trailingIcon: Icons.chevron_right_rounded,
-          expand: true,
-          onPressed: id == null
-              ? null
-              : () => paPush<void>(context, ParentChildReportScreen(studentId: id, studentName: name)),
-        ),
+        const SizedBox(height: AppSpace.md),
+        // Pa2Reports `.rp-foot`: the findings as small chips, the full report at the end
+        LayoutBuilder(builder: (context, box) {
+          final row = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= Breakpoints.mobile;
+          final wrap = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: chips);
+          if (row) {
+            return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: wrap)),
+              const SizedBox(width: AppSpace.sm),
+              full,
+            ]);
+          }
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (chips.isNotEmpty) ...[wrap, const SizedBox(height: AppSpace.sm)],
+            full,
+          ]);
+        }),
+      ]),
+    );
+    // Pa2 `.rp-card`: the card fill with the child's colour as an edge on the end side
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        child: Stack(children: [
+          body,
+          PositionedDirectional(
+            end: 0,
+            top: 0,
+            bottom: 0,
+            child: Container(width: AppBorder.focus * 2, color: kid.color),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A report finding as a small chip (Pa2Reports `.rp-chip`): the level's icon and the sentence on its tint.
+class _InsightChip extends StatelessWidget {
+  const _InsightChip({required this.level, required this.text});
+  final String level, text;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = context.colors.kit;
+    final tone = switch (level) { 'good' => kit.ok, 'warn' || 'bad' => kit.warn, _ => kit.primaryTone };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+      decoration: BoxDecoration(
+        color: tone.tint,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: tone.color.withValues(alpha: .35), width: AppBorder.hairline),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(plLevelIcon(level), size: AppIconSize.sm, color: tone.ink),
+        const SizedBox(width: AppSpace.xxs),
+        Flexible(child: Text(text, style: AppType.meta(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600))),
       ]),
     );
   }

@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
 import 'package:provider/provider.dart';
@@ -130,31 +131,46 @@ class _ParentAlertsPageState extends State<ParentAlertsPage> {
       ],
     );
 
-    final controls = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppTabs(
-        expand: true,
-        items: [AppTabItem('pa_sort_priority'.tr), AppTabItem('pa_sort_newest'.tr)],
-        index: p.sort == 'priority' ? 0 : 1,
-        onChanged: (i) => p.setSort(i == 0 ? 'priority' : 'date'),
-      ),
-      const SizedBox(height: AppSpace.sm),
-      Row(children: [
-        AppSwitch(value: p.showDismissed, onChanged: (_) => p.toggleDismissed(), semanticLabel: 'pa_show_dismissed'.tr),
-        const SizedBox(width: AppSpace.xs),
-        Expanded(child: Text('pa_show_dismissed'.tr, style: AppType.row(context))),
-      ]),
-      const SizedBox(height: AppSpace.xs),
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: AppButton.secondary(
-          key: const ValueKey('pa.alerts.read_all'),
-          label: 'pa_mark_all_read'.tr,
-          icon: Icons.done_rounded,
-          size: AppButtonSize.sm,
-          onPressed: unread == 0 ? null : p.readAll,
-        ),
-      ),
-    ]);
+    final tabs = AppTabs(
+      expand: true,
+      items: [AppTabItem('pa_sort_priority'.tr), AppTabItem('pa_sort_newest'.tr)],
+      index: p.sort == 'priority' ? 0 : 1,
+      onChanged: (i) => p.setSort(i == 0 ? 'priority' : 'date'),
+    );
+    Widget dismissed({bool expand = true}) => Row(mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min, children: [
+          AppSwitch(value: p.showDismissed, onChanged: (_) => p.toggleDismissed(), semanticLabel: 'pa_show_dismissed'.tr),
+          const SizedBox(width: AppSpace.xs),
+          expand
+              ? Expanded(child: Text('pa_show_dismissed'.tr, style: AppType.row(context)))
+              : Flexible(child: Text('pa_show_dismissed'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
+        ]);
+    final readAll = AppButton.secondary(
+      key: const ValueKey('pa.alerts.read_all'),
+      label: 'pa_mark_all_read'.tr,
+      icon: Icons.done_rounded,
+      size: AppButtonSize.sm,
+      onPressed: unread == 0 ? null : p.readAll,
+    );
+    // Pa2Alerts: the sort at the start, "show dismissed" and "mark all read" at the end, one row on a wide screen
+    final controls = LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= Breakpoints.mobile) {
+        return Row(children: [
+          Expanded(flex: 2, child: tabs),
+          const SizedBox(width: AppSpace.md),
+          const Spacer(),
+          Flexible(flex: 2, child: dismissed(expand: false)),
+          const SizedBox(width: AppSpace.sm),
+          Flexible(flex: 2, child: Align(alignment: AlignmentDirectional.centerEnd, child: readAll)),
+        ]);
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        tabs,
+        const SizedBox(height: AppSpace.sm),
+        dismissed(),
+        const SizedBox(height: AppSpace.xs),
+        Align(alignment: AlignmentDirectional.centerStart, child: readAll),
+      ]);
+    });
 
     final first = PaKids.maybeOf(context)?.current?.firstName;
     final Widget content = !p.loaded && p.isLoading
@@ -183,7 +199,6 @@ class _ParentAlertsPageState extends State<ParentAlertsPage> {
 
     return PaHeroPage(
       onRefresh: p.load,
-      width: AppWidth.reading,
       hero: hero,
       body: AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [controls, content])),
     );
@@ -282,17 +297,25 @@ class _AlertCard extends StatelessWidget {
             AppIconButton(icon: Icons.close_rounded, tooltip: 'pl_dismiss'.tr, onPressed: () => p.setStatus([key], 'dismissed')),
         ]),
         const SizedBox(height: AppSpace.sm),
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          AppChip(label: '${child['name']}'.split(' ').first, leading: PaKidAvatar(id: childId, name: '${child['name']}'), selected: false),
-          Text(_ago(alert['at']), style: AppType.meta(context)),
-          if (showPriority) AppStatusBadge(label: 'pl_prio_$prio'.tr, tone: prio == 'high' ? AppTone.danger : (prio == 'medium' ? AppTone.warning : AppTone.success)),
-        ]),
-        const SizedBox(height: AppSpace.sm),
-        AppButton.secondary(
-          label: 'pa_view_report'.tr,
-          expand: true,
-          onPressed: () => paPush<void>(context, ParentChildReportScreen(studentId: childId, studentName: '${child['name']}')),
-        ),
+        // the child · when · priority, and View the report: at the end of that row on a wide card, under it on a phone
+        LayoutBuilder(builder: (context, box) {
+          final wide = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= Breakpoints.mobile * .7;
+          final meta = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            AppChip(label: '${child['name']}'.split(' ').first, leading: PaKidAvatar(id: childId, name: '${child['name']}'), selected: false),
+            Text(_ago(alert['at']), style: AppType.meta(context)),
+            if (showPriority) AppStatusBadge(label: 'pl_prio_$prio'.tr, tone: prio == 'high' ? AppTone.danger : (prio == 'medium' ? AppTone.warning : AppTone.success)),
+          ]);
+          final report = AppButton.secondary(
+            label: 'pa_view_report'.tr,
+            expand: !wide,
+            size: wide ? AppButtonSize.sm : AppButtonSize.md,
+            onPressed: () => paPush<void>(context, ParentChildReportScreen(studentId: childId, studentName: '${child['name']}')),
+          );
+          if (wide) {
+            return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: meta), const SizedBox(width: AppSpace.sm), report]);
+          }
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [meta, const SizedBox(height: AppSpace.sm), report]);
+        }),
       ]),
     );
 

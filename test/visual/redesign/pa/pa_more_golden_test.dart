@@ -25,7 +25,14 @@ import '../kit_golden_harness.dart';
 import 'pa_golden_harness.dart';
 
 Future<void> _tab(WidgetTester t, String ar, String en) async {
-  final f = find.text(ar).evaluate().isNotEmpty ? find.text(ar) : find.text(en);
+  // the tab in the sidebar (wide; a phone taps the last match, the bottom bar): the home has the same words on its cards
+  final side = find.byKey(const ValueKey('app.shell.side'));
+  final inBar = side.evaluate().isEmpty
+      ? find.byKey(const ValueKey('none'))
+      : (find.descendant(of: side, matching: find.text(ar)).evaluate().isNotEmpty
+          ? find.descendant(of: side, matching: find.text(ar))
+          : find.descendant(of: side, matching: find.text(en)));
+  final f = inBar.evaluate().isNotEmpty ? inBar : (find.text(ar).evaluate().isNotEmpty ? find.text(ar) : find.text(en));
   await t.tap(f.last, warnIfMissed: false);
   for (var i = 0; i < 12; i++) {
     await t.pump(const Duration(milliseconds: 100));

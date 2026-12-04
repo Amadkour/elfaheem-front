@@ -173,7 +173,7 @@ Map<String, dynamic> _alert(String key, String prio, int child, String type, Dur
       'status': unread ? 'unread' : 'read',
       'at': _iso(_now.subtract(ago)),
       'child': {'id': child, 'name': paChildRow(child)['name']},
-      'params': {'pct': 48, 'exam': 'اختبار الوحدة ٢', 'course_ar': 'الفيزياء', 'course_en': 'Physics', 'title': 'الروابط', 'days': 3, 'pass': 50},
+      'params': {'pct': 48, 'exam': 'اختبار الوحدة ٢', 'course_ar': 'الفيزياء', 'course_en': 'Physics', 'title': 'الروابط', 'session': 'الروابط', 'avg': 70, 'days': 3, 'pass': 50},
     };
 
 Map<String, dynamic> paAlerts() => {
