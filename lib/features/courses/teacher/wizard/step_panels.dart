@@ -9,6 +9,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceDayName, recurrenceWeekOrder;
+import 'package:flutter_education_app/features/courses/course_setup_views.dart' show CourseSetupPart;
 import 'package:flutter_education_app/features/courses/teacher/component/add_item_dialog.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/course_progress_status_card.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/section_card.dart';
@@ -218,8 +219,13 @@ class WizardStepBody extends StatelessWidget {
   List<Widget> _audience(BuildContext context) => [
         ParentComponent(
           featureKey: 'course_form.audience',
-          child: _card(WzHead(icon: Icons.school_outlined, title: 't1_wz_audience_q'.tr), [CfAudienceFields(draft: draft)]),
+          child: _card(WzHead(icon: Icons.school_outlined, title: 't1_wz_audience_q'.tr), [CfAudienceFields(draft: draft, part: CourseSetupPart.who)]),
         ),
+        if (!context.read<CourseFormProvider>().setupLoadFailed)
+          ParentComponent(
+            featureKey: 'course_form.audience',
+            child: _card(WzHead(icon: Icons.place_outlined, title: 't1_wz_where_q'.tr), [CfAudienceFields(draft: draft, part: CourseSetupPart.where)]),
+          ),
       ];
 
   // ── 4 · privacy and path ───────────────────────────────────────────────────

@@ -27764,5 +27764,6 @@
   "t1_wz_plan_month_adv": {"en": "Monthly", "ar": "شهريًا"},
   "t1_wz_disc_ends": {"en": "the discount ends in", "ar": "ينتهي الخصم بعد"},
   "t1_wz_or": {"en": "or", "ar": "أو"},
-  "t1_wz_for_price": {"en": "for", "ar": "بـ"}
+  "t1_wz_for_price": {"en": "for", "ar": "بـ"},
+  "t1_wz_where_q": {"en": "Where do you teach?", "ar": "وين تدرّس؟"}
 }

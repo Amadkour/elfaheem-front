@@ -155,20 +155,25 @@ class CfTypeFields extends StatelessWidget {
 
 /// Who it's for and where (D-1314): the program type, stages and grades, subject, delivery mode, area and address.
 class CfAudienceFields extends StatelessWidget {
-  const CfAudienceFields({super.key, required this.draft});
+  const CfAudienceFields({super.key, required this.draft, this.part = CourseSetupPart.all});
 
   final CourseFormDraft draft;
+
+  /// The half drawn: the wizard shows "Who is it for?" and "Where do you teach?" as two sections.
+  final CourseSetupPart part;
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CourseFormProvider>();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       // the program type (D-1343), only while the Quran tab is on
-      if (!quranOff() && !provider.setupLoadFailed) ...[
+      if (part != CourseSetupPart.where && !quranOff() && !provider.setupLoadFailed) ...[
         CourseProgramKindField(value: provider.programKind, locked: provider.programKindLocked, onChanged: provider.setProgramKind),
         const SizedBox(height: AppSpace.lg),
       ],
-      if (provider.setupLoadFailed)
+      if (provider.setupLoadFailed && part == CourseSetupPart.where)
+        const SizedBox.shrink()
+      else if (provider.setupLoadFailed)
         CourseSetupLoadError(onRetry: () async {
           await provider.retrySetup();
           draft.address.text = provider.address;
@@ -190,6 +195,7 @@ class CfAudienceFields extends StatelessWidget {
           labels: provider.eduCatalog?.geoLabels ?? const EduGeoLabels(),
           address: draft.address,
           areaMissing: provider.areaMissing,
+          part: part,
         ),
     ]);
   }
