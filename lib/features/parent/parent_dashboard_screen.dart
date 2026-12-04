@@ -12,7 +12,7 @@
 //   case '/parent_dashboard': → const ParentDashboardScreen()
 library;
 
-import 'package:flutter_education_app/design/app_shell_nav.dart' show ShellChrome;
+import 'package:flutter_education_app/design/app_shell_nav.dart' show AppShellNav, ShellChrome;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_tokens.dart' show AppWidth;
 import 'package:flutter_education_app/design/app_responsive.dart' show AppWidthBox;
@@ -157,6 +157,64 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
 
   Widget _lazy(String key, Widget child) => _LazyTab(indexOf: () => _index(key), child: child);
 
+  /// The child chips for the shell's top bar (the same switcher the band draws on a phone).
+  Widget _kidChips(BuildContext context) => ListenableBuilder(
+        listenable: _kids,
+        builder: (context, _) => _kids.kids.isEmpty && _addChild == null
+            ? const SizedBox.shrink()
+            : PaKidSwitcher(
+                kids: _kids.kids,
+                selected: _kids.selected,
+                showAll: _kids.kids.isNotEmpty,
+                onAdd: _addChild,
+                onHero: false,
+                onSelect: _kids.select,
+              ),
+      );
+
+  /// The sidebar's links (Pa2Today): booking and payments with the children's tabs, then messages, the calendar and
+  /// the inbox under Contact (on a phone the More page holds them). Each keeps its kill switch.
+  List<ShellNavLink> _sideLinks() {
+    final book = _book, payments = _payments;
+    return [
+      if (book != null)
+        ShellNavLink(
+            icon: Icons.event_available_outlined,
+            label: 'pa_book_for_child',
+            onTap: (_) => book(),
+            before: 'pl_tab_link',
+            section: 'shell_section_children'),
+      if (payments != null)
+        ShellNavLink(
+            icon: Icons.receipt_long_outlined,
+            label: 'pa_payments',
+            onTap: (_) => payments(),
+            before: 'pl_tab_link',
+            section: 'shell_section_children'),
+      ShellNavLink(
+          icon: Icons.chat_bubble_outline_rounded,
+          label: 'shell_link_messages',
+          onTap: (ctx) => AppShellNav.navigatorFor(ctx).pushNamed('/chat'),
+          before: 'pl_tab_more',
+          section: 'shell_section_contact',
+          featureKey: chatEntryFeatureKey,
+          attentionKeys: const [AttentionTabs.chat]),
+      ShellNavLink(
+          icon: Icons.calendar_month_outlined,
+          label: 'shell_link_calendar',
+          onTap: openMyCalendar,
+          before: 'pl_tab_more',
+          section: 'shell_section_contact',
+          featureKey: calendarEntryFeatureKey),
+      ShellNavLink(
+          icon: Icons.inbox_outlined,
+          label: 'shell_link_inbox',
+          onTap: (ctx) => AppShellNav.navigatorFor(ctx).pushNamed('/inbox'),
+          before: 'pl_tab_more',
+          section: 'shell_section_contact'),
+    ];
+  }
+
   @override
   void initState() {
     super.initState();
@@ -234,6 +292,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
         () => _refresh('link'),
         _lazy('link', _ParentTab(titleKey: 'pl_tab_link', epoch: _epochs['link'], width: AppWidth.reading, child: const ParentLinkPage())),
         attentionKeys: const [AttentionTabs.parentLink],
+        section: 'shell_section_children',
       ),
       'more': DashboardItem(
         Icons.grid_view_outlined,
@@ -242,8 +301,13 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
         null,
         _lazy('more', _ParentTab(titleKey: 'pl_tab_more', child: ParentMorePage(onOpenLink: () => _go('link'), onBook: _book, onPayments: _payments))),
         attentionKeys: const [AttentionTabs.profile],
+        section: 'shell_section_account',
       ),
     };
+    // the wide top bar carries the child chips on the pages about the children (Pa2Today); the page drops its band
+    for (final k in const ['today', 'children', 'reports', 'alerts']) {
+      _byKey[k]!.barAccessory = _kidChips;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_isParent) return;
       _overview.load(); // ONE call for the first paint; the other tabs load when opened
@@ -301,7 +365,9 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
                 if (mounted) tabs.onChangeTab(i);
               }
 
-              return EntitySearchScope(child: AppShell(width: constraints.maxWidth, currentIndex: current, onTap: onTap, items: items));
+              return EntitySearchScope(
+                  child: AppShell(
+                      width: constraints.maxWidth, currentIndex: current, onTap: onTap, items: items, links: _sideLinks()));
             }),
           ),
         );
@@ -373,7 +439,10 @@ class _ParentTab extends StatelessWidget {
                 NotificationIcon(unreadCount: context.select<NotificationsProvider, int>((p) => p.unreadCount)),
               ],
       ),
-      child: band ? Column(children: [PaSwitcherBand(onAdd: onAdd), Expanded(child: framed)]) : framed,
+      // on a wide window the shell's top bar carries the chips (DashboardItem.barAccessory)
+      child: band && !ShellChrome.ownsHeaderOf(context)
+          ? Column(children: [PaSwitcherBand(onAdd: onAdd), Expanded(child: framed)])
+          : framed,
     );
   }
 }

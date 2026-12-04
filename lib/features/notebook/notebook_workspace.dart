@@ -17,18 +17,29 @@
 // pen (the live room's whiteboard, notebook_editor.dart); the keyboard is the second mode. The pen page is not in a
 // scrolling column: the board takes the pane's height (it scrolls and zooms by itself).
 //
+// Full screen (the owner's "how do I go full screen?"): every place the notebook opens has a labelled button for it in
+// its own header — the course page's notebook (notebook_dock.dart), the bar here beside a lesson's video
+// ([NotebookWorkspace.onFullScreen]), the quick notes over the full-screen video — and Ctrl+Shift+F
+// ([NotebookFullScreenKeys]); the full-screen page leaves with the same keys, Esc or its own button.
+//
+// Beside a video a "📷" button pins the frame on screen onto the page (POST /me/notebook/frame, notebook_photos.dart).
+//
 // Kill switch `course.notebook` (as the panel): a 403 feature_disabled draws nothing.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/notebook/notebook_api.dart';
+import 'package:flutter_education_app/features/notebook/notebook_board.dart';
 import 'package:flutter_education_app/features/notebook/notebook_editor.dart';
 import 'package:flutter_education_app/features/notebook/notebook_models.dart';
 import 'package:flutter_education_app/features/notebook/notebook_panel.dart' show kNotebookFeatureKey, notebookCaption;
@@ -38,13 +49,90 @@ import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
 /// The video beside the notebook: where it is now, and how to send it back to a time.
 class NotebookVideoLink {
-  const NotebookVideoLink({required this.position, required this.seek, this.lessonTitle});
+  const NotebookVideoLink({required this.position, required this.seek, this.lessonTitle, this.materialId});
 
   final Duration Function() position;
   final void Function(Duration at) seek;
 
   /// The title a new page written beside this lesson gets.
   final String? lessonTitle;
+
+  /// The video's material: its frame can be pinned onto the page (null: no capture button).
+  final int? materialId;
+}
+
+/// The keys that open / leave the notebook's full screen, as shown in the buttons' tooltips.
+const String kNotebookFullScreenKeys = 'Ctrl+Shift+F';
+
+/// Ctrl+Shift+F (⌘+Shift+F) calls [onToggle] while this is on the top route (a hardware keyboard: web, desktop, a
+/// tablet's keyboard). Null [onToggle]: nothing.
+class NotebookFullScreenKeys extends StatefulWidget {
+  const NotebookFullScreenKeys({super.key, required this.onToggle, required this.child});
+
+  final VoidCallback? onToggle;
+  final Widget child;
+
+  /// The key event is the full-screen shortcut.
+  static bool matches(KeyEvent e) {
+    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.keyF) return false;
+    final k = HardwareKeyboard.instance;
+    return (k.isControlPressed || k.isMetaPressed) && k.isShiftPressed && !k.isAltPressed;
+  }
+
+  @override
+  State<NotebookFullScreenKeys> createState() => _NotebookFullScreenKeysState();
+}
+
+class _NotebookFullScreenKeysState extends State<NotebookFullScreenKeys> {
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
+
+  bool _onKey(KeyEvent e) {
+    final toggle = widget.onToggle;
+    if (toggle == null || !mounted || !NotebookFullScreenKeys.matches(e)) return false;
+    // a notebook under another page (the full-screen one pushed over it) leaves the keys to that page
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    toggle();
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// The labelled "Full screen" button of a notebook header: the icon and the words when [compact] is false, the icon
+/// alone (the words in its tooltip and for the screen reader) on a narrow header.
+class NotebookFullScreenButton extends StatelessWidget {
+  const NotebookFullScreenButton({super.key, required this.onPressed, this.compact = false, this.exit = false});
+
+  final VoidCallback? onPressed;
+  final bool compact;
+
+  /// Leaves the full screen instead.
+  final bool exit;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = (exit ? 'nb_fs_exit' : 'nb_fs_enter').tr;
+    final tip = '$label ($kNotebookFullScreenKeys)';
+    final icon = exit ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded;
+    if (compact) {
+      return AppIconButton(key: const ValueKey('nb.fullscreen'), icon: icon, tooltip: tip, onPressed: onPressed);
+    }
+    return Tooltip(
+      message: tip,
+      child: AppChip(key: const ValueKey('nb.fullscreen'), label: label, icon: icon, onTap: onPressed),
+    );
+  }
 }
 
 /// Pages wider than this show two open pages side by side.
@@ -56,38 +144,87 @@ const Duration kNotebookAutosave = Duration(milliseconds: 1200);
 /// The most pages open as tabs; opening one more closes the oldest one that is saved.
 const int kNotebookMaxTabs = 8;
 
-/// Opens the notebook of a course on its own page.
+/// Opens the notebook of a course on its own page. Beside a lesson's video: [lessonId] and [video] (the time stamps
+/// and the frame button keep working while the video plays under it).
 Future<void> openNotebookFullScreen(
   BuildContext context, {
   required int courseId,
   int? subjectId,
   required String subjectTitle,
-}) => Navigator.of(context).push(
-  MaterialPageRoute<void>(
-    builder: (_) => NotebookFullScreenPage(courseId: courseId, subjectId: subjectId, subjectTitle: subjectTitle),
-  ),
-);
+  int? lessonId,
+  NotebookVideoLink? video,
+  NotebookApi? api,
+}) async {
+  // what an open notebook is still saving lands before the full-screen page reads the pages
+  await NotebookApi.settled();
+  if (!context.mounted) return;
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => NotebookFullScreenPage(
+        courseId: courseId,
+        subjectId: subjectId,
+        subjectTitle: subjectTitle,
+        lessonId: lessonId,
+        video: video,
+        api: api,
+      ),
+    ),
+  );
+  // and what it saved as it closed lands before the notebook under it reads them again
+  await NotebookApi.settled();
+}
 
 class NotebookFullScreenPage extends StatelessWidget {
-  const NotebookFullScreenPage({super.key, required this.courseId, this.subjectId, required this.subjectTitle, this.api});
+  const NotebookFullScreenPage({
+    super.key,
+    required this.courseId,
+    this.subjectId,
+    required this.subjectTitle,
+    this.lessonId,
+    this.video,
+    this.api,
+  });
 
   final int courseId;
   final int? subjectId;
   final String subjectTitle;
+  final int? lessonId;
+  final NotebookVideoLink? video;
   final NotebookApi? api;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: context.colors.background,
-    appBar: ScreenAppBar(title: 'sb_nb_title'.tr.replaceAll('{subject}', subjectTitle), compact: true),
-    body: SafeArea(
-      top: false,
-      child: AppWidthBox(
-        width: AppWidth.wide,
-        child: NotebookWorkspace(courseId: courseId, subjectId: subjectId, api: api, allowSpread: true),
+  Widget build(BuildContext context) {
+    void leave() => Navigator.of(context).maybePop();
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
+    return NotebookFullScreenKeys(
+      onToggle: leave,
+      child: Scaffold(
+        backgroundColor: context.colors.background,
+        appBar: ScreenAppBar(
+          title: 'sb_nb_title'.tr.replaceAll('{subject}', subjectTitle),
+          compact: true,
+          actions: [
+            NotebookFullScreenButton(onPressed: leave, exit: true, compact: phone),
+            const SizedBox(width: AppSpace.xs),
+          ],
+        ),
+        body: SafeArea(
+          top: false,
+          child: AppWidthBox(
+            width: AppWidth.wide,
+            child: NotebookWorkspace(
+              courseId: courseId,
+              subjectId: subjectId,
+              lessonId: lessonId,
+              video: video,
+              api: api,
+              allowSpread: true,
+            ),
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// D-1961: a page opens on the pen — unless it holds typed lines and no ink (time stamps and frames do not count).
@@ -239,6 +376,7 @@ class NotebookWorkspace extends StatelessWidget {
     this.video,
     this.allowSpread = false,
     this.api,
+    this.onFullScreen,
   });
 
   final int courseId;
@@ -252,6 +390,9 @@ class NotebookWorkspace extends StatelessWidget {
   final bool allowSpread;
   final NotebookApi? api;
 
+  /// A "Full screen" button on the bar (and Ctrl+Shift+F): what is not saved yet is saved first.
+  final VoidCallback? onFullScreen;
+
   @override
   Widget build(BuildContext context) => ParentComponent(
     featureKey: kNotebookFeatureKey,
@@ -262,6 +403,7 @@ class NotebookWorkspace extends StatelessWidget {
       video: video,
       allowSpread: allowSpread,
       api: api ?? NotebookApi(),
+      onFullScreen: onFullScreen,
     ),
   );
 }
@@ -275,6 +417,7 @@ class NotebookWorkspaceBody extends StatefulWidget {
     this.video,
     this.allowSpread = false,
     required this.api,
+    this.onFullScreen,
   });
 
   final int courseId;
@@ -282,6 +425,7 @@ class NotebookWorkspaceBody extends StatefulWidget {
   final NotebookVideoLink? video;
   final bool allowSpread;
   final NotebookApi api;
+  final VoidCallback? onFullScreen;
 
   @override
   State<NotebookWorkspaceBody> createState() => _NotebookWorkspaceBodyState();
@@ -327,6 +471,7 @@ class _NotebookWorkspaceBodyState extends State<NotebookWorkspaceBody> {
       _error = null;
     });
     try {
+      await NotebookApi.settled(); // a notebook that just closed may still be saving
       final r = await widget.api.pages(courseId: widget.courseId);
       if (!mounted) return;
       setState(() {
@@ -579,6 +724,47 @@ class _NotebookWorkspaceBodyState extends State<NotebookWorkspaceBody> {
     });
   }
 
+  /// The frame on screen pinned onto [s] (switched to the pen, where it is drawn).
+  bool _capturing = false;
+
+  Future<void> _capture(_Sheet s) async {
+    final v = widget.video;
+    final material = v?.materialId;
+    if (v == null || material == null || _capturing) return;
+    setState(() => _capturing = true);
+    try {
+      final f = await widget.api.captureFrame(materialId: material, at: v.position());
+      if (!mounted) return;
+      setState(() {
+        if (s.line.text.trim().isNotEmpty) {
+          s.blocks = s.blocksWithLine;
+          s.line.clear();
+        }
+        s.blocks = [...s.blocks, f.block, NoteBlock(NoteBlockKind.paragraph, notebookStamped(Duration(seconds: f.at), ''))];
+        s.ink = NoteBoard.pinFrame(s.ink, key: f.key);
+        s.pen = true;
+        _changed(s);
+      });
+      showAppNotice('nb_photo_pinned'.tr, icon: Icons.push_pin_outlined);
+    } catch (e) {
+      final x = ApiException.from(e);
+      showAppNotice(x.statusCode == 429 ? 'nb_frame_busy'.tr : 'nb_frame_failed'.tr, error: true);
+    } finally {
+      if (mounted) setState(() => _capturing = false);
+    }
+  }
+
+  /// Saves every open page, then hands over to the full screen.
+  Future<void> _fullScreen() async {
+    final go = widget.onFullScreen;
+    if (go == null) return;
+    await Future.wait([
+      for (final s in _open)
+        if (s.state != NotebookSaveState.saved) _flush(s),
+    ]);
+    if (mounted) go();
+  }
+
   // ── build ─────────────────────────────────────────────────────────────────
 
   @override
@@ -591,13 +777,19 @@ class _NotebookWorkspaceBodyState extends State<NotebookWorkspaceBody> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _bar(context, spreadAvailable: widget.allowSpread && box.maxWidth >= kNotebookSpreadMinWidth, spread: spread),
+            _bar(
+              context,
+              spreadAvailable: widget.allowSpread && box.maxWidth >= kNotebookSpreadMinWidth,
+              spread: spread,
+              width: box.maxWidth,
+            ),
             Expanded(child: _content(context, spread: spread)),
           ],
         );
       },
     );
-    return v == null ? body : NotebookSeekScope(seek: v.seek, child: body);
+    final keyed = NotebookFullScreenKeys(onToggle: widget.onFullScreen == null ? null : _fullScreen, child: body);
+    return v == null ? keyed : NotebookSeekScope(seek: v.seek, child: keyed);
   }
 
   Widget _content(BuildContext context, {required bool spread}) {
@@ -617,6 +809,8 @@ class _NotebookWorkspaceBodyState extends State<NotebookWorkspaceBody> {
       duration: AppMotion.of(context).slow,
       switchInCurve: AppMotion.curve,
       switchOutCurve: AppMotion.curve,
+      // the page fills the pane (a typed page scrolls from the top, it does not float in the middle)
+      layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
       transitionBuilder: (child, anim) => FadeTransition(
         opacity: anim,
         child: SlideTransition(
@@ -665,6 +859,16 @@ class _NotebookWorkspaceBodyState extends State<NotebookWorkspaceBody> {
             }),
           ),
         ),
+        if (v?.materialId != null) ...[
+          const SizedBox(width: AppSpace.xs),
+          AppIconButton(
+            key: const ValueKey('nb.capture'),
+            icon: Icons.add_a_photo_outlined,
+            tooltip: 'nb_photo_capture'.tr,
+            busy: _capturing,
+            onPressed: _capturing ? null : () => _capture(s),
+          ),
+        ],
         if (v != null) ...[
           const SizedBox(width: AppSpace.sm),
           // a phone has no room for the label beside the two modes: the icon alone, the label in its tooltip
@@ -746,7 +950,7 @@ class _NotebookWorkspaceBodyState extends State<NotebookWorkspaceBody> {
 
   // ── the bar: tabs, new page, all pages, spread, save state ───────────────
 
-  Widget _bar(BuildContext context, {required bool spreadAvailable, required bool spread}) {
+  Widget _bar(BuildContext context, {required bool spreadAvailable, required bool spread, required double width}) {
     final c = context.colors;
     final s = _open.isEmpty || _grid ? null : _open[_active.clamp(0, _open.length - 1)];
     return DecoratedBox(
@@ -777,7 +981,7 @@ class _NotebookWorkspaceBodyState extends State<NotebookWorkspaceBody> {
               ),
             ),
             if (s != null) _SaveState(state: s.state, compact: MediaQuery.sizeOf(context).width < 480, onRetry: () => _flush(s)),
-            AppIconButton(key: const ValueKey('nb.new'), icon: Icons.add_rounded, tooltip: 'nb_ws_new_page'.tr, onPressed: _newTab),
+            AppIconButton(key: const ValueKey('nb.new'), icon: Icons.note_add_outlined, tooltip: 'nb_ws_new_page'.tr, onPressed: _newTab),
             AppIconButton(
               key: const ValueKey('nb.grid'),
               icon: _grid ? Icons.auto_stories_rounded : Icons.grid_view_rounded,
@@ -794,6 +998,10 @@ class _NotebookWorkspaceBodyState extends State<NotebookWorkspaceBody> {
                   _partner ??= _active == 0 ? 1 : _active - 1;
                 }),
               ),
+            if (widget.onFullScreen != null) ...[
+              const SizedBox(width: AppSpace.xxs),
+              NotebookFullScreenButton(onPressed: _fullScreen, compact: width < 480),
+            ],
           ],
         ),
       ),
@@ -812,6 +1020,7 @@ class _NotebookWorkspaceBodyState extends State<NotebookWorkspaceBody> {
             title: 'sb_nb_empty_title'.tr,
             message: 'sb_nb_empty_msg'.tr,
             actionLabel: 'sb_nb_write_note'.tr,
+            actionIcon: Icons.note_add_outlined,
             onAction: _newTab,
           ),
         ),
@@ -850,7 +1059,14 @@ class _NotebookWorkspaceBodyState extends State<NotebookWorkspaceBody> {
               ),
               if (_more) ...[
                 const SizedBox(height: AppSpace.md),
-                Align(child: AppButton.ghost(label: 'sb_nb_more'.tr, busy: _loadingMore, onPressed: _loadMore)),
+                Align(
+                  child: AppButton.ghost(
+                    label: 'sb_nb_more'.tr,
+                    icon: Icons.expand_more_rounded,
+                    busy: _loadingMore,
+                    onPressed: _loadMore,
+                  ),
+                ),
               ],
             ],
           ),
