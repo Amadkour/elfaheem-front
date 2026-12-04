@@ -4,6 +4,7 @@
 // page. Each control is an existing kill-switch key (exam.auto_create, exam.auto_grade, exam.auto_correct,
 // rag.app_assistant, rag.assistant, rag.learning, image.background); OFF hides it on every platform AND the services
 // refuse it (403 feature_disabled {feature}, worded by featureDisabledText). Under each switch: one line on what OFF does.
+// It is the "AI" tab of the super admin's Modules page (the reference's SupPlatform `tab=ai`).
 //
 // GET /api/v1/admin/ai-controls · PUT /api/v1/admin/ai-controls/{key} {on}
 library;
@@ -14,6 +15,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 
 import '../org/org_v3.dart';
 import 'admin_common.dart' show asMapList, t;
+import 'sup/sup_parts_d.dart';
 
 const _aiControls = '/api/v1/admin/ai-controls';
 
@@ -56,58 +58,72 @@ IconData aiControlIcon(String key) => switch (key) {
       _ => Icons.smart_toy_rounded,
     };
 
-/// The section, plain values only (the layout harness draws this one): [busy] keys show a disabled switch.
+/// The section, plain values only (the layout harness draws this one): [busy] keys show a disabled switch. Drawn as
+/// the reference's SupPlatform `tab=ai` card: the title with the "Models" link ([onModels]), one switch row per
+/// control with what OFF does under it.
 class AiControlsCard extends StatelessWidget {
-  const AiControlsCard({super.key, required this.items, required this.onToggle, this.busy = const {}});
+  const AiControlsCard({super.key, required this.items, required this.onToggle, this.busy = const {}, this.onModels});
 
   final List<AiControl> items;
   final Set<String> busy;
   final void Function(AiControl control, bool on) onToggle;
 
+  /// Opens the AI models page (the card's header link); null hides the link.
+  final VoidCallback? onModels;
+
   @override
   Widget build(BuildContext context) {
     final offCount = items.where((i) => !i.on).length;
-    return AppSectionCard(
+    return SupPanel(
       title: t('التحكم في الذكاء الاصطناعي', 'AI controls'),
-      // short enough for the section card's two subtitle lines on a phone (D-806)
-      subtitle: t('مفتاح لكل ميزة على المنصة كلها. لا يُحذف شيء.', 'One switch per feature, for the whole platform. Nothing is deleted.'),
-      actions: [
+      gap: 0,
+      trailing: Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
         if (offCount > 0)
-          AppStatusBadge(
-              label: t('$offCount متوقفة', '$offCount off'), tone: AppTone.warning, icon: Icons.power_settings_new_rounded),
-      ],
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final c in items)
-          AppSwitchTile(
-            icon: aiControlIcon(c.key),
-            title: c.title,
-            subtitle: c.offText.isEmpty ? null : t('عند الإيقاف: ${c.offText}', 'When off: ${c.offText}'),
-            subtitleWidget: c.partial || c.onDevice
-                ? Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-                    if (c.partial)
-                      AppStatusBadge(
-                          label: t('مخفية على بعض المنصات فقط', 'Hidden on some platforms only'),
-                          tone: AppTone.warning,
-                          icon: Icons.devices_rounded,
-                          dense: true),
-                    if (c.onDevice)
-                      AppStatusBadge(
-                          label: t('تعمل على الجهاز', 'Runs on the device'), icon: Icons.phone_android_rounded, dense: true),
-                  ])
-                : null,
-            value: c.on,
-            onChanged: busy.contains(c.key) ? null : (v) => onToggle(c, v),
+          AppStatusBadge(label: t('$offCount متوقفة', '$offCount off'), tone: AppTone.warning, dense: true),
+        if (onModels != null)
+          AppButton.ghost(
+            key: const ValueKey('ai_controls.models'),
+            label: t('النماذج', 'Models'),
+            size: AppButtonSize.sm,
+            onPressed: onModels,
           ),
       ]),
+      children: [
+        for (var i = 0; i < items.length; i++)
+          SupSwitchRow(
+            key: ValueKey('ai_controls.${items[i].key}'),
+            title: items[i].title,
+            subtitle: items[i].offText.isEmpty
+                ? null
+                : t('عند الإيقاف: ${items[i].offText}', 'When off: ${items[i].offText}'),
+            badges: [
+              if (items[i].partial)
+                AppStatusBadge(
+                    label: t('مخفية على بعض المنصات فقط', 'Hidden on some platforms only'),
+                    tone: AppTone.warning,
+                    icon: Icons.devices_rounded,
+                    dense: true),
+              if (items[i].onDevice)
+                AppStatusBadge(
+                    label: t('تعمل على الجهاز', 'Runs on the device'), icon: Icons.phone_android_rounded, dense: true),
+            ],
+            value: items[i].on,
+            last: i == items.length - 1,
+            onChanged: busy.contains(items[i].key) ? null : (v) => onToggle(items[i], v),
+          ),
+      ],
     );
   }
 }
 
 /// Loads and saves the controls; [onChanged] runs after a save (the Features page reloads its list: same keys).
 class AiControlsSection extends StatefulWidget {
-  const AiControlsSection({super.key, this.onChanged, this.generation = 0});
+  const AiControlsSection({super.key, this.onChanged, this.generation = 0, this.onModels});
 
   final VoidCallback? onChanged;
+
+  /// Opens the AI models page from the card's header.
+  final VoidCallback? onModels;
 
   /// Bumped by the Features page when its list below switched a key or was refreshed (D-802): the same keys, so the
   /// section reloads in place (no skeleton) and never shows a stale on / partial state.
@@ -179,6 +195,6 @@ class _AiControlsSectionState extends State<AiControlsSection> {
         ),
       );
     }
-    return AiControlsCard(items: items, busy: _busy, onToggle: _toggle);
+    return AiControlsCard(items: items, busy: _busy, onToggle: _toggle, onModels: widget.onModels);
   }
 }

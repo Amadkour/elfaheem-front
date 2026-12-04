@@ -1,12 +1,16 @@
 // lib/features/admin/admin_platform_settings_page.dart
 //
-// Super admin → "Platform settings", four groups:
-//   1. Organizations — master switch for the whole Organizations feature set + the creation fee
-//      (amount · currency · which payment methods) + manual-transfer receipts waiting for review
-//   2. New accounts (D-1120, D-1121) — per role (teachers, parents, students): free / paid / approval / paid +
-//      approval, the fee's amount and currency, + the payment methods and the receipts of account fees
-//   3. Time & region — default timezone (Egypt → KSA → UAE → Arab world → others) and 12h / 24h
-//   4. Features — opens the feature catalog (search, groups, org-manageable features)
+// Super admin → "General settings" (the reference's SupPlatform `screen=settings`): one page, five tabs, every tab
+// saved through the sticky "unsaved changes" bar:
+//   1. Opening accounts (D-1120, D-1121) — per role (teachers, parents, students): free / paid / approval / paid +
+//      approval, the fee's amount and currency, the accepted payment methods and the account-fee receipts; Save asks
+//      first and lists what happens next. The Organizations block (the master switch, sharing, the creation fee and
+//      its receipts) is kept under it.
+//   2. Time & region — the default timezone (Egypt → KSA → UAE → Arab world → others), 12h / 24h, the clock now
+//   3. Devices — devices per student, days between switches, monthly views, re-subscribing (admin_devices_page.dart)
+//   4. Parent linking — the linking mode and its settings (admin_parent_link_settings_page.dart)
+//   5. Study profile — the sign-up step, the home card, the required fields (admin_study_profile_settings_page.dart)
+// The feature list and the grader-learning settings open from the hero's "More"; the change log from its button.
 //
 // GET/PUT /api/v1/admin/platform-settings (PUT = full object, super admin only; admins read)
 // GET /org-fee/payments?status=&purpose= · POST /org-fee/payments/{id}/approve|reject?purpose=
@@ -16,25 +20,36 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:provider/provider.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../org/org_creation_fee.dart' show money;
 import '../org/org_v3.dart';
 import 'admin_common.dart' show asMap, asMapList, t;
 import 'admin_labels.dart' show disposeAfterRoute;
 import 'admin_page.dart';
+import 'admin_parent_link_settings_page.dart' show ParentLinkSettingsForm;
+import 'admin_providers.dart' show AdminSettingsProvider;
+import 'admin_devices_page.dart' show DevicesSettingsForm;
+import 'admin_study_profile_settings_page.dart' show StudySettingsForm;
 import 'cfg_common.dart';
 import 'admin_features_page.dart';
 import 'admin_feedback_settings.dart' show AdminFeedbackSettingsPage;
 import 'admin_account_fee_widgets.dart';
-import 'admin_platform_widgets.dart';
+import 'governance/audit_log_page.dart' show AdminAuditLogPage;
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_d.dart';
+import '../parent/parent_link_providers.dart' show AdminParentLinkProvider;
 
 const _path = '/api/v1/admin/platform-settings';
 
 class AdminPlatformSettingsPage extends StatefulWidget {
-  const AdminPlatformSettingsPage({super.key});
+  const AdminPlatformSettingsPage({super.key, this.initialTab = 0});
+
+  /// 0 accounts · 1 time & region · 2 devices · 3 parent linking · 4 study profile.
+  final int initialTab;
 
   @override
   State<AdminPlatformSettingsPage> createState() => _AdminPlatformSettingsPageState();
@@ -44,6 +59,10 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
   Map<String, dynamic>? _s; // last saved
   ApiException? _error;
   bool _saving = false;
+  late int _tab = widget.initialTab.clamp(0, 4);
+  late final Set<int> _seen = {_tab};
+  final _devices = AdminSettingsProvider();
+  final _parentLink = AdminParentLinkProvider();
 
   // draft
   bool _orgs = true;
@@ -63,6 +82,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
   void initState() {
     super.initState();
     _load();
+    _devices.load();
   }
 
   @override
@@ -71,6 +91,8 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
     for (final d in _acc.values) {
       d.amount.dispose();
     }
+    _devices.dispose();
+    _parentLink.dispose();
     super.dispose();
   }
 
@@ -128,12 +150,15 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
     return null;
   }
 
-  bool get _accDirty {
+  bool get _accMethodsDirty {
     final acc = asMap(_s?['account_fee']);
     final saved = {for (final m in (acc['methods'] as List? ?? const [])) '$m'};
-    return _acc.entries.any((e) => e.value.differs(asMap(acc[e.key]))) ||
-        saved.length != _accMethods.length ||
-        !saved.containsAll(_accMethods);
+    return saved.length != _accMethods.length || !saved.containsAll(_accMethods);
+  }
+
+  bool get _accDirty {
+    final acc = asMap(_s?['account_fee']);
+    return _acc.entries.any((e) => e.value.differs(asMap(acc[e.key]))) || _accMethodsDirty;
   }
 
   /// An empty field is 0 (free); text that is not a non-negative number is an error, never a silent 0.
@@ -158,18 +183,43 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
         'time_format': _fmt,
       };
 
-  bool get _dirty {
-    final s = _s;
-    if (s == null) return false;
-    final fee = asMap(s['org_creation_fee']);
-    return _orgs != (s['orgs_enabled'] != false) || _sharing != (s['sharing_enabled'] != false) ||
-        _amountValue != ((fee['amount'] as num?) ?? 0).toDouble() ||
+  bool get _orgFeeDirty {
+    final fee = asMap(_s?['org_creation_fee']);
+    return _amountValue != ((fee['amount'] as num?) ?? 0).toDouble() ||
         _currency != fee['currency'] ||
         _methods.length != (fee['methods'] as List? ?? const []).length ||
-        !_methods.containsAll([for (final m in (fee['methods'] as List? ?? const [])) '$m']) ||
-        _zone != s['timezone'] ||
-        _fmt != s['time_format'] ||
-        _accDirty;
+        !_methods.containsAll([for (final m in (fee['methods'] as List? ?? const [])) '$m']);
+  }
+
+  /// How many separate settings differ from the saved ones (the save bar's count).
+  int get _changes {
+    final s = _s;
+    if (s == null) return 0;
+    final acc = asMap(s['account_fee']);
+    return [
+      _orgs != (s['orgs_enabled'] != false),
+      _sharing != (s['sharing_enabled'] != false),
+      _orgFeeDirty,
+      _zone != s['timezone'],
+      _fmt != s['time_format'],
+      _accMethodsDirty,
+      for (final r in accountFeeRoles) _acc[r]!.differs(asMap(acc[r])),
+    ].where((x) => x).length;
+  }
+
+  bool get _dirty => _changes > 0;
+
+  void _undo() {
+    final s = _s;
+    if (s != null) _take(s);
+  }
+
+  /// "A new teacher pays 200 EGP, then waits for approval": what one role's new mode means.
+  String _modeLine(String role) {
+    final d = _acc[role]!;
+    final v = d.value ?? 0;
+    final fee = '${v == v.roundToDouble() ? v.toInt() : v.toStringAsFixed(2)} ${d.currency}';
+    return 'a2d_new_${d.mode}'.tr.replaceAll('{who}', 'a2d_who_$role'.tr).replaceAll('{fee}', fee);
   }
 
   Future<void> _save() async {
@@ -192,6 +242,27 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
               'Everything about organizations disappears from the app: dashboards, joining and creation requests. No data is deleted and it all comes back when you switch it on again. Continue?'));
       if (!ok) return;
     }
+    if (_accDirty && mounted) {
+      final acc = asMap(_s?['account_fee']);
+      final changed = [for (final r in accountFeeRoles) if (_acc[r]!.differs(asMap(acc[r]))) r];
+      final ok = await showSupConfirm(
+        context,
+        title: 'a2d_save_acc_title'.tr,
+        message: 'a2d_save_acc_msg'.tr,
+        confirmLabel: 'a2d_save'.tr,
+        consequences: [
+          for (final r in changed) SupConsequence(_modeLine(r)),
+          SupConsequence('a2d_existing_kept'.tr),
+          for (final r in changed)
+            if (_acc[r]!.on && !modeCharges(AccountFeeDraft.modeOf(asMap(acc[r]))))
+              SupConsequence('a2d_mid_signup_pay'.tr.replaceAll('{who}', 'a2d_whos_$r'.tr), warn: true)
+            else if (!modeNeedsApproval(_acc[r]!.mode) && modeNeedsApproval(AccountFeeDraft.modeOf(asMap(acc[r]))))
+              SupConsequence('a2d_waiting_let_in'.tr.replaceAll('{who}', 'a2d_whos_$r'.tr), warn: true),
+        ],
+      );
+      if (!ok) return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     final r = await orgCall(() => ApiClient().put(_path, body: _body), ok: t('تم حفظ الإعدادات', 'Settings saved'));
     if (!mounted) return;
@@ -203,246 +274,481 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return SupPage(
-        kicker: 'a2_platform_kicker'.tr, headline: 'a2_settings_head'.tr, line: 'a2_settings_line'.tr,
-        width: AppWidth.reading,
-        title: t('إعدادات المنصة', 'Platform settings'),
-        onRefresh: _load,
-        dirty: _canEdit && _dirty,
-        body: _error != null
-          ? cfgErrorState(_error, onRetry: _load)
-          : _s == null
-              ? const AppListSkeleton(items: 5)
-              : _content(context),
-        actions: [?(_canEdit
-          ? cfgSaveButton(dirty: _dirty && _amountError == null, busy: _saving, onSave: _save)
-          : null)],
-      );
+  void _openFeatures() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFeaturesPage()));
+
+  void _openFeedback() =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFeedbackSettingsPage()));
+
+  Future<void> _openReceipts(String purpose) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminOrgFeePaymentsPage(purpose: purpose)));
+    _load();
   }
 
-  Widget _content(BuildContext context) {
-    final c = context.colors;
-    final methods = asMapList(_s!['available_methods']);
-    final currencies = [for (final x in (_s!['currencies'] as List? ?? const ['EGP'])) '$x'];
-    final awaiting = (_s!['awaiting_fee_review'] as num?)?.toInt() ?? 0;
-    final accAwaiting = (_s!['awaiting_account_fee_review'] as num?)?.toInt() ?? 0;
-    final free = _amountValue <= 0;
+  @override
+  Widget build(BuildContext context) {
+    final s = _s;
+    final accAwaiting = (s?['awaiting_account_fee_review'] as num?)?.toInt() ?? 0;
+    final loaded = s != null;
+    return ChangeNotifierProvider<AdminSettingsProvider>.value(
+      value: _devices,
+      child: Consumer<AdminSettingsProvider>(
+        builder: (context, dev, _) => SupPage(
+          kicker: 'a2_platform_kicker'.tr,
+          headline: 'a2_settings_head'.tr,
+          line: 'a2_settings_line'.tr,
+          width: AppWidth.content,
+          title: 'a2d_settings_title'.tr,
+          onRefresh: _load,
+          dirty: _canEdit && _dirty,
+          actions: [
+            SupHeroButton(
+              label: 'a2d_change_log'.tr,
+              icon: Icons.history_rounded,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminAuditLogPage())),
+            ),
+            SupMoreButton(items: [
+              SupMenuItem(label: t('قائمة الميزات', 'Feature list'), icon: Icons.toggle_on_rounded, onTap: _openFeatures),
+              SupMenuItem(
+                  label: t('بيانات تعلم المصحح الآلي', 'Grader learning data'), icon: Icons.tune_rounded, onTap: _openFeedback),
+            ]),
+          ],
+          stats: [
+            AppHeroStat(value: '${accountFeeRoles.length}', label: 'a2d_stat_roles'.tr),
+            AppHeroStat(value: loaded ? '$accAwaiting' : '—', label: 'a2d_stat_receipts'.tr),
+            AppHeroStat(value: AppTime.zoneInfo(_zone).label, label: 'a2d_stat_zone'.tr),
+            AppHeroStat(value: dev.values.isEmpty ? '—' : '${dev.maxDevices}', label: 'a2d_stat_devices'.tr),
+          ],
+          tabs: [
+            supTab('a2d_tab_acc'.tr),
+            supTab('a2d_tab_region'.tr),
+            supTab('a2d_tab_dev'.tr),
+            supTab('a2d_tab_parents'.tr),
+            supTab('a2d_tab_study'.tr),
+          ],
+          tab: _tab,
+          onTab: (i) => setState(() {
+            _tab = i;
+            _seen.add(i);
+          }),
+          body: SupTabStack(index: _tab, children: [
+            _platformTab(context, _accountsTab),
+            _platformTab(context, _regionTab),
+            _seen.contains(2) ? const DevicesSettingsForm(embedded: true) : const SizedBox.shrink(),
+            _seen.contains(3)
+                ? ChangeNotifierProvider<AdminParentLinkProvider>.value(
+                    value: _parentLink,
+                    child: const ParentLinkSettingsForm(embedded: true),
+                  )
+                : const SizedBox.shrink(),
+            _seen.contains(4) ? const StudySettingsForm(embedded: true) : const SizedBox.shrink(),
+          ]),
+        ),
+      ),
+    );
+  }
 
-    final amountError = _amountError;
-
-    return AppRefresh(
-      onRefresh: _load,
-      child: ListView(padding: AdminPage.bodyPadding(context), children: [
-        AppKpiGrid(maxColumns: 3, children: [
-          AppStatCard(
-              icon: Icons.account_balance_rounded,
-              value: _orgs ? t('مفعّلة', 'On') : t('متوقفة', 'Off'),
-              label: t('المؤسسات', 'Organizations')),
-          AppStatCard(icon: Icons.public_rounded, value: AppTime.zoneInfo(_zone).label, label: t('المنطقة', 'Zone')),
-          AppStatCard(
-              icon: Icons.schedule_rounded, value: _fmt == '24h' ? '24h' : '12h', label: t('الساعة', 'Clock')),
-        ]),
+  /// A tab of this page's own settings: the error / loading states, else [content] over the save bar.
+  Widget _platformTab(BuildContext context, List<Widget> Function(BuildContext) content) {
+    if (_error != null) return cfgErrorState(_error, onRetry: _load);
+    if (_s == null) return const AppListSkeleton(items: 5);
+    return SupSaveDock(
+      bar: _canEdit && _dirty
+          ? SupSaveBar(
+              count: _changes,
+              busy: _saving,
+              onUndo: _undo,
+              onSave: _amountError == null ? _save : null,
+            )
+          : null,
+      child: ListView(padding: SupPage.bodyPadding(context, fab: true), children: [
         if (!_canEdit) ...[
-          AppSpace.gapSm,
-          AppBanner(icon: Icons.visibility_rounded, text: t('عرض فقط — التعديل لمدير المنصة الأعلى.', 'Read only — only the super admin can change these.')),
+          AppBanner(
+              icon: Icons.visibility_rounded,
+              text: t('عرض فقط — التعديل لمدير المنصة الأعلى.', 'Read only — only the super admin can change these.')),
+          AppSpace.gapMd,
         ],
-        AppSpace.gapLg,
-
-        // ── 1. Organizations ──────────────────────────────────────────
-        AppSection(
-          title: t('المؤسسات', 'Organizations'),
-          subtitle: t('الجامعات والكليات والمعاهد على المنصة.', 'Universities, faculties and institutes on the platform.'),
-          child: AppCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AppSwitchTile(
-                icon: Icons.power_settings_new_rounded,
-                title: t('تفعيل المؤسسات على المنصة', 'Organizations on this platform'),
-                subtitle: _orgs
-                    ? t('تظهر لوحات المؤسسات والانضمام وطلبات الإنشاء.', 'Org dashboards, joining and creation requests are available.')
-                    : t('مخفية بالكامل لكل المستخدمين — البيانات محفوظة.', 'Hidden for everyone — all data is kept.'),
-                value: _orgs,
-                onChanged: _canEdit && !_saving ? (v) => setState(() => _orgs = v) : null,
-              ),
-              if (_orgs)
-                AppSwitchTile(
-                  key: const ValueKey('platform.sharing'),
-                  icon: Icons.handshake_rounded,
-                  title: t('مشاركة البيانات بين المؤسسات', 'Data sharing between organizations'),
-                  subtitle: _sharing
-                      ? t('يقرر مدير كل مؤسسة ما يشاركه؛ يمكن إيقافها لمؤسسة بعينها من صفحة المؤسسة.', 'Each organization admin decides what to share; it can be switched off per organization from its page.')
-                      : t('لا تُشارك أي بيانات بين المؤسسات ولا يعمل التحقق من الخريجين.', 'Nothing is shared between organizations and graduate verification is off.'),
-                  value: _sharing,
-                  onChanged: _canEdit && !_saving ? (v) => setState(() => _sharing = v) : null,
-                ),
-              AnimatedSize(
-                duration: AppMotion.of(context).base,
-                child: !_orgs
-                    ? const SizedBox(width: double.infinity)
-                    : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Divider(height: AppSpace.lg),
-                        Text(t('رسوم طلب إنشاء مؤسسة', 'Organization creation fee'), style: AppType.section(context)),
-                        const SizedBox(height: AppSpace.xxs),
-                        Text(
-                            t('تُدفع قبل إرسال الطلب. صفر = مجاني. دفعة واحدة تغطي طلباً واحداً، وإن رُفض الطلب تبقى صالحة لإعادة إرساله.',
-                                'Paid before sending the request. 0 = free. One payment covers one request; if it is turned down, the payment stays valid for re-submitting it.'),
-                            style: AppType.meta(context)),
-                        AppSpace.gapSm,
-                        LayoutBuilder(builder: (context, box) {
-                          final amount = AbsorbPointer(
-                            absorbing: !_canEdit,
-                            child: AppField(
-                                controller: _amount,
-                                label: t('المبلغ (0 = مجاني)', 'Amount (0 = free)'),
-                                keyboard: const TextInputType.numberWithOptions(decimal: true),
-                                ltr: true,
-                                onChanged: (_) => setState(() {})),
-                          );
-                          final currency = AbsorbPointer(
-                            absorbing: !_canEdit,
-                            child: AppPicker<String>(
-                              label: t('العملة', 'Currency'),
-                              icon: Icons.currency_exchange_rounded,
-                              value: _currency,
-                              options: {for (final x in currencies) x: x},
-                              onChanged: (v) => setState(() => _currency = v ?? _currency),
-                            ),
-                          );
-                          if (box.maxWidth < 460) return Column(children: [amount, currency]);
-                          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Expanded(flex: 3, child: amount),
-                            AppSpace.gapSm,
-                            Expanded(flex: 2, child: currency),
-                          ]);
-                        }),
-                        if (amountError != null) CfgFieldError(amountError),
-                        if (!free) ...[
-                          AppSpace.gapSm,
-                          Text(t('طرق الدفع المقبولة', 'Accepted payment methods'), style: AppType.label(context)),
-                          const SizedBox(height: AppSpace.xxs),
-                          for (final m in methods) _methodTile(context, m, selected: _methods, currencies: {_currency}),
-                          if (_methods.isEmpty)
-                            AppBanner(icon: Icons.warning_amber_rounded, color: c.warning, text: t('اختر طريقة دفع واحدة على الأقل.', 'Pick at least one payment method.')),
-                        ],
-                        AppSpace.gapSm,
-                        AppActionCard(
-                          icon: Icons.receipt_long_rounded,
-                          title: t('إيصالات الرسوم', 'Fee receipts'),
-                          subtitle: awaiting > 0
-                              ? t('$awaiting بانتظار المراجعة', '$awaiting waiting for review')
-                              : t('كل المدفوعات والتحويلات', 'Every payment and transfer'),
-                          color: awaiting > 0 ? c.warning : c.primary,
-                          onTap: () async {
-                            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminOrgFeePaymentsPage()));
-                            _load();
-                          },
-                        ),
-                      ]),
-              ),
-            ]),
-          ),
-        ),
-        AppSpace.gapLg,
-
-        // ── 2. New accounts: registration modes + fees (D-1120, D-1121) ─
-        AppSection(
-          title: t('فتح الحسابات الجديدة', 'New accounts'),
-          subtitle: t('اختر لكل دور كيف يبدأ الحساب الجديد. الحسابات الموجودة والتي ينشئها المدير لا تتأثر، والتحويل إلى «مجاني» يفتح كل من ينتظر.',
-              'Pick how a new account of each role starts. Existing accounts and those an admin creates are not affected; switching to Free lets everyone waiting in.'),
-          child: AppCard(
-            key: const ValueKey('platform.account_fee'),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (final r in accountFeeRoles) ...[
-                if (r != accountFeeRoles.first) const Divider(height: AppSpace.md),
-                AccountFeeRoleRow(
-                  role: r,
-                  draft: _acc[r]!,
-                  currencies: currencies,
-                  enabled: _canEdit && !_saving,
-                  onChanged: () => setState(() {}),
-                ),
-              ],
-              if (_accOn) ...[
-                const Divider(height: AppSpace.lg),
-                Text(t('طرق الدفع المقبولة', 'Accepted payment methods'), style: AppType.label(context)),
-                const SizedBox(height: AppSpace.xxs),
-                for (final m in methods)
-                  _methodTile(context, m,
-                      selected: _accMethods,
-                      currencies: {for (final d in _acc.values) if (d.on) d.currency}),
-              ],
-              if (_accError != null && _accDirty) CfgFieldError(_accError!),
-              AppSpace.gapSm,
-              AppActionCard(
-                icon: Icons.receipt_long_rounded,
-                title: t('إيصالات رسوم الحسابات', 'Account fee receipts'),
-                subtitle: accAwaiting > 0
-                    ? t('$accAwaiting بانتظار المراجعة', '$accAwaiting waiting for review')
-                    : t('كل المدفوعات والتحويلات', 'Every payment and transfer'),
-                color: accAwaiting > 0 ? c.warning : c.primary,
-                onTap: () async {
-                  await Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const AdminOrgFeePaymentsPage(purpose: 'account')));
-                  _load();
-                },
-              ),
-            ]),
-          ),
-        ),
-        AppSpace.gapLg,
-
-        // ── 3. Time & region ─────────────────────────────────────────
-        AppSection(
-          title: t('الوقت والمنطقة', 'Time & region'),
-          subtitle: t('الافتراضي لكل المستخدمين — يمكن لكل مؤسسة تغييره لنفسها.', 'Default for everyone — each organization may override it for itself.'),
-          child: AppCard(
-            child: RegionEditor(
-              zone: _zone,
-              timeFormat: _fmt,
-              enabled: _canEdit,
-              onZone: (v) => setState(() => _zone = v ?? _zone),
-              onFormat: (v) => setState(() => _fmt = v ?? _fmt),
-            ),
-          ),
-        ),
-        AppSpace.gapLg,
-
-        // ── 4. Features ──────────────────────────────────────────────
-        AppSection(
-          title: t('الميزات', 'Features'),
-          subtitle: t('إظهار وإخفاء أجزاء التطبيق، وما يمكن لمديري المؤسسات التحكم فيه.',
-              'Show or hide parts of the app, and what organization admins may control.'),
-          child: AppCard(
-            child: AppActionCard(
-              icon: Icons.toggle_on_rounded,
-              title: t('قائمة الميزات', 'Feature list'),
-              subtitle: t('بحث، مجموعات، إضافة وحذف', 'Search, groups, add & remove'),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFeaturesPage())),
-            ),
-          ),
-        ),
-        AppSpace.gapLg,
-        AppSection(
-          title: t('بيانات تعلم المصحح الآلي', 'Grader learning data'),
-          subtitle: t('جمع تصحيحات المعلمين (بأسماء مستعارة) لتحسين التصحيح الآلي — للمشرف العام.',
-              'Collect teachers’ corrections (pseudonymous) to improve automatic grading — Super Admin.'),
-          child: AppCard(
-            child: AppActionCard(
-              icon: Icons.tune_rounded,
-              title: t('إعدادات وتصدير بيانات التصحيح', 'Feedback store settings & export'),
-              subtitle: t('تفعيل، افتراضي المؤسسات، مدة الاحتفاظ', 'On/off, organizations default, retention'),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFeedbackSettingsPage())),
-            ),
-          ),
-        ),
+        ...content(context),
       ]),
     );
   }
 
+  // ── 1. Opening accounts ─────────────────────────────────────────────────────
+
+  List<Widget> _accountsTab(BuildContext context) {
+    final methods = asMapList(_s!['available_methods']);
+    final currencies = [for (final x in (_s!['currencies'] as List? ?? const ['EGP'])) '$x'];
+    final accAwaiting = (_s!['awaiting_account_fee_review'] as num?)?.toInt() ?? 0;
+    final charging = [for (final r in accountFeeRoles) if (_acc[r]!.on) r];
+    return [
+      SupGrid(
+        key: const ValueKey('platform.account_fee'),
+        columns: 3,
+        min: AppWidth.reading.max,
+        children: [for (final r in accountFeeRoles) _roleCard(context, r)],
+      ),
+      AppSpace.gapMd,
+      SupGrid(children: [
+        if (charging.isEmpty)
+          SupPanel(title: 'a2d_fee_title'.tr, children: [Text('a2d_fee_none'.tr, style: AppType.meta(context))])
+        else
+          for (final r in charging) _feeCard(context, r, currencies, methods),
+        _receiptsCard(context, accAwaiting),
+      ]),
+      if (_accError != null && _accDirty) ...[AppSpace.gapXs, CfgFieldError(_accError!)],
+      AppSpace.gapMd,
+      _orgsCard(context, methods, currencies),
+    ];
+  }
+
+  Widget _roleCard(BuildContext context, String role) {
+    final c = context.colors;
+    final d = _acc[role]!;
+    final v = d.value;
+    final enabled = _canEdit && !_saving;
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.lg - AppSpace.xxs),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          SupGlyph(
+              switch (role) {
+                'parent' => Icons.people_outline_rounded,
+                'student' => Icons.backpack_outlined,
+                _ => Icons.person_outline_rounded,
+              },
+              supRoleTone(context)),
+          AppSpace.gapSm,
+          Expanded(
+            child: Text(accountFeeRoleTitle(role),
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+          ),
+          if (d.on && v != null && v > 0) ...[
+            AppSpace.gapXs,
+            Flexible(
+              child: AppStatusBadge(
+                  label: 'a2d_fee_tag'.tr.replaceAll('{fee}', money(v, d.currency)), tone: AppTone.gold),
+            ),
+          ],
+        ]),
+        AppSpace.gapMd,
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          for (final m in registrationModes)
+            AppChoiceChip(
+              key: ValueKey('account_fee.$role.$m'),
+              label: m == 'free' ? 'a2d_mode_free'.tr : registrationModeLabel(m),
+              selected: d.mode == m,
+              onTap: () {
+                if (!enabled || d.mode == m) return;
+                setState(() => d.mode = m);
+              },
+            ),
+        ]),
+        AppSpace.gapSm,
+        Text(registrationModeHint(d.mode),
+            key: ValueKey('account_fee.$role.hint'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+      ]),
+    );
+  }
+
+  Widget _feeCard(BuildContext context, String role, List<String> currencies, List<Map<String, dynamic>> methods) {
+    final d = _acc[role]!;
+    final enabled = _canEdit && !_saving;
+    final names = [
+      for (final m in methods)
+        if (_accMethods.contains('${m['id']}')) t('${m['label_ar']}', '${m['label_en']}'),
+    ];
+    return SupPanel(title: 'a2d_fee_title_$role'.tr, children: [
+      SupGrid(stretch: false, gap: AppSpace.sm, min: AppWidth.control, children: [
+        AbsorbPointer(
+          absorbing: !enabled,
+          child: AppField(
+            key: ValueKey('account_fee.$role.amount'),
+            controller: d.amount,
+            label: 'a2d_amount'.tr,
+            keyboard: const TextInputType.numberWithOptions(decimal: true),
+            ltr: true,
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        AbsorbPointer(
+          absorbing: !enabled,
+          child: AppPicker<String>(
+            label: t('العملة', 'Currency'),
+            value: d.currency,
+            options: {for (final x in currencies) x: x},
+            onChanged: (x) => setState(() => d.currency = x ?? d.currency),
+          ),
+        ),
+      ]),
+      SupField(
+        label: t('طرق الدفع المقبولة', 'Accepted payment methods'),
+        child: SupBox(
+          key: ValueKey('account_fee.$role.methods'),
+          text: names.isEmpty ? 'a2d_pick_methods'.tr : names.join('، '),
+          placeholder: names.isEmpty,
+          onTap: enabled
+              ? () => _pickMethods(
+                  context, methods, _accMethods, {for (final x in _acc.values) if (x.on) x.currency})
+              : null,
+        ),
+      ),
+    ]);
+  }
+
+  /// The accepted payment methods of a fee as switches in a sheet ([selected] is that fee's set).
+  Future<void> _pickMethods(BuildContext context, List<Map<String, dynamic>> methods, Set<String> selected,
+      Set<String> currencies) async {
+    await showAppSheet<void>(
+      context,
+      (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => AppSheetContent(
+          title: t('طرق الدفع المقبولة', 'Accepted payment methods'),
+          icon: Icons.payments_outlined,
+          children: [
+            for (final m in methods)
+              _methodTile(ctx, m, selected: selected, currencies: currencies, onChanged: () {
+                setSheet(() {});
+                setState(() {});
+              }),
+            if (selected.isEmpty)
+              AppBanner(
+                  icon: Icons.warning_amber_rounded,
+                  color: ctx.colors.warning,
+                  text: t('اختر طريقة دفع واحدة على الأقل.', 'Pick at least one payment method.')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _receiptsCard(BuildContext context, int awaiting) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(AppRadius.tile);
+    final title = awaiting > 0
+        ? countText(awaiting,
+            ar1: 'إيصال واحد ينتظر المراجعة',
+            ar2: 'إيصالان ينتظران المراجعة',
+            arFew: '{n} إيصالات تنتظر المراجعة',
+            arMany: '{n} إيصالًا ينتظر المراجعة',
+            en1: '1 receipt waiting for review',
+            en: '{n} receipts waiting for review')
+        : 'a2d_receipts_none'.tr;
+    return SupPanel(title: t('إيصالات رسوم الحسابات', 'Account fee receipts'), children: [
+      Semantics(
+        button: true,
+        label: title,
+        excludeSemantics: true,
+        child: Material(
+          color: c.cardBg,
+          shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.divider, width: AppBorder.strong)),
+          child: InkWell(
+            key: const ValueKey('platform.account_receipts'),
+            borderRadius: radius,
+            onTap: () => _openReceipts('account'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.xxs / 2, vertical: AppSpace.sm),
+              child: Row(children: [
+                SupGlyph(Icons.receipt_long_outlined, awaiting > 0 ? supRoleTone(context) : c.kit.ok),
+                AppSpace.gapSm,
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(title, style: AppType.bodyStrong(context)),
+                    Text(t('كل المدفوعات والتحويلات', 'Every payment and transfer'), style: AppType.meta(context)),
+                  ]),
+                ),
+                Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight),
+              ]),
+            ),
+          ),
+        ),
+      ),
+      Text('a2d_receipts_note'.tr, style: AppType.meta(context)),
+    ]);
+  }
+
+  /// Organizations (not in the reference, kept): the master switch, data sharing, the creation fee and its receipts.
+  Widget _orgsCard(BuildContext context, List<Map<String, dynamic>> methods, List<String> currencies) {
+    final c = context.colors;
+    final awaiting = (_s!['awaiting_fee_review'] as num?)?.toInt() ?? 0;
+    final free = _amountValue <= 0;
+    final amountError = _amountError;
+    final enabled = _canEdit && !_saving;
+    return SupPanel(
+      title: t('المؤسسات', 'Organizations'),
+      gap: 0,
+      children: [
+        Text(t('الجامعات والكليات والمعاهد على المنصة.', 'Universities, faculties and institutes on the platform.'),
+            style: AppType.meta(context)),
+        SupSwitchRow(
+          title: t('تفعيل المؤسسات على المنصة', 'Organizations on this platform'),
+          subtitle: _orgs
+              ? t('تظهر لوحات المؤسسات والانضمام وطلبات الإنشاء.', 'Org dashboards, joining and creation requests are available.')
+              : t('مخفية بالكامل لكل المستخدمين — البيانات محفوظة.', 'Hidden for everyone — all data is kept.'),
+          value: _orgs,
+          last: !_orgs,
+          onChanged: enabled ? (v) => setState(() => _orgs = v) : null,
+        ),
+        if (_orgs)
+          SupSwitchRow(
+            key: const ValueKey('platform.sharing'),
+            title: t('مشاركة البيانات بين المؤسسات', 'Data sharing between organizations'),
+            subtitle: _sharing
+                ? t('يقرر مدير كل مؤسسة ما يشاركه؛ يمكن إيقافها لمؤسسة بعينها من صفحة المؤسسة.', 'Each organization admin decides what to share; it can be switched off per organization from its page.')
+                : t('لا تُشارك أي بيانات بين المؤسسات ولا يعمل التحقق من الخريجين.', 'Nothing is shared between organizations and graduate verification is off.'),
+            value: _sharing,
+            onChanged: enabled ? (v) => setState(() => _sharing = v) : null,
+          ),
+        if (_orgs)
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  AppSpace.gapMd,
+                  Text(t('رسوم طلب إنشاء مؤسسة', 'Organization creation fee'), style: AppType.bodyStrong(context)),
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(
+                      t('تُدفع قبل إرسال الطلب. صفر = مجاني. دفعة واحدة تغطي طلباً واحداً، وإن رُفض الطلب تبقى صالحة لإعادة إرساله.',
+                          'Paid before sending the request. 0 = free. One payment covers one request; if it is turned down, the payment stays valid for re-submitting it.'),
+                      style: AppType.meta(context)),
+                  AppSpace.gapSm,
+                  SupGrid(stretch: false, gap: AppSpace.sm, min: AppWidth.control, children: [
+                    AbsorbPointer(
+                      absorbing: !_canEdit,
+                      child: AppField(
+                          controller: _amount,
+                          label: t('المبلغ (0 = مجاني)', 'Amount (0 = free)'),
+                          keyboard: const TextInputType.numberWithOptions(decimal: true),
+                          ltr: true,
+                          onChanged: (_) => setState(() {})),
+                    ),
+                    AbsorbPointer(
+                      absorbing: !_canEdit,
+                      child: AppPicker<String>(
+                        label: t('العملة', 'Currency'),
+                        value: _currency,
+                        options: {for (final x in currencies) x: x},
+                        onChanged: (v) => setState(() => _currency = v ?? _currency),
+                      ),
+                    ),
+                  ]),
+                  if (amountError != null) CfgFieldError(amountError),
+                  if (!free) ...[
+                    AppSpace.gapSm,
+                    Text(t('طرق الدفع المقبولة', 'Accepted payment methods'), style: AppType.label(context)),
+                    const SizedBox(height: AppSpace.xxs),
+                    for (final m in methods)
+                      _methodTile(context, m, selected: _methods, currencies: {_currency}, onChanged: () => setState(() {})),
+                    if (_methods.isEmpty)
+                      AppBanner(icon: Icons.warning_amber_rounded, color: c.warning, text: t('اختر طريقة دفع واحدة على الأقل.', 'Pick at least one payment method.')),
+                  ],
+                  AppSpace.gapSm,
+                  AppActionCard(
+                    icon: Icons.receipt_long_rounded,
+                    title: t('إيصالات الرسوم', 'Fee receipts'),
+                    subtitle: awaiting > 0
+                        ? t('$awaiting بانتظار المراجعة', '$awaiting waiting for review')
+                        : t('كل المدفوعات والتحويلات', 'Every payment and transfer'),
+                    color: awaiting > 0 ? c.warning : c.primary,
+                    onTap: () => _openReceipts('org'),
+                  ),
+                ]),
+      ],
+    );
+  }
+
+  // ── 2. Time & region ────────────────────────────────────────────────────────
+
+  List<Widget> _regionTab(BuildContext context) {
+    final c = context.colors;
+    final options = <String, String>{for (final z in AppTime.zones) z.id: '${z.label} (${_gmt(z.id)})'};
+    if (!options.containsKey(_zone)) options[_zone] = _zone;
+    final hero = c.kit.role(AppAreaScope.roleOf(context) ?? AppRoleAccent.superAdmin);
+    final now = DateTime.now().toUtc();
+    return [
+      // the clock format's AppTabs measures itself (a LayoutBuilder): the two cards keep their own heights
+      SupGrid(stretch: false, children: [
+        SupPanel(title: 'a2d_tab_region'.tr, children: [
+          AbsorbPointer(
+            absorbing: !_canEdit,
+            child: AppPicker<String>(
+              key: const ValueKey('platform.zone'),
+              label: t('المنطقة الزمنية', 'Timezone'),
+              value: _zone,
+              options: options,
+              onChanged: (v) => setState(() => _zone = v ?? _zone),
+            ),
+          ),
+          Text('a2d_zone_help'.tr, style: AppType.meta(context)),
+          AppSpace.gapXs,
+          Text('a2d_clock_shape'.tr,
+              style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppTabs(
+              hug: true,
+              items: [
+                AppTabItem('a2d_clock_12'.tr.replaceAll('{t}', AppTime.clockMinutes(17 * 60 + 30, h24: false))),
+                AppTabItem('a2d_clock_24'.tr.replaceAll('{t}', AppTime.clockMinutes(17 * 60 + 30, h24: true))),
+              ],
+              index: _fmt == '24h' ? 1 : 0,
+              onChanged: (i) {
+                if (_canEdit) setState(() => _fmt = i == 1 ? '24h' : '12h');
+              },
+            ),
+          ),
+        ]),
+        Container(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          decoration: BoxDecoration(color: hero.heroA, borderRadius: BorderRadius.circular(AppRadius.cardWide)),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text('a2d_now_on_platform'.tr, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+            AppSpace.gapXs,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(_clockIn(now, _zone, _fmt == '24h'),
+                  key: const ValueKey('platform.clock'),
+                  style: AppType.display(context).copyWith(color: hero.b, fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(height: AppSpace.xxs),
+            Text(_dateIn(now, _zone),
+                textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.onHeroMuted)),
+          ]),
+        ),
+      ]),
+    ];
+  }
+
+  /// "GMT+3" of [zone] right now.
+  static String _gmt(String zone) {
+    AppTime.toZone(DateTime.now().toUtc()); // makes sure the timezone database is loaded
+    try {
+      final o = tz.getLocation(zone).currentTimeZone.offset.inMinutes;
+      final h = o ~/ 60, m = (o % 60).abs();
+      return 'GMT${o < 0 ? '-' : '+'}${h.abs()}${m == 0 ? '' : ':${m.toString().padLeft(2, '0')}'}';
+    } catch (_) {
+      return 'GMT';
+    }
+  }
+
+  static tz.TZDateTime? _wall(DateTime utc, String zone) {
+    AppTime.toZone(utc);
+    try {
+      return tz.TZDateTime.from(utc, tz.getLocation(zone));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The clock in [zone] (a preview: the app's own zone is not touched).
+  static String _clockIn(DateTime utc, String zone, bool h24) {
+    final w = _wall(utc, zone) ?? utc.toLocal();
+    return AppTime.clockMinutes(w.hour * 60 + w.minute, h24: h24);
+  }
+
+  static String _dateIn(DateTime utc, String zone) {
+    final w = _wall(utc, zone);
+    return AppTime.wall(w == null ? utc : DateTime(w.year, w.month, w.day), pattern: 'EEEE d MMMM y');
+  }
+
   /// One payment method of a fee: [selected] is that fee's set, [currencies] the currencies it charges in.
   Widget _methodTile(BuildContext context, Map<String, dynamic> m,
-      {required Set<String> selected, required Set<String> currencies}) {
+      {required Set<String> selected, required Set<String> currencies, required VoidCallback onChanged}) {
     final c = context.colors;
     final id = '${m['id']}';
     final needs = m['currency'] as String?;
@@ -457,6 +763,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
             : (m['kind'] == 'card' ? t('دفع فوري بالبطاقة', 'Instant card payment') : t('يراجع فريق المنصة الإيصال', 'The platform team reviews the receipt'));
     final selectable = _canEdit && !wrongCurrency;
     return AppSwitchTile(
+      key: ValueKey('platform.method.$id'),
       dense: true,
       icon: m['kind'] == 'card' ? Icons.credit_card_rounded : Icons.account_balance_rounded,
       title: t('${m['label_ar']}', '${m['label_en']}'),
@@ -466,7 +773,10 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
           style: AppType.meta(context).copyWith(color: (wrongCurrency || !ready) ? c.warning : c.textLight)),
       value: selected.contains(id) && !wrongCurrency,
       onChanged: selectable
-          ? (v) => setState(() => v ? selected.add(id) : selected.remove(id))
+          ? (v) {
+              v ? selected.add(id) : selected.remove(id);
+              onChanged();
+            }
           : null,
     );
   }
