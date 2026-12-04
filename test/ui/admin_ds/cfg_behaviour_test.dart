@@ -53,20 +53,20 @@ void main() {
 
   testWidgets('Platform settings: an invalid fee shows an error and blocks Save; a valid one saves', (tester) async {
     await open(tester, const AdminPlatformSettingsPage());
-    expect(primary(tester).label, 'Save');
-    expect(primary(tester).onPressed, isNull, reason: 'clean form: Save is disabled');
+    final save = find.byKey(const ValueKey('sup.save_bar.save'));
+    expect(save, findsNothing, reason: 'clean form: no unsaved-changes bar');
 
     await tester.enterText(field('Amount (0 = free)'), 'abc');
     await cfgPump(tester, 3);
     expect(find.textContaining('Enter a valid amount'), findsOneWidget);
-    expect(primary(tester).onPressed, isNull, reason: 'an invalid amount never becomes 0 = free');
+    expect(tester.widget<AppButton>(save).onPressed, isNull, reason: 'an invalid amount never becomes 0 = free');
     expect(cfgSent['PUT /api/v1/admin/platform-settings'], isNull);
 
     await tester.enterText(field('Amount (0 = free)'), '750');
     await cfgPump(tester, 3);
     expect(find.textContaining('Enter a valid amount'), findsNothing);
-    expect(primary(tester).onPressed, isNotNull);
-    primary(tester).onPressed!();
+    expect(tester.widget<AppButton>(save).onPressed, isNotNull);
+    tester.widget<AppButton>(save).onPressed!();
     await cfgPump(tester);
     final body = cfgSent['PUT /api/v1/admin/platform-settings']!.single as Map;
     expect((body['org_creation_fee'] as Map)['amount'], 750);
@@ -112,7 +112,7 @@ void main() {
 
   testWidgets('Features: hiding a feature for everyone asks first and names it; Cancel sends nothing', (tester) async {
     await open(tester, const AdminFeaturesPage());
-    expect(primary(tester).label, 'New feature');
+    expect(find.byKey(const ValueKey('features.new')), findsOneWidget);
     // switch the first feature (shown) OFF
     final sw = find.byType(AppSwitch).first;
     await tester.ensureVisible(sw);
