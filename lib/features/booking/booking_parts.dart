@@ -371,7 +371,7 @@ class _DashedPill extends CustomPainter {
 
 /// The seat level of a group: three segments and a word. Privacy: a level, never a count.
 class BkSeatLevel extends StatelessWidget {
-  const BkSeatLevel({super.key, required this.availability, required this.tone, this.onHero = false, this.label});
+  const BkSeatLevel({super.key, required this.availability, required this.tone, this.onHero = false, this.label, this.inline = false});
 
   /// open | few | full
   final String availability;
@@ -380,6 +380,9 @@ class BkSeatLevel extends StatelessWidget {
 
   /// Replaces the level's word (the full group's "نبّهني" line).
   final String? label;
+
+  /// The word beside the meter instead of under it (the reference from a tablet up).
+  final bool inline;
 
   @override
   Widget build(BuildContext context) {
@@ -402,8 +405,7 @@ class BkSeatLevel extends StatelessWidget {
           'few' => 'bk_seats_few'.tr,
           _ => 'bk_seats_open'.tr,
         };
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      ConstrainedBox(
+    final meter = ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AppSpace.xl * 3 + AppSpace.xs),
         child: Row(children: [
           for (var i = 0; i < 3; i++) ...[
@@ -416,15 +418,24 @@ class BkSeatLevel extends StatelessWidget {
             ),
           ],
         ]),
-      ),
+      );
+    final text = Row(mainAxisSize: MainAxisSize.min, children: [
+      if (full && !onHero) ...[
+        Icon(Icons.notifications_none_rounded, size: AppIconSize.sm, color: ink),
+        const SizedBox(width: AppSpace.xxs),
+      ],
+      Flexible(child: Text(word, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600))),
+    ]);
+    if (inline) {
+      return Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        SizedBox(width: AppSpace.xl * 3 + AppSpace.xs, child: meter),
+        text,
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      meter,
       const SizedBox(height: AppSpace.xxs),
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        if (full && !onHero) ...[
-          Icon(Icons.notifications_none_rounded, size: AppIconSize.sm, color: ink),
-          const SizedBox(width: AppSpace.xxs),
-        ],
-        Flexible(child: Text(word, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600))),
-      ]),
+      text,
     ]);
   }
 }
@@ -487,20 +498,25 @@ class BkGroupCard extends StatelessWidget {
     final c = context.colors;
     final full = availability == 'full';
     final muted = full ? c.textLight : c.textMedium;
+    // the reference: time, teacher and the first class on one line from a tablet up; a phone sets the first class
+    // under the time and the teacher, the seat word under the meter
+    final wide = MediaQuery.sizeOf(context).width >= AppWidth.phoneMax;
+    final meta = AppType.label(context).copyWith(color: muted);
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(days, style: AppType.tileTitle(context).copyWith(color: full ? c.textMedium : c.textDark, fontWeight: FontWeight.w700)),
         const SizedBox(height: AppSpace.xxs),
         Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xxs, children: [
-          Text(time, style: AppType.body(context).copyWith(color: muted)),
-          if (teacher != null) Text(teacher!, style: AppType.body(context).copyWith(color: muted)),
+          Text(time, style: meta),
+          if (teacher != null) Text(teacher!, style: meta),
+          if (starts != null && wide) Text(starts!, style: meta),
         ]),
-        if (starts != null) ...[
+        if (starts != null && !wide) ...[
           const SizedBox(height: AppSpace.xxs),
-          Text(starts!, style: AppType.body(context).copyWith(color: muted)),
+          Text(starts!, style: meta),
         ],
-        const SizedBox(height: AppSpace.sm),
+        const SizedBox(height: AppSpace.xs),
         if (full && onNotify != null)
           InkWell(
             onTap: notified ? null : onNotify,
@@ -510,12 +526,13 @@ class BkGroupCard extends StatelessWidget {
               child: BkSeatLevel(
                 availability: availability,
                 tone: tone,
+                inline: wide,
                 label: notified ? 'bk_seats_notified'.tr : 'bk_seats_full_notify'.tr,
               ),
             ),
           )
         else
-          BkSeatLevel(availability: availability, tone: tone),
+          BkSeatLevel(availability: availability, tone: tone, inline: wide),
       ],
     );
     return BkChoiceFrame(
@@ -523,12 +540,13 @@ class BkGroupCard extends StatelessWidget {
       dim: full,
       onTap: full ? null : onTap,
       semantics: '${bkGroupName(label)}، $days، $time',
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      // the reference: the mark first, then the badge and the text
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        BkCheckMark(selected: selected),
+        const SizedBox(width: AppSpace.md),
         BkGroupBadge(label: label, tone: tone),
         const SizedBox(width: AppSpace.md),
         Expanded(child: info),
-        const SizedBox(width: AppSpace.sm),
-        BkCheckMark(selected: selected),
       ]),
     );
   }
@@ -562,9 +580,9 @@ class BkOneGroupCard extends StatelessWidget {
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(days, style: AppType.headline(context).copyWith(color: c.onHero)),
+              Text(days, style: AppType.pageTitle(context).copyWith(color: c.onHero)),
               const SizedBox(height: AppSpace.xxs),
-              Text(time, style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
+              Text(time, style: AppType.body(context).copyWith(color: c.onHeroMuted)),
             ]),
           ),
         ]),
@@ -575,7 +593,8 @@ class BkOneGroupCard extends StatelessWidget {
           if (mode != null) Text(mode!, style: meta),
         ]),
         const SizedBox(height: AppSpace.md),
-        BkSeatLevel(availability: availability, tone: c.kit.warmTone, onHero: true),
+        // the reference: the meter and its word on one line
+        BkSeatLevel(availability: availability, tone: c.kit.warmTone, onHero: true, inline: true),
       ]),
     );
   }
@@ -644,7 +663,6 @@ class _TimeChip extends StatelessWidget {
     final chip = AnimatedContainer(
       duration: AppMotion.of(context).fast,
       constraints: const BoxConstraints(minWidth: AppDashSize.disc, minHeight: AppTouch.min - AppSpace.xxs),
-      alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
       decoration: BoxDecoration(
         gradient: on ? kit.hotButton : null,
@@ -653,10 +671,15 @@ class _TimeChip extends StatelessWidget {
         border: on ? null : Border.all(color: kit.line, width: AppBorder.strong),
         boxShadow: on ? AppElevation.of(context, 2) : null,
       ),
-      child: Text(
-        option.label,
-        style: AppType.bodyStrong(context).copyWith(
-          color: on ? kit.hotFg : (option.blocked ? c.textLight : c.textDark),
+      // the chip hugs its time (the reference), centred in its minimum size
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          option.label,
+          style: AppType.bodyStrong(context).copyWith(
+            color: on ? kit.hotFg : (option.blocked ? c.textLight : c.textDark),
+          ),
         ),
       ),
     );
@@ -735,7 +758,7 @@ class BkWell extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text(title, style: AppType.bodyStrong(context))),
+          Expanded(child: Text(title, style: AppType.section(context))),
           ?trailing,
         ]),
         const SizedBox(height: AppSpace.sm),

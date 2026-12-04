@@ -427,7 +427,8 @@ class _BookFlowPageState extends State<BookFlowPage> {
                 ]),
               ),
               const SizedBox(width: AppSpace.sm),
-              Flexible(child: _forwardButton()),
+              // the button hugs its label at the footer's end (the reference)
+              Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, child: _forwardButton())),
             ] else
               Expanded(child: _forwardButton(expand: true)),
           ]),
@@ -958,9 +959,18 @@ class _Proposal extends StatelessWidget {
   final BkFlowController c;
   final bool canGoBack;
 
-  // through AppTime: the platform's 12h / 24h setting and its AM / PM words
-  String _hours(int from, int to) =>
-      appDigits(bkFill('bk_time_range', {'from': AppTime.clockMinutes(from), 'to': AppTime.clockMinutes(to)}));
+  // through AppTime on a 24h platform; on a 12h one the reference's short form ("العصر ٣ إلى ٥"): the period's name
+  // already says the part of the day, so the hours carry no AM / PM and no ":00"
+  String _hours(int from, int to) {
+    String short(int m) {
+      final h = (m ~/ 60) % 12 == 0 ? 12 : (m ~/ 60) % 12, mm = m % 60;
+      return mm == 0 ? '$h' : '$h:${mm.toString().padLeft(2, '0')}';
+    }
+
+    final f = AppTime.use24h ? AppTime.clockMinutes(from) : short(from);
+    final t = AppTime.use24h ? AppTime.clockMinutes(to) : short(to);
+    return appDigits(bkFill('bk_time_range', {'from': f, 'to': t}));
+  }
 
   @override
   Widget build(BuildContext context) {
