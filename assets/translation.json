@@ -27778,5 +27778,11 @@
   "s7f_edit_photo": {"en": "Your account picture", "ar": "صورة حسابك"},
   "s7f_edit_photo_sub": {"en": "A picture or the first letter of your name", "ar": "صورة أو أول حرف من اسمك"},
   "s7f_edit_photo_pick": {"en": "Choose a picture", "ar": "اختر صورة"},
-  "s7f_edit_photo_initial": {"en": "Back to the letter", "ar": "ارجع للحرف"}
+  "s7f_edit_photo_initial": {"en": "Back to the letter", "ar": "ارجع للحرف"},
+  "s7f_sec_pw_h": {"en": "Change your password", "ar": "غيّر كلمة المرور"},
+  "s7f_sec_current": {"en": "Current", "ar": "الحالية"},
+  "s7f_sec_new": {"en": "New", "ar": "الجديدة"},
+  "s7f_sec_confirm": {"en": "Type the new one again", "ar": "اكتب الجديدة مرة ثانية"},
+  "s7f_sec_change": {"en": "Change it", "ar": "غيّرها"},
+  "s7f_sec_rules_h": {"en": "A strong password", "ar": "كلمة مرور قوية"}
 }

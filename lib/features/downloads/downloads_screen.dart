@@ -357,23 +357,33 @@ class _StatusCard extends StatelessWidget {
         padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.xxs, AppSpace.xxs, AppSpace.xxs),
         constraints: const BoxConstraints(minHeight: AppTouch.min),
         decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
-        child: Row(children: [
-          Icon(icon, color: tone.ink, size: AppIconSize.sm),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-              child: Text(text, style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700)),
+        child: LayoutBuilder(builder: (context, box) {
+          final note = Row(children: [
+            Icon(icon, color: tone.ink, size: AppIconSize.sm),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+                child: Text(text, style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700)),
+              ),
             ),
-          ),
-          AppButton.ghost(
+          ]);
+          final action = AppButton.ghost(
             label: actionLabel,
             icon: actionIcon,
             size: AppButtonSize.sm,
             busy: loading,
             onPressed: loading ? null : onAction,
-          ),
-        ]),
+          );
+          // a narrow note puts its action under the words
+          if (box.maxWidth < 420) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              note,
+              Align(alignment: AlignmentDirectional.centerEnd, child: action),
+            ]);
+          }
+          return Row(children: [Expanded(child: note), action]);
+        }),
       ),
     );
   }

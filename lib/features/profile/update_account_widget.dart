@@ -396,13 +396,19 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
           const SizedBox(height: AppSpace.md),
           _Labeled(label: 's7f_edit_bio'.tr, child: MyTextField(controller: _bioCtrl, label: 's7f_edit_bio'.tr, maxLine: 3)),
           const SizedBox(height: AppSpace.md),
-          Row(children: [
-            Expanded(
-              child: Text(changed ? 's7f_edit_note'.tr : 'no_changes_yet'.tr, style: AppType.meta(context)),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            AppButton.primary(label: 's7f_edit_save'.tr, busy: _saving, onPressed: changed ? _save : null),
-          ]),
+          // the note and the save button on one line; a narrow card puts the button over the note
+          if (box.maxWidth < 400) ...[
+            AppButton.primary(expand: true, label: 's7f_edit_save'.tr, busy: _saving, onPressed: changed ? _save : null),
+            const SizedBox(height: AppSpace.xs),
+            Text(changed ? 's7f_edit_note'.tr : 'no_changes_yet'.tr, textAlign: TextAlign.center, style: AppType.meta(context)),
+          ] else
+            Row(children: [
+              Expanded(
+                child: Text(changed ? 's7f_edit_note'.tr : 'no_changes_yet'.tr, style: AppType.meta(context)),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              AppButton.primary(label: 's7f_edit_save'.tr, busy: _saving, onPressed: changed ? _save : null),
+            ]),
         ]);
       }),
     );
