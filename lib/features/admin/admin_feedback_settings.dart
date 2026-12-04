@@ -13,13 +13,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult, ExamEngineApi, engineCall;
 import 'admin_common.dart' show asBool, asInt, shortDateTime, asStrOrNull, t;
 import 'admin_money_p8.dart' show draftErrorText, p8SaveBytes, parseNum;
 import 'package:flutter_education_app/design/app_icons.dart';
+import 'adm_kit.dart' show AdmPage;
+import 'sup/sup_kit.dart' show SupPage;
+import 'sup/sup_parts_e.dart' show SupCardHead, SupNote;
 
 const feedbackMaxDays = 3650;
 
@@ -189,7 +190,7 @@ class _FeedbackExportBarState extends State<FeedbackExportBar> {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
         AppChoiceChip(label: 'JSONL', selected: _format == 'jsonl', onTap: () => setState(() => _format = 'jsonl')),
         AppChoiceChip(label: 'CSV', selected: _format == 'csv', onTap: () => setState(() => _format = 'csv')),
         OutlinedButton.icon(
@@ -285,25 +286,65 @@ class _AdminFeedbackSettingsPageState extends State<AdminFeedbackSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BasePage(
-      key: const ValueKey('admin.feedback_settings'),
-      useWebCard: true,
-      width: AppWidth.reading,
-      appBar: ScreenAppBar(title: t('ملاحظات الامتحانات', 'Exam feedback')),
-      child: _loading
-          ? const AppListSkeleton(items: 3, withAvatar: false)
-          : _s == null
-              ? AppEmpty(icon: Icons.error_outline_rounded, title: _error ?? '', actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load)
-              : ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
-                  AppCard(child: FeedbackSettingsForm(settings: _s!, platform: true, busy: _busy, onSave: _save)),
-                  AppSectionTitle(t('تصدير', 'Export'), subtitle: t('كل المؤسسات، أو مؤسسة واحدة', 'Every organization, or just one')),
-                  AppCard(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      AppField(controller: _org, label: t('رقم المؤسسة (اختياري)', 'Organization id (optional)'), keyboard: TextInputType.number),
-                      FeedbackExportBar(onExport: _export, busy: _exporting),
-                    ]),
-                  ),
-                ]),
+    final st = _s;
+    final Widget body;
+    if (_loading) {
+      body = const AppListSkeleton(items: 3, withAvatar: false);
+    } else if (st == null) {
+      body = AppEmpty(icon: Icons.error_outline_rounded, title: _error ?? '', actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load);
+    } else {
+      final settings = AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SupCardHead(t('جمع الملاحظات', 'Collection'), icon: Icons.rate_review_outlined),
+          FeedbackSettingsForm(settings: st, platform: true, busy: _busy, onSave: _save),
+        ]),
+      );
+      final export = AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SupCardHead(t('تصدير', 'Export'), icon: Icons.download_rounded),
+          Text(t('كل المؤسسات، أو مؤسسة واحدة', 'Every organization, or just one'), style: AppType.meta(context)),
+          AppSpace.gapSm,
+          AppField(controller: _org, label: t('رقم المؤسسة (اختياري)', 'Organization id (optional)'), keyboard: TextInputType.number),
+          FeedbackExportBar(onExport: _export, busy: _exporting),
+          AppSpace.gapSm,
+          SupNote(
+            text: t('الملف من غير أسماء: كل سجل ملاحظة على سؤال من غير هوية الطالب.', 'The file has no names: each record is feedback on a question, without the student.'),
+            icon: Icons.privacy_tip_outlined,
+            dense: true,
+          ),
+        ]),
+      );
+      body = LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < AppWidth.control * 2) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [settings, AppSpace.gapMd, export]);
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: settings),
+          AppSpace.gapMd,
+          Expanded(child: export),
+        ]);
+      });
+    }
+    return AdmPage(
+        pageKey: const ValueKey('admin.feedback_settings'),
+        kicker: t('الامتحانات', 'Exams'),
+        title: t('ملاحظات الامتحانات', 'Exam feedback'),
+        headline: st == null
+            ? t('ملاحظات الامتحانات', 'Exam feedback')
+            : (st.enabled ? t('جمع الملاحظات شغّال', 'Feedback collection is on') : t('جمع الملاحظات متوقف', 'Feedback collection is off')),
+        subtitle: t('ملاحظات الطلاب على الأسئلة بتتخزن من غير هوية عشان نحسّن بنك الأسئلة.',
+            'Feedback from students on questions is stored without identity, to improve the question bank.'),
+        icon: Icons.rate_review_rounded,
+        width: AppWidth.wide,
+        onRefresh: _loading ? null : _load,
+        stats: st == null
+            ? const []
+            : [
+                AppHeroStat(value: '${st.retentionDays}', label: t('يوم احتفاظ', 'days kept')),
+                if (st.records != null) AppHeroStat(value: '${st.records}', label: t('سجل متخزن', 'records stored')),
+                AppHeroStat(value: st.orgDefault ? t('شغّال', 'On') : t('متوقف', 'Off'), label: t('افتراضي المؤسسات', 'Organizations default')),
+              ],
+        body: ListView(padding: SupPage.bodyPadding(context), children: [body]),
     );
   }
 }

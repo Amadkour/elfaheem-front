@@ -4,6 +4,11 @@
 // Documents are private: each "open" asks the server for a 5-minute signed link.
 // Needs: url_launcher (to open PDFs).
 //
+// Redesign A1 (AdmPeople links, reference row 029): the hero says how many wait; one card holds the search, the
+// status as a segmented pill and the requests (the parent's initial, "wants to link with …", the status, when); on
+// a wide window the chosen request opens in a side panel beside the list (the link band parent ⇄ student, the
+// facts, the submitted data, the documents, the decision), on a phone it is pushed as its own page.
+//
 //   Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminParentRequestsPage()));
 library;
 
@@ -16,11 +21,16 @@ import '../../config/app_config.dart';
 import '../parent/parent_link_providers.dart';
 import '../parent/parent_widgets.dart' show plDateTime, plLabel, plList;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdAgo;
 import 'package:flutter_education_app/core/entities/entity_ref.dart' show EntityKind;
+import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
+import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'admin_common.dart' show adminEntityCell, t;
 import 'admin_labels.dart';
-import 'admin_page.dart';
-import 'adm_kit.dart' show AdmPage;
+import 'adm_kit.dart' show AdmPage, admRole;
+import 'sup/sup_kit.dart' show SupPage;
+import 'sup/sup_parts_e.dart' show SupCardHead;
 
 AppTone _statusTone(String s) => switch (s) {
       'approved' => AppTone.success,
@@ -29,12 +39,19 @@ AppTone _statusTone(String s) => switch (s) {
       _ => AppTone.warning,
     };
 
+/// The status filter, in the pill's order ('' = all).
+const _statuses = ['pending', 'approved', 'rejected', 'failed', 'cancelled', ''];
+
+const _gapXxs = SizedBox(width: AppSpace.xxs, height: AppSpace.xxs);
+
 class AdminParentRequestsPage extends StatelessWidget {
   const AdminParentRequestsPage({super.key});
 
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider(
-        create: (_) => AdminParentLinkProvider()..loadRequests(),
+        create: (_) => AdminParentLinkProvider()
+          ..loadRequests()
+          ..loadCounts(),
         child: const _List(),
       );
 }
@@ -50,7 +67,8 @@ class _ListState extends State<_List> {
   DateTime? _loadedAt;
 
   Future<void> _reload() async {
-    await context.read<AdminParentLinkProvider>().loadRequests();
+    final p = context.read<AdminParentLinkProvider>();
+    await Future.wait([p.loadRequests(), p.loadCounts()]);
     if (mounted) setState(() => _loadedAt = DateTime.now());
   }
 
@@ -58,120 +76,253 @@ class _ListState extends State<_List> {
   Widget build(BuildContext context) {
     final p = context.watch<AdminParentLinkProvider>();
     return AdmPage(
-      kicker: 'admin_group_people'.tr,
+      kicker: 'pl_requests_title'.tr,
       width: AppWidth.wide,
       title: 'a1_links_title'.tr,
       // redesign A1 (AdmPeople links): how many wait, as the hero's headline
       headline: p.pendingTotal > 0 ? 'a1_links_waiting'.tr.replaceAll('{n}', '${p.pendingTotal}') : 'pl_requests_title'.tr,
-      // the line only where the phone hero leaves the table its room
-      subtitle: MediaQuery.sizeOf(context).width >= 600 ? 'a1_links_line'.tr : null,
+      subtitle: 'a1_links_line'.tr,
       icon: Icons.family_restroom_rounded,
       onRefresh: p.isLoading ? null : _reload,
       updatedAt: _loadedAt,
+      // the server keeps all-time totals per status (no per-month figures yet)
+      stats: [
+        AppHeroStat(value: '${p.pendingTotal}', label: 'a2k_links_waiting_stat'.tr),
+        if (p.statusCounts['approved'] != null) AppHeroStat(value: '${p.statusCounts['approved']}', label: 'a2k_links_approved_stat'.tr),
+        if (p.statusCounts['rejected'] != null) AppHeroStat(value: '${p.statusCounts['rejected']}', label: 'a2k_links_rejected_stat'.tr),
+      ],
       body: const ParentRequestsBody(),
     );
   }
 }
 
-/// The requests table (search, status filter, load more, the detail page on a row tap) without a page header, so it
-/// sits under [AdminParentRequestsPage]'s own header or inside a tab of the Parent linking page. Reads the
-/// [AdminParentLinkProvider] above it.
-class ParentRequestsBody extends StatelessWidget {
+/// The requests card (search, status pill, load more) and, on a wide window, the chosen request in a side panel; on
+/// a phone a row pushes the request's page. Has no page header, so it sits under [AdminParentRequestsPage]'s hero or
+/// inside a tab of the Parent linking page. Reads the [AdminParentLinkProvider] above it.
+class ParentRequestsBody extends StatefulWidget {
   const ParentRequestsBody({super.key});
 
-  void _runSearch(BuildContext context, String v) {
+  @override
+  State<ParentRequestsBody> createState() => _ParentRequestsBodyState();
+}
+
+class _ParentRequestsBodyState extends State<ParentRequestsBody> {
+  /// The request in the side panel; null = the first one; -1 = the panel closed.
+  int? _selected;
+
+  void _runSearch(String v) {
     final p = context.read<AdminParentLinkProvider>();
     if (p.search == v.trim()) return;
     p.search = v.trim();
     p.loadRequests();
   }
 
+  void _open(AdminParentLinkProvider p, int id, bool side) {
+    if (side) {
+      setState(() => _selected = id);
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ChangeNotifierProvider.value(value: p, child: ParentRequestDetailPage(id: id)),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.watch<AdminParentLinkProvider>();
-    final first = p.items.isEmpty;
-    return Padding(
-        padding: AdminPage.bodyPadding(context),
-        child: AppDataTable<Map<String, dynamic>>(
-          state: p.isLoading && first
-              ? AppTableState.loading
-              : p.hasError && first
-                  ? AppTableState.error
-                  : AppTableState.ready,
-          errorText: p.errorMessage,
-          onRetry: p.loadRequests,
-          rows: p.items,
-          searchHint: 'pl_search_hint'.tr,
-          onSearch: (v) => _runSearch(context, v),
-          filters: [
-            AppTableFilter(
-              label: t('الحالة', 'Status'),
-              value: p.status.isEmpty ? null : p.status,
-              options: [
-                for (final s in ['pending', 'approved', 'rejected', 'failed', 'cancelled'])
-                  (s, '${'pl_status_$s'.tr}${s == 'pending' && p.pendingTotal > 0 ? ' (${p.pendingTotal})' : ''}'),
+    final width = MediaQuery.sizeOf(context).width;
+    final side = width >= Breakpoints.desktop;
+    final table = width >= Breakpoints.mobile;
+    final rows = p.items;
+    int? idOf(Map<String, dynamic>? r) => (r?['id'] as num?)?.toInt();
+    final sel = _selected == -1
+        ? null
+        : idOf(rows.where((r) => idOf(r) == _selected).firstOrNull) ?? idOf(rows.firstOrNull);
+
+    final pill = AppTabs(
+      items: [
+        for (final s in _statuses)
+          AppTabItem(s.isEmpty ? 'a2k_all'.tr : 'pl_status_$s'.tr,
+              count: s == 'pending' && p.pendingTotal > 0 ? p.pendingTotal : null),
+      ],
+      index: _statuses.indexOf(p.status).clamp(0, _statuses.length - 1),
+      onChanged: (i) => p.setFilter(status: _statuses[i]),
+      hug: true,
+    );
+    final search = AppSearchField(hint: 'pl_search_hint'.tr, onChanged: _runSearch);
+    final head = table
+        ? Row(children: [Expanded(child: search), AppSpace.gapSm, Flexible(child: pill)])
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [search, AppSpace.gapSm, pill]);
+
+    Widget list;
+    if (p.isLoading && rows.isEmpty) {
+      list = const AppListSkeleton(items: 4);
+    } else if (p.hasError && rows.isEmpty) {
+      list = AppErrorState(message: p.errorMessage, onRetry: p.loadRequests);
+    } else if (rows.isEmpty) {
+      list = AppEmpty(icon: Icons.family_restroom_rounded, title: 'pl_no_requests'.tr);
+    } else {
+      final headStyle = AppType.meta(context).copyWith(fontWeight: FontWeight.w700);
+      list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (table)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+            child: Row(children: [
+              Expanded(flex: 5, child: Text('a2k_links_col_request'.tr, style: headStyle)),
+              Expanded(flex: 2, child: Text('a2k_col_status'.tr, style: headStyle)),
+              Expanded(flex: 2, child: Text('a2k_col_date'.tr, style: headStyle)),
+            ]),
+          ),
+        for (final r in rows)
+          _RequestRow(
+            r: r,
+            table: table,
+            selected: side && sel != null && idOf(r) == sel,
+            onTap: () => _open(p, idOf(r)!, side),
+          ),
+      ]);
+    }
+    final more = p.page < p.pages
+        ? Padding(
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: Center(
+              child: p.loadingMore
+                  ? const AppBusySpinner()
+                  : TextButton(onPressed: p.loadMore, child: Text('a2k_show_more'.tr)),
+            ),
+          )
+        : const SizedBox.shrink();
+    final card = AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.xs), child: head),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs), child: list),
+        more,
+        AppSpace.gapSm,
+      ]),
+    );
+    return ListView(padding: SupPage.bodyPadding(context), children: [
+      if (side && sel != null)
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(flex: 11, child: card),
+          AppSpace.gapMd,
+          Expanded(
+            flex: 9,
+            child: AppCard(
+              padding: EdgeInsets.zero,
+              child: _DetailView(key: ValueKey('link-$sel'), id: sel, onClose: () => setState(() => _selected = -1)),
+            ),
+          ),
+        ])
+      else
+        card,
+    ]);
+  }
+}
+
+/// One request: the parent's initial, the name, "wants to link with …", the status and when.
+class _RequestRow extends StatelessWidget {
+  const _RequestRow({required this.r, required this.table, required this.selected, required this.onTap});
+
+  final Map<String, dynamic> r;
+  final bool table, selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final role = c.kit.role(admRole(context));
+    final parent = '${r['parent_name'] ?? ''}';
+    final status = '${r['status'] ?? ''}';
+    final badge = AppStatusBadge(label: 'pl_status_$status'.tr, tone: _statusTone(status), dense: true);
+    final when = Text(mdAgo(parseUtc(r['created_at'])), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context));
+    Widget who({bool foot = false}) => Row(children: [
+          AppAvatar(name: parent, size: AppTouch.min - AppSpace.xxs),
+          AppSpace.gapSm,
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(parent.isEmpty ? '—' : parent, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
+              Text('a2k_links_wants'.tr.replaceAll('{name}', '${r['student_name'] ?? ''}'),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              // a phone: the status and when under the names (no room for a column of their own)
+              if (foot) ...[
+                _gapXxs,
+                Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [badge, when]),
               ],
-              onChanged: (v) => p.setFilter(status: v ?? ''),
-            ),
-          ],
-          empty: AppEmpty(icon: Icons.family_restroom_rounded, title: 'pl_no_requests'.tr),
-          hasMore: p.page < p.pages,
-          loadingMore: p.loadingMore,
-          onLoadMore: p.loadMore,
-          onRowTap: (r) => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => ChangeNotifierProvider.value(value: p, child: _Detail(id: (r['id'] as num).toInt())),
-          )),
-          columns: [
-            AppTableColumn<Map<String, dynamic>>(
-              key: 'who',
-              label: t('الطلب', 'Request'),
-              primary: true,
-              flex: 3,
-              // the parent is not an entity (plain text); the student opens the panel / full page (D-290)
-              cell: (ctx, r) => Wrap(spacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Text('${r['parent_name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(ctx)),
-                Icon(Icons.arrow_forward_rounded, size: AppIconSize.xs, color: ctx.colors.textMedium),
-                adminEntityCell(ctx, EntityKind.student, {'id': r['student_id'], 'name': r['student_name']}),
-              ]),
-            ),
-            AppTableColumn<Map<String, dynamic>>.text(
-              key: 'mode',
-              label: t('الطريقة', 'Method'),
-              text: (r) => 'pl_mode_${r['mode']}'.tr,
-            ),
-            AppTableColumn<Map<String, dynamic>>(
-              key: 'status',
-              label: t('الحالة', 'Status'),
-              cell: (context, r) => AppStatusBadge(label: 'pl_status_${r['status']}'.tr, tone: _statusTone('${r['status']}')),
-            ),
-            AppTableColumn<Map<String, dynamic>>.text(
-              key: 'docs',
-              label: t('المستندات', 'Documents'),
-              numeric: true,
-              text: (r) => '${r['documents_count'] ?? 0}',
-            ),
-            AppTableColumn<Map<String, dynamic>>.text(
-              key: 'created_at',
-              label: t('التاريخ', 'Date'),
-              text: (r) => plDateTime(r['created_at']),
-            ),
-          ],
+            ]),
+          ),
+        ]);
+    final body = table
+        ? Row(children: [
+            Expanded(flex: 5, child: who()),
+            Expanded(flex: 2, child: Align(alignment: AlignmentDirectional.centerStart, child: badge)),
+            Expanded(flex: 2, child: when),
+          ])
+        : who(foot: true);
+    return Container(
+      decoration: BoxDecoration(
+        color: selected ? role.tint : null,
+        border: BorderDirectional(
+          top: BorderSide(color: c.divider, width: AppBorder.hairline),
+          end: BorderSide(color: selected ? role.ink : c.divider.withValues(alpha: 0), width: AppBorder.focus),
         ),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.md),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.sm),
+              child: body,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
-class _Detail extends StatefulWidget {
-  const _Detail({required this.id});
+/// The request as its own page (a phone): the detail card under the top bar. Reads the [AdminParentLinkProvider]
+/// above it.
+class ParentRequestDetailPage extends StatelessWidget {
+  const ParentRequestDetailPage({super.key, required this.id});
 
   final int id;
 
   @override
-  State<_Detail> createState() => _DetailState();
+  Widget build(BuildContext context) {
+    final nav = Navigator.of(context);
+    return AppAreaScope.role(
+      role: admRole(context),
+      child: BasePage(
+        appBar: AppHeader(title: 'pl_request_details'.tr, onBack: () => nav.maybePop()),
+        child: ListView(padding: SupPage.bodyPadding(context), children: [
+          AppCard(padding: EdgeInsets.zero, child: _DetailView(id: id, onClose: () => nav.maybePop(), back: true)),
+        ]),
+      ),
+    );
+  }
 }
 
-class _DetailState extends State<_Detail> {
+/// A request's detail from the server: the head (title, status, close / back), the link band, the facts, the
+/// submitted data, the documents, the verification and the decision, then Approve / Reject while it waits.
+class _DetailView extends StatefulWidget {
+  const _DetailView({super.key, required this.id, required this.onClose, this.back = false});
+
+  final int id;
+  final VoidCallback onClose;
+
+  /// A pushed page: the head's button goes back instead of closing a panel.
+  final bool back;
+
+  @override
+  State<_DetailView> createState() => _DetailViewState();
+}
+
+class _DetailViewState extends State<_DetailView> {
   Map<String, dynamic>? _d;
   bool _busy = false, _loading = true;
   String? _error;
@@ -273,102 +424,296 @@ class _DetailState extends State<_Detail> {
     );
   }
 
-  Widget _kv(String k, String v) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 120, child: Text(k, style: AppType.meta(context))),
-          Expanded(child: SelectableText(v.isEmpty ? '—' : v, style: AppType.body(context))),
-        ]),
-      );
-
-  Widget _block(String title, List<Widget> children) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.sm),
-        child: AppCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(title, style: AppType.section(context)),
-            AppSpace.gapXs,
-            ...children,
-          ]),
-        ),
-      );
-
-  Widget _person(String title, Map m, {bool student = false}) => _block(title, [
-        if (student)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-            child: Row(children: [
-              SizedBox(width: 120, child: Text('pl_name'.tr, style: AppType.meta(context))),
-              Flexible(child: adminEntityCell(context, EntityKind.student, m)),
-            ]),
-          )
-        else
-          _kv('pl_name'.tr, '${m['name'] ?? ''}'),
-        _kv(t('البريد', 'E-mail'), '${m['email'] ?? ''}'),
-        _kv('pl_phone'.tr, '${m['phone'] ?? ''}'),
-      ]);
+  Widget _head() {
+    final c = context.colors;
+    final d = _d;
+    final status = '${d?['status'] ?? ''}';
+    final button = DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: c.divider, width: AppBorder.hairline),
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+      ),
+      child: widget.back
+          ? AppIconButton(icon: Icons.arrow_back_rounded, tooltip: 'a2k_back'.tr, onPressed: widget.onClose)
+          : AppIconButton(icon: Icons.close_rounded, tooltip: 'close'.tr, onPressed: widget.onClose),
+    );
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: c.kit.well,
+        border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline)),
+      ),
+      child: Row(children: [
+        if (widget.back) ...[button, AppSpace.gapSm],
+        Expanded(child: Text('pl_request_details'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
+        if (d != null) ...[AppSpace.gapXs, AppStatusBadge(label: 'pl_status_$status'.tr, tone: _statusTone(status), dense: true)],
+        if (!widget.back) ...[AppSpace.gapSm, button],
+      ]),
+    );
+  }
 
   Widget _content(Map<String, dynamic> d) {
-    final c = context.colors;
+    final parent = d['parent'] as Map? ?? {};
+    final student = d['student'] as Map? ?? {};
     final answers = plList(d['answers']);
     final docs = plList(d['documents']);
     final ver = d['verification_result'];
-    return ListView(padding: AdminPage.bodyPadding(context), children: [
-      Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.sm),
-        child: Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          AppStatusBadge(label: 'pl_status_${d['status']}'.tr, tone: _statusTone('${d['status']}')),
-          Text('${'pl_mode_${d['mode']}'.tr} · ${plDateTime(d['created_at'])}', style: AppType.meta(context)),
+    final pending = d['status'] == 'pending';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _LinkBand(parent: '${parent['name'] ?? d['parent_name'] ?? ''}', student: '${student['name'] ?? d['student_name'] ?? ''}'),
+      AppSpace.gapMd,
+      _grid([
+        _Fact(label: 'a2k_links_parent_phone'.tr, value: '${parent['phone'] ?? ''}', ltr: true),
+        _Fact(label: 'a2k_email'.tr, value: '${parent['email'] ?? ''}', ltr: true),
+        _Fact(
+          label: 'pl_student'.tr,
+          value: '${student['name'] ?? ''}',
+          child: student['id'] == null ? null : adminEntityCell(context, EntityKind.student, student),
+        ),
+        _Fact(label: 'a2k_links_method'.tr, value: 'pl_mode_${d['mode']}'.tr),
+      ]),
+      if (answers.isNotEmpty) ...[
+        AppSpace.gapLg,
+        SupCardHead('pl_answers'.tr),
+        _grid([for (final a in answers) _Fact(label: plLabel(a), value: '${a['value'] ?? ''}')]),
+      ],
+      if (docs.isNotEmpty) ...[
+        AppSpace.gapLg,
+        SupCardHead('pl_documents'.tr,
+            trailing: Text('a2k_links_temp_link'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+        _grid([for (final x in docs) _DocTile(doc: x, onOpen: () => _openDoc(x))]),
+      ],
+      if (ver is Map) ...[
+        AppSpace.gapLg,
+        SupCardHead('pl_verification'.tr),
+        _grid([
+          _Fact(label: 'pl_verified'.tr, value: ver['verified'] == true ? t('نعم', 'Yes') : t('لا', 'No')),
+          _Fact(label: t('رمز استجابة الخادم', 'Server response code'), value: '${ver['http_status'] ?? '—'}'),
+          if ('${ver['reason'] ?? ''}'.isNotEmpty) _Fact(label: 'pl_reason'.tr, value: '${ver['reason']}'),
         ]),
-      ),
-      _person('pl_parent'.tr, d['parent'] as Map? ?? {}),
-      _person('pl_student'.tr, d['student'] as Map? ?? {}, student: true),
-      if (answers.isNotEmpty) _block('pl_answers'.tr, [for (final a in answers) _kv(plLabel(a), '${a['value']}')]),
-      if (docs.isNotEmpty)
-        _block('pl_documents'.tr, [
-          for (final x in docs)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(x['file_type'] == 'pdf' ? Icons.picture_as_pdf_rounded : Icons.image_rounded, color: c.primary),
-              title: Text(plLabel(x)),
-              subtitle: Text('${x['file_name'] ?? ''} · ${((x['file_size'] as num?) ?? 0) ~/ 1024} KB'),
-              trailing: const Icon(Icons.open_in_new_rounded),
-              onTap: () => _openDoc(x),
+      ],
+      if (!pending && d['reviewed_at'] != null) ...[
+        AppSpace.gapLg,
+        SupCardHead('pl_decision'.tr),
+        _grid([
+          _Fact(label: 'pl_by'.tr, value: '${d['reviewer_name'] ?? '—'}'),
+          _Fact(label: 'pl_at'.tr, value: plDateTime(d['reviewed_at'])),
+          if ('${d['decision_note'] ?? ''}'.isNotEmpty) _Fact(label: 'pl_admin_note'.tr, value: '${d['decision_note']}'),
+        ]),
+      ],
+      AppSpace.gapMd,
+      Text('${'a2k_links_sent'.tr} ${plDateTime(d['created_at'])}', style: AppType.meta(context)),
+      if (pending) ...[
+        AppSpace.gapLg,
+        Row(children: [
+          Expanded(
+            child: AppButton.danger(
+              label: 'pl_reject'.tr,
+              icon: Icons.close_rounded,
+              dangerOutline: true,
+              expand: true,
+              onPressed: _busy ? null : () => _decide(false),
             ),
+          ),
+          AppSpace.gapSm,
+          Expanded(
+            child: AppButton.primary(
+              label: 'pl_approve'.tr,
+              icon: Icons.check_rounded,
+              busy: _busy,
+              expand: true,
+              onPressed: _busy ? null : () => _decide(true),
+            ),
+          ),
         ]),
-      if (ver is Map)
-        _block('pl_verification'.tr, [
-          _kv('pl_verified'.tr, ver['verified'] == true ? t('نعم', 'Yes') : t('لا', 'No')),
-          _kv('pl_reason'.tr, '${ver['reason'] ?? ''}'),
-          _kv(t('رمز استجابة الخادم', 'Server response code'), '${ver['http_status'] ?? '—'}'),
-        ]),
-      if (d['status'] != 'pending' && d['reviewed_at'] != null)
-        _block('pl_decision'.tr, [
-          _kv('pl_by'.tr, '${d['reviewer_name'] ?? '—'}'),
-          _kv('pl_at'.tr, plDateTime(d['reviewed_at'])),
-          _kv('pl_admin_note'.tr, '${d['decision_note'] ?? ''}'),
-        ]),
+      ],
     ]);
   }
 
   @override
   Widget build(BuildContext context) {
     final d = _d;
-    final pending = d != null && d['status'] == 'pending';
-    return AdmPage(
-      kicker: 'admin_group_people'.tr,
-      title: 'pl_request_details'.tr,
-      icon: Icons.family_restroom_rounded,
-      onRefresh: _loading || _busy ? null : _load,
-      // approve is THE action; reject sits beside it as a danger outline
-      primaryAction: pending ? AppButton.primary(label: 'pl_approve'.tr, icon: Icons.check_rounded, busy: _busy, onPressed: _busy ? null : () => _decide(true)) : null,
-      actions: pending
-          ? [AppButton.danger(label: 'pl_reject'.tr, icon: Icons.close_rounded, dangerOutline: true, onPressed: _busy ? null : () => _decide(false))]
-          : const [],
-      body: _loading
-          ? const AppListSkeleton()
-          : d == null
-              ? Center(child: AppErrorState(message: _error, onRetry: _load))
-              : _content(d),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      _head(),
+      Padding(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: _loading
+            ? const AppListSkeleton(items: 3)
+            : d == null
+                ? AppErrorState(message: _error, onRetry: _load)
+                : _content(d),
+      ),
+    ]);
+  }
+}
+
+/// Fact boxes two to a row (one on a narrow column), each row as tall as its tallest box.
+Widget _grid(List<Widget> tiles) => LayoutBuilder(builder: (context, box) {
+      final two = box.maxWidth >= AppWidth.chip * 2;
+      final step = two ? 2 : 1;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < tiles.length; i += step) ...[
+          if (i > 0) AppSpace.gapSm,
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: tiles[i]),
+              if (two) ...[AppSpace.gapSm, Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox.shrink())],
+            ]),
+          ),
+        ],
+      ]);
+    });
+
+/// The parent and the student face to face, a dashed line between them (the request to link).
+class _LinkBand extends StatelessWidget {
+  const _LinkBand({required this.parent, required this.student});
+
+  final String parent, student;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final role = c.kit.role(admRole(context));
+    Widget who(String name, String label) => Flexible(
+          flex: 4,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(name.isEmpty ? '—' : name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
+            Text(label, maxLines: 1, style: AppType.meta(context)),
+          ]),
+        );
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(color: role.tint, borderRadius: BorderRadius.circular(AppRadius.cardWide)),
+      child: Row(children: [
+        _Initial(name: parent, fill: c.primaryFill),
+        AppSpace.gapXs,
+        who(parent, 'pl_parent'.tr),
+        AppSpace.gapXs,
+        Expanded(child: CustomPaint(size: const Size.fromHeight(AppBorder.focus), painter: _Dashes(role.ink))),
+        AppSpace.gapXs,
+        who(student, 'pl_student'.tr),
+        AppSpace.gapXs,
+        _Initial(name: student, fill: appKitTone(context, AppTone.warning).color),
+      ]),
+    );
+  }
+}
+
+/// A person's initial in a filled circle.
+class _Initial extends StatelessWidget {
+  const _Initial({required this.name, required this.fill});
+
+  final String name;
+  final Color fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = name.trim();
+    return ExcludeSemantics(
+      child: Container(
+        width: AppTouch.min,
+        height: AppTouch.min,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
+        child: Text(t.isEmpty ? '?' : t.characters.first,
+            style: AppType.section(context).copyWith(color: context.colors.onHero)),
+      ),
+    );
+  }
+}
+
+class _Dashes extends CustomPainter {
+  _Dashes(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = size.height;
+    const dash = AppSpace.xs, gap = AppSpace.xxs + AppSpace.xxs / 2;
+    final y = size.height / 2;
+    for (var x = 0.0; x < size.width; x += dash + gap) {
+      canvas.drawLine(Offset(x, y), Offset((x + dash).clamp(0, size.width), y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Dashes old) => old.color != color;
+}
+
+/// A fact in a light box: the label over its value.
+class _Fact extends StatelessWidget {
+  const _Fact({required this.label, required this.value, this.ltr = false, this.child});
+
+  final String label, value;
+  final bool ltr;
+
+  /// Drawn instead of the value (the student's chip that opens their page).
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: c.kit.well,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.divider, width: AppBorder.hairline),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+        _gapXxs,
+        child ??
+            Text(value.isEmpty ? '—' : value,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textDirection: ltr && value.isNotEmpty ? TextDirection.ltr : null,
+                style: AppType.row(context).copyWith(color: c.textDark)),
+      ]),
+    );
+  }
+}
+
+/// One attached document: its kind, the file's name and size, Open (a 5-minute signed link).
+class _DocTile extends StatelessWidget {
+  const _DocTile({required this.doc, required this.onOpen});
+
+  final Map<String, dynamic> doc;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final pdf = doc['file_type'] == 'pdf';
+    return Material(
+      color: c.kit.well,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        side: BorderSide(color: c.divider, width: AppBorder.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Icon(pdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded, size: AppIconSize.lg, color: c.primary),
+              const Spacer(),
+              Icon(Icons.visibility_outlined, size: AppIconSize.md, color: c.textMedium),
+              _gapXxs,
+              Text('a2k_open'.tr, style: AppType.label(context).copyWith(color: c.textMedium)),
+            ]),
+            AppSpace.gapSm,
+            Text(plLabel(doc), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
+            Text('${doc['file_name'] ?? ''} · ${((doc['file_size'] as num?) ?? 0) ~/ 1024} KB',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+          ]),
+        ),
+      ),
     );
   }
 }

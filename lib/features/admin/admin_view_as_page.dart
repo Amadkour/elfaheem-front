@@ -22,6 +22,7 @@ import 'package:flutter_education_app/design/app_tabs.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_username.dart';
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_e.dart' show SupConseq, showSupConfirm;
 
 /// Starts view-as for [id] and lands on that user's own home. ONE place for every entry point
 /// (this page, the student/teacher lists, the user detail sheet).
@@ -38,6 +39,22 @@ void startViewAs(
     'admin' => '/admin_dashboard',
     _ => '/dashboard',
   }, (r) => false);
+}
+
+/// Asks first (the reference's View-as confirm: read only, private data), then [startViewAs].
+Future<void> confirmViewAs(BuildContext context, {required int id, required String name, required String role}) async {
+  final nav = Navigator.of(context, rootNavigator: true);
+  final first = name.trim().split(RegExp(r'\s+')).first;
+  final ok = await showSupConfirm(
+    context,
+    icon: Icons.visibility_outlined,
+    tone: AppTone.warning,
+    title: 'a2k_va_title'.tr.replaceAll('{name}', name),
+    message: 'a2k_va_line'.tr,
+    consequences: [SupConseq('a2k_va_c1'.tr, tone: AppTone.success), SupConseq('a2k_va_c2'.tr)],
+    confirmLabel: 'a2k_va_ok'.tr.replaceAll('{name}', first.isEmpty ? name : first),
+  );
+  if (ok != null) startViewAs(nav, id: id, name: name, role: role);
 }
 
 class AdminViewAsPage extends StatefulWidget {
@@ -150,8 +167,8 @@ class _AdminViewAsPageState extends State<AdminViewAsPage> {
     }
   }
 
-  void _open(Map<String, dynamic> u) => startViewAs(
-        Navigator.of(context, rootNavigator: true),
+  void _open(Map<String, dynamic> u) => confirmViewAs(
+        context,
         id: (u['id'] as num).toInt(),
         name: '${u['name']}',
         role: _role,

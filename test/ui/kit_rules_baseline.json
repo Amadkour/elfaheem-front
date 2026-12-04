@@ -1,6 +1,6 @@
 {
   "_about": "Raw spacing / radius numbers per file (tool/kit_rules.dart). Regenerate with `dart run tool/kit_rules.dart --write` after lowering a count; never raise one.",
-  "total": 3490,
+  "total": 3448,
   "files": {
     "lib/config/theme/app_theme.dart": 5,
     "lib/config/theme/theme_config_provider.dart": 13,
@@ -43,7 +43,6 @@
     "lib/features/admin/admin_app_versions_page.dart": 2,
     "lib/features/admin/admin_common.dart": 1,
     "lib/features/admin/admin_content_page.dart": 1,
-    "lib/features/admin/admin_courses_page.dart": 2,
     "lib/features/admin/admin_devices_page.dart": 1,
     "lib/features/admin/admin_feature_guide.dart": 1,
     "lib/features/admin/admin_filters.dart": 10,
@@ -55,8 +54,7 @@
     "lib/features/admin/admin_mfa_page.dart": 1,
     "lib/features/admin/admin_money_p8.dart": 1,
     "lib/features/admin/admin_organizations_page.dart": 1,
-    "lib/features/admin/admin_parent_requests_page.dart": 2,
-    "lib/features/admin/admin_payouts_page.dart": 3,
+    "lib/features/admin/admin_payouts_page.dart": 1,
     "lib/features/admin/admin_points_page.dart": 8,
     "lib/features/admin/admin_premium_widgets.dart": 1,
     "lib/features/admin/admin_recs_page.dart": 1,

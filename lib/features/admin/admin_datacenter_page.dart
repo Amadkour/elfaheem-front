@@ -3,8 +3,11 @@
 //   DataCenterPage          every dataset in one place — KPIs, "by status", 30-day activity, search, dates, table,
 //                           export (Excel / PDF / Word); parents: template + import. Platform admins: everything;
 //                           organization staff: their organization (orgId) with their rights.
-//   AdminRequirementsPage   the platform asks its users to acknowledge / read something (home "needs your action")
+//   AdminRequirementsPage   (admin_requirements_page.dart, exported from here) the platform asks its users to
+//                           acknowledge / read something (home "needs your action")
 library;
+
+export 'admin_requirements_page.dart' show AdminRequirementsPage;
 
 import 'dart:typed_data';
 
@@ -21,8 +24,6 @@ import '../org/org_common.dart' show openFileUrl;
 import '../org/org_providers.dart' show OrgApi;
 import '../org/org_ui.dart';
 import 'admin_common.dart';
-import 'admin_labels.dart';
-import 'admin_page.dart';
 import 'adm_kit.dart' show AdmPage, admRole;
 import 'sup/sup_kit.dart' show SupCard, SupPage;
 import 'sup/sup_parts_f.dart';
@@ -1218,208 +1219,5 @@ class DataImportResultView extends StatelessWidget {
           Text('a2f_imp_more'.tr.replaceAll('{n}', '${credentials.length - 8}'), style: AppType.meta(context)),
       ],
     ]);
-  }
-}
-
-// ═════════════════════════════════════════════════════════════════════════════
-//  Platform requirements
-// ═════════════════════════════════════════════════════════════════════════════
-
-class AdminRequirementsPage extends StatefulWidget {
-  const AdminRequirementsPage({super.key});
-
-  @override
-  State<AdminRequirementsPage> createState() => _AdminRequirementsPageState();
-}
-
-class _AdminRequirementsPageState extends State<AdminRequirementsPage> {
-  static const _url = '/api/v1/admin/requirements';
-  final _api = ApiClient();
-  List<Map<String, dynamic>>? _items;
-  Object? _error;
-  bool _loading = true;
-  DateTime? _loadedAt;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final r = await _api.get(_url);
-      if (!mounted) return;
-      setState(() {
-        _items = asMapList(r is Map ? r['items'] : null);
-        _loadedAt = DateTime.now();
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      // a failed refresh keeps the rows that are on screen
-      setState(() {
-        _loading = false;
-        if (_items == null) {
-          _error = e;
-        } else {
-          showAppNotice(appErrorMessage(e), error: true);
-        }
-      });
-    }
-  }
-
-  Future<void> _delete(Map<String, dynamic> it) async {
-    if (!await appConfirm(context, message: t('حذف المطلب «${it['title']}»؟ لن يُطلب من أحد التعامل معه بعد الآن.', 'Delete the requirement "${it['title']}"? Nobody will be asked to handle it any more.'), danger: true)) return;
-    try {
-      await _api.delete('$_url/${it['id']}');
-      showAppNotice(t('تم الحذف', 'Deleted'));
-    } catch (e) {
-      showAppNotice(appErrorMessage(e), error: true);
-    }
-    if (mounted) _load();
-  }
-
-  Future<void> _edit([Map<String, dynamic>? it]) async {
-    final title = TextEditingController(text: '${it?['title'] ?? ''}');
-    final body = TextEditingController(text: '${it?['body'] ?? ''}');
-    final link = TextEditingController(text: '${it?['link_url'] ?? ''}');
-    String kind = '${it?['kind'] ?? 'ack'}';
-    final roles = {...((it?['roles'] as List?) ?? const []).map((e) => '$e')};
-    bool active = it?['is_active'] != false;
-    bool busy = false, tried = false;
-    await showAppSheet<void>(context, (ctx) => StatefulBuilder(builder: (ctx, set) {
-          Future<void> save() async {
-            if (busy) return;
-            set(() => tried = true);
-            if (title.text.trim().isEmpty || body.text.trim().isEmpty) return;
-            final b = {'kind': kind, 'title': title.text.trim(), 'body': body.text.trim(), 'roles': roles.toList(), 'is_active': active,
-              'link_url': link.text.trim().isEmpty ? null : link.text.trim()};
-            set(() => busy = true);
-            try {
-              if (it == null) {
-                await _api.post(_url, body: b);
-              } else {
-                await _api.put('$_url/${it['id']}', body: b);
-              }
-              showAppNotice(it == null ? t('نُشر', 'Published') : t('تم', 'Saved'));
-              if (ctx.mounted) Navigator.pop(ctx);
-            } catch (e) {
-              showAppNotice(appErrorMessage(e), error: true);
-              if (ctx.mounted) set(() => busy = false);
-            }
-          }
-
-          final c = ctx.colors;
-          Widget req(String text) => Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.xs),
-                child: Text(text, style: AppType.meta(ctx).copyWith(color: c.danger)),
-              );
-          return AppSheetContent(title: it == null ? t('مطلب جديد', 'New requirement') : t('تعديل', 'Edit'), children: [
-            ChoiceRow<String>(label: t('النوع', 'Type'), options: {'ack': t('يجب الموافقة', 'Must agree'), 'info': t('للاطلاع', 'To read')},
-                value: kind, onChanged: (v) => set(() => kind = v)),
-            AppField(controller: title, label: t('العنوان', 'Title'), onChanged: (_) => set(() {})),
-            if (tried && title.text.trim().isEmpty) req(t('العنوان مطلوب', 'A title is required')),
-            AppField(controller: body, label: t('النص', 'Text'), maxLines: 6, onChanged: (_) => set(() {})),
-            if (tried && body.text.trim().isEmpty) req(t('النص مطلوب', 'The text is required')),
-            AppField(controller: link, label: t('رابط (اختياري)', 'Link (optional)'), ltr: true),
-            Text(t('يظهر لـ (لا شيء = الجميع)', 'Shown to (none = everyone)'), style: AppType.meta(ctx)),
-            AppSpace.gapXs,
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              for (final e in {'student': t('الطلاب', 'Students'), 'teacher': t('المعلمين', 'Teachers'), 'parent': t('أولياء الأمور', 'Parents'),
-                'org_admin': t('مديرو المؤسسات', 'Org admins'), 'org_staff': t('موظفو المؤسسات', 'Org staff')}.entries)
-                AppChoiceChip(label: e.value, selected: roles.contains(e.key), onTap: () => set(() => roles.contains(e.key) ? roles.remove(e.key) : roles.add(e.key))),
-            ]),
-            AppSwitchTile(title: t('مفعّل', 'Active'), value: active, onChanged: (v) => set(() => active = v)),
-            Text(t('تعديل النص يطلب الموافقة من الجميع مجدداً.', 'Changing the wording asks everyone again.'), style: AppType.meta(ctx)),
-            AppSpace.gapSm,
-            AppButton.primary(label: t('حفظ', 'Save'), busy: busy, expand: true, onPressed: busy ? null : save),
-          ]);
-        }));
-    disposeAfterRoute([title, body, link]);
-    _load();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final items = _items ?? const <Map<String, dynamic>>[];
-    final addButton = AppButton.primary(label: t('مطلب جديد', 'New requirement'), icon: Icons.add_rounded, onPressed: _items == null ? null : () => _edit());
-    return AdmPage(
-      kicker: 'admin_group_people'.tr,
-      width: AppWidth.wide,
-      title: t('مطالب المنصة', 'Platform requirements'),
-      subtitle: t('اطلب من مستخدميك الموافقة أو الاطلاع', 'Ask your users to agree or read'),
-      icon: Icons.fact_check_rounded,
-      onRefresh: _loading ? null : _load,
-      updatedAt: _loadedAt,
-      // ONE "new" button: the header's. The empty state below only explains.
-      primaryAction: addButton,
-      body: Padding(
-        padding: AdminPage.bodyPadding(context),
-        child: AppDataTable<Map<String, dynamic>>(
-          state: _loading && _items == null ? AppTableState.loading : _error != null ? AppTableState.error : AppTableState.ready,
-          errorText: appErrorMessage(_error),
-          onRetry: _load,
-          rows: items,
-          empty: AppEmpty(
-            icon: Icons.fact_check_rounded,
-            title: t('اطلب من مستخدميك الموافقة أو الاطلاع', 'Ask your users to agree or read'),
-            message: t('مثل شروط استخدام جديدة — تظهر لهم في "مطلوب منك" حتى يتعاملوا معها.', 'e.g. new terms — they appear in "Needs your action" until handled.'),
-          ),
-          onRowTap: _edit,
-          columns: [
-            AppTableColumn<Map<String, dynamic>>(
-              key: 'title',
-              label: t('العنوان', 'Title'),
-              primary: true,
-              flex: 3,
-              cell: (context, it) => Row(children: [
-                Icon(it['kind'] == 'ack' ? Icons.fact_check_rounded : Icons.info_rounded, size: AppIconSize.md, color: c.primary),
-                AppSpace.gapXs,
-                Expanded(child: Text('${it['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
-              ]),
-            ),
-            AppTableColumn<Map<String, dynamic>>(
-              key: 'kind',
-              label: t('النوع', 'Type'),
-              cell: (context, it) => AppStatusBadge(
-                label: it['kind'] == 'ack' ? t('يجب الموافقة', 'Must agree') : t('للاطلاع', 'To read'),
-                tone: it['kind'] == 'ack' ? AppTone.warning : AppTone.info,
-              ),
-            ),
-            AppTableColumn<Map<String, dynamic>>(
-              key: 'acks',
-              label: t('تعاملوا', 'Handled'),
-              numeric: true,
-              cell: (context, it) => Text('${it['acks'] ?? 0}'),
-            ),
-            AppTableColumn<Map<String, dynamic>>(
-              key: 'version',
-              label: t('الإصدار', 'Version'),
-              numeric: true,
-              showOnPhone: false,
-              cell: (context, it) => Text('v${it['version'] ?? 1}'),
-            ),
-            AppTableColumn<Map<String, dynamic>>(
-              key: 'state',
-              label: t('الحالة', 'Status'),
-              cell: (context, it) => AppStatusBadge(
-                label: it['is_active'] == false ? t('متوقف', 'Off') : t('مفعّل', 'Active'),
-                tone: it['is_active'] == false ? AppTone.neutral : AppTone.success,
-              ),
-            ),
-          ],
-          rowActions: (it) => [
-            AppRowAction(icon: Icons.edit_rounded, label: t('تعديل', 'Edit'), onTap: () => _edit(it)),
-            AppRowAction(icon: Icons.delete_outline_rounded, label: t('حذف', 'Delete'), danger: true, onTap: () => _delete(it)),
-          ],
-        ),
-      ),
-    );
   }
 }
