@@ -48,3 +48,37 @@ AdminAssistantHealth a2Assistant() => const AdminAssistantHealth(
       p50Ms: 2400,
       daily: [980, 1040, 1110, 960, 1180, 1364, 1206],
     );
+
+/// GET /api/v1/admin/overview/income-breakdown (one currency, the reference's figures).
+Map<String, dynamic> a2IncomeBreakdown() => {
+      'currencies': [
+        {
+          'currency': 'SAR',
+          'count': 6214,
+          'course_income': 398400.0,
+          'platform_fee': 67730.0,
+          'vat': 10160.0,
+          'gateway_fee': 9800.0,
+          'other_fees': 0.0,
+          'collected': 486200.0,
+          'refunded': 4200.0,
+          'teacher_net': 312400.0,
+        },
+      ],
+      'by_plan': [
+        {'currency': 'SAR', 'plan': 'monthly', 'count': 3100, 'course_income': 180000.0, 'collected': 212000.0},
+        {'currency': 'SAR', 'plan': 'six_months', 'count': 900, 'course_income': 101000.0, 'collected': 124800.0},
+        {'currency': 'SAR', 'plan': 'yearly', 'count': 300, 'course_income': 60000.0, 'collected': 71200.0},
+      ],
+      'by_method': [
+        {'currency': 'SAR', 'method': 'card', 'count': 4100, 'collected': 301000.0, 'gateway_fee': 7000.0},
+        {'currency': 'SAR', 'method': 'bank_transfer', 'count': 1200, 'collected': 98000.0, 'gateway_fee': 0.0},
+      ],
+      'top_courses': [
+        {'currency': 'SAR', 'course_id': 41, 'name': 'الرياضيات ٣ ث', 'count': 420, 'collected': 54600.0},
+        {'currency': 'SAR', 'course_id': 42, 'name': 'الفيزياء ٢ ث', 'count': 310, 'collected': 40300.0},
+      ],
+      'subscriptions': [
+        {'plan': 'monthly', 'currency': 'SAR', 'count': 1800, 'amount': 81000.0},
+      ],
+    };

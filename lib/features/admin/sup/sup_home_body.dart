@@ -42,7 +42,7 @@ String supMoney(num v, [String? currency]) {
 /// "+12%" / "−4%" (null without a base). The fonts carry no triangle glyph, so the sign says the direction.
 String? supDelta(double? d) {
   if (d == null || d.round() == 0) return null;
-  return '⁦${d > 0 ? '+' : '−'}${d.abs().round()}%⁩';
+  return '\u2066${d > 0 ? '+' : '−'}${d.abs().round()}%\u2069';
 }
 
 class SupHomeBody extends StatelessWidget {
@@ -327,8 +327,11 @@ class _MiniFigure extends StatelessWidget {
   }
 }
 
-/// A figure at a row's end: as wide as it needs up to half the row, then it scales down.
-Widget _fig(Widget w) => Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerEnd, child: w));
+/// A figure at a row's end: as wide as it needs up to a chip's width, then it scales down.
+Widget _fig(Widget w) => ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AppWidth.chip),
+      child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerEnd, child: w),
+    );
 
 /// A card header's end piece, never wider than a chip: it scales down on a narrow phone at a large text size
 /// instead of pushing the title out.

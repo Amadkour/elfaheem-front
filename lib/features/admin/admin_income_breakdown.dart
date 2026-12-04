@@ -1,23 +1,25 @@
-// lib/features/admin/admin_income_breakdown.dart  (NEW FILE)
+// lib/features/admin/admin_income_breakdown.dart
 //
-// "Show the break pricing": opened by tapping any income card on the overview.
+// "Income breakdown" (the reference's SupHome `sheet=income`): opened from the home's hero button, its Income card
+// and the revenue figure.
 //   GET /api/v1/admin/overview/income-breakdown
-// Money is shown PER CURRENCY (EGP / SAR / USD are never added together):
+// Money is shown PER CURRENCY (EGP / SAR / USD are never added together): for each currency a hero card with what
+// the students paid (after refunds), then the lines that make it up
 //   course income (after discounts)  +  platform fee  +  VAT  +  payment fee  =  what the students paid
-// then split by plan, by payment method, and by course.
+// with the refunds and the teachers' net; then by plan and by payment method as bars, the top courses and the
+// subscriptions. The footer exports the per-currency table (Export Studio) and opens the full ledger.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
 
 import '../../config/app_config.dart';
 import '../../core/api_client.dart';
 import 'admin_common.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton, appErrorMessage;
+import 'admin_finance_page.dart' show AdminFinancePage;
 
-Future<void> showIncomeBreakdown(BuildContext context) =>
-    showAdminSheet(context, (_) => const _BreakdownSheet());
+Future<void> showIncomeBreakdown(BuildContext context) => showAdminSheet(context, (_) => const _BreakdownSheet());
 
 class _BreakdownSheet extends StatefulWidget {
   const _BreakdownSheet();
@@ -55,111 +57,281 @@ class _BreakdownSheetState extends State<_BreakdownSheet> {
   }
 
   static String _planLabel(String plan) => switch (plan) {
-    'monthly' => 'plan_monthly'.tr,
-    'six_months' => 'plan_six_months'.tr,
-    'yearly' => 'plan_yearly'.tr,
-    _ => 'admin_inc_before_plans'.tr,
-  };
+        'monthly' => 'plan_monthly'.tr,
+        'six_months' => 'plan_six_months'.tr,
+        'yearly' => 'plan_yearly'.tr,
+        _ => 'admin_inc_before_plans'.tr,
+      };
 
   static String _methodLabel(String m) => switch (m) {
-    'instapay' => 'transfer_instapay_title'.tr,
-    'bank_transfer' => 'transfer_bank_title'.tr,
-    _ => m,
-  };
+        'instapay' => 'transfer_instapay_title'.tr,
+        'bank_transfer' => 'transfer_bank_title'.tr,
+        _ => m,
+      };
+
+  void _export(List<Map<String, dynamic>> currencies) {
+    showAppExportSheet(
+      context,
+      bilingualExport(() => AppTableExport(
+            id: 'admin_income_breakdown',
+            title: 'admin_inc_title'.tr,
+            columns: [
+              AppExportColumn('currency', 'a2h_inc_currency'.tr, locked: true),
+              AppExportColumn('count', 'admin_inc_payments'.tr, type: AppColType.integer),
+              AppExportColumn('course_income', 'admin_course_income_after_discounts'.tr, type: AppColType.number),
+              AppExportColumn('platform_fee', 'admin_inc_platform_fee'.tr, type: AppColType.number),
+              AppExportColumn('vat', 'admin_inc_vat'.tr, type: AppColType.number),
+              AppExportColumn('gateway_fee', 'admin_inc_gateway_fee'.tr, type: AppColType.number),
+              AppExportColumn('other_fees', 'admin_inc_other_fees'.tr, type: AppColType.number, visible: false),
+              AppExportColumn('refunded', 'admin_refunded'.tr, type: AppColType.number),
+              AppExportColumn('teacher_net', 'admin_inc_teacher_net'.tr, type: AppColType.number),
+              AppExportColumn('collected', 'admin_collected_incl_fees'.tr, type: AppColType.number),
+            ],
+            rows: [
+              for (final r in currencies)
+                {
+                  'currency': asStr(r['currency']),
+                  'count': asInt(r['count']),
+                  for (final k in ['course_income', 'platform_fee', 'vat', 'gateway_fee', 'other_fees', 'refunded', 'teacher_net', 'collected'])
+                    k: asDouble(r[k]),
+                },
+            ],
+          )),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     if (loading) {
       return const SizedBox(height: 260, child: AppListSkeleton(items: 3, withAvatar: false));
     }
     if (data == null) {
       return SizedBox(height: 260, child: ErrorRetry(message: error ?? 'admin_could_not_load_data'.tr, onRetry: _load));
     }
-
     final currencies = asMapList(data!['currencies']);
-    final byPlan = asMapList(data!['by_plan']);
-    final byMethod = asMapList(data!['by_method']);
-    final top = asMapList(data!['top_courses']);
-    final subs = asMapList(data!['subscriptions']);
+    final ledger = !AppConfig.disableList.contains('profile.historical_payment');
+    return IncomeBreakdownView(
+      data: data!,
+      onExport: currencies.isEmpty ? null : () => _export(currencies),
+      onLedger: ledger
+          ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFinancePage()))
+          : null,
+    );
+  }
+}
 
-    Widget hint(String text) =>
-        Text(text, style: AppType.meta(context).copyWith(color: c.textLight));
+/// The sheet's content over the breakdown payload (plain values; the review renders and the layout test draw it).
+class IncomeBreakdownView extends StatelessWidget {
+  const IncomeBreakdownView({super.key, required this.data, this.onExport, this.onLedger});
 
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      SheetHeader('admin_inc_title'.tr),
+  final Map<String, dynamic> data;
+  final VoidCallback? onExport, onLedger;
+
+  @override
+  Widget build(BuildContext context) {
+    final currencies = asMapList(data['currencies']);
+    final byPlan = asMapList(data['by_plan']);
+    final byMethod = asMapList(data['by_method']);
+    final top = asMapList(data['top_courses']);
+    final subs = asMapList(data['subscriptions']);
+    final c = context.colors;
+    final sub = AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600);
+
+    Widget group(String title, List<Widget> rows) => Padding(
+          padding: const EdgeInsets.only(top: AppSpace.lg),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(title, style: sub),
+            AppSpace.gapSm,
+            ...rows,
+          ]),
+        );
+
+    List<Widget> bars(List<Map<String, dynamic>> rows, String Function(Map<String, dynamic>) label) {
+      // bars compare amounts of ONE currency: each row against the largest row of its own currency
+      final maxBy = <String, double>{};
+      for (final r in rows) {
+        final cur = asStr(r['currency']);
+        maxBy[cur] = asDouble(r['collected']) > (maxBy[cur] ?? 0) ? asDouble(r['collected']) : (maxBy[cur] ?? 0);
+      }
+      return [
+        for (final r in rows)
+          _BarRow(
+            label: label(r),
+            value: money(asDouble(r['collected']), asStr(r['currency'])),
+            share: (maxBy[asStr(r['currency'])] ?? 0) <= 0 ? 0 : asDouble(r['collected']) / maxBy[asStr(r['currency'])]!,
+          ),
+      ];
+    }
+
+    final footer = <Widget>[
+      if (onExport != null) AppButton.hot(label: 'a2h_inc_export'.tr, icon: Icons.download_rounded, onPressed: onExport),
+      if (onLedger != null) AppButton.secondary(label: 'a2h_inc_ledger'.tr, onPressed: onLedger),
+    ];
+
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHeader('a2h_inc_title'.tr, subtitle: 'a2h_inc_sub'.tr),
       Flexible(
         child: ListView(
           shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.lg),
+          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.lg, AppSpace.lg),
           children: [
-            hint('admin_inc_hint'.tr),
-            const SizedBox(height: AppSpace.xs),
             if (currencies.isEmpty) EmptyState('admin_inc_empty'.tr),
-            for (final r in currencies)
-              Section(
-                title: asStr(r['currency']),
-                child: Column(children: [
-                  KeyValue('admin_inc_payments'.tr, '${asInt(r['count'])}'),
-                  KeyValue('admin_course_income_after_discounts'.tr, money(asDouble(r['course_income']), asStr(r['currency']))),
-                  KeyValue('admin_inc_platform_fee'.tr, money(asDouble(r['platform_fee']), asStr(r['currency']))),
-                  KeyValue('admin_inc_vat'.tr, money(asDouble(r['vat']), asStr(r['currency']))),
-                  KeyValue('admin_inc_gateway_fee'.tr, money(asDouble(r['gateway_fee']), asStr(r['currency']))),
-                  if (asDouble(r['other_fees']) > 0)
-                    KeyValue('admin_inc_other_fees'.tr, money(asDouble(r['other_fees']), asStr(r['currency']))),
-                  const Divider(),
-                  KeyValue('admin_collected_incl_fees'.tr, money(asDouble(r['collected']), asStr(r['currency']))),
-                  KeyValue('admin_refunded'.tr, money(asDouble(r['refunded']), asStr(r['currency']))),
-                  KeyValue('admin_inc_teacher_net'.tr, money(asDouble(r['teacher_net']), asStr(r['currency']))),
-                ]),
-              ),
+            for (var i = 0; i < currencies.length; i++) ...[
+              if (i > 0) AppSpace.gapXl,
+              _CurrencyBlock(row: currencies[i]),
+            ],
             if (byPlan.isNotEmpty)
-              Section(
-                title: 'admin_inc_by_plan'.tr,
-                child: Column(children: [
-                  for (final r in byPlan)
-                    KeyValue(
-                      '${_planLabel(asStr(r['plan']))} • ${asStr(r['currency'])} (${asInt(r['count'])})',
-                      '${money(asDouble(r['course_income']), asStr(r['currency']))} $dirArrow ${money(asDouble(r['collected']), asStr(r['currency']))}',
-                    ),
-                ]),
-              ),
+              group('admin_inc_by_plan'.tr, bars(byPlan, (r) => '${_BreakdownSheetState._planLabel(asStr(r['plan']))} · ${asStr(r['currency'])}')),
             if (byMethod.isNotEmpty)
-              Section(
-                title: 'admin_inc_by_method'.tr,
-                child: Column(children: [
-                  for (final r in byMethod)
-                    KeyValue(
-                      '${_methodLabel(asStr(r['method']))} • ${asStr(r['currency'])} (${asInt(r['count'])})',
-                      '${money(asDouble(r['collected']), asStr(r['currency']))}  (${'admin_inc_gateway_fee'.tr} ${money(asDouble(r['gateway_fee']), asStr(r['currency']))})',
-                    ),
-                ]),
-              ),
+              group('admin_inc_by_method'.tr, bars(byMethod, (r) => '${_BreakdownSheetState._methodLabel(asStr(r['method']))} · ${asStr(r['currency'])}')),
             if (top.isNotEmpty)
-              Section(
-                title: 'admin_inc_top_courses'.tr,
-                child: Column(children: [
-                  for (final r in top)
-                    KeyValue(
-                      asStr(r['name']),
-                      '${money(asDouble(r['collected']), asStr(r['currency']))} (${asInt(r['count'])})',
-                    ),
-                ]),
-              ),
+              group('admin_inc_top_courses'.tr, [
+                for (final r in top)
+                  _Line(label: '${asStr(r['name'])} (${asInt(r['count'])})', value: money(asDouble(r['collected']), asStr(r['currency']))),
+              ]),
             if (subs.isNotEmpty)
-              Section(
-                title: 'admin_subscription_income'.tr,
-                child: Column(children: [
-                  for (final r in subs)
-                    KeyValue(
-                      '${asStr(r['plan'], '—')} (${asInt(r['count'])})',
-                      money(asDouble(r['amount']), asStr(r['currency'])),
-                    ),
-                ]),
-              ),
+              group('admin_subscription_income'.tr, [
+                for (final r in subs)
+                  _Line(label: '${_BreakdownSheetState._planLabel(asStr(r['plan']))} (${asInt(r['count'])})', value: money(asDouble(r['amount']), asStr(r['currency']))),
+              ]),
+            AppSpace.gapMd,
+            Text('admin_inc_hint'.tr, style: AppType.meta(context).copyWith(color: c.textLight)),
           ],
         ),
       ),
+      if (footer.isNotEmpty)
+        DecoratedBox(
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.md),
+            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: footer),
+          ),
+        ),
     ]);
+  }
+}
+
+/// One currency: the hero card (what students paid, after refunds) and the lines that make it up.
+class _CurrencyBlock extends StatelessWidget {
+  const _CurrencyBlock({required this.row});
+  final Map<String, dynamic> row;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final cur = asStr(row['currency']);
+    String m(String k) => money(asDouble(row[k]), cur);
+    final refunded = asDouble(row['refunded']);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppHeroSurface(
+        shapes: false,
+        borderRadius: BorderRadius.circular(AppRadius.cardWide),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('admin_collected_incl_fees'.tr, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+            AppSpace.gapXs,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(m('collected'), style: AppType.figureLarge(context).copyWith(color: c.onHero)),
+            ),
+            const SizedBox(height: AppSpace.xxs),
+            Text('a2h_inc_count'.tr.replaceAll('{n}', money(asInt(row['count']))),
+                style: AppType.meta(context).copyWith(color: c.kit.warmOnDark, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ),
+      AppSpace.gapSm,
+      _Line(label: 'admin_inc_payments'.tr, value: money(asInt(row['count']))),
+      _Line(label: 'admin_course_income_after_discounts'.tr, value: m('course_income')),
+      _Line(label: 'admin_inc_platform_fee'.tr, value: m('platform_fee')),
+      _Line(label: 'admin_inc_vat'.tr, value: m('vat')),
+      _Line(label: 'admin_inc_gateway_fee'.tr, value: m('gateway_fee')),
+      if (asDouble(row['other_fees']) > 0) _Line(label: 'admin_inc_other_fees'.tr, value: m('other_fees')),
+      if (refunded > 0) _Line(label: 'admin_refunded'.tr, value: money(-refunded, cur)),
+      _Line(label: 'admin_inc_teacher_net'.tr, value: m('teacher_net')),
+      _Line(label: 'admin_collected_incl_fees'.tr, value: m('collected'), strong: true, last: true),
+    ]);
+  }
+}
+
+/// A label and its amount over a hairline (the reference's dashed rows).
+class _Line extends StatelessWidget {
+  const _Line({required this.label, required this.value, this.strong = false, this.last = false});
+  final String label, value;
+  final bool strong, last;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final style = (strong ? AppType.bodyStrong(context) : AppType.body(context)).copyWith(color: c.textDark);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+      decoration: last ? null : BoxDecoration(border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
+      child: Row(children: [
+        Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: style)),
+        AppSpace.gapSm,
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppWidth.chip),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerEnd,
+            child: Text(value, textDirection: TextDirection.ltr, style: AppType.figure(context).copyWith(color: c.textDark)),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A plan or a method: its name, a bar against the largest of its currency, the amount.
+class _BarRow extends StatelessWidget {
+  const _BarRow({required this.label, required this.value, required this.share});
+  final String label, value;
+  final double share;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final warm = c.kit.warmTone.color;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+      child: Row(children: [
+        Expanded(flex: 3, child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark))),
+        AppSpace.gapSm,
+        Expanded(
+          flex: 3,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: SizedBox(
+              height: AppSpace.sm,
+              child: Stack(fit: StackFit.expand, children: [
+                ColoredBox(color: c.kit.accent(AppAccent.sky).tint),
+                FractionallySizedBox(
+                  widthFactor: share.clamp(0.02, 1.0),
+                  alignment: AlignmentDirectional.centerStart,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      gradient: LinearGradient(colors: [warm.withValues(alpha: .7), warm]),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        AppSpace.gapSm,
+        Expanded(
+          flex: 2,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerEnd,
+            child: Text(value, textDirection: TextDirection.ltr, style: AppType.meta(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+          ),
+        ),
+      ]),
+    );
   }
 }

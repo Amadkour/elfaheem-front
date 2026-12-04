@@ -27739,5 +27739,11 @@
   "a2h_invite_admin": {"en": "Invite an admin", "ar": "دعوة مشرف"},
   "a2h_build_release": {"en": "Build a version", "ar": "بناء إصدار"},
   "a2h_message_all": {"en": "Message everyone", "ar": "رسالة للجميع"},
-  "a2h_jobs_24h": {"en": "Jobs that failed in the last 24 hours", "ar": "مهام فشلت آخر 24 ساعة"}
+  "a2h_jobs_24h": {"en": "Jobs that failed in the last 24 hours", "ar": "مهام فشلت آخر 24 ساعة"},
+  "a2h_inc_title": {"en": "Income breakdown", "ar": "تفصيل الدخل"},
+  "a2h_inc_sub": {"en": "Completed payments only, each currency on its own", "ar": "المدفوعات المكتملة فقط، وكل عملة بحسابها"},
+  "a2h_inc_count": {"en": "From {n} completed payments", "ar": "من {n} دفعة مكتملة"},
+  "a2h_inc_export": {"en": "Export to Excel", "ar": "صدّر Excel"},
+  "a2h_inc_ledger": {"en": "Open the ledger", "ar": "افتح الدفتر"},
+  "a2h_inc_currency": {"en": "Currency", "ar": "العملة"}
 }

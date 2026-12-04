@@ -4,10 +4,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
+
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_home_body.dart';
 import 'package:flutter_education_app/features/admin/admin_home_data.dart';
+import 'package:flutter_education_app/features/admin/admin_income_breakdown.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_home_body.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -79,5 +82,19 @@ void main() {
     expect(supDelta(-4), contains('−4%'));
     expect(supDelta(0.2), isNull);
     expect(supDelta(null), isNull);
+  });
+
+  testWidgets('income breakdown sheet: the demo, two currencies with huge sums, and nothing', (tester) async {
+    Widget host(Map<String, dynamic> d) => Material(child: IncomeBreakdownView(data: d, onExport: () {}, onLedger: () {}));
+    await expectNoLayoutErrors(tester, () => host(a2IncomeBreakdown()));
+    final big = a2IncomeBreakdown();
+    final row = Map<String, dynamic>.from((big['currencies'] as List).first as Map);
+    row.updateAll((k, v) => v is num ? 987654321987.55 : v);
+    big['currencies'] = [row, {...row, 'currency': 'EGP'}];
+    big['top_courses'] = [
+      {'currency': 'SAR', 'name': longName * 3, 'count': 99999, 'collected': 987654321987.55},
+    ];
+    await expectNoLayoutErrors(tester, () => host(big));
+    await expectNoLayoutErrors(tester, () => host(const {}));
   });
 }

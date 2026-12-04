@@ -9,6 +9,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/admin/admin_home_body.dart';
 import 'package:flutter_education_app/features/admin/admin_home_data.dart';
+import 'package:flutter_education_app/features/admin/admin_income_breakdown.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/redesign/a1_fakes.dart' show a1SignIn;
@@ -46,6 +47,32 @@ void main() {
       storage: storage,
       sizes: const [Size(390, 844), Size(1100, 900)],
       modes: const [false],
+      scaffold: false,
+    );
+  });
+
+  testWidgets('a2 sup income sheet', (tester) async {
+    final storage = await kitGoldenSetUp();
+    await a1SignIn(role: 'super-admin');
+    await kitRender(
+      tester,
+      'a2_sup_income',
+      () => Builder(
+        builder: (context) => Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: SizedBox(
+            width: 390,
+            child: Material(
+              color: Theme.of(context).colorScheme.surface,
+              child: IncomeBreakdownView(data: a2IncomeBreakdown(), onExport: () {}, onLedger: () {}),
+            ),
+          ),
+        ),
+      ),
+      storage: storage,
+      sizes: const [Size(390, 1500)],
+      modes: const [false],
+      grow: false,
       scaffold: false,
     );
   });
