@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/nahw/nahw_lesson_page.dart';
 import 'package:flutter_education_app/features/nahw/nahw_models.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart';
+import 'package:flutter_education_app/features/payments/enrollment/enrollment_widgets.dart';
 import 'package:flutter_education_app/features/payments/enrollment/transfer/transfer_payment_screen.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart' show StudentMyProfileFrame;
 import 'package:flutter_test/flutter_test.dart';
@@ -103,5 +104,9 @@ void main() {
       () => StudentMyProfileFrame(onEdit: () {}, onShare: () {}, view: ListView(children: const [SizedBox(height: 400)])),
       scaffold: false,
     );
+  });
+
+  testWidgets('receipt under review: the steps', (tester) async {
+    await expectNoLayoutErrors(tester, () => ListView(children: const [ReceiptReviewSteps()]));
   });
 }

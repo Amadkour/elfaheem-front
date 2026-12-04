@@ -194,6 +194,7 @@ void main() {
                     tr('ما انسحب منك شي. جرّب مرة ثانية أو اختر طريقة ثانية.', 'Nothing was charged. Try again or pick another way.')][kind.index],
                   primaryLabel: [tr('افتح المادة', 'Open the subject'), tr('تمام', 'OK'), tr('جرّب مرة ثانية', 'Try again')][kind.index],
                   onPrimary: () {},
+                  steps: kind == ResultKind.pending ? const ReceiptReviewSteps() : null,
                   secondaryLabel: kind == ResultKind.failed ? tr('الرئيسية', 'Home') : null,
                   onSecondary: () {},
                 ),
