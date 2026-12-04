@@ -6,6 +6,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/providers.dart';
@@ -89,6 +90,7 @@ void main() {
     _storage = await kitGoldenSetUp();
     mockRequestPlugins();
     api = FakeApi({
+      'POST /api/v1/auth/login': (_) => throw const ApiException(statusCode: 401, message: 'الجوال أو كلمة المرور غلط، جرّب مرة ثانية.'),
       'GET /api/v1/auth/policy': (_) => {'login_identifier': 'either', 'verification_method': 'phone', 'verify_ways': ['sms']},
       'GET /api/v1/auth/me': (_) => {
             'account_approval': {'state': 'pending', 'mode': 'approval'},
@@ -176,5 +178,17 @@ void main() {
   testWidgets('register', (tester) async {
     await kitRender(tester, 's7a_register', () => _providers(const RegisterScreen()),
         storage: _storage, modes: const [false], langs: const ['ar'], grow: false);
+  });
+
+  testWidgets('login error', (tester) async {
+    await kitRender(tester, 's7a_login_error', () => _providers(const LoginScreen()),
+        storage: _storage, modes: const [false], langs: const ['ar'], grow: false, act: (tester) async {
+      await tester.enterText(find.byType(TextField).at(0), '0551234567');
+      await tester.enterText(find.byType(TextField).at(1), 'password123');
+      await tester.tap(find.text('sa_login_enter'.tr));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    });
   });
 }
