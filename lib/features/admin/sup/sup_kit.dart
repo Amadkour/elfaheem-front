@@ -198,10 +198,14 @@ class SupPage extends StatelessWidget {
             title: title,
             showBack: showBack && nav.canPop(),
             onBack: () => nav.maybePop(),
-            actions: [
-              if (refresh != null && AppRefreshAction.wanted) AppRefreshAction(onRefresh: refresh),
-              if (helpPageId != null) HelpInfoButton(pageId: helpPageId!),
-            ],
+            // a phone header carries the shell's tools (the references' `mtools`: search, bell, the avatar's menu
+            // with help and refresh); a wide one keeps refresh and help beside the title
+            actions: wide
+                ? [
+                    if (refresh != null && AppRefreshAction.wanted) AppRefreshAction(onRefresh: refresh),
+                    if (helpPageId != null) HelpInfoButton(pageId: helpPageId!),
+                  ]
+                : [ShellPhoneTools(helpPageId: helpPageId, onRefresh: refresh)],
           );
 
     Widget page = BasePage(
