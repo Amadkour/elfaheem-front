@@ -67,6 +67,8 @@ import 'package:flutter_education_app/features/calendar/calendar_models.dart';
 import 'package:flutter_education_app/features/calendar/calendar_views.dart';
 import 'package:flutter_education_app/features/calendar/schedule_logic.dart';
 import 'package:flutter_education_app/features/calendar/schedule_parts.dart';
+import 'package:flutter_education_app/features/calendar/teacher_schedule_parts.dart';
+import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/features/calendar/schedule_store.dart';
 import 'package:flutter_education_app/features/calendar/recurrence/series_actions.dart';
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show kQuickMeetingFeatureKey;
@@ -1339,6 +1341,55 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
     ]);
   }
 
+  /// A teacher's week on a phone: the week strip (a tap picks the day inside the week), the day's title and count,
+  /// then the day as cards ([T3DayLessons]).
+  Widget _teacherWeekList(BuildContext context, List<CalEvent> shown, List<DateTime> days) {
+    final day = days.contains(_anchor) ? _anchor : days.first;
+    final today = calDay(_nowWall);
+    final events = calEventsOnDay(shown, day)..sort((a, b) => a.start.compareTo(b.start));
+    final n = events.where((e) => !e.cancelled).length;
+    return Column(children: [
+      CalWeekStrip(
+        key: const ValueKey('t3.week.strip'),
+        days: days,
+        selected: day,
+        today: today,
+        dotsOf: (d) => _dotsOf(shown, d),
+        onPick: (d) => _go(CalView.week, d),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
+        child: Row(children: [
+          Expanded(
+            child: Text(
+              '${_dayTitleOf(day)} · ${AppTime.date(AppTime.fromZone(DateTime(day.year, day.month, day.day, 12)), pattern: 'd MMMM')}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.section(context),
+            ),
+          ),
+          Text(
+            n == 0 ? t('يوم فارغ', 'Free day') : countText(n, ar1: 'موعد واحد', ar2: 'موعدان', arFew: '{n} مواعيد', arMany: '{n} موعداً', en1: '1 event', en: '{n} events'),
+            style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: context.colors.textLight),
+          ),
+        ]),
+      ),
+      Expanded(
+        child: AppRefresh(
+          onRefresh: _refresh,
+          child: T3DayLessons(
+            events: events,
+            nowUtc: _nowUtc,
+            liveKeys: _liveKeys,
+            actions: _actions,
+            today: day == today,
+            padding: EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, _dept ? AppSpace.xl : _fabRoomOf(context)),
+          ),
+        ),
+      ),
+    ]);
+  }
+
   String _dayTitleOf(DateTime d) {
     final diff = calDay(d).difference(calDay(_nowWall)).inDays;
     if (diff == 0) return t('اليوم', 'Today');
@@ -1349,6 +1400,8 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
   Widget _week(BuildContext context, List<CalEvent> shown, {required bool wide}) {
     final keys = _liveKeys;
     final days = _daysOf(CalView.week);
+    // a teacher's phone (Tea2Schedule cal): the strip and the chosen day's cards; Day keeps the time grid
+    if (_t2b && !wide) return _teacherWeekList(context, shown, days);
     return CalTimeGrid(
       key: ValueKey('week-${days.first}'),
       days: days,
