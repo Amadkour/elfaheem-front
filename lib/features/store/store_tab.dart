@@ -240,7 +240,12 @@ class _StoreTabState extends State<StoreTab> {
       area: AppArea.store,
       child: BasePage(
         width: AppWidth.wide,
-        appBar: ScreenAppBar(title: t('المتجر', 'Store'), showBack: false, helpPageId: 'store.browse'),
+        appBar: ScreenAppBar(
+          title: t('المتجر', 'Store'),
+          showBack: false,
+          helpPageId: StuPhoneTools.on(context) ? null : 'store.browse',
+          actions: const [StuPhoneTools(helpPageId: 'store.browse')],
+        ),
         child: SafeArea(
           child: StoreBrowseView(
             filters: _filters,

@@ -25,7 +25,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' show openSelfLearning;
 import 'package:flutter_education_app/features/self_learning/sl_daily_cards.dart';
 import 'package:flutter_education_app/features/self_learning/sl_models.dart' show SlState;
-import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart' show StuLearnHero;
+import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart' show StuLearnHero, StuPhoneTools;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 
@@ -121,7 +121,7 @@ class _NahwTabState extends State<NahwTab> {
       area: AppArea.nahw,
       child: BasePage(
         width: AppWidth.reading,
-        appBar: ScreenAppBar(title: t('النحو', 'Arabic grammar'), showBack: false),
+        appBar: ScreenAppBar(title: t('النحو', 'Arabic grammar'), showBack: false, actions: const [StuPhoneTools()]),
         child: SafeArea(child: body),
       ),
     );

@@ -25,7 +25,7 @@ import 'package:flutter_education_app/features/quran/quran_teacher_page.dart';
 import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' show openSelfLearning;
 import 'package:flutter_education_app/features/self_learning/sl_daily_cards.dart';
 import 'package:flutter_education_app/features/self_learning/sl_models.dart' show SlState;
-import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart' show StuLearnHero;
+import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart' show StuLearnHero, StuPhoneTools;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppInkRing;
@@ -139,6 +139,7 @@ class _QuranTabState extends State<QuranTab> {
               icon: Icons.auto_graph_rounded,
               onPressed: _openProgress,
             ),
+            const StuPhoneTools(),
           ],
         ),
         child: SafeArea(
