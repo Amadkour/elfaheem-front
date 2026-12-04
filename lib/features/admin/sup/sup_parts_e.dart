@@ -403,3 +403,42 @@ class SupBox extends StatelessWidget {
         ]),
       );
 }
+
+/// A status pill on the hero (`.su-pill`): a dot (ok: the success mark, else the warning) and a short label.
+class SupStatusPill extends StatelessWidget {
+  const SupStatusPill({super.key, required this.label, this.ok = true});
+
+  final String label;
+  final bool ok;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.heroGlass,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+        Container(
+          width: AppSpace.xs,
+          height: AppSpace.xs,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: appKitTone(context, ok ? AppTone.success : AppTone.warning).color,
+          ),
+        ),
+        const SizedBox(width: AppSpace.xs),
+        Flexible(
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.meta(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
+        ),
+      ]),
+    );
+  }
+}

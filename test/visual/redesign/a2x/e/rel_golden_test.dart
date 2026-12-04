@@ -8,12 +8,17 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/live/event_wait.dart';
+import 'package:flutter_education_app/features/admin/app_releases/app_release_detail.dart';
+import 'package:flutter_education_app/features/admin/app_releases/app_release_form.dart';
+import 'package:flutter_education_app/features/admin/app_releases/app_releases_models.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_app_versions_page.dart';
 import 'package:flutter_education_app/features/admin/admin_update_policy.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_parts_e.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/app_releases_samples.dart';
 import '../../../../support/fake_api.dart';
 import '../../../../support/redesign/a1_fakes.dart' show a1SignIn;
 import '../../../../support/redesign/a2x_e_rel_fakes.dart';
@@ -95,6 +100,95 @@ void main() {
           SupConseq('الأفضل تسويه بعد آخر حصة في اليوم', tone: AppTone.success),
         ],
         confirmLabel: 'إيه، خله إجباري',
+        onConfirm: () {},
+        onCancel: () {},
+      )),
+      grow: false,
+    );
+  });
+
+  testWidgets('rel build', (t) async {
+    final recent = sampleReleases();
+    final latest = {for (final r in recent) if (r.isLive) r.platform: r};
+    await render(
+      t,
+      'rel_build',
+      () => NewAppReleasePage(
+        latest: latest,
+        config: ReleaseConfig.fromJson(releaseConfigJson(notReady: const {}, runner: true, runners: [runnerJson()])),
+        recent: recent.take(4).toList(),
+        onNewToken: () {},
+        askPassword: (_) async => null,
+      ),
+      en: true,
+    );
+  });
+
+  testWidgets('rel pass sheet', (t) async {
+    await render(
+      t,
+      'rel_pass',
+      () => sheetFrame(SupConfirmView(
+        icon: Icons.lock_outline_rounded,
+        title: 'أكّد إنه أنت',
+        message: 'البناء والنشر يحتاجون كلمة مرورك، حتى لو كنت داخل.',
+        password: TextEditingController(text: 'secret-pass'),
+        consequences: const [
+          SupConseq('أندرويد، 3.9.0 (416)', tone: AppTone.info),
+          SupConseq('الاختبارات تزيد ٢٠–٣٠ دقيقة قبل البناء', tone: AppTone.info),
+        ],
+        confirmLabel: 'ابدأ البناء',
+        onConfirm: () {},
+        onCancel: () {},
+      )),
+      grow: false,
+    );
+  });
+
+  testWidgets('rel detail', (t) async {
+    const b = '/api/v1/admin/app-releases';
+    final release = releaseJson(
+      id: 9,
+      version: '3.9.0',
+      build: 416,
+      status: 'building',
+      progress: 62,
+      log: sampleLog(6),
+      artifacts: const [
+        {'name': 'NextBrain-3.9.0-416.aab', 'size': 48000000},
+        {'name': 'NextBrain-3.9.0-416-arm64-v8a.apk', 'size': 62000000},
+      ],
+    );
+    final stream = LiveStreamHandle(connected: ValueNotifier(true), bind: () {}, release: () {});
+    await render(
+      t,
+      'rel_detail',
+      () => AppReleaseDetailPage(id: 9, stream: stream, initial: AppRelease.fromJson(release)),
+      en: true,
+      routes: {
+        'GET $b/9': (_) => release,
+        'GET $b/9/log': (_) => {'lines': <Map<String, dynamic>>[], 'log_count': 6, 'status': 'building', 'progress': 62},
+      },
+    );
+    await t.pump(const Duration(seconds: 30));
+  });
+
+  testWidgets('rel rollback sheet', (t) async {
+    await render(
+      t,
+      'rel_rollback',
+      () => sheetFrame(SupConfirmView(
+        icon: Icons.undo_rounded,
+        danger: true,
+        title: 'ترجع أندرويد عن 3.8.0 (412)؟',
+        message: 'الإصدار 3.8.0 (412) ينسحب من «الأحدث»، ويرجع الإصدار المنشور اللي قبله.',
+        consequences: const [
+          SupConseq('اللي حدّثوا لـ 3.8.0 يبقون عليه، الرجوع ما يحذف التطبيق من أجهزتهم', tone: AppTone.info),
+          SupConseq('رسالة التحديث ترجع تشير للإصدار السابق', tone: AppTone.info),
+        ],
+        password: TextEditingController(text: 'secret-pass'),
+        passwordFirst: false,
+        confirmLabel: 'رجوع للسابق',
         onConfirm: () {},
         onCancel: () {},
       )),

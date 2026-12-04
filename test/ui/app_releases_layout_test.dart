@@ -14,7 +14,11 @@ import 'package:flutter_education_app/features/admin/app_releases/app_releases_p
 import 'package:flutter_education_app/features/admin/app_releases/app_releases_view.dart';
 import 'package:flutter_education_app/features/get_app/app_download_banner.dart';
 import 'package:flutter_education_app/features/get_app/get_app_banner.dart' show GetAppBannerView;
+import 'package:flutter_education_app/config/storage_service.dart';
+import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/app_releases_samples.dart';
 import 'layout_harness.dart';
@@ -29,7 +33,17 @@ Future<void> _tapVisible(WidgetTester tester, String key) async {
   await tester.pump();
 }
 
+late StorageService _storage;
+
+/// The page frame's phone tools read the signed-in person (SupPage, D-1940 shell).
+Widget _auth(Widget child) => ChangeNotifierProvider(create: (_) => MyAuthProvider(storage: _storage), child: child);
+
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    _storage = await StorageService.getInstance();
+  });
+
   testWidgets('list: builder strip + groups', (tester) async {
     final releases = sampleReleases();
     await expectNoLayoutErrors(
@@ -61,7 +75,7 @@ void main() {
       testWidgets('form: $p · $ch', (tester) async {
         await expectNoLayoutErrors(
           tester,
-          () => NewAppReleasePage(latest: latest, initialPlatform: p, initialChannel: ch, config: config, askPassword: (_) async => null),
+          () => _auth(NewAppReleasePage(latest: latest, initialPlatform: p, initialChannel: ch, config: config, askPassword: (_) async => null)),
           scaffold: false,
         );
       });
@@ -71,11 +85,11 @@ void main() {
   testWidgets('form: Google Play ready (a real package) with the field errors', (tester) async {
     await expectNoLayoutErrors(
       tester,
-      () => NewAppReleasePage(
+      () => _auth(NewAppReleasePage(
           latest: latest,
           initialChannel: 'store',
           config: ReleaseConfig.fromJson(releaseConfigJson(notReady: const {}, packageName: 'com.doubley.nextbrain')),
-          askPassword: (_) async => null),
+          askPassword: (_) async => null)),
       scaffold: false,
       act: (tester) async {
         await tester.enterText(find.byKey(const ValueKey('release.version')), '1.4');
@@ -90,7 +104,7 @@ void main() {
   testWidgets('form: Codemagic not set up at all (every channel misses the token)', (tester) async {
     await expectNoLayoutErrors(
       tester,
-      () => NewAppReleasePage(latest: latest, initialPlatform: 'web', config: ReleaseConfig.fromJson(releaseConfigJson(codemagic: false)), askPassword: (_) async => null),
+      () => _auth(NewAppReleasePage(latest: latest, initialPlatform: 'web', config: ReleaseConfig.fromJson(releaseConfigJson(codemagic: false)), askPassword: (_) async => null)),
       scaffold: false,
     );
   });
@@ -138,7 +152,7 @@ void main() {
     for (final p in const ['windows', 'android']) {
       await expectNoLayoutErrors(
         tester,
-        () => NewAppReleasePage(latest: latest, initialPlatform: p, config: ReleaseConfig.fromJson(releaseConfigJson(codemagic: false, runner: true)), askPassword: (_) async => null),
+        () => _auth(NewAppReleasePage(latest: latest, initialPlatform: p, config: ReleaseConfig.fromJson(releaseConfigJson(codemagic: false, runner: true)), askPassword: (_) async => null)),
       );
     }
   });

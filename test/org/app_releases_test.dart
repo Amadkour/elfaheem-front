@@ -50,7 +50,8 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
   await _frames(tester);
 }
 
-Future<void> _tapKey(WidgetTester tester, String key) => _tap(tester, find.byKey(ValueKey(key)));
+// skipOffstage: false — a hero button may sit above the scrolled body (SupPage scrolls the hero away)
+Future<void> _tapKey(WidgetTester tester, String key) => _tap(tester, find.byKey(ValueKey(key), skipOffstage: false));
 
 Future<void> _confirmDialog(WidgetTester tester) =>
     _tap(tester, find.byKey(const ValueKey('app.confirm.ok')));
@@ -494,7 +495,7 @@ String stepText() => tester.widget<Text>(find.byKey(const ValueKey('release.step
       await _confirmDialog(tester);
       expect(posts['publish'], {'password': 'pw-1'});
       await _frames(tester);
-      expect(find.byKey(const ValueKey('release.action.rollback')), findsOneWidget);
+      expect(find.byKey(const ValueKey('release.action.rollback'), skipOffstage: false), findsOneWidget);
 
       await _tapKey(tester, 'release.action.rollback');
       await _confirmDialog(tester);

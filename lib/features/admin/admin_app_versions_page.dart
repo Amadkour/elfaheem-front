@@ -714,8 +714,8 @@ class _UpdatePolicyEditorState extends State<UpdatePolicyEditor> {
         AppField(controller: _msgAr, label: t('نص الرسالة (عربي)', 'Message (Arabic)'), maxLines: 3, onChanged: _changed),
         AppSpace.gapSm,
         AppField(controller: _msgEn, label: t('نص الرسالة (English)', 'Message (English)'), maxLines: 3, ltr: true, onChanged: _changed),
-        Row(children: [
-          Expanded(child: Text(t('تقدر تاخذه من ملاحظات الإصدار', 'You can take it from the release notes'), style: AppType.meta(context))),
+        Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text(t('تقدر تاخذه من ملاحظات الإصدار', 'You can take it from the release notes'), style: AppType.meta(context)),
           if (relNotes)
             AppButton.ghost(
               key: const ValueKey('update_policy.use_notes'),
@@ -817,6 +817,8 @@ class _UpdatePromptHistoryCardState extends State<UpdatePromptHistoryCard> {
         child: Text(platform.isEmpty || platform == 'all' ? t('الكل', 'All') : updatePlatformName(platform),
             maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
       ),
+      Flexible(
+        child: Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, alignment: WrapAlignment.end, children: [
       AppStatusBadge(
         dense: true,
         label: force ? t('إجباري', 'Required') : (rec ? t('موصى به', 'Recommended') : t('اختياري', 'Optional')),
@@ -826,6 +828,8 @@ class _UpdatePromptHistoryCardState extends State<UpdatePromptHistoryCard> {
         dense: true,
         label: active ? t('نشط', 'Active') : t('غير نشط', 'Inactive'),
         tone: active ? AppTone.success : AppTone.neutral,
+      ),
+        ]),
       ),
     ]);
   }
@@ -977,7 +981,13 @@ class UpdatePhoneFrame extends StatelessWidget {
                       data: Theme.of(context).copyWith(
                         dialogTheme: Theme.of(context).dialogTheme.copyWith(insetPadding: const EdgeInsets.all(AppSpace.sm)),
                       ),
-                      child: Center(child: child),
+                      // the dialog keeps its phone width and scales down in a narrow frame
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: SizedBox(width: AppWidth.control - AppSpace.xl - AppSpace.md, child: child),
+                        ),
+                      ),
                     ),
                   ),
                   Align(
