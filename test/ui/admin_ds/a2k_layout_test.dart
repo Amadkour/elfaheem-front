@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/payments/enrollment_request/teach
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/store/manage/store_manage_pages.dart';
 import 'package:flutter_education_app/features/admin/admin_payouts_page.dart';
+import 'package:flutter_education_app/features/admin/admin_admins_page.dart';
 import 'package:flutter_education_app/features/admin/admin_payouts_sheets.dart';
 import '../../support/redesign/a2x_a_fakes.dart' show a2xRoutes;
 import 'package:flutter_test/flutter_test.dart';
@@ -90,5 +91,14 @@ void main() {
           scaffold: false, frames: 12, act: (t) => t.tap(find.text(tab.tr).first));
     });
   }
+  testWidgets('admin form (add, edit)', (t) async {
+    await layout(t, const {}, () => Scaffold(body: AdminForm(provider: AdminAdminsProvider())));
+    await layout(t, const {}, () => Scaffold(
+        body: AdminForm(provider: AdminAdminsProvider(), existing: const {
+          'id': 4, 'name': 'فهد عبد الرحمن القحطاني', 'gmail': 'a.very.long.admin.email@example.com', 'is_active': true, 'role': 'admin'})));
+  });
+  testWidgets('admin delete sheet', (t) => layout(t, const {}, () => Scaffold(
+      body: SingleChildScrollView(
+          child: AdminDeleteView(name: 'فهد عبد الرحمن القحطاني', typed: TextEditingController(), onConfirm: () {}, onCancel: () {})))));
   testWidgets('receipt sheet', (t) => layout(t, const {}, () => const Scaffold(body: SupReceiptView(url: '', subtitle: 'ريم الحربي، FT2611847'))));
 }

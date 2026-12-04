@@ -21,6 +21,7 @@ import '../auth/mfa.dart';
 import 'admin_common.dart' show t;
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_e.dart' show SupConseq, showSupConfirm;
 
 /// The settings entry's label.
 String mfaEntryLabel() => t('التحقق بخطوتين', 'Two-step verification');
@@ -667,12 +668,17 @@ String mfaResetLabel() => t('إعادة تعيين التحقق بخطوتين',
 /// was removed; server refusals (`mfa_not_enabled`, `mfa_reset_self`, …) are shown as a toast. [reset] is for tests.
 Future<bool> confirmResetUserMfa(BuildContext context,
     {required int userId, required String name, Future<void> Function(int userId)? reset}) async {
-  final ok = await appConfirm(context,
-      danger: true,
-      confirmLabel: t('إعادة التعيين', 'Reset'),
-      message: t(
-          'إزالة التحقق بخطوتين من حساب "$name"؟ سيُسجَّل خروجه من كل الأجهزة، وإن كان دوره يتطلب التحقق بخطوتين فسيُطلب منه إعداده من جديد عند الدخول. استخدم هذا فقط بعد التأكد من هويته.',
-          'Remove two-step verification from "$name"? They are signed out on every device and, if their role requires it, set it up again at their next sign-in. Only do this after you have confirmed who they are.'));
+  final ok = await showSupConfirm(
+        context,
+        icon: Icons.lock_outline_rounded,
+        tone: AppTone.info,
+        title: t('تعيد ضبط التحقق بخطوتين لـ "$name"؟', 'Reset two-step verification for "$name"?'),
+        message: t('التطبيق المربوط وأكواد الاسترداد هيتمسحوا وهيخرج من كل الأجهزة. ولو دوره محتاج التحقق، هيظبطه تاني في الدخول الجاي.',
+            'Their authenticator app and recovery codes are removed and they are signed out on every device. If their role needs it, they set it up again at the next sign-in.'),
+        consequences: [SupConseq(t('اعملها بس بعد ما تتأكد من هويته بمكالمة أو وش لوش', 'Only do it after you have confirmed who they are, by a call or in person'))],
+        confirmLabel: t('إعادة الضبط', 'Reset'),
+      ) !=
+      null;
   if (!ok) return false;
   try {
     await (reset ?? resetUserMfa)(userId);
