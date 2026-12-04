@@ -328,3 +328,154 @@ class RecsAdminView extends StatelessWidget {
     );
   }
 }
+
+// ── The weights sheet (the reference's SupHome `sheet=recs`, opened from Analytics › Usage) ─────────────────────
+
+/// "Recommendation engine weights": the four signals with their share, Save / Cancel. Resolves to the saved weights
+/// (null when cancelled). PUT /api/v1/admin/recommendations/settings, the same call as the page's Save.
+Future<Map<String, double>?> showRecsWeightsSheet(BuildContext context, {required RoadmapApi api, required RecStats stats}) =>
+    showAppSheet<Map<String, double>>(context, (_) => _RecsWeightsSheet(api: api, stats: stats));
+
+class _RecsWeightsSheet extends StatefulWidget {
+  const _RecsWeightsSheet({required this.api, required this.stats});
+
+  final RoadmapApi api;
+  final RecStats stats;
+
+  @override
+  State<_RecsWeightsSheet> createState() => _RecsWeightsSheetState();
+}
+
+class _RecsWeightsSheetState extends State<_RecsWeightsSheet> {
+  late Map<String, double> _w = {...widget.stats.weights};
+  bool _saving = false;
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final w = await widget.api.saveWeights(_w);
+      if (!mounted) return;
+      showAppNotice(t('تم الحفظ — تُحدَّث قوائم الطلاب في زيارتهم التالية', 'Saved — students’ lists refresh on their next visit'));
+      Navigator.of(context).pop(w);
+    } catch (e) {
+      showAppNotice(ApiException.from(e).message, error: true);
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => RecsWeightsView(
+        weights: _w,
+        saving: _saving,
+        onWeight: (k, v) => setState(() => _w = {..._w, k: v}),
+        onReset: () => setState(() => _w = {...widget.stats.defaults}),
+        onSave: _save,
+        onCancel: () => Navigator.of(context).maybePop(),
+      );
+}
+
+/// The weights sheet's content from plain values (the review renders draw it).
+class RecsWeightsView extends StatelessWidget {
+  const RecsWeightsView({
+    super.key,
+    required this.weights,
+    required this.onWeight,
+    required this.onReset,
+    required this.onSave,
+    required this.onCancel,
+    this.saving = false,
+  });
+
+  final Map<String, double> weights;
+  final void Function(String key, double value) onWeight;
+  final VoidCallback onReset, onSave, onCancel;
+  final bool saving;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = c.kit.role(AppAreaScope.roleOf(context) ?? AppRoleAccent.superAdmin);
+    final sky = c.kit.accent(AppAccent.sky);
+    final total = weights.values.fold<double>(0, (a, b) => a + b);
+    String pct(String k) => '\u2066${total <= 0 ? 0 : ((weights[k] ?? 0) / total * 100).round()}%\u2069';
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppSheetHeader('a2a_w_title'.tr, subtitle: 'a2a_w_sub'.tr),
+      Flexible(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.lg, AppSpace.lg),
+          children: [
+            for (final k in recWeightKeys) ...[
+              Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('a2a_w_$k'.tr, style: AppType.tileTitle(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                    Text('a2a_w_${k}_d'.tr, style: AppType.meta(context)),
+                  ]),
+                ),
+                AppSpace.gapSm,
+                Text(pct(k), style: AppType.figure(context).copyWith(color: set.ink)),
+              ]),
+              SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  activeTrackColor: set.mark,
+                  thumbColor: set.mark,
+                  inactiveTrackColor: sky.tint,
+                  overlayColor: set.mark.withValues(alpha: .12),
+                  tickMarkShape: SliderTickMarkShape.noTickMark,
+                  trackHeight: AppSpace.xs,
+                ),
+                child: Slider(
+                  value: (weights[k] ?? 0).clamp(0, 1).toDouble(),
+                  divisions: 20,
+                  semanticFormatterCallback: (_) => '${'a2a_w_$k'.tr} ${pct(k)}',
+                  onChanged: saving ? null : (v) => onWeight(k, v),
+                ),
+              ),
+              AppSpace.gapXs,
+            ],
+            if (total <= 0)
+              AppBanner(
+                  icon: Icons.warning_amber_rounded,
+                  color: c.warning,
+                  text: t('كل الأوزان صفر — ارفع وزناً واحداً على الأقل ليمكن الحفظ.', 'Every weight is 0 — raise at least one to be able to save.'))
+            else
+              Container(
+                padding: const EdgeInsets.all(AppSpace.md),
+                decoration: BoxDecoration(
+                  color: sky.tint.withValues(alpha: .6),
+                  borderRadius: BorderRadius.circular(AppRadius.cardWide),
+                  border: Border.all(color: sky.color.withValues(alpha: .3), width: AppBorder.hairline),
+                ),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.help_outline_rounded, size: AppIconSize.md, color: sky.ink),
+                  AppSpace.gapSm,
+                  Expanded(child: Text('a2a_w_note'.tr, style: AppType.body(context).copyWith(color: c.textDark))),
+                ]),
+              ),
+            AppSpace.gapXs,
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: saving ? null : onReset,
+                style: TextButton.styleFrom(foregroundColor: set.ink, minimumSize: const Size(AppTouch.min, AppTouch.min)),
+                child: Text('a2a_w_reset'.tr),
+              ),
+            ),
+          ],
+        ),
+      ),
+      DecoratedBox(
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.md),
+          child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            AppButton.primary(label: 'save'.tr, icon: Icons.check_rounded, busy: saving, onPressed: total > 0 && !saving ? onSave : null),
+            AppButton.secondary(label: 'cancel'.tr, onPressed: saving ? null : onCancel),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
