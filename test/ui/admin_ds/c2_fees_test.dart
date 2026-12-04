@@ -56,6 +56,10 @@ void main() {
     await tester.tap(find.text('Policy'));
     await finFrames(tester, 6);
     expect(stackIndex(tester), 1);
+    // the links sit under the policy form and the worked example
+    await tester.scrollUntilVisible(find.text('Organization fees'), 200,
+        scrollable: find.descendant(of: find.byType(FeePolicyTab), matching: find.byType(Scrollable)).first);
+    await finFrames(tester, 2);
     expect(find.text('Organization fees'), findsOneWidget);
     expect(find.text('Ledger report'), findsOneWidget);
     await tester.tap(find.text('Ledger report'));
@@ -71,12 +75,11 @@ void main() {
         return {'percent': 12, 'fixed': 0, 'is_default': false, 'default_percent': 10, 'default_fixed': 0};
       },
     });
-    await tester.tap(find.text('Edit details').first);
+    // the sheet itself states the fee now and after, and that only later payments change (SupPricing 025)
+    await tester.tap(find.byTooltip('Edit Platform fee'));
     await finFrames(tester, 8);
     await tester.enterText(find.byType(TextField).first, '12');
-    await tester.tap(find.text('Save'));
-    await finFrames(tester, 6);
-    await tester.tap(find.byKey(const ValueKey('app.confirm.ok')));
+    await tester.tap(find.byKey(const ValueKey('fee.sheet.save')));
     await finFrames(tester, 8);
     expect(body, {'percent': 12.0, 'fixed': 0.0});
   });
@@ -90,9 +93,9 @@ void main() {
       },
     });
     expect(stackIndex(tester), 1);
-    await tester.tap(find.text('Save').last);
+    await tester.tap(find.byKey(const ValueKey('fee.policy.save')));
     await finFrames(tester, 6);
-    await tester.tap(find.byKey(const ValueKey('app.confirm.ok')));
+    await tester.tap(find.byKey(const ValueKey('sup.confirm.ok')));
     await finFrames(tester, 8);
     expect(body, {'fee_bearer': 'both', 'vat_on': 'fee'});
     expect(api.calls.where((c) => c.method == 'PUT' && c.path.endsWith('/fees/policy')), hasLength(1));
