@@ -33,6 +33,7 @@ import 'admin_bulk.dart';
 import 'admin_common.dart' hide StatusChip;
 import 'admin_page.dart';
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_k.dart' show showSupReason, showSupReceipt;
 import 'admin_premium_widgets.dart' show AdminPalette;
 import 'admin_finance_provider.dart';
 import 'admin_fees_page.dart';
@@ -1132,11 +1133,14 @@ class _SwipePending extends StatelessWidget {
 
   Future<bool> _reject(BuildContext context) async {
     final p = context.read<AdminFinanceProvider>();
-    final reason = await showReasonDialog(
+    // SupFinance reject (reference row 018): the question names the student, the ready reasons as chips
+    final name = asStr(asMap(item['student'])['name']);
+    final reason = await showSupReason(
       context,
-      title: t('سبب الرفض', 'Reason for rejection'),
-      hint: t('اكتب السبب ليراه الطالب', 'Write the reason the student will see'),
-      quickReasons: [
+      title: name.isEmpty ? 'a2k_pay_reject_q0'.tr : 'a2k_pay_reject_q'.tr.replaceAll('{name}', name),
+      line: 'a2k_pay_reject_line'.tr,
+      confirmLabel: 'a2k_pay_reject_ok'.tr,
+      reasons: [
         t('الإيصال غير واضح', 'The receipt is not clear'),
         t('المبلغ غير مطابق', 'The amount does not match'),
         t('لم يصلنا التحويل', 'We did not receive the transfer'),
@@ -1415,7 +1419,6 @@ class _PaymentCardState extends State<_PaymentCard> {
     final ctl = widget.ctl!;
     final amount = money(asDouble(p['amount']), currency);
     final url = asStr(proof?['image_url']);
-    final title = '${t('إيصال', 'Receipt')} #${p['id']}';
     final sender = [asStr(proof?['sender_name']), if (asStr(proof?['sender_phone']).isNotEmpty) ltrIsolate(asStr(proof?['sender_phone']))]
         .where((e) => e.isNotEmpty)
         .join(t('، ', ', '));
@@ -1494,7 +1497,9 @@ class _PaymentCardState extends State<_PaymentCard> {
                 AppSpace.gapXs,
                 IconButton.filled(
                   tooltip: t('عرض الإيصال', 'View the receipt'),
-                  onPressed: url.isEmpty ? null : () => _showImage(context, url, title),
+                  onPressed: url.isEmpty
+                      ? null
+                      : () => _showImage(context, url, [asStr(student['name']), if (reference.isNotEmpty) reference].join(t('، ', ', '))),
                   icon: const Icon(Icons.search_rounded, size: AppIconSize.sm),
                   style: IconButton.styleFrom(
                     backgroundColor: c.heroShade,
@@ -1867,55 +1872,7 @@ class _Kv extends StatelessWidget {
 // Full-screen image viewer (pinch to zoom)
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// The receipt sheet (SupFinance receipt, reference row 019): zoom in place, Open in browser, Copy link, Rotate.
 void _showImage(BuildContext context, String url, String title) {
-  Navigator.of(context).push(
-    MaterialPageRoute(
-      fullscreenDialog: true,
-      builder: (_) => _ImageViewer(url: url, title: title),
-    ),
-  );
-}
-
-class _ImageViewer extends StatelessWidget {
-  const _ImageViewer({required this.url, required this.title});
-
-  final String url;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Scaffold(
-      backgroundColor: c.heroShade,
-      appBar: AppHeader(
-        title: title,
-        actions: [
-          IconButton(
-            tooltip: t('نسخ الرابط', 'Copy link'),
-            icon: const Icon(Icons.link_rounded),
-            onPressed: () => _copy(url),
-          ),
-          IconButton(
-            tooltip: t('فتح في المتصفح', 'Open in browser'),
-            icon: const Icon(Icons.open_in_new_rounded),
-            onPressed: () => _openUrl(url),
-          ),
-        ],
-      ),
-      body: Center(
-        child: InteractiveViewer(
-          minScale: 1,
-          maxScale: 5,
-          child: Image.network(
-            url,
-            fit: BoxFit.contain,
-            loadingBuilder: (_, child, prog) => prog == null
-                ? child
-                : Center(child: CircularProgressIndicator(color: c.onHero)),
-            errorBuilder: (_, _, _) => Icon(Icons.broken_image_rounded, color: c.onHeroMuted, size: 64),
-          ),
-        ),
-      ),
-    );
-  }
+  showSupReceipt(context, url: url, subtitle: title);
 }

@@ -15,6 +15,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
@@ -241,6 +242,16 @@ class _SupReceiptViewState extends State<SupReceiptView> {
             label: 'a2k_open_browser'.tr,
             icon: Icons.link_rounded,
             onPressed: widget.url.isEmpty ? null : () => openExternalLink(widget.url, webOnlyWindowName: '_blank'),
+          ),
+          AppButton.secondary(
+            label: 'a2k_copy_link'.tr,
+            icon: Icons.copy_rounded,
+            onPressed: widget.url.isEmpty
+                ? null
+                : () {
+                    Clipboard.setData(ClipboardData(text: widget.url));
+                    showAppNotice('a2k_copied'.tr);
+                  },
           ),
           AppButton.secondary(
             label: 'a2k_rotate'.tr,

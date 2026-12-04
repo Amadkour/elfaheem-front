@@ -28711,5 +28711,11 @@
   "a2k_tr_reject_line": {"en": "Pick a ready reason or write yours. It reaches the student with a link to upload the receipt again.", "ar": "اختار سبب جاهز أو اكتب سببك. بيوصل للطالب مع رابط يرفع الإيصال تاني."},
   "a2k_tr_reject_send": {"en": "Reject and send the reason", "ar": "ارفض وابعت السبب"},
   "a2k_tr_reject_hint": {"en": "E.g. the transfer came from someone else: send proof of the relation", "ar": "مثلًا: التحويل جه باسم شخص تاني، ابعت إثبات الصلة"},
-  "a2k_tr_course_price": {"en": "Course price", "ar": "سعر الدورة"}
+  "a2k_tr_course_price": {"en": "Course price", "ar": "سعر الدورة"},
+  "a2k_copy_link": {"en": "Copy link", "ar": "انسخ الرابط"},
+  "a2k_copied": {"en": "Copied", "ar": "اتنسخ"},
+  "a2k_pay_reject_q": {"en": "Reject {name}'s transfer?", "ar": "ترفض تحويل {name}؟"},
+  "a2k_pay_reject_q0": {"en": "Reject this transfer?", "ar": "ترفض التحويل ده؟"},
+  "a2k_pay_reject_line": {"en": "The reason reaches them in the notice, and they can upload a new receipt.", "ar": "السبب بيوصله في الإشعار، ويقدر يرفع إيصال جديد."},
+  "a2k_pay_reject_ok": {"en": "Reject the transfer", "ar": "ارفض التحويل"}
 }
