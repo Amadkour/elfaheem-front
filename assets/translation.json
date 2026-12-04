@@ -27908,6 +27908,7 @@
   "a2a_col_course": {"en": "Course", "ar": "الدورة"},
   "a2a_col_income_all": {"en": "Income, all time", "ar": "الدخل، كل الوقت"},
   "a2a_avg_payment": {"en": "Average payment", "ar": "متوسط الدفعة"},
+  "a2a_refund_rate": {"en": "Refund rate", "ar": "نسبة الفلوس المرتجعة"},
   "a2a_paid_teachers": {"en": "Paid to teachers", "ar": "مدفوع للمعلمين"},
   "a2a_of_income": {"en": "{p} of income", "ar": "{p} من الدخل"},
   "a2a_by_method": {"en": "By payment method", "ar": "حسب وسيلة الدفع"},
