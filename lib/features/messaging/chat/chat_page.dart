@@ -32,6 +32,7 @@ import 'package:flutter_education_app/features/messaging/chat/chat_sheets.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_store.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_widgets.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:flutter_education_app/features/parent/pa_chat_frame.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart';
 import 'package:provider/provider.dart';
@@ -143,6 +144,8 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
     // a teacher's messages wear the teacher hero (redesign T2b, Tea2Chat): what is waiting, New message, and the
     // list's filters as its pills; the list's own chips step aside
     final teacher = _isTeacher(context);
+    // a parent's messages wear the parent hero with the chats in one card over it (Pa2Shared)
+    final parent = !teacher && _isParent(context);
     final page = BasePage(
       child: SafeArea(
         child: LayoutBuilder(builder: (context, box) {
@@ -161,7 +164,7 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
                 heroFilters: teacher,
               );
               Widget withHero(Widget body) => !teacher
-                  ? body
+                  ? (parent ? PaChatFrame(child: body) : body)
                   : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       T2bChatHero(hub: _hub, onNewChat: _newChat),
                       Expanded(child: body),
@@ -191,6 +194,14 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
       ),
     );
     return teacher ? T2Scope(child: page) : page;
+  }
+
+  bool _isParent(BuildContext context) {
+    try {
+      return context.read<MyAuthProvider>().currentUser?.role == 'parent';
+    } on ProviderNotFoundException {
+      return false;
+    }
   }
 
   bool _isTeacher(BuildContext context) {

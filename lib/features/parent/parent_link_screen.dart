@@ -21,6 +21,7 @@ import 'parent_link_providers.dart';
 import 'parent_widgets.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/auth/world_phone_field.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'pa_kit.dart';
 import '../../design/app_async.dart';
 
@@ -134,6 +135,12 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
     plToast(r['status'] == 'approved' ? 'pl_linked_ok'.tr : 'pl_submitted_pending'.tr, error: false);
   }
 
+  /// A field's title with the required mark in red (Pa2More `.k-lbl i`).
+  Widget _title(String text, bool required) => Text.rich(TextSpan(children: [
+        TextSpan(text: text),
+        if (required) TextSpan(text: ' *', style: TextStyle(color: context.colors.kit.live.color)),
+      ]), style: AppType.tileTitle(context));
+
   Widget _fieldWidget(Map<String, dynamic> f) {
     final key = '${f['key']}';
     final label = '${plLabel(f)}${f['required'] == true ? ' *' : ''}';
@@ -145,7 +152,7 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
           return Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.sm),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: AppType.tileTitle(context)),
+              _title(plLabel(f), f['required'] == true),
               const SizedBox(height: AppSpace.xs),
               Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
                 for (final o in options)
@@ -235,6 +242,7 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
   Widget build(BuildContext context) {
     final p = context.watch<ParentLinkProvider>();
     final c = context.colors;
+    final set = AppAreaScope.of(context);
     _resetFormIfConfigChanged(p);
     final advanced = p.mode == 'advanced';
     final hero = PaHero(
@@ -249,8 +257,9 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
         tone: advanced ? AppTone.warning : AppTone.success,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('${'pl_student_code'.tr} *', style: AppType.tileTitle(context)),
+        _title('pl_student_code'.tr, true),
         const SizedBox(height: AppSpace.xs),
+        // Pa2More `.ln-code`: one big spaced code box on the area's tint, the sample code as its hint
         TextField(
           key: const ValueKey('pa.link.code'),
           controller: _code,
@@ -258,12 +267,22 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
           textDirection: TextDirection.ltr,
           textAlign: TextAlign.center,
           maxLength: 9,
-          style: appText(AppIconSize.lg, w: FontWeight.w800, c: c.textDark).copyWith(letterSpacing: AppSpace.xs),
+          style: appText(AppIconSize.lg, w: FontWeight.w800, c: c.textDark).copyWith(letterSpacing: AppSpace.sm),
           decoration: InputDecoration(
             counterText: '',
-            hintText: 'pa_code_hint'.tr,
+            hintText: 'pa_code_sample'.tr,
+            hintStyle: appText(AppIconSize.lg, w: FontWeight.w800, c: c.textLight).copyWith(letterSpacing: AppSpace.sm),
             filled: true,
-            fillColor: c.kit.well,
+            fillColor: set.tint.withValues(alpha: .35),
+            contentPadding: const EdgeInsets.symmetric(vertical: AppSpace.md, horizontal: AppSpace.md),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              borderSide: BorderSide(color: Color.lerp(set.tint, set.a, .35)!, width: AppBorder.focus),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              borderSide: BorderSide(color: set.a, width: AppBorder.focus),
+            ),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.tile)),
           ),
         ),
@@ -287,79 +306,96 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
         ),
       ]),
     );
+    // "Where does the code come from" (Pa2More `.ln-phone`): the child's screen as a small dark card (the path, the
+    // title, a sample code, when it ends, Copy / Share), the steps under it
+    Widget pill(String label) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+          decoration: BoxDecoration(color: set.a, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          child: Text(label, style: AppType.meta(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+        );
     final where = AppCard(
       title: 'pa_link_where'.tr,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppTile.narrow),
-          child: AppHeroSurface(
-            borderRadius: BorderRadius.circular(AppRadius.cardWide),
-            shapes: false,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpace.md),
-              child: Column(children: [
-                Text('pa_link_where_path'.tr, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
-                const SizedBox(height: AppSpace.xs),
-                Text('pa_link_where_title'.tr, style: AppType.section(context).copyWith(color: c.onHero)),
-                const SizedBox(height: AppSpace.xs),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-                  decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.tile)),
-                  child: Text('• • • • • • •', textDirection: TextDirection.ltr, style: AppType.section(context).copyWith(color: c.onHero)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppTile.narrow),
+            child: ExcludeSemantics(
+              child: AppHeroSurface(
+                borderRadius: BorderRadius.circular(AppRadius.cardWide),
+                shapes: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpace.md),
+                  child: Column(children: [
+                    Text('pa_link_where_path'.tr, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+                    const SizedBox(height: AppSpace.xs),
+                    Text('pa_link_where_title'.tr, style: AppType.tileTitle(context).copyWith(color: c.onHero, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: AppSpace.xs),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+                      decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.tile)),
+                      child: Text('pa_code_sample'.tr,
+                          textDirection: TextDirection.ltr,
+                          style: AppType.section(context).copyWith(color: c.onHero, fontWeight: FontWeight.w800, letterSpacing: AppSpace.xxs)),
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    Text('pa_link_where_ends'.tr, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+                    const SizedBox(height: AppSpace.xs),
+                    Wrap(spacing: AppSpace.xs, children: [pill('pa_link_where_copy'.tr), pill('pa_link_where_share'.tr)]),
+                  ]),
                 ),
-                const SizedBox(height: AppSpace.xs),
-                Text('pa_link_where_hint'.tr, textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
-              ]),
+              ),
             ),
           ),
         ),
-      ),
+        const SizedBox(height: AppSpace.sm),
+        Text('pa_link_where_body'.tr, style: AppType.meta(context)),
+      ]),
     );
+    // "My requests" (Pa2More): the count, then one row each with a hairline between: the child, when it was sent, the
+    // status, the admin's note in red, "Cancel the request" as a red link
     final requests = AppCard(
       title: 'pl_my_requests'.tr,
+      action: p.requests.isEmpty ? null : AppStatusBadge(label: appDigits('${p.requests.length}')),
       child: p.requests.isEmpty
           ? Text('pl_no_requests'.tr, style: AppType.body(context).copyWith(color: c.textMedium))
-          : PaStack(gap: AppSpace.sm, children: [
-              for (final r in p.requests)
-                Container(
-                  padding: const EdgeInsets.all(AppSpace.sm),
-                  decoration: BoxDecoration(
-                    color: c.kit.well,
-                    borderRadius: BorderRadius.circular(AppRadius.tile),
-                    border: Border.all(color: c.kit.line, width: AppBorder.strong),
-                  ),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Expanded(child: Text('${r['student_name'] ?? ''}', style: AppType.tileTitle(context))),
-                      PlStatusChip('${r['status']}'),
-                    ]),
-                    Text('${'pl_mode_${r['mode']}'.tr} · ${plDateTime(r['created_at'])}', style: AppType.meta(context)),
-                    if ('${r['decision_note'] ?? ''}'.isNotEmpty)
-                      Text('${'pl_admin_note'.tr}: ${r['decision_note']}', style: AppType.meta(context).copyWith(color: c.kit.error.ink)),
-                    if (r['status'] == 'pending')
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: AppButton.ghost(
-                          label: 'pl_cancel_request'.tr,
-                          size: AppButtonSize.sm,
-                          onPressed: () async {
-                            final ok = await Helpers.confirmDialog(context);
-                            if (ok == true && context.mounted) {
-                              final done = await p.cancel(r['id'] as int);
-                              if (!done) plToast(p.errorMessage);
-                            }
-                          },
-                        ),
-                      ),
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, r) in p.requests.indexed) ...[
+                if (i > 0) Divider(height: AppSpace.lg, thickness: AppBorder.hairline, color: c.kit.line),
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${r['student_name'] ?? ''}', style: AppType.tileTitle(context)),
+                        Text(paFmt('pa_link_sent_on', {'date': plDateTime(r['created_at'])}), style: AppType.meta(context)),
+                      ]),
+                    ),
+                    const SizedBox(width: AppSpace.xs),
+                    PlStatusChip('${r['status']}'),
                   ]),
-                ),
+                  if ('${r['decision_note'] ?? ''}'.isNotEmpty) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    Text('${'pl_admin_note'.tr}: ${r['decision_note']}', style: AppType.meta(context).copyWith(color: c.kit.live.ink)),
+                  ],
+                  if (r['status'] == 'pending')
+                    PaDangerLink(
+                      key: ValueKey('pa.link.cancel.${r['id']}'),
+                      label: 'pl_cancel_request'.tr,
+                      onTap: () async {
+                        final ok = await Helpers.confirmDialog(context);
+                        if (ok == true && context.mounted) {
+                          final done = await p.cancel(r['id'] as int);
+                          if (!done) plToast(p.errorMessage);
+                        }
+                      },
+                    ),
+                ]),
+              ],
             ]),
     );
     return PaHeroPage(
       onRefresh: p.loadAll,
-      width: AppWidth.reading,
       hero: hero,
-      body: PaColumns(start: [form], end: [requests, where], startFlex: 6, endFlex: 5),
+      body: PaColumns(start: [form], end: [where, requests], startFlex: 3, endFlex: 2),
     );
   }
 }

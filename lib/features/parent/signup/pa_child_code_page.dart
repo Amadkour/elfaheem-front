@@ -53,6 +53,19 @@ class ParentChildCodePage extends StatelessWidget {
       title: name.isEmpty ? 'pa_done_title'.tr : paFmt('pa_welcome_name', {'name': name}),
       subtitle: paFmt(fresh ? 'pa_code_sub_new' : 'pa_code_sub_again', {'name': child.firstName}),
     );
+    final whatsapp = AppButton.primary(
+      key: const ValueKey('pa.code.whatsapp'),
+      label: 'pa_send_whatsapp'.tr,
+      icon: Icons.chat_rounded,
+      expand: true,
+      onPressed: _whatsapp,
+    );
+    final today = AppButton.secondary(
+      key: const ValueKey('pa.code.done'),
+      label: 'pa_go_today'.tr,
+      expand: true,
+      onPressed: () => Navigator.of(context).pop(),
+    );
     final card = AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Center(
@@ -114,25 +127,24 @@ class ParentChildCodePage extends StatelessWidget {
         const SizedBox(height: AppSpace.sm),
         PaNote(icon: Icons.schedule_rounded, text: paFmt('pa_code_once', {'h': appDigits('$hours')})),
         const SizedBox(height: AppSpace.md),
-        AppButton.primary(
-          key: const ValueKey('pa.code.whatsapp'),
-          label: 'pa_send_whatsapp'.tr,
-          icon: Icons.chat_rounded,
-          expand: true,
-          onPressed: _whatsapp,
-        ),
-        const SizedBox(height: AppSpace.xs),
-        AppButton.secondary(
-          key: const ValueKey('pa.code.done'),
-          label: 'pa_go_today'.tr,
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        // Pa2Gate `done&kid=new`: Send on WhatsApp and Go to Today side by side on a wide page, one under the other
+        // on a phone
+        if (wide)
+          Row(children: [
+            Expanded(child: whatsapp),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(child: today),
+          ])
+        else ...[
+          whatsapp,
+          const SizedBox(height: AppSpace.xs),
+          today,
+        ],
       ]),
     );
     return paRole(BasePage(
       appBar: ScreenAppBar(title: fresh ? 'pa_signup_done'.tr : 'pa_code_title'.tr),
-      child: PaHeroPage(hero: hero, width: wide ? AppWidth.form : AppWidth.full, body: card),
+      child: PaHeroPage(hero: hero, width: wide ? AppWidth.content : AppWidth.full, body: card),
     ));
   }
 }

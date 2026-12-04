@@ -1,7 +1,7 @@
 // lib/features/parent/pay/pa_payments_page.dart — "Payments and invoices" (Pa2Pay `screen=payments|invoice`, WP13,
 // docs/redesign/api/parent_payments.md). Kill switch `parent.payments` (403 `feature_disabled` on the server too).
 //
-//   ParentPaymentsPage  one child at a time (the switcher; the dashboard's child, else the first): GET
+//   ParentPaymentsPage  one child, or every child ("All": one request per child, merged by date): GET
 //                       /parent/children/{id}/payments?skip=&limit=20&status= — All / Paid / In review / Refunded is
 //                       the server's status filter, "Show more" the next page. A row with an invoice opens
 //                       PaInvoicePage; one without (pending, failed) the receipt sheet. 403 `child_not_linked` says
@@ -24,6 +24,9 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/app_identity.dart';
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
@@ -104,12 +107,41 @@ AppTone _tone(String group) => switch (group) {
 
 Map<String, String> get _langHeader => {'Accept-Language': paIsAr() ? 'ar' : 'en'};
 
+/// One row of the list: the payment and the child it is for.
+class _Row {
+  const _Row(this.kid, this.payment);
+
+  final int kid;
+  final PaPayment payment;
+}
+
+/// The hero's figures over the rows of the unfiltered list: what was paid (one currency only), invoices, in review,
+/// refunded.
+class _Figures {
+  const _Figures({this.paid, this.invoices = 0, this.review = 0, this.refunded = 0});
+
+  /// Null when nothing was paid or the payments are in more than one currency.
+  final String? paid;
+  final int invoices, review, refunded;
+
+  static _Figures of(List<_Row> rows) {
+    final paid = [for (final r in rows) if (r.payment.group == 'paid') r.payment];
+    final currencies = {for (final p in paid) p.currency};
+    return _Figures(
+      paid: paid.isEmpty || currencies.length != 1 ? null : _amount(paid.fold<double>(0, (a, p) => a + p.amount), currencies.first),
+      invoices: rows.where((r) => r.payment.hasInvoice).length,
+      review: rows.where((r) => r.payment.group == 'review').length,
+      refunded: rows.where((r) => r.payment.group == 'refunded').length,
+    );
+  }
+}
+
 class ParentPaymentsPage extends StatefulWidget {
   const ParentPaymentsPage({super.key, this.api, this.childId});
 
   final ApiClient? api;
 
-  /// The child shown first (default: the dashboard's pick, else the first child).
+  /// The child shown first (default: the dashboard's pick — "All" there shows every child — else the first child).
   final int? childId;
 
   @override
@@ -123,9 +155,14 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
   static const _status = {'paid': 'completed', 'review': 'pending', 'refunded': 'refunded'};
 
   List<PaKid>? _ownKids;
+
+  /// The child shown; null with [_all] = every child.
   int? _child;
-  List<PaPayment>? _items;
-  int _total = 0, _allTotal = 0, _tab = 0, _seq = 0;
+  bool _all = false;
+  List<_Row>? _items;
+  _Figures _figures = const _Figures();
+  final Map<int, int> _offset = {}, _kidTotal = {};
+  int _tab = 0, _seq = 0;
   bool _more = false, _notLinked = false, _off = false;
   String? _error;
 
@@ -159,17 +196,26 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
     }
     if (!mounted) return;
     final kids = _kids;
-    _child ??= shared?.selected ?? (kids.isEmpty ? null : kids.first.id);
     if (_child == null) {
+      // the dashboard's "All" shows every child; a page opened on its own starts on the first child
+      if (shared != null && shared.kids.isNotEmpty && shared.selected == null && kids.length > 1) {
+        _all = true;
+      } else {
+        _child = shared?.selected ?? (kids.isEmpty ? null : kids.first.id);
+      }
+    }
+    if (_child == null && !_all) {
       setState(() => _items = const []);
       return;
     }
     await _load();
   }
 
+  List<int> get _scope => _all ? [for (final k in _kids) k.id] : [?_child];
+
   Future<void> _load({bool more = false}) async {
-    final id = _child;
-    if (id == null) return _start();
+    final ids = _scope;
+    if (ids.isEmpty) return _start();
     final seq = ++_seq;
     if (!more) {
       setState(() {
@@ -177,76 +223,120 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
         _error = null;
         _notLinked = false;
       });
+      _offset.clear();
+      _kidTotal.clear();
     }
     final status = _status[_tabs[_tab]];
-    try {
-      final r = await _api.get('/api/v1/parent/children/$id/payments',
-          queryParams: {'skip': more ? (_items?.length ?? 0) : 0, 'limit': _pageSize, 'status': ?status}, headers: _langHeader);
-      if (!mounted || seq != _seq) return;
+    final ask = [for (final id in ids) if (!more || (_offset[id] ?? 0) < (_kidTotal[id] ?? 0)) id];
+    final results = await Future.wait([
+      for (final id in ask)
+        _api
+            .get('/api/v1/parent/children/$id/payments',
+                queryParams: {'skip': more ? (_offset[id] ?? 0) : 0, 'limit': _pageSize, 'status': ?status}, headers: _langHeader)
+            .then<Object>((r) => r ?? const <String, dynamic>{}, onError: (Object e) => ApiException.from(e)),
+    ]);
+    if (!mounted || seq != _seq) return;
+    final rows = <_Row>[];
+    ApiException? failed;
+    var anyOk = false, notLinked = false;
+    for (final (i, r) in results.indexed) {
+      final id = ask[i];
+      if (r is ApiException) {
+        if (r.code == 'child_not_linked') {
+          notLinked = true;
+        } else {
+          failed ??= r;
+        }
+        continue;
+      }
+      anyOk = true;
       final m = r is Map ? r : const {};
       final page = [for (final x in (m['items'] as List? ?? const [])) ?PaPayment.tryParse(x)];
-      final total = (m['total'] as num?)?.toInt() ?? page.length;
-      setState(() {
-        final all = [if (more) ...?_items, ...page];
-        _items = all;
-        _total = total;
-        if (status == null) _allTotal = total;
-        _more = page.length == _pageSize && all.length < total;
-      });
-    } catch (e) {
-      if (!mounted || seq != _seq) return;
-      final x = ApiException.from(e);
-      setState(() {
-        if (x.code == 'child_not_linked') {
+      _offset[id] = (more ? (_offset[id] ?? 0) : 0) + page.length;
+      _kidTotal[id] = (m['total'] as num?)?.toInt() ?? _offset[id]!;
+      if (page.length < _pageSize) _kidTotal[id] = _offset[id]!;
+      rows.addAll([for (final p in page) _Row(id, p)]);
+    }
+    setState(() {
+      if (failed?.code == 'feature_disabled') {
+        _off = true;
+        return;
+      }
+      if (!anyOk) {
+        if (notLinked && failed == null) {
           _notLinked = true;
           _items = const [];
-        } else if (x.code == 'feature_disabled') {
-          _off = true;
         } else if (more) {
-          showAppNotice(x.message, error: true);
+          showAppNotice(failed!.message, error: true);
         } else {
-          _error = x.message;
+          _error = failed!.message;
         }
-      });
-    }
+        return;
+      }
+      if (more && failed != null) showAppNotice(failed.message, error: true);
+      final all = [if (more) ...?_items, ...rows]
+        ..sort((a, b) => (b.payment.at ?? DateTime(0)).compareTo(a.payment.at ?? DateTime(0)));
+      _items = all;
+      if (status == null) _figures = _Figures.of(all);
+      _more = [for (final id in _scope) (_offset[id] ?? 0) < (_kidTotal[id] ?? 0)].any((x) => x);
+    });
   }
 
   void _pick(int? id) {
-    if (id == null || id == _child) return;
+    if (id == null ? _all : (!_all && id == _child)) return;
+    PaKids.maybeOf(context, listen: false)?.select(id);
     setState(() {
+      _all = id == null;
       _child = id;
-      _allTotal = 0;
+      _figures = const _Figures();
     });
     _load();
   }
 
-  void _open(PaPayment p) {
-    final id = _child;
-    if (id == null) return;
+  void _open(_Row r) {
+    final p = r.payment;
     if (p.hasInvoice) {
-      Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => paRole(PaInvoicePage(childId: id, paymentId: p.id, api: widget.api)),
-      ));
+      showAppSheet<void>(
+        context,
+        (_) => paRole(PaInvoicePage(childId: r.kid, paymentId: p.id, api: widget.api, sheet: true)),
+        mode: AppSheetMode.side,
+      );
     } else {
       showAppSheet<void>(context, (_) => paRole(PaReceiptSheet(payment: p)));
     }
+  }
+
+  PaKid? _kid(int id) {
+    for (final k in _kids) {
+      if (k.id == id) return k;
+    }
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
     final off = _off || AppConfig.disableList.contains(kParentPaymentsKey);
     final kids = _kids;
-    PaKid? kid;
-    for (final k in kids) {
-      if (k.id == _child) kid = k;
-    }
+    final kid = _all ? null : (_child == null ? null : _kid(_child!));
     final items = _items;
+    final f = _figures;
+    final paid = f.paid;
+    final String title;
+    if (paid != null) {
+      title = kid == null ? paFmt('pa_pay_paid_title', {'amount': paid}) : paFmt('pa_pay_paid_title_kid', {'amount': paid, 'name': kid.firstName});
+    } else {
+      title = kid == null ? 'pa_payments'.tr : paFmt('pa_pay_child_title', {'name': kid.firstName});
+    }
+    String fig(int n) => items == null && n == 0 ? '—' : appDigits('$n');
     final hero = PaHero(
       kicker: 'pa_payments'.tr,
-      title: kid == null ? 'pa_payments'.tr : paFmt('pa_pay_child_title', {'name': kid.firstName}),
-      subtitle: 'pa_pay_child_sub'.tr,
+      title: title,
+      subtitle: (kid == null ? 'pa_pay_all_sub' : 'pa_pay_child_sub').tr,
       stats: [
-        AppHeroStat(label: 'pa_pay_list'.tr, value: items == null && _allTotal == 0 ? '—' : appDigits('$_allTotal')),
+        PaHeroStat(valueFirst: true, label: 'pa_pay_fig_paid'.tr, value: paid ?? (items == null ? '—' : appDigits('0'))),
+        PaHeroStat(valueFirst: true, label: 'pa_pay_fig_invoices'.tr, value: fig(f.invoices)),
+        PaHeroStat(valueFirst: true, label: 'pa_pay_status_review'.tr, value: fig(f.review)),
+        PaHeroStat(valueFirst: true, label: 'pa_pay_tab_refunded'.tr, value: fig(f.refunded)),
       ],
     );
     final Widget list;
@@ -256,93 +346,259 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
       list = ErrorRetry(message: _error!, onRetry: _load);
     } else if (items == null) {
       list = const AppListSkeleton(items: 3, padding: EdgeInsets.zero);
-    } else if (_child == null) {
+    } else if (_child == null && !_all) {
       list = AppEmpty(icon: Icons.family_restroom_rounded, title: 'pa_pay_no_kids'.tr);
     } else if (items.isEmpty) {
-      list = AppEmpty(icon: Icons.receipt_long_outlined, title: 'pa_pay_none'.tr, message: 'pa_pay_none_child'.tr);
+      list = _tab == 0
+          ? AppEmpty(icon: Icons.receipt_long_outlined, title: 'pa_pay_none'.tr, message: 'pa_pay_none_child'.tr)
+          : AppEmpty(icon: Icons.filter_alt_off_outlined, title: 'pa_pay_none_filter'.tr);
     } else {
-      list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final (i, p) in items.indexed) ...[
-          if (i > 0) Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: context.colors.kit.line),
-          _PaymentRow(key: ValueKey('pa.pay.${p.id}'), payment: p, onTap: () => _open(p)),
-        ],
-        if (_more) ...[
-          const SizedBox(height: AppSpace.sm),
-          AppButton.ghost(key: const ValueKey('pa.pay.more'), label: 'pa_pay_more'.tr, onPressed: () => _load(more: true)),
-        ],
-      ]);
+      list = LayoutBuilder(builder: (context, box) {
+        final table = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= Breakpoints.mobile * .7;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (table) const _TableHead(),
+          for (final r in items)
+            _PaymentRow(
+              key: ValueKey(_all ? 'pa.pay.${r.kid}.${r.payment.id}' : 'pa.pay.${r.payment.id}'),
+              payment: r.payment,
+              kid: _all ? _kid(r.kid) : null,
+              table: table,
+              onTap: () => _open(r),
+            ),
+          if (_more) ...[
+            const SizedBox(height: AppSpace.sm),
+            AppButton.ghost(key: const ValueKey('pa.pay.more'), label: 'pa_pay_more'.tr, onPressed: () => _load(more: true)),
+          ],
+        ]);
+      });
     }
+    final tabs = AppTabs(
+      items: [for (final t in _tabs) AppTabItem('pa_pay_tab_$t'.tr)],
+      index: _tab,
+      onChanged: (i) {
+        setState(() => _tab = i);
+        _load();
+      },
+    );
+    final invoices = AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        LayoutBuilder(builder: (context, box) {
+          final head = Text('pa_pay_invoices'.tr, style: AppType.section(context));
+          if (box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= Breakpoints.mobile * .7) {
+            return Row(children: [Expanded(child: head), const SizedBox(width: AppSpace.md), Flexible(flex: 2, child: tabs)]);
+          }
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            head,
+            const SizedBox(height: AppSpace.sm),
+            AppTabs(items: tabs.items, index: tabs.index, onChanged: tabs.onChanged, expand: true),
+          ]);
+        }),
+        const SizedBox(height: AppSpace.sm),
+        list,
+      ]),
+    );
+    final side = <Widget>[
+      if (_all && items != null && items.isNotEmpty) _ByChild(kids: kids, rows: items, onPick: _pick),
+      if (items != null && items.isNotEmpty) PaNote(icon: Icons.info_outline_rounded, text: 'pa_pay_invoice_note'.tr),
+    ];
     return BasePage(
       key: const ValueKey(kParentPaymentsKey),
-      appBar: ScreenAppBar(title: 'pa_payments'.tr),
+      appBar: ScreenAppBar(title: 'pa_payments'.tr, actions: paBarTools(context)),
       child: off
           ? Center(child: AppEmpty(icon: Icons.lock_outline_rounded, title: 'pa_pay_off'.tr))
           : PaHeroPage(
               onRefresh: _load,
-              width: AppWidth.reading,
+              band: kids.length > 1
+                  ? PaSwitcherBand(kids: kids, selectedId: _child, allSelected: _all, onSelect: _pick)
+                  : null,
               hero: hero,
-              body: PaStack(children: [
-                if (kids.length > 1)
-                  PaKidSwitcher(kids: kids, selected: _child, showAll: false, onHero: false, onSelect: _pick),
-                AppCard(
-                  title: 'pa_pay_list'.tr,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    AppTabs(
-                      expand: true,
-                      items: [for (final t in _tabs) AppTabItem('pa_pay_tab_$t'.tr)],
-                      index: _tab,
-                      onChanged: (i) {
-                        setState(() => _tab = i);
-                        _load();
-                      },
-                    ),
-                    const SizedBox(height: AppSpace.sm),
-                    list,
-                  ]),
-                ),
-                if (items != null && items.isNotEmpty && _total > 0)
-                  PaNote(icon: Icons.info_outline_rounded, text: 'pa_pay_invoice_note'.tr),
-              ]),
+              body: PaColumns(startFlex: 2, endFlex: 1, start: [invoices], end: side),
             ),
     );
   }
 }
 
+/// The table's column heads on a wide card (Pa2Pay `.py-th`).
+class _TableHead extends StatelessWidget {
+  const _TableHead();
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppType.label(context).copyWith(color: context.colors.textMedium, fontWeight: FontWeight.w700);
+    Widget cell(String key, int flex) => Expanded(flex: flex, child: Text(key.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: style));
+    return Container(
+      padding: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.xs),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.colors.kit.line, width: AppBorder.strong))),
+      child: Row(children: [
+        cell('pa_pay_col_invoice', 3),
+        const SizedBox(width: AppSpace.sm),
+        cell('pa_pay_col_item', 5),
+        const SizedBox(width: AppSpace.sm),
+        cell('pa_receipt_amount', 2),
+        const SizedBox(width: AppSpace.sm),
+        cell('pa_pay_col_status', 2),
+      ]),
+    );
+  }
+}
+
+/// A child's name on a row (Pa2 `.al-kc`): the small avatar and the first name on the child's tint and edge.
+class _KidTag extends StatelessWidget {
+  const _KidTag({required this.kid});
+
+  final PaKid kid;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = paKidTone(context, kid.id);
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xxs, AppSpace.xxs, AppSpace.xs, AppSpace.xxs),
+      decoration: BoxDecoration(
+        color: tone.tint,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: tone.color, width: AppBorder.strong),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        PaKidAvatar(id: kid.id, name: kid.name, size: AppIconSize.md),
+        const SizedBox(width: AppSpace.xxs),
+        Flexible(
+          child: Text(kid.firstName,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700)),
+        ),
+      ]),
+    );
+  }
+}
+
 class _PaymentRow extends StatelessWidget {
-  const _PaymentRow({super.key, required this.payment, required this.onTap});
+  const _PaymentRow({super.key, required this.payment, required this.onTap, this.kid, this.table = false});
 
   final PaPayment payment;
+
+  /// The child's tag under the item ("All" only).
+  final PaKid? kid;
+
+  /// The wide card's table row (four columns); else the phone's two by two.
+  final bool table;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = payment;
-    final title = p.courseName.isNotEmpty ? p.courseName : appDigits('#${p.id}');
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.tile),
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppTouch.min),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
-                if (p.invoiceNumber.isNotEmpty)
-                  Text(p.invoiceNumber, textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                if (p.at != null) Text(AppTime.date(p.at!), style: AppType.meta(context)),
-              ]),
-            ),
-            const SizedBox(width: AppSpace.xs),
-            Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(_money(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
-              const SizedBox(height: AppSpace.xxs),
-              AppStatusBadge(label: 'pa_pay_status_${p.group}'.tr, tone: _tone(p.group)),
-            ])),
-          ]),
+    final c = context.colors;
+    final item = p.courseName.isNotEmpty ? p.courseName : appDigits('#${p.id}');
+    final no = p.invoiceNumber.isNotEmpty ? p.invoiceNumber : appDigits('#${p.id}');
+    final ident = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(no, textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, letterSpacing: AppBorder.hairline)),
+      if (p.at != null) Text(AppTime.date(p.at!), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+    ]);
+    final what = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(item, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+      if (kid != null) ...[const SizedBox(height: AppSpace.xxs), _KidTag(kid: kid!)],
+    ]);
+    final amount = Text(_money(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700));
+    final status = AppStatusBadge(label: 'pa_pay_status_${p.group}'.tr, tone: _tone(p.group));
+    final Widget body;
+    if (table) {
+      body = Row(children: [
+        Expanded(flex: 3, child: ident),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(flex: 5, child: what),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(flex: 2, child: Align(alignment: AlignmentDirectional.centerStart, child: amount)),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(flex: 2, child: Align(alignment: AlignmentDirectional.centerStart, child: status)),
+      ]);
+    } else {
+      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: ident),
+          const SizedBox(width: AppSpace.sm),
+          Flexible(child: amount),
+        ]),
+        const SizedBox(height: AppSpace.sm),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: what),
+          const SizedBox(width: AppSpace.sm),
+          Flexible(child: status),
+        ]),
+      ]);
+    }
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: AppTouch.min),
+          padding: EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: table ? AppSpace.sm : AppSpace.xxs),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
+          child: body,
         ),
       ),
+    );
+  }
+}
+
+/// "By child" beside the table when every child is shown: each child's paid total and invoices; a tap shows that
+/// child only.
+class _ByChild extends StatelessWidget {
+  const _ByChild({required this.kids, required this.rows, required this.onPick});
+
+  final List<PaKid> kids;
+  final List<_Row> rows;
+  final ValueChanged<int?> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = [
+      for (final k in kids)
+        if (rows.any((r) => r.kid == k.id)) (k, _Figures.of([for (final r in rows) if (r.kid == k.id) r])),
+    ];
+    return AppCard(
+      title: 'pa_pay_by_child'.tr,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final (i, (k, f)) in entries.indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpace.xs),
+          Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: ValueKey('pa.pay.kid.${k.id}'),
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              onTap: () => onPick(k.id),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: AppTouch.min),
+                padding: const EdgeInsets.all(AppSpace.sm),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.tile),
+                  border: Border.all(color: context.colors.kit.line, width: AppBorder.strong),
+                ),
+                child: Row(children: [
+                  PaKidAvatar(id: k.id, name: k.name, size: AppChip.height),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(k.firstName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                      Text(
+                        countText(f.invoices,
+                            ar1: 'فاتورة وحدة', ar2: 'فاتورتين', arFew: '{n} فواتير', arMany: '{n} فاتورة', en1: '1 invoice', en: '{n} invoices'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.meta(context),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(width: AppSpace.xs),
+                  Flexible(
+                    child: Text(f.paid ?? '—', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ],
+      ]),
     );
   }
 }
@@ -406,27 +662,45 @@ class _Box extends StatelessWidget {
 }
 
 class _Line extends StatelessWidget {
-  const _Line({super.key, required this.label, required this.value, this.strong = false, this.ltr = false});
+  const _Line({super.key, required this.label, required this.value, this.strong = false, this.sub, this.total = false, this.boxed = false});
 
   final String label, value;
-  final bool strong, ltr;
+  final bool strong;
+
+  /// A line under the label (the course line's course).
+  final String? sub;
+
+  /// The invoice's total row (bold, padded like the lines of the invoice box).
+  final bool total;
+
+  /// A row of the invoice's lines box (its own padding).
+  final bool boxed;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Text(label, style: strong ? AppType.tileTitle(context) : AppType.meta(context))),
-          const SizedBox(width: AppSpace.xs),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              textDirection: ltr ? TextDirection.ltr : null,
-              style: strong ? AppType.section(context) : AppType.row(context).copyWith(fontWeight: FontWeight.w600),
-            ),
+  Widget build(BuildContext context) {
+    final big = strong || total;
+    return Padding(
+      padding: boxed
+          ? const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.sm)
+          : const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: big ? AppType.tileTitle(context) : AppType.meta(context)),
+            if (sub != null) Text(sub!, style: AppType.meta(context)),
+          ]),
+        ),
+        const SizedBox(width: AppSpace.xs),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: total ? AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w800) : AppType.row(context).copyWith(fontWeight: FontWeight.w700),
           ),
-        ]),
-      );
+        ),
+      ]),
+    );
+  }
 }
 
 // ── the invoice ──────────────────────────────────────────────────────────────
@@ -531,10 +805,13 @@ Future<void> paSavePdf(Uint8List bytes, String name) async {
 }
 
 class PaInvoicePage extends StatefulWidget {
-  const PaInvoicePage({super.key, required this.childId, required this.paymentId, this.api});
+  const PaInvoicePage({super.key, required this.childId, required this.paymentId, this.api, this.sheet = false});
 
   final int childId, paymentId;
   final ApiClient? api;
+
+  /// Drawn as the side sheet's content (the payments list opens it so, Pa2Pay `screen=invoice`) instead of a page.
+  final bool sheet;
 
   @override
   State<PaInvoicePage> createState() => _PaInvoicePageState();
@@ -602,14 +879,17 @@ class _PaInvoicePageState extends State<PaInvoicePage> {
     } else {
       body = const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
     }
+    if (widget.sheet) {
+      return AppSheetContent(title: _invoiceTitle(inv), icon: Icons.receipt_long_outlined, children: [body]);
+    }
     return BasePage(
       key: const ValueKey(kParentPaymentsKey),
-      appBar: ScreenAppBar(title: 'pa_invoice'.tr),
+      appBar: ScreenAppBar(title: _invoiceTitle(inv)),
       child: ListView(
         padding: const EdgeInsets.all(AppSpace.md),
         children: [
           Center(
-            child: ConstrainedBox(constraints: BoxConstraints(maxWidth: AppWidth.reading.max), child: body),
+            child: ConstrainedBox(constraints: BoxConstraints(maxWidth: AppWidth.form.max), child: body),
           ),
         ],
       ),
@@ -617,7 +897,11 @@ class _PaInvoicePageState extends State<PaInvoicePage> {
   }
 }
 
-/// The invoice with plain values (the layout tests, the goldens).
+/// "Simplified tax invoice" when VAT was charged (Pa2Pay's drawer), else "Invoice".
+String _invoiceTitle(PaInvoice? inv) => (inv != null && inv.vat.isNotEmpty ? 'pa_invoice_tax_title' : 'pa_invoice').tr;
+
+/// The invoice with plain values (the layout tests, the goldens), as Pa2Pay's drawer draws it: the number and its
+/// status, From / To, the lines with the VAT and the total, the payment method, Download PDF.
 class PaInvoiceView extends StatelessWidget {
   const PaInvoiceView({super.key, required this.invoice, this.onPdf, this.pdfBusy = false});
 
@@ -629,59 +913,150 @@ class PaInvoiceView extends StatelessWidget {
   Widget build(BuildContext context) {
     final inv = invoice;
     final cur = inv.currency;
-    final line = context.colors.kit.line;
-    return PaStack(children: [
-      AppCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
+    final c = context.colors;
+    final seller = AppIdentity.instance.name;
+    final to = inv.billedTo.isNotEmpty ? inv.billedTo : inv.studentName;
+    final rule = Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line);
+    return PaStack(gap: AppSpace.sm, children: [
+      // the number, the date and the status
+      Container(
+        padding: const EdgeInsets.all(AppSpace.md),
+        decoration: BoxDecoration(color: c.kit.well, borderRadius: BorderRadius.circular(AppRadius.tile)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('pa_invoice_no'.tr, style: AppType.meta(context)),
+              Text(inv.number, textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.headline(context)),
+              if (inv.issuedAt != null) Text(AppTime.date(inv.issuedAt!), style: AppType.meta(context)),
+            ]),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Flexible(
             child: AppStatusBadge(
               key: ValueKey('pa.invoice.${inv.refunded ? 'refunded' : 'paid'}'),
               label: (inv.refunded ? 'pa_invoice_refunded' : 'pa_pay_status_paid').tr,
               tone: inv.refunded ? AppTone.info : AppTone.success,
             ),
           ),
-          const SizedBox(height: AppSpace.xs),
-          Text('pa_invoice_no'.tr, style: AppType.meta(context)),
-          Text(inv.number, textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.headline(context)),
-          if (inv.issuedAt != null) Text(AppTime.dateTime(inv.issuedAt!), style: AppType.meta(context)),
-          if (inv.refunded && inv.refundedAt != null) ...[
-            const SizedBox(height: AppSpace.xs),
-            PaNote(icon: Icons.undo_rounded, text: paFmt('pa_invoice_refunded_at', {'date': AppTime.date(inv.refundedAt!)})),
-          ],
-          const SizedBox(height: AppSpace.sm),
-          _Box(children: [
-            if (inv.studentName.isNotEmpty) _Line(label: 'pa_invoice_student'.tr, value: inv.studentName),
-            if (inv.billedTo.isNotEmpty) _Line(label: 'pa_invoice_billed'.tr, value: inv.billedTo),
-            if (inv.courseName.isNotEmpty) _Line(label: 'pa_invoice_course'.tr, value: inv.courseName),
-            if (inv.method.isNotEmpty) _Line(label: 'pa_receipt_method'.tr, value: inv.method),
-            if (inv.taxNumber != null)
-              _Line(key: const ValueKey('pa.invoice.tax_number'), label: 'pa_invoice_tax_no'.tr, value: inv.taxNumber!, ltr: true),
-          ]),
         ]),
       ),
-      AppCard(
-        title: 'pa_invoice_lines'.tr,
+      if (inv.refunded && inv.refundedAt != null)
+        PaNote(icon: Icons.undo_rounded, text: paFmt('pa_invoice_refunded_at', {'date': AppTime.date(inv.refundedAt!)})),
+      // From / To
+      IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (seller.isNotEmpty || inv.taxNumber != null) ...[
+            Expanded(
+              child: _Party(label: 'pa_invoice_from'.tr, name: seller, children: [
+                if (inv.taxNumber != null) ...[
+                  Text('pa_invoice_tax_no'.tr, style: AppType.meta(context)),
+                  Text(inv.taxNumber!,
+                      key: const ValueKey('pa.invoice.tax_number'), textDirection: TextDirection.ltr, style: AppType.meta(context)),
+                ],
+              ]),
+            ),
+            const SizedBox(width: AppSpace.sm),
+          ],
+          Expanded(
+            child: _Party(label: 'pa_invoice_to'.tr, name: to, children: [
+              if (inv.billedTo.isNotEmpty && inv.studentName.isNotEmpty)
+                Text(paFmt('pa_invoice_parent_of', {'name': inv.studentName}), style: AppType.meta(context)),
+            ]),
+          ),
+        ]),
+      ),
+      // the lines
+      Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          border: Border.all(color: c.kit.line, width: AppBorder.strong),
+        ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (final l in inv.items) _Line(label: l.label, value: _amount(l.amount, cur)),
-          if (inv.vat.isNotEmpty) ...[
-            Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: line),
-            _Line(label: 'pa_invoice_subtotal'.tr, value: _amount(inv.subtotal, cur)),
-            for (final (i, v) in inv.vat.indexed) _Line(key: ValueKey('pa.invoice.vat.$i'), label: v.label, value: _amount(v.amount, cur)),
+          for (final (i, l) in inv.items.indexed) ...[
+            if (i > 0) rule,
+            _Line(
+              label: l.label,
+              value: _amount(l.amount, cur),
+              strong: l.key == 'course',
+              sub: l.key == 'course' && inv.courseName.isNotEmpty && inv.courseName != l.label ? inv.courseName : null,
+              boxed: true,
+            ),
           ],
-          Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: line),
-          _Line(label: 'pa_invoice_total'.tr, value: inv.totalLabel.isNotEmpty ? appDigits(inv.totalLabel) : _amount(inv.total, cur), strong: true),
+          if (inv.vat.isNotEmpty) ...[
+            // the subtotal only adds something over more than one line
+            if (inv.items.length > 1) ...[
+              rule,
+              _Line(label: 'pa_invoice_subtotal'.tr, value: _amount(inv.subtotal, cur), boxed: true),
+            ],
+            for (final (i, v) in inv.vat.indexed) ...[
+              rule,
+              _Line(key: ValueKey('pa.invoice.vat.$i'), label: v.label, value: _amount(v.amount, cur), boxed: true),
+            ],
+          ],
+          rule,
+          ColoredBox(
+            color: c.kit.well,
+            child: _Line(
+              label: (inv.vat.isNotEmpty ? 'pa_invoice_total_vat' : 'pa_invoice_total').tr,
+              value: inv.totalLabel.isNotEmpty ? appDigits(inv.totalLabel) : _amount(inv.total, cur),
+              total: true,
+              boxed: true,
+            ),
+          ),
         ]),
       ),
-      if (onPdf != null)
+      if (inv.method.isNotEmpty)
+        Container(
+          padding: const EdgeInsets.all(AppSpace.sm),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.tile),
+            border: Border.all(color: c.kit.line, width: AppBorder.strong),
+          ),
+          child: Row(children: [
+            AppIconBox(icon: Icons.credit_card_rounded),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('pa_receipt_method'.tr, style: AppType.meta(context)),
+                Text(inv.method, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+              ]),
+            ),
+          ]),
+        ),
+      if (onPdf != null) ...[
+        const SizedBox(height: AppSpace.xs),
         AppButton.primary(
           key: const ValueKey('pa.invoice.pdf'),
           label: 'pa_invoice_pdf'.tr,
-          icon: Icons.picture_as_pdf_outlined,
+          icon: Icons.download_rounded,
           expand: true,
           busy: pdfBusy,
           onPressed: onPdf,
         ),
+      ],
     ]);
   }
+}
+
+/// One side of the invoice (Pa2Pay `.py-box`): "From" or "To", the name, a line under it.
+class _Party extends StatelessWidget {
+  const _Party({required this.label, required this.name, this.children = const []});
+
+  final String label, name;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(AppSpace.sm),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          border: Border.all(color: context.colors.kit.line, width: AppBorder.strong),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: AppType.meta(context)),
+          if (name.isNotEmpty) Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+          ...children,
+        ]),
+      );
 }
