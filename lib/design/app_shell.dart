@@ -2257,7 +2257,7 @@ class ShellPhoneTools extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = context.watch<MyAuthProvider>().currentUser;
+    final user = context.watch<MyAuthProvider?>()?.currentUser; // none above a bare page (a test, a preview): no menu
     final guest = GuestState.active;
     final role = _shellRole(user);
     final tools = [for (final t in _phoneToolsFor(role)) if (_toolOn(t, helpPageId: helpPageId)) t];
