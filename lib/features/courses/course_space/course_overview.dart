@@ -4,9 +4,9 @@
 // GET /course-profile/{id}. Plain values only (no provider, no ApiClient) so test/ui/course_overview_layout_test.dart
 // pumps every card at every size, in both languages.
 //
-//   wide (≥ 900)   Appointments (2/3) | Weekly schedule + Exams (1/3)  →  Course rules  →  Attendance · Team ·
-//                  (personal) Reviews · After this course
-//   narrow         one column in the same order
+//   wide (≥ 900)   (3/5) Appointments · Exams · (personal) Reviews  |  (2/5) Weekly schedule · Attendance · Course
+//                  rules · Team · (personal) After this course  →  the shelf
+//   narrow         one column: the first side, then the second (Tea1Course)
 //
 // Rules of the page (owner, 2026-11-16): a student only ever sees the lectures and THEIR section (the server already
 // filters; the card never offers another group); staff filter by Lectures / Sections and by section group; "no
@@ -51,6 +51,22 @@ class CourseApptRow {
   bool get isSection => track == 'section';
 }
 
+/// One exam of the staff Exams card (Tea1Course "الاختبارات"): its name, the hub's one sentence and its ONE next step
+/// (the course screen maps the Exam Hub's list into it; `exams/hub/hub_course.dart`).
+class CourseExamItem {
+  const CourseExamItem({required this.id, required this.title, required this.status, this.action, this.urgent = false, this.onAction, this.onOpen});
+
+  final int id;
+  final String title, status;
+
+  /// The next step's words ("صحّح", "اعرض النتائج", "أكمل التعديل"); null = no button.
+  final String? action;
+
+  /// The teacher owes it (grading): the row's button is the filled one.
+  final bool urgent;
+  final VoidCallback? onAction, onOpen;
+}
+
 /// What the Overview's buttons do (null = the button is not drawn).
 class CourseOverviewActions {
   const CourseOverviewActions({
@@ -67,12 +83,16 @@ class CourseOverviewActions {
     this.onReviews,
     this.onOpenPathCourse,
     this.onEditPath,
+    this.examItems,
   });
 
   final ValueChanged<int>? onOpenSession;
   final VoidCallback? onAllSessions, onNewSession, onEditSchedule, onOpenExams, onEditRules, onManageSections;
   final VoidCallback? onPickSection, onAttendance, onTeam, onReviews, onEditPath;
   final ValueChanged<int>? onOpenPathCourse;
+
+  /// Staff: the course's exams with their next step (null = not loaded, the card keeps its summary).
+  final List<CourseExamItem>? examItems;
 }
 
 /// The Overview tab.
@@ -134,15 +154,23 @@ class _CourseOverviewState extends State<CourseOverview> {
       actions: a,
     );
     final week = CourseWeekCard(page: p, staff: widget.staff, onEdit: a.onEditSchedule);
-    final exams = CourseExamsCard(exams: p.exams, staff: widget.staff, onOpen: a.onOpenExams);
+    final exams = CourseExamsCard(exams: p.exams, staff: widget.staff, onOpen: a.onOpenExams, items: widget.staff ? a.examItems : null);
     final rules = ParentComponent(
       featureKey: 'course.rules',
       child: CourseRulesCard(rules: p.rules, staff: widget.staff, onEdit: a.onEditRules),
     );
-    final small = <Widget>[
-      CourseAttendanceCard(attendance: p.attendance, staff: widget.staff, onOpen: a.onAttendance),
-      CourseTeamCard(page: p, staff: widget.staff, onOpen: a.onTeam),
+    // Tea1Course: the main side (appointments, exams, reviews) and the side column (week, attendance, rules, team,
+    // the path); a phone reads the main side first
+    final main = <Widget>[
+      appts,
+      exams,
       if (p.personal != null) CourseReviewsCard(personal: p.personal!, onOpen: a.onReviews),
+    ];
+    final side = <Widget>[
+      week,
+      CourseAttendanceCard(attendance: p.attendance, staff: widget.staff, onOpen: a.onAttendance),
+      rules,
+      CourseTeamCard(page: p, staff: widget.staff, onOpen: a.onTeam),
       if (p.personal != null)
         CoursePathCard(path: p.personal!.path, staff: widget.staff, onOpen: a.onOpenPathCourse, onEdit: a.onEditPath),
     ];
@@ -152,23 +180,12 @@ class _CourseOverviewState extends State<CourseOverview> {
         builder: (context, box) {
           final wide = box.maxWidth >= CourseOverview.wideAt;
           const gap = SizedBox(height: AppSpace.md, width: AppSpace.md);
+          List<Widget> spaced(List<Widget> ws) => [for (final (i, w) in ws.indexed) ...[if (i > 0) gap, w]];
           if (!wide) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [appts, gap, week, gap, exams, gap, rules, ?widget.shelf, for (final w in small) ...[gap, w]],
+              children: [...spaced([...main, ...side]), ?widget.shelf],
             );
-          }
-          // the small cards two per row (a lone last one keeps half the width)
-          final rows = <Widget>[];
-          for (var i = 0; i < small.length; i += 2) {
-            rows.add(Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: small[i]),
-                gap,
-                Expanded(child: i + 1 < small.length ? small[i + 1] : const SizedBox.shrink()),
-              ],
-            ));
           }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -176,15 +193,12 @@ class _CourseOverviewState extends State<CourseOverview> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(flex: 3, child: appts),
+                  Expanded(flex: 3, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced(main))),
                   gap,
-                  Expanded(flex: 2, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [week, gap, exams])),
+                  Expanded(flex: 2, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced(side))),
                 ],
               ),
-              gap,
-              rules,
               ?widget.shelf,
-              for (final r in rows) ...[gap, r],
             ],
           );
         },
@@ -962,6 +976,11 @@ class CourseWeekCard extends StatelessWidget {
       for (final d in kCourseWeekDays)
         if (d != 'friday' || slots.any((s) => s.day == 'friday')) d,
     ];
+    final ordered = [for (final d in days) ...slots.where((s) => s.day == d)];
+    // a course with sections names the kind under each time; one length for every slot is said once, at the foot
+    final kinds = slots.any((s) => s.isSection);
+    final lengths = {for (final s in slots) _slotMinutes(s)};
+    final minutes = lengths.length == 1 ? lengths.single : null;
     return AppSectionCard(
       title: _t('الجدول الأسبوعي', 'Weekly schedule'),
       subtitle: page.weekSource == 'timetable' ? _t('من جدول المؤسسة', "From the organization's timetable") : null,
@@ -969,59 +988,71 @@ class CourseWeekCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final d in days)
-            if (slots.any((s) => s.day == d))
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: AppTouch.primary + AppSpace.md,
-                      child: Text(_dayName(d), style: AppType.label(context)),
-                    ),
-                    Expanded(
-                      child: Wrap(
-                        spacing: AppSpace.xs,
-                        runSpacing: AppSpace.xxs,
-                        children: [
-                          for (final s in slots.where((s) => s.day == d))
-                            _SlotChip(
-                              label: s.isSection ? _groupLabel(page, s.groupNo) : _t('محاضرة', 'Lecture'),
-                              time: AppTime.clockRange(s.start, s.end),
-                              section: s.isSection,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+          for (final (i, s) in ordered.indexed) ...[
+            if (i > 0) const SizedBox(height: AppSpace.sm),
+            _WeekRow(
+              day: _dayName(s.day),
+              time: AppTime.clockRange(s.start, s.end),
+              kind: kinds ? (s.isSection ? _groupLabel(page, s.groupNo) : _t('محاضرة', 'Lecture')) : null,
+            ),
+          ],
+          const SizedBox(height: AppSpace.md),
+          Text(
+            minutes != null && minutes > 0
+                ? _t('مواعيد ثابتة تتكرر كل أسبوع، كل حصة ', 'Fixed times every week, each class ') +
+                    countText(minutes, ar1: 'دقيقة واحدة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes')
+                : _t('مواعيد ثابتة تتكرر كل أسبوع', 'Fixed times every week'),
+            style: AppType.meta(context).copyWith(color: context.colors.textLight),
+          ),
         ],
       ),
     );
   }
+
+  /// A slot's length in minutes ("HH:MM" wall times); 0 when unreadable.
+  static int _slotMinutes(CourseWeekSlot s) {
+    int? m(String v) {
+      final p = v.split(':');
+      if (p.length < 2) return null;
+      final h = int.tryParse(p[0]), mm = int.tryParse(p[1]);
+      return h == null || mm == null ? null : h * 60 + mm;
+    }
+
+    final a = m(s.start), b = m(s.end);
+    return a == null || b == null || b <= a ? 0 : b - a;
+  }
 }
 
-class _SlotChip extends StatelessWidget {
-  const _SlotChip({required this.label, required this.time, required this.section});
+/// One weekly time (Tea1Course): the day as a tinted pill at the start, the time at the end (the kind under it on a
+/// course with sections).
+class _WeekRow extends StatelessWidget {
+  const _WeekRow({required this.day, required this.time, this.kind});
 
-  final String label, time;
-  final bool section;
+  final String day, time;
+  final String? kind;
 
   @override
   Widget build(BuildContext context) {
-    final tone = section ? AppBlockTone.sky : AppBlockTone.emerald;
-    final col = AppBlockColors.of(context, tone);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-      decoration: BoxDecoration(color: col.surface, borderRadius: BorderRadius.circular(AppRadius.chip)),
-      child: Text(
-        '$label · $time',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppType.meta(context).copyWith(color: appToneStrong(context, tone), fontWeight: FontWeight.w600),
-      ),
+    final set = AppAreaScope.of(context);
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xxs),
+          decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          child: Text(day, maxLines: 1, style: AppType.meta(context).copyWith(color: set.ink, fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(time, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700)),
+              if (kind != null)
+                Text(kind!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: context.colors.textLight)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1031,11 +1062,14 @@ class _SlotChip extends StatelessWidget {
 // ═════════════════════════════════════════════════════════════════════════════
 
 class CourseExamsCard extends StatelessWidget {
-  const CourseExamsCard({super.key, required this.exams, required this.staff, this.onOpen});
+  const CourseExamsCard({super.key, required this.exams, required this.staff, this.onOpen, this.items});
 
   final CoursePageExams? exams;
   final bool staff;
   final VoidCallback? onOpen;
+
+  /// Staff (Tea1Course): every exam of the course with its next step; null or empty → the summary below.
+  final List<CourseExamItem>? items;
 
   @override
   Widget build(BuildContext context) {
@@ -1043,7 +1077,29 @@ class CourseExamsCard extends StatelessWidget {
     final e = exams;
     final open = onOpen == null
         ? const <Widget>[]
-        : [AppButton(label: _t('الاختبارات', 'Exams'), onPressed: onOpen, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)];
+        : [
+            // "مركز الاختبارات" (the reference) where the head has room; "الكل" on a narrow card with large text
+            Builder(builder: (context) {
+              final room = MediaQuery.sizeOf(context).width / MediaQuery.textScalerOf(context).scale(1) >= AppWidth.chip * 2 + AppSpace.xxl;
+              return AppButton(label: room ? _t('مركز الاختبارات', 'Exams centre') : _t('الكل', 'All'), onPressed: onOpen, variant: AppButtonVariant.ghost, size: AppButtonSize.sm);
+            }),
+          ];
+    final list = items;
+    if (staff && list != null && list.isNotEmpty) {
+      return AppSectionCard(
+        title: _t('الاختبارات', 'Exams'),
+        actions: open,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, x) in list.indexed) ...[
+              if (i > 0) const SizedBox(height: AppSpace.sm),
+              _ExamRow(item: x),
+            ],
+          ],
+        ),
+      );
+    }
     if (e == null || (e.total == 0 && e.lastResult == null)) {
       return AppSectionCard(
         title: _t('الاختبارات', 'Exams'),
@@ -1112,6 +1168,66 @@ class CourseExamsCard extends StatelessWidget {
     if (r.marks != null && r.total != null) return '${n(r.marks!)}/${n(r.total!)}';
     if (r.percentage != null) return '${n(r.percentage!)}%';
     return '—';
+  }
+}
+
+/// One exam of the staff card (Tea1Course): the tile, the name, the hub's sentence, and its next step at the end (filled
+/// when the teacher owes it, outlined otherwise). The row opens the exam in the hub.
+class _ExamRow extends StatelessWidget {
+  const _ExamRow({required this.item});
+
+  final CourseExamItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final x = item;
+    final set = AppAreaScope.of(context);
+    final button = x.action == null || x.onAction == null
+        ? null
+        : (x.urgent
+            ? AppButton.primary(label: x.action!, onPressed: x.onAction, size: AppButtonSize.sm)
+            : AppButton.secondary(label: x.action!, onPressed: x.onAction, size: AppButtonSize.sm));
+    return Material(
+      color: c.kit.well,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card), side: BorderSide(color: c.kit.line)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: x.onOpen,
+        child: LayoutBuilder(builder: (context, box) {
+          final width = box.maxWidth;
+          return Padding(
+            padding: const EdgeInsets.all(AppSpace.md),
+            child: Row(
+              children: [
+                Container(
+                  width: AppTouch.min - AppSpace.xs,
+                  height: AppTouch.min - AppSpace.xs,
+                  decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.control)),
+                  child: Icon(Icons.fact_check_outlined, size: AppIconSize.md, color: set.ink),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: AppSpace.xxs),
+                      Text(x.status, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),
+                    ],
+                  ),
+                ),
+                if (button != null) ...[
+                  const SizedBox(width: AppSpace.sm),
+                  // the button hugs its label at the row's end, never more than half the row
+                  ConstrainedBox(constraints: BoxConstraints(maxWidth: width / 2), child: button),
+                ],
+              ],
+            ),
+          );
+        }),
+      ),
+    );
   }
 }
 
@@ -1476,31 +1592,27 @@ class CoursePathCard extends StatelessWidget {
     final c = context.colors;
     final ar = AppConfig.lang == 'ar';
     final edit = staff && onEdit != null
-        ? [AppButton(label: _t('تعديل', 'Edit'), onPressed: onEdit, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)]
+        ? [AppButton(label: _t('تعديل المسار', 'Edit path'), onPressed: onEdit, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)]
         : const <Widget>[];
+    // Tea1Course: this course (the selected chip), then each next course, a chevron between them
+    Widget arrow() => Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textMedium);
     return AppSectionCard(
-      title: _t('بعد هذه الدورة', 'After this course'),
+      title: _t('بعد هالدورة', 'After this course'),
       actions: edit,
       child: path.isEmpty
           ? _Note(
               icon: Icons.route_rounded,
-              text: staff ? _t('اقترح الدورة التالية لطلابك.', 'Suggest the next course to your students.') : _t('لم يقترح المحاضر كورسًا تاليًا بعد.', 'The teacher has not suggested a next course yet.'),
+              text: staff ? _t('اقترح الدورة التالية لطلابك.', 'Suggest the next course to your students.') : _t('لم يقترح المعلم دورة تالية بعد.', 'The teacher has not suggested a next course yet.'),
             )
           : Wrap(
               spacing: AppSpace.xs,
-              runSpacing: AppSpace.xs,
+              runSpacing: AppSpace.sm,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                for (final (i, s) in path.indexed) ...[
-                  if (i > 0) Icon(Icons.arrow_forward_rounded, size: AppIconSize.sm, color: c.textLight),
-                  ActionChip(
-                    avatar: CircleAvatar(
-                      backgroundColor: c.primaryFill,
-                      child: Text('${i + 1}', style: AppType.meta(context).copyWith(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.w700)),
-                    ),
-                    label: Text(s.name(ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                    onPressed: onOpen == null ? null : () => onOpen!(s.id),
-                  ),
+                AppChip(label: _t('هذي الدورة', 'This course'), selected: true),
+                for (final s in path) ...[
+                  arrow(),
+                  AppChip(label: s.name(ar), onTap: onOpen == null ? null : () => onOpen!(s.id)),
                 ],
               ],
             ),

@@ -63,6 +63,9 @@ import 'package:flutter_education_app/features/sessions/teacher/components/sessi
 import 'package:flutter_education_app/features/sessions/teacher/components/teacher_course_parts.dart';
 import 'package:flutter_education_app/features/sessions/teacher/students/course_student_screen.dart';
 import 'package:flutter_education_app/design/app_icons.dart';
+import 'package:flutter_education_app/features/exams/exam_all.dart' show AllExam;
+import 'package:flutter_education_app/features/exams/hub/hub_course.dart';
+import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
@@ -178,6 +181,30 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
   /// Data Lab switched on for this course (DlConfig.enabled); unknown until loaded.
   bool _dataLab = false;
 
+  /// The course's exams with their next step (the Overview's Exams card, Tea1Course); null = not loaded or failed.
+  List<AllExam>? _exams;
+
+  Future<void> _loadExams() async {
+    final course = _provider.course;
+    final list = await loadCourseExams(course.id, orgId: course.org?.id).catchError((_) => null);
+    if (mounted) setState(() => _exams = list);
+  }
+
+  List<CourseExamItem>? _examItems(String title) => _exams == null
+      ? null
+      : [
+          for (final e in _exams!)
+            CourseExamItem(
+              id: e.id,
+              title: e.displayTitle,
+              status: hubStatusText(e),
+              action: hubNextLabel(e),
+              urgent: hubCourseUrgent(e),
+              onAction: () => runHubStep(context, e, hubNextStep(e), course: title, onDone: _loadExams),
+              onOpen: () => _openExams(title),
+            ),
+        ];
+
   TeacherCourseScreenProvider get _provider => context.read<TeacherCourseScreenProvider>();
 
   @override
@@ -199,6 +226,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
           .then((cfg) {
         if (mounted) setState(() => _dataLab = cfg.enabled);
       });
+      unawaited(_loadExams());
     });
   }
 
@@ -232,12 +260,13 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
 
   void _openRules() => showCourseRulesSheet(context, courseId: _provider.course.id, onChanged: _hub.load);
 
-  void _openExams(String title) {
+  Future<void> _openExams(String title) async {
     final course = _provider.course;
-    Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => deferredTeacherExamHub(courseId: course.id, courseTitle: title, orgId: course.org?.id)),
     );
+    if (mounted) unawaited(_loadExams());
   }
 
   /// The setup bar's next step (D-1090).
@@ -586,6 +615,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
             onNewSession: _openAddSheet,
             onEditSchedule: course.type == 'recorded' ? null : _openSchedules,
             onOpenExams: () => _openExams(title),
+            examItems: _examItems(title),
             onEditRules: p.caps.courseSettings && !p.closed ? () => _openRules() : null,
             onManageSections: p.caps.manageSection && !p.closed ? () => showCourseSectionsSheet(context, courseId: course.id, onChanged: hub.load) : null,
             onAttendance: p.isStaff ? () => _setTab(kCpTabClass) : null,
