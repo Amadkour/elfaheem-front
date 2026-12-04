@@ -18,6 +18,8 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/offline/offline_video_service.dart';
 import 'package:flutter_education_app/core/providers.dart';
+import 'package:flutter_education_app/design/app_kit.dart' show AppArea, AppAreaScope, showAppSheet;
+import 'package:flutter_education_app/features/courses/student/details/course_access_sheet.dart';
 import 'package:flutter_education_app/features/downloads/downloads_screen.dart';
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart';
 import 'package:flutter_education_app/features/profile/change_password_widget.dart';
@@ -72,6 +74,26 @@ Widget? _page(String id) => switch (id) {
       _ => null,
     };
 
+/// Sheets over the dashboard (Stu1Learn screen=code, pin=wrong).
+Widget? _sheet(String id) {
+  Widget code({String typed = '', CourseCodeError? error, String? message}) => AppAreaScope(
+        area: AppArea.learn,
+        child: CourseAccessSheet(
+          courseId: 4,
+          courseName: _t('القدرات: مجموعة أ. خالد المطيري', 'Qudurat: Mr. Khalid Al-Mutairi group'),
+          onContact: () {},
+          initialCode: typed,
+          initialError: error,
+          initialMessage: message,
+        ),
+      );
+  return switch (id) {
+    'code' => code(typed: '3714'),
+    'code_wrong' => code(typed: '371402', error: CourseCodeError.wrong, message: courseCodeWrongText(2)),
+    _ => null,
+  };
+}
+
 Future<void> _shoot(WidgetTester tester, String page, Size size, String lang) async {
   AppConfig.lang = lang;
   await _storage.saveUser({
@@ -120,7 +142,12 @@ Future<void> _shoot(WidgetTester tester, String page, Size size, String lang) as
   for (var i = 0; i < 30; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
-  navigatorKey.currentState!.push(MaterialPageRoute<void>(builder: (_) => _page(page)!));
+  final sheet = _sheet(page);
+  if (sheet != null) {
+    showAppSheet<void>(navigatorKey.currentContext!, (_) => sheet);
+  } else {
+    navigatorKey.currentState!.push(MaterialPageRoute<void>(builder: (_) => _page(page)!));
+  }
   for (var i = 0; i < 30; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
@@ -160,7 +187,7 @@ void main() {
     mockRequestPlugins();
   });
 
-  const pages = ['edit', 'security', 'downloads', 'downloads_empty'];
+  const pages = ['edit', 'security', 'downloads', 'downloads_empty', 'code', 'code_wrong'];
   for (final page in pages) {
     if (only.isNotEmpty && !only.split(',').contains(page)) continue;
     for (final (w, h) in [(390.0, 844.0), (1360.0, 900.0)]) {
