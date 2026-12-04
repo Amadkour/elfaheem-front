@@ -53,7 +53,7 @@ import 'package:flutter_education_app/design/app_kit.dart' show AppEmpty, AppHer
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/attention/attention_service.dart';
-import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdAgo;
+import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdAgo, mdText;
 import 'package:flutter_education_app/features/teachers/teacher_review_admin.dart' show TeacherReviewPage;
 import 'sup/sup_parts_g.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
@@ -917,198 +917,164 @@ class _UserDetailSheetState extends State<_UserDetailSheet> {
     }
     final u = d!.user;
 
+    final waiting = approvalStatus(d!.j);
+    final fee = _feeStatus(context, d!.j);
+    final tp = d!.j['teacher_profile'] is Map ? asMap(d!.j['teacher_profile']) : null;
+    final joined = DateTime.tryParse(u.createdAt ?? '');
+    // redesign A2 (AdmTeachers detail): a waiting account's warm card first (approve / reject, the fee), the account's
+    // facts, the teacher's profile, then the controls and the dashed danger box
     final sections = <Widget>[
-              Section(
-                title: 'admin_profile_2'.tr,
-                child: Column(
-                  children: [
-                    KeyValue('admin_email_2'.tr, u.gmail),
-                    KeyValue('admin_phone'.tr, u.phone),
-                    KeyValue('country'.tr, u.country),
-                    KeyValue('admin_birth_date'.tr, shortDate(u.dob)),
-                    KeyValue(
-                      'status'.tr,
-                      u.pendingDeletion
-                          ? 'admin_pending_deletion'.tr
-                          : (u.isActive
-                                ? 'exam_status_active'.tr
-                                : 'admin_inactive'.tr),
-                    ),
-                    KeyValue('admin_joined'.tr, shortDate(u.createdAt)),
-                    KeyValue('admin_last_login'.tr, shortDateTime(u.lastLogin)),
-                    KeyValue('admin_logins'.tr, '${u.loginTimes}'),
-                  ],
-                ),
-              ),
-              // a student's study data (D-795): stage / grade / track, school, governorate, parent phone
-              if (d!.j['study_profile'] is Map)
-                StudyProfileSection(profile: StudyProfile.fromJson(asMap(d!.j['study_profile']))),
-              if (d!.j['teacher_profile'] is Map)
-                Section(
-                  title: 'admin_teacher_profile'.tr,
-                  child: Column(
-                    children: [
-                      KeyValue('admin_experience'.tr, _experienceText(asMap(d!.j['teacher_profile'])['experience_years'])),
-                      KeyValue(t('الدورات', 'Courses'), _coursesText(u.coursesCount)),
-                      KeyValue(
-                        'admin_teaching'.tr,
-                        _teachingLabel(asStr(asMap(d!.j['teacher_profile'])['teaching_type'])),
-                      ),
-                      KeyValue(
-                        'admin_payment'.tr,
-                        _paymentLabel(asStr(asMap(d!.j['teacher_profile'])['payment_type'])),
-                      ),
-                    ],
-                  ),
-                ),
-              Section(
-                title: 'admin_controls'.tr,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // primary row: View as, Edit
-                    Wrap(
-                      spacing: AppSpace.sm,
-                      runSpacing: AppSpace.xs,
-                      children: [
-                        if (isSuperNow(context) && !widget.embedded && (u.role == 'student' || u.role == 'teacher'))
-                          AppButton.tonal(
-                            key: const ValueKey('admin.user_view_as'),
-                            label: 'view_as_user'.tr,
-                            icon: Icons.visibility_rounded,
-                            onPressed: () {
-                              final nav = Navigator.of(context, rootNavigator: true);
-                              Navigator.pop(context); // close the sheet first
-                              startViewAs(nav, id: u.id, name: u.name, role: u.role);
-                            },
-                          ),
-                        AppButton.secondary(
-                          key: const ValueKey('admin.user_edit'),
-                          label: 'btn_edit'.tr,
-                          icon: Icons.edit_rounded,
-                          onPressed: () async {
-                            await _openForm(context, p, existing: u);
-                            if (mounted) await _load();
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.sm),
-                    // account state: verify / unverify, Activate (not a danger action), a lost authenticator
-                    Wrap(
-                      spacing: AppSpace.sm,
-                      runSpacing: AppSpace.xs,
-                      children: [
-                        if (!u.isActive)
-                          AppButton.tonal(
-                            key: const ValueKey('admin.user_activate'),
-                            label: 'admin_activate_account'.tr,
-                            icon: Icons.check_circle_rounded,
-                            onPressed: () async {
-                              final ok = await confirm(context, message: 'admin_activate_this_account'.tr);
-                              if (!ok || !mounted) return;
-                              if (await p.setActive(u.id, true) && mounted) await _load();
-                            },
-                          ),
-                        AppButton.secondary(
-                          key: const ValueKey('admin.user_verify'),
-                          // an ACTION label ("Remove verification" / "Verify"), not the current state
-                          label: u.isVerified ? 'admin_unverify_account'.tr : 'admin_verify_account'.tr,
-                          icon: u.isVerified ? Icons.gpp_bad_rounded : Icons.verified_rounded,
-                          onPressed: () async {
-                            final ok = await confirm(
-                              context,
-                              message: u.isVerified
-                                  ? 'admin_unverified_this_account'.tr
-                                  : 'admin_verified_this_account'.tr,
-                              danger: u.isVerified,
-                            );
-                            if (!ok || !mounted) return;
-                            if (await p.setVerified(u.id, !u.isVerified) && mounted) await _load();
-                          },
-                        ),
-                        // super admin: a user who lost both the phone and the recovery codes (the server answers
-                        // mfa_not_enabled when there is nothing to remove)
-                        if (isSuperNow(context) && context.read<MyAuthProvider>().currentUser?.id != u.id)
-                          AppButton.ghost(
-                            key: const ValueKey('admin.user_mfa_reset'),
-                            label: mfaResetLabel(),
-                            icon: Icons.phonelink_erase_rounded,
-                            onPressed: () => confirmResetUserMfa(context, userId: u.id, name: u.name),
-                          ),
-                      ],
-                    ),
-                    if (approvalStatus(d!.j) case final waiting?) ...[
-                      const SizedBox(height: AppSpace.sm),
-                      _ApprovalControls(
-                        rejected: waiting == 'rejected',
-                        reason: d!.j['rejection_reason'] as String?,
-                        onDecide: (approve) async {
-                          if (await decideAccount(context, u.id, u.name, approve) && mounted) await _load();
-                        },
-                      ),
-                    ],
-                    if (_feeStatus(context, d!.j) case final fee?) ...[
-                      const SizedBox(height: AppSpace.sm),
-                      _AccountFeeControls(
-                        status: fee,
-                        onAction: (action) async {
-                          if (await _setAccountFee(u.id, action) && mounted) await _load();
-                        },
-                      ),
-                    ],
-                    // danger zone: only Deactivate and Delete are red
-                    const SizedBox(height: AppSpace.md),
-                    Divider(color: context.colors.divider, height: 1),
-                    const SizedBox(height: AppSpace.md),
-                    Text(t('منطقة الخطر', 'Danger zone'), style: AppType.label(context).copyWith(color: context.colors.danger)),
-                    const SizedBox(height: AppSpace.xs),
-                    Wrap(
-                      spacing: AppSpace.sm,
-                      runSpacing: AppSpace.xs,
-                      children: [
-                        if (u.isActive)
-                          AppButton.danger(
-                            key: const ValueKey('admin.user_deactivate'),
-                            dangerOutline: true,
-                            label: 'admin_deactivate_account'.tr,
-                            icon: Icons.block_rounded,
-                            onPressed: () async {
-                              final ok = await confirm(
-                                context,
-                                message: '${u.name}\n${'admin_deactivate_this_account'.tr}',
-                                danger: true,
-                              );
-                              if (!ok || !mounted) return;
-                              if (await p.setActive(u.id, false) && mounted) await _load();
-                            },
-                          ),
-                        AppButton.danger(
-                          key: const ValueKey('admin.user_delete'),
-                          dangerOutline: true,
-                          label: 'delete'.tr,
-                          icon: Icons.delete_outline_rounded,
-                          onPressed: () async {
-                            final ok = await confirm(
-                              context,
-                              message: '${u.name}\n${'admin_permanently_delete_this_user_this'.tr}',
-                              danger: true,
-                            );
-                            if (!ok || !mounted) return;
-                            if (await p.remove(u.id) && context.mounted) {
-                              if (widget.embedded) {
-                                widget.onRemoved?.call();
-                              } else {
-                                Navigator.pop(context);
-                              }
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+      if (waiting != null) ...[
+        _ApprovalCard(
+          rejected: waiting == 'rejected',
+          reason: d!.j['rejection_reason'] as String?,
+          since: joined == null ? null : mdAgo(joined.toUtc()),
+          feeDue: fee == 'due',
+          onDecide: (approve) async {
+            if (await decideAccount(context, u.id, u.name, approve) && mounted) await _load();
+          },
+        ),
+        const SizedBox(height: AppSpace.md),
+      ],
+      AdmFactGrid(facts: [
+        AdmFact(label: 'a2g_phone_fact'.tr, value: u.phone, ltr: true),
+        AdmFact(label: 'a2g_country'.tr, value: u.country),
+        AdmFact(label: 'a2g_birth'.tr, value: _dayText(u.dob)),
+        AdmFact(label: 'a2g_col_joined'.tr, value: _dayText(u.createdAt)),
+        AdmFact(label: 'a2g_col_last_login'.tr, value: _agoText(u.lastLogin)),
+        AdmFact(label: 'a2g_logins'.tr, value: '${u.loginTimes}'),
+        AdmFact(
+          label: 'status'.tr,
+          value: u.pendingDeletion
+              ? 'admin_pending_deletion'.tr
+              : (u.isActive ? 'exam_status_active'.tr : 'admin_inactive'.tr),
+        ),
+        AdmFact(label: 'admin_email_2'.tr, value: u.gmail, ltr: true),
+      ]),
+      // a student's study data (D-795): stage / grade / track, school, governorate, parent phone
+      if (d!.j['study_profile'] is Map) StudyProfileSection(profile: StudyProfile.fromJson(asMap(d!.j['study_profile']))),
+      if (tp != null) ...[
+        const SizedBox(height: AppSpace.md),
+        AdmSecHeading(title: 'admin_teacher_profile'.tr),
+        const SizedBox(height: AppSpace.xs),
+        AdmFactGrid(facts: [
+          AdmFact(label: 'admin_experience'.tr, value: _experienceText(tp['experience_years'])),
+          AdmFact(label: t('الدورات', 'Courses'), value: _coursesText(u.coursesCount)),
+          AdmFact(label: 'admin_teaching'.tr, value: _teachingLabel(asStr(tp['teaching_type']))),
+          AdmFact(label: 'admin_payment'.tr, value: _paymentLabel(asStr(tp['payment_type']))),
+        ]),
+      ],
+      const SizedBox(height: AppSpace.md),
+      AdmSecHeading(title: 'a2g_controls'.tr),
+      const SizedBox(height: AppSpace.xs),
+      // View as, Edit; then the account state: verify / unverify, Activate (not a danger action), a lost authenticator
+      Wrap(
+        spacing: AppSpace.sm,
+        runSpacing: AppSpace.xs,
+        children: [
+          if (isSuperNow(context) && !widget.embedded && (u.role == 'student' || u.role == 'teacher'))
+            AppButton.tonal(
+              key: const ValueKey('admin.user_view_as'),
+              label: 'view_as_user'.tr,
+              icon: Icons.visibility_rounded,
+              onPressed: () {
+                final nav = Navigator.of(context, rootNavigator: true);
+                Navigator.pop(context); // close the sheet first
+                startViewAs(nav, id: u.id, name: u.name, role: u.role);
+              },
+            ),
+          AppButton.secondary(
+            key: const ValueKey('admin.user_edit'),
+            label: 'btn_edit'.tr,
+            icon: Icons.edit_rounded,
+            onPressed: () async {
+              await _openForm(context, p, existing: u);
+              if (mounted) await _load();
+            },
+          ),
+          if (!u.isActive)
+            AppButton.tonal(
+              key: const ValueKey('admin.user_activate'),
+              label: 'admin_activate_account'.tr,
+              icon: Icons.check_circle_rounded,
+              onPressed: () async {
+                final ok = await confirm(context, message: 'admin_activate_this_account'.tr);
+                if (!ok || !mounted) return;
+                if (await p.setActive(u.id, true) && mounted) await _load();
+              },
+            ),
+          AppButton.secondary(
+            key: const ValueKey('admin.user_verify'),
+            // an ACTION label ("Remove verification" / "Verify"), not the current state
+            label: u.isVerified ? 'admin_unverify_account'.tr : 'admin_verify_account'.tr,
+            icon: u.isVerified ? Icons.gpp_bad_rounded : Icons.verified_rounded,
+            onPressed: () async {
+              final ok = await confirm(
+                context,
+                message: u.isVerified ? 'admin_unverified_this_account'.tr : 'admin_verified_this_account'.tr,
+                danger: u.isVerified,
+              );
+              if (!ok || !mounted) return;
+              if (await p.setVerified(u.id, !u.isVerified) && mounted) await _load();
+            },
+          ),
+          // super admin: a user who lost both the phone and the recovery codes (the server answers mfa_not_enabled
+          // when there is nothing to remove)
+          if (isSuperNow(context) && context.read<MyAuthProvider>().currentUser?.id != u.id)
+            AppButton.ghost(
+              key: const ValueKey('admin.user_mfa_reset'),
+              label: mfaResetLabel(),
+              icon: Icons.phonelink_erase_rounded,
+              onPressed: () => confirmResetUserMfa(context, userId: u.id, name: u.name),
+            ),
+        ],
+      ),
+      if (fee != null) ...[
+        const SizedBox(height: AppSpace.sm),
+        _AccountFeeControls(
+          status: fee,
+          onAction: (action) async {
+            if (await _setAccountFee(u.id, action) && mounted) await _load();
+          },
+        ),
+      ],
+      const SizedBox(height: AppSpace.md),
+      // the reference's dashed danger box: only Deactivate and Delete are red
+      AdmDangerZone(
+        title: 'a2g_danger'.tr,
+        line: 'a2g_danger_line'.tr,
+        actions: [
+          if (u.isActive)
+            AppButton.danger(
+              key: const ValueKey('admin.user_deactivate'),
+              dangerOutline: true,
+              label: 'admin_deactivate_account'.tr,
+              icon: Icons.block_rounded,
+              onPressed: () async {
+                final ok = await confirm(context, message: '${u.name}\n${'admin_deactivate_this_account'.tr}', danger: true);
+                if (!ok || !mounted) return;
+                if (await p.setActive(u.id, false) && mounted) await _load();
+              },
+            ),
+          AppButton.danger(
+            key: const ValueKey('admin.user_delete'),
+            dangerOutline: true,
+            label: 'delete'.tr,
+            icon: Icons.delete_outline_rounded,
+            onPressed: () async {
+              final ok = await confirm(context, message: '${u.name}\n${'admin_permanently_delete_this_user_this'.tr}', danger: true);
+              if (!ok || !mounted) return;
+              if (await p.remove(u.id) && context.mounted) {
+                if (widget.embedded) {
+                  widget.onRemoved?.call();
+                } else {
+                  Navigator.pop(context);
+                }
+              }
+            },
+          ),
+        ],
+      ),
     ];
     if (widget.embedded) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: sections);
@@ -1157,22 +1123,53 @@ String? _feeStatus(BuildContext context, Map<String, dynamic> j) {
   return accountFeeStatus(j, feeOn: _feeOn(context, role));
 }
 
-/// D-1121: a new account waiting for (or refused) approval — the badge, then approve / reject.
-class _ApprovalControls extends StatelessWidget {
+/// D-1121: a new account waiting for (or refused) approval, as the reference's warm card: the clock, "Waiting for
+/// approval since …" (or the refusal and its reason), the fee still due, then Approve and Reject.
+class _ApprovalCard extends StatelessWidget {
   final bool rejected;
   final String? reason;
+  final String? since;
+  final bool feeDue;
   final ValueChanged<bool> onDecide;
 
-  const _ApprovalControls({required this.rejected, required this.reason, required this.onDecide});
+  const _ApprovalCard({required this.rejected, required this.reason, required this.since, required this.feeDue, required this.onDecide});
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = rejected ? c.kit.live : c.kit.warmTone;
     final why = (reason ?? '').trim();
-    return Wrap(
-      spacing: AppSpace.sm,
-      runSpacing: AppSpace.xs,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
+    final s = since;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: tone.tint.withValues(alpha: .5),
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: tone.color.withValues(alpha: .45), width: AppBorder.hairline),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: AppIconSize.xl,
+            height: AppIconSize.xl,
+            decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.control)),
+            child: Icon(rejected ? Icons.person_off_outlined : Icons.schedule_rounded, size: AppIconSize.sm, color: tone.ink),
+          ),
+          AppSpace.gapSm,
+          Expanded(
+            child: Text(
+              rejected
+                  ? t('رفضت هذا الحساب', 'You refused this account')
+                  : (s == null ? t('ينتظر الموافقة', 'Waiting for approval') : mdText('a2g_waiting_since', {'d': s})),
+              style: AppType.tileTitle(context),
+            ),
+          ),
+          if (feeDue) ...[
+            AppSpace.gapXs,
+            AppStatusBadge(label: 'a2g_fee_not_paid'.tr, tone: AppTone.warning, dense: true),
+          ],
+        ]),
+        const SizedBox(height: AppSpace.xs),
         AppStatusBadge(
           key: const ValueKey('admin.user_approval_status'),
           label: rejected
@@ -1180,20 +1177,24 @@ class _ApprovalControls extends StatelessWidget {
               : t('ينتظر الموافقة', 'Waiting for approval'),
           tone: rejected ? AppTone.danger : AppTone.warning,
         ),
-        AppButton.tonal(
-          key: const ValueKey('admin.user_approve'),
-          label: t('موافقة على الحساب', 'Approve the account'),
-          icon: Icons.how_to_reg_rounded,
-          onPressed: () => onDecide(true),
-        ),
-        if (!rejected)
-          AppButton.ghost(
-            key: const ValueKey('admin.user_reject'),
-            label: t('رفض', 'Reject'),
-            icon: Icons.person_off_rounded,
-            onPressed: () => onDecide(false),
+        const SizedBox(height: AppSpace.sm),
+        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
+          AppButton.primary(
+            key: const ValueKey('admin.user_approve'),
+            label: t('وافق على الحساب', 'Approve the account'),
+            icon: Icons.check_rounded,
+            onPressed: () => onDecide(true),
           ),
-      ],
+          if (!rejected)
+            AppButton.danger(
+              key: const ValueKey('admin.user_reject'),
+              dangerOutline: true,
+              label: t('ارفض', 'Reject'),
+              icon: Icons.close_rounded,
+              onPressed: () => onDecide(false),
+            ),
+        ]),
+      ]),
     );
   }
 }

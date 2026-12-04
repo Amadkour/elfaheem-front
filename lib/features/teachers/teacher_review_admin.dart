@@ -25,6 +25,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart' as plural;
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -39,6 +40,8 @@ import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart';
 import 'package:flutter_education_app/features/admin/adm_kit.dart' show admRole;
 import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_parts_g.dart' show AdmAvatar;
+import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdAgo, mdText;
 
 const List<String> kTeacherReviewStatuses = ['pending', 'approved', 'rejected', 'draft'];
 
@@ -173,6 +176,15 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
     if (changed == true && mounted) unawaited(_load());
   }
 
+  /// The average wait of the loaded waiting profiles, in whole days; null off the waiting tab or without dates.
+  int? _waitDays() {
+    if (_tab != 0) return null;
+    final now = DateTime.now().toUtc();
+    final waits = [for (final p in _items) if (p.submittedAt != null) now.difference(p.submittedAt!.toUtc()).inHours];
+    if (waits.isEmpty) return null;
+    return (waits.reduce((a, b) => a + b) / waits.length / Duration.hoursPerDay).round();
+  }
+
   @override
   Widget build(BuildContext context) {
     final filters = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -227,8 +239,13 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
       );
     } else {
       list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final p in _items) ...[
-          TeacherReviewCard(profile: p, onTap: () => _open(p)),
+        for (final (i, p) in _items.indexed) ...[
+          TeacherReviewCard(
+            profile: p,
+            queue: _tab == 0,
+            oldest: _tab == 0 && i == 0 && _items.length > 1,
+            onTap: () => _open(p),
+          ),
           const SizedBox(height: AppSpace.sm),
         ],
         if (_items.length < _total)
@@ -293,6 +310,8 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
       helpPageId: 'admin.teacher_documents',
       stats: [
         if (pending != null) AppHeroStat(value: '$pending', label: t('بانتظار المراجعة', 'Waiting for review')),
+        if (pending != null && _waitDays() != null)
+          AppHeroStat(value: plural.daysText(_waitDays()!), label: 'a2g_avg_wait'.tr),
         if (_refunds != null) AppHeroStat(value: '${_refunds!.length}', label: t('مبالغ للردّ', 'Refunds due')),
       ],
       body: ListView(padding: SupPage.bodyPadding(context), children: [filters, list]),
@@ -301,43 +320,61 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
 }
 
 class TeacherReviewCard extends StatelessWidget {
-  const TeacherReviewCard({super.key, required this.profile, this.onTap});
+  const TeacherReviewCard({super.key, required this.profile, this.onTap, this.oldest = false, this.queue = false});
 
   final TeacherProfile profile;
   final VoidCallback? onTap;
+
+  /// The first of the waiting queue (oldest first): the reference's "Oldest" badge.
+  final bool oldest;
+
+  /// On the waiting tab: the end badge says whether the documents are complete instead of the status.
+  final bool queue;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = profile;
+    final missing = p.documentsMissing.length;
+    // redesign A2 (AdmTeachers review queue): the accent initial, the name, "subject, submitted 5 days ago", and at the
+    // end Oldest / Complete / N missing on the waiting tab, the status on the others
+    final Widget badge = !queue
+        ? AppStatusBadge(label: teacherStatusLabel(p.status), tone: teacherStatusTone(p.status), dense: true)
+        : oldest
+            ? AppStatusBadge(label: 'a2g_oldest'.tr, tone: AppTone.danger, dense: true)
+            : missing > 0
+                ? AppStatusBadge(label: mdText('a2g_missing', {'n': '$missing'}), tone: AppTone.warning, dense: true)
+                : AppStatusBadge(label: 'a2g_complete'.tr, tone: AppTone.success, dense: true);
+    final submitted = p.submittedAt;
     return AppCard(
       key: ValueKey('teacher.review.${p.userId}'),
       onTap: onTap,
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AppAvatar(name: teacherInitialName(p.name), url: p.avatarUrl, size: AppTouch.min),
+        AdmAvatar(name: p.name, url: p.avatarUrl, seed: p.userId),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            // the name and, at the line's trailing edge, the status (inside the column, so the badges below keep
-            // the column's whole width on a phone)
+            // the name and, at the line's trailing edge, the badge (inside the column, so the badges below keep the
+            // column's whole width on a phone)
             TitleWithStatus(
               title: UserText(block: false, p.name.isEmpty ? '—' : p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
-              status: AppStatusBadge(label: teacherStatusLabel(p.status), tone: teacherStatusTone(p.status), dense: true),
+              status: badge,
             ),
             const SizedBox(height: AppSpace.xxs),
             Text(
               [
-                teacherGenderLabel(p.gender),
+                if (p.subjects.isNotEmpty) teacherSubjectLabel(p.subjects.first),
+                if (submitted != null) mdText('a2g_submitted', {'d': mdAgo(submitted.toUtc())}),
                 if (p.documents.isNotEmpty) countText(p.documents.length),
-                // the date never breaks inside itself ("21 / نوفمبر 2026")
-                if (p.submittedAt != null) AppTime.date(p.submittedAt!).replaceAll(' ', '\u00A0'),
-              ].join(' · '),
+              ].join(t('، ', ', ')),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: AppType.meta(context).copyWith(color: c.textMedium),
             ),
-            const SizedBox(height: AppSpace.xs),
-            TeacherSubjectBadges(subjects: p.subjects),
+            if (p.subjects.length > 1) ...[
+              const SizedBox(height: AppSpace.xs),
+              TeacherSubjectBadges(subjects: p.subjects),
+            ],
             if (p.verified.isNotEmpty) ...[
               const SizedBox(height: AppSpace.xs),
               TeacherVerifiedBadges(badges: p.verified),

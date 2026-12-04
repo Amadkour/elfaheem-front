@@ -27865,5 +27865,22 @@
   "a2g_enroll_search": {"en": "Search by course or teacher", "ar": "ابحث باسم الدورة أو المعلم"},
   "a2g_enroll_note": {"en": "Enrolling from here opens the course for {name} without payment.", "ar": "التسجيل من هنا يفتح الدورة لـ{name} بدون دفع."},
   "a2g_enroll_pick": {"en": "Pick a course", "ar": "اختر دورة"},
-  "a2g_enroll_cta": {"en": "Enrol in {course}", "ar": "سجّل في {course}"}
+  "a2g_enroll_cta": {"en": "Enrol in {course}", "ar": "سجّل في {course}"},
+  "a2g_doc_required": {"en": "Required", "ar": "إلزامي"},
+  "a2g_doc_optional": {"en": "Optional", "ar": "اختياري"},
+  "a2g_doc_on": {"en": "On", "ar": "مفعّل"},
+  "a2g_doc_off": {"en": "Off", "ar": "معطّل"},
+  "a2g_doc_uploads": {"en": "{n} uploaded", "ar": "{n} رفعوه"},
+  "a2g_docs_head": {"en": "{n}, {m} of them required", "ar": "{n}، {m} منها إلزامية"},
+  "a2g_docs_line": {"en": "Choose what a new teacher uploads before you review their profile.", "ar": "حدد وش يرفع المعلم الجديد قبل ما تراجع ملفه."},
+  "a2g_docs_stat_all": {"en": "Documents", "ar": "مستند"},
+  "a2g_docs_stat_uploads": {"en": "Uploads", "ar": "مرفوعات"},
+  "a2g_docs_card": {"en": "Documents asked of teachers", "ar": "المستندات المطلوبة من المعلمين"},
+  "a2g_oldest": {"en": "Oldest", "ar": "أقدم"},
+  "a2g_complete": {"en": "Complete", "ar": "كامل"},
+  "a2g_missing": {"en": "{n} missing", "ar": "ناقص {n}"},
+  "a2g_submitted": {"en": "submitted {d}", "ar": "قدّم {d}"},
+  "a2g_avg_wait": {"en": "Average wait", "ar": "متوسط الانتظار"},
+  "a2g_waiting_since": {"en": "Waiting for approval, signed up {d}", "ar": "ينتظر الموافقة، سجّل {d}"},
+  "a2g_fee_not_paid": {"en": "Fee not paid yet", "ar": "لم يدفع الرسوم بعد"}
 }

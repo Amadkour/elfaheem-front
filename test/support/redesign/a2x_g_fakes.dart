@@ -137,3 +137,60 @@ Map<String, FakeHandler> gDetailRoutes(Map<String, FakeHandler> entity, Object? 
       },
       'GET /api/v1/admin/users/*': (o) => gStudentDetail(int.parse(o.uri.pathSegments.last)),
     };
+
+/// The required documents near the reference's list (AdmTeachers, required documents).
+List<Map<String, dynamic>> gRequiredDocs() => [
+      {'id': 1, 'title_ar': 'الهوية الوطنية', 'title_en': 'National ID', 'icon_name': 'badge', 'is_required': true, 'is_active': true, 'uploads': 318, 'accept': ['pdf', 'jpg'], 'max_mb': 5},
+      {'id': 2, 'title_ar': 'المؤهل الدراسي', 'title_en': 'University degree', 'icon_name': 'school', 'is_required': true, 'is_active': true, 'uploads': 315},
+      {'id': 3, 'title_ar': 'السيرة الذاتية', 'title_en': 'CV', 'icon_name': 'contact_page', 'is_required': true, 'is_active': true, 'uploads': 302},
+      {'id': 4, 'title_ar': 'رخصة مزاولة التدريس', 'title_en': 'Teaching license', 'icon_name': 'workspace_premium', 'is_required': true, 'is_active': true, 'uploads': 291},
+      {'id': 5, 'title_ar': 'شهادة خبرة', 'title_en': 'Experience certificate', 'icon_name': 'work', 'is_required': false, 'is_active': true, 'uploads': 144},
+      {'id': 6, 'title_ar': 'صورة شخصية', 'title_en': 'Personal photo', 'icon_name': 'photo_camera', 'is_required': false, 'is_active': false, 'uploads': 0},
+    ];
+
+const kSubjects = ['quran', 'tajweed', 'fiqh', 'nahw'];
+
+/// One waiting teacher profile of the review queue.
+Map<String, dynamic> gTeacherProfile(int i) {
+  final (name, _) = _teachers[i % _teachers.length];
+  return {
+    'user_id': 200 + i,
+    'name': name,
+    'gender': i.isEven ? 'female' : 'male',
+    'subjects': [kSubjects[i % 4]],
+    'status': 'pending',
+    'years_experience': 3 + i,
+    'submitted_at': DateTime.now().toUtc().subtract(Duration(days: 5 - i, hours: 3)).toIso8601String(),
+    'documents': [for (var k = 0; k < 4; k++) {'id': k, 'doc_type': 'other', 'file_name': 'doc$k.pdf', 'status': 'pending'}],
+    'documents_missing': i == 2 ? [{'document_type_id': 4, 'key': 'license', 'title_ar': 'رخصة مزاولة التدريس', 'title_en': 'Teaching license'}] : [],
+  };
+}
+
+/// A teacher account waiting for approval (D-1121), with its teacher profile.
+Map<String, dynamic> gTeacherDetail(int id) => {
+      ...gUser(1, 'teacher'),
+      'id': id,
+      'dob': '1992-02-09',
+      'login_times': 6,
+      'created_at': DateTime.now().toUtc().subtract(const Duration(days: 5)).toIso8601String(),
+      'approval_required': true,
+      'approved_at': null,
+      'devices': [],
+      'subscriptions': [],
+      'enrollments': [],
+      'payments': [],
+      'teacher_profile': {'experience_years': 6, 'teaching_type': 'both', 'payment_type': 'paid'},
+    };
+
+/// The teacher pages' routes: the review queue, the specialties, the required documents, a teacher's detail.
+Map<String, FakeHandler> gTeacherRoutes() => {
+      ...gRoutes(),
+      'GET /api/v1/admin/teachers': (o) => {
+            'items': [for (var i = 0; i < 5; i++) gTeacherProfile(i)],
+            'total': 7,
+            'page': 1,
+          },
+      'GET /api/v1/teachers/specialties': (_) => {'items': []},
+      'GET /api/v1/admin/required-documents': (_) => gRequiredDocs(),
+      'GET /api/v1/admin/users/*': (o) => gTeacherDetail(int.parse(o.uri.pathSegments.last)),
+    };

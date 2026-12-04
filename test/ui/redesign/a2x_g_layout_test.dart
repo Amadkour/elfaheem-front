@@ -2,18 +2,25 @@
 // filters sheet, the new-account sheet and the student detail's enrol / grant sheets — no overflow at 320x640 and
 // 1400x900, Arabic + English, text x1.3.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart' show LangProvider;
+import 'package:flutter_education_app/core/entities/entity_models.dart';
+import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/features/admin/admin_filters.dart';
 import 'package:flutter_education_app/features/admin/admin_models.dart';
 import 'package:flutter_education_app/features/admin/admin_providers.dart';
+import 'package:flutter_education_app/features/admin/admin_required_documents_page.dart';
 import 'package:flutter_education_app/features/admin/admin_student_manage.dart';
 import 'package:flutter_education_app/features/admin/admin_users_page.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_parts_g.dart';
+import 'package:flutter_education_app/features/teachers/teacher_review_admin.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/redesign/a2x_g_fakes.dart';
 import '../admin_ds/people_support.dart';
 import '../layout_harness.dart';
+import '../master_detail/md_support.dart';
 
 const _long = 'اسم طويل جدًا لطالب يختبر التفاف السطر في كل مكان ممكن من الصفحة';
 
@@ -25,10 +32,15 @@ Widget _scroll(List<Widget> children) => SingleChildScrollView(
     );
 
 void main() {
-  Future<void> run(WidgetTester tester, Widget Function() build) async {
-    final api = FakeApi({...peopleRoutes(), ...gRoutes()}, latency: const Duration(milliseconds: 10));
+  Future<void> run(WidgetTester tester, Widget Function() build, {bool teachers = false, Future<void> Function(WidgetTester t)? act}) async {
+    final api = FakeApi({...peopleRoutes(), ...(teachers ? gTeacherRoutes() : gRoutes())}, latency: const Duration(milliseconds: 10));
     final auth = await peopleSetUp(api);
-    await expectNoLayoutErrors(tester, () => peopleProviders(auth, build()), frames: 4);
+    await expectNoLayoutErrors(
+      tester,
+      () => peopleProviders(auth, ChangeNotifierProvider(create: (_) => LangProvider(storage: peopleStorage), child: build())),
+      frames: 4,
+      act: act,
+    );
   }
 
   testWidgets('the parts lay out with long text', (tester) async {
@@ -95,4 +107,29 @@ void main() {
       ),
     );
   });
+
+  testWidgets('the teacher pages lay out: review queue, required documents, a waiting account', (tester) async {
+    await run(tester, () => const TeacherReviewPage(), teachers: true);
+    await run(tester, () => const AdminRequiredDocumentsPage(), teachers: true);
+    await run(
+      tester,
+      () => const SingleChildScrollView(
+        child: _Manage(),
+      ),
+      teachers: true,
+      act: (t) => t.tap(find.byKey(const ValueKey('md.manage'))),
+    );
+  });
 }
+
+/// A waiting teacher's management (opened by the test's tap on Manage).
+class _Manage extends StatelessWidget {
+  const _Manage();
+
+  @override
+  Widget build(BuildContext context) {
+    final j = teacherSummary(201)..['can'] = {'manage': true, 'message': true, 'see_money': true};
+    return AdminTeacherManage(summary: EntitySummary.fromJson(j, kind: EntityKind.teacher, id: 201));
+  }
+}
+
