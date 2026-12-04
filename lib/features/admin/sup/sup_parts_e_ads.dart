@@ -96,9 +96,12 @@ String supAdPerf(Map<String, dynamic> a) {
 
 /// A choice card: the title, a line or a figure under it; the chosen one wears the role's tint and a ring.
 class SupOption extends StatelessWidget {
-  const SupOption({super.key, required this.title, required this.selected, required this.onTap, this.subtitle, this.figure, this.figureUnit});
+  const SupOption({super.key, required this.title, required this.selected, required this.onTap, this.subtitle, this.figure, this.figureUnit, this.icon});
 
   final String title;
+
+  /// An optional glyph in a tinted well above the title.
+  final IconData? icon;
   final String? subtitle, figure, figureUnit;
   final bool selected;
   final VoidCallback? onTap;
@@ -125,6 +128,15 @@ class SupOption extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(AppSpace.sm),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                if (icon != null) ...[
+                  Container(
+                    width: AppIconSize.xl + AppSpace.xs,
+                    height: AppIconSize.xl + AppSpace.xs,
+                    decoration: BoxDecoration(color: k.tint, borderRadius: BorderRadius.circular(AppRadius.control)),
+                    child: Icon(icon, size: AppIconSize.md, color: k.ink),
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                ],
                 Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
                 if (figure != null) ...[
                   const SizedBox(height: AppSpace.xxs),
