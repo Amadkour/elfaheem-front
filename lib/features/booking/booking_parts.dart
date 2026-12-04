@@ -776,12 +776,13 @@ class BkReviewTable extends StatelessWidget {
     Widget row(BkReviewRow r) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            Flexible(
+            Expanded(
               flex: 2,
               child: Text(r.label, style: AppType.body(context).copyWith(color: c.textMedium)),
             ),
             const SizedBox(width: AppSpace.sm),
-            Expanded(flex: 4, child: Text(r.value, style: AppType.bodyStrong(context))),
+            // the reference: the value sits at the row's end, beside its تعديل
+            Expanded(flex: 4, child: Text(r.value, textAlign: TextAlign.end, style: AppType.bodyStrong(context))),
             if (r.onEdit != null) ...[
               const SizedBox(width: AppSpace.sm),
               Semantics(
@@ -819,17 +820,17 @@ class BkReviewTable extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.all(AppSpace.md),
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            Flexible(
+            Expanded(
               flex: 2,
               child: Text(totalLabel, style: AppType.body(context).copyWith(color: c.textMedium)),
             ),
             const SizedBox(width: AppSpace.sm),
             Expanded(
               flex: 4,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
+                  alignment: AlignmentDirectional.centerEnd,
                   child: AppOdometer(total, style: AppType.figureLarge(context).copyWith(color: c.textDark)),
                 ),
                 for (final n in note ?? const <String>[])
@@ -1088,7 +1089,7 @@ class BkStepBar extends StatelessWidget {
       final fill = n < step ? 1.0 : (n == step ? .4 : 0.0);
       return Container(
         height: AppSpace.xs,
-        decoration: BoxDecoration(color: c.onHero.withValues(alpha: .22), borderRadius: BorderRadius.circular(AppRadius.pill)),
+        decoration: BoxDecoration(color: c.heroGlass, border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline), borderRadius: BorderRadius.circular(AppRadius.pill)),
         child: FractionallySizedBox(
           alignment: AlignmentDirectional.centerStart,
           widthFactor: fill,
@@ -1104,7 +1105,8 @@ class BkStepBar extends StatelessWidget {
           for (var i = 0; i < total; i++) ...[
             if (i > 0) const SizedBox(width: AppSpace.sm),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              // stretch: an empty segment keeps its full track (start collapsed it to nothing)
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 seg(i),
                 if (labels != null && i < labels!.length) ...[
                   const SizedBox(height: AppSpace.sm),

@@ -312,7 +312,9 @@ class _BookFlowPageState extends State<BookFlowPage> {
               style: AppType.label(context).copyWith(color: col.kit.warmOnDark)),
           const SizedBox(height: AppSpace.xxs),
           Text(whole, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: AppType.pageTitle(context).copyWith(color: col.onHero)),
+              // the reference: one line on a phone ("الرياضيات، الصف الثاني الثانوي")
+              style: (phone ? AppType.section(context).copyWith(fontWeight: FontWeight.w700) : AppType.pageTitle(context))
+                  .copyWith(color: col.onHero)),
         ]),
       ),
     ]);
