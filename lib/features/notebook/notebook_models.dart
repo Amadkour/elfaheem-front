@@ -171,7 +171,8 @@ class NoteInk {
   /// The whiteboard document (`b`: `{v, bg, fm, pages, pg, els}`, notebook_board.dart), null on a page from before.
   final Map<String, dynamic>? board;
 
-  bool get isEmpty => strokes.isEmpty && ((board?['els'] as List?)?.isEmpty ?? true);
+  bool get isEmpty =>
+      strokes.isEmpty && ((board?['els'] as List?)?.isEmpty ?? true) && ((board?['ph'] as List?)?.isEmpty ?? true);
 
   Map<String, dynamic> toJson() => {
     'w': width.round().clamp(1, 4096),

@@ -84,6 +84,30 @@ import 'package:flutter_education_app/features/live/room/whiteboard/board_painte
 import 'package:flutter_education_app/features/live/room/whiteboard/board_protocol.dart';
 import 'package:flutter_education_app/features/live/room/whiteboard/board_scrollbar.dart';
 
+/// Where a host's own layer sits on the page ([WhiteboardStage.pageDecor] / [WhiteboardStage.pageControls]): a page
+/// point (x, y) is at `Offset(ox + x * pw, y * ph)` in the layer, as every board item. [claim] takes a pointer away
+/// from the board (no pinch, pan or stroke follows it): a control calls it from its own pointer-down.
+class BoardPageFrame {
+  const BoardPageFrame({
+    required this.pw,
+    required this.ph,
+    required this.ox,
+    required this.page,
+    required this.claim,
+    this.zoom = 1,
+  });
+
+  final double pw, ph, ox;
+  final String page;
+  final double zoom;
+  final void Function(int pointer) claim;
+
+  Offset toLocal(double x, double y) => Offset(ox + x * pw, y * ph);
+  Offset toPage(Offset local) => Offset(pw <= 0 ? 0 : (local.dx - ox) / pw, ph <= 0 ? 0 : local.dy / ph);
+}
+
+typedef BoardPageLayerBuilder = Widget Function(BuildContext context, BoardPageFrame frame);
+
 /// The page's text style for a box of font size [size] (page-width fraction) on a page [pageWidth] wide.
 TextStyle boardTextStyle(BoardText tx, double pageWidth) => TextStyle(
       fontFamily: AppFonts.family,
@@ -103,9 +127,18 @@ class WhiteboardStage extends StatefulWidget {
     this.laserColor,
     this.showEmptyHint = true,
     this.presenterName = '',
+    this.pageDecor,
+    this.pageControls,
   });
 
   final BoardController controller;
+
+  /// A host's own layer ON the page, under the ink and in what the page export takes (the notebook's pinned frames).
+  final BoardPageLayerBuilder? pageDecor;
+
+  /// A host's own controls over the drawing layer, in page coordinates: what they hit is theirs, the rest of the page
+  /// still draws (the notebook's frame handles).
+  final BoardPageLayerBuilder? pageControls;
 
   /// "Follow `name`" on a continuous page (empty: "Follow the presenter").
   final String presenterName;
@@ -1018,9 +1051,12 @@ class _WhiteboardStageState extends State<WhiteboardStage> with SingleTickerProv
         final grab = _rail;
         final pvShown = presenting ? null : _c.presenterViewport.value;
 
+        final frameOf = BoardPageFrame(pw: pw, ph: ph, ox: ox, page: scene.page, claim: _claimed.add, zoom: _zoom);
         final content = Stack(clipBehavior: Clip.hardEdge, children: [
           Positioned.fill(
               child: CustomPaint(painter: BoardBackgroundPainter(scene.background, unit: cont ? pw : null, originX: ox))),
+          if (widget.pageDecor != null)
+            Positioned.fill(child: IgnorePointer(child: widget.pageDecor!(context, frameOf))),
           // D-314: what is finished (repainted when it changes, its layer kept as is while someone draws) and, over
           // it, the strokes still being drawn (repainted on every sample; remote ones revealed at the drawer's pace).
           Positioned.fill(
@@ -1164,6 +1200,7 @@ class _WhiteboardStageState extends State<WhiteboardStage> with SingleTickerProv
                         ),
                       ),
                     ),
+                    if (widget.pageControls != null) Positioned.fill(child: widget.pageControls!(context, frameOf)),
                     // Whoever else is drawing: their name follows their pen.
                     Positioned.fill(
                       child: IgnorePointer(
@@ -1250,19 +1287,24 @@ class _WhiteboardStageState extends State<WhiteboardStage> with SingleTickerProv
         return ClipRect(
           child: Listener(
             behavior: HitTestBehavior.translucent,
+            // a pointer a host's control claimed (pageControls) is not the board's
             onPointerDown: (e) {
+              if (_claimed.contains(e.pointer)) return;
               _zoomDown(e, size);
               _probeDown(e);
             },
             onPointerMove: (e) {
+              if (_claimed.contains(e.pointer)) return;
               _zoomMove(e, size);
               _probeMove(e);
             },
             onPointerUp: (e) {
+              if (_claimed.remove(e.pointer)) return;
               _zoomUp(e);
               _probeUp(e);
             },
             onPointerCancel: (e) {
+              if (_claimed.remove(e.pointer)) return;
               _zoomUp(e);
               _probeUp(e);
             },
@@ -1475,6 +1517,9 @@ class _WhiteboardStageState extends State<WhiteboardStage> with SingleTickerProv
 
   // ── Zoom (this device's view: never sent) ──────────────────────────────────
   double _zoom = 1;
+
+  /// Pointers a host's control took (WhiteboardStage.pageControls): no pinch, pan or probe follows them.
+  final Set<int> _claimed = {};
   Offset _pan = Offset.zero;
 
   /// The continuous page's scroll (page fraction at the top of the stage) and sideways pan of a zoomed column.
