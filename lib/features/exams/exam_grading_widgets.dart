@@ -373,8 +373,8 @@ class ResultAnswerCard extends StatelessWidget {
             ],
             const SizedBox(height: AppSpace.xs),
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              _AnswerLine(label: t('إجابتك', 'Your answer'), value: answerValueText(a.yourAnswer), tone: wrong ? k.error : null),
-              if (a.hasCorrect) _AnswerLine(label: t('الصح', 'Correct'), value: answerValueText(a.correctAnswer), tone: k.ok),
+              _AnswerLine(label: t('إجابتك', 'Your answer'), value: answerValueText(a.yourAnswer), tone: wrong ? k.error : null, icon: wrong ? Icons.close_rounded : null),
+              if (a.hasCorrect) _AnswerLine(label: t('الصح', 'Correct'), value: answerValueText(a.correctAnswer), tone: k.ok, icon: Icons.check_rounded),
             ]),
             ?footer,
           ]),
@@ -386,10 +386,13 @@ class ResultAnswerCard extends StatelessWidget {
 
 /// An answer as a pill ("Your answer: 8"): calm grey, the error tint when it was wrong, the ok tint for the right one.
 class _AnswerLine extends StatelessWidget {
-  const _AnswerLine({required this.label, required this.value, this.tone});
+  const _AnswerLine({required this.label, required this.value, this.tone, this.icon});
   final String label;
   final String value;
   final KitTone? tone;
+
+  /// A cross on a wrong answer, a check on the key: the tint is never the only sign.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -399,8 +402,16 @@ class _AnswerLine extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
       decoration: BoxDecoration(color: fill, borderRadius: AppRadius.controlAll),
-      child: Text(appDigits('$label: $value'),
-          maxLines: 6, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[
+          ExcludeSemantics(child: Icon(icon, size: AppIconSize.sm, color: ink)),
+          const SizedBox(width: AppSpace.xxs),
+        ],
+        Flexible(
+          child: Text(appDigits('$label: $value'),
+              maxLines: 6, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
+        ),
+      ]),
     );
   }
 }
