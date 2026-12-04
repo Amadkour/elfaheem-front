@@ -948,7 +948,7 @@ class DataExportDesignBody extends StatelessWidget {
             ]),
           ]),
           AppSpace.gapSm,
-          Row(children: [
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
             AppTabs(
               hug: true,
               items: [AppTabItem(t('عرضي', 'Landscape')), AppTabItem(t('طولي', 'Portrait'))],
@@ -958,22 +958,23 @@ class DataExportDesignBody extends StatelessWidget {
                 onPreview();
               },
             ),
-            const Spacer(),
-            AppButton.secondary(
-              label: s.logo == null ? t('شعار التقرير', 'Report logo') : t('تغيير الشعار', 'Change logo'),
-              icon: s.logo == null ? Icons.add_photo_alternate_outlined : Icons.check_circle_rounded,
-              size: AppButtonSize.sm,
-              onPressed: onLogo,
-            ),
-            if (s.logo != null)
-              AppIconButton(
-                icon: Icons.close_rounded,
-                tooltip: t('إزالة', 'Remove'),
-                onPressed: () {
-                  s.setLogo(null);
-                  onPreview();
-                },
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              AppButton.secondary(
+                label: s.logo == null ? t('شعار التقرير', 'Report logo') : t('تغيير الشعار', 'Change logo'),
+                icon: s.logo == null ? Icons.add_photo_alternate_outlined : Icons.check_circle_rounded,
+                size: AppButtonSize.sm,
+                onPressed: onLogo,
               ),
+              if (s.logo != null)
+                AppIconButton(
+                  icon: Icons.close_rounded,
+                  tooltip: t('إزالة', 'Remove'),
+                  onPressed: () {
+                    s.setLogo(null);
+                    onPreview();
+                  },
+                ),
+            ]),
           ]),
           AppSwitchTile(
             title: t('إظهار تاريخ الإصدار', 'Show the date'),
@@ -1078,7 +1079,10 @@ class _PageSketch extends StatelessWidget {
               child: Text(title.isEmpty ? '—' : title,
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
             ),
-            Text(state.footer.text.trim(), style: AppType.overline(context).copyWith(color: c.danger)),
+            Flexible(
+              child: Text(state.footer.text.trim(),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.overline(context).copyWith(color: c.danger)),
+            ),
           ]),
           const SizedBox(height: AppSpace.xxs),
           Container(height: AppBorder.focus, color: accent),

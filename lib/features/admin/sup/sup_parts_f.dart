@@ -127,7 +127,7 @@ class SupShareBar extends StatelessWidget {
               decoration: BoxDecoration(color: p.color, borderRadius: BorderRadius.circular(AppSpace.xxs)),
             ),
             const SizedBox(width: AppSpace.xs),
-            Text('${p.label} ${supNumber(p.value)}', style: AppType.meta(context).copyWith(color: c.textDark)),
+            Flexible(child: Text('${p.label} ${supNumber(p.value)}', style: AppType.meta(context).copyWith(color: c.textDark))),
           ]),
       ]),
     ]);
