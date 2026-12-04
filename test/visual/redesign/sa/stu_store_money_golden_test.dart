@@ -20,6 +20,7 @@ import 'package:flutter_education_app/features/store/store_checkout.dart';
 import 'package:flutter_education_app/features/rewards/coupon_field.dart';
 import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponTarget;
 import 'package:flutter_education_app/features/store/store_item_page.dart';
+import 'package:flutter_education_app/features/store/store_library.dart';
 import 'package:flutter_education_app/features/payments/points/points_api.dart';
 import 'package:flutter_education_app/features/payments/points/points_wallet_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,6 +122,54 @@ void main() {
         storage: storage, modes: const [false], langs: const ['ar']);
   });
 
+
+  List<StoreLibraryItem> libItems() {
+    final now = DateTime.now().toUtc();
+    StoreLibraryItem it(int id, String ar, String en, int pages, {DateTime? read, DateTime? got}) => StoreLibraryItem(
+        itemId: id, kind: 'summary', titleAr: ar, titleEn: en, pages: pages, fileName: 'f.pdf', fileSize: 2400000,
+        grantedAt: got ?? now.subtract(const Duration(days: 20)), lastDownloadAt: read);
+    return [
+      it(1, 'كتاب القدرات الكمي ١٤٤٨', 'Quantitative aptitude book 1448', 180, read: now.subtract(const Duration(days: 1))),
+      it(2, 'تجميعات التحصيلي: أحياء', 'Achievement test sets: biology', 96, read: now.subtract(const Duration(days: 24))),
+      it(3, 'ملخص الرياضيات ٢ ث، الفصل الأول', 'Maths 2 secondary summary, term 1', 64, got: now),
+      it(4, 'ملخص النحو: المرفوعات', 'Grammar summary: the nominatives', 40, read: now.subtract(const Duration(days: 32))),
+    ];
+  }
+
+  List<StoreOrder> libOrders() => [
+        StoreOrder.fromJson({'id': 21, 'status': 'paid', 'method': 'card', 'currency': 'SAR', 'total': 90, 'created_at': '2026-11-24T10:00:00',
+          'items': [{'item_id': 3, 'title': 'ملخص الرياضيات', 'unit_gross': 60}, {'item_id': 9, 'title': 'Grammar 30', 'unit_gross': 30}]}),
+        StoreOrder.fromJson({'id': 20, 'status': 'paid', 'method': 'points', 'points_spent': 890, 'created_at': '2026-11-10T10:00:00',
+          'items': [{'item_id': 1, 'title': 'القدرات الكمي', 'unit_gross': 0}]}),
+        StoreOrder.fromJson({'id': 19, 'status': 'failed', 'method': 'card', 'currency': 'SAR', 'total': 25, 'created_at': '2026-11-09T10:00:00',
+          'items': [{'item_id': 7, 'title': 'أوراق الكيمياء', 'unit_gross': 25}]}),
+        StoreOrder.fromJson({'id': 18, 'status': 'pending', 'method': 'card', 'currency': 'SAR', 'total': 60, 'created_at': '2026-10-20T10:00:00',
+          'items': [{'item_id': 8, 'title': 'مذكرة الفيزياء', 'unit_gross': 60}]}),
+        StoreOrder.fromJson({'id': 17, 'status': 'refunded', 'method': 'card', 'currency': 'SAR', 'total': 49, 'created_at': '2026-10-03T10:00:00',
+          'items': [{'item_id': 2, 'title': 'تحصيلي أحياء', 'unit_gross': 49}]}),
+      ];
+
+  for (final tab in [0, 1]) {
+    testWidgets('library $tab', (tester) async {
+      await kitRender(
+          tester,
+          tab == 0 ? 'stu_library' : 'stu_library_orders',
+          () => stuFrame(SdArea(
+                area: AppArea.store,
+                child: StoreLibraryView(
+                  hero: AppHero(title: AppConfig.lang == 'ar' ? 'مكتبتي' : 'My Library', subtitle: 'sc_lib_sub'.tr, wipe: false),
+                  tab: tab,
+                  items: libItems(),
+                  orders: libOrders(),
+                  kept: const {1, 2, 4},
+                  onOpen: (_) {},
+                ),
+              )),
+          storage: storage,
+          modes: const [false],
+          langs: tab == 0 ? const ['ar', 'en'] : const ['ar']);
+    });
+  }
 
   Widget wallet() => stuFrame(SdArea(
         area: AppArea.money,

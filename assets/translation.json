@@ -27947,5 +27947,6 @@
   "sc_ai_fresh_title": {"en": "What do you want to know today?", "ar": "وش تبي تعرف اليوم؟"},
   "sc_ai_fresh_sub": {"en": "I know your courses, your schedule and your exams", "ar": "أعرف دوراتك وجدولك واختباراتك"},
   "sc_ai_hi": {"en": "Hi", "ar": "هلا"},
-  "sc_ai_hi_name": {"en": "Hi {name}", "ar": "هلا {name}"}
+  "sc_ai_hi_name": {"en": "Hi {name}", "ar": "هلا {name}"},
+  "sc_lib_sub": {"en": "Everything you bought opens from your account only.", "ar": "كل اللي اشتريته، يفتح من حسابك بس."}
 }
