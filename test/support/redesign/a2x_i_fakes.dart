@@ -45,8 +45,33 @@ Map<String, dynamic> a2iFees({String bearer = 'split', double share = .4}) => {
       },
     };
 
+Map<String, dynamic> _plan(int id, String code, String ar, String en, double price, int days, {bool active = true}) =>
+    {'id': id, 'code': code, 'name_ar': ar, 'name_en': en, 'price': price, 'currency': 'EGP', 'duration_days': days, 'is_active': active};
+
+/// GET /api/v1/admin/payment-methods: cards, wallets, a bank transfer with its account, InstaPay missing its address.
+Map<String, dynamic> a2iMethods() => {
+      'items': [
+        {'method': 'card', 'label': 'البطاقات', 'label_en': 'Cards', 'enabled': true},
+        {'method': 'apple_pay', 'label': 'Apple Pay', 'label_en': 'Apple Pay', 'enabled': true},
+        {'method': 'google_pay', 'label': 'Google Pay', 'label_en': 'Google Pay', 'enabled': false},
+        {'method': 'bank_transfer', 'label': 'تحويل بنكي', 'label_en': 'Bank transfer', 'enabled': true, 'bank_name': 'البنك الأهلي', 'iban': 'EG380019000500000000263180002'},
+        {'method': 'instapay', 'label': 'إنستاباي', 'label_en': 'InstaPay', 'enabled': false, 'instapay_id': ''},
+      ],
+    };
+
 Map<String, FakeHandler> a2iRoutes() => {
       'GET /api/v1/admin/fees': (_) => a2iFees(),
+      'GET /api/v1/admin/settings': (_) => {'default_payment_provider': 'moyasar', 'platform_fee_percent': 15, 'max_devices': 2},
+      'GET /api/v1/admin/payment-methods': (_) => a2iMethods(),
+      'GET /api/v1/admin/subscription-plans': (_) => {
+            'required': false,
+            'items': [
+              _plan(1, 'monthly', 'شهري', 'Monthly', 149, 30),
+              _plan(2, 'half', '٦ شهور', '6 months', 749, 180),
+              _plan(3, 'yearly', 'سنوي', 'Yearly', 1349, 365),
+            ],
+          },
+      'GET /api/v1/admin/subscriptions': (_) => {'items': <Object>[], 'total': 32, 'page': 1, 'size': 20, 'pages': 2},
     };
 
 /// Plugs [routes] into the app's Dio for one test.

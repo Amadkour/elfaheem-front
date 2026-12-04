@@ -62,7 +62,7 @@ void main() {
 
   testWidgets('Payment methods page lays out', (tester) async {
     await layoutOf(tester, () => const AdminPaymentsPage(), act: (t) async {
-      await tapTab(t, find.text('admin_fee_rates'.tr).first);
+      await tapTab(t, find.text('a2_subscriptions'.tr).first);
       await finFrames(t, 6);
     });
   });

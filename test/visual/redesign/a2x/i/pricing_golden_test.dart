@@ -12,6 +12,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_fee_rates.dart';
 import 'package:flutter_education_app/features/admin/admin_fees_page.dart';
+import 'package:flutter_education_app/features/admin/admin_payment_page.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_parts_d.dart' show SupConfirmView, SupConsequence;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -79,6 +80,22 @@ void main() {
           SupConsequence('a2i_pol_split_line'.tr.replaceAll('{s}', '40').replaceAll('{t}', '60')),
           SupConsequence('الضريبة: على رسوم المنصة'),
           SupConsequence('a2i_pol_prices_change'.tr, warn: true),
+        ],
+        onCancel: () {},
+        onConfirm: () {},
+      ))));
+  testWidgets('methods', (t) => render(t, 'methods', () => const AdminPaymentsPage(), langs: ['ar', 'en']));
+  testWidgets('methods subs', (t) => render(t, 'methods_subs', () => const AdminPaymentsPage(initialTab: 1)));
+  testWidgets('methods stop confirm', (t) => render(t, 'methods_stop', grow: false, () => panel(SupConfirmView(
+        danger: true,
+        icon: Icons.credit_card_rounded,
+        title: 'a2i_stop_title'.tr.replaceAll('{m}', 'البطاقات'),
+        message: 'a2i_stop_msg'.tr.replaceAll('{m}', 'البطاقات'),
+        confirmLabel: 'a2i_stop_ok'.tr.replaceAll('{m}', 'البطاقات'),
+        consequences: [
+          SupConsequence('a2i_stop_gone'.tr.replaceAll('{m}', 'البطاقات'), warn: true),
+          SupConsequence('a2i_stop_kept'.tr),
+          SupConsequence('a2i_stop_back'.tr),
         ],
         onCancel: () {},
         onConfirm: () {},

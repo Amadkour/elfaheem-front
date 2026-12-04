@@ -17,13 +17,13 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/app_config.dart';
-import '../../utils/widget/app_loading_indicator.dart';
 import '../../utils/widget/primary_button.dart';
 import 'admin_common.dart';
 import 'admin_fee_rates.dart';
 import 'admin_fees_page.dart';
 import 'admin_subscriptions_page.dart';
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_d.dart' show SupConsequence, SupGlyph, SupGrid, SupOptionCard, SupPanel, showSupConfirm;
 import 'admin_providers.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
@@ -70,24 +70,15 @@ IconData _methodIcon(String m) => switch (m) {
   _ => Icons.qr_code_2_rounded,
 };
 
-BoxDecoration _cardDecoration(BuildContext context, {Color? border}) {
-  final c = context.colors;
-  return BoxDecoration(
-    color: c.cardBg,
-    borderRadius: BorderRadius.circular(AppRadius.block),
-    border: Border.all(color: border ?? c.divider),
-    boxShadow: [
-      BoxShadow(color: c.heroShade.withValues(alpha: .045), blurRadius: 16, offset: const Offset(0, 6)),
-    ],
-  );
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 //  Page
 // ─────────────────────────────────────────────────────────────────────────────
 
 class AdminPaymentsPage extends StatelessWidget {
-  const AdminPaymentsPage({super.key});
+  const AdminPaymentsPage({super.key, this.initialTab = 0});
+
+  /// 0 payment methods · 1 subscriptions
+  final int initialTab;
 
   @override
   Widget build(BuildContext context) => MultiProvider(
@@ -95,20 +86,22 @@ class AdminPaymentsPage extends StatelessWidget {
       ChangeNotifierProvider(create: (_) => AdminSettingsProvider()..load()),
       ChangeNotifierProvider(create: (_) => AdminPaymentMethodsProvider()..load()),
       ChangeNotifierProvider(create: (_) => AdminFeeRatesProvider()..load()),
+      ChangeNotifierProvider(create: (_) => AdminSubscriptionsProvider()..loadAll()),
     ],
-    child: const _View(),
+    child: _View(initialTab: initialTab),
   );
 }
 
 class _View extends StatefulWidget {
-  const _View();
+  const _View({this.initialTab = 0});
+  final int initialTab;
 
   @override
   State<_View> createState() => _ViewState();
 }
 
 class _ViewState extends State<_View> {
-  int _tab = 0;
+  late int _tab = widget.initialTab.clamp(0, 1);
 
   // Gateway choice saves once confirmed; this shows the new value while the request runs.
   bool _gwBusy = false;
@@ -121,12 +114,16 @@ class _ViewState extends State<_View> {
   Future<void> _pickGateway(AdminSettingsProvider s, String? value) async {
     if (_gwBusy || value == s.defaultProvider) return;
     // the default gateway decides where every later card payment goes
-    final ok = await appConfirm(
+    final ok = await showSupConfirm(
       context,
+      title: 'a2i_gw_title'.tr.replaceAll('{g}', _gatewayName(value)),
+      icon: Icons.credit_card_rounded,
+      confirmLabel: 'a2i_gw_ok'.tr,
       message: _t(
         'ستُوجَّه كل مدفوعات البطاقة القادمة عبر «${_gatewayName(value)}» بدلًا من «${_gatewayName(s.defaultProvider)}» (إلا الكورسات التي لها بوابة خاصة). متابعة؟',
         'Every new card payment will go through "${_gatewayName(value)}" instead of "${_gatewayName(s.defaultProvider)}" (except courses with their own gateway). Continue?',
       ),
+      consequences: [SupConsequence('a2i_past_kept'.tr)],
     );
     if (!ok || !mounted) return;
     setState(() {
@@ -147,36 +144,51 @@ class _ViewState extends State<_View> {
     final s = context.read<AdminSettingsProvider>();
     final pm = context.read<AdminPaymentMethodsProvider>();
     final fr = context.read<AdminFeeRatesProvider>();
-    await Future.wait([s.load(), pm.load(), fr.load()]);
+    final sub = context.read<AdminSubscriptionsProvider>();
+    await Future.wait([s.load(), pm.load(), fr.load(), sub.loadAll()]);
   }
+
+  void _openFees() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFeesPage())).then((_) {
+        // back from the Fees page: the platform-fee figure on this page shows the new rate at once
+        if (mounted) context.read<AdminFeeRatesProvider>().load();
+      });
+
+  void _openRequests() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminSubscriptionsPage())).then((_) {
+        if (mounted) context.read<AdminSubscriptionsProvider>().loadAll();
+      });
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AdminSettingsProvider>();
     final pm = context.watch<AdminPaymentMethodsProvider>();
     final fr = context.watch<AdminFeeRatesProvider>();
+    final sub = context.watch<AdminSubscriptionsProvider>();
 
     Widget body;
     final stats = <AppHeroStat>[];
     if (s.values.isEmpty && s.isLoading) {
-      body = const AppLoadingState(shape: AppLoadingShape.cards);
+      body = ListView(padding: SupPage.bodyPadding(context), children: const [AppLoadingState(shape: AppLoadingShape.cards)]);
     } else if (s.values.isEmpty) {
-      body = AppErrorState(message: s.error ?? 'admin_could_not_load_data'.tr, onRetry: s.load);
+      body = ListView(padding: SupPage.bodyPadding(context), children: [
+        AppErrorState(message: s.error ?? 'admin_could_not_load_data'.tr, onRetry: s.load),
+      ]);
     } else {
       final gateway = _hasPending ? _pending : s.defaultProvider;
       final enabledCount = pm.items.where((m) => asBool(m['enabled'])).length;
       final platformPct = fr.platform.isNotEmpty ? fr.platform['percent'] : s.platformFee;
       stats.addAll([
-        AppHeroStat(value: '$enabledCount/${pm.items.length}', label: 'apm_enabled'.tr),
-        AppHeroStat(value: _gatewayName(gateway), label: _t('البوابة', 'Gateway')),
+        AppHeroStat(value: '$enabledCount', label: 'a2i_stat_methods_on'.tr),
+        AppHeroStat(value: _gatewayName(gateway), label: 'a2i_stat_gateway'.tr),
         AppHeroStat(
             value: platformPct == null ? 'admin_server_default'.tr : '${_pct(platformPct)}%',
             label: _t('رسوم المنصة', 'Platform fee')),
+        if (sub.settingsLoaded)
+          AppHeroStat(value: sub.required ? 'a2i_required'.tr : 'a2i_optional'.tr, label: 'a2i_stat_subs'.tr),
       ]);
       body = ListView(padding: SupPage.bodyPadding(context), children: [
         _tab == 0
             ? _MethodsTab(gateway: gateway, busy: _gwBusy, onPick: (v) => _pickGateway(s, v))
-            : const _FeesTab(),
+            : AdminSubscriptionsSettings(onOpenRequests: _openRequests),
       ]);
     }
 
@@ -187,14 +199,11 @@ class _ViewState extends State<_View> {
       line: 'a2_methods_line'.tr,
       onRefresh: _reload,
       actions: [
-        SupHeroButton(
-          label: 'a2_subscriptions'.tr,
-          icon: Icons.autorenew_rounded,
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminSubscriptionsPage())),
-        ),
+        // the fees used to be a tab here; they live on the Fees page now
+        SupHeroButton(label: 'a2i_fees_moved'.tr, icon: Icons.percent_rounded, onTap: _openFees),
       ],
       stats: stats,
-      tabs: [supTab('admin_payment_methods'.tr), supTab('admin_fee_rates'.tr)],
+      tabs: [supTab('admin_payment_methods'.tr), supTab('a2_subscriptions'.tr, count: sub.total)],
       tab: _tab,
       onTab: (i) => setState(() => _tab = i),
       body: body,
@@ -215,134 +224,46 @@ class _MethodsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pm = context.watch<AdminPaymentMethodsProvider>();
-    final c = context.colors;
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      AppSection(
-        title: 'admin_default_card_gateway'.tr,
-        subtitle: _t('اضغط لتغيير البوابة — يُطلب تأكيدك ثم يُحفظ. يمكن لكل كورس تخصيصها.',
-            'Tap to switch — you confirm, then it is saved. Each course can override it.'),
-        child: Row(children: [
-        for (final (i, g) in <(String?, IconData, String)>[
-          (null, Icons.dns_rounded, 'admin_server_default'.tr),
-          ('moyasar', Icons.payments_rounded, 'Moyasar'),
-          ('paymob', Icons.account_balance_wallet_rounded, 'Paymob'),
-        ].indexed) ...[
-          if (i > 0) const SizedBox(width: AppSpace.xs),
-          Expanded(
-            child: _GatewayTile(
-              icon: g.$2,
-              label: g.$3,
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SupPanel(title: 'admin_default_card_gateway'.tr, children: [
+        SupGrid(columns: 3, min: AppWidth.strip * 1.4, children: [
+          for (final g in <(String?, String, String)>[
+            ('moyasar', 'Moyasar', 'a2i_gw_moyasar'.tr),
+            ('paymob', 'Paymob', 'a2i_gw_paymob'.tr),
+            (null, 'admin_server_default'.tr, 'a2i_gw_server'.tr),
+          ])
+            SupOptionCard(
+              title: g.$2,
+              subtitle: busy && gateway == g.$1 ? 'a2i_saving'.tr : g.$3,
               selected: gateway == g.$1,
-              loading: busy && gateway == g.$1,
-              onTap: () => onPick(g.$1),
+              onTap: busy ? null : () => onPick(g.$1),
             ),
+        ]),
+        Text(_t('تغيير البوابة يطلب تأكيدك، وينطبق على الدفعات الجديدة بس. كل دورة تقدر يكون لها بوابتها.',
+            'Switching asks you first and applies to new payments only. Each course can have its own gateway.'),
+            style: AppType.meta(context)),
+      ]),
+      AppSpace.gapMd,
+      SupPanel(
+        title: 'admin_payment_methods'.tr,
+        children: [
+          if (pm.items.isEmpty && pm.isLoading)
+            const AppLoadingState(shape: AppLoadingShape.cards, items: 3)
+          else if (pm.items.isEmpty)
+            AppErrorState(message: pm.error ?? 'admin_could_not_load'.tr, onRetry: pm.load)
+          else
+            Column(children: [for (final m in pm.items) _MethodCard(m)]),
+          Text(
+            _t('إنستاباي يظهر للطلاب بالجنيه المصري بس. Apple Pay وGoogle Pay بيظهروا على الموبايل بس، ولما بوابة الدفع تدعمهم. رسومهم في صفحة الرسوم.',
+                'InstaPay is only shown to students paying in EGP. Apple Pay / Google Pay show on mobile only, and only when the gateway supports them. Set their fees on the Fees page.'),
+            style: AppType.meta(context),
           ),
         ],
-      ])),
-      AppSpace.gapLg,
-      AppSection(
-        title: 'admin_payment_methods'.tr,
-        subtitle: _t('فعّل الطريقة أو اضغط على البطاقة لتعديل كل تفاصيلها.',
-            'Switch a method on/off, or tap a card to edit all its details.'),
-        child: pm.items.isEmpty && pm.isLoading
-            ? const AppLoadingState(shape: AppLoadingShape.cards, items: 3)
-            : pm.items.isEmpty
-                ? AppErrorState(message: pm.error ?? 'admin_could_not_load'.tr, onRetry: pm.load)
-                : Column(children: [for (final m in pm.items) _MethodCard(m)]),
-      ),
-      AppSpace.gapXs,
-      Text(
-        _t('إنستاباي يظهر للطلاب بالجنيه المصري فقط. Apple Pay / Google Pay تظهر على الجوال فقط، وعندما تدعمها بوابة الدفع. رسومها من صفحة الرسوم.',
-            'InstaPay is only shown to students paying in EGP. Apple Pay / Google Pay show on mobile only, and only when the gateway supports them. Set their fees on the Fees page.'),
-        style: AppType.overline(context).copyWith(color: c.textLight),
       ),
     ]);
   }
 }
-
-class _GatewayTile extends StatelessWidget {
-  const _GatewayTile({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.loading,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final bool loading;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Material(
-      color: selected ? c.primaryWash : c.cardBg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        side: BorderSide(color: selected ? c.primary : c.divider, width: selected ? 1.6 : 1),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.md, horizontal: AppSpace.xs),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            SizedBox(
-              height: 26,
-              child: loading
-                  ? const Center(child: SizedBox(width: 18, height: 18, child: AppLoadingIndicator()))
-                  : Icon(selected ? Icons.check_circle_rounded : icon,
-                  color: selected ? c.primary : c.textLight, size: 24),
-            ),
-            const SizedBox(height: AppSpace.xs),
-            Text(label,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: AppType.meta(context).copyWith(color: selected ? c.primary : c.textDark, fontWeight: FontWeight.w600)),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Tab 2 · Fees
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _FeesTab extends StatelessWidget {
-  const _FeesTab();
-
-  @override
-  Widget build(BuildContext context) => AppCard(
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(_t('الرسوم انتقلت إلى صفحة الرسوم', 'Fees moved to the Fees page'), style: AppType.section(context)),
-      AppSpace.gapXs,
-      Text(
-        _t('نسب الرسوم (طرق الدفع والمنصة والضريبة) وسياسة من يتحمّلها في مكان واحد.',
-            'Fee rates (payment methods, platform, VAT) and the policy of who bears them, in one place.'),
-        style: AppType.meta(context),
-      ),
-      AppSpace.gapSm,
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: AppButton.secondary(
-          label: _t('فتح صفحة الرسوم', 'Open the Fees page'),
-          icon: Icons.percent_rounded,
-          // back from the Fees page: the platform-fee figure on this page shows the new rate at once
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFeesPage())).then((_) {
-            if (context.mounted) context.read<AdminFeeRatesProvider>().load();
-          }),
-        ),
-      ),
-    ]),
-  );
-}
-
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Method card: header (icon, summary, status, switch) that expands into the editor
@@ -369,12 +290,18 @@ class _MethodCardState extends State<_MethodCard> {
     }
     if (!v) {
       // a live method disappears from checkout at once
-      final ok = await appConfirm(
+      final ok = await showSupConfirm(
         context,
         danger: true,
-        message: _t('ستختفي «$label» من صفحة الدفع فورًا ولن يتمكن الطلاب من الدفع بها. تعطيلها؟',
-            'Students will no longer see "$label" at checkout. Disable it?'),
-        confirmLabel: _t('تعطيل', 'Disable'),
+        icon: _methodIcon(method),
+        title: 'a2i_stop_title'.tr.replaceAll('{m}', label),
+        message: 'a2i_stop_msg'.tr.replaceAll('{m}', label),
+        confirmLabel: 'a2i_stop_ok'.tr.replaceAll('{m}', label),
+        consequences: [
+          SupConsequence('a2i_stop_gone'.tr.replaceAll('{m}', label), warn: true),
+          SupConsequence('a2i_stop_kept'.tr),
+          SupConsequence('a2i_stop_back'.tr),
+        ],
       );
       if (!ok || !mounted) return;
     }
@@ -419,65 +346,58 @@ class _MethodCardState extends State<_MethodCard> {
     final summary = _summary(m, method);
     final warn = context.colors.warning;
 
+    final radius = BorderRadius.circular(AppRadius.tile);
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpace.sm),
-      decoration: _cardDecoration(context, border: enabled ? c.primary.withValues(alpha: .4) : null),
-      // Transparent Material = ink surface for the InkWell / SwitchListTiles inside the decorated box.
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: radius,
+        border: Border.all(color: c.divider, width: AppBorder.strong),
+      ),
+      // Transparent Material = ink surface for the InkWell inside the decorated box.
       child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(AppRadius.block),
+        type: MaterialType.transparency,
+        borderRadius: radius,
         clipBehavior: Clip.antiAlias,
         child: Column(children: [
           InkWell(
             onTap: () => setState(() => _open = !_open),
             child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.md, AppSpace.sm, AppSpace.md),
+              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.sm, AppSpace.sm),
               child: Row(children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: (enabled ? c.primaryFill : c.textLight).withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                  ),
-                  child: Icon(_methodIcon(method), color: enabled ? c.primary : c.textLight, size: 24),
-                ),
+                SupGlyph(_methodIcon(method), enabled ? c.kit.accent(AppAccent.sky) : KitTone(c.textLight, c.kit.well, c.textLight)),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(asStr(m['label']),
-                        style: AppType.section(context).copyWith(color: c.textDark)),
-                    const SizedBox(height: AppSpace.xxs),
+                    Text(asStr(m['label']), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
                     Row(children: [
                       if (summary.incomplete) ...[
-                        Icon(Icons.warning_amber_rounded, size: 14, color: warn),
+                        Icon(Icons.warning_amber_rounded, size: AppIconSize.xs, color: warn),
                         const SizedBox(width: AppSpace.xxs),
                       ],
                       Expanded(
-                        child: Text(summary.text,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textDirection: method == 'card' || summary.incomplete ? null : TextDirection.ltr,
-                            style: AppType.meta(context).copyWith(color: summary.incomplete ? warn : c.textLight)),
+                        // an InstaPay address reads left to right, still at the line's start
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(summary.text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textDirection: method == 'instapay' && !summary.incomplete ? TextDirection.ltr : null,
+                              style: AppType.meta(context).copyWith(color: summary.incomplete ? warn : c.textLight)),
+                        ),
                       ),
                     ]),
-                    const SizedBox(height: AppSpace.xs),
-                    AppStatusBadge(
-                        label: enabled ? 'apm_enabled'.tr : 'apm_disabled'.tr,
-                        tone: enabled ? AppTone.success : AppTone.danger,
-                        dot: true,
-                        dense: true),
                   ]),
                 ),
                 const SizedBox(width: AppSpace.xs),
                 AppSwitch(
                   value: enabled,
-                  activeColor: c.primary,
+                  semanticLabel: '${enabled ? 'apm_enabled'.tr : 'apm_disabled'.tr} ${asStr(m['label'])}',
                   onChanged: _busy ? null : (v) => _toggle(p, method, asStr(m['label']), v, summary.incomplete),
                 ),
                 AnimatedRotation(
                   turns: _open ? .5 : 0,
-                  duration: const Duration(milliseconds: 200),
+                  duration: AppMotion.of(context).fast,
                   child: Icon(Icons.expand_more_rounded, color: c.textLight),
                 ),
               ]),

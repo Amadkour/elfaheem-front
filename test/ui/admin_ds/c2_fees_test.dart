@@ -101,13 +101,10 @@ void main() {
     expect(api.calls.where((c) => c.method == 'PUT' && c.path.endsWith('/fees/policy')), hasLength(1));
   });
 
-  testWidgets('Payment methods: the Fees tab is a link card that opens the Fees page (Rates)', (tester) async {
+  testWidgets('Payment methods: the hero button opens the Fees page (Rates)', (tester) async {
     await pump(tester, const AdminPaymentsPage());
-    await tester.tap(find.text('admin_fee_rates'.tr).first);
-    await finFrames(tester, 6);
-    expect(find.text('Fees moved to the Fees page'), findsOneWidget);
     expect(find.text('Platform fee'), findsOneWidget, reason: 'only the KPI, no rate editor is drawn here any more');
-    await tester.tap(find.text('Open the Fees page'));
+    await tester.tap(find.text('Fees are on the Fees page'));
     await finFrames(tester, 10);
     expect(find.byType(AdminFeesPage), findsOneWidget);
     expect(stackIndex(tester), 0);
