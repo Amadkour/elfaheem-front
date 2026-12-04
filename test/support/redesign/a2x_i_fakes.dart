@@ -59,7 +59,69 @@ Map<String, dynamic> a2iMethods() => {
       ],
     };
 
+Map<String, dynamic> _rule(int id, String trigger, String kind, double value, bool active,
+        {String? scope, int? from, int? to, int? threshold, String? window, int? cap, double? budget, int days = 14}) =>
+    {
+      'id': id,
+      'trigger': trigger,
+      'scope_kind': scope,
+      'rank_from': from,
+      'rank_to': to,
+      'threshold': threshold,
+      'window': window,
+      'reward_kind': kind,
+      'value': value,
+      'currency': 'EGP',
+      'applies_to': 'any',
+      'valid_days': days,
+      'per_user_month_cap': cap,
+      'month_budget': budget,
+      'active': active,
+    };
+
+Map<String, dynamic> _user(int id, String name) => {'id': id, 'name': name, 'username': 'u$id'};
+
+Map<String, dynamic> _coupon(int id, String code, String status, String kind, double value, String user, {String? expires}) => {
+      'id': id,
+      'code': code,
+      'status': status,
+      'kind': kind,
+      'value': value,
+      'currency': 'EGP',
+      'applies_to': 'any',
+      'source': 'champion_weekly',
+      'issued_at': '2026-11-20T10:00:00',
+      'expires_at': expires,
+      'user': _user(id, user),
+    };
+
+Map<String, FakeHandler> a2iRewardsRoutes() => {
+      'GET /api/v1/admin/rewards/rules': (_) => {
+            'items': [
+              _rule(1, 'champion_weekly', 'coupon_percent', 20, true, scope: 'platform', from: 1, to: 3, cap: 1, budget: 5000),
+              _rule(2, 'referrals', 'coupon_amount', 50, true, threshold: 3, window: 'month', days: 14),
+              _rule(3, 'referee_welcome', 'points', 200, true),
+              _rule(4, 'shares', 'coupon_percent', 10, false, threshold: 20, window: 'week'),
+            ],
+          },
+      'GET /api/v1/admin/rewards/coupons': (o) => o.queryParameters['limit'] == 1
+          ? {'items': <Object>[], 'total': 320, 'has_more': true}
+          : {
+              'items': [
+                _coupon(1, 'WEEK-7Q2K', 'active', 'percent', 20, 'ريم الحربي', expires: '2026-12-08T10:00:00'),
+                _coupon(2, 'INV-33AB', 'locked', 'amount', 50, 'فيصل العنزي'),
+                _coupon(3, 'HAND-0912', 'redeemed', 'amount', 100, 'سلمى الزهراني'),
+                _coupon(4, 'WEEK-4M8P', 'revoked', 'percent', 20, 'عمر الدوسري'),
+              ],
+              'total': 4,
+              'has_more': false,
+            },
+      'GET /api/v1/admin/rewards/referrals': (_) => {'items': <Object>[], 'total': 3, 'has_more': false},
+      'GET /api/v1/admin/rewards/champions': (_) => {'items': <Object>[], 'total': 0, 'has_more': false},
+    };
+
 Map<String, FakeHandler> a2iRoutes() => {
+      ...a2iRewardsRoutes(),
       'GET /api/v1/admin/fees': (_) => a2iFees(),
       'GET /api/v1/admin/settings': (_) => {'default_payment_provider': 'moyasar', 'platform_fee_percent': 15, 'max_devices': 2},
       'GET /api/v1/admin/payment-methods': (_) => a2iMethods(),

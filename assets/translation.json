@@ -28525,5 +28525,21 @@
   "a2i_subs_off_ok": {"en": "Make it optional", "ar": "خلّيه اختياري"},
   "a2i_subs_on_warn": {"en": "Students without an active subscription lose access to every course", "ar": "الطالب اللي مالوش اشتراك ساري هيتقفل عليه كل الدورات"},
   "a2i_subs_off_ok_line": {"en": "Every student can open the courses they joined", "ar": "كل طالب هيقدر يفتح الدورات اللي اشترك فيها"},
-  "a2i_subs_current_kept": {"en": "Current subscriptions stay as they are", "ar": "الاشتراكات الحالية هتفضل زي ما هي"}
+  "a2i_subs_current_kept": {"en": "Current subscriptions stay as they are", "ar": "الاشتراكات الحالية هتفضل زي ما هي"},
+  "a2i_n_of_m": {"en": "{n} of {m}", "ar": "{n} من {m}"},
+  "a2i_rules_on": {"en": "Rules running", "ar": "قواعد شغّالة"},
+  "a2i_coupons_active": {"en": "Active coupons", "ar": "قسيمة نشطة"},
+  "a2i_refs_review": {"en": "Referrals to review", "ar": "دعوات للمراجعة"},
+  "a2i_points_tab": {"en": "Points", "ar": "النقاط"},
+  "a2i_bal_title": {"en": "The difference between the student's balances", "ar": "الفرق بين أرصدة الطالب"},
+  "a2i_bal_points": {"en": "Points", "ar": "النقاط"},
+  "a2i_bal_points_line": {"en": "Topped up with money or earned; spent on minutes and the store", "ar": "بتتشحن بفلوس أو بتتكسب، وبتتصرف على الدقايق والمتجر"},
+  "a2i_bal_coins": {"en": "Game coins", "ar": "عملات الألعاب"},
+  "a2i_bal_coins_line": {"en": "Earned by playing only; never turned into money", "ar": "بتتكسب باللعب بس، ومش بتتحول لفلوس"},
+  "a2i_bal_rank": {"en": "Ranking points", "ar": "نقاط الترتيب"},
+  "a2i_bal_rank_line": {"en": "For champions and places; never spent", "ar": "للأبطال والمراكز، ومش بتتصرف"},
+  "a2i_bal_coupons": {"en": "Coupons", "ar": "القسائم"},
+  "a2i_bal_coupons_line": {"en": "A discount, an amount or a percent, on a purchase", "ar": "خصم بقيمة أو نسبة على الشراء"},
+  "a2i_points_page_line": {"en": "Top-ups waiting, every user's balance, the package price and the included minutes.", "ar": "طلبات الشحن المستنية، رصيد كل مستخدم، سعر الباقة والدقايق المشمولة."},
+  "a2i_points_open": {"en": "Open points and wallets", "ar": "افتح النقاط والمحافظ"}
 }

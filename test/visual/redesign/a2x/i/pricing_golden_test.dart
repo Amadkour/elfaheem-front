@@ -13,6 +13,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_fee_rates.dart';
 import 'package:flutter_education_app/features/admin/admin_fees_page.dart';
 import 'package:flutter_education_app/features/admin/admin_payment_page.dart';
+import 'package:flutter_education_app/features/admin/rewards/admin_rewards_page.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_parts_d.dart' show SupConfirmView, SupConsequence;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -100,4 +101,11 @@ void main() {
         onCancel: () {},
         onConfirm: () {},
       ))));
+  testWidgets('rewards rules', (t) => render(t, 'rewards_rules', () => const AdminRewardsPage(), langs: ['ar', 'en']));
+  testWidgets('rewards coupons', (t) => render(t, 'rewards_coupons', () => const AdminRewardsPage(), act: (t) async {
+        await t.tap(find.text('القسائم').first);
+      }));
+  testWidgets('rewards points', (t) => render(t, 'rewards_points', () => const AdminRewardsPage(), act: (t) async {
+        await t.tap(find.text('النقاط').first);
+      }));
 }
