@@ -44,12 +44,22 @@ abstract class EduActions {
 
 /// The whole page body from plain values.
 class EduLevelsBody extends StatefulWidget {
-  const EduLevelsBody({super.key, required this.countries, required this.country, required this.tree, required this.actions});
+  const EduLevelsBody({
+    super.key,
+    required this.countries,
+    required this.country,
+    required this.tree,
+    required this.actions,
+    this.tab,
+  });
 
   final List<EduCountryRow> countries;
   final String country;
   final EduTree? tree;
   final EduActions actions;
+
+  /// One tab only, chosen by the page's own tabs (no tax card, no tab row); null = the body's own tab row.
+  final EduTab? tab;
 
   @override
   State<EduLevelsBody> createState() => _EduLevelsBodyState();
@@ -64,21 +74,24 @@ class _EduLevelsBodyState extends State<EduLevelsBody> {
   @override
   Widget build(BuildContext context) {
     final tree = widget.tree;
+    final fixed = widget.tab;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _CountryBar(countries: widget.countries, value: widget.country, actions: widget.actions),
-      if (tree != null) ...[AppSpace.gapSm, EduTaxCard(country: tree.country, onEdit: widget.actions.editTax)],
-      AppSpace.gapSm,
-      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        for (final tb in EduTab.values)
-          _tab == tb
-              ? AppButton.tonal(label: _tabLabel(tb), onPressed: () {}, size: AppButtonSize.sm)
-              : AppButton.ghost(label: _tabLabel(tb), onPressed: () => setState(() => _tab = tb), size: AppButtonSize.sm),
-      ]),
+      if (fixed == null) ...[
+        if (tree != null) ...[AppSpace.gapSm, EduTaxCard(country: tree.country, onEdit: widget.actions.editTax)],
+        AppSpace.gapSm,
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          for (final tb in EduTab.values)
+            _tab == tb
+                ? AppButton.tonal(label: _tabLabel(tb), onPressed: () {}, size: AppButtonSize.sm)
+                : AppButton.ghost(label: _tabLabel(tb), onPressed: () => setState(() => _tab = tb), size: AppButtonSize.sm),
+        ]),
+      ],
       AppSpace.gapMd,
       if (tree == null)
         const AppListSkeleton(items: 4)
       else
-        switch (_tab) {
+        switch (fixed ?? _tab) {
           EduTab.stages => _stages(context, tree),
           EduTab.subjects => _subjects(context, tree),
           EduTab.areas => _areas(context, tree),
@@ -125,10 +138,53 @@ class _EduLevelsBodyState extends State<EduLevelsBody> {
         AppSpace.gapMd,
         Expanded(
           flex: 3,
-          child: selected == null ? const SizedBox() : AppSectionCard(title: selected.name(_ar), child: _grades(context, selected)),
+          child: selected == null
+              ? const SizedBox()
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  AppSectionCard(
+                    title: t('صفوف ${selected.name(_ar)}', 'Grades of ${selected.name(_ar)}'),
+                    child: _grades(context, selected),
+                  ),
+                  AppSpace.gapMd,
+                  _gradeSubjects(context, tree, selected),
+                ]),
         ),
       ]);
     });
+  }
+
+  /// Under a stage's grades on a wide screen: each grade's subjects as pills, tap a grade to change them.
+  Widget _gradeSubjects(BuildContext context, EduTree tree, EduRow stage) {
+    final c = context.colors;
+    final names = {for (final s in tree.subjects) s.id: s.name(_ar)};
+    return AppSectionCard(
+      title: t('مواد الصفوف', 'Subjects per grade'),
+      subtitle: t('اضغط الصف لتغيير مواده.', 'Tap a grade to change its subjects.'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final g in stage.children) ...[
+          Row(children: [
+            Expanded(child: Text(g.name(_ar), style: AppType.bodyStrong(context))),
+            AppButton.ghost(
+              label: t('المواد', 'Subjects'),
+              icon: Icons.edit_rounded,
+              size: AppButtonSize.sm,
+              onPressed: () => widget.actions.pickGradeSubjects(g),
+            ),
+          ]),
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            if (g.subjectIds.isEmpty) Text(t('لا مواد بعد', 'No subjects yet'), style: AppType.meta(context)),
+            for (final id in g.subjectIds)
+              if (names[id] != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+                  decoration: BoxDecoration(color: c.kit.well, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                  child: Text(names[id]!, style: AppType.label(context)),
+                ),
+          ]),
+          AppSpace.gapSm,
+        ],
+      ]),
+    );
   }
 
   Widget _grades(BuildContext context, EduRow stage, {bool indent = false}) {
@@ -325,7 +381,10 @@ class _RowCard extends StatelessWidget {
 // ═════════════════════════════════════════════════════════════════════════════
 
 class AdminEduLevelsPage extends StatefulWidget {
-  const AdminEduLevelsPage({super.key});
+  const AdminEduLevelsPage({super.key, this.initialTab = 0});
+
+  /// 0 stages & grades, 1 subjects, 2 areas, 3 currency & VAT.
+  final int initialTab;
 
   @override
   State<AdminEduLevelsPage> createState() => _AdminEduLevelsPageState();
@@ -523,30 +582,73 @@ class _AdminEduLevelsPageState extends State<AdminEduLevelsPage> implements EduA
     }, t('حُفظت إعدادات الضريبة', 'VAT settings saved')), reloadCountries: true);
   }
 
+  late int _tab = widget.initialTab;
+
+  Widget _scroll(BuildContext context, List<Widget> children) => _failed
+      ? AppEmpty(
+          icon: Icons.cloud_off_rounded,
+          title: t('تعذّر التحميل', 'Could not load'),
+          actionLabel: t('إعادة المحاولة', 'Retry'),
+          onAction: () {
+            setState(() => _failed = false);
+            _load();
+          })
+      : ListView(padding: SupPage.bodyPadding(context), children: children);
+
+  Widget _body(BuildContext context, EduTab tab) => _scroll(context, [
+        EduLevelsBody(countries: _countries, country: _country, tree: _tree, actions: this, tab: tab),
+      ]);
+
   @override
   Widget build(BuildContext context) {
+    final tr = _tree;
+    final grades = tr == null ? 0 : tr.stages.fold<int>(0, (n, s) => n + s.children.length);
+    String n(int v) => tr == null ? '—' : '$v';
     return SupPage(
-        kicker: 'a2_platform_kicker'.tr, headline: 'a2_levels_head'.tr, line: 'a2_levels_line'.tr,
-        width: AppWidth.content,
-        title: t('المراحل الدراسية', 'Education levels'),
-        helpPageId: 'admin.edu_levels',
-        onRefresh: _load,
-        body: _failed
-          ? AppEmpty(
-              icon: Icons.cloud_off_rounded,
-              title: t('تعذّر التحميل', 'Could not load'),
-              actionLabel: t('إعادة المحاولة', 'Retry'),
-              onAction: () {
-                setState(() => _failed = false);
-                _load();
-              })
-          : AppRefresh(
-              onRefresh: _load,
-              child: ListView(padding: const EdgeInsets.only(bottom: AppSpace.xxl), children: [
-                EduLevelsBody(countries: _countries, country: _country, tree: _tree, actions: this),
-              ]),
-            ),
-      );
+      kicker: 'a2d_levels_kicker'.tr,
+      headline: 'a2_levels_head'.tr,
+      line: 'a2_levels_line'.tr,
+      width: AppWidth.content,
+      title: t('المراحل الدراسية', 'Education levels'),
+      helpPageId: 'admin.edu_levels',
+      onRefresh: _load,
+      actions: [
+        SupHeroButton(
+          key: const ValueKey('edu.add_stage'),
+          label: t('إضافة مرحلة', 'Add stage'),
+          icon: Icons.add_rounded,
+          onTap: tr == null ? null : () => add(EduKind.stage),
+        ),
+        SupMoreButton(items: [
+          SupMenuItem(label: t('إضافة دولة', 'Add country'), icon: Icons.public_rounded, onTap: addCountry),
+          SupMenuItem(label: t('أسماء المستويين', 'Level names'), icon: Icons.label_outline_rounded, onTap: editLabels),
+        ]),
+      ],
+      stats: [
+        AppHeroStat(value: n(tr?.stages.length ?? 0), label: 'a2d_lv_stat_stages'.tr),
+        AppHeroStat(value: n(grades), label: 'a2d_lv_stat_grades'.tr),
+        AppHeroStat(value: n(tr?.subjects.length ?? 0), label: 'a2d_lv_stat_subjects'.tr),
+        AppHeroStat(value: n(tr?.areas.length ?? 0), label: 'a2d_lv_stat_areas'.tr),
+      ],
+      tabs: [
+        supTab(t('المراحل والصفوف', 'Stages & grades')),
+        supTab(t('المواد', 'Subjects')),
+        supTab(t('المناطق', 'Areas')),
+        supTab(t('العملة والضريبة', 'Currency & VAT')),
+      ],
+      tab: _tab,
+      onTab: (i) => setState(() => _tab = i),
+      body: SupTabStack(index: _tab, children: [
+        _body(context, EduTab.stages),
+        _body(context, EduTab.subjects),
+        _body(context, EduTab.areas),
+        _scroll(context, [
+          _CountryBar(countries: _countries, value: _country, actions: this),
+          AppSpace.gapMd,
+          if (tr == null) const AppListSkeleton(items: 2) else EduTaxPanel(country: tr.country, onEdit: editTax),
+        ]),
+      ]),
+    );
   }
 }
 
@@ -794,6 +896,87 @@ class _EduTaxSheetState extends State<EduTaxSheet> {
           ]),
         ]),
       ),
+    );
+  }
+}
+
+/// The Currency & VAT tab (plain values): the country's currency, its VAT rule, and a worked example of what a
+/// price of 100 becomes. The values come from the server; Edit opens [EduTaxSheet].
+class EduTaxPanel extends StatelessWidget {
+  const EduTaxPanel({super.key, required this.country, required this.onEdit});
+
+  final EduCountryRow country;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final cur = country.currency ?? t('بلا عملة', 'No currency');
+    final v = country.vatPercent;
+    final incl = country.pricesIncludeVat;
+    final money = country.currency == null ? '' : ' ${country.currency}';
+    final String rule;
+    final List<(String, String)> lines;
+    if (v <= 0) {
+      rule = t('بلا ضريبة قيمة مضافة', 'No VAT');
+      lines = [(t('السعر', 'Price'), '100$money'), (t('يدفع الطالب', 'The student pays'), '100$money')];
+    } else if (incl) {
+      final base = 100 / (1 + v / 100);
+      rule = t('الأسعار شاملة الضريبة', 'Prices include VAT');
+      lines = [
+        (t('السعر المكتوب', 'Price entered'), '100$money'),
+        (t('منها الضريبة', 'Of which VAT'), '${EduTaxCard.pct(100 - base)}$money'),
+        (t('يدفع الطالب', 'The student pays'), '100$money'),
+      ];
+    } else {
+      rule = t('الضريبة تُضاف على السعر', 'VAT added on top');
+      lines = [
+        (t('السعر المكتوب', 'Price entered'), '100$money'),
+        (t('الضريبة', 'VAT'), '${EduTaxCard.pct(v)}$money'),
+        (t('يدفع الطالب', 'The student pays'), '${EduTaxCard.pct(100 + v)}$money'),
+      ];
+    }
+    Widget fact(String label, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: AppType.meta(context)),
+          const SizedBox(height: AppSpace.xxs / 2),
+          Text(value, style: AppType.bodyStrong(context)),
+        ]);
+    return AppSectionCard(
+      title: t('العملة والضريبة في ${country.name(AppConfig.lang == 'ar')}', 'Currency & VAT in ${country.name(AppConfig.lang == 'ar')}'),
+      subtitle: t('يستخدمها المتجر لحساب السعر النهائي في هذه الدولة.', 'The store uses them to work out final prices in this country.'),
+      actions: [
+        AppButton.tonal(
+          key: const ValueKey('edu.tax.edit'),
+          label: t('تعديل', 'Edit'),
+          icon: Icons.edit_rounded,
+          size: AppButtonSize.sm,
+          onPressed: onEdit,
+        ),
+      ],
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Wrap(spacing: AppSpace.xl, runSpacing: AppSpace.sm, children: [
+          fact(t('العملة', 'Currency'), cur),
+          fact(t('نسبة الضريبة', 'VAT rate'), v <= 0 ? '0%' : '${EduTaxCard.pct(v)}%'),
+          fact(t('طريقة الحساب', 'How it applies'), rule),
+        ]),
+        AppSpace.gapMd,
+        Container(
+          padding: AppSpace.card,
+          decoration: BoxDecoration(color: c.kit.well, borderRadius: BorderRadius.circular(AppRadius.tile)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(t('مثال', 'Example'), style: AppType.label(context)),
+            AppSpace.gapXs,
+            for (var i = 0; i < lines.length; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+                child: Row(children: [
+                  Expanded(child: Text(lines[i].$1, style: i == lines.length - 1 ? AppType.bodyStrong(context) : AppType.body(context))),
+                  Text(lines[i].$2, style: i == lines.length - 1 ? AppType.bodyStrong(context) : AppType.body(context)),
+                ]),
+              ),
+          ]),
+        ),
+      ]),
     );
   }
 }

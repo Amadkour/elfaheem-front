@@ -202,3 +202,77 @@ Map<String, dynamic> a2dAuthSettings() => {
 Map<String, FakeHandler> a2dAuthRoutes() => {
       'GET /api/v1/admin/settings': (_) => a2dAuthSettings(),
     };
+
+// ── education levels (SupPlatform screen=levels) ─────────────────────────────
+
+Map<String, dynamic> _eg() => {
+      'code': 'EG',
+      'name_ar': 'مصر',
+      'name_en': 'Egypt',
+      'currency': 'EGP',
+      'vat_percent': 14,
+      'prices_include_vat': true,
+      'geo_labels': {
+        '1': {'ar': 'محافظة', 'en': 'Governorate'},
+        '2': {'ar': 'مركز', 'en': 'District'},
+      },
+    };
+
+Map<String, dynamic> _row(int id, String ar, String en, {List<int> subjects = const [], int? parent, bool active = true}) => {
+      'id': id,
+      'key': 'k$id',
+      'name_ar': ar,
+      'name_en': en,
+      'active': active,
+      'subject_ids': subjects,
+      'parent_id': ?parent,
+    };
+
+/// GET /api/v1/admin/edu/catalog?country=EG: three stages, nine grades, six subjects, three governorates.
+Map<String, dynamic> a2dEduCatalog() => {
+      'country': _eg(),
+      'stages': [
+        {
+          ..._row(1, 'المرحلة الابتدائية', 'Primary'),
+          'grades': [
+            for (var i = 1; i <= 3; i++) _row(10 + i, 'الصف $i الابتدائي', 'Grade $i', subjects: [100, 101, 102]),
+          ],
+        },
+        {
+          ..._row(2, 'المرحلة الإعدادية', 'Preparatory'),
+          'grades': [
+            for (var i = 1; i <= 3; i++) _row(20 + i, 'الصف $i الإعدادي', 'Prep $i', subjects: [100, 101, 102, 103]),
+          ],
+        },
+        {
+          ..._row(3, 'المرحلة الثانوية', 'Secondary'),
+          'grades': [
+            _row(31, 'الصف الأول الثانوي', 'Secondary 1', subjects: [100, 101, 103, 104]),
+            _row(32, 'الصف الثاني الثانوي', 'Secondary 2', subjects: [100, 104, 105]),
+            _row(33, 'الصف الثالث الثانوي', 'Secondary 3', active: false),
+          ],
+        },
+      ],
+      'subjects': [
+        _row(100, 'الرياضيات', 'Mathematics'),
+        _row(101, 'اللغة العربية', 'Arabic'),
+        _row(102, 'العلوم', 'Science'),
+        _row(103, 'اللغة الإنجليزية', 'English'),
+        _row(104, 'الفيزياء', 'Physics'),
+        _row(105, 'الكيمياء', 'Chemistry'),
+      ],
+      'areas': [
+        _row(200, 'القاهرة', 'Cairo'),
+        _row(201, 'مدينة نصر', 'Nasr City', parent: 200),
+        _row(202, 'الجيزة', 'Giza'),
+        _row(203, 'الإسكندرية', 'Alexandria'),
+      ],
+    };
+
+Map<String, FakeHandler> a2dEduRoutes() => {
+      'GET /api/v1/admin/edu/countries': (_) => [
+            _eg(),
+            {'code': 'SA', 'name_ar': 'السعودية', 'name_en': 'Saudi Arabia', 'active': false},
+          ],
+      'GET /api/v1/admin/edu/catalog': (_) => a2dEduCatalog(),
+    };
