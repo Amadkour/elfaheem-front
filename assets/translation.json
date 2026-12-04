@@ -27839,5 +27839,22 @@
   "s7m_pay_points_sub": {"en": "You need {n} points", "ar": "تحتاج {n} نقطة"},
   "s7a_gs_kicker": {"en": "Welcome", "ar": "هلا فيك"},
   "s7a_gs_hero": {"en": "Try first, sign up when you're sure", "ar": "جرّب أول، وسجّل لما تقتنع"},
-  "s7a_gs_squiggle": {"en": "sure", "ar": "تقتنع"}
+  "s7a_gs_squiggle": {"en": "sure", "ar": "تقتنع"},
+  "s7e_flag_save": {"en": "Save for review", "ar": "احفظه للمراجعة"},
+  "s7e_flag_saved": {"en": "Saved for review", "ar": "محفوظ للمراجعة"},
+  "s7e_match_hint": {"en": "Tap an item, then its match", "ar": "اضغط عنصر، وبعدها اللي يقابله"},
+  "s7e_upload_title": {"en": "Take a photo of your answer or upload it", "ar": "صوّر حلّك أو ارفعه"},
+  "s7e_upload_pick": {"en": "Choose a photo or a file", "ar": "اختر صورة أو ملف"},
+  "s7e_upload_done": {"en": "Uploaded ✓", "ar": "ارتفع ✓"},
+  "s7e_upload_change": {"en": "Change it", "ar": "غيّره"},
+  "s7e_paper_note": {"en": "You answer this question on paper in class. Nothing to do here.", "ar": "هذا السؤال تحلّه على الورق في الفصل. ما تحتاج تسوي شي هنا."},
+  "s7e_words_saved": {"en": "{w}, saved", "ar": "{w}، محفوظة"},
+  "s7e_grid_title": {"en": "Questions", "ar": "الأسئلة"},
+  "s7e_grid_count": {"en": "Answered {n} of {m}", "ar": "جاوبت {n} من {m}"},
+  "s7e_grid_answered": {"en": "Question {n}, answered", "ar": "سؤال {n}، جاوبته"},
+  "s7e_grid_left": {"en": "Question {n}, not answered", "ar": "سؤال {n}، باقي"},
+  "s7e_legend_answered": {"en": "Answered", "ar": "جاوبته"},
+  "s7e_legend_left": {"en": "Left", "ar": "باقي"},
+  "s7e_legend_saved": {"en": "For review", "ar": "للمراجعة"},
+  "s7e_hand_in": {"en": "Hand in the exam", "ar": "سلّم الاختبار"}
 }
