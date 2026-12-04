@@ -369,17 +369,21 @@ Widget supGridOf(double width, List<Widget> children, {double min = AppWidth.chi
 
 /// A card's title row: the title in the section face, an optional thing at the end.
 class SupCardHead extends StatelessWidget {
-  const SupCardHead(this.title, {super.key, this.trailing, this.icon});
+  const SupCardHead(this.title, {super.key, this.trailing, this.icon, this.step});
 
   final String title;
   final Widget? trailing;
   final IconData? icon;
+
+  /// A numbered step (the reference's `1 · 2 · 3` circles) before the title.
+  final int? step;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: AppSpace.sm),
         child: Row(children: [
           if (icon != null) ...[SupGlyph(icon!), AppSpace.gapSm],
+          if (step != null) ...[SupStep(step!), AppSpace.gapSm],
           Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
           if (trailing != null) ...[AppSpace.gapSm, Flexible(child: trailing!)],
         ]),
@@ -388,20 +392,40 @@ class SupCardHead extends StatelessWidget {
 
 /// A plain card with a [SupCardHead] (no icon well, the reference's `.k-card` + `.k-ch`).
 class SupBox extends StatelessWidget {
-  const SupBox({super.key, required this.title, required this.children, this.trailing, this.icon});
+  const SupBox({super.key, required this.title, required this.children, this.trailing, this.icon, this.step});
 
   final String title;
   final Widget? trailing;
   final IconData? icon;
+  final int? step;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          SupCardHead(title, trailing: trailing, icon: icon),
+          SupCardHead(title, trailing: trailing, icon: icon, step: step),
           ...children,
         ]),
       );
+}
+
+/// A step number in the role's filled circle.
+class SupStep extends StatelessWidget {
+  const SupStep(this.n, {super.key});
+
+  final int n;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: AppIconSize.xl,
+      height: AppIconSize.xl,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle),
+      child: Text('$n', style: AppType.meta(context).copyWith(color: c.onHero, fontWeight: FontWeight.w800)),
+    );
+  }
 }
 
 /// A status pill on the hero (`.su-pill`): a dot (ok: the success mark, else the warning) and a short label.

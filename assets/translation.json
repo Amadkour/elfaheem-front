@@ -28616,5 +28616,10 @@
   "a2j_cd_methods": {"en": "Allowed payment methods", "ar": "طرق الدفع المسموحة"},
   "a2j_cd_methods_d": {"en": "At least one", "ar": "لازم واحدة على الأقل"},
   "a2j_cd_cards": {"en": "Cards", "ar": "بطاقات"},
-  "a2j_cd_state": {"en": "Course state", "ar": "حالة الدورة"}
+  "a2j_cd_state": {"en": "Course state", "ar": "حالة الدورة"},
+  "a2j_msg_how": {"en": "How should it reach them?", "ar": "توصلهم إزاي؟"},
+  "a2j_msg_preview": {"en": "Preview", "ar": "المعاينة"},
+  "a2j_msg_preview_title": {"en": "Your title shows here", "ar": "العنوان بتاعك هيظهر هنا"},
+  "a2j_msg_preview_body": {"en": "Type the message and see how it lands before you send.", "ar": "اكتب الرسالة وشوف شكلها قبل ما تبعت."},
+  "a2j_msg_preview_open": {"en": "Open", "ar": "افتح"}
 }

@@ -292,13 +292,6 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final sup = _superHere(context);
-    Widget chips<T>(List<(T, String)> opts, T value, ValueChanged<T> on) => Wrap(
-          spacing: AppSpace.xs,
-          runSpacing: AppSpace.xs,
-          children: [
-            for (final o in opts) AppChoiceChip(label: o.$2, selected: value == o.$1, onTap: () => on(o.$1)),
-          ],
-        );
 
     Widget pickerBtn(String text, IconData icon, VoidCallback on) => Align(
           alignment: AlignmentDirectional.centerStart,
@@ -311,13 +304,13 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
 
     // who: the audiences as choice cards, the whole-role ones with their size
     final opts = [
-      ('all_students', 'admin_all_students'.tr),
-      ('all_teachers', 'admin_all_teachers'.tr),
-      ('course', 'a1_course_students'.tr),
-      ('student', 'admin_one_student'.tr),
-      ('teacher', 'admin_one_teacher'.tr),
+      ('all_students', 'admin_all_students'.tr, Icons.groups_rounded),
+      ('course', 'a1_course_students'.tr, Icons.menu_book_rounded),
+      ('student', 'admin_one_student'.tr, Icons.person_rounded),
+      ('all_teachers', 'admin_all_teachers'.tr, Icons.school_rounded),
+      ('teacher', 'admin_one_teacher'.tr, Icons.person_pin_rounded),
     ];
-    final who = SupBox(title: 'a1_msg_who'.tr, children: [
+    final who = SupBox(step: 1, title: 'a1_msg_who'.tr, children: [
       LayoutBuilder(
         builder: (context, box) => supGridOf(
           box.maxWidth,
@@ -326,6 +319,7 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
               SupOption(
                 key: ValueKey('admin.msg.audience.${o.$1}'),
                 title: o.$2,
+                icon: o.$3,
                 figure: _counts[o.$1] == null ? null : '${_counts[o.$1]}',
                 figureUnit: _counts[o.$1] == null ? null : 'a2e_ads_bc_people'.tr,
                 subtitle: _counts.containsKey(o.$1) ? null : 'a2e_ads_bc_pick'.tr,
@@ -352,19 +346,34 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
       ],
     ]);
 
-    final message = SupBox(title: 'admin_message_2'.tr, children: [
-      AppFieldLabel('admin_how_it_appears'.tr),
-      chips<String>(
-        [
-          ('notification', 'admin_notification'.tr),
-          ('email', 'admin_e_mail'.tr),
-          ('dialog', 'admin_dialog'.tr),
-          ('dialog_action', 'admin_dialog_button'.tr),
-        ],
-        _display,
-        (v) => setState(() => _display = v),
+    // how: the four ways as choice cards with their glyph
+    final how = SupBox(step: 2, title: 'a2j_msg_how'.tr, children: [
+      LayoutBuilder(
+        builder: (context, box) => supGridOf(
+          box.maxWidth,
+          [
+            for (final o in [
+              ('email', 'admin_e_mail'.tr, Icons.mail_outline_rounded),
+              ('notification', 'admin_notification'.tr, Icons.notifications_none_rounded),
+              ('dialog', 'admin_dialog'.tr, Icons.web_asset_rounded),
+              ('dialog_action', 'admin_dialog_button'.tr, Icons.ads_click_rounded),
+            ])
+              SupOption(
+                key: ValueKey('admin.msg.display.${o.$1}'),
+                title: o.$2,
+                icon: o.$3,
+                selected: _display == o.$1,
+                onTap: () => setState(() => _display = o.$1),
+              ),
+          ],
+          min: AppWidth.chip * .7,
+          max: 4,
+          gap: AppSpace.xs,
+        ),
       ),
-      AppSpace.gapMd,
+    ]);
+
+    final message = SupBox(step: 3, title: 'admin_message_2'.tr, children: [
       AppField(
         controller: _title,
         label: t('العنوان', 'Title'),
@@ -503,7 +512,7 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
       body: ListView(
         padding: AdminPage.bodyPadding(context),
         children: [
-          SupSplit(main: [who, message], side: [reachCard, lastCard]),
+          SupSplit(main: [who, how, message], side: [_preview(context), reachCard, lastCard]),
         ],
       ),
     );
@@ -511,6 +520,56 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
 }
 
 /// Searchable list for the admin endpoints that return `{items: [{id, name, ...}]}`; more pages load as it scrolls.
+/// The preview card of the side column (reference AdmPeople message 030): the message as it will land, a
+/// notification, an e-mail or a window with its button.
+extension on _AdminSendMessagePageState {
+  Widget _preview(BuildContext context) {
+    final c = context.colors;
+    final title = _title.text.trim().isEmpty ? 'a2j_msg_preview_title'.tr : _title.text.trim();
+    final body = _body.text.trim().isEmpty ? 'a2j_msg_preview_body'.tr : _body.text.trim();
+    final dialog = _display == 'dialog' || _display == 'dialog_action';
+    final button = _label.text.trim().isEmpty ? 'a2j_msg_preview_open'.tr : _label.text.trim();
+    return SupBox(
+      key: const ValueKey('admin.msg.preview'),
+      title: 'a2j_msg_preview'.tr,
+      trailing: AppStatusBadge(label: _displayLabel(_display), tone: AppTone.info, dense: true),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(AppSpace.md),
+          decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.tile)),
+          child: Container(
+            padding: const EdgeInsets.all(AppSpace.sm),
+            decoration: BoxDecoration(
+              color: c.cardBg,
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              boxShadow: AppElevation.of(context, 2),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                Icon(
+                  _display == 'email' ? Icons.mail_outline_rounded : (dialog ? Icons.web_asset_rounded : Icons.notifications_none_rounded),
+                  size: AppIconSize.sm,
+                  color: c.primary,
+                ),
+                const SizedBox(width: AppSpace.xs),
+                Expanded(
+                  child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+                ),
+              ]),
+              const SizedBox(height: AppSpace.xxs),
+              Text(body, maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              if (_display == 'dialog_action') ...[
+                const SizedBox(height: AppSpace.sm),
+                IgnorePointer(child: AppButton.primary(label: button, expand: true, onPressed: () {})),
+              ],
+            ]),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _PickerSheet extends StatefulWidget {
   const _PickerSheet({
     required this.api,
