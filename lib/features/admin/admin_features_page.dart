@@ -399,7 +399,7 @@ class _AdminFeaturesPageState extends State<AdminFeaturesPage> {
       key: ValueKey('features.row.${f['key']}'),
       onTap: () => _openDetail(f),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm - AppSpace.xxs / 2),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm - AppSpace.hair),
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
         child: Row(children: [
           Expanded(flex: 20, child: _nameCell(context, f)),
@@ -440,7 +440,7 @@ class _AdminFeaturesPageState extends State<AdminFeaturesPage> {
           borderRadius: radius,
           onTap: () => _openDetail(f),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md - AppSpace.xxs / 2, AppSpace.sm, AppSpace.md - AppSpace.xxs / 2, AppSpace.xxs),
+            padding: const EdgeInsets.fromLTRB(AppSpace.md - AppSpace.hair, AppSpace.sm, AppSpace.md - AppSpace.hair, AppSpace.xxs),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(child: _nameCell(context, f)),

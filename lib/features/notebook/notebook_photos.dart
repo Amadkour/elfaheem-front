@@ -68,6 +68,7 @@ class NotebookPhotoPrint extends StatelessWidget {
     final c = context.colors;
     final h = NotebookPrint.height(width);
     final m = width * NotebookPrint.margin;
+    final corner = m / 2; // the sheet's corner: half its margin
     final pin = (width * NotebookPrint.pin).clamp(NotebookPrint.minPin, NotebookPrint.maxPin).toDouble();
     final placeholder = ColoredBox(
       color: c.kit.track,
@@ -100,7 +101,7 @@ class NotebookPhotoPrint extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(m, m, m, 0),
               decoration: BoxDecoration(
                 color: BoardPaper.white,
-                borderRadius: BorderRadius.circular(m / 2),
+                borderRadius: BorderRadius.circular(corner),
                 boxShadow: [
                   BoxShadow(
                     color: LivePalette.shade(lifted ? 0.34 : 0.22),

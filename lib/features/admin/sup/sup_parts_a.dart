@@ -267,7 +267,7 @@ class SupLegendDot extends StatelessWidget {
         Container(
           width: AppSpace.sm - AppSpace.xxs / 2,
           height: AppSpace.sm - AppSpace.xxs / 2,
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(AppSpace.xxs - 1)),
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(AppSpace.xxs)),
         ),
         const SizedBox(width: AppSpace.xs - AppSpace.xxs / 2),
         Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),

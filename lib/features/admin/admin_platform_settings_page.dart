@@ -545,7 +545,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
             borderRadius: radius,
             onTap: () => _openReceipts('account'),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.xxs / 2, vertical: AppSpace.sm),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.hair, vertical: AppSpace.sm),
               child: Row(children: [
                 SupGlyph(Icons.receipt_long_outlined, awaiting > 0 ? supRoleTone(context) : c.kit.ok),
                 AppSpace.gapSm,

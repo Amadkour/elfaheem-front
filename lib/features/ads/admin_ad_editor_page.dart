@@ -427,9 +427,9 @@ class _AdminAdEditorPageState extends State<AdminAdEditorPage> {
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             for (var i = 0; i < 3; i++)
               Container(
-                margin: const EdgeInsets.symmetric(horizontal: AppSpace.xxs / 2),
+                margin: const EdgeInsets.symmetric(horizontal: AppSpace.hair),
                 width: i == 0 ? AppSpace.md : AppSpace.xs,
-                height: AppSpace.xxs + AppSpace.xxs / 2,
+                height: AppSpace.xxs + AppSpace.hair,
                 decoration: BoxDecoration(
                   color: i == 0 ? c.primary : c.divider,
                   borderRadius: BorderRadius.circular(AppRadius.pill),

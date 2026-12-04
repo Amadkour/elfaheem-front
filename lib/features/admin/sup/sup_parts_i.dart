@@ -138,7 +138,7 @@ class SupCalcRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final row = Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm - AppSpace.xxs / 2),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm - AppSpace.hair),
       child: Row(children: [
         Expanded(
           child: Text(label,
@@ -168,7 +168,7 @@ class _DashedLine extends CustomPainter {
     final p = Paint()
       ..color = color
       ..strokeWidth = AppBorder.hairline;
-    const dash = AppSpace.xxs + AppSpace.xxs / 2, gap = AppSpace.xxs;
+    const dash = AppSpace.xxs + AppSpace.hair, gap = AppSpace.xxs;
     for (var x = 0.0; x < size.width; x += dash + gap) {
       canvas.drawLine(Offset(x, size.height), Offset((x + dash).clamp(0, size.width), size.height), p);
     }
@@ -256,7 +256,7 @@ class SupOutcomeBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.xxs / 2, vertical: AppSpace.sm),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.hair, vertical: AppSpace.sm),
       decoration: BoxDecoration(
         color: c.kit.well,
         borderRadius: BorderRadius.circular(AppRadius.card),

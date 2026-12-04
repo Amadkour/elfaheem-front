@@ -446,7 +446,8 @@ class _DashedCircle extends CustomPainter {
     final r = Rect.fromLTWH(0, 0, size.width, size.height).deflate(AppBorder.strong / 2);
     if ((size.width - size.height).abs() > AppBorder.strong) {
       // a pill: dash its outline
-      final path = Path()..addRRect(RRect.fromRectAndRadius(r, Radius.circular(r.height / 2)));
+      final pill = r.height / 2;
+      final path = Path()..addRRect(RRect.fromRectAndRadius(r, Radius.circular(pill)));
       for (final m in path.computeMetrics()) {
         for (var d = 0.0; d < m.length; d += AppSpace.xs) {
           canvas.drawPath(m.extractPath(d, d + AppSpace.xs * .55), paint);

@@ -41,6 +41,8 @@ import 'app_responsive.dart' show Breakpoints;
 
 /// The spacing scale. Between sections: [lg]; inside a card: [md]; between a label and its value: [xs].
 abstract final class AppSpace {
+  /// Half a step: a hairline gap (a chip's vertical padding, a tick's margin).
+  static const double hair = 2;
   static const double xxs = 4;
   static const double xs = 8;
   static const double sm = 12;

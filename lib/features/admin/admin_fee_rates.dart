@@ -506,7 +506,7 @@ class _FeeRateSheetState extends State<FeeRateSheet> {
         if (_hasFixed) SupGrid(columns: 2, min: AppWidth.chip * 2, stretch: false, children: [percent, fixed]) else percent,
         AppSpace.gapMd,
         AppCard(
-          padding: const EdgeInsets.all(AppSpace.md - AppSpace.xxs / 2),
+          padding: const EdgeInsets.all(AppSpace.md - AppSpace.hair),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Text('a2i_on_payment'.tr.replaceAll('{p}', supRate(widget.base)), style: AppType.bodyStrong(context)),
             AppSpace.gapXs,

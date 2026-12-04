@@ -188,7 +188,7 @@ class SupSwitchRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(title, style: AppType.bodyStrong(context)),
               if (sub != null && sub.isNotEmpty) ...[
-                const SizedBox(height: AppSpace.xxs / 2),
+                const SizedBox(height: AppSpace.hair),
                 Text(sub, style: AppType.meta(context)),
               ],
               if (badges.isNotEmpty) ...[
@@ -216,10 +216,10 @@ class SupField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Text(label, style: AppType.label(context).copyWith(color: context.colors.textMedium, fontWeight: FontWeight.w600)),
-        const SizedBox(height: AppSpace.xxs + AppSpace.xxs / 2),
+        const SizedBox(height: AppSpace.xxs + AppSpace.hair),
         child,
         if (helper != null && helper!.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.xxs + AppSpace.xxs / 2),
+          const SizedBox(height: AppSpace.xxs + AppSpace.hair),
           Text(helper!, style: AppType.meta(context)),
         ],
       ]);
@@ -253,7 +253,7 @@ class SupBox extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: AppTouch.min),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + AppSpace.xxs / 2, vertical: AppSpace.xs),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + AppSpace.hair, vertical: AppSpace.xs),
               child: Row(children: [
                 if (icon != null) ...[Icon(icon, size: AppIconSize.sm, color: c.textLight), AppSpace.gapXs],
                 Expanded(
@@ -376,7 +376,7 @@ class SupOptionCard extends StatelessWidget {
           borderRadius: radius,
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(AppSpace.md - AppSpace.xxs / 2),
+            padding: const EdgeInsets.all(AppSpace.md - AppSpace.hair),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -420,7 +420,7 @@ class SupStatusDot extends StatelessWidget {
           height: AppSpace.xs,
           decoration: BoxDecoration(color: tone.color, shape: BoxShape.circle),
         ),
-        const SizedBox(width: AppSpace.xxs + AppSpace.xxs / 2),
+        const SizedBox(width: AppSpace.xxs + AppSpace.hair),
         Flexible(
           child: Text(label,
               maxLines: 1,
@@ -684,8 +684,8 @@ class _SupConfirmViewState extends State<SupConfirmView> {
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: Container(
-            width: AppDashSize.avatarSm - AppSpace.xxs / 2,
-            height: AppDashSize.avatarSm - AppSpace.xxs / 2,
+            width: AppDashSize.avatarSm - AppSpace.hair,
+            height: AppDashSize.avatarSm - AppSpace.hair,
             decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
             child: Icon(widget.icon, size: AppIconSize.lg, color: tone.ink),
           ),
@@ -699,7 +699,7 @@ class _SupConfirmViewState extends State<SupConfirmView> {
         if (widget.consequences.isNotEmpty) ...[
           AppSpace.gapMd,
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.xxs / 2, vertical: AppSpace.sm),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.hair, vertical: AppSpace.sm),
             decoration: BoxDecoration(
               color: c.kit.well,
               borderRadius: BorderRadius.circular(AppRadius.card),
@@ -725,7 +725,7 @@ class _SupConfirmViewState extends State<SupConfirmView> {
           AppSpace.gapMd,
           Text('a2d_type_to_confirm'.tr.replaceAll('{w}', word),
               style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
-          const SizedBox(height: AppSpace.xxs + AppSpace.xxs / 2),
+          const SizedBox(height: AppSpace.xxs + AppSpace.hair),
           TextField(
             key: const ValueKey('sup.confirm.type'),
             controller: _ctl,
