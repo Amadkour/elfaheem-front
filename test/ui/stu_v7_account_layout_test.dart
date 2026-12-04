@@ -12,6 +12,8 @@ import 'package:flutter_education_app/features/downloads/downloads_screen.dart';
 import 'package:flutter_education_app/features/profile/change_password_widget.dart';
 import 'package:flutter_education_app/features/profile/profile_provider.dart';
 import 'package:flutter_education_app/features/profile/update_account_widget.dart';
+import 'package:flutter_education_app/features/profile/study_profile/study_profile_pages.dart';
+import 'package:flutter_education_app/features/home/student/record/student_record_pages.dart';
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart' show QualityTier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -87,5 +89,10 @@ void main() {
   testWidgets('downloads: list and empty', (tester) async {
     await expectNoLayoutErrors(tester, () => host(DownloadsScreen(debugItems: items())), frames: 6, scaffold: false);
     await expectNoLayoutErrors(tester, () => host(const DownloadsScreen(debugItems: [])), frames: 6, scaffold: false);
+  });
+
+  testWidgets('study details and grades', (tester) async {
+    await expectNoLayoutErrors(tester, () => host(const StudyProfilePage()), frames: 6, scaffold: false);
+    await expectNoLayoutErrors(tester, () => host(const StudentGradesPage()), frames: 6, scaffold: false);
   });
 }

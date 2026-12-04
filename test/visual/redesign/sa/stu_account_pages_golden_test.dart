@@ -21,6 +21,13 @@ import 'package:flutter_education_app/core/providers.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppArea, AppAreaScope, showAppSheet;
 import 'package:flutter_education_app/features/courses/student/details/course_access_sheet.dart';
 import 'package:flutter_education_app/features/downloads/downloads_screen.dart';
+import 'package:flutter_education_app/features/home/student/record/student_record_pages.dart';
+import 'package:flutter_education_app/features/profile/display/display_settings_page.dart';
+import 'package:flutter_education_app/features/parent/student_link_code_screen.dart';
+import 'package:flutter_education_app/features/profile/study_profile/study_profile_pages.dart';
+import 'package:flutter_education_app/features/profile/privacy_export.dart';
+import 'package:flutter_education_app/features/certificates/issue/cert_verify_page.dart';
+import 'package:flutter_education_app/features/profile/about/about_and_terms_screen.dart';
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart';
 import 'package:flutter_education_app/features/profile/change_password_widget.dart';
 import 'package:flutter_education_app/features/profile/update_account_widget.dart';
@@ -66,11 +73,43 @@ List<OfflineItem> stuDownloads({bool empty = false}) {
   ];
 }
 
+/// The CAST grades (Stu2Profile screen=grades).
+Map<String, dynamic> stuGrades() {
+  Map<String, dynamic> g(int id, String title, int course, String ar, String en, num score, num max, int daysAgo) => {
+        'id': id,
+        'source': 'exam',
+        'title': title,
+        'course': {'id': course, 'name_ar': ar, 'name_en': en},
+        'at': DateTime.now().toUtc().subtract(Duration(days: daysAgo)).toIso8601String(),
+        'score': score,
+        'max_score': max,
+        'percentage': score * 100 / max,
+        'passed': score * 2 >= max,
+      };
+  final items = [
+    g(1, _t('اختبار الأعداد المركبة', 'Complex numbers quiz'), 1, 'الرياضيات ٢ ث', 'Maths 2', 44, 50, 2),
+    g(2, _t('مشروع الطاقة', 'Energy project'), 2, 'الفيزياء ٢ ث', 'Physics 2', 8, 10, 5),
+    g(3, _t('اختبار الحركة الدائرية', 'Circular motion quiz'), 2, 'الفيزياء ٢ ث', 'Physics 2', 24, 50, 9),
+    g(4, 'Unit 3 Quiz', 3, 'اللغة الإنجليزية', 'English', 47, 50, 12),
+    g(5, _t('المشاركة', 'Participation'), 1, 'الرياضيات ٢ ث', 'Maths 2', 18, 20, 14),
+    g(6, _t('واجب الروابط', 'Bonds homework'), 5, 'الكيمياء ٢ ث', 'Chemistry 2', 6, 10, 20),
+  ];
+  return {'items': items, 'total': items.length, 'page': 1, 'size': 20, 'pages': 1};
+}
+
 Widget? _page(String id) => switch (id) {
       'edit' => const EditAccountScreen(),
       'security' => const ChangePasswordScreen(),
       'downloads' => DownloadsScreen(debugItems: stuDownloads()),
       'downloads_empty' => DownloadsScreen(debugItems: stuDownloads(empty: true)),
+      'grades' => const StudentGradesPage(),
+      'display' => const DisplaySettingsPage(),
+      'parent' => const StudentLinkCodeScreen(),
+      'study' => const StudyProfilePage(),
+      'data' => const DataExportPage(),
+      'verify' => const CertVerifyPage(),
+      'about' => const AboutScreen(),
+      'terms' => const TermsScreen(),
       _ => null,
     };
 
@@ -112,6 +151,7 @@ Future<void> _shoot(WidgetTester tester, String page, Size size, String lang) as
     'GET /api/v1/me/home': (_) => stuHomePayload(now),
     'GET /api/v1/my-enrolled-courses': (_) => stuMyCourses(),
     'POST /api/v1/course-access/many': (_) => {'items': const []},
+    'GET /api/v1/entities/students/7/grades': (_) => stuGrades(),
   }, fallback: (_) => const <String, dynamic>{}, latency: const Duration(milliseconds: 5));
   api.install();
   AppModeController.applyContext = (_) {};
@@ -187,7 +227,8 @@ void main() {
     mockRequestPlugins();
   });
 
-  const pages = ['edit', 'security', 'downloads', 'downloads_empty', 'code', 'code_wrong'];
+  const pages = ['edit', 'security', 'downloads', 'downloads_empty', 'code', 'code_wrong', 'grades', 'display', 'parent',
+    'study', 'data', 'verify', 'about', 'terms'];
   for (final page in pages) {
     if (only.isNotEmpty && !only.split(',').contains(page)) continue;
     for (final (w, h) in [(390.0, 844.0), (1360.0, 900.0)]) {
