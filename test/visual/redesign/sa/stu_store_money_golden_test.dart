@@ -21,7 +21,9 @@ import 'package:flutter_education_app/features/rewards/coupon_field.dart';
 import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponTarget;
 import 'package:flutter_education_app/features/store/store_item_page.dart';
 import 'package:flutter_education_app/features/store/store_library.dart';
+import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_widgets.dart';
+import 'package:flutter_education_app/features/payments/enrollment/transfer/transfer_payment_screen.dart';
 import 'package:flutter_education_app/features/payments/points/points_api.dart';
 import 'package:flutter_education_app/features/payments/points/points_wallet_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -321,6 +323,45 @@ void main() {
       );
     });
   }
+
+  testWidgets('transfer', (tester) async {
+    final form = GlobalKey<FormState>();
+    final ctl = [TextEditingController(), TextEditingController(), TextEditingController()];
+    addTearDown(() {
+      for (final x in ctl) {
+        x.dispose();
+      }
+    });
+    await kitRender(
+      tester,
+      'stu_transfer',
+      () => stuFrame(SdArea(
+            area: AppArea.money,
+            child: TransferPaymentBody(
+              details: TransferMethodDetails(
+                bankTransferEnabled: true,
+                accountName: _t('شركة نكست برين للتعليم', 'NextBrain Education'),
+                bankName: _t('البنك الأهلي', 'National Bank'),
+                iban: 'EG380019000500000000263180002',
+                instapayEnabled: false,
+                currency: 'EGP',
+              ),
+              isBankTransfer: true,
+              amount: 199,
+              currencySymbol: _t('ج.م', 'EGP'),
+              formKey: form,
+              senderName: ctl[0],
+              senderPhone: ctl[1],
+              reference: ctl[2],
+              remainingSeconds: 47 * 60 + 12,
+              totalSeconds: 60 * 60,
+              onPickImage: () {},
+            ),
+          )),
+      storage: storage,
+      modes: const [false],
+    );
+  });
 
   // keeps _t referenced for the money renders added below
   test('cast strings', () => expect(_t('a', 'b'), isNotEmpty));
