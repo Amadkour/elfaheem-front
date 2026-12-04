@@ -26375,6 +26375,7 @@
   "sd2_seconds": {"en": "sec", "ar": "ثانية"},
   "sd2_receipt_ready": {"en": "Receipt attached", "ar": "الإيصال اترفع"},
   "sd2_receipt_change": {"en": "Change the photo", "ar": "غيّر الصورة"},
+  "sd2_sub_choose": {"en": "Choose your plan", "ar": "اختار خطتك"},
   "sd2_review_s1": {"en": "You sent the receipt", "ar": "بعت الإيصال"},
   "sd2_review_s1_d": {"en": "It reached us", "ar": "وصلنا"},
   "sd2_review_s2": {"en": "We check it", "ar": "بنراجعه"},
