@@ -14,7 +14,10 @@ import 'package:flutter_education_app/features/auth/account_fee_page.dart';
 import 'package:flutter_education_app/features/auth/mfa_verify_screen.dart';
 import 'package:flutter_education_app/features/auth/verified_screen.dart';
 import 'package:flutter_education_app/features/onboarding/guest_search_screen.dart';
-import 'package:flutter_education_app/features/onboarding/join/join_flow_screen.dart';
+import 'package:flutter_education_app/core/edu/edu_catalog.dart';
+import 'package:flutter_education_app/core/edu/edu_countries.dart';
+import 'package:flutter_education_app/features/onboarding/join/join_draft.dart';
+import 'package:flutter_education_app/features/onboarding/join/join_steps.dart';
 import 'package:flutter_education_app/features/onboarding/landing_api.dart';
 import 'package:flutter_education_app/features/onboarding/onboarding_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +42,43 @@ const _subjects = [
   LandingSubject(id: 5, nameAr: 'اللغة العربية', nameEn: 'Arabic', courses: 15),
   LandingSubject(id: 6, nameAr: 'الأحياء', nameEn: 'Biology', courses: 8),
 ];
+
+final _catalog = EduCountryCatalog.fromJson({
+  'country': 'SA',
+  'stages': [
+    for (final (i, ar, en) in const [(1, 'ابتدائي', 'Primary'), (2, 'متوسط', 'Middle'), (3, 'ثانوي', 'Secondary')])
+      {
+        'id': i,
+        'key': 's$i',
+        'name_ar': ar,
+        'name_en': en,
+        'grades': [
+          for (final (g, gar, gen) in const [(1, 'الأول', 'Year 1'), (2, 'الثاني', 'Year 2'), (3, 'الثالث', 'Year 3')])
+            {'id': i * 10 + g, 'key': 'g$g', 'name_ar': '$gar $ar', 'name_en': gen, 'number': g},
+        ],
+      },
+  ],
+});
+
+Widget _join(JoinStep step) {
+  final d = JoinDraft(role: 'student', country: 'SA', stageId: 3, gradeId: 32);
+  return JoinFlowView(
+    step: step,
+    draft: d,
+    countries: const [EduCountry(code: 'SA', nameAr: 'السعودية', nameEn: 'Saudi Arabia')],
+    catalog: _catalog,
+    onEdit: (f) => f(),
+    onBack: () {},
+    onNext: () {},
+    onLogin: () {},
+    onLanguage: () {},
+    loadAreas: (_) async => const [],
+    address: TextEditingController(),
+    name: TextEditingController(text: 'فيصل'),
+    phone: TextEditingController(text: '+966551234567'),
+    childCode: TextEditingController(),
+  );
+}
 
 void main() {
   late FakeApi api;
@@ -86,8 +126,10 @@ void main() {
   });
 
   testWidgets('join', (tester) async {
-    await kitRender(tester, 's7a_join', () => _providers(const JoinFlowScreen(role: 'student')),
-        storage: _storage, modes: const [false], langs: const ['ar'], grow: false);
+    for (final st in const [JoinStep.role, JoinStep.levels, JoinStep.contact]) {
+      await kitRender(tester, 's7a_join_${st.name}', () => _join(st),
+          storage: _storage, modes: const [false], langs: st == JoinStep.role ? const ['ar', 'en'] : const ['ar'], grow: false);
+    }
   });
 
   testWidgets('verify', (tester) async {

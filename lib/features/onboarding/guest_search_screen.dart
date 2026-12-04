@@ -399,7 +399,8 @@ class _SubjectTile extends StatelessWidget {
       excludeSemantics: true,
       child: AppJelly(
         child: Material(
-          color: c.cardBg,
+          // the picked subject sits on its own tint (the design's chosen tile)
+          color: selected ? tone.tint : c.cardBg,
           shape: RoundedRectangleBorder(
             borderRadius: radius,
             side: BorderSide(color: selected ? tone.color : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
