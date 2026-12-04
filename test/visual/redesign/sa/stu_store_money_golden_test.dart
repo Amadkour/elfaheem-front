@@ -16,6 +16,9 @@ import 'package:flutter_education_app/features/courses/course_filters.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/store/store_models.dart';
 import 'package:flutter_education_app/features/store/store_tab.dart';
+import 'package:flutter_education_app/features/store/store_checkout.dart';
+import 'package:flutter_education_app/features/rewards/coupon_field.dart';
+import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponTarget;
 import 'package:flutter_education_app/features/store/store_item_page.dart';
 import 'package:flutter_education_app/features/payments/points/points_api.dart';
 import 'package:flutter_education_app/features/payments/points/points_wallet_page.dart';
@@ -177,6 +180,67 @@ void main() {
       langs: const ['ar'],
     );
   });
+
+
+  // the sheets are drawn in place (the harness captures the page, not the overlay above it)
+  Widget sheet(AppArea area, String title, Widget child) => SdArea(
+        area: area,
+        child: Builder(
+          builder: (context) => Align(
+            alignment: Alignment.bottomCenter,
+            child: SingleChildScrollView(
+              child: Material(
+                color: context.colors.cardBg,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+                child: AppSheetContent(title: title, children: [child]),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  StoreQuote quote() => StoreQuote.fromJson({
+        'lines': [
+          {'item_id': 1, 'title': _t('ملخص الرياضيات ٢ ث، الفصل الأول', 'Maths 2 summary, first term'), 'net': 39.13, 'vat': 5.87, 'gross': 45},
+          {'item_id': 4, 'title': 'English Grammar in 30 Days', 'net': 47.83, 'vat': 7.17, 'gross': 55},
+        ],
+        'subtotal': 77.39,
+        'coupon_discount': 7.74,
+        'coupon_code': 'NEXT10',
+        'vat_amount': 10.45,
+        'vat_percent': 15,
+        'total': 90,
+        'currency': 'SAR',
+        'points_total': 900,
+      });
+
+  for (final phase in [StoreCheckoutPhase.ready, StoreCheckoutPhase.confirming, StoreCheckoutPhase.paid, StoreCheckoutPhase.failed, StoreCheckoutPhase.waiting]) {
+    testWidgets('checkout ${phase.name}', (tester) async {
+      await kitRender(
+        tester,
+        'stu_checkout_${phase.name}',
+        () => sheet(
+              AppArea.store,
+              phase == StoreCheckoutPhase.paid ? _t('تم الشراء', 'Purchase complete') : _t('إتمام الشراء', 'Checkout'),
+              StoreCheckoutView(
+                phase: phase,
+                quote: quote(),
+                items: [stuStoreItems()[0], stuStoreItems()[3]],
+                pointsAllowed: true,
+                coupon: const CouponField(target: CouponTarget.store, itemIds: [1, 4]),
+                onMethod: (_) {},
+                onPay: () {},
+                onRetry: () {},
+                onDone: () {},
+              ),
+            ),
+        storage: storage,
+        modes: const [false],
+        grow: false,
+        langs: phase == StoreCheckoutPhase.ready ? const ['ar', 'en'] : const ['ar'],
+      );
+    });
+  }
 
   // keeps _t referenced for the money renders added below
   test('cast strings', () => expect(_t('a', 'b'), isNotEmpty));
