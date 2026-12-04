@@ -79,7 +79,7 @@ import 'package:flutter_education_app/features/profile/teacher/t2b_account.dart'
 import 'package:flutter_education_app/features/courses/teacher/component/teacher_stats.dart' show TeacherStats;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal;
 import 'package:flutter_education_app/design/app_tokens.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppAccent, AppArea;
+import 'package:flutter_education_app/design/app_kit.dart' show AppAccent, AppArea, AppButton, AppButtonSize;
 import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/profile/student_profile_view.dart';
@@ -878,24 +878,29 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
         ]),
       ),
     ];
+    // Stu2Profile: two quiet pill buttons under the cards (sign out, delete the account), centred
     final exits = <Widget>[
       if (logout != null)
-        AppSettingsTile(
-          key: const ValueKey('profile.logout'),
+        ParentComponent(
           featureKey: 'profile.logout',
-          icon: DirIcons.logout,
-          label: 'sd_profile_logout'.tr,
-          danger: true,
-          onTap: logout,
+          child: AppButton.secondary(
+            key: const ValueKey('profile.logout'),
+            label: 'sd_profile_logout'.tr,
+            icon: DirIcons.logout,
+            size: AppButtonSize.sm,
+            onPressed: logout,
+          ),
         ),
       if (deleteAccount != null)
-        AppSettingsTile(
-          key: const ValueKey('profile.delete_account'),
+        ParentComponent(
           featureKey: 'profile.delete_account',
-          icon: Icons.delete_outline_rounded,
-          label: 'sd_profile_delete'.tr,
-          danger: true,
-          onTap: deleteAccount,
+          child: AppButton.danger(
+            key: const ValueKey('profile.delete_account'),
+            label: 'sd_profile_delete'.tr,
+            size: AppButtonSize.sm,
+            dangerOutline: true,
+            onPressed: deleteAccount,
+          ),
         ),
     ];
     return SdArea(

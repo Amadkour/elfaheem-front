@@ -11,7 +11,7 @@
 //                 security, help); side by side from 900 px
 //   advanced      "إعدادات متقدمة": one folded card with everything else the page keeps (study details, language,
 //                 dark mode, the assistant, data copy, certificate check, terms, privacy, about, accounts, …)
-//   exits         sign out and delete the account, quiet rows at the end
+//   exits         sign out and delete the account, two quiet pill buttons centred at the end
 library;
 
 import 'package:flutter/material.dart';
@@ -46,6 +46,9 @@ class StudentProfileHero extends StatelessWidget {
   final String? username;
   final VoidCallback? onEdit;
 
+  /// From this width "عدّل" shows its word beside the pencil.
+  static const double _pillFrom = 360;
+
   @override
   Widget build(BuildContext context) {
     final initial = name.trim().isEmpty ? '؟' : name.trim().characters.first;
@@ -54,19 +57,25 @@ class StudentProfileHero extends StatelessWidget {
       title: name.trim().isEmpty ? 'sd_profile_title'.tr : name,
       subtitle: user,
       leading: _Avatar(initial: initial, onEdit: onEdit),
-      actions: [
-        if (onEdit != null)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppButton.secondary(
+      // Stu2Profile: "عدّل" stands on the hero's end side, level with the name, on a phone too
+      // a narrow phone or large text keeps the pencil alone, so the name keeps its room
+      headAction: onEdit == null
+          ? null
+          : MediaQuery.sizeOf(context).width < _pillFrom || MediaQuery.textScalerOf(context).scale(1) > 1.15
+          ? AppIconButton(
+              key: const ValueKey('profile.edit'),
+              icon: Icons.edit_outlined,
+              tooltip: 'sd_profile_edit'.tr,
+              onHero: true,
+              onPressed: onEdit,
+            )
+          : AppButton.secondary(
               key: const ValueKey('profile.edit'),
               label: 'sd_profile_edit'.tr,
               icon: Icons.edit_outlined,
               size: AppButtonSize.sm,
               onPressed: onEdit,
             ),
-          ),
-      ],
       icon: Icons.person_outline_rounded,
       // the shortcut cards are dealt in (M5): the screen's one hero move
       wipe: false,
@@ -147,7 +156,6 @@ class StudentProfileView extends StatelessWidget {
     final shown = [for (final s in shortcuts) if (s.featureKey == null || !AppConfig.disableList.contains(s.featureKey)) s];
     return SdHeroList(hero: hero, width: AppWidth.content, children: [
       if (shown.isNotEmpty) _ShortcutGrid(items: shown),
-      ?extra,
       const SizedBox(height: AppSpace.md),
       LayoutBuilder(builder: (context, box) {
         final a = SdRowsCard(children: menuA);
@@ -163,7 +171,12 @@ class StudentProfileView extends StatelessWidget {
       }),
       const SizedBox(height: AppSpace.md),
       _AdvancedCard(initiallyOpen: advancedOpen, children: advanced),
-      if (exits.isNotEmpty) ...[const SizedBox(height: AppSpace.md), SdRowsCard(children: exits)],
+      // the shelf and the recommendations come after the settings (Stu2Profile has the cards and the rows first)
+      ?extra,
+      if (exits.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.lg),
+        Wrap(alignment: WrapAlignment.center, spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: exits),
+      ],
       if (footer != null) ...[const SizedBox(height: AppSpace.lg), footer!],
     ]);
   }
