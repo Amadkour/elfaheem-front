@@ -300,6 +300,14 @@ class _ViewState extends State<_View> {
       title: 'categories'.tr,
       headline: p.loaded ? _totalText(p.total) : 'categories'.tr,
       subtitle: 'a1_cats_line'.tr,
+      // the figures of the whole list, only while every row is loaded and nothing narrows it (no extra request)
+      stats: p.loaded && !p.hasMore && !p.hasActiveQuery && items.isNotEmpty
+          ? [
+              AppHeroStat(value: '${items.length}', label: 'categories'.tr),
+              AppHeroStat(value: '${items.where((c) => c.coursesCount > 0).length}', label: 'a2k_cat_stat_used'.tr),
+              AppHeroStat(value: '${items.fold<int>(0, (n, c) => n + c.coursesCount)}', label: 'a2k_cat_stat_courses'.tr),
+            ]
+          : const [],
       icon: Icons.category_rounded,
       maxWidth: double.infinity,
       onRefresh: p.isLoading ? null : () => _reload(p),

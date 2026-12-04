@@ -28786,5 +28786,7 @@
   "a2k_cert_progress": {"en": "Completion", "ar": "الإتمام"},
   "a2k_cert_asked": {"en": "Asked", "ar": "طلبها"},
   "a2k_cert_waiting": {"en": "Waiting", "ar": "مستني"},
-  "a2k_cert_reject_line": {"en": "The student gets a notice, with the reason if you write one.", "ar": "الطالب هيوصله إشعار، ومعاه السبب لو كتبته."}
+  "a2k_cert_reject_line": {"en": "The student gets a notice, with the reason if you write one.", "ar": "الطالب هيوصله إشعار، ومعاه السبب لو كتبته."},
+  "a2k_cat_stat_used": {"en": "have courses", "ar": "فيها دورات"},
+  "a2k_cat_stat_courses": {"en": "courses", "ar": "دورة"}
 }
