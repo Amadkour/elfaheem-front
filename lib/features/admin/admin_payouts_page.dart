@@ -16,6 +16,7 @@ import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart' show EntityKind;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:provider/provider.dart';
 
 import '../../utils/widget/outline_button.dart';
@@ -177,158 +178,377 @@ AppTone _stateTone(String state) => switch (state) {
 /// "1,200 EGP": the amount of a withdrawal with the currency the server pays it out in.
 String _amountText(Withdrawal w) => money(w.amount, w.currency);
 
-class _RequestsView extends StatelessWidget {
+/// The requests (the reference's SupFinance `screen=payouts`): status chips with the waiting count, a search, then a
+/// table on a wide screen (the teacher, amount, method, status, requested date, approve / reject / more) with the
+/// selected request's details in a side panel; one card per request on a phone (a tap opens the details sheet).
+class _RequestsView extends StatefulWidget {
   const _RequestsView();
+
+  @override
+  State<_RequestsView> createState() => _RequestsViewState();
+}
+
+class _RequestsViewState extends State<_RequestsView> {
+  int? _selected;
+
+  static const _statuses = ['pending', 'approved', 'paid', 'rejected'];
+
+  static String _statusText(String s) => switch (s) {
+        'pending' => 'admin_pending_3'.tr,
+        'approved' => 'admin_approved'.tr,
+        'paid' => 'admin_paid_2'.tr,
+        _ => 'admin_rejected'.tr,
+      };
 
   @override
   Widget build(BuildContext context) {
     final p = context.watch<AdminPayoutRequestsProvider>();
     final rows = p.visible;
-    final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= Breakpoints.desktop;
+    final table = width >= Breakpoints.mobile;
+    final sel = rows.where((w) => w.id == _selected).firstOrNull ?? rows.firstOrNull;
 
-    final summary = p.pendingCount > 0
+    final chips = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+      for (final st in _statuses)
+        AppChoiceChip(
+          label: st == 'pending' && p.pendingCount > 0 ? '${_statusText(st)} ${p.pendingCount}' : _statusText(st),
+          selected: p.status == st,
+          onTap: () => p.setStatus(st),
+        ),
+      AppChoiceChip(label: 'a2a_po_all'.tr, selected: p.status == null, onTap: () => p.setStatus(null)),
+    ]);
+    final search = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AppWidth.control),
+      child: AppSearchField(hint: t('ابحث باسم المعلّم', 'Search by teacher name'), onChanged: p.setQuery),
+    );
+
+    Widget list;
+    if (!p.loaded && p.isLoading) {
+      list = const AppListSkeleton(items: 4);
+    } else if (p.error != null && p.rows.isEmpty) {
+      list = AppErrorState(message: p.error!, onRetry: p.refresh);
+    } else if (rows.isEmpty) {
+      list = AppEmpty(icon: Icons.account_balance_wallet_outlined, title: 'admin_no_requests'.tr);
+    } else if (table) {
+      final head = AppType.meta(context).copyWith(fontWeight: FontWeight.w700);
+      list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+          child: Row(children: [
+            Expanded(flex: 24, child: Text('admin_teachers'.tr, style: head)),
+            Expanded(flex: 14, child: Text(t('المبلغ', 'Amount'), style: head)),
+            Expanded(flex: 14, child: Text(t('الطريقة', 'Method'), style: head)),
+            Expanded(flex: 12, child: Text(t('الحالة', 'Status'), style: head)),
+            Expanded(flex: 11, child: Text('admin_requested'.tr, style: head)),
+            const SizedBox(width: AppTouch.min * 3),
+          ]),
+        ),
+        for (final w in rows)
+          _RequestRow(
+            w: w,
+            selected: wide && sel?.id == w.id,
+            onTap: () => wide ? setState(() => _selected = w.id) : _showDetails(context, w),
+          ),
+      ]);
+    } else {
+      list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final w in rows) ...[_RequestCard(w: w, onTap: () => _showDetails(context, w)), AppSpace.gapSm],
+      ]);
+    }
+    final more = p.hasMore
         ? Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(gutter, AppSpace.xs, gutter, AppSpace.xs),
-            child: _PendingSummary(p),
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: Center(
+              child: p.loadingMore
+                  ? const AppBusySpinner()
+                  : TextButton(onPressed: p.loadMore, child: Text(t('عرض المزيد', 'Show more'))),
+            ),
           )
         : const SizedBox.shrink();
-
-    Widget table() => Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(gutter, AppSpace.xs, gutter, AppSpace.md),
-            child: AppDataTable<Withdrawal>(
-              state: (!p.loaded && p.isLoading)
-                  ? AppTableState.loading
-                  : (p.error != null && p.rows.isEmpty)
-                      ? AppTableState.error
-                      : AppTableState.ready,
-              errorText: p.error,
-              onRetry: p.refresh,
-              rows: rows,
-              searchHint: t('ابحث عن معلم…', 'Search a teacher…'),
-              onSearch: p.setQuery,
-              filters: [
-                AppTableFilter(
-                  label: t('الحالة', 'Status'),
-                  value: p.status,
-                  options: [
-                    ('pending', 'admin_pending_3'.tr),
-                    ('approved', 'admin_approved'.tr),
-                    ('paid', 'admin_paid_2'.tr),
-                    ('rejected', 'admin_rejected'.tr),
-                  ],
-                  onChanged: p.setStatus,
-                ),
-              ],
-              onClearFilters: () => p.setStatus(null),
-              empty: AppEmpty(
-                icon: Icons.account_balance_wallet_outlined,
-                title: 'admin_no_requests'.tr,
-              ),
-              columns: [
-                AppTableColumn<Withdrawal>(
-                  key: 'teacher',
-                  label: 'admin_teachers'.tr,
-                  primary: true,
-                  flex: 3,
-                  cell: (ctx, w) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      adminEntityCell(ctx, EntityKind.teacher, {'id': w.teacherId, 'name': w.teacherName}),
-                      if (w.teacherGmail.isNotEmpty)
-                        Text(
-                          w.teacherGmail,
-                          textDirection: TextDirection.ltr,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.meta(ctx),
-                        ),
-                    ],
-                  ),
-                ),
-                AppTableColumn<Withdrawal>(
-                  key: 'amount',
-                  label: t('المبلغ', 'Amount'),
-                  numeric: true,
-                  align: AppColAlignment.end,
-                  cell: (ctx, w) => Text(_amountText(w), style: AppType.figure(ctx), textDirection: TextDirection.ltr),
-                ),
-                AppTableColumn<Withdrawal>.text(
-                  key: 'method',
-                  label: t('الطريقة', 'Method'),
-                  text: (w) => payoutMethodLabel(w.method),
-                ),
-                AppTableColumn<Withdrawal>(
-                  key: 'status',
-                  label: t('الحالة', 'Status'),
-                  flex: 2,
-                  cell: (ctx, w) => Wrap(
-                    spacing: AppSpace.xxs,
-                    runSpacing: AppSpace.xxs,
-                    children: [
-                      AppStatusBadge(label: tp.statusLabel(w.status), tone: _statusTone(w.status), dense: true),
-                      if (w.state != 'none' && _stateLabel(w.state).isNotEmpty)
-                        AppStatusBadge(label: _stateLabel(w.state), tone: _stateTone(w.state), dense: true),
-                      if (p.busy.contains(w.id))
-                        AppStatusBadge(label: t('جارٍ التنفيذ…', 'Working…'), tone: AppTone.info, dense: true),
-                    ],
-                  ),
-                ),
-                AppTableColumn<Withdrawal>.text(
-                  key: 'requested',
-                  label: 'admin_requested'.tr,
-                  text: (w) => shortDateTime(w.requestedAt),
-                ),
-              ],
-              onRowTap: (w) => _showDetails(context, w),
-              rowActions: (w) => _actionsFor(context, p, w),
-              onLoadMore: p.loadMore,
-              hasMore: p.hasMore,
-              loadingMore: p.loadingMore,
-            ),
-          );
-
-    // A tall window: the money waiting on top, the table fills the rest. A short one (a phone) scrolls the page and
-    // gives the table a fixed height, so the summary never squeezes the table to nothing.
-    return LayoutBuilder(builder: (context, box) {
-      if (box.maxHeight >= 760) {
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [summary, Expanded(child: table())]);
-      }
-      return SingleChildScrollView(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [summary, SizedBox(height: 560, child: table())]),
-      );
-    });
+    final head = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [chips, AppSpace.gapSm, search]);
+    final main = table
+        ? AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.xs), child: head),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs), child: list),
+              more,
+              AppSpace.gapSm,
+            ]),
+          )
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, AppSpace.gapMd, list, more]);
+    return ListView(padding: SupPage.bodyPadding(context), children: [
+      if (wide && sel != null)
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(flex: 18, child: main),
+          AppSpace.gapMd,
+          Expanded(flex: 9, child: AppCard(child: _RequestDetail(w: sel))),
+        ])
+      else
+        main,
+    ]);
   }
 }
 
-/// The money waiting for the admin: how many requests and, per currency, how much.
-class _PendingSummary extends StatelessWidget {
-  const _PendingSummary(this.p);
+/// The teacher's initial in a tinted circle.
+Widget _initial(BuildContext context, Withdrawal w) => AppAvatar(name: _who(w), size: AppTouch.min - AppSpace.xxs);
 
-  final AdminPayoutRequestsProvider p;
+/// One request in the wide table.
+class _RequestRow extends StatelessWidget {
+  const _RequestRow({required this.w, required this.selected, required this.onTap});
+  final Withdrawal w;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final entries = p.pendingMoney.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
-    return AppKpiGrid(
-      maxColumns: 3,
-      children: [
-        AppStatCard(
-          label: t('طلبات بانتظار القرار', 'Requests waiting'),
-          value: '${p.pendingCount}',
-          icon: Icons.pending_actions_rounded,),
-        for (var i = 0; i < entries.length; i++)
-          AppKpiCard(
-            label: entries[i].key.isEmpty
-                ? t('مبالغ بانتظار الاعتماد', 'Money waiting')
-                : '${t('مبالغ بانتظار الاعتماد', 'Money waiting')} · ${entries[i].key}',
-            value: money(entries[i].value, entries[i].key),
-            icon: Icons.payments_rounded,
-            highlight: i == 0,
-            footnote: p.pendingCount > 200 ? t('أول ٢٠٠ طلب', 'First 200 requests') : null,
-          ),
-      ],
+    final c = context.colors;
+    final p = context.watch<AdminPayoutRequestsProvider>();
+    final actions = _actionsFor(context, p, w);
+    final approve = actions.where((a) => a.icon == Icons.check_rounded).firstOrNull;
+    final reject = w.status == 'pending' ? actions.where((a) => a.danger).firstOrNull : null;
+    final rest = [for (final a in actions) if (a != approve && a != reject) a];
+    Widget square(AppRowAction<Withdrawal>? a, IconData icon, Color ink) => SizedBox(
+          width: AppTouch.min,
+          child: a == null
+              ? const SizedBox.shrink()
+              : IconButton(
+                  tooltip: a.label,
+                  onPressed: () => a.onTap(),
+                  icon: Icon(icon, size: AppIconSize.sm, color: ink),
+                  style: IconButton.styleFrom(
+                    side: BorderSide(color: c.divider, width: AppBorder.hairline),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
+                  ),
+                ),
+        );
+    return Material(
+      color: selected ? c.kit.warmTone.tint.withValues(alpha: .5) : c.cardBg.withValues(alpha: 0),
+      borderRadius: BorderRadius.circular(AppRadius.tile),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+          child: Row(children: [
+            Expanded(
+              flex: 24,
+              child: Row(children: [
+                _initial(context, w),
+                AppSpace.gapXs,
+                Expanded(
+                  child: Text(_who(w),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                ),
+              ]),
+            ),
+            Expanded(
+              flex: 14,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(_amountText(w), textDirection: TextDirection.ltr, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ),
+            Expanded(flex: 14, child: Text(payoutMethodLabel(w.method), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context))),
+            Expanded(
+              flex: 12,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: w.state != 'none' && _stateLabel(w.state).isNotEmpty && w.status == 'approved'
+                    ? AppStatusBadge(label: _stateLabel(w.state), tone: _stateTone(w.state), dense: true)
+                    : AppStatusBadge(label: tp.statusLabel(w.status), tone: _statusTone(w.status), dense: true),
+              ),
+            ),
+            Expanded(flex: 11, child: Text(AppTime.date(DateTime.tryParse(w.requestedAt ?? '') ?? DateTime.now()), style: AppType.meta(context))),
+            if (p.busy.contains(w.id))
+              const SizedBox(width: AppTouch.min * 3, child: Center(child: AppBusySpinner()))
+            else ...[
+              square(approve, Icons.check_rounded, c.success),
+              square(reject, Icons.close_rounded, c.danger),
+              SizedBox(
+                width: AppTouch.min,
+                child: rest.isEmpty
+                    ? const SizedBox.shrink()
+                    : PopupMenuButton<int>(
+                        tooltip: 'a2_more'.tr,
+                        icon: Icon(Icons.more_vert_rounded, size: AppIconSize.sm, color: c.textMedium),
+                        onSelected: (i) => rest[i].onTap(),
+                        itemBuilder: (_) => [
+                          for (var i = 0; i < rest.length; i++)
+                            PopupMenuItem(
+                              value: i,
+                              child: Row(children: [
+                                Icon(rest[i].icon, size: AppIconSize.md, color: rest[i].danger ? c.danger : null),
+                                AppSpace.gapSm,
+                                Flexible(child: Text(rest[i].label)),
+                              ]),
+                            ),
+                        ],
+                      ),
+              ),
+            ],
+          ]),
+        ),
+      ),
     );
+  }
+}
+
+/// One request on a phone: who, how much, how and when, the status, then its actions.
+class _RequestCard extends StatelessWidget {
+  const _RequestCard({required this.w, required this.onTap});
+  final Withdrawal w;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final p = context.watch<AdminPayoutRequestsProvider>();
+    return AppCard(
+      onTap: onTap,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          _initial(context, w),
+          AppSpace.gapSm,
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_who(w), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+              Text('${payoutMethodLabel(w.method)} · ${AppTime.date(DateTime.tryParse(w.requestedAt ?? '') ?? DateTime.now())}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ]),
+          ),
+          AppSpace.gapXs,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppWidth.chip * .75),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(_amountText(w), textDirection: TextDirection.ltr, style: AppType.figure(context).copyWith(color: c.textDark)),
+            ),
+          ),
+        ]),
+        AppSpace.gapSm,
+        Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
+          AppStatusBadge(label: tp.statusLabel(w.status), tone: _statusTone(w.status), dense: true),
+          if (w.state != 'none' && _stateLabel(w.state).isNotEmpty)
+            AppStatusBadge(label: _stateLabel(w.state), tone: _stateTone(w.state), dense: true),
+          if (p.busy.contains(w.id)) AppStatusBadge(label: t('جارٍ التنفيذ…', 'Working…'), tone: AppTone.info, dense: true),
+        ]),
+        _ActionButtons(w: w),
+      ]),
+    );
+  }
+}
+
+/// The request's actions as buttons: the first one filled, the others outlined (a reject in the danger ink).
+class _ActionButtons extends StatelessWidget {
+  const _ActionButtons({required this.w});
+  final Withdrawal w;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<AdminPayoutRequestsProvider>();
+    final actions = [for (final a in _actionsFor(context, p, w)) if (a.icon != Icons.receipt_long_rounded) a];
+    if (actions.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.sm),
+      child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        for (var i = 0; i < actions.length; i++)
+          if (i == 0 && !actions[i].danger)
+            AppButton.primary(label: actions[i].label, icon: actions[i].icon == Icons.check_rounded ? Icons.send_rounded : actions[i].icon, onPressed: actions[i].onTap)
+          else if (actions[i].danger)
+            AppButton.danger(label: actions[i].label, onPressed: actions[i].onTap, dangerOutline: true)
+          else
+            AppButton.secondary(label: actions[i].label, icon: actions[i].icon, onPressed: actions[i].onTap),
+      ]),
+    );
+  }
+}
+
+/// The selected request beside the table (the reference's side panel): the amount on a dark card, the account,
+/// method, reference and note, then the actions.
+class _RequestDetail extends StatelessWidget {
+  const _RequestDetail({required this.w});
+  final Withdrawal w;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = c.kit.role(AppRoleAccent.superAdmin);
+    final p = context.watch<AdminPayoutRequestsProvider>();
+    Widget kv(String k, String v) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs + AppSpace.xxs / 2),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: AppWidth.chip * .6, child: Text(k, style: AppType.meta(context))),
+            Expanded(child: Text(v, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700))),
+          ]),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(
+            child: Text('${'a2a_po_request_of'.tr} ${_who(w)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
+        AppSpace.gapXs,
+        AppStatusBadge(label: tp.statusLabel(w.status), tone: _statusTone(w.status), dense: true),
+      ]),
+      // the teacher's profile (and e-mail) stays one tap away
+      Padding(
+        padding: const EdgeInsets.only(top: AppSpace.xs),
+        child: adminEntityCell(context, EntityKind.teacher, {'id': w.teacherId, 'name': w.teacherName}),
+      ),
+      if (w.teacherGmail.isNotEmpty)
+        Text(w.teacherGmail, textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+      AppSpace.gapMd,
+      Container(
+        padding: const EdgeInsets.all(AppSpace.md),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.cardWide),
+          gradient: LinearGradient(colors: set.heroStops.take(2).toList(), begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('a2a_po_amount'.tr, style: AppType.meta(context).copyWith(color: c.onHero.withValues(alpha: .8))),
+          const SizedBox(height: AppSpace.xxs),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(_amountText(w), textDirection: TextDirection.ltr, style: AppType.figureLarge(context).copyWith(color: c.onHero)),
+          ),
+          if (w.state != 'none' && _stateLabel(w.state).isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xxs),
+            Text(_stateLabel(w.state), style: AppType.meta(context).copyWith(color: c.onHero.withValues(alpha: .8))),
+          ],
+        ]),
+      ),
+      AppSpace.gapSm,
+      kv('account'.tr, payoutDestinationSummary(w.destination)),
+      kv(t('الطريقة', 'Method'), payoutMethodLabel(w.method)),
+      kv('a2a_po_number'.tr, 'PO-${w.id}'),
+      if (w.providerReference != null) kv('admin_reference'.tr, w.providerReference!),
+      if (w.bankReference != null) kv('admin_transfer_ref'.tr, w.bankReference!),
+      if (w.note != null) kv('admin_teacher_note'.tr, w.note!),
+      if (w.rejectedReason != null) kv('admin_reason'.tr, w.rejectedReason!),
+      kv('admin_requested'.tr, shortDateTime(w.requestedAt)),
+      if (w.error != null && w.state != 'paid')
+        Container(
+          margin: const EdgeInsets.only(top: AppSpace.xs),
+          padding: const EdgeInsets.all(AppSpace.xs),
+          decoration: BoxDecoration(color: c.dangerTint, borderRadius: AppRadius.chipAll),
+          child: Text(w.error!, style: AppType.meta(context).copyWith(color: c.danger)),
+        ),
+      if (!p.busy.contains(w.id)) _ActionButtons(w: w),
+      if (w.receiptUrl != null)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => _openReceipt(context, p, w),
+            icon: const Icon(Icons.receipt_long_rounded, size: AppIconSize.sm),
+            label: Text('admin_view_receipt'.tr),
+          ),
+        ),
+    ]);
   }
 }
 

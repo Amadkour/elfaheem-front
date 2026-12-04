@@ -27839,5 +27839,9 @@
   "a2a_led_fees": {"en": "Fees and their policy", "ar": "الرسوم وسياستها"},
   "a2a_led_payouts": {"en": "Teacher payouts", "ar": "مدفوعات المعلمين"},
   "a2a_led_payments": {"en": "Transfers and payments", "ar": "التحويلات والمدفوعات"},
-  "a2a_led_refund_note": {"en": "Manual and forced refunds are yours alone.", "ar": "الاسترداد اليدوي والإجباري لك أنت فقط."}
+  "a2a_led_refund_note": {"en": "Manual and forced refunds are yours alone.", "ar": "الاسترداد اليدوي والإجباري لك أنت فقط."},
+  "a2a_po_all": {"en": "All", "ar": "الكل"},
+  "a2a_po_request_of": {"en": "Request of", "ar": "طلب"},
+  "a2a_po_amount": {"en": "Amount requested", "ar": "المبلغ المطلوب"},
+  "a2a_po_number": {"en": "Request number", "ar": "رقم الطلب"}
 }

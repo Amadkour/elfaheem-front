@@ -95,7 +95,34 @@ Map<String, dynamic> a2xLedger() => {
       'integrity': {'groups': 6214, 'unbalanced_groups': 0},
     };
 
+const _payTeachers = ['أ. نورة القحطاني', 'أ. ماجد الشهري', 'أ. سارة الغامدي', 'أ. خالد المطيري', 'أ. هيا السبيعي'];
+
+/// One withdrawal request (GET /api/v1/admin/withdrawals item).
+Map<String, dynamic> a2xWithdrawal(int i, {String status = 'pending'}) => {
+      'id': 10294 + i,
+      'teacher_id': 7 + i,
+      'teacher_name': _payTeachers[i % _payTeachers.length],
+      'teacher_gmail': 'teacher${i + 1}@example.com',
+      'amount': const [4200.0, 6800.0, 5400.0, 3100.0, 2500.0][i % 5],
+      'payout_currency': 'EGP',
+      'status': i == 3 ? 'approved' : status,
+      'payout_method': const ['wallet', 'bank_account', 'instapay', 'wallet', 'bank_account'][i % 5],
+      'payout_automatic': i % 2 == 0,
+      'payout_provider': i == 3 ? 'paymob' : null,
+      'payout_state': i == 3 ? 'unknown' : 'none',
+      'note': i == 0 ? 'دخل دورة الدوال لشهر نوفمبر' : null,
+      'bank_snapshot': {'bank_name': 'البنك الأهلي', 'iban': 'EG38••4821', 'holder_name': _payTeachers[i % _payTeachers.length]},
+      'requested_at': '2026-11-${(20 + i).toString().padLeft(2, '0')}T09:30:00',
+    };
+
+/// GET /api/v1/admin/withdrawals.
+Map<String, dynamic> a2xWithdrawals(String? status) => {
+      'items': [for (var i = 0; i < 5; i++) a2xWithdrawal(i, status: status ?? 'pending')],
+      'total': 5,
+    };
+
 Map<String, FakeHandler> a2xRoutes() => {
+      'GET /api/v1/admin/withdrawals': (o) => a2xWithdrawals(o.uri.queryParameters['status']),
       'GET /api/v1/admin/finance/ledger-report': (_) => a2xLedger(),
       'GET /api/v1/admin/overview': (_) => a2xOverview(),
       'GET /api/v1/admin/overview/income-breakdown': (_) => a2xIncomeBreakdown(),
