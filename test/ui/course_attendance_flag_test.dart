@@ -25,8 +25,8 @@ void main() {
     expect(courseAttendanceConfirmText(const CourseAttendanceFlag(enabled: false, sessions: 9, on: 2, off: 7, wouldTurnOn: 7), turnOn: true),
         contains('turned on for 7 sessions'));
     AppConfig.lang = 'ar';
-    expect(courseAttendanceConfirmText(busy, turnOn: false), contains('37 جلسة'));
-    expect(courseAttendanceDoneText(const CourseAttendanceFlagResult(enabled: false, turnedOff: 2, keptTaken: 1)), contains('جلستين'));
+    expect(courseAttendanceConfirmText(busy, turnOn: false), contains('37 حصة'));
+    expect(courseAttendanceDoneText(const CourseAttendanceFlagResult(enabled: false, turnedOff: 2, keptTaken: 1)), contains('حصتين'));
   });
 
   test('the switches parse; an older server reads as on', () {

@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/widget/outline_button.dart';
 import 'package:flutter_education_app/utils/widget/password_text_field.dart';
@@ -129,14 +130,20 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  // D-649 replaced D-612's solid fill: the primary button is the brand gradient on a soft tinted shadow; the accent
-  // (gold) variant too, with a dark ink; a disabled primary is still the flat neutral well
-  testWidgets('the primary button is the brand gradient on a soft shadow; disabled it is a flat well', (tester) async {
+  // D-649 replaced D-612's solid fill with the brand gradient; D-1940 made it the palette's orange cta fill (the area
+  // set's gradient only when the palette has no cta). Either way on a soft tinted shadow; the accent (gold) variant
+  // keeps its gradient; a disabled primary is still the flat neutral well
+  testWidgets('the primary button is the cta fill (or the brand gradient) on a soft shadow; disabled it is a flat well', (tester) async {
     await tester.pumpWidget(layoutHost(Center(child: AppButton.primary(label: 'Save', onPressed: () {}))));
     final boxes = tester.widgetList<AnimatedContainer>(find.descendant(of: find.byType(AppButton), matching: find.byType(AnimatedContainer)));
     // the redesign kit (KIT_SPEC §5.4): the area set's button gradient on AppShadow.button
     final deco = boxes.first.decoration as BoxDecoration;
-    expect(deco.gradient, isA<LinearGradient>());
+    final cta = tester.element(find.byType(AppButton)).colors.cta;
+    if (cta != null) {
+      expect(deco.color, cta);
+    } else {
+      expect(deco.gradient, isA<LinearGradient>());
+    }
     expect(deco.boxShadow, isNotEmpty);
     await tester.pumpWidget(layoutHost(const Center(child: AppButton.primary(label: 'Save', onPressed: null))));
     final off = tester.widgetList<AnimatedContainer>(find.descendant(of: find.byType(AppButton), matching: find.byType(AnimatedContainer))).first.decoration as BoxDecoration;
