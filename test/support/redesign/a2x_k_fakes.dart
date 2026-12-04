@@ -1,0 +1,75 @@
+// Group A2x split k (the remaining admin / super admin pages: parent links, notices, transfers, certificates,
+// publish queue, admins' sheets, View as, store orders, payouts, payments, feedback settings, content): demo
+// payloads near the reference's numbers (generic names, NextBrain e-mails) on top of FakeApi, for the goldens.
+library;
+
+import '../fake_api.dart';
+import 'a1_fakes.dart' show a1Routes;
+
+Map<String, dynamic> _linkRow(int id, String parent, String student, String status, String at, {int docs = 2}) => {
+      'id': id,
+      'parent_name': parent,
+      'student_id': 100 + id,
+      'student_name': student,
+      'status': status,
+      'mode': 'advanced',
+      'documents_count': docs,
+      'created_at': at,
+    };
+
+/// GET /api/v1/admin/parent-link/requests/{id}: a pending request with its answers and two documents.
+Map<String, dynamic> a2kLinkDetail(int id) => {
+      ..._linkRow(id, 'عبدالله الحربي', 'ريم الحربي', 'pending', '2026-12-04T05:20:00Z'),
+      'parent': {'id': 501, 'name': 'عبدالله الحربي', 'email': 'a.harbi@mail.com', 'phone': '+201004412237'},
+      'student': {'id': 105, 'name': 'ريم الحربي', 'email': 'reem.h@mail.com', 'phone': ''},
+      'answers': [
+        {'key': 'relation', 'label_ar': 'صلة القرابة', 'label_en': 'Relation', 'value': 'أب'},
+        {'key': 'id_no', 'label_ar': 'رقم الهوية', 'label_en': 'ID number', 'value': '21••••••044'},
+        {'key': 'school', 'label_ar': 'المدرسة', 'label_en': 'School', 'value': 'مدرسة النور الثانوية'},
+        {'key': 'family', 'label_ar': 'رقم السجل العائلي', 'label_en': 'Family record', 'value': '•••7721'},
+      ],
+      'documents': [
+        {'id': 1, 'doc_key': 'family', 'label_ar': 'سجل الأسرة', 'label_en': 'Family record', 'file_name': 'family.pdf', 'file_type': 'pdf', 'file_size': 412000},
+        {'id': 2, 'doc_key': 'id', 'label_ar': 'صورة الهوية', 'label_en': 'ID photo', 'file_name': 'id.jpg', 'file_type': 'image', 'file_size': 238000},
+      ],
+      'verification_result': null,
+      'reviewed_by': null,
+      'reviewer_name': null,
+    };
+
+/// The parent link requests on top of the A1 routes: three waiting, one approved, one rejected.
+Map<String, FakeHandler> a2kLinkRoutes() => {
+      ...a1Routes(),
+      'GET /api/v1/admin/parent-link/requests': (o) => switch (o.queryParameters['status']) {
+            'approved' => {'items': const [], 'total': 128, 'page': 1, 'pages': 128, 'pending_count': 3},
+            'rejected' => {'items': const [], 'total': 9, 'page': 1, 'pages': 9, 'pending_count': 3},
+            _ => {
+            'items': [
+              _linkRow(5, 'عبدالله الحربي', 'ريم الحربي', 'pending', '2026-12-04T05:20:00Z'),
+              _linkRow(4, 'منصور القرني', 'رياض القرني', 'pending', '2026-12-04T03:00:00Z'),
+              _linkRow(3, 'نورة الدوسري', 'يزن الدوسري', 'pending', '2026-12-03T09:00:00Z'),
+              _linkRow(2, 'فهد الغامدي', 'لين الغامدي', 'approved', '2026-12-02T09:00:00Z'),
+              _linkRow(1, 'حصة الشهري', 'عمر الشهري', 'rejected', '2026-12-01T09:00:00Z'),
+            ],
+            'total': 5,
+            'page': 1,
+            'pages': 1,
+            'pending_count': 3,
+          },
+          },
+      'GET /api/v1/admin/parent-link/requests/5': (_) => a2kLinkDetail(5),
+      'GET /api/v1/admin/parent-link/requests/4': (_) => a2kLinkDetail(4),
+    };
+
+/// GET /api/v1/admin/requirements: three active (terms, privacy, teacher charter) and one off.
+Map<String, FakeHandler> a2kRequirementRoutes() => {
+      ...a1Routes(),
+      'GET /api/v1/admin/requirements': (_) => {
+            'items': [
+              {'id': 4, 'kind': 'ack', 'title': 'شروط الاستخدام ٢٠٢٦', 'body': 'حدّثنا شروط الاستخدام عشان نوضح سياسة الاسترداد للدورات المسجّلة. اقرأها ووافق عليها عشان تكمل.', 'link_url': 'https://nextbrain.site/terms', 'roles': [], 'version': 3, 'is_active': true, 'acks': 21402},
+              {'id': 3, 'kind': 'ack', 'title': 'سياسة الخصوصية', 'body': 'نص السياسة', 'link_url': null, 'roles': ['student', 'parent'], 'version': 2, 'is_active': true, 'acks': 29110},
+              {'id': 2, 'kind': 'ack', 'title': 'ميثاق المعلم', 'body': 'نص الميثاق', 'link_url': null, 'roles': ['teacher'], 'version': 1, 'is_active': true, 'acks': 318},
+              {'id': 1, 'kind': 'info', 'title': 'تحديث مواعيد الاختبارات', 'body': 'المواعيد الجديدة', 'link_url': null, 'roles': ['student'], 'version': 1, 'is_active': false, 'acks': 15120},
+            ],
+          },
+    };

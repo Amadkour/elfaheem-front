@@ -451,6 +451,9 @@ class AdminParentLinkProvider extends BaseProvider {
   String mode = '';
   String search = '';
   int page = 1, pages = 1, pendingTotal = 0;
+
+  /// How many requests the current filter finds (every page).
+  int total = 0;
   bool loadingMore = false;
 
   Future<void> loadRequests({bool reset = true}) async {
@@ -470,6 +473,23 @@ class AdminParentLinkProvider extends BaseProvider {
     items = reset ? list : [...items, ...list];
     pages = (r['pages'] as num?)?.toInt() ?? 1;
     pendingTotal = (r['pending_count'] as num?)?.toInt() ?? 0;
+    total = (r['total'] as num?)?.toInt() ?? items.length;
+    notifyListeners();
+  }
+
+  /// All-time totals per decided status (approved, rejected), for the requests page's hero: one request of one row
+  /// each, read for its `total`. Quiet: a failure leaves the figures out.
+  Map<String, int> statusCounts = {};
+
+  Future<void> loadCounts() async {
+    final out = <String, int>{};
+    for (final s in const ['approved', 'rejected']) {
+      try {
+        final r = await _api.get('/api/v1/admin/parent-link/requests', queryParams: {'status': s, 'page': 1, 'size': 1});
+        if (r is Map && r['total'] is num) out[s] = (r['total'] as num).toInt();
+      } catch (_) {}
+    }
+    statusCounts = out;
     notifyListeners();
   }
 
@@ -499,6 +519,7 @@ class AdminParentLinkProvider extends BaseProvider {
         body: {'note': note}));
     if (r is! Map) return null;
     await loadRequests();
+    if (statusCounts.isNotEmpty) await loadCounts();
     return Map<String, dynamic>.from(r);
   }
 
