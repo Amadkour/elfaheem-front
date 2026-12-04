@@ -25,6 +25,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 
 import '../../config/app_config.dart';
 import 'pa_kit.dart';
@@ -210,8 +211,10 @@ List<double> parentGradesSpark(ParentPulse p) {
   return t.length >= 2 ? t : const [];
 }
 
-/// The hero of one child (Pa2Today `screen=today`): the avatar, the greeting, "<name> is doing well this week", the
-/// first finding as one sentence, the full report (hot) and "Message the teacher", then three glass figures.
+/// The hero of one child (Pa2Today `screen=today`): "How is <name>?" with the status tag and the grade, the greeting,
+/// "<name> is doing well this week", one summing-up sentence, "Message the teacher" (glass) and the full report (the
+/// one filled button), then three glass figures (attendance · average mark · missed) with a line each on wide pages.
+/// The green field of the window under it (AppHeroSurface without the drifting shapes), the carved S bottom.
 class ParentPulseHero extends StatelessWidget {
   const ParentPulseHero({
     super.key,
@@ -232,58 +235,119 @@ class ParentPulseHero extends StatelessWidget {
   /// "Message the teacher"; null = not offered (no teacher, or the switch is off).
   final VoidCallback? onMessage;
 
+  /// Below this width (in unscaled pixels) the two hero buttons stack.
+  static const double _ctaRowMin = 330;
+
+  /// One sentence that sums the week up: attendance, the average against the class, the homework still owed; the
+  /// first finding (or the status line) when the server sent no figures.
   String _line() {
+    final w = pulse.week, g = pulse.grades;
     final first = child.name.split(' ').first;
-    if (pulse.insights.isNotEmpty) return parentInsightText(pulse.insights.first, child.name);
-    return 'pa_head_line_${pulse.status.wire}'.tr.replaceAll('{name}', first);
+    final parts = <String>[
+      if (w.scheduled > 0)
+        w.missed == 0
+            ? 'pa_sum_att_full'.tr
+            : _fmt('pa_sum_att_missed', {'sessions': _sessions(w.missed), 'scheduled': appDigits('${w.scheduled}')}),
+      if (g?.avg != null)
+        _fmt(
+          g!.classAvg == null ? 'pa_sum_avg' : (g.avg! >= g.classAvg! ? 'pa_sum_avg_above' : 'pa_sum_avg_below'),
+          {'avg': _pct(g.avg!)},
+        ),
+    ];
+    if (parts.isEmpty) {
+      if (pulse.insights.isNotEmpty) return parentInsightText(pulse.insights.first, child.name);
+      return 'pa_head_line_${pulse.status.wire}'.tr.replaceAll('{name}', first);
+    }
+    final head = parts.length == 1 ? parts.first : _fmt('pa_sum_join', {'a': parts[0], 'b': parts[1]});
+    final hw = w.homeworkMissing > 0 ? ' ${_fmt('pa_sum_hw', {'homework': _homework(w.homeworkMissing)})}' : '';
+    return '$head$hw';
+  }
+
+  String _missedNote() {
+    final w = pulse.week;
+    final parts = [
+      if (w.missed > 0) _fmt('pa_note_sessions_missed', {'sessions': _sessions(w.missed)}),
+      if (w.homeworkMissing > 0) _fmt('pa_note_hw_missing', {'homework': _homework(w.homeworkMissing)}),
+    ];
+    return parts.isEmpty ? 'pa_note_nothing_missed'.tr : parts.join(paT('، ', ', '));
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final w = pulse.week, g = pulse.grades;
     final first = child.name.split(' ').first;
     final missedWork = w.missed + w.homeworkMissing;
-    final delta = g?.delta;
+    final delta = g?.delta?.round();
     final wide = paWide(context);
     final grade = '${child.child['grade_name'] ?? ''}';
-    return AppHero(
-      kicker: greeting,
-      title: 'pa_head_${pulse.status.wire}'.tr.replaceAll('{name}', first),
-      subtitle: _line(),
-      leading: PaKidAvatar(id: child.id, name: child.name, size: AppHero.leadingSize(wide)),
-      actions: [
-        AppButton.hot(
-          key: const ValueKey('pa.today.report'),
-          label: 'pa_full_report'.tr,
-          icon: Icons.bar_chart_rounded,
-          expand: !wide,
-          onPressed: onOpenReport,
-        ),
-        if (onMessage != null)
-          AppButton.secondary(
+    final kicker = greeting;
+
+    final who = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      Container(
+        padding: const EdgeInsets.all(AppBorder.focus),
+        decoration: BoxDecoration(shape: BoxShape.circle, color: c.heroGlassBorder),
+        child: PaKidAvatar(id: child.id, name: child.name, size: AppChip.height),
+      ),
+      Text(_fmt('pa_how_is', {'name': first}),
+          style: AppType.tileTitle(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+      AppStatusBadge(label: pulseStatusLabel(pulse.status), tone: pulseStatusTone(pulse.status)),
+      if (grade.isNotEmpty)
+        Text(grade, style: AppType.meta(context).copyWith(color: c.onHeroMuted, fontWeight: FontWeight.w600)),
+    ]);
+
+    final msg = onMessage == null
+        ? null
+        : PaGlassButton(
             key: const ValueKey('pa.today.message'),
             label: 'pa_message_teacher'.tr,
             icon: Icons.chat_bubble_outline_rounded,
             expand: !wide,
-            onPressed: onMessage,
-          ),
-      ],
-      stats: [
-        AppHeroStat(label: 'pa_attendance'.tr, value: w.rate == null ? '—' : _pct(w.rate!)),
-        AppHeroStat(
-          label: 'pa_grade_avg'.tr,
-          value: g?.avg == null ? '—' : _pct(g!.avg!),
-          delta: delta == null || delta.round() == 0 ? null : appDigits('${delta > 0 ? '+' : '−'}${delta.abs().round()}'),
-        ),
-        AppHeroStat(label: 'pa_missed'.tr, value: appDigits('$missedWork')),
-      ],
-      bottom: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          AppStatusBadge(label: pulseStatusLabel(pulse.status), tone: pulseStatusTone(pulse.status), icon: pulseStatusIcon(pulse.status)),
-          if (grade.isNotEmpty) Text(grade, style: AppType.meta(context).copyWith(color: context.colors.onHeroMuted)),
-        ]),
+            onPressed: onMessage!,
+          );
+    final report = AppButton.hot(
+      key: const ValueKey('pa.today.report'),
+      label: 'pa_full_report'.tr,
+      icon: Icons.bar_chart_rounded,
+      expand: !wide,
+      onPressed: onOpenReport,
+    );
+    final cta = wide
+        ? Row(mainAxisSize: MainAxisSize.min, children: [if (msg != null) ...[msg, const SizedBox(width: AppSpace.sm)], report])
+        // side by side on a phone (Pa2), one under the other where the two labels no longer fit (320 px, large text)
+        : LayoutBuilder(builder: (context, box) {
+            final scale = MediaQuery.textScalerOf(context).scale(1);
+            if (msg == null) return report;
+            if (box.maxWidth / scale < _ctaRowMin) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [report, const SizedBox(height: AppSpace.xs), msg]);
+            }
+            return Row(children: [Expanded(child: msg), const SizedBox(width: AppSpace.sm), Expanded(child: report)]);
+          });
+
+    final stats = [
+      PaHeroStat(
+        label: 'pa_attendance'.tr,
+        value: w.rate == null ? '—' : _pct(w.rate!),
+        note: w.scheduled == 0 ? null : (w.missed == 0 ? 'pa_note_att_full'.tr : _fmt('pa_note_sessions_missed', {'sessions': _sessions(w.missed)})),
       ),
+      PaHeroStat(
+        label: 'pa_grade_avg'.tr,
+        value: g?.avg == null ? '—' : _pct(g!.avg!),
+        note: delta == null || delta == 0
+            ? null
+            : _fmt(delta > 0 ? 'pa_note_grade_up' : 'pa_note_grade_down', {'n': appDigits('${delta.abs()}')}),
+        noteIcon: delta == null || delta == 0 ? null : (delta > 0 ? Icons.arrow_drop_up_rounded : Icons.arrow_drop_down_rounded),
+      ),
+      PaHeroStat(label: 'pa_missed'.tr, value: appDigits('$missedWork'), note: _missedNote()),
+    ];
+
+    return PaHero(
+      top: who,
+      kicker: kicker,
+      title: 'pa_head_${pulse.status.wire}'.tr.replaceAll('{name}', first),
+      subtitle: _line(),
+      action: cta,
+      stats: stats,
     );
   }
 }
@@ -311,7 +375,7 @@ class ParentInsightsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppCard(
       title: 'pa_needs_title'.tr,
-      action: insights.isEmpty ? null : AppCountBadge(count: insights.length, tone: AppTone.gold),
+      action: insights.isEmpty ? null : Flexible(flex: 0, child: AppStatusBadge(label: appDigits('${insights.length}'), tone: AppTone.warning)),
       child: insights.isEmpty
           ? AppTile(icon: Icons.check_rounded, tone: context.colors.kit.ok, title: 'pa_all_clear'.tr)
           : PaStack(gap: AppSpace.sm, children: [
@@ -327,6 +391,8 @@ class ParentInsightsCard extends StatelessWidget {
   }
 }
 
+/// One finding (Pa2Today `.td-find`): the icon box, the sentence and its one action — at the row's end on a wide
+/// card, under the sentence (at its start) on a phone.
 class _InsightTile extends StatelessWidget {
   const _InsightTile({required this.insight, required this.text, this.actionLabel, required this.onAction});
 
@@ -337,12 +403,34 @@ class _InsightTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final label = actionLabel;
-    return AppTile(
-      icon: _insightIcon(insight),
-      tone: parentInsightTone(context, insight),
-      title: text,
-      trailing: label == null ? null : AppButton.secondary(label: label, size: AppButtonSize.sm, onPressed: onAction),
+    final button = label == null ? null : AppButton.secondary(label: label, size: AppButtonSize.sm, onPressed: onAction);
+    final sentence = Text(text, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600));
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.kit.well,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.kit.line, width: AppBorder.strong),
+      ),
+      child: LayoutBuilder(builder: (context, box) {
+        final inline = box.maxWidth >= Breakpoints.mobile * .6;
+        return Row(crossAxisAlignment: inline ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
+          AppIconBox(icon: _insightIcon(insight), tone: parentInsightTone(context, insight)),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: inline || button == null
+                ? sentence
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    sentence,
+                    const SizedBox(height: AppSpace.sm),
+                    button,
+                  ]),
+          ),
+          if (inline && button != null) ...[const SizedBox(width: AppSpace.sm), button],
+        ]);
+      }),
     );
   }
 }
@@ -373,7 +461,7 @@ class ParentWeekCard extends StatelessWidget {
     }
     return AppCard(
       title: 'pp_this_week'.tr,
-      action: groups.isEmpty ? null : AppStatusBadge(label: _dates(events.length), tone: AppTone.info),
+      action: groups.isEmpty ? null : Flexible(flex: 0, child: AppStatusBadge(label: _dates(events.length), tone: AppTone.info)),
       child: groups.isEmpty
           ? Text('pp_week_empty'.tr, style: AppType.body(context))
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -382,7 +470,10 @@ class ParentWeekCard extends StatelessWidget {
                   padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpace.sm, bottom: AppSpace.xxs),
                   child: Text(g.key, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: set.ink)),
                 ),
-                for (final e in g.value) ParentEventLine(event: e),
+                for (final (j, e) in g.value.indexed) ...[
+                  if (j > 0) PaDashedRule(color: context.colors.kit.line),
+                  ParentEventLine(event: e, showEnd: false),
+                ],
               ],
             ]),
     );
@@ -392,7 +483,10 @@ class ParentWeekCard extends StatelessWidget {
 /// One dated event: the start and end times · a rail in the event's tone · the title and its line · a live tag
 /// while it runs.
 class ParentEventLine extends StatelessWidget {
-  const ParentEventLine({super.key, required this.event, this.now});
+  const ParentEventLine({super.key, required this.event, this.now, this.showEnd = true});
+
+  /// The end time under the start (the all-children day); the week of one child shows the start only.
+  final bool showEnd;
 
   final ParentEventRow event;
 
@@ -402,7 +496,7 @@ class ParentEventLine extends StatelessWidget {
   static const double _timeWidth = AppSpace.xxxl;
 
   /// Below this width the live tag goes under the title.
-  static const double _tagAtEndFrom = 360;
+  static const double _tagAtEndFrom = 280;
 
   @override
   Widget build(BuildContext context) {
@@ -434,7 +528,7 @@ class ParentEventLine extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(s == null ? '—' : AppTime.time(s), maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark, fontFeatures: tabular)),
-              if (e != null)
+              if (e != null && showEnd)
                 Text(AppTime.time(e), maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: AppType.meta(context).copyWith(fontFeatures: tabular)),
             ]),
@@ -449,18 +543,22 @@ class ParentEventLine extends StatelessWidget {
               Text(event.title, maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: AppType.row(context).copyWith(color: past ? c.textMedium : c.textDark, fontWeight: FontWeight.w600)),
               if (sub.isNotEmpty) Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-              if (exam)
+              if (exam && !tagAtEnd)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpace.xxs),
-                  child: AppStatusBadge(label: 'pp_exam_tag'.tr, tone: AppTone.warning, icon: Icons.quiz_rounded, dense: true),
+                  child: AppStatusBadge(label: 'pp_exam_tag'.tr, tone: AppTone.warning, dense: true),
                 ),
               if (live && !tagAtEnd)
-                const Padding(padding: EdgeInsets.only(top: AppSpace.xxs), child: AppLiveTag(slap: false)),
+                Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: AppLiveTag(slap: false, label: showEnd ? null : 'pa_live_now'.tr)),
             ]),
           ),
           if (live && tagAtEnd) ...[
             const SizedBox(width: AppSpace.xs),
-            const Center(child: AppLiveTag(slap: false)),
+            Center(child: AppLiveTag(slap: false, label: showEnd ? null : 'pa_live_now'.tr)),
+          ],
+          if (exam && tagAtEnd) ...[
+            const SizedBox(width: AppSpace.xs),
+            Center(child: AppStatusBadge(label: 'pp_exam_tag'.tr, tone: AppTone.warning, dense: true)),
           ],
         ]),
       ),
@@ -469,17 +567,23 @@ class ParentEventLine extends StatelessWidget {
   }
 }
 
-// ── the last six weeks (wide) ──────────────────────────────────────────────
+// ── the last six weeks ─────────────────────────────────────────────────────
 
+/// "The last 6 weeks": attendance and the average mark as six bars each, side by side (one under the other on a
+/// phone). Attendance in the ok tone, the marks in the child's own accent; the newest bar is the full colour.
 class ParentSixWeeksCard extends StatelessWidget {
-  const ParentSixWeeksCard({super.key, required this.pulse});
+  const ParentSixWeeksCard({super.key, required this.pulse, this.childId});
 
   final ParentPulse pulse;
+
+  /// The child whose accent the marks wear (null: the live tone).
+  final int? childId;
 
   @override
   Widget build(BuildContext context) {
     final att = parentAttendanceSpark(pulse), grades = parentGradesSpark(pulse);
     final kit = context.colors.kit;
+    final id = childId;
     final tiles = <Widget>[
       if (att.isNotEmpty)
         _Bars(label: 'pa_attendance'.tr, value: pulse.week.rate == null ? '—' : _pct(pulse.week.rate!), values: att, tone: kit.ok),
@@ -488,15 +592,19 @@ class ParentSixWeeksCard extends StatelessWidget {
           label: 'pa_grade_avg'.tr,
           value: pulse.grades?.avg == null ? '—' : _pct(pulse.grades!.avg!),
           values: grades,
-          tone: kit.live,
+          tone: id == null ? kit.live : paKidTone(context, id),
         ),
     ];
     if (tiles.isEmpty) return const SizedBox.shrink();
     return AppCard(
       title: 'pa_six_weeks'.tr,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        for (var i = 0; i < tiles.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(child: tiles[i])],
-      ]),
+      child: LayoutBuilder(builder: (context, box) {
+        // two side by side from a card wide enough for both (Pa2 `.k-g2`), one under the other on a phone
+        if (!paWide(context)) return PaStack(gap: AppSpace.sm, children: tiles);
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var i = 0; i < tiles.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(child: tiles[i])],
+        ]);
+      }),
     );
   }
 }
@@ -508,11 +616,16 @@ class _Bars extends StatelessWidget {
   final List<double> values;
   final KitTone tone;
 
-  static const double _height = AppSpace.xxxl;
+  static const double _height = AppSpace.xxl + AppSpace.xs;
+
+  /// The bars start at 55 % (Pa2 `.td-bars`): six weeks of 85–100 % would otherwise all look full.
+  static double _factor(double v) => ((v - 55) * 2.2 / 100).clamp(.1, 1.0).toDouble();
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final top = Radius.circular(AppSpace.xxs);
+    const foot = Radius.circular(AppBorder.focus);
     return Semantics(
       label: '$label $value',
       child: Container(
@@ -525,7 +638,8 @@ class _Bars extends StatelessWidget {
         child: ExcludeSemantics(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-            Text(value, style: AppType.statFigure(context, wide: false)),
+            const SizedBox(height: AppSpace.xxs),
+            Text(value, style: AppType.statFigure(context, wide: false).copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: AppSpace.xs),
             SizedBox(
               height: _height,
@@ -534,10 +648,13 @@ class _Bars extends StatelessWidget {
                   if (i > 0) const SizedBox(width: AppSpace.xxs),
                   Expanded(
                     child: FractionallySizedBox(
-                      heightFactor: (values[i] / 100).clamp(.06, 1.0),
+                      heightFactor: _factor(values[i]),
                       alignment: Alignment.bottomCenter,
                       child: DecoratedBox(
-                        decoration: BoxDecoration(color: tone.color, borderRadius: BorderRadius.circular(AppRadius.chip)),
+                        decoration: BoxDecoration(
+                          color: i == values.length - 1 ? tone.color : tone.color.withValues(alpha: .85),
+                          borderRadius: BorderRadius.only(topLeft: top, topRight: top, bottomLeft: foot, bottomRight: foot),
+                        ),
                       ),
                     ),
                   ),
@@ -554,18 +671,29 @@ class _Bars extends StatelessWidget {
 // ── the learning path as a ring ────────────────────────────────────────────
 
 class ParentPathCard extends StatelessWidget {
-  const ParentPathCard({super.key, required this.roadmap});
+  const ParentPathCard({super.key, required this.roadmap, this.childId});
 
   final PulseRoadmap roadmap;
+
+  /// The child whose accent the ring wears (null: the area's).
+  final int? childId;
 
   @override
   Widget build(BuildContext context) {
     final r = roadmap;
+    final id = childId;
     final of = _fmt('pa_n_of_m', {'n': appDigits('${r.done}'), 'm': appDigits('${r.total}')});
     return AppCard(
       title: 'pa_learning_path'.tr,
       child: Row(children: [
-        AppProgressRing(value: r.ratio, size: AppDashSize.ring, label: of, semanticLabel: of),
+        AppProgressRing(
+          value: r.ratio,
+          size: AppDashSize.ring,
+          stroke: AppSpace.xs - AppBorder.hairline,
+          tone: id == null ? null : paKidTone(context, id),
+          label: of,
+          semanticLabel: of,
+        ),
         const SizedBox(width: AppSpace.md),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -581,40 +709,116 @@ class ParentPathCard extends StatelessWidget {
 
 // ── subjects ───────────────────────────────────────────────────────────────
 
+/// A course's glyph by its subject (the course name's first part through the kit's subject map).
+IconData parentSubjectIcon(String name) {
+  var head = name.split(RegExp('[،,]')).first.trim();
+  if (head.contains('لغتي') || head.contains('لغتنا')) return Icons.edit_outlined;
+  if (subjectKeyFor(head) == 'other' && head.startsWith('ال')) head = head.substring(2);
+  return switch (subjectKeyFor(head)) {
+    'math' => Icons.calculate_outlined,
+    'physics' => Icons.bolt_rounded,
+    'chem' || 'bio' => Icons.science_outlined,
+    'english' => Icons.translate_rounded,
+    'arabic' => Icons.edit_outlined,
+    'quran' || 'islamic' => Icons.menu_book_rounded,
+    'code' => Icons.code_rounded,
+    'qudurat' => Icons.psychology_outlined,
+    _ => head.contains('علوم') || head.toLowerCase().contains('science') ? Icons.science_outlined : Icons.school_outlined,
+  };
+}
+
+/// "Subjects": per course the child's average against the class average (a marker on the bar), the tone (strength /
+/// needs focus), progress and missed classes, "Message the teacher"; a legend in the head (the child · the class
+/// average, whose tooltip says the class figure is one pooled number). Two columns on a wide page.
 class ParentSubjectsCard extends StatelessWidget {
-  const ParentSubjectsCard({super.key, required this.subjects, this.onMessage});
+  const ParentSubjectsCard({super.key, required this.subjects, this.onMessage, this.childId, this.childName = ''});
 
   final List<PulseSubject> subjects;
 
   /// "Message the teacher" of one course; null: not offered (switch off).
   final ValueChanged<PulseSubject>? onMessage;
 
+  /// The child whose accent the bars wear, and the legend's name.
+  final int? childId;
+  final String childName;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final id = childId;
+    final tone = id == null ? AppAreaScope.of(context).tone : paKidTone(context, id);
     final anyClass = subjects.any((s) => s.classAvg != null);
+    final first = childName.trim().split(' ').first;
+    final legend = Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      if (first.isNotEmpty)
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: AppSpace.sm + AppBorder.focus,
+            height: AppSpace.xs - AppBorder.focus,
+            decoration: BoxDecoration(color: tone.color, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          ),
+          const SizedBox(width: AppSpace.xxs),
+          Flexible(child: Text(first, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600))),
+        ]),
+      if (anyClass)
+        Tooltip(
+          message: 'pp_subj_privacy'.tr,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: AppBorder.focus * 1.5,
+              height: AppSpace.sm,
+              decoration: BoxDecoration(color: c.kit.ink, borderRadius: BorderRadius.circular(AppBorder.focus)),
+            ),
+            const SizedBox(width: AppSpace.xxs),
+            Flexible(child: Text('pa_class_avg'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600))),
+          ]),
+        ),
+    ]);
+    final rows = [
+      for (final s in subjects)
+        _SubjectRow(subject: s, tone: tone, onMessage: onMessage == null || s.teacher == null ? null : () => onMessage!(s)),
+    ];
     return AppCard(
       title: 'pp_subjects'.tr,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (var i = 0; i < subjects.length; i++) ...[
-          if (i > 0) Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: c.kit.line),
-          _SubjectRow(subject: subjects[i], onMessage: onMessage == null || subjects[i].teacher == null ? null : () => onMessage!(subjects[i])),
-        ],
-        if (anyClass) ...[
-          const SizedBox(height: AppSpace.sm),
-          PaNote(icon: Icons.shield_outlined, text: 'pp_subj_privacy'.tr),
-        ],
-      ]),
+      action: Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, child: legend)),
+      child: LayoutBuilder(builder: (context, box) {
+        final two = paWide(context) && box.maxWidth >= Breakpoints.mobile;
+        if (!two) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
+              rows[i],
+            ],
+          ]);
+        }
+        final pairs = (rows.length / 2).ceil();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var r = 0; r < pairs; r++) ...[
+            if (r > 0)
+              Row(children: [
+                Expanded(child: Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line)),
+                const SizedBox(width: AppSpace.xl),
+                Expanded(child: r * 2 + 1 < rows.length ? Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line) : const SizedBox(height: AppBorder.hairline)),
+              ]),
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: rows[r * 2]),
+                const SizedBox(width: AppSpace.xl),
+                Expanded(child: r * 2 + 1 < rows.length ? rows[r * 2 + 1] : const SizedBox.shrink()),
+              ]),
+            ),
+          ],
+        ]);
+      }),
     );
   }
 }
 
 class _SubjectRow extends StatelessWidget {
-  const _SubjectRow({required this.subject, this.onMessage});
+  const _SubjectRow({required this.subject, required this.tone, this.onMessage});
   final PulseSubject subject;
+  final KitTone tone;
   final VoidCallback? onMessage;
-
-  static const double _figureWidth = AppSpace.xxl;
 
   @override
   Widget build(BuildContext context) {
@@ -623,40 +827,45 @@ class _SubjectRow extends StatelessWidget {
     final meta = [
       if (s.classAvg != null) _fmt('pp_subj_class', {'n': s.classAvg!.round()}),
       _fmt('pp_subj_progress', {'n': s.progress.round()}),
-      if (s.missed > 0) _fmt('pp_subj_missed', {'n': s.missed}),
-    ].join(' · ');
-    final score = s.avg == null ? c.textLight : appScoreColor(context, s.avg);
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text(s.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600)),
-            if (s.isStrength || s.isFocus)
-              AppStatusBadge(label: 'pp_subj_${s.tone}'.tr, tone: s.isFocus ? AppTone.warning : AppTone.success, dense: true),
+      _fmt('pa_subj_missed', {'n': appDigits('${s.missed}')}),
+    ].join(paT('، ', ', '));
+    final chat = onMessage;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        AppIconBox(icon: parentSubjectIcon(s.name), tone: tone),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(
+                child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text(s.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                  if (s.isStrength || s.isFocus)
+                    AppStatusBadge(label: 'pp_subj_${s.tone}'.tr, tone: s.isFocus ? AppTone.warning : AppTone.success, dense: true),
+                ]),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              Text(s.avg == null ? '—' : _pct(s.avg!),
+                  style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
+            ]),
+            const SizedBox(height: AppSpace.xs),
+            PaMarkerBar(value: s.avg ?? 0, marker: s.classAvg, color: s.avg == null ? c.divider : tone.color),
+            const SizedBox(height: AppSpace.xs),
+            Text(s.avg == null ? '${'pp_subj_no_marks'.tr}${paT('، ', ', ')}$meta' : meta, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: AppType.meta(context)),
           ]),
-          const SizedBox(height: AppSpace.xs),
-          Row(children: [
-            Expanded(child: AppProgressBar(value: s.avg ?? 0, marker: s.classAvg, color: s.avg == null ? c.divider : score)),
-            const SizedBox(width: AppSpace.xs),
-            SizedBox(
-              width: _figureWidth,
-              child: Text(s.avg == null ? '—' : _pct(s.avg!), textAlign: TextAlign.end,
-                  style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark,
-                      fontFeatures: const [FontFeature.tabularFigures()])),
-            ),
-          ]),
-          const SizedBox(height: AppSpace.xxs),
-          Text(s.avg == null ? '${'pp_subj_no_marks'.tr} · $meta' : meta, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: AppType.meta(context)),
-        ]),
-      ),
-      if (onMessage != null)
-        AppIconButton(
-          icon: Icons.chat_bubble_outline_rounded,
-          tooltip: '${'pa_message_teacher'.tr} · ${s.teacher!.name}',
-          onPressed: onMessage,
         ),
-    ]);
+        if (chat != null) ...[
+          const SizedBox(width: AppSpace.sm),
+          PaRoundIconButton(
+            icon: Icons.chat_bubble_outline_rounded,
+            tooltip: '${'pa_message_teacher'.tr} · ${s.teacher!.name}',
+            onPressed: chat,
+          ),
+        ],
+      ]),
+    );
   }
 }
 

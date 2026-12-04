@@ -45,7 +45,6 @@ import 'package:flutter_education_app/core/routing/deferred_screens.dart' show d
 import 'parent_overview_page.dart';
 import 'parent_reports_page.dart';
 import 'parent_widgets.dart';
-import 'package:flutter_education_app/design/quick_meeting_entry.dart';
 import 'package:flutter_education_app/design/master_detail/entity_search_palette.dart';
 
 class ParentTabProvider extends ChangeNotifier {
@@ -186,6 +185,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
               onOpenLink: () => _go('link'),
               onOpenChildren: () => _go('children'),
               onAddChild: _addChild,
+              onBook: paBookingOn() ? (id) => paPush<void>(context, ParentBookPage(childId: id)) : null,
               // C2: my children's organizations under the day, nothing at all when no child is in one (kill switch
               // parent.org_view, one call: GET /org/parent/children)
               footer: deferredParentOrgChildrenCard(),
@@ -360,19 +360,17 @@ class _ParentTab extends StatelessWidget {
           );
     final framed = width == null ? body : AppWidthBox(width: width!, gutters: false, child: body);
     return BasePage(
-      // the shell's bar carries the calendar and messages on a tablet / desktop: here only on phones (once per screen);
-      // the phone bar shows two (the bell and the messages), the rest fold into its "more" menu
+      // Pa2 (phase 4): the shell's bar carries the calendar, messages, bell and the page's Info on a tablet / desktop,
+      // so no strip of the page's own under it; the phone bar shows exactly the two of the design (messages, bell).
+      // The calendar and "Meet now" moved to the More tab (CalendarEntryTile, QuickMeetingTile), nothing is lost.
       appBar: ScreenAppBar(
         title: titleKey.tr,
         showBack: false,
-        helpPageId: helpPageId,
         actions: ShellChrome.ownsHeaderOf(context)
-            ? const [QuickMeetingIcon()]
+            ? const []
             : [
-                NotificationIcon(unreadCount: context.select<NotificationsProvider, int>((p) => p.unreadCount)),
                 const ChatEntryIcon(),
-                const CalendarEntryIcon(),
-                const QuickMeetingIcon(),
+                NotificationIcon(unreadCount: context.select<NotificationsProvider, int>((p) => p.unreadCount)),
               ],
       ),
       child: band ? Column(children: [PaSwitcherBand(onAdd: onAdd), Expanded(child: framed)]) : framed,

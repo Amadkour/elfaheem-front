@@ -19,6 +19,8 @@ import 'package:flutter_education_app/design/app_language_switch.dart' show AppL
 import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/design/calendar_entry.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:flutter_education_app/features/calendar/calendar_meeting.dart' show startQuickMeeting;
+import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/auth/reauth_sheet.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_verify_page.dart' show CertVerifyEntryTile;
 import 'package:flutter_education_app/features/get_app/get_app_banner.dart' show GetAppTile;
@@ -185,6 +187,17 @@ class _ParentMorePageState extends State<ParentMorePage> {
             ),
             const CalendarEntryTile(),
             const ChatEntryTile(),
+            // "Meet now" left the phone top bar (Pa2 draws only messages and the bell there): it lives here now
+            ParentComponent(
+              featureKey: 'live.quick_meeting',
+              child: AppSettingsTile(
+                key: const ValueKey('pa.more.meet'),
+                icon: Icons.video_call_rounded,
+                color: c.primary,
+                label: 'course_meet_now'.tr,
+                onTap: () => startQuickMeeting(context),
+              ),
+            ),
           ],
         ),
         AppSettingsGroup(
