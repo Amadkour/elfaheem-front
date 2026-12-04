@@ -30,6 +30,8 @@ import 'package:flutter_education_app/features/payments/points/live_plan_sheet.d
 import 'package:flutter_education_app/features/payments/points/points_api.dart';
 import 'package:flutter_education_app/features/payments/points/points_card_checkout.dart' show runCardTopup;
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/games/champions/champions_models.dart' show championsOff;
+import 'package:flutter_education_app/features/games/champions/champions_page.dart' show HallOfChampionsPage;
 import 'package:flutter_education_app/features/games/content/games_v4_api.dart';
 import 'package:flutter_education_app/features/games/learner/wardrobe.dart' show showWardrobe;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
@@ -118,10 +120,7 @@ class _PointsWalletPageState extends State<PointsWalletPage> {
       area: AppArea.money,
       child: BasePage(
         key: const ValueKey(kPointsFeatureKey),
-        appBar: ScreenAppBar(
-          title: 'sd_wallet_title'.tr,
-          actions: [AppIconButton(icon: Icons.help_outline_rounded, tooltip: 'sd_wallet_help_title'.tr, onPressed: _help)],
-        ),
+        appBar: ScreenAppBar(title: 'sd_wallet_title'.tr),
         child: AppRefresh(
           onRefresh: _load,
           child: PointsWalletView(
@@ -138,6 +137,10 @@ class _PointsWalletPageState extends State<PointsWalletPage> {
             onCoupons: student
                 ? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyRewardsPage()))
                 : null,
+            onRanking: student && !championsOff()
+                ? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HallOfChampionsPage()))
+                : null,
+            onHelp: _help,
           ),
         ),
       ),
@@ -147,9 +150,11 @@ class _PointsWalletPageState extends State<PointsWalletPage> {
 
 /// The wallet's body with plain values. [wallet] null = loading (with no [error]).
 ///
-/// Layout (Stu2Money `screen=wallet`): the hero ("محفظتي"), the balance card riding up over it (points, and the
-/// games' coins for a student), ONE forward button "اشحن نقاط", the wardrobe and coupons links, the live-meeting plan,
-/// my top-ups, and the history card with its All / In / Out pill.
+/// Layout (Stu2Money `screen=wallet`): the hero ("محفظتي", "نقاطك وعملاتك في مكان واحد", the "؟" help on its end);
+/// the balance card riding up over it: the points tile (sun) and, for a student, the coins tile (mint); "اشحن نقاط"
+/// and "افتح خزانتي" side by side on wide pages; the "قسائمي" and "ترتيبي" links. Then the history card ("حركات
+/// النقاط" with its All / In / Out pill) and, beside it on wide pages (under it on phones), the live-meeting plan card
+/// and my top-ups.
 class PointsWalletView extends StatelessWidget {
   const PointsWalletView({
     super.key,
@@ -164,6 +169,8 @@ class PointsWalletView extends StatelessWidget {
     this.onOpenPlan,
     this.onWardrobe,
     this.onCoupons,
+    this.onRanking,
+    this.onHelp,
   });
 
   final PointsWallet? wallet;
@@ -178,11 +185,22 @@ class PointsWalletView extends StatelessWidget {
   final bool offline;
   final VoidCallback? onRetry, onBuy, onOpenPlan, onWardrobe, onCoupons;
 
+  /// "ترتيبي": the Hall of Champions (a student, champions on); null hides the link.
+  final VoidCallback? onRanking;
+
+  /// The hero's "؟" (what points, coins, ranking points and coupons are); null hides it.
+  final VoidCallback? onHelp;
+
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final w = wallet;
     final p = plan;
-    final hero = AppHero(title: 'sd_wallet_title'.tr, subtitle: 'sd_wallet_sub'.tr, icon: Icons.account_balance_wallet_outlined);
+    final hero = AppHero(
+      title: 'sd_wallet_title'.tr,
+      subtitle: 'sd_wallet_sub'.tr,
+      headAction: onHelp == null ? null : WalletHelpButton(onPressed: onHelp!),
+    );
     final Widget first;
     if (w == null && error == null) {
       first = const AppCard(child: AppListSkeleton(items: 3, withAvatar: false));
@@ -191,48 +209,106 @@ class PointsWalletView extends StatelessWidget {
     } else if (w == null) {
       first = AppCard(child: AppErrorState(message: error, onRetry: onRetry));
     } else {
-      first = PointsBalanceCard(wallet: w, coins: coins, onBuy: onBuy, onWardrobe: onWardrobe, onCoupons: onCoupons);
+      first = PointsBalanceCard(
+        wallet: w,
+        coins: coins,
+        onBuy: onBuy,
+        onWardrobe: onWardrobe,
+        onCoupons: onCoupons,
+        onRanking: onRanking,
+      );
     }
-    return SdHeroList(hero: hero, children: [
+    final side = <Widget>[
+      if (w != null && p != null && p.needed) WalletPlanCard(plan: p, nowUtc: nowUtc, onTap: onOpenPlan),
+      if (w != null && w.topups.isNotEmpty) WalletTopupsCard(wallet: w),
+    ];
+    return SdHeroList(hero: hero, width: AppWidth.content, children: [
       first,
       if (w != null) ...[
         if (error != null) ...[
           AppSpace.gapSm,
-          AppBanner(icon: Icons.error_outline_rounded, text: error!, color: context.colors.danger),
+          AppBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
         ],
-        if (p != null && p.needed) ...[
-          AppSpace.gapMd,
-          LivePlanSummary(plan: p, nowUtc: nowUtc, onTap: onOpenPlan),
-        ],
-        if (w.topups.isNotEmpty)
-          SdSection(
-            title: t('طلبات الشحن', 'My top-ups'),
-            trailing: w.pendingTopups > 0
-                ? AppStatusBadge(
-                    label: t('${w.pendingTopups} قيد المراجعة', '${w.pendingTopups} under review'), tone: AppTone.warning)
-                : null,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final x in w.topups) TopupTile(topup: x)]),
-          ),
-        AppSpace.gapLg,
-        WalletHistoryCard(history: w.history),
+        const SizedBox(height: AppSpace.ml),
+        LayoutBuilder(builder: (context, box) {
+          final history = WalletHistoryCard(history: w.history);
+          if (box.maxWidth < AppWidth.reading.max || side.isEmpty) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              history,
+              for (final s in side) ...[const SizedBox(height: AppSpace.ml), s],
+            ]);
+          }
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: history),
+            const SizedBox(width: AppSpace.ml),
+            SizedBox(
+              width: AppWidth.control,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final (i, s) in side.indexed) ...[if (i > 0) const SizedBox(height: AppSpace.ml), s],
+              ]),
+            ),
+          ]);
+        }),
       ],
     ]);
   }
 }
 
-/// The balance card: the points tile (sun) and, for a student, the coins tile (mint), ONE forward button "اشحن نقاط",
-/// then the wardrobe button and the coupons link.
+/// The hero's "؟" (Stu2Money `.mn-q`): a round glass button.
+class WalletHelpButton extends StatelessWidget {
+  const WalletHelpButton({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      label: 'sd_wallet_help_title'.tr,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: 'sd_wallet_help_title'.tr,
+        child: Material(
+          key: const ValueKey('wallet.help'),
+          color: c.heroGlass,
+          shape: CircleBorder(side: BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline)),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onPressed,
+            child: SizedBox.square(
+              dimension: AppTouch.min,
+              child: Icon(Icons.question_mark_rounded, color: c.onHero, size: AppIconSize.sm),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The balance card: the points tile (sun) and, for a student, the coins tile (mint); "اشحن نقاط" and "افتح
+/// خزانتي" (side by side from 700 px); the "قسائمي" and "ترتيبي" links.
 class PointsBalanceCard extends StatelessWidget {
-  const PointsBalanceCard({super.key, required this.wallet, this.coins, this.onBuy, this.onWardrobe, this.onCoupons});
+  const PointsBalanceCard({
+    super.key,
+    required this.wallet,
+    this.coins,
+    this.onBuy,
+    this.onWardrobe,
+    this.onCoupons,
+    this.onRanking,
+  });
 
   final PointsWallet wallet;
   final int? coins;
-  final VoidCallback? onBuy, onWardrobe, onCoupons;
+  final VoidCallback? onBuy, onWardrobe, onCoupons, onRanking;
 
   @override
   Widget build(BuildContext context) {
     final w = wallet;
     final kit = context.colors.kit;
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
     final points = _BalanceTile(
       key: const ValueKey('wallet.points'),
       tone: kit.accent(AppAccent.sun),
@@ -253,6 +329,41 @@ class PointsBalanceCard extends StatelessWidget {
             caption: 'sd_wallet_coins_use'.tr,
             memoryKey: 'games.coins',
           );
+    final buy = AppButton.primary(
+      key: const ValueKey('wallet.buy'),
+      label: 'sd_wallet_buy'.tr,
+      icon: Icons.add_rounded,
+      expand: true,
+      size: AppButtonSize.lg,
+      onPressed: onBuy,
+    );
+    final wardrobe = onWardrobe == null
+        ? null
+        : AppButton.secondary(
+            key: const ValueKey('wallet.wardrobe'),
+            label: 'sd_wallet_wardrobe'.tr,
+            expand: true,
+            size: AppButtonSize.lg,
+            onPressed: onWardrobe,
+          );
+    final links = [
+      if (onCoupons != null)
+        WalletLinkPill(
+          key: const ValueKey('wallet.coupons'),
+          icon: Icons.confirmation_number_outlined,
+          tone: kit.accent(AppAccent.grape),
+          label: 's7m_wallet_coupons'.tr,
+          onTap: onCoupons!,
+        ),
+      if (onRanking != null)
+        WalletLinkPill(
+          key: const ValueKey('wallet.ranking'),
+          icon: Icons.emoji_events_outlined,
+          tone: kit.accent(AppAccent.sun),
+          label: 's7m_wallet_ranking'.tr,
+          onTap: onRanking!,
+        ),
+    ];
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (coinTile == null)
@@ -261,46 +372,80 @@ class PointsBalanceCard extends StatelessWidget {
           IntrinsicHeight(
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(child: points),
-              const SizedBox(width: AppSpace.sm),
+              SizedBox(width: wide ? AppSpace.md : AppSpace.sm),
               Expanded(child: coinTile),
             ]),
           ),
-        const SizedBox(height: AppSpace.xs),
-        Text(
-          t('النقطة = ${moneyText(w.pricePerPoint, w.currency)} · أقل شحن ${w.topupMin} نقطة',
-              '1 point = ${moneyText(w.pricePerPoint, w.currency)} · minimum top-up ${w.topupMin} points'),
-          style: AppType.meta(context),
-        ),
         const SizedBox(height: AppSpace.md),
-        AppButton.hot(
-          key: const ValueKey('wallet.buy'),
-          label: 'sd_wallet_buy'.tr,
-          icon: Icons.add_rounded,
-          expand: true,
-          size: AppButtonSize.lg,
-          onPressed: onBuy,
-        ),
-        if (onWardrobe != null) ...[
-          const SizedBox(height: AppSpace.xs),
-          AppButton.secondary(label: 'sd_wallet_wardrobe'.tr, expand: true, onPressed: onWardrobe),
+        if (wardrobe != null && wide)
+          Row(children: [Expanded(child: buy), const SizedBox(width: AppSpace.sm), Expanded(child: wardrobe)])
+        else ...[
+          buy,
+          if (wardrobe != null) ...[const SizedBox(height: AppSpace.sm), wardrobe],
         ],
-        if (onCoupons != null) ...[
-          const SizedBox(height: AppSpace.xs),
-          AppTile(
-            dense: true,
-            icon: Icons.confirmation_number_outlined,
-            tone: kit.accent(AppAccent.pink),
-            title: 'sd_wallet_coupons'.tr,
-            trailing: Icon(Icons.chevron_right_rounded, color: context.colors.textLight),
-            onTap: onCoupons,
-          ),
+        if (links.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.md),
+          if (wide)
+            Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: links)
+          else
+            Row(children: [
+              for (final (i, l) in links.indexed) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(child: l)],
+            ]),
         ],
       ]),
     );
   }
 }
 
-/// One balance: a tinted tile with its icon, the figure rolling to its value (M10) and what it buys.
+/// A link pill under the balance (Stu2Money `.mn-lk`): a coloured glyph, the name and a chevron.
+class WalletLinkPill extends StatelessWidget {
+  const WalletLinkPill({super.key, required this.icon, required this.tone, required this.label, required this.onTap});
+
+  final IconData icon;
+  final KitTone tone;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final shape = BorderRadius.circular(AppRadius.pill);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: AppJelly(
+        child: Material(
+          color: c.cardBg,
+          shape: RoundedRectangleBorder(borderRadius: shape, side: BorderSide(color: c.kit.line, width: AppBorder.strong)),
+          child: InkWell(
+            borderRadius: shape,
+            onTap: onTap,
+            child: Container(
+              height: AppTouch.min,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(icon, size: AppIconSize.sm, color: appInk(context, tone.color)),
+                const SizedBox(width: AppSpace.xs),
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                ),
+                const SizedBox(width: AppSpace.xs),
+                Icon(Icons.chevron_right_rounded, size: AppIconSize.sm, color: c.textLight),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One balance (Stu2Money `.mn-cur`): the tone's tint fading to the card, a soft rotated square in the top-end
+/// corner, the solid icon box, the figure rolling to its value (M10) with its unit, and what it buys.
 class _BalanceTile extends StatelessWidget {
   const _BalanceTile({
     super.key,
@@ -319,28 +464,187 @@ class _BalanceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    final radius = BorderRadius.circular(wide ? AppRadius.cardWide : AppRadius.card);
+    // the design's big balance (44 on a 15 base): the large figure, half again
+    final base = AppType.figureLarge(context);
+    final figure = base.copyWith(
+        color: c.textDark, fontWeight: FontWeight.w700, fontSize: (base.fontSize ?? AppIconSize.lg) * (wide ? 1.5 : 1.3));
     return Semantics(
       label: '$value $unit, $caption',
       excludeSemantics: true,
-      child: AppCard(
-        variant: AppCardVariant.tint,
-        tone: tone,
-        padding: const EdgeInsets.all(AppSpace.md),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AppIconBox(icon: icon, tone: tone, solid: true),
-          const SizedBox(height: AppSpace.sm),
-          Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: AppSpace.xs, children: [
-            AppOdometer('$value', memoryKey: memoryKey, style: AppType.statFigure(context, wide: wide)),
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-              child: Text(unit, style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600)),
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          border: Border.all(color: Color.alphaBlend(tone.color.withValues(alpha: .35), c.cardBg), width: AppBorder.strong),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [tone.tint, c.cardBg],
+            stops: const [0, .8],
+          ),
+        ),
+        child: Stack(children: [
+          PositionedDirectional(
+            top: -AppSpace.xxl,
+            end: -AppSpace.xl,
+            child: Transform.rotate(
+              angle: .32,
+              child: Container(
+                width: AppDashSize.avatar * 1.6,
+                height: AppDashSize.avatar * 1.6,
+                decoration: BoxDecoration(
+                  color: tone.color.withValues(alpha: .14),
+                  borderRadius: BorderRadius.circular(AppRadius.hero),
+                ),
+              ),
             ),
-          ]),
-          const SizedBox(height: AppSpace.xxs),
-          Text(caption, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: tone.ink)),
+          ),
+          Padding(
+            padding: EdgeInsets.all(wide ? AppSpace.ml : AppSpace.md),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              AppIconBox(icon: icon, tone: tone, solid: true),
+              const SizedBox(height: AppSpace.sm),
+              Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: AppSpace.xs, children: [
+                AppOdometer('$value', memoryKey: memoryKey, style: figure),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                  child: Text(unit, style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700)),
+                ),
+              ]),
+              const SizedBox(height: AppSpace.xs),
+              Text(caption,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700)),
+            ]),
+          ),
         ]),
       ),
+    );
+  }
+}
+
+/// The live-meeting plan beside the history (Stu2Money `.mn-meet`): a pink-washed card with the video glyph, what
+/// the plan gives (or until when it runs) and one button that opens the plan sheet.
+class WalletPlanCard extends StatelessWidget {
+  const WalletPlanCard({super.key, required this.plan, required this.nowUtc, this.onTap});
+
+  final LivePlan plan;
+  final DateTime nowUtc;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = c.kit.accent(AppAccent.pink);
+    final p = plan;
+    final end = p.endsAt;
+    final sub = p.active && end != null
+        ? [
+            '${t('حتى', 'Until')} ${AppTime.date(end)}',
+            planDaysLeftText(p.daysLeft(nowUtc)),
+          ].join(' · ')
+        : t('${p.freeMinutes} دقيقة مجانية لكل اجتماع · ${p.pricePoints} نقطة لـ ${p.days} يوماً',
+            '${p.freeMinutes} free minutes per meeting · ${p.pricePoints} points for ${p.days} days');
+    return Container(
+      key: const ValueKey('wallet.plan'),
+      padding: AppSpace.card,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: Color.alphaBlend(tone.color.withValues(alpha: .3), c.cardBg), width: AppBorder.strong),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart.resolve(Directionality.of(context)),
+          end: AlignmentDirectional.bottomEnd.resolve(Directionality.of(context)),
+          colors: [c.cardBg, tone.tint],
+          stops: const [.4, 1],
+        ),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          AppIconBox(icon: p.active ? Icons.verified_rounded : Icons.videocam_outlined, tone: tone, solid: true),
+          AppSpace.gapSm,
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('s7m_wallet_plan'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+              Text(appDigits(sub), maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              if (p.hasDailyCap && !p.active)
+                Text(appDigits(dailyFreeLeftText(p.dailyLeft, p.dailyFreeMinutes)),
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ]),
+          ),
+        ]),
+        if (onTap != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          AppButton.secondary(
+            key: const ValueKey('wallet.plan.open'),
+            label: p.active ? 's7m_wallet_plan_manage'.tr : 's7m_wallet_plan_on'.tr,
+            expand: true,
+            size: AppButtonSize.sm,
+            onPressed: onTap,
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+/// "طلبات الشحن" (Stu2Money): one card of rows, the points and how / when, the status as a tag.
+class WalletTopupsCard extends StatelessWidget {
+  const WalletTopupsCard({super.key, required this.wallet});
+
+  final PointsWallet wallet;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final w = wallet;
+    return AppCard(
+      key: const ValueKey('wallet.topups'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: Semantics(header: true, child: Text(t('طلبات الشحن', 'My top-ups'), style: AppType.section(context))),
+          ),
+          if (w.pendingTopups > 0)
+            AppStatusBadge(
+                label: t('${w.pendingTopups} قيد المراجعة', '${w.pendingTopups} under review'),
+                tone: AppTone.warning,
+                dense: true),
+        ]),
+        const SizedBox(height: AppSpace.xs),
+        for (final (i, x) in w.topups.indexed) ...[
+          if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(appDigits('${x.points} ${t('نقطة', 'points')}'),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+                  Text(
+                      [
+                        x.methodText,
+                        if (x.createdAt != null) AppTime.date(x.createdAt!),
+                      ].join(AppConfig.lang == 'ar' ? '، ' : ', '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.meta(context)),
+                  if (x.note != null)
+                    Text(x.note!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                ]),
+              ),
+              AppSpace.gapXs,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AppTouch.min * 2 + AppSpace.xl),
+                child: AppStatusBadge(label: x.statusText, tone: topupStatusTone(x.status), dense: true),
+              ),
+            ]),
+          ),
+        ],
+      ]),
     );
   }
 }
@@ -423,7 +727,7 @@ class _WalletHistoryCardState extends State<WalletHistoryCard> {
         else
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
-            LedgerTile(entry: rows[i]),
+            LedgerTile(entry: rows[i], student: true),
           ],
       ]),
     );
@@ -513,14 +817,29 @@ class TopupTile extends StatelessWidget {
 /// note and the date, and the signed amount with the balance after it. A row: the wallet draws the rows in one card,
 /// the admin's history in a list.
 class LedgerTile extends StatelessWidget {
-  const LedgerTile({super.key, required this.entry});
+  const LedgerTile({super.key, required this.entry, this.student = false});
 
   final PointsLedgerEntry entry;
+
+  /// The student's own words for the moves (Stu2Money: "اشتريت من المتجر", "اجتماعات مع أصحابك", …) and no
+  /// balance-after line under the amount; false = the admin's ledger wording.
+  final bool student;
+
+  static String studentTitle(PointsLedgerEntry e) => switch (e.kind) {
+        'spend' when e.refType == 'store_order' => 's7m_led_store'.tr,
+        'spend' when e.refType == 'live_meeting' || e.refType == 'service_subscription' => 's7m_wallet_plan'.tr,
+        'reward' when e.refType == 'game_play' => 's7m_led_games'.tr,
+        'reward' => 's7m_led_reward'.tr,
+        'grant' => 's7m_led_grant'.tr,
+        'refund' => 's7m_led_refund'.tr,
+        _ => e.kindText,
+      };
 
   static IconData iconOf(PointsLedgerEntry e) => switch (e.kind) {
         'grant' => Icons.card_giftcard_rounded,
         'topup' => Icons.add_rounded,
         'refund' => Icons.undo_rounded,
+        'reward' => e.refType == 'game_play' ? Icons.sports_esports_outlined : Icons.card_giftcard_rounded,
         'deduct' => Icons.remove_rounded,
         'spend' => e.refType == 'live_meeting' || e.refType == 'service_subscription'
             ? Icons.videocam_outlined
@@ -547,7 +866,7 @@ class LedgerTile extends StatelessWidget {
           AppSpace.gapSm,
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(e.kindText, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+              Text(student ? studentTitle(e) : e.kindText, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
               if (sub.isNotEmpty) Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             ]),
           ),
@@ -557,7 +876,8 @@ class LedgerTile extends StatelessWidget {
             Text(appDigits(e.deltaText),
                 textDirection: TextDirection.ltr,
                 style: AppType.figure(context).copyWith(color: tone.ink, fontFeatures: const [FontFeature.tabularFigures()])),
-            Text(appDigits('= ${e.balanceAfter}'),
+            if (!student)
+              Text(appDigits('= ${e.balanceAfter}'),
                 textDirection: TextDirection.ltr, style: AppType.meta(context).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
           ]),
         ]),

@@ -16,6 +16,8 @@ import 'package:flutter_education_app/features/courses/course_filters.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/store/store_models.dart';
 import 'package:flutter_education_app/features/store/store_tab.dart';
+import 'package:flutter_education_app/features/payments/points/points_api.dart';
+import 'package:flutter_education_app/features/payments/points/points_wallet_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../kit_golden_harness.dart';
@@ -55,6 +57,34 @@ List<StoreItem> stuStoreItems() => [
       stuStoreItem(8, 'other', 'خرائط ذهنية: الحديث والثقافة', 'Mind maps: hadith', 19, 30),
     ];
 
+
+String _iso(DateTime d) => d.toUtc().toIso8601String().replaceAll('Z', '');
+
+final stuNow = DateTime.utc(2026, 11, 25, 9);
+
+PointsWallet stuWallet({int balance = 1240}) => PointsWallet.fromJson({
+      'balance': balance,
+      'price_per_point': 0.1,
+      'currency': 'SAR',
+      'topup_min': 500,
+      'methods': ['card', 'bank_transfer'],
+      'history': [
+        {'id': 6, 'delta': 200, 'balance_after': 1240, 'kind': 'grant', 'note': _t('اختبار الفصل', 'Term exam'), 'created_at': _iso(DateTime.utc(2026, 11, 20))},
+        {'id': 5, 'delta': -890, 'balance_after': 1040, 'kind': 'spend', 'ref_type': 'store_order', 'note': _t('كتاب القدرات الكمي', 'Quantitative aptitude book'), 'created_at': _iso(DateTime.utc(2026, 11, 10))},
+        {'id': 4, 'delta': 1000, 'balance_after': 1930, 'kind': 'topup', 'ref_type': 'topup', 'note': _t('بطاقة', 'Card'), 'created_at': _iso(DateTime.utc(2026, 11, 8))},
+        {'id': 3, 'delta': -300, 'balance_after': 930, 'kind': 'spend', 'ref_type': 'live_meeting', 'note': _t('باقة أكتوبر', 'October plan'), 'created_at': _iso(DateTime.utc(2026, 10, 30))},
+        {'id': 2, 'delta': 130, 'balance_after': 1230, 'kind': 'reward', 'ref_type': 'game_play', 'note': _t('٢٤ لعبة ودرسين', '24 games and 2 lessons'), 'created_at': _iso(DateTime.utc(2026, 10, 20))},
+        {'id': 1, 'delta': 490, 'balance_after': 1100, 'kind': 'refund', 'note': _t('طلب ألغيته', 'An order you cancelled'), 'created_at': _iso(DateTime.utc(2026, 10, 15))},
+      ],
+      'topups': [
+        {'id': 3, 'points': 1000, 'amount': 100, 'currency': 'SAR', 'method': 'card', 'status': 'approved', 'created_at': _iso(DateTime.utc(2026, 11, 8))},
+        {'id': 2, 'points': 500, 'amount': 50, 'currency': 'SAR', 'method': 'bank_transfer', 'status': 'pending', 'created_at': _iso(DateTime.utc(2026, 11, 25))},
+        {'id': 1, 'points': 200, 'amount': 20, 'currency': 'SAR', 'method': 'bank_transfer', 'status': 'rejected', 'note': _t('الإيصال مو واضح', 'The receipt is not clear'), 'created_at': _iso(DateTime.utc(2026, 11, 2))},
+      ],
+    });
+
+LivePlan stuPlan() => LivePlan.fromJson({'active': false, 'needed': true, 'price_points': 300, 'days': 30, 'free_minutes': 15, 'balance': 1240});
+
 void main() {
   late StorageService storage;
   setUpAll(() async => storage = await kitGoldenSetUp());
@@ -85,6 +115,27 @@ void main() {
   testWidgets('store empty', (tester) async {
     await kitRender(tester, 'stu_store_empty', () => store(empty: true),
         storage: storage, modes: const [false], langs: const ['ar']);
+  });
+
+
+  Widget wallet() => stuFrame(SdArea(
+        area: AppArea.money,
+        child: PointsWalletView(
+          wallet: stuWallet(),
+          plan: stuPlan(),
+          coins: 320,
+          nowUtc: stuNow,
+          onBuy: () {},
+          onWardrobe: () {},
+          onCoupons: () {},
+          onRanking: () {},
+          onHelp: () {},
+          onOpenPlan: () {},
+        ),
+      ));
+
+  testWidgets('wallet', (tester) async {
+    await kitRender(tester, 'stu_wallet', wallet, storage: storage, modes: const [false]);
   });
 
   // keeps _t referenced for the money renders added below

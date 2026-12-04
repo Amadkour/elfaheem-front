@@ -27769,5 +27769,15 @@
   "s7m_kind_notes": {"en": "Notes", "ar": "مذكرات"},
   "s7m_kind_ebook": {"en": "Books", "ar": "كتب"},
   "s7m_kind_other": {"en": "Files", "ar": "ملفات"},
-  "s7m_store_more": {"en": "Show more", "ar": "اعرض المزيد"}
+  "s7m_store_more": {"en": "Show more", "ar": "اعرض المزيد"},
+  "s7m_wallet_coupons": {"en": "Coupons", "ar": "قسائمي"},
+  "s7m_wallet_ranking": {"en": "Ranking", "ar": "ترتيبي"},
+  "s7m_wallet_plan": {"en": "Meetings with your friends", "ar": "اجتماعات مع أصحابك"},
+  "s7m_wallet_plan_on": {"en": "Turn the plan on", "ar": "فعّل الباقة"},
+  "s7m_wallet_plan_manage": {"en": "Your plan", "ar": "باقتك"},
+  "s7m_led_store": {"en": "Bought from the store", "ar": "اشتريت من المتجر"},
+  "s7m_led_games": {"en": "From games and Nahw", "ar": "من الألعاب والنحو"},
+  "s7m_led_reward": {"en": "A reward", "ar": "مكافأة"},
+  "s7m_led_grant": {"en": "A grant for you", "ar": "منحة لك"},
+  "s7m_led_refund": {"en": "Back to you", "ar": "رجعت لك"}
 }
