@@ -85,10 +85,11 @@ void main() {
     await expectNoLayoutErrors(tester, () => const StoreRejectSheet(title: _long));
   });
 
+  // The orders pane scrolls the body (StoreOrdersPane), so it is checked inside a scroll view.
   testWidgets('orders table / cards, loading and empty', (tester) async {
-    await expectNoLayoutErrors(tester, () => StoreOrdersBody(orders: _orders, status: 'paid', hasMore: true, onStatus: (_) {}, onExport: () {}));
-    await expectNoLayoutErrors(tester, () => StoreOrdersBody(orders: const [], status: null, state: AppTableState.loading, onStatus: (_) {}, onExport: () {}));
-    await expectNoLayoutErrors(tester, () => StoreOrdersBody(orders: const [], status: null, onStatus: (_) {}, onExport: () {}));
+    await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: StoreOrdersBody(orders: _orders, status: 'paid', hasMore: true, onStatus: (_) {}, onExport: () {})));
+    await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: StoreOrdersBody(orders: const [], status: null, state: AppTableState.loading, onStatus: (_) {}, onExport: () {})));
+    await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: StoreOrdersBody(orders: const [], status: null, onStatus: (_) {}, onExport: () {})));
   });
 
   test('orders export rows carry every column', () {

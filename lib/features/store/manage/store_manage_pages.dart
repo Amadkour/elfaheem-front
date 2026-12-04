@@ -25,6 +25,7 @@ import '../../admin/admin_page.dart';
 import '../../help/help_info_button.dart';
 import '../../profile/teacher/t2_frame.dart';
 import '../../admin/sup/sup_kit.dart';
+import '../../admin/sup/sup_parts_k.dart' show showSupReason;
 import 'package:flutter_education_app/config/app_config.dart';
 import '../../../utils/widget/base_page.dart';
 import 'store_manage_api.dart';
@@ -506,7 +507,14 @@ class _StoreReviewPaneState extends State<StoreReviewPane> {
   Future<void> _review(StoreManageItem it, bool approve) async {
     String? note;
     if (!approve) {
-      note = await showAppSheet<String>(context, (_) => StoreRejectSheet(title: it.title));
+      // SupFinance reject item (reference row 023): the item goes back to its owner as a draft with the reason
+      note = await showSupReason(
+        context,
+        title: 'a2k_store_reject_q'.tr.replaceAll('{title}', it.title),
+        line: 'a2k_store_reject_line'.tr,
+        confirmLabel: 'a2k_store_reject_ok'.tr,
+        hint: 'a2k_store_reject_hint'.tr,
+      );
       if (note == null) return;
     }
     setState(() => _busy = it.id);
@@ -534,7 +542,7 @@ class _StoreReviewPaneState extends State<StoreReviewPane> {
     }
     return AppRefresh(
       onRefresh: _load,
-      child: ListView(padding: AdminPage.bodyPadding(context, fab: true), children: [
+      child: ListView(padding: SupPage.bodyPadding(context), children: [
         StoreReviewQueueBody(items: _items, loading: _loading, busyId: _busy, onApprove: (it) => _review(it, true), onReject: (it) => _review(it, false)),
       ]),
     );
@@ -542,13 +550,23 @@ class _StoreReviewPaneState extends State<StoreReviewPane> {
 }
 
 class StoreOrdersPane extends StatefulWidget {
-  const StoreOrdersPane({super.key});
+  const StoreOrdersPane({super.key, this.onSummary, this.showExport = true});
+
+  /// After each load: how many orders the server has, and how many of the loaded ones need a refund (null while
+  /// more pages wait, so the figure is never a part passed off as the whole).
+  final void Function(int total, int? refunds)? onSummary;
+
+  /// The card's own Export (off when the page's hero carries it; the hero calls [StoreOrdersPaneState.export]).
+  final bool showExport;
 
   @override
-  State<StoreOrdersPane> createState() => _StoreOrdersPaneState();
+  State<StoreOrdersPane> createState() => StoreOrdersPaneState();
 }
 
-class _StoreOrdersPaneState extends State<StoreOrdersPane> {
+class StoreOrdersPaneState extends State<StoreOrdersPane> {
+  /// The orders' export sheet (the hero's "Export orders").
+  void export() => showAppExportSheet(context, bilingualExport(() => storeOrdersExport(_orders, status: _status)));
+
   static const _page = 50;
   List<StoreOrderRow> _orders = const [];
   AppTableState _state = AppTableState.loading;
@@ -575,11 +593,13 @@ class _StoreOrdersPaneState extends State<StoreOrdersPane> {
       _hasMore = p.hasMore;
       _state = AppTableState.ready;
     });
+    if (p != null && _status == null) widget.onSummary?.call(p.total, _hasMore ? null : _orders.where((o) => o.needsRefund).length);
   }
 
   @override
   Widget build(BuildContext context) {
-    return StoreOrdersBody(
+    return ListView(padding: SupPage.bodyPadding(context), children: [
+      StoreOrdersBody(
       orders: _orders,
       status: _status,
       state: _state,
@@ -597,8 +617,10 @@ class _StoreOrdersPaneState extends State<StoreOrdersPane> {
         });
         _load();
       },
-      onExport: () => showAppExportSheet(context, bilingualExport(() => storeOrdersExport(_orders, status: _status))),
-    );
+      onExport: export,
+      showExport: widget.showExport,
+    ),
+    ]);
   }
 }
 
@@ -616,33 +638,57 @@ class StoreAdminHubPage extends StatefulWidget {
 class _StoreAdminHubPageState extends State<StoreAdminHubPage> {
   late int _tab = widget.initialTab;
   int? _pending;
+  int? _orders, _refunds;
+  final _ordersPane = GlobalKey<StoreOrdersPaneState>();
 
   @override
   Widget build(BuildContext context) {
     if (!widget.superAdmin) return const StoreManagePage();
-    // the redesign (SupFinance store): what waits for review leads the super admin's hero, the three parts are its pill
+    // the redesign (SupFinance store, reference rows 021-023): the orders and the review in one place, the orders
+    // first; the super admin's own items stay a third part of the pill
     final waiting = _pending ?? 0;
     return SupPage(
       title: t('المتجر الرقمي', 'Digital store'),
       kicker: 't2_sstore_kicker'.tr,
-      headline: waiting > 0 ? 't2_sstore_waiting'.tr.replaceAll('{n}', '$waiting') : 't2_sstore_head'.tr,
-      line: t('العناصر ومراجعتها وطلبات الشراء.', 'Items, their review and the purchase orders.'),
+      headline: waiting > 0 ? 't2_sstore_waiting'.tr.replaceAll('{n}', '$waiting') : 'a2k_store_head'.tr,
+      line: 'a2k_store_line'.tr,
       helpPageId: 'admin.store',
       actions: [
+        SupHeroButton(
+          label: 'a2k_store_export'.tr,
+          icon: Icons.download_rounded,
+          onTap: () {
+            if (_tab != 0) setState(() => _tab = 0);
+            WidgetsBinding.instance.addPostFrameCallback((_) => _ordersPane.currentState?.export());
+          },
+        ),
         if (waiting > 0 && _tab != 1)
           SupHeroButton(label: 't2_sstore_review'.tr, icon: Icons.rule_rounded, onTap: () => setState(() => _tab = 1)),
       ],
+      // the server counts every order and every item waiting; sales and points per period are not served yet
+      stats: [
+        if (_orders != null) AppHeroStat(value: '$_orders', label: 'a2k_store_stat_orders'.tr),
+        AppHeroStat(value: '$waiting', label: 'a2k_store_stat_waiting'.tr),
+        if (_refunds != null) AppHeroStat(value: '$_refunds', label: 'a2k_store_stat_refunds'.tr),
+      ],
       tabs: [
-        AppTabItem(t('العناصر', 'Items'), icon: Icons.menu_book_rounded),
-        AppTabItem(t('المراجعة', 'Review'), icon: Icons.rule_rounded, count: _pending),
         AppTabItem(t('الطلبات', 'Orders'), icon: Icons.receipt_long_rounded),
+        AppTabItem('a2k_store_tab_review'.tr, icon: Icons.rule_rounded, count: _pending),
+        AppTabItem(t('العناصر', 'Items'), icon: Icons.menu_book_rounded),
       ],
       tab: _tab,
       onTab: (i) => setState(() => _tab = i),
       body: SupTabStack(index: _tab, children: [
-        const StoreItemsPane(),
+        StoreOrdersPane(
+          key: _ordersPane,
+          showExport: false,
+          onSummary: (total, refunds) => setState(() {
+            _orders = total;
+            _refunds = refunds;
+          }),
+        ),
         StoreReviewPane(onCount: (n) => setState(() => _pending = n == 0 ? null : n)),
-        const StoreOrdersPane(),
+        const StoreItemsPane(),
       ]),
     );
   }

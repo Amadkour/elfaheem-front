@@ -15,6 +15,7 @@ import 'package:flutter_education_app/features/admin/sup/sup_parts_k.dart';
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_provider.dart';
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_screen.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:flutter_education_app/features/store/manage/store_manage_pages.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -67,5 +68,7 @@ void main() {
       body: SupReasonView(
           title: 'ترفض التحويل؟', confirmLabel: 'رفض', reasons: const ['صورة الإيصال مش واضحة', 'المبلغ مش مطابق'],
           onConfirm: (_) {}, onCancel: () {}))));
+  testWidgets('store hub (orders)', (t) => layout(t, a2kStoreRoutes(), () => const StoreAdminHubPage(superAdmin: true)));
+  testWidgets('store hub (review)', (t) => layout(t, a2kStoreRoutes(), () => const StoreAdminHubPage(superAdmin: true, initialTab: 1)));
   testWidgets('receipt sheet', (t) => layout(t, const {}, () => const Scaffold(body: SupReceiptView(url: '', subtitle: 'ريم الحربي، FT2611847'))));
 }

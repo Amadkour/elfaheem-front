@@ -28717,5 +28717,21 @@
   "a2k_pay_reject_q": {"en": "Reject {name}'s transfer?", "ar": "ترفض تحويل {name}؟"},
   "a2k_pay_reject_q0": {"en": "Reject this transfer?", "ar": "ترفض التحويل ده؟"},
   "a2k_pay_reject_line": {"en": "The reason reaches them in the notice, and they can upload a new receipt.", "ar": "السبب بيوصله في الإشعار، ويقدر يرفع إيصال جديد."},
-  "a2k_pay_reject_ok": {"en": "Reject the transfer", "ar": "ارفض التحويل"}
+  "a2k_pay_reject_ok": {"en": "Reject the transfer", "ar": "ارفض التحويل"},
+  "a2k_store_head": {"en": "Orders and review in one place", "ar": "الطلبات والمراجعة في مكان واحد"},
+  "a2k_store_line": {"en": "An order paid with points doesn't count in the income.", "ar": "الطلب المدفوع بالنقاط مش بيدخل في الإيرادات."},
+  "a2k_store_export": {"en": "Export the orders", "ar": "صدّر الطلبات"},
+  "a2k_store_stat_orders": {"en": "Orders", "ar": "طلب"},
+  "a2k_store_stat_waiting": {"en": "Teacher items to review", "ar": "عنصر معلمين للمراجعة"},
+  "a2k_store_stat_refunds": {"en": "Orders that need a refund", "ar": "طلب محتاج استرداد"},
+  "a2k_store_tab_review": {"en": "Review teacher items", "ar": "مراجعة عناصر المعلمين"},
+  "a2k_store_needs_refund": {"en": "Needs a refund", "ar": "محتاج استرداد"},
+  "a2k_store_search": {"en": "Order number or buyer's name", "ar": "رقم الطلب أو اسم المشتري"},
+  "a2k_store_by_points": {"en": "Paid with points", "ar": "بالنقاط"},
+  "a2k_store_review_note": {"en": "These are items teachers uploaded for sale. Rejecting returns the item to draft with your reason.", "ar": "دي عناصر رفعها المعلمين للبيع. الرفض بيرجّع العنصر مسودة مع سببك."},
+  "a2k_store_approve": {"en": "Approve and publish", "ar": "وافق وانشر"},
+  "a2k_store_reject_q": {"en": "Reject \"{title}\"?", "ar": "ترفض «{title}»؟"},
+  "a2k_store_reject_line": {"en": "The item goes back to its owner as a draft, with your reason.", "ar": "العنصر بيرجع مسودة عند صاحبه، وبيوصله سببك."},
+  "a2k_store_reject_ok": {"en": "Reject and return to the teacher", "ar": "ارفض ورجّعه للمعلم"},
+  "a2k_store_reject_hint": {"en": "E.g. pages 12-14 repeat, and the cover carries another logo", "ar": "مثلًا: الصفحات ١٢–١٤ متكررة، والغلاف عليه شعار جهة تانية"}
 }

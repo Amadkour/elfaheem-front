@@ -119,3 +119,69 @@ Map<String, FakeHandler> a2kTransferRoutes() => {
             ],
           },
     };
+
+Map<String, dynamic> _storeItem(int id, String title, String kind, double price, {int pages = 36, bool preview = true, int? points}) => {
+      'id': id,
+      'kind': kind,
+      'title_ar': title,
+      'title_en': title,
+      'description_ar': '',
+      'description_en': '',
+      'status': 'pending',
+      'base_price': price,
+      'price': {'net': price, 'vat': 0, 'gross': price, 'currency': 'EGP', 'vat_percent': 0, 'includes_vat': false},
+      'points_price': points,
+      'currency': 'EGP',
+      'pages': pages,
+      'file_name': 'file.pdf',
+      'file_size': 4200000,
+      'has_file': true,
+      'has_preview': preview,
+      'sales_count': 0,
+      'owner_id': 7,
+      'updated_at': '2026-12-02T10:00:00Z',
+    };
+
+Map<String, dynamic> _order(int id, String buyer, List<String> items, double total, String method, String status,
+        {int? points, bool refund = false, double vat = 0}) =>
+    {
+      'id': id,
+      'status': status,
+      'method': method,
+      'currency': 'EGP',
+      'subtotal': total - vat,
+      'vat_percent': vat > 0 ? 14 : 0,
+      'vat_amount': vat,
+      'total': total,
+      'points_spent': points,
+      'created_at': '2026-12-03T10:00:00Z',
+      'user': {'id': id, 'name': buyer, 'username': null},
+      'items': [for (final t in items) {'title': t}],
+      'needs_refund': refund,
+    };
+
+/// The store: five orders (two need a refund), three teacher items waiting.
+Map<String, FakeHandler> a2kStoreRoutes() => {
+      ...a1Routes(),
+      'GET /api/v1/admin/store/orders': (_) => {
+            'items': [
+              _order(20841, 'ريم الحربي', ['ملخص الدوال، ٤٢ صفحة'], 49, 'card', 'paid', refund: true, vat: 6.02),
+              _order(20839, 'فيصل العنزي', ['بنك أسئلة القدرات ١'], 79, 'card', 'paid', vat: 9.7),
+              _order(20830, 'سلمى الزهراني', ['خرائط ذهنية للكيمياء'], 0, 'points', 'paid', points: 400),
+              _order(20822, 'مها الزهراني', ['Grammar in Use، ملخص'], 39, 'card', 'paid', vat: 4.79),
+              _order(20817, 'عمر الدوسري', ['ملخص الدوال، ٤٢ صفحة'], 49, 'card', 'paid', refund: true, vat: 6.02),
+            ],
+            'total': 1240,
+            'has_more': true,
+          },
+      'GET /api/v1/admin/store/items': (_) => {
+            'items': [
+              _storeItem(31, 'ملخص قوانين نيوتن', 'summary', 39, points: 300),
+              _storeItem(32, 'بنك أسئلة التحصيلي', 'other', 89, pages: 120, preview: false),
+              _storeItem(33, 'قصص قصيرة بالإنجليزي', 'ebook', 35, pages: 54),
+            ],
+            'total': 3,
+            'has_more': false,
+          },
+      'GET /api/v1/store/manage/items': (_) => {'items': const [], 'total': 0, 'has_more': false},
+    };

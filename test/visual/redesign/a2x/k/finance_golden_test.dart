@@ -9,6 +9,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/features/admin/sup/sup_parts_k.dart';
+import 'package:flutter_education_app/features/store/manage/store_manage_pages.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../support/fake_api.dart';
@@ -46,4 +47,19 @@ void main() {
           )));
   testWidgets('payment receipt', (t) => render(
       t, 'payment_receipt', () => const KSheetHost(child: SupReceiptView(url: '', subtitle: 'ريم الحربي، FT2611847'))));
+  testWidgets('store orders', (t) => render(t, 'store_orders', () => const StoreAdminHubPage(superAdmin: true), routes: a2kStoreRoutes(), langs: ['ar', 'en']));
+  testWidgets('store review', (t) => render(t, 'store_review', () => const StoreAdminHubPage(superAdmin: true, initialTab: 1), routes: a2kStoreRoutes()));
+  testWidgets('store reject', (t) => render(
+      t,
+      'store_reject',
+      () => KSheetHost(
+            child: SupReasonView(
+              title: 'a2k_store_reject_q'.tr.replaceAll('{title}', 'ملخص قوانين نيوتن'),
+              line: 'a2k_store_reject_line'.tr,
+              confirmLabel: 'a2k_store_reject_ok'.tr,
+              hint: 'a2k_store_reject_hint'.tr,
+              onConfirm: (_) {},
+              onCancel: () {},
+            ),
+          )));
 }
