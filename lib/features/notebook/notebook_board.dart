@@ -12,11 +12,16 @@
 //   ink.s   the first page's pen and highlighter strokes in an [kNotebookLegacyWidth]-wide canvas: what an app from
 //           before draws (and the page cards' preview). Shapes and text are only in `b`.
 //
+//   ink.b.ph  the video frames pinned on the board's pages ([NotePhoto]): the frame's key (its image block holds the
+//           signed URL), its page, its centre, its width in page widths and its turn. Drawn like a photo pinned on
+//           the paper, under the ink (the pen writes on it); moved, resized and turned by hand (notebook_photos.dart).
+//
 // A page from before the board (no `b`) opens as one page whose ink is its old strokes ([NoteBoard.fromLegacy]),
 // on a portrait sheet (a continuous one when the old canvas was taller than 3:4). Nothing is lost on the way back:
 // the next save writes `b`, and `s` again from it.
 library;
 
+import 'dart:math' as math;
 import 'dart:ui' show Offset;
 
 import 'package:flutter_education_app/features/live/room/annotation/annotation_protocol.dart' show AnnotInk, AnnotPoint;
@@ -39,6 +44,117 @@ const BoardBackground kNotebookBoardBackground = BoardBackground.lined;
 /// The id of a new board's first page.
 const String kNotebookFirstPage = 'nbp0';
 
+/// A new pinned frame's width, in page widths.
+const double kNotebookPhotoWidth = 0.56;
+
+/// The smallest and largest pinned frame, in page widths.
+const double kNotebookPhotoMinWidth = 0.14, kNotebookPhotoMaxWidth = 1.2;
+
+/// A video frame pinned on a board page: its centre ([x] page widths, [y] page heights, as every board item), its
+/// width in page widths and its turn in radians.
+class NotePhoto {
+  const NotePhoto({
+    required this.id,
+    required this.key,
+    required this.page,
+    required this.x,
+    required this.y,
+    this.width = kNotebookPhotoWidth,
+    this.turn = 0,
+  });
+
+  final String id;
+
+  /// The frame's private key: the page's image block with the same key holds its signed URL.
+  final String key;
+  final String page;
+  final double x, y, width, turn;
+
+  NotePhoto copyWith({String? page, double? x, double? y, double? width, double? turn}) => NotePhoto(
+    id: id,
+    key: key,
+    page: page ?? this.page,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    width: (width ?? this.width).clamp(kNotebookPhotoMinWidth, kNotebookPhotoMaxWidth).toDouble(),
+    turn: turn ?? this.turn,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'k': key,
+    'pg': page,
+    'x': _round(x.clamp(-3.0, 4.0).toDouble()),
+    'y': _round(y.clamp(-3.0, 4.0).toDouble()),
+    'w': _round(width.clamp(kNotebookPhotoMinWidth, kNotebookPhotoMaxWidth).toDouble()),
+    'r': _round(_wrapTurn(turn)),
+  };
+
+  static NotePhoto? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'], key = raw['k'], page = raw['pg'], x = raw['x'], y = raw['y'], w = raw['w'], r = raw['r'];
+    if (id is! String || key is! String || key.isEmpty || page is! String || x is! num || y is! num) return null;
+    return NotePhoto(
+      id: id,
+      key: key,
+      page: page,
+      x: x.toDouble(),
+      y: y.toDouble(),
+      width: (w is num ? w.toDouble() : kNotebookPhotoWidth).clamp(kNotebookPhotoMinWidth, kNotebookPhotoMaxWidth).toDouble(),
+      turn: r is num ? r.toDouble() : 0,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is NotePhoto &&
+      other.id == id &&
+      other.key == key &&
+      other.page == page &&
+      other.x == x &&
+      other.y == y &&
+      other.width == width &&
+      other.turn == turn;
+
+  @override
+  int get hashCode => Object.hash(id, key, page, x, y, width, turn);
+}
+
+double _round(double v) => (v * 1e5).roundToDouble() / 1e5;
+
+/// [r] in -π..π.
+double _wrapTurn(double r) {
+  final t = r % (2 * math.pi);
+  return t > math.pi ? t - 2 * math.pi : t;
+}
+
+/// Where a new frame lands on [page] of a board in [format] holding [already] pinned frames: centred across, a
+/// little lower for each frame already there, turned a little one way then the other (a photo pinned by hand).
+NotePhoto notebookPlacePhoto({
+  required String id,
+  required String key,
+  required String page,
+  required BoardFormat format,
+  int already = 0,
+}) {
+  // in page widths from the top, then in page heights (a continuous page is long: the same distance in widths)
+  final landscape = format == BoardFormat.landscape;
+  // the next one under the last (about a print's height lower), back to the top after three
+  final down = (landscape ? 0.3 : 0.42) + (landscape ? 0.3 : 0.44) * (already % 3);
+  final y = down * boardFormatAspect(format);
+  final n = already % 4;
+  return NotePhoto(
+    id: id,
+    key: key,
+    page: page,
+    x: 0.5 + (n.isEven ? -0.04 : 0.04),
+    // a fixed page keeps the frame on it
+    y: format == BoardFormat.continuous ? y : y.clamp(0.2, 0.7).toDouble(),
+    width: landscape ? kNotebookPhotoWidth * 0.7 : kNotebookPhotoWidth,
+    turn: const [-0.045, 0.035, -0.02, 0.05][n],
+  );
+}
+
 /// The board of one notebook page.
 class NoteBoard {
   const NoteBoard({
@@ -47,6 +163,7 @@ class NoteBoard {
     required this.page,
     this.background = kNotebookBoardBackground,
     this.format = kNotebookBoardFormat,
+    this.photos = const [],
   });
 
   /// A new page: one portrait page on ruled paper.
@@ -58,7 +175,26 @@ class NoteBoard {
   final BoardBackground background;
   final BoardFormat format;
 
-  bool get isEmpty => items.isEmpty;
+  /// The video frames pinned on the pages.
+  final List<NotePhoto> photos;
+
+  bool get isEmpty => items.isEmpty && photos.isEmpty;
+
+  NoteBoard withPhotos(List<NotePhoto> photos) =>
+      NoteBoard(items: items, pages: pages, page: page, background: background, format: format, photos: photos);
+
+  /// [ink] with the frame [key] pinned on its board's current page (the board is made when the page has none).
+  static NoteInk pinFrame(NoteInk? ink, {required String key, String? id}) {
+    final b = of(ink);
+    final photo = notebookPlacePhoto(
+      id: id ?? 'ph${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}',
+      key: key,
+      page: b.page,
+      format: b.format,
+      already: b.photos.where((p) => p.page == b.page).length,
+    );
+    return b.withPhotos([...b.photos, photo]).toInk();
+  }
 
   /// The board of [ink]: its `b`, else its old strokes, else a blank page.
   static NoteBoard of(NoteInk? ink) {
@@ -87,6 +223,10 @@ class NoteBoard {
       page: pg is String && pages.contains(pg) ? pg : pages.first,
       background: boardBackgroundOf(raw['bg']),
       format: boardFormatOf(raw['fm']),
+      photos: [
+        for (final e in (raw['ph'] as List?) ?? const [])
+          if (NotePhoto.fromJson(e) case final p? when pages.contains(p.page)) p,
+      ],
     );
   }
 
@@ -125,6 +265,7 @@ class NoteBoard {
           _ => Map<String, dynamic>.from(i.toJson())..remove('a'),
         },
     ],
+    if (photos.isNotEmpty) 'ph': [for (final p in photos) if (pages.contains(p.page)) p.toJson()],
   };
 
   /// The page's ink as stored: `b` (this board) and `s` (its first page's pen strokes, for apps from before).

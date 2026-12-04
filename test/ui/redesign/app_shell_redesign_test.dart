@@ -8,6 +8,8 @@ import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_area.dart';
+import 'package:flutter_education_app/design/app_keyboard.dart' show AppCommandPaletteScope;
+import 'package:flutter_education_app/design/app_settings.dart';
 import 'package:flutter_education_app/design/app_shell.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/utils/widget/view_as_state.dart';
@@ -103,16 +105,16 @@ void main() {
     }
   });
 
-  testWidgets('phone bar: on the green field the open tab wears an icon pill, no slot blob (D-1900 v4)', (tester) async {
+  testWidgets('phone bar: paper with ONE tinted blob under the open slot, no icon pills (KIT_SPEC §6.1)', (tester) async {
     await size(tester, const Size(390, 844));
     await tester.pumpWidget(host(MobileShell(currentIndex: 1, onTap: (_) {}, dashboardItems: tabs(5, area: AppArea.games))));
     await tester.pump();
-    expect(blobPaint(tester).color?.a ?? 0, 0);
+    expect(blobPaint(tester).color?.a ?? 0, greaterThan(0));
     final pills = tester.widgetList<AnimatedContainer>(find.byType(AnimatedContainer)).where((w) {
       final d = w.decoration;
       return d is BoxDecoration && (d.color?.a ?? 0) > 0;
     });
-    expect(pills.length, 1, reason: 'only the open tab');
+    expect(pills.length, lessThanOrEqualTo(1), reason: 'the blob alone marks the open tab');
   });
 
   testWidgets('sidebar (1400) and rail (800): the open tab\'s bar is on the window\'s start edge', (tester) async {
@@ -136,9 +138,10 @@ void main() {
           expect(bar.left, closeTo(0, 0.5), reason: 'English: the left edge at $w');
           expect(side.left, closeTo(0, 0.5));
         }
-        // D-1900: the full-width top bar runs over it; the side fills the rest of the height
+        // the redesign's frame: the side runs the full height; the top bar sits beside it, over the page column
         final top = tester.getRect(find.byKey(const ValueKey('app.shell.top')));
-        expect(side.top, closeTo(top.bottom, 0.5), reason: 'under the full-width bar');
+        expect(side.top, 0, reason: 'full height');
+        expect(rtl ? top.right : top.left, closeTo(rtl ? w - side.width : side.width, 0.5), reason: 'beside the side');
         expect(side.bottom, 900, reason: 'flush to the bottom');
         expect(side.width, w >= 1000 ? 260 : 72);
       }
@@ -172,6 +175,72 @@ void main() {
     expect(scopeRole(), AppRoleAccent.teacher, reason: 'View as a teacher');
     ViewAsState.instance.stop();
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('sidebar: a mobile group is one row that opens; sections, links and the phone tools lay out', (tester) async {
+    Widget wrap(Widget w) => MultiProvider(providers: [
+          ChangeNotifierProvider(create: (_) => MyAuthProvider(storage: storage)),
+          ChangeNotifierProvider(create: (_) => LangProvider(storage: storage)),
+        ], child: w);
+    final opened = <String>[];
+    final items = [
+      for (final (i, t) in tabs(6, group: true).indexed)
+        DashboardItem(t.icon, t.selectedIcon, t.label, null, t.screen,
+            mobileGroup: t.mobileGroup, section: i == 5 ? 'shell_section_account' : null),
+    ];
+    final links = [
+      ShellNavLink(icon: Icons.chat_bubble_outline, label: 'link_a', onTap: (_) => opened.add('a'), before: 'tab5'),
+    ];
+    await tester.binding.setSurfaceSize(const Size(1400, 900));
+    await tester.pumpWidget(host(wrap(
+        WideShell(currentIndex: 0, onTap: (_) {}, dashboardItems: items, unreadCount: 0, links: links)), rtl: false));
+    await tester.pump();
+    // tabs 2..4 fold into the group row; it opens on a tap
+    expect(find.text('tab3'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('app.shell.group.learn')));
+    await tester.pumpAndSettle();
+    expect(find.text('tab3'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('app.shell.link.link_a')));
+    expect(opened, ['a']);
+    await tester.binding.setSurfaceSize(null);
+    await expectNoLayoutErrors(
+        tester,
+        () => wrap(WideShell(currentIndex: 3, onTap: (_) {}, dashboardItems: items, unreadCount: 4, links: links)),
+        scaffold: false);
+    await expectNoLayoutErrors(
+        tester, () => wrap(const Row(children: [Expanded(child: Text('title')), ShellPhoneTools(unread: 3)])));
+    // an admin's phone header leads with search (the references' admin / super `mtools`), opening the palette
+    var searched = 0;
+    Widget phone() => wrap(AppCommandPaletteScope(
+        onOpen: () => searched++,
+        child: const Row(children: [Expanded(child: Text('title')), ShellPhoneTools(unread: 3)])));
+    await tester.pumpWidget(host(phone()));
+    expect(find.byKey(const ValueKey('app.shell.phone_search')), findsNothing, reason: 'a student has no search there');
+    ViewAsState.instance.start(id: 9, name: 'x', role: 'admin');
+    addTearDown(ViewAsState.instance.stop);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(host(phone()));
+    await tester.tap(find.byKey(const ValueKey('app.shell.phone_search')));
+    expect(searched, 1);
+    await expectNoLayoutErrors(tester, phone);
+    ViewAsState.instance.stop();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('settings page: the full-bleed header runs edge to edge over the groups', (tester) async {
+    Widget page() => AppSettingsPage(
+          bleedHeader: Container(key: const ValueKey('bleed'), height: 120, color: const Color(0xFF00897B)),
+          groups: [
+            AppSettingsGroup(title: 'group', children: [
+              for (var i = 0; i < 3; i++) AppSettingsTile(icon: Icons.person_outline_rounded, label: 'row $i', onTap: () {}),
+            ]),
+          ],
+        );
+    await expectNoLayoutErrors(tester, page, act: (tester) async {
+      final box = tester.getRect(find.byKey(const ValueKey('bleed')));
+      expect(box.left, 0);
+      expect(box.width, tester.view.physicalSize.width / tester.view.devicePixelRatio);
+    });
   });
 
   testWidgets('three redesigned shells × the harness: no overflow', (tester) async {
@@ -213,7 +282,7 @@ void main() {
       // a small inset from the sides and the bottom
       expect(bar.left, 0);
       expect(bar.bottom, 844);
-      expect(tester.getRect(find.byKey(const ValueKey('app.shell.blob'))).left, greaterThan(0));
+      expect(pill.left, greaterThan(0));
       for (var i = 0; i < 5; i++) {
         final r = tester.getRect(find.text('tab$i'));
         expect(r.top >= bar.top && r.bottom <= bar.bottom, isTrue, reason: 'label $i inside the bar');

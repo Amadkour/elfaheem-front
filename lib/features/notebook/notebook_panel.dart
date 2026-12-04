@@ -28,6 +28,18 @@ import 'package:flutter_education_app/utils/widget/parent_component.dart';
 /// The notebook's kill switch.
 const String kNotebookFeatureKey = 'course.notebook';
 
+/// What a host (the course page's dock, notebook_dock.dart) asks of the panel inside it: save what is being written
+/// before the notebook leaves (full screen, close), and read the pages again afterwards.
+class NotebookPanelLink {
+  Future<bool> Function()? _prepare;
+  VoidCallback? _reload;
+
+  /// True when nothing is left unsaved (a page being written is saved, and the panel shows its pages again).
+  Future<bool> prepareLeave() async => await _prepare?.call() ?? true;
+
+  void reload() => _reload?.call();
+}
+
 enum NotebookMode { view, type, pen }
 
 /// The caption of a page: its title, else when it was written ("اليوم، ٧:٤٥ م" / a date).
@@ -54,6 +66,8 @@ class NotebookPanel extends StatelessWidget {
     required this.subjectTitle,
     this.initialMode = NotebookMode.view,
     this.api,
+    this.link,
+    this.onFullScreen,
   });
 
   final int courseId;
@@ -67,6 +81,13 @@ class NotebookPanel extends StatelessWidget {
   final NotebookMode initialMode;
   final NotebookApi? api;
 
+  /// The host's hold on the panel (the dock); null in the subject panel.
+  final NotebookPanelLink? link;
+
+  /// The host's full screen (its header has the button): the panel's own button is not drawn then. Null: the panel
+  /// closes its route and opens the full-screen page itself.
+  final VoidCallback? onFullScreen;
+
   @override
   Widget build(BuildContext context) => ParentComponent(
     featureKey: kNotebookFeatureKey,
@@ -77,6 +98,8 @@ class NotebookPanel extends StatelessWidget {
       subjectTitle: subjectTitle,
       initialMode: initialMode,
       api: api ?? NotebookApi(),
+      link: link,
+      onFullScreen: onFullScreen,
     ),
   );
 }
@@ -90,6 +113,8 @@ class NotebookPanelBody extends StatefulWidget {
     required this.subjectTitle,
     required this.initialMode,
     required this.api,
+    this.link,
+    this.onFullScreen,
   });
 
   final int courseId;
@@ -97,6 +122,8 @@ class NotebookPanelBody extends StatefulWidget {
   final String subjectTitle;
   final NotebookMode initialMode;
   final NotebookApi api;
+  final NotebookPanelLink? link;
+  final VoidCallback? onFullScreen;
 
   @override
   State<NotebookPanelBody> createState() => _NotebookPanelBodyState();
@@ -121,13 +148,42 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
   void initState() {
     super.initState();
     if (widget.initialMode != NotebookMode.view) _startDraft(null);
+    _bindLink();
     _load();
   }
 
   @override
+  void didUpdateWidget(NotebookPanelBody old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.link, widget.link)) _bindLink();
+  }
+
+  void _bindLink() {
+    widget.link
+      ?.._prepare = _prepareLeave
+      .._reload = _load;
+  }
+
+  @override
   void dispose() {
+    if (widget.link?._prepare == _prepareLeave) {
+      widget.link!
+        .._prepare = null
+        .._reload = null;
+    }
     _line.dispose();
     super.dispose();
+  }
+
+  /// The page being written is saved (nothing to save: back to the pages); false when the save failed.
+  Future<bool> _prepareLeave() async {
+    if (_mode == NotebookMode.view) return true;
+    if (!_dirty && _line.text.trim().isEmpty) {
+      if (mounted) setState(() => _mode = NotebookMode.view);
+      return true;
+    }
+    await _save();
+    return _mode == NotebookMode.view;
   }
 
   Future<void> _load() async {
@@ -136,6 +192,7 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
       _error = null;
     });
     try {
+      await NotebookApi.settled(); // the full-screen notebook may still be saving as it closes
       final r = await widget.api.pages(courseId: widget.courseId);
       if (!mounted) return;
       setState(() {
@@ -288,6 +345,8 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
 
   /// The panel closes and the notebook opens on its own page (tabs, two pages side by side, saved as you write).
   void _fullScreen() {
+    final host = widget.onFullScreen;
+    if (host != null) return host();
     final nav = Navigator.of(context);
     nav.pop();
     nav.push(
@@ -306,7 +365,7 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
     child: AppButton.ghost(
       key: const ValueKey('nb.fullscreen'),
       label: 'nb_ws_fullscreen'.tr,
-      icon: Icons.open_in_full_rounded,
+      icon: Icons.fullscreen_rounded,
       onPressed: _fullScreen,
     ),
   );
@@ -333,9 +392,10 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
                 title: 'sb_nb_empty_title'.tr,
                 message: 'sb_nb_empty_msg'.tr,
                 actionLabel: 'sb_nb_write_note'.tr,
+                actionIcon: Icons.note_add_outlined,
                 onAction: () => _write(NotebookMode.pen),
               ),
-              _fullScreenButton(),
+              if (widget.onFullScreen == null) _fullScreenButton(),
             ],
           ),
         ),
@@ -367,6 +427,7 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
                       alignment: AlignmentDirectional.centerStart,
                       child: AppButton.ghost(
                         label: 'sb_nb_more'.tr,
+                        icon: Icons.expand_more_rounded,
                         busy: _loadingMore,
                         onPressed: _loadMore,
                       ),
@@ -380,8 +441,10 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
             onType: () => _write(NotebookMode.type),
             onPen: () => _write(NotebookMode.pen),
           ),
-          const SizedBox(height: AppSpace.sm),
-          _fullScreenButton(),
+          if (widget.onFullScreen == null) ...[
+            const SizedBox(height: AppSpace.sm),
+            _fullScreenButton(),
+          ],
         ],
       ),
     );
@@ -454,8 +517,15 @@ class _NotebookPanelBodyState extends State<NotebookPanelBody> {
         ),
         SubjectPanelFooter(
           children: [
-            Expanded(child: AppButton.secondary(label: 'sb_nb_back'.tr, expand: true, onPressed: _saving ? null : _back)),
-            AppButton.primary(label: 'sb_nb_save'.tr, busy: _saving, onPressed: _save),
+            Expanded(
+              child: AppButton.secondary(
+                label: 'sb_nb_back'.tr,
+                icon: Icons.arrow_back_rounded,
+                expand: true,
+                onPressed: _saving ? null : _back,
+              ),
+            ),
+            AppButton.primary(label: 'sb_nb_save'.tr, icon: Icons.check_rounded, busy: _saving, onPressed: _save),
           ],
         ),
       ],
@@ -475,7 +545,13 @@ class NotebookWriteButtons extends StatelessWidget {
       Expanded(
         child: CustomPaint(
           foregroundPainter: _DashedPill(color: AppAreaScope.of(context).a.withValues(alpha: 0.6)),
-          child: AppButton.secondary(label: 'sb_nb_write_note'.tr, expand: true, onPressed: onType),
+          child: AppButton.secondary(
+            key: const ValueKey('nb.write.type'),
+            label: 'sb_nb_write_note'.tr,
+            icon: Icons.note_add_outlined,
+            expand: true,
+            onPressed: onType,
+          ),
         ),
       ),
       const SizedBox(width: AppSpace.sm),
