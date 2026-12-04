@@ -618,7 +618,12 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
       bar: _dirty && _ready
           ? SupSaveBar(count: _changes, busy: _saving, onUndo: _saving ? null : _undo, onSave: _saving ? null : _save)
           : null,
-      child: ListView(padding: SupPage.bodyPadding(context, fab: true), children: children),
+      // four cards at most, built at once (a lazy list would leave the country's tab switches unbuilt below a phone's
+      // hero)
+      child: SingleChildScrollView(
+        padding: SupPage.bodyPadding(context, fab: true),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      ),
     );
   }
 
