@@ -102,7 +102,8 @@ void main() {
     await kitRender(
       t,
       'sb_subject_book_open',
-      () => demoSubjectSpace(),
+      // the book opens on the tap alone (auto off: the whole book on screen would open it first, then the hint is gone)
+      () => demoSubjectSpace(bookAuto: false),
       storage: storage,
       modes: const [false],
       langs: const ['ar'],

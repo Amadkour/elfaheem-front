@@ -195,8 +195,7 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
     // pages sharing the row (phone) or the room beside the text (wide)
     final inner = math.min(width - 2 * (phone ? AppSpace.md : AppSpace.lg), AppWidth.content.max);
     // the closed book is at most half the row, so the open spread (two pages) fits it
-    // the reference's book: 290 × 400 on the web, at most half the row
-    final closed = subjectBookSize(math.min(phone ? subjectBookClosed(width).width : kSubjectBookWide.width, inner / 2));
+    final closed = subjectBookSize(math.min(subjectBookClosed(width).width, inner / 2));
     final bookBlock = SubjectBookStage(
       open: _open,
       onToggle: _tapBook,
