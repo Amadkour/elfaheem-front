@@ -59,7 +59,15 @@ class SupPage extends StatelessWidget {
     this.updatedAt,
     this.role = AppRoleAccent.superAdmin,
     this.pageKey,
+    this.leading,
+    this.chips = const [],
   });
+
+  /// An avatar before the hero's text (the account page).
+  final Widget? leading;
+
+  /// Small chips right under the hero's text (a role, a status), before the buttons and the figures.
+  final List<Widget> chips;
 
   /// The page's BasePage key: a `ValueKey('<feature id>')` keeps the page's kill switch ("coming soon").
   final Key? pageKey;
@@ -133,6 +141,7 @@ class SupPage extends StatelessWidget {
     // the reference's order on a phone: the text, the buttons (sharing the row), the figures, then the tabs
     final phoneStats = !wide && stats.isNotEmpty;
     final bottom = <Widget>[
+      if (chips.isNotEmpty) Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: chips),
       if (!wide && heroActions.isNotEmpty)
         Row(children: [
           for (var i = 0; i < heroActions.length; i++) ...[
@@ -163,6 +172,7 @@ class SupPage extends StatelessWidget {
       title: headline,
       subtitle: lineText.isEmpty ? null : lineText,
       kicker: kicker,
+      leading: leading,
       stats: phoneStats ? const [] : stats,
       statsOnPhone: true,
       overlap: false,
