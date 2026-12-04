@@ -251,13 +251,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // the shell's icons (phone: in the top band; a wide window's shell top bar carries its own)
     List<Widget> phoneIcons(UserModel? user) => [
-          if (!guest) const ContextSwitcher(),
           if (!guest && !SyncStatus.instance.value.quiet) const SyncStatusChip(),
-          // StuHome's phone bar: messages and the bell (the timetable and the account are tabs of the bottom bar)
-          if (!guest) const QuickMeetingIcon(),
-          const HelpInfoButton(pageId: 'home.student'),
-          if (!guest) const ChatEntryIcon(),
-          if (!guest) const NotificationIcon(unreadCount: 0, withTodos: false),
+          // StuHome's phone bar: the shell's student tools (messages and the bell; the context switcher, help, the
+          // quick meeting and refresh wait in its menu)
+          if (!guest) ShellPhoneTools(helpPageId: 'home.student', onRefresh: _refresh),
+          if (guest) const HelpInfoButton(pageId: 'home.student'),
           if (guest) StudentGuestSignIn(onTap: GuestGuard.goToLogin),
         ];
 

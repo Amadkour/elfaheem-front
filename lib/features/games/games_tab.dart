@@ -15,6 +15,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -235,13 +237,38 @@ class _GamesTabState extends State<GamesTab> {
       index: _classic ? 1 : 0,
       onChanged: (i) => setState(() => _classic = i == 1),
     );
+    final phoneBar = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
     return SdArea(area: AppArea.games, child: BasePage(
       width: AppWidth.wide,
       appBar: ScreenAppBar(
         title: t('الألعاب', 'Games'),
-        helpPageId: 'games.home',
+        helpPageId: phoneBar ? null : 'games.home',
         showBack: false,
-        actions: [
+        // Stu2Games' phone bar: the shell's student tools (messages, the bell, the menu with help); the hall stays
+        // reachable from the champions band, so its icon shows on a phone only while there is no band
+        actions: phoneBar
+            ? [
+                if (!GuestState.active && v4 && !_classic && (_champions == null || championsOff()))
+                  ParentComponent(
+                    featureKey: kGamesChampionsKey,
+                    child: IconButton(
+                      key: const ValueKey('games.hall'),
+                      tooltip: t('لوحة الأبطال', 'Hall of Champions'),
+                      icon: const Icon(Icons.military_tech_rounded),
+                      onPressed: () => _openHall(_champions?.scope),
+                    ),
+                  ),
+                // the v4 home has its progress tile; the classic list keeps the icon
+                if (!GuestState.active && (!v4 || _classic))
+                  IconButton(
+                    key: const ValueKey('games.progress'),
+                    tooltip: t('تقدّمي وشاراتي', 'My progress and badges'),
+                    icon: const Icon(Icons.emoji_events_rounded),
+                    onPressed: _openProgress,
+                  ),
+                if (!GuestState.active) const ShellPhoneTools(helpPageId: 'games.home') else const HelpInfoButton(pageId: 'games.home'),
+              ]
+            : [
           if (!GuestState.active)
             ParentComponent(
               featureKey: kGamesChampionsKey,
