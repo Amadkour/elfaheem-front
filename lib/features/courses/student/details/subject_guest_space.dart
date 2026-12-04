@@ -195,7 +195,8 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
     // pages sharing the row (phone) or the room beside the text (wide)
     final inner = math.min(width - 2 * (phone ? AppSpace.md : AppSpace.lg), AppWidth.content.max);
     // the closed book is at most half the row, so the open spread (two pages) fits it
-    final closed = subjectBookSize(math.min(subjectBookClosed(width).width, inner / 2));
+    // the reference's book: 290 × 400 on the web, at most half the row
+    final closed = subjectBookSize(math.min(phone ? subjectBookClosed(width).width : kSubjectBookWide.width, inner / 2));
     final bookBlock = SubjectBookStage(
       open: _open,
       onToggle: _tapBook,
@@ -205,13 +206,14 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
     final info = _info(context, phone: phone);
     final content = phone
         ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            // the book on the end side (left in Arabic): it opens toward the start over the free room (D-1929)
-            Align(alignment: AlignmentDirectional.centerEnd, child: bookBlock),
-            const SizedBox(height: AppSpace.lg),
+            // the reference: the book centred over the text (it opens in place, its two pages sharing the row)
+            Center(child: bookBlock),
+            const SizedBox(height: AppSpace.md),
             info,
           ])
         : Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            Expanded(child: info),
+            // the text block sits in the middle of its side (the reference)
+            Expanded(child: Center(child: info)),
             const SizedBox(width: AppSpace.xxl),
             Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.md), child: bookBlock),
           ]);
@@ -251,7 +253,7 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
         Semantics(
           header: true,
           child: Text(w.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: AppType.display(context).copyWith(color: c.onHero)),
+              style: (phone ? AppType.headline(context) : AppType.display(context)).copyWith(color: c.onHero)),
         ),
         const SizedBox(height: AppSpace.sm),
         InkWell(
@@ -265,7 +267,7 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text('bk_teacher_label'.tr, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
                 Text(w.teacher, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: (phone ? AppType.section(context) : AppType.bodyStrong(context)).copyWith(color: c.onHero)),
+                    style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
               ]),
             ),
           ]),
@@ -334,8 +336,14 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
     final c = context.colors;
     return AppCard(
       title: 'bk_path_guest'.tr,
-      action: Text('bk_path_guest_note'.tr, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: AppType.meta(context).copyWith(color: c.textMedium)),
+      // the note hugs the card's end (the reference)
+      action: Flexible(
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Text('bk_path_guest_note'.tr, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: AppType.meta(context).copyWith(color: c.textMedium)),
+        ),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final (i, s) in shown.indexed) ...[
           if (i > 0) const SizedBox(height: AppSpace.sm),
@@ -419,12 +427,13 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
               ]),
               const SizedBox(width: AppSpace.md),
             ],
-            Expanded(
+            // the reference: the price at the start, the button hugging its label at the end
+            if (w.price != null) const Spacer(),
+            Flexible(
               child: AppButton.hot(
                 label: w.primaryLabel!,
-                trailingIcon: Icons.arrow_forward_rounded,
                 size: AppButtonSize.lg,
-                expand: true,
+                expand: w.price == null,
                 onPressed: w.onPrimary,
               ),
             ),

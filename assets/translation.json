@@ -27708,5 +27708,9 @@
   "vthumb_reset": {"en": "Back to automatic", "ar": "رجّع التلقائية"},
   "vthumb_saved": {"en": "Video image saved", "ar": "اتحفظت صورة الفيديو"},
   "vthumb_reset_done": {"en": "Back to automatic: the picture shows up in a few seconds", "ar": "رجعت التلقائية، الصورة هتظهر خلال ثواني"},
-  "vthumb_no_duration": {"en": "The video's length isn't known, so upload a picture instead.", "ar": "مدة الفيديو مش معروفة، فارفع صورة من عندك."}
+  "vthumb_no_duration": {"en": "The video's length isn't known, so upload a picture instead.", "ar": "مدة الفيديو مش معروفة، فارفع صورة من عندك."},
+  "sb_subj_play": {
+    "en": "Play",
+    "ar": "شغّل"
+  }
 }

@@ -11,8 +11,8 @@
 //           most AppHeroMetrics.bookMaxWide; it opens in place into the spread — the bookmark page (last done, next
 //           step, "كمّل") and the course's picture with the progress ring — under a resting mouse, while whole on a
 //           touch screen, or by a tap, which holds it open; tap again or "أغلق الكتاب" → it closes), "مشترك" + the
-//           grade, the title, "معلمك", the mode pill, the lessons and rating chips; a phone stacks the book over
-//           the text
+//           grade, the title, "معلمك", the mode pill, the lessons and rating chips; a phone sets the book (a third
+//           of the row) beside the text
 //   body    phone: one column — the live card (or the next class), the extra cards, "مسارك في المادة", the teacher,
 //           the tools, "المزيد"; from 1000 px two columns: the live card and the path at the start, the teacher, the
 //           tools and "المزيد" at the end
@@ -397,7 +397,8 @@ class _SubjectSpaceState extends State<SubjectSpace> {
     // row (phone) or the room beside the text (wide)
     final inner = math.min(width - 2 * (phone ? AppSpace.md : AppSpace.lg), AppWidth.content.max);
     // the closed book is at most half the row, so the open spread (two pages) fits it
-    final closed = subjectBookSize(math.min(subjectBookClosed(width).width, inner / 2));
+    // a phone sets it beside the text (the reference): a third of the row
+    final closed = subjectBookSize(math.min(phone ? inner / 3 : kSubjectBookWide.width, inner / 2));
     final book = SubjectBookStage(
       open: _open,
       onToggle: _tapBook,
@@ -406,20 +407,23 @@ class _SubjectSpaceState extends State<SubjectSpace> {
       book: (face, size) => _book(face: face, size: size),
     );
     final Widget content = phone
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // the book on the end side (left in Arabic): it opens toward the start over the free room (D-1929)
-              Align(alignment: AlignmentDirectional.centerEnd, child: book),
-              const SizedBox(height: AppSpace.md),
-              info,
+              // the text first, the book beside it on the end side (left in Arabic, the reference); it opens toward
+              // the start over the text (D-1929)
+              Expanded(child: info),
+              const SizedBox(width: AppSpace.md),
+              // the pill under the book may be a little wider than the book; past that it scales down
+              ConstrainedBox(constraints: BoxConstraints(maxWidth: closed.width + AppSpace.xl), child: book),
             ],
           )
         : Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               // the text first, the book on the end side (left in Arabic): its cover opens over the text (D-1929)
-              Expanded(child: info),
+              // the text block sits in the middle of its side (the reference)
+              Expanded(child: Center(child: info)),
               const SizedBox(width: AppSpace.xxl),
               Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.md), child: book),
             ],
@@ -601,11 +605,11 @@ class _SubjectSpaceState extends State<SubjectSpace> {
     return AppCard(
       title: 'sb_subj_path'.tr,
       action: w.total > 0
-          ? _CountAction(children: [
+          ? Flexible(child: _CountAction(children: [
               AppProgressRing(value: _progress ?? 0, showPercent: false, size: AppIconSize.xl),
               const SizedBox(width: AppSpace.xs),
               Flexible(child: Text(_pathCount, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: context.colors.kit.warmTone.ink, fontWeight: FontWeight.w600))),
-            ])
+            ]))
           : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -627,15 +631,20 @@ class _SubjectSpaceState extends State<SubjectSpace> {
   }
 }
 
-/// A card head's count (ring + "1 من 24 درس"): at most 45 % of the card, so a long count never pushes the title out.
+/// A card head's count (ring + "1 من 24 درس") at the card's end: at most 45 % of the screen, so a long count never
+/// pushes the title out.
 class _CountAction extends StatelessWidget {
   const _CountAction({required this.children});
 
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .45),
-        child: Row(mainAxisSize: MainAxisSize.min, children: children),
+  Widget build(BuildContext context) => Align(
+        // the card head gives the action half the row; the count hugs the card's end (the reference)
+        alignment: AlignmentDirectional.centerEnd,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .45),
+          child: Row(mainAxisSize: MainAxisSize.min, children: children),
+        ),
       );
 }

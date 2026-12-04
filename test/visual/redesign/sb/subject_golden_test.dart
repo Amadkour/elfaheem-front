@@ -90,11 +90,11 @@ void main() {
   setUpAll(() async => storage = await kitGoldenSetUp());
 
   testWidgets('subject main, live', (t) async {
-    await kitRender(t, 'sb_subject_main_live', () => demoSubjectSpace(), storage: storage, modes: const [false]);
+    await kitRender(t, 'sb_subject_main_live', () => demoSubjectSpace(bookAuto: false), storage: storage, modes: const [false]);
   });
 
   testWidgets('subject main, next class', (t) async {
-    await kitRender(t, 'sb_subject_main_next', () => demoSubjectSpace(live: false), storage: storage,
+    await kitRender(t, 'sb_subject_main_next', () => demoSubjectSpace(live: false, bookAuto: false), storage: storage,
         modes: const [false], langs: const ['ar']);
   });
 
