@@ -15,7 +15,8 @@ import 'admin_list.dart' show AdminAvatar;
 import 'admin_page.dart';
 import 'package:flutter_education_app/design/app_badges.dart';
 import 'package:flutter_education_app/design/app_data_table.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppEmpty;
+import 'package:flutter_education_app/design/app_buttons.dart';
+import 'package:flutter_education_app/design/app_kit.dart' show AppEmpty, AppHeroStat;
 import 'package:flutter_education_app/design/app_states.dart' show appErrorMessage;
 import 'package:flutter_education_app/design/app_tabs.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
@@ -218,15 +219,23 @@ class _AdminViewAsPageState extends State<AdminViewAsPage> {
               ? AppStatusBadge(label: 'admin_inactive'.tr, tone: AppTone.warning, dense: true)
               : AppStatusBadge(label: 'exam_status_active'.tr, tone: AppTone.success, dense: true),
         ),
-      ],
-      onRowTap: _open,
-      rowActions: (u) => [
-        AppRowAction<Map<String, dynamic>>(
-          icon: Icons.visibility_rounded,
-          label: 'view_as_user'.tr,
-          onTap: () => _open(u),
+        AppTableColumn<Map<String, dynamic>>(
+          key: 'open',
+          label: '',
+          flex: 2,
+          cell: (ctx, u) => Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: AppButton.secondary(
+              key: ValueKey('viewas.open.${u['id']}'),
+              label: 'a2i_va_open'.tr,
+              icon: Icons.visibility_outlined,
+              size: AppButtonSize.sm,
+              onPressed: () => _open(u),
+            ),
+          ),
         ),
       ],
+      onRowTap: _open,
       empty: _search.isNotEmpty
           ? AppEmpty(icon: Icons.search_off_rounded, title: 'ds_no_results'.tr)
           : AppEmpty(icon: Icons.inbox_outlined, title: 'admin_nothing_here_yet'.tr),
@@ -239,6 +248,12 @@ class _AdminViewAsPageState extends State<AdminViewAsPage> {
         kicker: 'a2_people_kicker'.tr, headline: 'a2_viewas_head'.tr, line: 'a2_viewas_line'.tr,
         title: 'view_as_user'.tr,
         onRefresh: _load,
+        stats: [
+          AppHeroStat(value: 'a2i_va_read'.tr, label: 'a2i_va_read_line'.tr),
+          AppHeroStat(value: 'a2i_va_logged'.tr, label: 'a2i_va_logged_line'.tr),
+          if (!_loading && _error == null && _search.isEmpty)
+            AppHeroStat(value: '$_total', label: switch (_role) { 'teacher' => 'a2i_va_teachers'.tr, 'admin' => 'a2i_va_admins'.tr, _ => 'a2i_va_students'.tr }),
+        ],
         width: AppWidth.content,
         body: Padding(
         padding: AdminPage.bodyPadding(context),

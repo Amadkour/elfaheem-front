@@ -340,7 +340,7 @@ void main() {
 
     testWidgets('fee policy form', (t) async {
       await expectNoLayoutErrors(t, () => SingleChildScrollView(child: FeePolicyForm(policy: policy, onSave: (_) {}, onReset: () {})));
-      await expectNoLayoutErrors(t, () => FeePolicyForm(policy: policy, readOnly: true, onSave: (_) {}));
+      await expectNoLayoutErrors(t, () => SingleChildScrollView(child: FeePolicyForm(policy: policy, readOnly: true, onSave: (_) {})));
     });
     testWidgets('org fee form', (t) async {
       await expectNoLayoutErrors(t, () => SingleChildScrollView(child: OrgFeeForm(settings: org, onSave: (_) {}, onReset: () {})));

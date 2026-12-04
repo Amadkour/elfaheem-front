@@ -29,6 +29,8 @@ import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show 
 import 'sup/sup_home_body.dart' show supMoney;
 import 'sup/sup_kit.dart';
 import 'sup/sup_parts_a.dart' show SupFigureGrid;
+import 'sup/sup_parts_d.dart'
+    show SupBanner, SupBannerTone, SupConsequence, SupGrid, SupOptionCard, SupPanel, showSupConfirm, supRoleTone, supUnsavedText;
 import 'admin_fees_page.dart' show AdminFeesPage;
 import 'admin_finance_page.dart' show AdminFinancePage;
 import 'admin_payouts_page.dart' show AdminPayoutsPage;
@@ -535,10 +537,14 @@ class _AdminMoneyPageState extends State<AdminMoneyPage> {
 /// The fee-policy editor with its own load / save / reset (reused by [AdminMoneyPage] and the Fees page).
 /// [onDirty] reports whether the form holds unsaved changes; [footer] is drawn under the form.
 class FeePolicyTab extends StatefulWidget {
-  const FeePolicyTab({super.key, required this.superAdmin, this.onDirty, this.footer = const []});
+  const FeePolicyTab({super.key, required this.superAdmin, this.onDirty, this.footer = const [], this.aside});
   final bool superAdmin;
   final ValueChanged<bool>? onDirty;
   final List<Widget> footer;
+
+  /// A card beside the form on a wide body (under it on a phone), rebuilt with the form's unsaved draft (null before
+  /// any edit): the Fees page's worked example.
+  final Widget Function(FeePolicyDraft? draft)? aside;
   @override
   State<FeePolicyTab> createState() => FeePolicyTabState();
 }
@@ -546,6 +552,7 @@ class FeePolicyTab extends StatefulWidget {
 class FeePolicyTabState extends State<FeePolicyTab> {
   final _api = MoneyP8Api();
   FeePolicy? _policy;
+  FeePolicyDraft? _draft;
   bool _loading = true, _busy = false;
   String? _error;
 
@@ -563,24 +570,35 @@ class FeePolicyTabState extends State<FeePolicyTab> {
     setState(() {
       _loading = false;
       _error = r.ok ? null : feeCodeText(r.code, r.message);
-      if (r.ok) _policy = FeePolicy.fromJson(asMap(r.map['policy']));
+      if (r.ok) {
+        _policy = FeePolicy.fromJson(asMap(r.map['policy']));
+        _draft = null;
+      }
     });
   }
 
   Future<void> _save(FeePolicyDraft d) async {
-    // the policy applies to every LATER payment: the confirm states exactly what changes
+    // the policy applies to every LATER payment: the confirm states exactly what changes (SupPricing 027)
     final old = _policy;
     final lines = <String>[
-      if (old == null || old.feeBearer != d.bearer)
-        '${t('متحمل الرسوم', 'Fee bearer')}: ${old == null ? '—' : feeBearerText(old.feeBearer)} \u2192 ${feeBearerText(d.bearer)}',
-      if (d.bearer == 'split' && (old == null || old.feeBearer != 'split' || numText(old.studentShare * 100) != numText(parseNum(d.share))))
-        '${t('حصة الطالب', 'Student share')}: ${numText(parseNum(d.share))}%',
+      if (old == null || old.feeBearer != d.bearer || (d.bearer == 'split' && numText(old.studentShare * 100) != numText(parseNum(d.share))))
+        d.bearer == 'split'
+            ? 'a2i_pol_split_line'.tr.replaceAll('{s}', numText(parseNum(d.share))).replaceAll('{t}', numText(100 - (parseNum(d.share) ?? 0)))
+            : '${t('متحمل الرسوم', 'Fee bearer')}: ${old == null ? '—' : feeBearerText(old.feeBearer)} \u2192 ${feeBearerText(d.bearer)}',
       if (old == null || old.vatOn != d.vatOn)
         '${t('أساس الضريبة', 'VAT base')}: ${old == null ? '—' : vatBaseText(old.vatOn)} \u2192 ${vatBaseText(d.vatOn)}',
     ];
-    final ok = await appConfirm(
+    final ok = await showSupConfirm(
       context,
-      message: '${lines.isEmpty ? t('لا تغيير في القيم.', 'No value changes.') : lines.join('\n')}\n\n${t('تنطبق السياسة على كل عملية دفع قادمة. حفظ؟', 'The policy applies to every later payment. Save?')}',
+      title: 'a2i_pol_confirm_title'.tr,
+      message: 'a2i_pol_confirm_msg'.tr,
+      icon: Icons.percent_rounded,
+      confirmLabel: 'a2i_pol_confirm_ok'.tr,
+      consequences: [
+        if (lines.isEmpty) SupConsequence(t('لا تغيير في القيم.', 'No value changes.')),
+        for (final l in lines) SupConsequence(l),
+        SupConsequence('a2i_pol_prices_change'.tr, warn: true),
+      ],
     );
     if (!ok || !mounted) return;
     setState(() => _busy = true);
@@ -612,25 +630,46 @@ class FeePolicyTabState extends State<FeePolicyTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const AppListSkeleton(items: 3, withAvatar: false);
+    final pad = SupPage.bodyPadding(context);
+    if (_loading) return ListView(padding: pad, children: const [AppListSkeleton(items: 3, withAvatar: false)]);
     if (_policy == null) {
-      return AppEmpty(icon: Icons.error_outline_rounded, title: _error ?? t('تعذر التحميل', 'Could not load'), actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load);
+      return ListView(padding: pad, children: [
+        AppEmpty(icon: Icons.error_outline_rounded, title: _error ?? t('تعذر التحميل', 'Could not load'), actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load),
+      ]);
     }
-    return ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
-      AppCard(
-        padding: const EdgeInsets.all(AppSpace.md),
-        child: FeePolicyForm(
-            key: ValueKey('${_policy!.feeBearer}${_policy!.studentShare}${_policy!.vatOn}'),
-            policy: _policy!, readOnly: !widget.superAdmin, busy: _busy, onSave: _save, onReset: _policy!.isDefault ? null : _reset, onDirty: widget.onDirty),
-      ),
-      ...widget.footer,
-    ]);
+    final form = FeePolicyForm(
+        key: ValueKey('${_policy!.feeBearer}${_policy!.studentShare}${_policy!.vatOn}'),
+        policy: _policy!,
+        readOnly: !widget.superAdmin,
+        busy: _busy,
+        onSave: _save,
+        onReset: _policy!.isDefault ? null : _reset,
+        onDirty: widget.onDirty,
+        onDraft: widget.aside == null ? null : (d) => setState(() => _draft = d));
+    final aside = widget.aside?.call(_draft);
+    return LayoutBuilder(builder: (context, box) {
+      final wide = aside != null && box.maxWidth >= AppWidth.reading.max;
+      return ListView(padding: pad, children: [
+        if (wide)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: form),
+            AppSpace.gapMd,
+            SizedBox(width: AppWidth.control, child: aside),
+          ])
+        else ...[
+          form,
+          if (aside != null) ...[AppSpace.gapMd, aside],
+        ],
+        ...widget.footer,
+      ]);
+    });
   }
 }
 
-/// The platform fee policy editor (presentational — the page owns the calls).
+/// The platform fee policy editor (presentational — the page owns the calls): who bears the fee as four choice cards
+/// (the split one with the student's share on a slider), where VAT applies as three, then Save (SupPricing 026).
 class FeePolicyForm extends StatefulWidget {
-  const FeePolicyForm({super.key, required this.policy, required this.onSave, this.onReset, this.readOnly = false, this.busy = false, this.onDirty});
+  const FeePolicyForm({super.key, required this.policy, required this.onSave, this.onReset, this.readOnly = false, this.busy = false, this.onDirty, this.onDraft});
   final FeePolicy policy;
   final bool readOnly, busy;
   final void Function(FeePolicyDraft draft) onSave;
@@ -638,6 +677,9 @@ class FeePolicyForm extends StatefulWidget {
 
   /// Whether the form differs from [policy] (told on every edit).
   final ValueChanged<bool>? onDirty;
+
+  /// The draft after every edit (a live preview follows it).
+  final ValueChanged<FeePolicyDraft>? onDraft;
 
   @override
   State<FeePolicyForm> createState() => _FeePolicyFormState();
@@ -654,12 +696,30 @@ class _FeePolicyFormState extends State<FeePolicyForm> {
     _share.addListener(_tellDirty);
   }
 
-  void _tellDirty() {
+  int get _changes {
     final p = widget.policy;
-    final dirty = _d.bearer != p.feeBearer ||
-        _d.vatOn != p.vatOn ||
-        (_d.bearer == 'split' && numText(parseNum(_share.text) ?? -1) != numText(p.studentShare * 100));
-    widget.onDirty?.call(dirty);
+    var n = 0;
+    if (_d.bearer != p.feeBearer || (_d.bearer == 'split' && numText(parseNum(_share.text) ?? -1) != numText(p.studentShare * 100))) n++;
+    if (_d.vatOn != p.vatOn) n++;
+    return n;
+  }
+
+  void _tellDirty() {
+    widget.onDirty?.call(_changes > 0);
+    _d.share = _share.text;
+    widget.onDraft?.call(FeePolicyDraft(bearer: _d.bearer, share: _share.text, vatOn: _d.vatOn));
+  }
+
+  void _undo() {
+    final p = widget.policy;
+    setState(() {
+      _d
+        ..bearer = p.feeBearer
+        ..vatOn = p.vatOn;
+      _share.text = numText(p.studentShare * 100);
+      _err = null;
+    });
+    _tellDirty();
   }
 
   @override
@@ -675,36 +735,115 @@ class _FeePolicyFormState extends State<FeePolicyForm> {
     if (e == null) widget.onSave(_d);
   }
 
+  static String _bearerTitle(String b) => switch (b) {
+        'both' => 'a2i_bear_both'.tr,
+        'student' => 'a2i_bear_student'.tr,
+        'teacher' => 'a2i_bear_teacher'.tr,
+        _ => 'a2i_bear_split'.tr,
+      };
+
+  static String _bearerLine(String b) => switch (b) {
+        'both' => 'a2i_bear_both_line'.tr,
+        'student' => 'a2i_bear_student_line'.tr,
+        'teacher' => 'a2i_bear_teacher_line'.tr,
+        _ => 'a2i_bear_split_line'.tr,
+      };
+
+  static String _vatTitle(String v) => switch (v) {
+        'fee' => 'a2i_vat_fee'.tr,
+        'price' => 'a2i_vat_price'.tr,
+        _ => 'a2i_vat_none'.tr,
+      };
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Expanded(child: Text(t('من يتحمل رسوم البوابة؟', 'Who bears the gateway fee?'), style: AppType.section(context).copyWith(color: c.textDark))),
-        if (widget.policy.isDefault) AppBadgePill(t('افتراضي', 'Default'), color: c.textMedium),
-      ]),
-      const SizedBox(height: AppSpace.sm),
-      AppDropdown<String>(
-        value: _d.bearer,
-        decoration: InputDecoration(labelText: t('متحمل الرسوم', 'Fee bearer')),
-        items: [for (final b in feeBearers) DropdownMenuItem(value: b, child: Text(feeBearerText(b), maxLines: 1, overflow: TextOverflow.ellipsis))],
-        onChanged: widget.readOnly ? null : (v) { setState(() => _d.bearer = v ?? 'both'); _tellDirty(); },
+    final tone = supRoleTone(context);
+    final ro = widget.readOnly;
+    final share = (parseNum(_share.text) ?? 50).clamp(0, 100).toDouble();
+    final changes = _changes;
+    final save = AppButton.primary(
+      key: const ValueKey('fee.policy.save'),
+      label: 'a2i_pol_save'.tr,
+      icon: Icons.check_rounded,
+      size: AppButtonSize.sm,
+      busy: widget.busy,
+      onPressed: widget.busy ? null : _submit,
+    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      SupPanel(
+        title: 'a2i_pol_who'.tr,
+        trailing: widget.policy.isDefault ? AppBadgePill(t('افتراضي', 'Default'), color: c.textMedium) : null,
+        children: [
+          SupGrid(columns: 2, min: AppWidth.strip, children: [
+            for (final b in feeBearers)
+              SupOptionCard(
+                title: _bearerTitle(b),
+                subtitle: _bearerLine(b),
+                selected: _d.bearer == b,
+                onTap: ro ? null : () { setState(() => _d.bearer = b); _tellDirty(); },
+              ),
+          ]),
+          if (_d.bearer == 'split')
+            AppCard(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
+                  Expanded(child: Text('a2i_pol_share'.tr, style: AppType.bodyStrong(context))),
+                  Text('${numText(share)}%', textDirection: TextDirection.ltr, style: AppType.bodyStrong(context).copyWith(color: tone.ink)),
+                ]),
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(activeTrackColor: tone.color, thumbColor: c.cardBg, inactiveTrackColor: c.kit.track),
+                  child: Slider(
+                    value: share,
+                    max: 100,
+                    divisions: 20,
+                    label: '${numText(share)}%',
+                    semanticFormatterCallback: (v) => '${'a2i_pol_share'.tr} ${numText(v)}%',
+                    onChanged: ro ? null : (v) => setState(() => _share.text = numText(v)),
+                  ),
+                ),
+                Row(children: [
+                  Expanded(child: Text('a2i_pol_student_pct'.tr.replaceAll('{n}', numText(share)), style: AppType.meta(context))),
+                  Flexible(child: Text('a2i_pol_teacher_pct'.tr.replaceAll('{n}', numText(100 - share)), style: AppType.meta(context))),
+                ]),
+              ]),
+            ),
+        ],
       ),
-      const SizedBox(height: AppSpace.sm),
-      if (_d.bearer == 'split')
-        AppNumberField(controller: _share, label: t('حصة الطالب من الرسوم %', 'Student share of the fee %'), min: 0, max: 100),
-      AppDropdown<String>(
-        value: _d.vatOn,
-        decoration: InputDecoration(labelText: t('أساس الضريبة', 'VAT base')),
-        items: [for (final b in vatBases) DropdownMenuItem(value: b, child: Text(vatBaseText(b), maxLines: 1, overflow: TextOverflow.ellipsis))],
-        onChanged: widget.readOnly ? null : (v) { setState(() => _d.vatOn = v ?? 'fee'); _tellDirty(); },
+      AppSpace.gapMd,
+      SupPanel(
+        title: 'a2i_pol_vat_on'.tr,
+        children: [
+          SupGrid(columns: 3, min: AppWidth.strip, children: [
+            for (final v in vatBases)
+              SupOptionCard(
+                title: _vatTitle(v),
+                selected: _d.vatOn == v,
+                onTap: ro ? null : () { setState(() => _d.vatOn = v); _tellDirty(); },
+              ),
+          ]),
+        ],
       ),
       if (_err != null) Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: draftErrorText(_err!))),
-      if (!widget.readOnly) ...[
-        const SizedBox(height: AppSpace.md),
-        AppPrimaryButton(label: t('حفظ', 'Save'), icon: Icons.check_rounded, busy: widget.busy, onPressed: widget.busy ? null : _submit),
-        if (widget.onReset != null)
-          TextButton.icon(onPressed: widget.busy ? null : widget.onReset, icon: const Icon(Icons.restart_alt_rounded), label: Text(t('استعادة الافتراضي', 'Reset to default'))),
+      if (!ro) ...[
+        AppSpace.gapMd,
+        if (changes > 0)
+          SupBanner(
+            tone: SupBannerTone.warn,
+            text: 'a2i_pol_unsaved'.tr.replaceAll('{n}', supUnsavedText(changes)),
+            action: Row(mainAxisSize: MainAxisSize.min, children: [
+              AppButton.ghost(label: 'a2d_undo'.tr, size: AppButtonSize.sm, onPressed: widget.busy ? null : _undo),
+              AppSpace.gapXs,
+              save,
+            ]),
+          )
+        else
+          Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            if (widget.onReset != null)
+              AppButton.ghost(label: t('استعادة الافتراضي', 'Reset to default'), icon: Icons.restart_alt_rounded, size: AppButtonSize.sm, onPressed: widget.busy ? null : widget.onReset),
+            save,
+          ]),
       ],
     ]);
   }

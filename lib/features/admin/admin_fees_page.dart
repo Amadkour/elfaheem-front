@@ -4,7 +4,7 @@
 // platform / VAT / teacher-VAT rates) and the Fee policy behind an icon in Payments & payouts. Both editors are
 // reused as they were (same calls, same confirms), as the two tabs of this page:
 //
-//   Rates   → AdminFeeRatesSection   GET /admin/fees · PUT /admin/fees/{method|platform|vat|teacher-vat}
+//   Rates   → FeeRateCards · FeeGatewayTable · FeeExampleCard   GET /admin/fees · PUT /admin/fees/{method|platform|vat|teacher-vat}
 //   Policy  → FeePolicyTab           GET /admin/fees · PUT /admin/fees/policy (read-only unless super admin;
 //                                    hidden while the kill switch `admin.fee_policy` is on)
 //
@@ -19,8 +19,9 @@ import 'package:provider/provider.dart';
 import 'admin_common.dart';
 import 'admin_fee_rates.dart';
 import 'admin_money_p8.dart';
-import 'admin_page.dart';
+import 'governance/audit_log_page.dart' show AdminAuditLogPage;
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_i.dart' show supRate;
 
 class AdminFeesPage extends StatelessWidget {
   const AdminFeesPage({super.key, this.initialTab = 0, this.superAdmin});
@@ -66,12 +67,29 @@ class _ViewState extends State<_View> {
     setState(() => _policyDirty = v);
   }
 
+  /// The hero's figures: the platform fee, the student VAT, the gateways' average and how many rates differ from
+  /// their defaults (the server keeps no author or date per rate; the audit log has them).
+  List<AppHeroStat> _stats(AdminFeeRatesProvider p) {
+    if (!p.loaded) return const [];
+    double d(Object? v) => (v as num?)?.toDouble() ?? 0;
+    final gw = p.items.where((m) => m['group'] == 'card').toList();
+    final avg = gw.isEmpty ? 0.0 : gw.map((m) => d(m['percent'])).reduce((a, b) => a + b) / gw.length;
+    final custom = [...p.items, p.platform, p.vat, p.teacherVat].where((m) => m.isNotEmpty && m['is_default'] != true).length;
+    return [
+      AppHeroStat(value: '${supRate(d(p.platform['percent']))}%', label: 'a2i_stat_platform'.tr),
+      AppHeroStat(value: '${supRate(d(p.vat['percent']))}%', label: 'a2i_student_vat'.tr),
+      AppHeroStat(value: '${supRate(double.parse(avg.toStringAsFixed(1)))}%', label: 'a2i_stat_gw_avg'.tr),
+      AppHeroStat(value: '$custom', label: 'a2i_stat_custom'.tr),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final sup = widget.superAdmin ?? isSuperNow(context);
     final policyOn = _policyOn;
     final tab = policyOn ? _tab.clamp(0, 1) : 0;
     final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
+    final rates = context.watch<AdminFeeRatesProvider>();
 
     return SupPage(
       title: t('الرسوم', 'Fees'),
@@ -80,6 +98,15 @@ class _ViewState extends State<_View> {
       line: 'a2_fees_line'.tr,
       onRefresh: _refresh,
       dirty: _policyDirty,
+      actions: [
+        if (sup)
+          SupHeroButton(
+            label: 'a2i_change_log'.tr,
+            icon: Icons.history_rounded,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminAuditLogPage())),
+          ),
+      ],
+      stats: _stats(rates),
       tabs: policyOn ? [supTab(t('النسب', 'Rates')), supTab(t('السياسة', 'Policy'))] : null,
       tab: tab,
       onTab: (i) => setState(() => _tab = i),
@@ -100,6 +127,11 @@ class _ViewState extends State<_View> {
                 key: _policyKey,
                 superAdmin: sup,
                 onDirty: _setDirty,
+                aside: (d) => FeeExampleCard(
+                  bearer: d?.bearer,
+                  studentShare: d == null ? null : (parseNum(d.share) ?? 50) / 100,
+                  vatOn: d?.vatOn,
+                ),
                 footer: [
                   AppSpace.gapMd,
                   _MoreLinks(superAdmin: sup),
@@ -114,21 +146,40 @@ class _ViewState extends State<_View> {
   }
 }
 
+/// The rates (SupPricing 024): the three platform rates, then the gateways' table beside the worked example.
 class _RatesTab extends StatelessWidget {
   const _RatesTab();
 
   @override
-  Widget build(BuildContext context) => ListView(padding: AdminPage.bodyPadding(context), children: [
-    AppBanner(
-      icon: Icons.info_outline_rounded,
-      text: t(
-        'كل رسم يمكن ضبطه كنسبة مئوية، أو مبلغ ثابت، أو الاثنين معاً. لكل رسم قيمة افتراضية يمكنك الرجوع إليها.',
-        'Every fee can be set as a percent, a fixed amount, or both. Each one has a default you can reset to.',
-      ),
-    ),
-    AppSpace.gapMd,
-    const AdminFeeRatesSection(showPolicyLink: false),
-  ]);
+  Widget build(BuildContext context) {
+    final p = context.watch<AdminFeeRatesProvider>();
+    if (!p.loaded && p.isLoading) {
+      return ListView(padding: SupPage.bodyPadding(context), children: const [AppLoadingState(shape: AppLoadingShape.cards, items: 3)]);
+    }
+    if (!p.loaded) {
+      return ListView(padding: SupPage.bodyPadding(context), children: [
+        AppErrorState(message: p.errorMessage ?? 'admin_could_not_load'.tr, onRetry: p.load),
+      ]);
+    }
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth >= AppWidth.reading.max;
+      return ListView(padding: SupPage.bodyPadding(context), children: [
+        const FeeRateCards(),
+        AppSpace.gapMd,
+        if (wide)
+          const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: FeeGatewayTable()),
+            AppSpace.gapMd,
+            SizedBox(width: AppWidth.control, child: FeeExampleCard()),
+          ])
+        else ...[
+          const FeeGatewayTable(),
+          AppSpace.gapMd,
+          const FeeExampleCard(),
+        ],
+      ]);
+    });
+  }
 }
 
 /// Organization fees and the ledger report still live in [AdminMoneyPage]; two buttons keep them reachable.
