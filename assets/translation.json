@@ -27715,5 +27715,17 @@
   "sa_home_tag_live": {"en": "Live", "ar": "مباشر"},
   "sa_home_tag_exam": {"en": "Quiz", "ar": "اختبار"},
   "sa_home_tag_done": {"en": "Done", "ar": "خلصت"},
-  "sa_home_store": {"en": "Store", "ar": "المتجر"}
+  "sa_home_store": {"en": "Store", "ar": "المتجر"},
+  "sa_my_stat_going": {"en": "Going", "ar": "شغّالة"},
+  "sa_my_stat_done": {"en": "Finished", "ar": "خلّصتها"},
+  "sa_my_stat_avg": {"en": "Average progress", "ar": "متوسط تقدّمك"},
+  "sa_my_browse": {"en": "Browse new courses", "ar": "تصفّح دورات جديدة"},
+  "sa_my_lesson_of": {"en": "Lesson {n} of {t}", "ar": "الدرس {n} من {t}"},
+  "sa_my_tab_going": {"en": "Going", "ar": "شغّالة"},
+  "sa_my_tab_done": {"en": "Finished", "ar": "خلّصتها"},
+  "sa_my_add": {"en": "Add a new course", "ar": "ضيف دورة جديدة"},
+  "sa_my_add_sub": {"en": "Browse subjects and teachers", "ar": "تصفّح المواد والمعلمين"},
+  "sa_my_live_today": {"en": "Live today", "ar": "مباشر اليوم"},
+  "sa_course_next": {"en": "Next", "ar": "التالي"},
+  "sa_course_cert_ready": {"en": "Your certificate is ready", "ar": "شهادتك جاهزة"}
 }

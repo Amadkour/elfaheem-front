@@ -24,6 +24,7 @@ class HomeCourseList extends StatefulWidget {
     this.loadingMore = false,
     this.loadFailed = false,
     this.onRetry,
+    this.trailing,
     this.badgeFor,
     this.maxWidth = 1440, // AppWidth.wide: the page card already sets the width role; 860 left empty sides (D-561)
   });
@@ -51,6 +52,9 @@ class HomeCourseList extends StatefulWidget {
   /// The last next-page request failed: only scrolling again asks again (through [onRetry] when given).
   final bool loadFailed;
   final FutureOr<void> Function()? onRetry;
+
+  /// Drawn after the cards (a paged list): "Add a new course" on the student's My courses.
+  final Widget? trailing;
 
   @override
   State<HomeCourseList> createState() => _HomeCourseListState();
@@ -100,6 +104,7 @@ class _HomeCourseListState extends State<HomeCourseList> {
               physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
               slivers: [
                 SliverPadding(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0), sliver: cards),
+                if (widget.trailing != null) SliverToBoxAdapter(child: widget.trailing),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: AppSpace.md),

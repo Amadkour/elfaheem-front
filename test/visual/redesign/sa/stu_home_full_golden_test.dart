@@ -19,6 +19,7 @@ import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/providers.dart';
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart';
 import 'package:flutter_education_app/main.dart' show navigatorKey;
+import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -158,18 +159,49 @@ Map<String, dynamic> stuHomePayload(DateTime now) {
   };
 }
 
+/// The CAST student's enrolments (Stu1Discover?screen=mycourses).
+Map<String, dynamic> stuMyCourses() {
+  Map<String, dynamic> c(int id, String ar, String en, String teacher, int lessons, int progress) => {
+        'id': id,
+        'name_ar': ar,
+        'name_en': en,
+        'image_url': '',
+        'is_enrolled': true,
+        'is_subscribed': true,
+        'is_published': true,
+        'is_private': false,
+        'progress': progress,
+        'sessions_count': lessons,
+        'materials_total': lessons,
+        'materials_completed': (lessons * progress / 100).round(),
+        'teacher': {'id': id + 100, 'name': teacher, 'created_at': '2026-01-01T00:00:00'},
+        'category': {'id': id, 'name_ar': ar, 'name_en': en},
+        'type': 'online',
+        'fees': 0,
+      };
+  final items = [
+    c(1, 'الرياضيات ٢ ثانوي، الفصل الأول', 'Maths 2, term 1', _t('أ. ماجد الشهري', 'Mr. Majed'), 24, 38),
+    c(2, 'الفيزياء: الحركة والقوى', 'Physics: motion and forces', _t('أ. فهد المطيري', 'Mr. Fahad'), 18, 64),
+    c(3, 'الإنجليزي من الصفر', 'English from zero', _t('أ. خالد العتيبي', 'Mr. Khalid'), 30, 81),
+    c(4, 'القدرات: القسم الكمي', 'Qudurat: quantitative', _t('أ. خالد المطيري', 'Mr. Khalid Al-Mutairi'), 20, 20),
+    c(5, 'الكيمياء: أساسيات المادة', 'Chemistry: matter basics', _t('أ. ماهر السبيعي', 'Mr. Maher'), 16, 100),
+  ];
+  return {'items': items, 'total': items.length};
+}
+
 late StorageService _storage;
 
 String _pubCache() =>
     Platform.environment['PUB_CACHE'] ?? '${Platform.environment['LOCALAPPDATA'] ?? ''}/Pub/Cache'.replaceAll(r'\\', '/');
 
-Future<void> _shoot(WidgetTester tester, String name, Size size, String lang) async {
+Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, {String? tab}) async {
   AppConfig.lang = lang;
   await _storage.saveUser({'id': 7, 'name': _t('فيصل العنزي', 'Faisal Al-Anazi'), 'gmail': 'faisal@example.com', 'role': 'student'});
   final now = DateTime.now().toUtc();
   final api = FakeApi({
     ...homeRoutes(),
     'GET /api/v1/me/home': (_) => stuHomePayload(now),
+    'GET /api/v1/my-enrolled-courses': (_) => stuMyCourses(),
   }, fallback: (_) => const <String, dynamic>{}, latency: const Duration(milliseconds: 5));
   api.install();
   AppModeController.applyContext = (_) {};
@@ -197,6 +229,12 @@ Future<void> _shoot(WidgetTester tester, String name, Size size, String lang) as
   for (var i = 0; i < 40; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+  if (tab != null) {
+    AppNavigator.requestedTab.value = tab;
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
   if (const bool.fromEnvironment('FULL')) {
     for (var i = 0; i < 4; i++) {
       var extra = 0.0;
@@ -220,6 +258,7 @@ Future<void> _shoot(WidgetTester tester, String name, Size size, String lang) as
 }
 
 void main() {
+  const only = String.fromEnvironment('PAGE');
   setUpAll(() async {
     _storage = await kitGoldenSetUp();
     final cupertino = File('${_pubCache()}/hosted/pub.dev/cupertino_icons-1.0.9/assets/CupertinoIcons.ttf');
@@ -236,6 +275,7 @@ void main() {
 
   for (final (w, h) in [(390.0, 844.0), (1360.0, 900.0)]) {
     for (final lang in ['ar', 'en']) {
+      if (only.isNotEmpty) continue;
       testWidgets('student home full ${w.toInt()} $lang', (tester) async {
         debugDisableShadows = false;
         try {
@@ -247,5 +287,20 @@ void main() {
         }
       });
     }
+  }
+
+  // another tab of the dashboard: --dart-define=PAGE=my_courses
+  for (final (w, h) in [(390.0, 844.0), (1360.0, 900.0)]) {
+    testWidgets('student tab $only ${w.toInt()}', (tester) async {
+      if (only.isEmpty) return;
+      debugDisableShadows = false;
+      try {
+        await _shoot(tester, 'stu_${only}_${w.toInt()}_ar', Size(w, h), 'ar', tab: only);
+      } finally {
+        debugDisableShadows = true;
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      }
+    });
   }
 }
