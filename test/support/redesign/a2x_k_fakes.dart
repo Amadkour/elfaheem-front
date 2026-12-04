@@ -73,3 +73,49 @@ Map<String, FakeHandler> a2kRequirementRoutes() => {
             ],
           },
     };
+
+/// One transfer waiting, with the fee breakdown the server quotes.
+Map<String, dynamic> a2kTransfer(int i, String student, double amount, {String ref = 'FT2611847'}) => {
+      'payment_id': 48210 + i,
+      'course_id': 41,
+      'student_id': 101 + i,
+      'course_name': 'الكيمياء العضوية',
+      'student_name': student,
+      'student_phone': '+201001234567',
+      'method': 'bank_transfer',
+      'amount': amount,
+      'currency': 'EGP',
+      'sender_name': 'عبدالله الحربي (الأب)',
+      'sender_phone': '+201004412237',
+      'transfer_reference': ref,
+      'proof_image_url': '',
+      'submitted_at': '2026-12-04T05:40:00Z',
+      'status': 'pending',
+      'plan': 'six_months',
+      'course_price': 390,
+      'fees': {
+        'course_price': 390,
+        'platform_fee': 39,
+        'vat_on_platform': 5.85,
+        'gateway_fee': 15.15,
+        'total': amount,
+        'gateway_label': 'Bank transfer',
+        'amount_minor': (amount * 100).round(),
+        'plan': 'six_months',
+      },
+    };
+
+/// Five transfers waiting (the admins' review).
+Map<String, FakeHandler> a2kTransferRoutes() => {
+      ...a1Routes(),
+      'GET /api/v1/payments/transfers/pending': (_) => {
+            'total': 5,
+            'items': [
+              a2kTransfer(0, 'ريم الحربي', 450),
+              a2kTransfer(1, 'فيصل العنزي', 450, ref: 'FT2611852'),
+              a2kTransfer(2, 'سلمى الزهراني', 450, ref: 'FT2611860'),
+              a2kTransfer(3, 'مها الزهراني', 390, ref: 'FT2611871'),
+              a2kTransfer(4, 'عمر الدوسري', 410, ref: 'FT2611880'),
+            ],
+          },
+    };

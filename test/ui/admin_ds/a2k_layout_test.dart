@@ -11,6 +11,10 @@ import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/features/admin/admin_parent_requests_page.dart';
 import 'package:flutter_education_app/features/admin/admin_requirements_page.dart';
 import 'package:flutter_education_app/features/parent/parent_link_providers.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_parts_k.dart';
+import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_provider.dart';
+import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_screen.dart';
+import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -48,4 +52,20 @@ void main() {
   testWidgets('requirements', (t) => layout(t, a2kRequirementRoutes(), () => const AdminRequirementsPage()));
   testWidgets('requirement editor', (t) => layout(t, a2kRequirementRoutes(),
       () => Scaffold(body: SingleChildScrollView(child: RequirementEditor(onSaved: () {}, onDelete: () {})))));
+  testWidgets('transfer review (admin)', (t) async {
+    await storage.saveUser({'id': 1, 'name': 'سلمان', 'role': 'admin'});
+    await layout(t, a2kTransferRoutes(), () => MultiProvider(providers: [
+          ChangeNotifierProvider(create: (_) => MyAuthProvider(storage: storage)..loadCachedUser()),
+          ChangeNotifierProvider(create: (_) => TeacherTransfersProvider()),
+        ], child: const TeacherTransfersScreen()));
+  });
+  testWidgets('reason sheet', (t) => layout(t, const {}, () => Scaffold(
+      body: SupReasonView(
+          title: 'رفض التحويل', confirmLabel: 'ارفض وابعت السبب', line: 'اختار سبب جاهز أو اكتب سببك.',
+          reasons: const ['صورة الإيصال مش واضحة', 'المبلغ مش مطابق'], radio: true, framed: true, onConfirm: (_) {}, onCancel: () {}))));
+  testWidgets('reason sheet (chips)', (t) => layout(t, const {}, () => Scaffold(
+      body: SupReasonView(
+          title: 'ترفض التحويل؟', confirmLabel: 'رفض', reasons: const ['صورة الإيصال مش واضحة', 'المبلغ مش مطابق'],
+          onConfirm: (_) {}, onCancel: () {}))));
+  testWidgets('receipt sheet', (t) => layout(t, const {}, () => const Scaffold(body: SupReceiptView(url: '', subtitle: 'ريم الحربي، FT2611847'))));
 }
