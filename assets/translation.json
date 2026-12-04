@@ -27781,5 +27781,7 @@
   "a1h_on_device": {"en": "On this device", "ar": "على هالجهاز"},
   "a1h_ai_q": {"en": "Questions", "ar": "سؤال"},
   "a1h_ai_none": {"en": "No answer", "ar": "بلا إجابة"},
-  "a1h_ai_p50": {"en": "Median reply", "ar": "وسيط الرد"}
+  "a1h_ai_p50": {"en": "Median reply", "ar": "وسيط الرد"},
+  "a2e_password": {"en": "Password", "ar": "كلمة المرور"},
+  "a2e_password_needed": {"en": "Type your password first", "ar": "اكتب كلمة مرورك أول"}
 }
