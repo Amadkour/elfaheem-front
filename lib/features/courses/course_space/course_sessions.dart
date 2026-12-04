@@ -463,7 +463,7 @@ class CourseSessionFoldRow extends StatelessWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                _t('$count جلسات مكتملة', '$count completed sessions'),
+                                _t('$count حصص مكتملة', '$count completed sessions'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppType.label(context),

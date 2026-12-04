@@ -27,28 +27,28 @@ bool get courseAttendanceFlagAvailable => !AppConfig.disableList.contains(kCours
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
 String _sessions(int n) => countText(n,
-    ar1: 'جلسة واحدة', ar2: 'جلستين', arFew: '{n} جلسات', arMany: '{n} جلسة', en1: '1 session', en: '{n} sessions');
+    ar1: 'حصة واحدة', ar2: 'حصتين', arFew: '{n} حصص', arMany: '{n} حصة', en1: '1 session', en: '{n} sessions');
 
 /// What turning the course switch to [turnOn] will do, for the confirm.
 String courseAttendanceConfirmText(CourseAttendanceFlag s, {required bool turnOn}) {
   if (turnOn) {
-    if (s.wouldTurnOn == 0) return _t('الحضور مُفعّل بالفعل في كل الجلسات.', 'Attendance is already on in every session.');
-    return _t('سيُشغَّل الحضور في ${_sessions(s.wouldTurnOn)}، فتصبح كل جلسات الكورس تأخذ الحضور.',
+    if (s.wouldTurnOn == 0) return _t('الحضور مُفعّل بالفعل في كل الحصص.', 'Attendance is already on in every session.');
+    return _t('سيُشغَّل الحضور في ${_sessions(s.wouldTurnOn)}، فتصبح كل حصص الدورة تأخذ الحضور.',
         'Attendance will be turned on for ${_sessions(s.wouldTurnOn)}, so every session of the course takes it.');
   }
   final off = s.wouldTurnOff == 0
-      ? _t('لن تتغير أي جلسة الآن.', 'No session changes now.')
+      ? _t('لن تتغير أي حصة الآن.', 'No session changes now.')
       : _t('سيُوقف الحضور في ${_sessions(s.wouldTurnOff)}.', 'Attendance will be turned off for ${_sessions(s.wouldTurnOff)}.');
   final kept = s.wouldKeepTaken == 0
       ? ''
       : ' ${_t('وتبقى ${_sessions(s.wouldKeepTaken)} سُجّل فيها حضور بالفعل كما هي.', '${_sessions(s.wouldKeepTaken)} that already have attendance stay on.')}';
-  return '$off$kept ${_t('الجلسات المتوقفة لا تُحسب في الحضور ولا الغياب.', "Sessions that are off don't count in attendance or absences.")}';
+  return '$off$kept ${_t('الحصص المتوقفة لا تُحسب في الحضور ولا الغياب.', "Sessions that are off don't count in attendance or absences.")}';
 }
 
 /// The notice after a course change.
 String courseAttendanceDoneText(CourseAttendanceFlagResult r) => r.enabled
     ? (r.turnedOn == 0
-        ? _t('الحضور مُفعّل في كل الجلسات', 'Attendance is on in every session')
+        ? _t('الحضور مُفعّل في كل الحصص', 'Attendance is on in every session')
         : _t('شُغّل الحضور في ${_sessions(r.turnedOn)}', 'Attendance turned on for ${_sessions(r.turnedOn)}'))
     : (r.keptTaken == 0
         ? _t('أُوقف الحضور في ${_sessions(r.turnedOff)}', 'Attendance turned off for ${_sessions(r.turnedOff)}')
@@ -68,7 +68,7 @@ class CourseAttendanceFlagView extends StatelessWidget {
     final c = context.colors;
     final s = summary;
     final status = s.sessions == 0
-        ? _t('لا جلسات بعد؛ الجلسات الجديدة تأخذ هذا الإعداد', 'No sessions yet; new sessions take this setting')
+        ? _t('لا حصص بعد؛ الحصص الجديدة تأخذ هذا الإعداد', 'No sessions yet; new sessions take this setting')
         : _t('يأخذ الحضور في ${s.on} من ${_sessions(s.sessions)}${s.taken > 0 ? ' · ${_sessions(s.taken)} فيها حضور' : ''}',
             'Takes attendance in ${s.on} of ${_sessions(s.sessions)}${s.taken > 0 ? ' · ${_sessions(s.taken)} with attendance' : ''}');
     return Column(
@@ -78,15 +78,15 @@ class CourseAttendanceFlagView extends StatelessWidget {
         AppSwitchTile(
           key: const ValueKey('course_attendance_flag.switch'),
           icon: Icons.how_to_reg_rounded,
-          title: _t('أخذ الحضور في هذا الكورس', 'Take attendance in this course'),
+          title: _t('أخذ الحضور في هذه الدورة', 'Take attendance in this course'),
           subtitle: status,
           value: s.enabled,
           onChanged: busy ? null : onChanged,
         ),
         const SizedBox(height: AppSpace.sm),
         Text(
-          _t('الإيقاف يوقف الحضور في كل جلسة لم يُسجَّل فيها حضور بعد، والجلسات التي سُجّل فيها حضور تبقى كما هي. '
-                  'التشغيل يشغّله في كل الجلسات. وتستطيع تغيير جلسة واحدة من قائمة ⋮ بجانبها.',
+          _t('الإيقاف يوقف الحضور في كل حصة لم يُسجَّل فيها حضور بعد، والحصص التي سُجّل فيها حضور تبقى كما هي. '
+                  'التشغيل يشغّله في كل الحصص. وتستطيع تغيير حصة واحدة من قائمة ⋮ بجانبها.',
               'Off stops attendance in every session that has none yet; sessions that already have attendance stay on. '
                   'On turns it on in every session. You can still change one session from the ⋮ next to it.'),
           style: AppType.meta(context).copyWith(color: c.textLight),
@@ -160,7 +160,7 @@ class _FlagSheetState extends State<_FlagSheet> {
   Widget build(BuildContext context) {
     final s = _s;
     return AppSheetContent(
-      title: _t('الحضور في الكورس', 'Course attendance'),
+      title: _t('الحضور في الدورة', 'Course attendance'),
       icon: Icons.how_to_reg_rounded,
       children: [
         if (_error != null)
@@ -179,7 +179,7 @@ Future<bool> setSessionAttendanceFlag(BuildContext context, {required int course
   if (!enabled) {
     final ok = await appConfirm(
       context,
-      message: _t('إيقاف الحضور في هذه الجلسة؟ لن يُؤخذ فيها حضور ولن تُحسب في نسب الحضور ولا الغياب.',
+      message: _t('إيقاف الحضور في هذه الحصة؟ لن يُؤخذ فيها حضور ولن تُحسب في نسب الحضور ولا الغياب.',
           "Turn off attendance for this session? No attendance is taken in it and it won't count in attendance or absences."),
       confirmLabel: _t('إيقاف الحضور', 'Turn attendance off'),
     );
@@ -188,8 +188,8 @@ Future<bool> setSessionAttendanceFlag(BuildContext context, {required int course
   try {
     await CoursePageApi(courseId).setSessionAttendance(sessionId, enabled);
     showAppNotice(enabled
-        ? _t('شُغّل الحضور في هذه الجلسة', 'Attendance is on for this session')
-        : _t('أُوقف الحضور في هذه الجلسة', 'Attendance is off for this session'));
+        ? _t('شُغّل الحضور في هذه الحصة', 'Attendance is on for this session')
+        : _t('أُوقف الحضور في هذه الحصة', 'Attendance is off for this session'));
     return true;
   } catch (e) {
     showAppNotice(cpErrorMessage(e), error: true);

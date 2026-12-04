@@ -165,7 +165,7 @@ class CpOverviewTab extends StatelessWidget {
             onTap: p.caps.viewAttendance ? () => onOpenTab('attendance') : null),
         AppStatTile(
             icon: Icons.event_busy_rounded,
-            label: t('جلسات لم تُعقد', 'Sessions not held'),
+            label: t('حصص لم تُعقد', 'Sessions not held'),
             value: a['missed_by_staff'] ?? 0,
             color: c.danger,
             onTap: p.caps.viewAttendance ? () => onOpenTab('attendance') : null),
@@ -270,7 +270,7 @@ class _NextSessionCard extends StatelessWidget {
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t('الجلسة القادمة', 'Next session'), style: AppType.meta(context).copyWith(color: b.muted)),
+              Text(t('الحصة القادمة', 'Next class'), style: AppType.meta(context).copyWith(color: b.muted)),
               Text('${next['name']}', maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: AppType.section(context).copyWith(color: b.ink)),
               const SizedBox(height: AppSpace.xxs / 2),
@@ -409,7 +409,7 @@ class _CpTrackTabState extends State<CpTrackTab> {
     final canManage = p.caps.manage(widget.track) && !p.readOnly;
     final c = context.colors;
     final header = Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      AppBadgePill(t('${_items.length} جلسة', '${_items.length} sessions'),
+      AppBadgePill(t('${_items.length} حصة', '${_items.length} sessions'),
           icon: widget.track == 'lecture' ? Icons.co_present_rounded : Icons.science_rounded,
           color: widget.track == 'lecture' ? c.primary : c.purple),
       if (canManage && _items.length > 1)
@@ -434,7 +434,7 @@ class _CpTrackTabState extends State<CpTrackTab> {
           icon: widget.track == 'lecture' ? Icons.co_present_rounded : Icons.science_rounded,
           title: widget.track == 'lecture' ? t('لا محاضرات بعد', 'No lectures yet') : t('لا سكاشن أو معامل بعد', 'No sections or labs yet'),
           message: p.isOrg
-              ? t('تظهر الجلسات تلقائياً عند نشر الجدول الدراسي', 'Sessions appear automatically when the timetable is published')
+              ? t('تظهر الحصص تلقائياً عند نشر الجدول الدراسي', 'Sessions appear automatically when the timetable is published')
               : null,
         ),
       ]);
@@ -553,7 +553,7 @@ class _SessionCard extends StatelessWidget {
               if (!p.caps.viewMaterial)
                 AppBanner(icon: Icons.lock_rounded, text: t('المحتوى مقفل', 'Material is locked'))
               else if (s.materials.isEmpty)
-                Text(t('لا مواد في هذه الجلسة بعد', 'No material in this session yet'), style: appText(13, c: c.textLight))
+                Text(t('لا مواد في هذه الحصة بعد', 'No material in this session yet'), style: appText(13, c: c.textLight))
               else
                 for (final m in s.materials) _MaterialTile(material: m, siblings: s.materials, profile: p),
               if (canAttend && s.attendanceEnabled && !p.closed && !p.readOnly) ...[
@@ -751,7 +751,7 @@ class _CpAttendanceTabState extends State<CpAttendanceTab> {
     final sessions = a.filtered(_track);
     final head = Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
       if (staff) ...[
-        AppChoiceChip(label: t('الجلسات', 'Sessions'), selected: _view == 'sessions', onTap: () => setState(() => _view = 'sessions')),
+        AppChoiceChip(label: t('الحصص', 'Classes'), selected: _view == 'sessions', onTap: () => setState(() => _view = 'sessions')),
         AppChoiceChip(label: t('الطلاب', 'Students'), selected: _view == 'students', onTap: () => setState(() => _view = 'students')),
       ],
       if (_view == 'sessions' && p.hasSections) ...[
@@ -810,7 +810,7 @@ class _CpAttendanceTabState extends State<CpAttendanceTab> {
       }
     } else {
       if (sessions.isEmpty) {
-        body.add(AppEmpty(icon: Icons.event_note_rounded, title: t('لا جلسات سابقة بعد', 'No past sessions yet')));
+        body.add(AppEmpty(icon: Icons.event_note_rounded, title: t('لا حصص سابقة بعد', 'No past sessions yet')));
       }
       for (final s in sessions.reversed) {
         final held = s['held'] == true;

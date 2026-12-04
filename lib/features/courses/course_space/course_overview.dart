@@ -300,7 +300,8 @@ String _minutes(int m) => m < 60
 // Next for you (the page's ONE highlighted card) and the setup bar
 // ═════════════════════════════════════════════════════════════════════════════
 
-/// The next session for the caller, with its one action (Join / Start attendance / Start the stream). The ONE
+/// The next class for the caller (Tea1Course overview): the time tile (time + day), "الحصة الجاية، بعد ساعتين", the
+/// title, one meta line, then the quiet action (Start attendance) and the hot one (Start the stream). The ONE
 /// highlighted card of the page (D-1081).
 class CourseNextCard extends StatelessWidget {
   const CourseNextCard({
@@ -310,74 +311,136 @@ class CourseNextCard extends StatelessWidget {
     this.caption,
     this.section = false,
     this.live = false,
+    this.at,
+    this.minutes,
     this.actionLabel,
     this.actionIcon,
     this.onAction,
+    this.hotLabel,
+    this.hotIcon,
+    this.onHot,
     this.onTap,
   });
 
   final String title, when;
   final String? caption;
   final bool section, live;
+
+  /// The class's time (the time tile and "in 2 hours"); null keeps [when] as the meta line.
+  final DateTime? at;
+  final int? minutes;
+
+  /// The quiet button ("ابدأ الحضور").
   final String? actionLabel;
   final IconData? actionIcon;
-  final VoidCallback? onAction, onTap;
+  final VoidCallback? onAction;
+
+  /// The page's one hot button ("ابدأ البث"), after the quiet one.
+  final String? hotLabel;
+  final IconData? hotIcon;
+  final VoidCallback? onHot;
+  final VoidCallback? onTap;
+
+  /// "بعد ساعتين" / "in 2 hours" (null when it is not ahead).
+  static String? untilText(DateTime at, {DateTime? now}) {
+    final d = at.toUtc().difference((now ?? DateTime.now()).toUtc());
+    if (d.isNegative) return null;
+    final String n;
+    if (d.inMinutes < 60) {
+      n = countText(d.inMinutes < 1 ? 1 : d.inMinutes,
+          ar1: 'دقيقة', ar2: 'دقيقتين', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes');
+    } else if (d.inHours < 24) {
+      n = countText(d.inHours, ar1: 'ساعة', ar2: 'ساعتين', arFew: '{n} ساعات', arMany: '{n} ساعة', en1: '1 hour', en: '{n} hours');
+    } else {
+      n = countText(d.inDays, ar1: 'يوم', ar2: 'يومين', arFew: '{n} أيام', arMany: '{n} يومًا', en1: '1 day', en: '{n} days');
+    }
+    return _t('بعد $n', 'in $n');
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final button = actionLabel == null || onAction == null
-        ? null
-        : AppButton(label: actionLabel!, icon: actionIcon, onPressed: onAction, size: AppButtonSize.sm);
+    final set = AppAreaScope.of(context);
+    final at = this.at;
+    final until = at == null || live ? null : untilText(at);
+    final chip = live
+        ? AppLiveTag(label: _t('مباشر الآن', 'Live now'))
+        : AppStatusBadge(
+            label: until == null ? _t('الحصة الجاية', 'Next class') : _t('الحصة الجاية، $until', 'Next class, $until'),
+            accent: AppAccent.sun,
+          );
+    final meta = [if (at == null) when, ?caption].where((s) => s.isNotEmpty).join(_t('، ', ', '));
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        chip,
+        const SizedBox(height: AppSpace.xs),
+        Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+        if (meta.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+        ],
+      ],
+    );
+    // the time tile (the reference): the time, the day under it; without a time, the kind's glyph
+    final Widget tile = at == null
+        ? _Tile(
+            icon: live ? Icons.sensors_rounded : (section ? Icons.science_rounded : Icons.co_present_rounded),
+            tone: section ? AppBlockTone.sky : AppBlockTone.emerald,
+          )
+        : Container(
+            constraints: const BoxConstraints(minWidth: AppDashSize.ring, minHeight: AppDashSize.ring),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+            decoration: BoxDecoration(
+              gradient: set.button,
+              borderRadius: BorderRadius.circular(AppRadius.cardWide),
+              boxShadow: AppElevation.of(context, 2),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(AppTime.time(at), maxLines: 1, style: AppType.figure(context).copyWith(color: set.btnFg)),
+              Text(courseDayWord(at), maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: AppType.meta(context).copyWith(color: set.btnFg)),
+            ]),
+          );
+    final buttons = [
+      if (actionLabel != null && onAction != null)
+        AppButton.secondary(label: actionLabel!, icon: actionIcon, onPressed: onAction),
+      if (hotLabel != null && onHot != null) AppButton.hot(label: hotLabel!, icon: hotIcon, onPressed: onHot),
+    ];
     return AppCard(
       highlight: true,
       onTap: onTap,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final narrow = box.maxWidth < 420;
-          final text = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                live ? _t('مباشر الآن', 'Live now') : _t('التالي لك', 'Next for you'),
-                style: AppType.overline(context).copyWith(color: live ? c.live : c.textLight),
-              ),
-              const SizedBox(height: AppSpace.xxs),
-              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-              Text(
-                [when, ?caption].where((s) => s.isNotEmpty).join(' · '),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppType.meta(context).copyWith(color: c.textLight),
-              ),
-            ],
-          );
-          final tile = _Tile(
-            icon: live ? Icons.sensors_rounded : (section ? Icons.science_rounded : Icons.co_present_rounded),
-            tone: section ? AppBlockTone.sky : AppBlockTone.emerald,
-          );
-          if (narrow) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [tile, const SizedBox(width: AppSpace.sm), Expanded(child: text)]),
-                if (button != null) ...[const SizedBox(height: AppSpace.sm), Align(alignment: AlignmentDirectional.centerEnd, child: button)],
-              ],
-            );
-          }
-          return Row(
-            children: [
-              tile,
-              const SizedBox(width: AppSpace.sm),
-              Expanded(child: text),
-              if (button != null) ...[const SizedBox(width: AppSpace.sm), button],
-            ],
-          );
-        },
-      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          FittedBox(fit: BoxFit.scaleDown, child: tile),
+          const SizedBox(width: AppSpace.md),
+          Expanded(child: text),
+        ]),
+        if (buttons.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.md),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.sm,
+            children: buttons,
+          ),
+        ],
+      ]),
     );
   }
+}
+
+/// "اليوم" / "غدًا" / the weekday of [at] (AppTime, the viewer's zone).
+String courseDayWord(DateTime at) {
+  final local = AppTime.toZone(at);
+  final now = AppTime.toZone(DateTime.now().toUtc());
+  final days = DateTime(local.year, local.month, local.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+  return switch (days) {
+    0 => _t('اليوم', 'Today'),
+    1 => _t('غدًا', 'Tomorrow'),
+    _ => AppTime.date(at, pattern: 'EEEE'),
+  };
 }
 
 /// "Prepare your course, 2 of 5" (Tea1Course draft, T1): a card with the progress bar and one row per step — a done
@@ -589,7 +652,7 @@ class CourseAppointmentsCard extends StatelessWidget {
           message: staff
               ? _t('أضف أول محاضرة أو سكشن.', 'Add the first lecture or section.')
               : _t('تظهر هنا محاضراتك وسكشنك عندما يضيفها المحاضر.', 'Your lectures and your section appear here once the teacher adds them.'),
-          actionLabel: staff && actions.onNewSession != null ? _t('جلسة جديدة', 'New session') : null,
+          actionLabel: staff && actions.onNewSession != null ? _t('حصة جديدة', 'New class') : null,
           onAction: staff ? actions.onNewSession : null,
         ),
       );
@@ -605,11 +668,6 @@ class CourseAppointmentsCard extends StatelessWidget {
     final upcoming = rows.where((r) => r.liveNow || r.at == null || !r.at!.isBefore(today)).toList()
       ..sort((x, y) => (x.at ?? now).compareTo(y.at ?? now));
     final past = rows.length - upcoming.length;
-    int weekOf(DateTime? at) => at == null ? 0 : at.difference(today).inDays ~/ 7;
-    final groups = <int, List<CourseApptRow>>{};
-    for (final r in upcoming) {
-      groups.putIfAbsent(weekOf(r.at).clamp(0, 2), () => []).add(r);
-    }
     final noMaterial = staff ? rows.where((r) => !r.hasMaterial).length : 0;
 
     final children = <Widget>[];
@@ -668,59 +726,49 @@ class CourseAppointmentsCard extends StatelessWidget {
     if (upcoming.isEmpty) {
       children.add(_Note(icon: Icons.task_alt_rounded, text: _t('لا مواعيد قادمة في هذا الاختيار.', 'Nothing coming up in this view.')));
     }
-    for (final e in (groups.entries.toList()..sort((x, y) => x.key.compareTo(y.key)))) {
-      children.add(Padding(
-        padding: const EdgeInsets.only(top: AppSpace.xs, bottom: AppSpace.xxs),
-        child: Text(
-          switch (e.key) { 0 => _t('هذا الأسبوع', 'This week'), 1 => _t('الأسبوع القادم', 'Next week'), _ => _t('لاحقًا', 'Later') },
-          style: AppType.overline(context).copyWith(color: c.textLight),
-        ),
+    // the reference: one list in time order (no week heads), [perGroup] rows, a line between rows
+    final shown = upcoming.take(perGroup).toList();
+    for (final (i, r) in shown.indexed) {
+      if (i > 0) children.add(Divider(height: AppSpace.xs, thickness: AppBorder.hairline, color: c.kit.line));
+      children.add(_ApptTile(row: r, page: page, staff: staff, next: r.id == page.next?.id, onTap: actions.onOpenSession));
+    }
+    if (upcoming.length > perGroup) {
+      children.add(_Note(
+        icon: Icons.more_horiz_rounded,
+        text: _t('${upcoming.length - perGroup} أخرى', '${upcoming.length - perGroup} more'),
+        action: actions.onAllSessions == null ? null : _t('عرض الكل', 'View all'),
+        onAction: actions.onAllSessions,
       ));
-      for (final r in e.value.take(perGroup)) {
-        children.add(_ApptTile(row: r, page: page, staff: staff, next: r.id == page.next?.id, onTap: actions.onOpenSession));
-      }
-      if (e.value.length > perGroup) {
-        children.add(_Note(
-          icon: Icons.more_horiz_rounded,
-          text: _t('${e.value.length - perGroup} أخرى', '${e.value.length - perGroup} more'),
-          action: actions.onAllSessions == null ? null : _t('عرض الكل', 'View all'),
-          onAction: actions.onAllSessions,
-        ));
-      }
     }
     if (noMaterial > 0) {
-      children.add(_Note(
-        icon: Icons.info_outline_rounded,
-        color: c.accent2,
-        text: countText(noMaterial,
-            ar1: 'جلسة واحدة بلا مواد بعد', ar2: 'جلستان بلا مواد بعد', arFew: '{n} جلسات بلا مواد بعد', arMany: '{n} جلسة بلا مواد بعد',
-            en1: '1 session without material yet', en: '{n} sessions without material yet'),
-      ));
+      children.add(const SizedBox(height: AppSpace.sm));
+      children.add(_NoMaterialCallout(count: noMaterial, onAdd: actions.onAllSessions));
     }
     if (past > 0) {
       children.add(_Note(
         icon: Icons.history_rounded,
-        text: countText(past, ar1: 'جلسة واحدة منتهية', ar2: 'جلستان منتهيتان', arFew: '{n} جلسات منتهية', arMany: '{n} جلسة منتهية',
+        text: countText(past, ar1: 'حصة واحدة منتهية', ar2: 'حصتان منتهيتان', arFew: '{n} حصص منتهية', arMany: '{n} حصة منتهية',
             en1: '1 finished session', en: '{n} finished sessions'),
         action: actions.onAllSessions == null ? null : _t('عرض', 'Show'),
         onAction: actions.onAllSessions,
       ));
     }
 
-    if (actions.onAllSessions != null) {
+    // managing the section groups: under the list (the head carries "All classes", the reference)
+    if (staff && actions.onManageSections != null && hasSections) {
       children.add(Align(
         alignment: AlignmentDirectional.centerEnd,
-        child: AppButton(label: _t('كل الجلسات', 'All sessions'), onPressed: actions.onAllSessions, variant: AppButtonVariant.ghost, size: AppButtonSize.sm),
+        child: ParentComponent(
+          featureKey: 'course.sections',
+          child: AppButton(label: _t('السكاشن', 'Sections'), icon: Icons.tune_rounded, onPressed: actions.onManageSections, variant: AppButtonVariant.ghost, size: AppButtonSize.sm),
+        ),
       ));
     }
     return AppSectionCard(
-      title: _t('المواعيد', 'Appointments'),
+      title: _t('المواعيد القادمة', 'Coming up'),
       actions: [
-        if (staff && actions.onManageSections != null && hasSections)
-          ParentComponent(
-            featureKey: 'course.sections',
-            child: AppButton(label: _t('السكاشن', 'Sections'), onPressed: actions.onManageSections, variant: AppButtonVariant.ghost, size: AppButtonSize.sm),
-          ),
+        if (actions.onAllSessions != null)
+          AppButton(label: _t('كل الحصص', 'All classes'), onPressed: actions.onAllSessions, variant: AppButtonVariant.ghost, size: AppButtonSize.sm),
       ],
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
@@ -772,46 +820,109 @@ class _ApptTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final kit = c.kit;
     final at = row.at;
+    // the reference: "محاضرة، بث مباشر، ٥٠ د"
     final meta = [
-      if (row.isSection) _groupLabel(page, row.groupNo),
-      if (at != null) '${AppTime.date(at, pattern: 'EEE d MMM')} · ${AppTime.time(at)}',
+      row.isSection ? _groupLabel(page, row.groupNo) : _t('محاضرة', 'Lecture'),
       if (row.minutes != null && row.minutes! > 0) _minutes(row.minutes!),
-    ].join(' · ');
-    final tag = row.liveNow
-        ? (_t('مباشر', 'Live'), c.danger)
-        : next
-        ? (_t('التالية', 'Next'), c.primary)
-        : null;
+    ].join(_t('، ', ', '));
+    final tone = row.liveNow ? kit.live : (row.isSection ? kit.accent(AppAccent.sun) : AppAreaScope.of(context).tone);
+    final chip = row.liveNow
+        ? AppLiveTag(label: _t('مباشر', 'Live'), slap: false)
+        : AppStatusBadge(
+            label: row.isSection ? _t('سكشن', 'Section') : _t('محاضرة', 'Lecture'),
+            accent: row.isSection ? AppAccent.sun : AppAccent.grape,
+          );
     return Semantics(
       button: onTap != null,
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.control),
         onTap: onTap == null ? null : () => onTap!(row.id),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-          child: Row(
-            children: [
-              _Tile(icon: row.isSection ? Icons.science_rounded : Icons.co_present_rounded, tone: row.isSection ? AppBlockTone.sky : AppBlockTone.emerald),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(row.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
-                    if (meta.isNotEmpty)
-                      Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),
-                  ],
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // the time and the day, then the kind's bar
+                SizedBox(
+                  width: AppDashSize.disc,
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text(at == null ? '—' : AppTime.time(at), maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: AppType.bodyStrong(context).copyWith(color: next ? tone.ink : null)),
+                    if (at != null)
+                      Text(courseDayWord(at), maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: AppType.meta(context).copyWith(color: c.textLight)),
+                  ]),
                 ),
-              ),
-              if (tag != null) ...[
                 const SizedBox(width: AppSpace.xs),
-                Text(tag.$1, style: AppType.meta(context).copyWith(color: tag.$2, fontWeight: FontWeight.w700)),
+                Container(
+                  width: AppSpace.xxs,
+                  decoration: BoxDecoration(color: tone.color, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(row.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                      Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpace.xs),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: AppTile.wideTrailing),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: chip),
+                  ),
+                ),
               ],
-            ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "حصتين سابقتين بدون مواد. الطلاب يرجعون لها وقت المراجعة." with "أضف المواد" (staff; the reference's warm callout).
+class _NoMaterialCallout extends StatelessWidget {
+  const _NoMaterialCallout({required this.count, this.onAdd});
+
+  final int count;
+  final VoidCallback? onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = context.colors.kit.accent(AppAccent.sun);
+    final text = countText(count,
+        ar1: 'حصة بدون مواد.', ar2: 'حصتين بدون مواد.', arFew: '{n} حصص بدون مواد.', arMany: '{n} حصة بدون مواد.',
+        en1: '1 class has no material.', en: '{n} classes have no material.');
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.attach_file_rounded, size: AppIconSize.sm, color: tone.ink),
+        const SizedBox(width: AppSpace.xs),
+        Expanded(
+          child: Text('$text ${_t('الطلاب يرجعون لها وقت المراجعة.', 'Students come back to it when they revise.')}',
+              style: AppType.meta(context).copyWith(color: tone.ink)),
+        ),
+        if (onAdd != null) ...[
+          const SizedBox(width: AppSpace.xs),
+          // bounded, so a long label on a narrow phone shrinks instead of pushing the text out
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppTile.wideTrailing + AppSpace.lg),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: AppButton(label: _t('أضف المواد', 'Add material'), onPressed: onAdd, variant: AppButtonVariant.ghost, size: AppButtonSize.sm),
+            ),
+          ),
+        ],
+      ]),
     );
   }
 }
@@ -932,17 +1043,17 @@ class CourseExamsCard extends StatelessWidget {
     final e = exams;
     final open = onOpen == null
         ? const <Widget>[]
-        : [AppButton(label: _t('الامتحانات', 'Exams'), onPressed: onOpen, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)];
+        : [AppButton(label: _t('الاختبارات', 'Exams'), onPressed: onOpen, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)];
     if (e == null || (e.total == 0 && e.lastResult == null)) {
       return AppSectionCard(
-        title: _t('الامتحانات', 'Exams'),
+        title: _t('الاختبارات', 'Exams'),
         actions: open,
         child: AppEmpty(
           icon: Icons.quiz_rounded,
           tone: AppBlockTone.gold,
-          title: _t('لا امتحانات بعد', 'No exams yet'),
-          message: staff ? _t('أنشئ امتحانًا أو كويزًا للكورس.', 'Create an exam or a quiz for the course.') : _t('تظهر امتحاناتك القادمة هنا.', 'Your upcoming exams appear here.'),
-          actionLabel: staff && onOpen != null ? _t('امتحان جديد', 'New exam') : null,
+          title: _t('لا اختبارات بعد', 'No exams yet'),
+          message: staff ? _t('أنشئ اختبارًا للدورة.', 'Create an exam or a quiz for the course.') : _t('تظهر اختباراتك القادمة هنا.', 'Your upcoming exams appear here.'),
+          actionLabel: staff && onOpen != null ? _t('اختبار جديد', 'New exam') : null,
           onAction: staff ? onOpen : null,
         ),
       );
@@ -987,7 +1098,7 @@ class CourseExamsCard extends StatelessWidget {
         ),
     ];
     return AppSectionCard(
-      title: _t('الامتحانات', 'Exams'),
+      title: _t('الاختبارات', 'Exams'),
       subtitle: e.upcomingCount > 0
           ? countText(e.upcomingCount, ar1: 'امتحان قادم واحد', ar2: 'امتحانان قادمان', arFew: '{n} امتحانات قادمة', arMany: '{n} امتحانًا قادمًا', en1: '1 upcoming exam', en: '{n} upcoming exams')
           : null,
@@ -1029,16 +1140,16 @@ class CourseRulesCard extends StatelessWidget {
         : const <Widget>[];
     if (r.isEmpty) {
       return AppSectionCard(
-        title: _t('قواعد الكورس', 'Course rules'),
+        title: _t('قواعد الدورة', 'Course rules'),
         actions: edit,
         child: AppEmpty(
           icon: Icons.gavel_rounded,
           tone: AppBlockTone.peach,
           title: _t('لا قواعد بعد', 'No rules yet'),
           message: staff
-              ? _t('أضف قواعد خاصة بهذا الكورس: حد الغياب، توزيع الدرجات، التسليم المتأخر، أو أي قاعدة تكتبها.',
+              ? _t('أضف قواعد خاصة بهذه الدورة: حد الغياب، توزيع الدرجات، التسليم المتأخر، أو أي قاعدة تكتبها.',
                   'Add rules for this course: an absence limit, the grade breakdown, late work, or any rule you write.')
-              : _t('يضيف المحاضر قواعد الكورس هنا.', 'The teacher adds the course rules here.'),
+              : _t('يضيف المحاضر قواعد الدورة هنا.', 'The teacher adds the course rules here.'),
           actionLabel: staff && onEdit != null ? _t('إضافة قاعدة', 'Add a rule') : null,
           onAction: staff ? onEdit : null,
         ),
@@ -1129,7 +1240,7 @@ class CourseRulesCard extends StatelessWidget {
         ),
     ];
     return AppSectionCard(
-      title: _t('قواعد الكورس', 'Course rules'),
+      title: _t('قواعد الدورة', 'Course rules'),
       actions: edit,
       child: LayoutBuilder(
         builder: (context, box) {
@@ -1192,7 +1303,7 @@ class CourseAttendanceCard extends StatelessWidget {
     final c = context.colors;
     final a = attendance;
     final rate = staff ? a?.rate : a?.myRate;
-    final open = onOpen == null ? const <Widget>[] : [AppButton(label: _t('فتح', 'Open'), onPressed: onOpen, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)];
+    final open = onOpen == null ? const <Widget>[] : [AppButton(label: _t('افتح', 'Open'), onPressed: onOpen, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)];
     if (rate == null) {
       return AppSectionCard(
         title: _t('الحضور', 'Attendance'),
@@ -1204,19 +1315,21 @@ class CourseAttendanceCard extends StatelessWidget {
     return AppSectionCard(
       title: _t('الحضور', 'Attendance'),
       actions: open,
+      // the reference: the rate in a ring, the line under it
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('${rate.round()}%', style: AppType.figure(context).copyWith(color: c.primary)),
-          const SizedBox(height: AppSpace.xxs),
-          CourseMeter(value: rate / 100),
-          const SizedBox(height: AppSpace.xs),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppProgressRing(value: rate / 100, size: AppDashSize.ring + AppSpace.lg, stroke: AppSpace.xs + AppSpace.xxs),
+          ),
+          const SizedBox(height: AppSpace.sm),
           Text(
             staff
                 ? ((a?.atRisk ?? 0) > 0
                     ? countText(a!.atRisk!, ar1: 'طالب واحد قريب من حد الغياب', ar2: 'طالبان قريبان من حد الغياب', arFew: '{n} طلاب قريبون من حد الغياب', arMany: '{n} طالبًا قريبًا من حد الغياب',
                         en1: '1 student near the absence limit', en: '{n} students near the absence limit')
-                    : _t('متوسط حضور الكورس', "The course's attendance rate"))
+                    : _t('متوسط حضور الدورة', "The course's attendance rate"))
                 : _t('حضرت ${a?.attended ?? 0} من ${a?.expected ?? 0}', 'You attended ${a?.attended ?? 0} of ${a?.expected ?? 0}'),
             style: AppType.meta(context).copyWith(color: warn ? c.danger : c.textLight),
           ),
@@ -1366,12 +1479,12 @@ class CoursePathCard extends StatelessWidget {
         ? [AppButton(label: _t('تعديل', 'Edit'), onPressed: onEdit, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)]
         : const <Widget>[];
     return AppSectionCard(
-      title: _t('بعد هذا الكورس', 'After this course'),
+      title: _t('بعد هذه الدورة', 'After this course'),
       actions: edit,
       child: path.isEmpty
           ? _Note(
               icon: Icons.route_rounded,
-              text: staff ? _t('اقترح الكورس التالي لطلابك.', 'Suggest the next course to your students.') : _t('لم يقترح المحاضر كورسًا تاليًا بعد.', 'The teacher has not suggested a next course yet.'),
+              text: staff ? _t('اقترح الدورة التالية لطلابك.', 'Suggest the next course to your students.') : _t('لم يقترح المحاضر كورسًا تاليًا بعد.', 'The teacher has not suggested a next course yet.'),
             )
           : Wrap(
               spacing: AppSpace.xs,
