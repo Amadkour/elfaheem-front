@@ -23,12 +23,14 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart' show daysText;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_keyboard.dart' show AppCommandPaletteScope;
 import 'package:flutter_education_app/design/app_responsive.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
 
 import '../../auth/auth_provider.dart' show MyAuthProvider;
 import '../admin_home_body.dart';
 import '../admin_home_data.dart';
+import '../admin_global_search.dart' show AdminSearchLauncher;
 import '../admin_recents.dart';
 import '../admin_services_hub.dart' show AdminService, AdminServiceGroup, adminServiceGroups;
 import 'sup_kit.dart' show SupHeroButton;
@@ -199,6 +201,7 @@ class _Hero extends StatelessWidget {
             AppButton.hot(label: 'a1_income_breakdown'.tr, icon: Icons.bar_chart_rounded, onPressed: actions.openIncome),
         ];
         final stats = _stats();
+        final search = AppCommandPaletteScope.openerOf(context);
         Widget grid(int per) => Column(mainAxisSize: MainAxisSize.min, children: [
               for (var i = 0; i < stats.length; i += per) ...[
                 if (i > 0) AppSpace.gapXs,
@@ -215,9 +218,7 @@ class _Hero extends StatelessWidget {
           title: adminHomeHeadline(waiting, superAdmin: true),
           subtitle: line,
           wipe: false,
-          headAction: wide && buttons.isNotEmpty
-              ? Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: buttons)
-              : null,
+          headAction: wide && buttons.isNotEmpty ? Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: buttons) : null,
           bottom: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             if (!wide && buttons.isNotEmpty) ...[
               Row(children: [
@@ -226,6 +227,8 @@ class _Hero extends StatelessWidget {
               AppSpace.gapSm,
             ],
             grid(wide ? 4 : 2),
+            // the phone shell bar has no search (the reference has it there): the glass pill closes the hero instead
+            if (!wide && search != null) ...[AppSpace.gapSm, AdminSearchLauncher(onOpen: search, glass: true)],
           ]),
         );
       },

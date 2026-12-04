@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_keyboard.dart' show AppCommandPaletteScope;
 import 'package:flutter_education_app/features/admin/admin_home_body.dart';
 import 'package:flutter_education_app/features/admin/admin_home_data.dart';
 import 'package:flutter_education_app/features/admin/admin_income_breakdown.dart';
@@ -37,13 +38,16 @@ void main() {
     await kitRender(
       tester,
       'a2_sup_home',
-      () => AdminHomeBody(
+      () => AppCommandPaletteScope(
+        onOpen: () {},
+        child: AdminHomeBody(
         data: data,
         name: 'م. سلطان',
         pendingPayouts: 7,
         assistant: a2Assistant(),
         actions: actions,
         updatedAt: DateTime.now().subtract(const Duration(minutes: 1)),
+        ),
       ),
       storage: storage,
       sizes: const [Size(390, 844), Size(1100, 900)],
