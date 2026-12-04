@@ -5,6 +5,7 @@ import 'package:flutter_education_app/features/nahw/nahw_lesson_page.dart';
 import 'package:flutter_education_app/features/nahw/nahw_models.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_widgets.dart';
+import 'package:flutter_education_app/features/payments/enrollment/roadmap_enrollment_screen.dart';
 import 'package:flutter_education_app/features/payments/enrollment/transfer/transfer_payment_screen.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart' show StudentMyProfileFrame;
 import 'package:flutter_test/flutter_test.dart';
@@ -108,5 +109,27 @@ void main() {
 
   testWidgets('receipt under review: the steps', (tester) async {
     await expectNoLayoutErrors(tester, () => ListView(children: const [ReceiptReviewSteps()]));
+  });
+
+  testWidgets('path checkout', (tester) async {
+    await expectNoLayoutErrors(
+      tester,
+      () => RoadmapQuoteView(
+        courseName: 'The science path for the third secondary year with every subject in it',
+        currencySymbol: 'EGP',
+        blocked: true,
+        quote: RoadmapQuote.fromJson({
+          'items': [
+            {'course_id': 1, 'name': 'Chemistry for the second secondary year, the full course', 'state': 'owned'},
+            {'course_id': 2, 'name': 'Biology', 'state': 'payable', 'price': 1999.5, 'is_current': true},
+            {'course_id': 3, 'name': 'Mock tests', 'state': 'free'},
+          ],
+          'owned_count': 1,
+          'free_count': 1,
+          'payable_count': 1,
+          'fees': {'course_price': 1999.5, 'platform_fee': 20, 'total': 2019.5},
+        }),
+      ),
+    );
   });
 }

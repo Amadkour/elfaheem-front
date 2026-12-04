@@ -23,6 +23,7 @@ import 'package:flutter_education_app/features/store/store_item_page.dart';
 import 'package:flutter_education_app/features/store/store_library.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_widgets.dart';
+import 'package:flutter_education_app/features/payments/enrollment/roadmap_enrollment_screen.dart';
 import 'package:flutter_education_app/features/payments/enrollment/transfer/transfer_payment_screen.dart';
 import 'package:flutter_education_app/features/payments/points/points_api.dart';
 import 'package:flutter_education_app/features/payments/points/points_wallet_page.dart';
@@ -357,6 +358,34 @@ void main() {
               remainingSeconds: 47 * 60 + 12,
               totalSeconds: 60 * 60,
               onPickImage: () {},
+            ),
+          )),
+      storage: storage,
+      modes: const [false],
+    );
+  });
+
+  testWidgets('path', (tester) async {
+    await kitRender(
+      tester,
+      'stu_path',
+      () => stuFrame(SdArea(
+            area: AppArea.money,
+            child: RoadmapQuoteView(
+              courseName: _t('مسار الثانوية العامة العلمي', 'The science path'),
+              currencySymbol: _t('ج.م', 'EGP'),
+              quote: RoadmapQuote.fromJson({
+                'items': [
+                  {'course_id': 1, 'name': _t('الكيمياء ٢ ث', 'Chemistry 2'), 'state': 'owned'},
+                  {'course_id': 2, 'name': _t('الأحياء ٣ ث', 'Biology 3'), 'state': 'payable', 'price': 199, 'is_current': true},
+                  {'course_id': 3, 'name': _t('الفيزياء ٣ ث', 'Physics 3'), 'state': 'payable', 'price': 199},
+                  {'course_id': 4, 'name': _t('اختبارات محاكية', 'Mock tests'), 'state': 'free'},
+                ],
+                'owned_count': 1,
+                'free_count': 1,
+                'payable_count': 2,
+                'fees': {'course_price': 398, 'platform_fee': 0, 'total': 398, 'gateway_label': 'Card'},
+              }),
             ),
           )),
       storage: storage,

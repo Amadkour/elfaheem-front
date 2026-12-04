@@ -415,6 +415,7 @@ class ReceiptReviewSteps extends StatelessWidget {
       ('sd2_review_s2'.tr, 'sd2_review_s2_d'.tr),
       ('sd2_review_s3'.tr, 'sd2_review_s3_d'.tr),
     ];
+    final lastStep = steps.length - 1;
     return Container(
       padding: AppSpace.card,
       decoration: BoxDecoration(color: warn.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
@@ -442,12 +443,12 @@ class ReceiptReviewSteps extends StatelessWidget {
                                   color: i == current ? appInkOn(context, c.textDark, warn.color) : c.textDark, fontWeight: FontWeight.w700)),
                     ),
                     if (i < steps.length - 1)
-                      Expanded(child: Container(width: AppBorder.strong, color: warn.color.withValues(alpha: .35))),
+                      Expanded(child: Container(width: AppBorder.strong, color: warn.color)),
                   ]),
                   const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Padding(
-                      padding: EdgeInsets.only(bottom: i < steps.length - 1 ? AppSpace.md : 0),
+                      padding: EdgeInsets.only(bottom: i < lastStep ? AppSpace.md : AppSpace.xxs),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                         Text(steps[i].$1, style: AppType.bodyStrong(context)),
                         Text(steps[i].$2, style: AppType.meta(context)),
