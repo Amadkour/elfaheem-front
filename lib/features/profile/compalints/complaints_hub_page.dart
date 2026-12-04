@@ -28,6 +28,9 @@ import 'package:flutter_education_app/features/profile/compalints/complaints_hub
 import 'package:flutter_education_app/features/profile/compalints/complaints_screen.dart' show ComplaintDetailScreen;
 import 'package:flutter_education_app/features/profile/compalints/new_complaint_screen.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/admin/adm_kit.dart' show admRole;
+import 'package:flutter_education_app/features/admin/sup/sup_kit.dart' show SupHeroButton, SupPage;
 
 /// Opens the page (profile tile, parent "More", the `support` deep link without an id).
 Future<void> openComplaintsHub(NavigatorState nav) => nav.push(MaterialPageRoute(
@@ -66,6 +69,10 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
   void initState() {
     super.initState();
     final auth = context.read<MyAuthProvider>();
+    if (const {'admin', 'super-admin', 'developer'}.contains(auth.currentUser?.role) && widget.initialSegment == HubSegment.mine) {
+      _segment = HubSegment.toResolve;
+      _filter = defaultFilter(HubSegment.toResolve);
+    }
     _ctl = ComplaintsHubController(
       myId: auth.currentUser?.id ?? 0,
       orgNames: {for (final (id, name, _) in _orgs) id: name},
@@ -166,6 +173,64 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
     );
   }
 
+  /// The admin's page: the support hero (open tickets, the urgent ones, what is in progress, resolved) over the same
+  /// list, which keeps its segments, filters, search, New and the row actions.
+  Widget _adminPage(HubSegment seg, bool show) {
+    final rows = show ? _ctl.toResolve : _ctl.mine;
+    bool active(HubRow r) => r.status == HubStatus.open || r.status == HubStatus.inProgress || r.status == HubStatus.waiting;
+    final open = rows.where((r) => r.status == HubStatus.open).length;
+    final working = rows.where((r) => r.status == HubStatus.inProgress || r.status == HubStatus.waiting).length;
+    final urgent = rows.where((r) => active(r) && (r.priority == 'urgent' || r.priority == 'high')).length;
+    final resolved = rows.where((r) => r.status == HubStatus.resolved || r.status == HubStatus.closed).length;
+    final openText = countText(open + working,
+        ar1: 'تذكرة مفتوحة', ar2: 'تذكرتان مفتوحتان', arFew: '{n} تذاكر مفتوحة', arMany: '{n} تذكرة مفتوحة', ar0: 'لا تذاكر مفتوحة',
+        en1: '1 open ticket', en: '{n} open tickets', en0: 'No open tickets');
+    final urgentText = urgent == 0
+        ? ''
+        : '، ${countText(urgent, ar1: 'وحدة عاجلة', ar2: 'ثنتين عاجلة', arFew: '{n} عاجلة', arMany: '{n} عاجلة', en1: 'one urgent', en: '{n} urgent')}';
+    return SupPage(
+      pageKey: const ValueKey('complaints'),
+      role: admRole(context),
+      title: 'chub_title'.tr,
+      kicker: 'a2f_sup_kicker'.tr,
+      headline: '$openText$urgentText',
+      line: 'a2f_sup_line'.tr,
+      onRefresh: _ctl.refresh,
+      width: AppWidth.wide,
+      actions: [SupHeroButton(key: const ValueKey('chub.new'), label: 'chub_new'.tr, icon: Icons.add_rounded, onTap: _new)],
+      stats: [
+        AppHeroStat(value: '$open', label: 'a2f_sup_open'.tr),
+        AppHeroStat(value: '$working', label: 'a2f_sup_working'.tr),
+        AppHeroStat(value: '$urgent', label: 'a2f_sup_urgent'.tr),
+        AppHeroStat(value: '$resolved', label: 'a2f_sup_resolved'.tr),
+      ],
+      body: ComplaintsHubView(
+        admin: true,
+        segment: seg,
+        showToResolve: show,
+        mine: _ctl.mine,
+        toResolve: _ctl.toResolve,
+        filter: _filter,
+        query: _search.text,
+        now: DateTime.now().toUtc(),
+        searchController: _search,
+        loading: seg == HubSegment.mine ? _ctl.loadingMine : _ctl.loadingToResolve,
+        failed: seg == HubSegment.mine ? _ctl.mineFailed : _ctl.toResolveFailed,
+        busy: _busy,
+        onSegment: _setSegment,
+        onFilter: (f) => setState(() => _filter = f),
+        onNew: _new,
+        onOpen: _open,
+        onAction: _action,
+        onRefresh: _ctl.refresh,
+        onClearFilters: () => setState(() {
+          _search.clear();
+          _filter = defaultFilter(seg);
+        }),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     context.watch<LangProvider>(); // re-translate when the language changes
@@ -175,6 +240,9 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
     final student = context.read<MyAuthProvider>().currentUser?.role == 'student';
     // a teacher's page wears the teacher hero (redesign T2b, Tea2Account complaints)
     final teacher = context.read<MyAuthProvider>().currentUser?.role == 'teacher';
+    // a platform admin's page wears the admin frame (redesign A2x/f, AdmSupport?screen=tickets)
+    final role = context.read<MyAuthProvider>().currentUser?.role;
+    if (role == 'admin' || role == 'super-admin' || role == 'developer') return _adminPage(seg, show);
     final page = BasePage(
       key: const ValueKey('complaints'),
       useWebCard: !student && !teacher,

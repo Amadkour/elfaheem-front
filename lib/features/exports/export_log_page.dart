@@ -21,6 +21,7 @@ import 'package:flutter_education_app/design/export/export_studio_api.dart';
 import 'package:flutter_education_app/design/export/table_export_model.dart' show tx;
 import 'package:flutter_education_app/features/admin/adm_kit.dart' show admRoleAny;
 import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_parts_f.dart' show SupCol, SupTable, supNumber;
 
 import 'package:flutter_education_app/features/exports/exports_center_page.dart';
 
@@ -42,9 +43,15 @@ String exportRowsLabel(int n) => tx('exs_rows_n', '{n} rows', '{n} صف').replac
 String exportColumnsLabel(int n) => tx('exs_columns_n', '{n} columns', '{n} عمود').replaceAll('{n}', '$n');
 
 class ExportLogPage extends StatefulWidget {
-  const ExportLogPage({super.key, this.api, this.orgId});
+  const ExportLogPage({super.key, this.api, this.orgId, this.embedded = false, this.onTotal});
 
   final ExportStudioApi? api;
+
+  /// A tab of the exports page (ExportsCenterPage): the table card only, no page frame.
+  final bool embedded;
+
+  /// The number of entries the current filters match (the exports page's figure), after each load.
+  final ValueChanged<int>? onTotal;
 
   /// Only this organization's entries (null = every entry the caller may read).
   final int? orgId;
@@ -126,6 +133,158 @@ class _ExportLogPageState extends State<ExportLogPage> {
         _error = r.error;
       }
     });
+    if (r.ok) widget.onTotal?.call(_total);
+  }
+
+  /// The one search field: a number is a user id, anything else a page key.
+  void _searchFor(String q) {
+    final v = q.trim();
+    if (int.tryParse(v) != null) {
+      _user.text = v;
+      _pageKey.clear();
+    } else {
+      _user.clear();
+      _pageKey.text = v;
+    }
+    _load();
+  }
+
+  /// Format, dates, user and page in one sheet (the table's "Filters").
+  Future<void> _filters() async {
+    await showAppSheet<void>(
+      context,
+      (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AppSheetContent(
+          icon: Icons.filter_alt_outlined,
+          title: tx('a2f_filters', 'Filters', 'فلاتر'),
+          children: [
+            ExportLogFilters(
+              user: _user,
+              pageKey: _pageKey,
+              format: _format,
+              channel: _channel,
+              rangeLabel: _rangeLabel,
+              onFormat: (v) {
+                setState(() => _format = v);
+                set(() {});
+                _load();
+              },
+              onChannel: (v) {
+                setState(() => _channel = v);
+                set(() {});
+                _load();
+              },
+              onPickRange: () async {
+                await _pickRange();
+                set(() {});
+              },
+              onApply: () {
+                Navigator.pop(ctx);
+                _load();
+              },
+              onClear: () {
+                Navigator.pop(ctx);
+                _clear();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The reference's log card: one search, the channel chips, Filters and Export, then the table.
+  Widget _logCard(BuildContext context) {
+    final c = context.colors;
+    final filtered = _format != null || _range != null;
+    final chips = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+      AppChoiceChip(
+        label: tx('exs_filter_all', 'All', 'الكل'),
+        selected: _channel == null,
+        onTap: () {
+          setState(() => _channel = null);
+          _load();
+        },
+      ),
+      for (final ch in const ['interactive', 'link', 'schedule'])
+        AppChoiceChip(
+          label: exportChannelLabel(ch),
+          selected: _channel == ch,
+          onTap: () {
+            setState(() => _channel = ch);
+            _load();
+          },
+        ),
+      AppChoiceChip(label: tx('a2f_filters', 'Filters', 'فلاتر'), icon: Icons.filter_alt_outlined, selected: filtered, onTap: _filters),
+      if (_items.isNotEmpty)
+        AppChoiceChip(label: tx('exs_export', 'Export', 'تصدير'), icon: Icons.file_download_outlined, selected: false, onTap: _export),
+    ]);
+    final search = AppSearchField(
+      hint: tx('a2f_log_search', 'User number or page', 'رقم المستخدم أو الصفحة'),
+      dense: true,
+      onChanged: _searchFor,
+    );
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        LayoutBuilder(builder: (context, box) {
+          if (box.maxWidth < AppWidth.strip * 1.6) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [search, AppSpace.gapSm, chips]);
+          }
+          return Row(children: [Expanded(flex: 2, child: search), AppSpace.gapSm, Flexible(flex: 3, child: chips)]);
+        }),
+        AppSpace.gapSm,
+        if (_loading)
+          const AppListSkeleton(items: 5, padding: EdgeInsets.zero)
+        else if (_error != null)
+          ExportsLoadError(message: _error!, onRetry: _load)
+        else if (_items.isEmpty)
+          AppEmpty(
+            icon: Icons.receipt_long_rounded,
+            title: tx('exs_log_empty', 'No exports match', 'لا تصديرات مطابقة'),
+            message: tx('exs_log_empty_sub', 'Change the filters, or come back later.', 'غيّر التصفية أو عُد لاحقًا.'),
+          )
+        else ...[
+          SupTable(
+            columns: [
+              SupCol(tx('exs_log_col_page', 'Page', 'الصفحة'), flex: 15, primary: true),
+              SupCol(tx('exs_log_col_format', 'Format', 'الصيغة'), flex: 7),
+              SupCol(tx('exs_log_col_rows', 'Rows', 'الصفوف'), flex: 7),
+              SupCol(tx('exs_log_col_channel', 'Channel', 'القناة'), flex: 10),
+              SupCol(tx('a2f_log_who', 'Who', 'مين'), flex: 13),
+              SupCol(tx('a2f_log_when', 'When', 'متى'), flex: 10),
+            ],
+            rows: _items.length,
+            cell: (context, r, i) {
+              final e = _items[r];
+              return switch (i) {
+                0 => Text(e.pageKey.isEmpty ? (e.dataset ?? '—') : e.pageKey, textDirection: TextDirection.ltr),
+                1 => Text(exportFormatLabel(e.format)),
+                2 => Text(e.rows == null ? '—' : supNumber(e.rows!)),
+                3 => AppStatusBadge(label: exportChannelLabel(e.channel), tone: AppTone.neutral),
+                4 => Text((e.userName ?? '').trim().isNotEmpty
+                    ? e.userName!
+                    : (e.userId != null ? '#${e.userId}' : tx('exs_log_system', 'System', 'النظام'))),
+                _ => Text(e.createdAt == null ? '' : AppTime.dateTime(e.createdAt!), style: AppType.meta(context)),
+              };
+            },
+          ),
+          AppSpace.gapSm,
+          Row(children: [
+            Expanded(
+              child: Text(tx('exs_log_count', '{n} exports', '{n} عملية تصدير').replaceAll('{n}', supNumber(_total)),
+                  style: AppType.meta(context).copyWith(color: c.textMedium)),
+            ),
+            if (_page < _pages)
+              AppButton.secondary(
+                label: tx('exs_load_more', 'Load more', 'عرض المزيد'),
+                size: AppButtonSize.sm,
+                busy: _more,
+                onPressed: _more ? null : _loadMore,
+              ),
+          ]),
+        ],
+      ]),
+    );
   }
 
   Future<void> _loadMore() async {
@@ -217,6 +376,16 @@ class _ExportLogPageState extends State<ExportLogPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) {
+      return ListView(padding: SupPage.bodyPadding(context), children: [
+        if (_missing)
+          ExportsLoadError(message: _error ?? '', missing: true)
+        else if (_forbidden)
+          const ExportLogForbidden()
+        else
+          _logCard(context),
+      ]);
+    }
     // redesign A1 (AdmData exports): the signed-in role's hero; the kill switch stays on the page key
     return SupPage(
       pageKey: const ValueKey(kExportLogKey),
@@ -235,62 +404,8 @@ class _ExportLogPageState extends State<ExportLogPage> {
                 ExportsLoadError(message: _error ?? '', missing: true)
               else if (_forbidden)
                 const ExportLogForbidden()
-              else ...[
-                ExportLogFilters(
-                  user: _user,
-                  pageKey: _pageKey,
-                  format: _format,
-                  channel: _channel,
-                  rangeLabel: _rangeLabel,
-                  onFormat: (v) {
-                    setState(() => _format = v);
-                    _load();
-                  },
-                  onChannel: (v) {
-                    setState(() => _channel = v);
-                    _load();
-                  },
-                  onPickRange: _pickRange,
-                  onApply: _load,
-                  onClear: _clear,
-                ),
-                AppSpace.gapMd,
-                if (_loading)
-                  const AppListSkeleton(items: 5, padding: EdgeInsets.zero)
-                else if (_error != null)
-                  ExportsLoadError(message: _error!, onRetry: _load)
-                else if (_items.isEmpty)
-                  AppEmpty(
-                    icon: Icons.receipt_long_rounded,
-                    title: tx('exs_log_empty', 'No exports match', 'لا تصديرات مطابقة'),
-                    message: tx('exs_log_empty_sub', 'Change the filters, or come back later.', 'غيّر التصفية أو عُد لاحقًا.'),
-                  )
-                else ...[
-                  AppSectionTitle(
-                    tx('exs_log_count', '{n} exports', '{n} عملية تصدير').replaceAll('{n}', '$_total'),
-                    trailing: ExportActionButton(
-                      icon: Icons.file_download_rounded,
-                      label: tx('exs_export', 'Export', 'تصدير'),
-                      onPressed: _export,
-                    ),
-                  ),
-                  for (final e in _items) ExportLogTile(entry: e),
-                  if (_page < _pages)
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppSpace.xs),
-                      child: Center(
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-                          onPressed: _more ? null : _loadMore,
-                          icon: _more
-                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                              : const Icon(Icons.expand_more_rounded),
-                          label: Text(tx('exs_load_more', 'Load more', 'عرض المزيد')),
-                        ),
-                      ),
-                    ),
-                ],
-              ],
+              else
+                _logCard(context),
             ],
           ),
         ),
