@@ -27784,5 +27784,15 @@
   "s7f_sec_new": {"en": "New", "ar": "الجديدة"},
   "s7f_sec_confirm": {"en": "Type the new one again", "ar": "اكتب الجديدة مرة ثانية"},
   "s7f_sec_change": {"en": "Change it", "ar": "غيّرها"},
-  "s7f_sec_rules_h": {"en": "A strong password", "ar": "كلمة مرور قوية"}
+  "s7f_sec_rules_h": {"en": "A strong password", "ar": "كلمة مرور قوية"},
+  "s7f_del_title": {"en": "Delete your account?", "ar": "تبي تحذف حسابك؟"},
+  "s7f_del_grades": {"en": "Your grades and certificates are deleted", "ar": "تنحذف درجاتك وشهاداتك"},
+  "s7f_del_plans": {"en": "Your plans are cancelled", "ar": "تنلغي اشتراكاتك"},
+  "s7f_del_parent": {"en": "Your parent no longer sees your reports", "ar": "ولي أمرك ما يشوف تقاريرك"},
+  "s7f_del_undo": {"en": "You can change your mind within 14 days by signing in.", "ar": "تقدر تتراجع خلال ١٤ يوم إذا دخلت حسابك."},
+  "s7f_del_export": {"en": "Download a copy of your data first", "ar": "نزّل نسخة من بياناتك قبل"},
+  "s7f_del_type": {"en": "Type DELETE to confirm", "ar": "اكتب «احذف» للتأكيد"},
+  "s7f_del_word": {"en": "DELETE", "ar": "احذف"},
+  "s7f_del_confirm": {"en": "Delete my account", "ar": "احذف حسابي"},
+  "s7f_del_back": {"en": "Go back", "ar": "تراجع"}
 }

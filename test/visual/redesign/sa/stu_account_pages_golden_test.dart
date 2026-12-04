@@ -31,6 +31,7 @@ import 'package:flutter_education_app/features/profile/about/about_and_terms_scr
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart';
 import 'package:flutter_education_app/features/profile/change_password_widget.dart';
 import 'package:flutter_education_app/features/profile/update_account_widget.dart';
+import 'package:flutter_education_app/features/profile/student_delete_sheet.dart';
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart' show QualityTier;
 import 'package:flutter_education_app/main.dart' show navigatorKey;
 import 'package:flutter_test/flutter_test.dart';
@@ -128,6 +129,7 @@ Widget? _sheet(String id) {
       );
   return switch (id) {
     'code' => code(typed: '3714'),
+    'delete' => StudentDeleteSheet(onConfirm: () {}, onCancel: () {}, onExport: () {}),
     'code_wrong' => code(typed: '371402', error: CourseCodeError.wrong, message: courseCodeWrongText(2)),
     _ => null,
   };
@@ -227,7 +229,7 @@ void main() {
     mockRequestPlugins();
   });
 
-  const pages = ['edit', 'security', 'downloads', 'downloads_empty', 'code', 'code_wrong', 'grades', 'display', 'parent',
+  const pages = ['delete', 'edit', 'security', 'downloads', 'downloads_empty', 'code', 'code_wrong', 'grades', 'display', 'parent',
     'study', 'data', 'verify', 'about', 'terms'];
   for (final page in pages) {
     if (only.isNotEmpty && !only.split(',').contains(page)) continue;
