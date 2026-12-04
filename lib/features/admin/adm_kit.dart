@@ -486,6 +486,7 @@ class AdmPage extends StatelessWidget {
     this.onTab,
     this.heroBottom,
     this.refreshable = true,
+    this.pageKey,
   });
 
   /// The page refreshes (pull and the bar's button). [onRefresh] may be null for a moment (while loading): the
@@ -518,6 +519,9 @@ class AdmPage extends StatelessWidget {
   final ValueChanged<int>? onTab;
   final Widget? heroBottom;
 
+  /// The page's kill-switch id, a `ValueKey('<id>')` (BasePage shows "coming soon" when it is switched off).
+  final Key? pageKey;
+
   @override
   Widget build(BuildContext context) {
     final role = admRole(context);
@@ -540,6 +544,7 @@ class AdmPage extends StatelessWidget {
       width: width ?? (maxWidth == double.infinity ? AppWidth.full : AppWidth.wide),
       showBack: showBack,
       helpPageId: helpPageId,
+      pageKey: pageKey,
       body: body,
     );
   }
