@@ -6,6 +6,7 @@
 // choice cards with the size of each whole-role audience, the message, and at the end the reach card with Send and
 // the last messages (GET /admin/messages); Send asks in the reference's confirm sheet (096).
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart' show ProviderNotFoundException;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/plural.dart';
@@ -290,7 +291,7 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final sup = isSuperNow(context);
+    final sup = _superHere(context);
     Widget chips<T>(List<(T, String)> opts, T value, ValueChanged<T> on) => Wrap(
           spacing: AppSpace.xs,
           runSpacing: AppSpace.xs,
@@ -670,5 +671,15 @@ class _PickerSheetState extends State<_PickerSheet> {
         ),
       ),
     );
+  }
+}
+
+/// A super admin (not viewing as an admin); a host without the signed-in person (a test, a preview) reads as a plain
+/// admin, as the page did before it asked.
+bool _superHere(BuildContext context) {
+  try {
+    return isSuperNow(context);
+  } on ProviderNotFoundException {
+    return false;
   }
 }
