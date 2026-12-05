@@ -26,6 +26,7 @@ const lazyFamilies = <String>{
   'bahji',
   'tajawal',
   'uiInter',
+  'uiRuqaa', // Aref Ruqaa: the Arabic greeting only (AppFonts.ensureRuqaa, loaded by AppFonts.start('ar'))
   'uiQuran', // Amiri Quran: only Quran / Hadith games draw with it (LazyFontGate in StageFrame, AppFonts.ensureQuran)
   'packages/moyasar/ReadexPro',
 };

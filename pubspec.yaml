@@ -165,6 +165,24 @@ flutter:
           weight: 900
     # the default UI fonts (premium, OFL): available from the first frame; the other choices are the asset
     # folders above. AppFonts.family picks per language; never write the family name in a TextStyle.
+    # Noto Naskh Arabic (OFL, assets/fonts/ui/noto_naskh/OFL.txt): the default Arabic text AND heading face (v11 F3);
+    # static instances of Google's variable font, subset to Arabic + Latin. AppFonts.family / editorialFamily.
+    - family: uiNotoNaskh
+      fonts:
+        - asset: assets/fonts/ui/noto_naskh/NotoNaskhArabic-400.ttf
+        - asset: assets/fonts/ui/noto_naskh/NotoNaskhArabic-500.ttf
+          weight: 500
+        - asset: assets/fonts/ui/noto_naskh/NotoNaskhArabic-600.ttf
+          weight: 600
+        - asset: assets/fonts/ui/noto_naskh/NotoNaskhArabic-700.ttf
+          weight: 700
+    # the greeting face (v11 F3): Aref Ruqaa (OFL), the certificate studio's files. Lazy on the web
+    # (prune_font_manifest.dart; AppFonts.ensureRuqaa). Used only by AppType.kicker.
+    - family: uiRuqaa
+      fonts:
+        - asset: assets/fonts/cert/ArefRuqaa-Regular.ttf
+        - asset: assets/fonts/cert/ArefRuqaa-Bold.ttf
+          weight: 700
     - family: uiPlexArabic
       fonts:
         - asset: assets/fonts/ui/plex_arabic/IBMPlexSansArabic-400.ttf
