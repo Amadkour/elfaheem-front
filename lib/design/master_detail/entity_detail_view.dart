@@ -56,6 +56,10 @@ class EntityPanelAction {
 /// The quick actions for [ref] once its summary is known ([summary] null while it loads).
 typedef EntityActionsBuilder = List<EntityPanelAction> Function(EntityRef ref, EntitySummary? summary);
 
+/// A page's own detail for [ref] (the courses page draws its course sheet): a widget replaces the standard detail in
+/// the panel, null keeps it. [scroll] is the sheet's scroll controller when there is one.
+typedef EntityDetailBuilder = Widget? Function(BuildContext context, EntityRef ref, ScrollController? scroll);
+
 /// The text of a failed entity load: out of scope reads "not found", a role without entity views "not available".
 String entityErrorText(Object? e) {
   if (e is ApiException) {

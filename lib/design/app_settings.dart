@@ -614,6 +614,7 @@ class AppSettingsPage extends StatefulWidget {
     required this.groups,
     this.footer,
     this.searchThreshold = 8,
+    this.searchHint,
     this.gutter,
     this.columns = false,
     this.bleedHeader,
@@ -636,6 +637,9 @@ class AppSettingsPage extends StatefulWidget {
 
   /// A search field appears once the groups hold more tiles than this.
   final int searchThreshold;
+
+  /// The search field's hint ("Search settings" when null); a More page names what its tiles are about.
+  final String? searchHint;
 
   /// The side gutter; null follows the page gutter (16 on phones, 24 above).
   final double? gutter;
@@ -698,7 +702,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                       controller: _query,
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
-                        hintText: 'settings_search'.tr,
+                        hintText: widget.searchHint ?? 'settings_search'.tr,
                         prefixIcon: Icon(Icons.search_rounded, size: AppIconSize.md, color: c.textLight),
                         suffixIcon: q.text.isEmpty
                             ? null

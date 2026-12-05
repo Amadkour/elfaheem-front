@@ -71,7 +71,9 @@ class _AdminMorePageState extends State<AdminMorePage> {
     final groups = widget.showServices ? adminServiceGroups(context) : const <AdminServiceGroup>[];
 
     // AppSettingsPage: grouped cards, and a search field once the services push the page past 8 tiles
+    final superAdmin = context.read<MyAuthProvider>().currentUser?.role == 'super-admin';
     return AppSettingsPage(
+      searchHint: widget.showServices ? (superAdmin ? 'v8_more_search_super'.tr : 'v8_more_search_admin'.tr) : null,
       bleedHeader: widget.showServices ? _MoreHero(name: p.name, imageUrl: p.imageUrl) : null,
       header: widget.showServices
           ? null

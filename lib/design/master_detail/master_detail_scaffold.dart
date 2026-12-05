@@ -6,6 +6,7 @@
 //     actions: (ref, summary) => [EntityPanelAction(…)],   // quick actions under the header (Manage …)
 //     rootLabel: 'Students',                    // the first breadcrumb
 //     deepLinks: true,                          // `?open=<kind>:<id>` on the list's URL, and opened from it
+//     detailBuilder: (context, ref, scroll) => …, // optional: the page's own detail in the side panel / overlay
 //   )
 //
 // Measured on its own width (a page inside a shell is narrower than the window):
@@ -46,6 +47,7 @@ class MasterDetailScaffold extends StatefulWidget {
     this.actions,
     this.rootLabel,
     this.deepLinks = false,
+    this.detailBuilder,
   });
 
   final EntityPanelController controller;
@@ -55,6 +57,10 @@ class MasterDetailScaffold extends StatefulWidget {
 
   /// Writes `?open=<kind>:<id>` on the list's URL while the panel is open, and opens a panel the URL asked for.
   final bool deepLinks;
+
+  /// The page's own detail for the side panel and the overlay (wide screens); the phone's bottom sheet keeps the
+  /// standard detail. Null (the default) keeps the standard detail everywhere.
+  final EntityDetailBuilder? detailBuilder;
 
   /// The inline panel's width limits and default.
   static const double minPanel = 360;
@@ -261,6 +267,7 @@ class _MasterDetailScaffoldState extends State<MasterDetailScaffold> {
                 mode: m,
                 actions: widget.actions,
                 rootLabel: widget.rootLabel,
+                detailBuilder: m == EntityPanelMode.sheet ? null : widget.detailBuilder,
                 scrollController: sc,
                 onHandleDrag: m == EntityPanelMode.sheet
                     ? (dy) {
