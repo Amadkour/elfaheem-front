@@ -115,6 +115,18 @@ String courseSubjectKeyOf(String title, {String? subject}) {
   return 'other';
 }
 
+/// The colour key of a course: its subject when one is found ([courseSubjectKeyOf]), else a tone of the kit's set
+/// picked from [seed] (the title), always the same one for the same course, so a course no subject is found for
+/// ("Deep learning") still wears a colour instead of the plain grey 'other'. Pure.
+String courseToneKeyOf(String key, {String? seed}) {
+  if (kSubjectKeys.contains(key) && key != 'other') return key;
+  if (seed == null || seed.isEmpty) return 'other';
+  final tones = kSubjectKeys.where((k) => k != 'other').toList();
+  if (tones.isEmpty) return 'other';
+  final h = seed.codeUnits.fold<int>(7, (a, u) => (a * 31 + u) & 0x7fffffff);
+  return tones[h % tones.length];
+}
+
 /// The glyph of a kit subject key (the course cover, the subject tiles of Explore).
 IconData courseSubjectIcon(String key) => switch (key) {
       'math' => Icons.calculate_rounded,
@@ -145,14 +157,7 @@ class CourseSubjectCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    var key = kSubjectKeys.contains(subjectKey) ? subjectKey : 'other';
-    final seed = this.seed;
-    if (key == 'other' && seed != null && seed.isNotEmpty) {
-      final tones = kSubjectKeys.where((k) => k != 'other').toList();
-      final h = seed.codeUnits.fold<int>(7, (a, u) => (a * 31 + u) & 0x7fffffff);
-      if (tones.isNotEmpty) key = tones[h % tones.length];
-    }
-    final s = c.kit.subject(key);
+    final s = c.kit.subject(courseToneKeyOf(subjectKey, seed: seed));
     final icon = courseSubjectIcon(subjectKey);
     return ExcludeSemantics(
       child: SizedBox(

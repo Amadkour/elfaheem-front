@@ -29,7 +29,7 @@ import 'package:flutter_education_app/design/app_motion_kit.dart' show AppOdomet
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
 import 'package:flutter_education_app/features/calendar/calendar_models.dart' show CalEvent;
-import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon, courseSubjectKeyOf;
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon, courseSubjectKeyOf, courseToneKeyOf;
 
 /// The hero's line and its one squiggled word.
 typedef StudentHeroLine = ({String title, String? squiggle});
@@ -419,7 +419,8 @@ class _CourseTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final key = courseSubjectKeyOf(title);
-    final s = c.kit.subject(key);
+    // a course no subject is found for still gets its own colour of the set (the same one every time)
+    final s = c.kit.subject(courseToneKeyOf(key, seed: title));
     final t = s.tone;
     final radius = BorderRadius.circular(AppRadius.tile);
     final glyph = ExcludeSemantics(

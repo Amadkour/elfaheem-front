@@ -1269,11 +1269,15 @@ class _SideHead extends StatelessWidget {
       const _AppMark(),
       const SizedBox(width: AppSpace.xs),
       Expanded(
-        child: Text(
-          AppIdentity.instance.name.isNotEmpty ? AppIdentity.instance.name : 'NextBrain',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppType.section(context).copyWith(color: c.onHero),
+        // the admin-set name can be long ("مركز NEXTBRAIN"): it shrinks to fit the panel rather than lose its end
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            AppIdentity.instance.name.isNotEmpty ? AppIdentity.instance.name : 'NextBrain',
+            maxLines: 1,
+            style: AppType.section(context).copyWith(color: c.onHero),
+          ),
         ),
       ),
       if (r != null && r.isNotEmpty) ...[

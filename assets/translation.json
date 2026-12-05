@@ -29439,5 +29439,7 @@
   "v9_par_h_phone_removed": {"en": "Removed the phone number", "ar": "شال رقم الموبايل"},
   "v9_par_h_email_changed": {"en": "Changed the e-mail", "ar": "غيّر البريد الإلكتروني"},
   "v9_par_h_email_added": {"en": "Added an e-mail", "ar": "ضاف بريد إلكتروني"},
-  "v9_par_h_email_removed": {"en": "Removed the e-mail", "ar": "شال البريد الإلكتروني"}
+  "v9_par_h_email_removed": {"en": "Removed the e-mail", "ar": "شال البريد الإلكتروني"},
+  "sa_home_shelf_empty": {"en": "Your library is empty for now", "ar": "مكتبتك لسه فاضية"},
+  "sa_home_shelf_browse": {"en": "Browse the store", "ar": "تصفّح المتجر"}
 }

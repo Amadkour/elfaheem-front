@@ -19,7 +19,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/home/me_home.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/calendar/calendar_models.dart' show CalEvent;
-import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf;
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf, courseToneKeyOf;
 
 /// One row of "Needs your attention" (plain values).
 class StudentTodo {
@@ -428,7 +428,7 @@ class StudentShelfCard extends StatelessWidget {
           final h = phone ? _shelfPhone : _shelfWide;
           final spine = phone ? AppSpace.xl - AppSpace.xxs : AppDashSize.ringSm;
           final gap = phone ? AppSpace.xxs : AppSpace.xs + AppSpace.xxs / 2;
-          final fit = ((box.maxWidth - AppSpace.md * 2 + gap) / (spine + gap)).floor().clamp(1, books.length);
+          final fit = books.isEmpty ? 0 : ((box.maxWidth - AppSpace.md * 2 + gap) / (spine + gap)).floor().clamp(1, books.length);
           return Container(
             height: h + AppSpace.sm,
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
@@ -439,7 +439,32 @@ class StudentShelfCard extends StatelessWidget {
                   begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.cardBg, warm.tint]),
               border: Border(bottom: BorderSide(color: warm.color, width: AppSpace.sm)),
             ),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            // no book yet: the empty shelf says so and leads to the store (StuHome always shows the shelf)
+            child: books.isEmpty
+                ? Center(
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpace.sm,
+                      runSpacing: AppSpace.xs,
+                      children: [
+                        Text('sa_home_shelf_empty'.tr,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.body(context).copyWith(color: c.textMedium)),
+                        if (onStore != null)
+                          AppButton.secondary(
+                            key: const ValueKey('home.library.browse'),
+                            label: 'sa_home_shelf_browse'.tr,
+                            icon: Icons.storefront_rounded,
+                            size: AppButtonSize.sm,
+                            onPressed: onStore,
+                          ),
+                      ],
+                    ),
+                  )
+                : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               for (var i = 0; i < fit; i++) ...[
                 if (i > 0) SizedBox(width: gap),
                 _Spine(book: books[i], width: spine, height: h * _rhythm[i % _rhythm.length], small: phone),
@@ -466,7 +491,7 @@ class _Spine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.colors.kit.subject(courseSubjectKeyOf(book.title));
+    final s = context.colors.kit.subject(courseToneKeyOf(courseSubjectKeyOf(book.title), seed: book.title));
     final radius = const BorderRadius.vertical(top: Radius.circular(AppSpace.xxs), bottom: Radius.circular(AppBorder.focus));
     return Semantics(
       button: true,
