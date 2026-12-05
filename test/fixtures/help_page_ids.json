@@ -20,6 +20,7 @@
   "admin.models",
   "admin.nahw",
   "admin.organizations",
+  "admin.parents",
   "admin.payments",
   "admin.quran",
   "admin.rag_console",

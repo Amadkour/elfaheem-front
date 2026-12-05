@@ -6,8 +6,10 @@
 //              export reads every page, a panel leaves the wide columns out, phone cards
 //   actions    publish / complete / edit / manage / trash reach the server and refresh the panel
 //   links      the category and teacher cells open their panels; deep link
-//   detail     the statistics, trend, reasons and the state counts; a course opened from a student shows that student's
-//              history; Back returns to the students list with its filter and scroll, without asking again
+//   detail     on wide screens the panel is the course's own detail (reference AdmCourses 022 – 024: the head with Edit
+//              and Publish, then Overview · Students · Management): the insight, trend and reasons in Overview, the
+//              state counts in Students; a course opened from a student shows that student's history; Back returns to
+//              the students tab with its filter and scroll, without asking again
 import 'dart:convert';
 import 'dart:io';
 
@@ -47,6 +49,12 @@ Finder _inPanel(Finder f) => find.descendant(of: find.byType(EntityPanel), match
 
 /// The detail's own vertical scroll (the breadcrumbs scroll sideways).
 Finder _panelScroll() => _inPanel(find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)).first;
+
+/// Opens one of the panel's tabs (Overview · Students · Management) by its label.
+Future<void> _tab(WidgetTester tester, String key) async {
+  await tester.tap(_inPanel(find.text(key.tr)).first);
+  await frames(tester, 6);
+}
 
 Future<void> _pump(WidgetTester tester, Widget app, {Size size = const Size(1700, 1000)}) async {
   tester.view.devicePixelRatio = 1;
@@ -125,16 +133,18 @@ void main() {
       }, frames: 8);
     });
 
-    testWidgets('the Manage sheet', (tester) async {
+    testWidgets('the Manage sheet (a phone) and the panel\'s Management tab (wide)', (tester) async {
       final wrap = await signIn();
       await expectNoLayoutErrors(tester, () {
         EntityLinkRequest.offer('/admin_dashboard/admin-courses?open=course:41');
         return wrap(_page());
       }, frames: 10, act: (tester) async {
         final manage = find.byKey(const ValueKey('md.course.manage'));
-        await tester.ensureVisible(manage);
+        // the phone's sheet keeps the standard detail and its Manage action; a wide panel is the course's own detail
+        final target = manage.evaluate().isNotEmpty ? manage : _inPanel(find.text('a2j_cd_manage'.tr)).first;
+        await tester.ensureVisible(target);
         await tester.pump(const Duration(milliseconds: 50));
-        await tester.tap(manage, warnIfMissed: false);
+        await tester.tap(target, warnIfMissed: false);
       });
     });
   });
@@ -153,11 +163,15 @@ void main() {
       await tester.tap(find.text('Python Programming Basics').first);
       await frames(tester, 10);
       expect(find.byKey(const ValueKey('md.inline')), findsOneWidget);
-      // not a skeleton: the server's figures, the insight, the trend bars and the students themselves
+      // the course's own detail: its head with Edit and Publish
+      expect(_inPanel(find.byKey(const ValueKey('course_manage_edit'))), findsOneWidget);
+      expect(_inPanel(find.byKey(const ValueKey('course_manage_publish'))), findsOneWidget);
+      // not a skeleton: the server's figures, the insight, the trend bars (Overview) and the students themselves
       expect(_inPanel(find.byKey(const ValueKey('md.course.insight'))), findsOneWidget);
       expect(_inPanel(find.textContaining('31 of 148')), findsOneWidget);
       expect(_inPanel(find.byType(AppBarChart)), findsOneWidget);
       expect(_inPanel(find.text(mdReasonLabel('time'))), findsOneWidget);
+      await _tab(tester, 'a2j_cd_students');
       expect(_inPanel(find.text('Omar Khaled')), findsWidgets);
       expect(api.calls.map((c) => c.path), contains('/api/v1/entities/courses/40/students'));
       expect(tester.takeException(), isNull);
@@ -272,11 +286,19 @@ void main() {
       EntityLinkRequest.offer('/admin_dashboard/admin-courses?open=course:40');
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)));
       final before = api.calls.where((c) => c.path == '/api/v1/entities/courses/40').length;
-      await tester.tap(find.byKey(const ValueKey('md.course.publish')));
+      final beforeAdmin = api.calls.where((c) => c.path == '/api/v1/admin/courses/40').length;
+      await tester.tap(_inPanel(find.byKey(const ValueKey('course_manage_publish'))));
       await frames(tester, 6);
       expect(writes.single, {'is_published': false});
       expect(api.calls.where((c) => c.path == '/api/v1/entities/courses/40').length, greaterThan(before));
-      await tester.tap(find.byKey(const ValueKey('md.course.complete')));
+      expect(api.calls.where((c) => c.path == '/api/v1/admin/courses/40').length, greaterThan(beforeAdmin),
+          reason: 'the panel\'s own detail reads the course again');
+      // the course's state lives in the Management tab
+      await _tab(tester, 'a2j_cd_manage');
+      final complete = _inPanel(find.byKey(const ValueKey('course_manage_state')));
+      await tester.scrollUntilVisible(complete, 200, scrollable: _panelScroll());
+      await frames(tester, 2);
+      await tester.tap(complete);
       await frames(tester, 6);
       expect(writes.last, {'status': 'completed'});
       await tester.pumpWidget(const SizedBox());
@@ -286,15 +308,12 @@ void main() {
       final wrap = await signIn();
       EntityLinkRequest.offer('/admin_dashboard/admin-courses?open=course:40');
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)));
-      await tester.tap(find.byKey(const ValueKey('md.course.manage')));
-      await frames(tester, 8);
-      // the sheet's tabs (reference AdmCourses 022 – 024): Overview, then Management
+      // the panel IS the Manage content now (reference AdmCourses 022 – 024): Overview, then Management
       for (final key in ['a2j_cd_perf', 'a2j_cd_plans', 'admin_recent_payments']) {
-        await tester.scrollUntilVisible(find.text(key.tr), 200, scrollable: find.byType(Scrollable).last);
-        expect(find.text(key.tr), findsOneWidget, reason: key);
+        await tester.scrollUntilVisible(_inPanel(find.text(key.tr)), 200, scrollable: _panelScroll());
+        expect(_inPanel(find.text(key.tr)), findsOneWidget, reason: key);
       }
-      await tester.tap(find.text('a2j_cd_manage'.tr).last);
-      await frames(tester, 4);
+      await _tab(tester, 'a2j_cd_manage');
       for (final key in ['a2j_cd_code', 'a2j_cd_methods', 'a2j_cd_state']) {
         // the Management tab holds horizontal rows (code digits, method chips): the last Scrollable is not the sheet's
         await tester.ensureVisible(find.text(key.tr, skipOffstage: false));
@@ -360,6 +379,7 @@ void main() {
       final wrap = await signIn();
       EntityLinkRequest.offer('/admin_dashboard/admin-courses?open=course:40');
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)), size: const Size(1700, 2400));
+      await _tab(tester, 'a2j_cd_students');
       expect(_inPanel(find.text('${mdStateLabel('completed')} · 31')), findsOneWidget);
       expect(_inPanel(find.text('${mdStateLabel('withdrawn')} · 14')), findsOneWidget);
       expect(_inPanel(find.textContaining('${mdStateLabel('pending')} ·')), findsNothing, reason: '0 pending');
@@ -385,6 +405,7 @@ void main() {
       final wrap = await signIn();
       EntityLinkRequest.offer('/admin_dashboard/admin-courses?open=course:40');
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)), size: const Size(1700, 700));
+      await _tab(tester, 'a2j_cd_students');
       final chip = _inPanel(find.text('${mdStateLabel('withdrawn')} · 14'));
       await tester.scrollUntilVisible(chip, 120, scrollable: _panelScroll());
       await tester.pump(const Duration(milliseconds: 100));
@@ -403,6 +424,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('md.back')));
       await frames(tester, 4);
       expect(api.calls.where((x) => x.path.contains('/courses/40/students')), isEmpty, reason: 'drawn from memory');
+      expect(_inPanel(find.byKey(const ValueKey('md.course.students.40'))), findsOneWidget, reason: 'the tab is kept');
       expect(_inPanel(find.text('${mdStateLabel('withdrawn')} · 14')), findsOneWidget);
       expect(_inPanel(find.textContaining(mdStudentsNames[2])), findsWidgets);
       expect(tester.state<ScrollableState>(_panelScroll()).position.pixels, closeTo(scroll, 1));
