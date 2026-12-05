@@ -63,6 +63,7 @@ import 'package:flutter_education_app/features/payments/points/points_api.dart' 
 import 'admin_theme_page.dart';
 import 'admin_app_versions_page.dart';
 import 'admin_fees_page.dart';
+import 'admin_parents_page.dart' show AdminParentsPage;
 import 'admin_parent_linking_page.dart';
 import 'admin_parent_requests_page.dart' show AdminParentRequestsPage;
 import 'approvals/admin_approvals_inbox.dart' show AdminApprovalsInboxPage;
@@ -264,6 +265,15 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           colors: AdminPalette.slate,
           featureKey: kAuditLogKey,
           onTap: () => push(const AdminAuditLogPage()),
+        ),
+        // the parents directory (redesign AdmPeople 027 / 028), beside the parent linking it shares a permission with
+        AdminService(
+          labelKey: 'svc_parents',
+          perm: 'parents.manage',
+          descKey: 'svc_parents_d',
+          icon: Icons.family_restroom_rounded,
+          colors: AdminPalette.teal,
+          onTap: () => push(const AdminParentsPage()),
         ),
         AdminService(
           labelKey: 'admin_parent_linking',
