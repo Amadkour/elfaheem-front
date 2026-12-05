@@ -9,7 +9,8 @@
 //   GET /api/v1/admin/accounts/pending?status=pending              new accounts (teachers, parents)
 //   TeacherTransfersProvider (GET /api/v1/payments/transfers/pending)   bank transfers and InstaPay receipts
 //   TeacherDeviceRequestsProvider (GET /api/v1/devices/teacher/switch-requests)   device changes (all, for admins)
-//   GET /api/v1/teacher/certificate-requests?status=pending         certificates (all, for admins)
+//   GET /api/v1/admin/certificates/queue?status=pending            certificates waiting on their teachers (D-2010,
+//                                                                   kill switch admin.certificate_queue)
 //   GET /api/v1/admin/parent-link/requests?status=pending           parent ⇄ student links
 //
 //   GET /api/v1/admin/publish-queue?status=pending_review          courses waiting to be published (governance.md §1,
@@ -22,7 +23,6 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/certificates/certificate_requests_screen.dart';
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_provider.dart';
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_screen.dart';
 import 'package:flutter_education_app/features/profile/teacher/switch_device_requests/teacher_device_requests_provider.dart';
@@ -32,7 +32,8 @@ import 'package:provider/provider.dart';
 import '../adm_kit.dart';
 import '../admin_account_approval.dart' show AdminPendingAccountsPage;
 import '../admin_parent_requests_page.dart' show AdminParentRequestsPage;
-import '../governance/gov_api.dart' show GovApi, kPublishQueueKey;
+import '../governance/cert_queue_page.dart' show AdminCertificateQueuePage;
+import '../governance/gov_api.dart' show GovApi, kCertQueueKey, kPublishQueueKey;
 import '../governance/publish_queue_page.dart' show AdminPublishQueuePage;
 import '../sup/sup_kit.dart';
 
@@ -159,14 +160,14 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
                 at: _date(u['created_at']),
               ),
           ]),
-      if (!off.contains('profile.certificate_requests'))
+      if (!off.contains(kCertQueueKey))
         _try(() async => [
-              for (final r in _maps(await api.get('/api/v1/teacher/certificate-requests', queryParams: {'status': 'pending'})))
+              for (final r in (await GovApi(api).certQueue(size: 50)).items)
                 AdmRequest(
                   kind: AdmRequestKind.certificate,
-                  title: '${r['student_name'] ?? ''}',
-                  subtitle: '${r['certificate_title'] ?? ''}',
-                  at: _date(r['created_at']),
+                  title: r.studentName,
+                  subtitle: [r.courseName, r.teacherName].where((x) => x.isNotEmpty).join('، '),
+                  at: r.requestedAt,
                 ),
             ])
       else
@@ -245,7 +246,7 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
       AdmRequestKind.account => const AdminPendingAccountsPage(),
       AdmRequestKind.transfer => const TeacherTransfersScreen(),
       AdmRequestKind.device => const TeacherDeviceRequestsScreen(),
-      AdmRequestKind.certificate => const CertificateRequestsScreen(),
+      AdmRequestKind.certificate => const AdminCertificateQueuePage(),
       AdmRequestKind.parentLink => const AdminParentRequestsPage(),
       AdmRequestKind.course => const AdminPublishQueuePage(),
     };
@@ -310,7 +311,7 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 search,
                 AppSpace.gapXs,
-                Align(alignment: AlignmentDirectional.centerEnd, child: sort),
+                Align(alignment: AlignmentDirectional.centerStart, child: sort),
               ]);
             }
             return Row(children: [Expanded(child: search), AppSpace.gapSm, sort]);
@@ -327,9 +328,24 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
                 icon: admRequestKindIcon(shown[i].kind),
                 tone: admRequestKindTone(context, shown[i].kind),
                 title: shown[i].title,
-                subtitle: [admRequestKindLabel(shown[i].kind), if (shown[i].subtitle.isNotEmpty) shown[i].subtitle].join('، '),
-                tag: shown[i].isOld(now) ? 'a1_older_3d'.tr : (shown[i].amount ?? admAgeText(shown[i].at, now)),
-                tagTone: shown[i].isOld(now) ? AppTone.danger : AppTone.neutral,
+                chip: admRequestKindLabel(shown[i].kind),
+                subtitle: shown[i].subtitle,
+                // the reference's end column: how old it is (red past 3 days) over the amount
+                end: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                  if (shown[i].isOld(now) || shown[i].at != null)
+                    AppStatusBadge(
+                      label: shown[i].isOld(now) ? 'a1_older_3d'.tr : admAgeText(shown[i].at, now),
+                      tone: shown[i].isOld(now) ? AppTone.danger : AppTone.neutral,
+                      dense: true,
+                    ),
+                  if (shown[i].amount != null) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(shown[i].amount!, style: AppType.figure(context).copyWith(color: context.colors.textDark)),
+                    ),
+                  ],
+                ]),
                 review: MediaQuery.sizeOf(context).width >= AppWidth.form.max,
                 onTap: () => _open(shown[i].kind),
               ),

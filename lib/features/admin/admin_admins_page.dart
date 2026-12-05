@@ -13,21 +13,19 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:provider/provider.dart';
 
 import '../../utils/widget/phone_field.dart';
-import '../../utils/widget/primary_button.dart';
 import 'admin_common.dart';
 import 'admin_filter_models.dart';
 import 'admin_filters.dart';
 import 'admin_list.dart' show AdminAvatar;
 import 'admin_models.dart' show AdminUser;
 import 'admin_page.dart';
-import 'admin_view_as_page.dart' show startViewAs;
+import 'admin_view_as_page.dart' show confirmViewAs;
 import 'admin_mfa_page.dart' show confirmResetUserMfa, mfaResetLabel;
 import '../auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/design/app_inputs.dart';
@@ -35,7 +33,7 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_badges.dart';
 import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_data_table.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppBanner, AppEmpty;
+import 'package:flutter_education_app/design/app_kit.dart' show AppBanner, AppConfirmDialog, AppEmpty, AppHeroStat, AppWidth, showAppSheet;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_username.dart';
 import '../auth/username.dart' show UsernameError;
@@ -43,6 +41,11 @@ import '../auth/username_field.dart' show UsernameStatus;
 import 'admin_username_field.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode;
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_d.dart' show SupSwitchRow;
+import 'sup/sup_parts_e.dart' show SupConfirmView, SupConseq, SupNote;
+import 'sup/sup_parts_e_ads.dart' show SupOption;
+import 'sup/sup_parts_i.dart' show SupSheetFrame;
+import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
 
 class _AdminsApi {
   static const list = '/api/v1/admin/users';
@@ -336,6 +339,21 @@ class _AdminsViewState extends State<_AdminsView> {
     return null;
   }
 
+  /// The figures of the loaded rows (the whole list while it fits in one page, which a team of admins does).
+  List<AppHeroStat> _stats(AdminAdminsProvider p) {
+    if (p.items.isEmpty || p.hasActiveQuery) return const [];
+    final rows = [for (final r in p.items) AdminUser(r)];
+    final supers = rows.where((u) => u.role == 'super-admin').length;
+    final never = rows.where((u) => u.lastLogin == null).toList();
+    final off = rows.where((u) => !asBool(u.j['is_active'], true)).length;
+    return [
+      AppHeroStat(value: '$supers', label: 'admin_role_super_admin'.tr),
+      AppHeroStat(value: '${rows.length - supers}', label: 'admin_role_admin'.tr),
+      AppHeroStat(value: '${never.length}', label: 'a2i_adm_stat_never'.tr),
+      AppHeroStat(value: '$off', label: 'admin_inactive'.tr),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.watch<AdminAdminsProvider>();
@@ -358,70 +376,90 @@ class _AdminsViewState extends State<_AdminsView> {
       toolbarTrailing: Row(mainAxisSize: MainAxisSize.min, children: [
         AdminFilterButton(host: p, specs: _adminSpecs, sort: _adminSort),
       ]),
+      filters: [
+        AppTableFilter(
+          label: 'a2i_adm_role'.tr,
+          options: [('super_admin', 'admin_role_super_admin'.tr), ('admin', 'admin_role_admin'.tr)],
+          value: p.adv['admin_role'] as String?,
+          onChanged: (v) => v == null ? p.removeAdv(['admin_role']) : p.applyAdv({...p.adv, 'admin_role': v}, sortKey: p.sort),
+        ),
+      ],
       columns: [
         AppTableColumn<AdminUser>(
           key: 'name',
-          label: 'name_label'.tr,
+          label: 'a2i_adm_col_person'.tr,
           primary: true,
           sortable: true,
-          flex: 3,
-          cell: (ctx, u) => Row(children: [
-            AdminAvatar(name: u.name, url: u.imageUrl, size: 36),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(child: Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(ctx))),
-          ]),
-        ),
-        AppTableColumn<AdminUser>(
-          key: 'contact',
-          label: 'admin_email'.tr,
-          flex: 3,
+          flex: 4,
           cell: (ctx, u) {
             final uname = usernameFrom(u.j);
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(u.gmail.isEmpty ? '—' : u.gmail,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.row(ctx)),
-              if (uname != null)
-                Text('@$uname',
-                    maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(ctx)),
+            final contact = [if (u.gmail.isNotEmpty) u.gmail, if (uname != null) '@$uname'].join(' · ');
+            return Row(children: [
+              AdminAvatar(name: u.name, url: u.imageUrl, size: AppDashSize.glyph),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Row(children: [
+                    Flexible(child: Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(ctx))),
+                    if (u.id == me) ...[
+                      const SizedBox(width: AppSpace.xs),
+                      AppStatusBadge(label: 'a2i_adm_you'.tr, tone: AppTone.neutral, dense: true),
+                    ],
+                  ]),
+                  if (contact.isNotEmpty)
+                    Text(contact,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(ctx)),
+                ]),
+              ),
             ]);
           },
+        ),
+        AppTableColumn<AdminUser>(
+          key: 'role',
+          label: 'a2i_adm_role'.tr,
+          flex: 2,
+          cell: (ctx, u) => Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppStatusBadge(
+              label: u.role == 'super-admin' ? 'admin_role_super_admin'.tr : 'admin_role_admin'.tr,
+              tone: u.role == 'super-admin' ? AppTone.brand : AppTone.info,
+              dense: true,
+            ),
+          ),
+        ),
+        AppTableColumn<AdminUser>(
+          key: 'joined',
+          label: 'admin_joined'.tr,
+          sortable: true,
+          flex: 2,
+          showOnPhone: false,
+          hideBelow: AppWidth.content.max,
+          cell: (ctx, u) => Text(shortDate(u.createdAt), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(ctx)),
+        ),
+        AppTableColumn<AdminUser>(
+          key: 'last_login',
+          label: 'admin_last_login'.tr,
+          sortable: true,
+          flex: 3,
+          cell: (ctx, u) => Text(u.lastLogin == null ? 'a2i_adm_never'.tr : shortDateTime(u.lastLogin),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(ctx)),
         ),
         AppTableColumn<AdminUser>(
           key: 'status',
           label: 'status'.tr,
           flex: 2,
           cell: (ctx, u) {
-            final isSuperRow = u.role == 'super-admin';
             final active = asBool(u.j['is_active'], true);
-            return Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
-              AppStatusBadge(
-                label: isSuperRow ? 'admin_role_super_admin'.tr : 'admin_role_admin'.tr,
-                tone: isSuperRow ? AppTone.brand : AppTone.info,
+            final invited = u.lastLogin == null;
+            return Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppStatusBadge(
+                label: !active ? 'admin_inactive'.tr : (invited ? 'a2i_adm_not_in'.tr : 'exam_status_active'.tr),
+                tone: !active ? AppTone.warning : (invited ? AppTone.info : AppTone.success),
                 dense: true,
               ),
-              AppStatusBadge(
-                label: active ? 'exam_status_active'.tr : 'admin_inactive'.tr,
-                tone: active ? AppTone.success : AppTone.warning,
-                dense: true,
-              ),
-            ]);
+            );
           },
-        ),
-        AppTableColumn<AdminUser>.text(
-          key: 'joined',
-          label: 'admin_joined'.tr,
-          sortable: true,
-          flex: 2,
-          showOnPhone: false,
-          text: (u) => shortDate(u.createdAt),
-        ),
-        AppTableColumn<AdminUser>.text(
-          key: 'last_login',
-          label: 'admin_last_login'.tr,
-          sortable: true,
-          flex: 2,
-          showOnPhone: false,
-          text: (u) => shortDateTime(u.lastLogin),
         ),
       ],
       sortKey: _sortKey(p.sort),
@@ -440,7 +478,7 @@ class _AdminsViewState extends State<_AdminsView> {
             AppRowAction<AdminUser>(
               icon: Icons.visibility_rounded,
               label: 'view_as_user'.tr,
-              onTap: () => startViewAs(Navigator.of(context, rootNavigator: true), id: u.id, name: u.name, role: 'admin'),
+              onTap: () => confirmViewAs(context, id: u.id, name: u.name, role: 'admin'),
             ),
           AppRowAction<AdminUser>(
             icon: Icons.edit_rounded,
@@ -461,12 +499,7 @@ class _AdminsViewState extends State<_AdminsView> {
               label: 'delete'.tr,
               danger: true,
               onTap: () async {
-                final ok = await confirm(
-                  context,
-                  message: trp('admin_delete_admin_confirm', {'name': u.name}),
-                  danger: true,
-                );
-                if (ok) await p.remove(u.id);
+                if (await confirmDeleteAdmin(context, u.name)) await p.remove(u.id);
               },
             ),
         ];
@@ -490,6 +523,7 @@ class _AdminsViewState extends State<_AdminsView> {
         title: 'admin_admins'.tr,
         showBack: !widget.embedded,
         onRefresh: p.refresh,
+        stats: _stats(p),
         body: Padding(
         padding: AdminPage.bodyPadding(context),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -507,7 +541,7 @@ class _AdminsViewState extends State<_AdminsView> {
           Expanded(child: table),
         ]),
       ),
-        actions: [AppButton.primary(
+        actions: [AppButton.hot(
         key: const ValueKey('admins_add'),
         label: 'admin_add_admin'.tr,
         icon: Icons.admin_panel_settings_rounded,
@@ -521,6 +555,49 @@ class _AdminsViewState extends State<_AdminsView> {
 //  Create / edit form
 // ═════════════════════════════════════════════════════════════════════════════
 
+/// The reference's delete sheet: what a delete means, and the admin's name typed to confirm.
+Future<bool> confirmDeleteAdmin(BuildContext context, String name) async {
+  final typed = TextEditingController();
+  final ok = await showAppSheet<bool>(
+    context,
+    (ctx) => SingleChildScrollView(child: AdminDeleteView(name: name, typed: typed, onCancel: () => Navigator.of(ctx).pop(), onConfirm: () {
+      if (typed.text.trim() != name.trim()) {
+        showAppNotice('a2k_adm_del_mismatch'.tr, error: true);
+        return;
+      }
+      Navigator.of(ctx).pop(true);
+    })),
+    width: AppConfirmDialog.maxWidth + AppSpace.xxl,
+  );
+  typed.dispose();
+  return ok == true;
+}
+
+/// [confirmDeleteAdmin]'s body from plain values (the goldens and the layout harness pump it).
+class AdminDeleteView extends StatelessWidget {
+  const AdminDeleteView({super.key, required this.name, required this.typed, required this.onConfirm, required this.onCancel});
+
+  final String name;
+  final TextEditingController typed;
+  final VoidCallback onConfirm, onCancel;
+
+  @override
+  Widget build(BuildContext context) => SupConfirmView(
+        icon: Icons.delete_outline_rounded,
+        danger: true,
+        title: 'a2k_adm_del_title'.tr.replaceAll('{name}', name),
+        message: 'a2k_adm_del_line'.tr,
+        consequences: [
+          SupConseq('a2k_adm_del_c1'.tr, tone: AppTone.danger),
+          SupConseq('a2k_adm_del_c2'.tr, tone: AppTone.info),
+        ],
+        extra: AppField(key: const ValueKey('admin_delete.name'), controller: typed, label: 'a2k_adm_del_type'.tr, hint: name),
+        confirmLabel: 'a2k_adm_del_ok'.tr,
+        onConfirm: onConfirm,
+        onCancel: onCancel,
+      );
+}
+
 Future<void> _openAdminForm(
     BuildContext context,
     AdminAdminsProvider p, {
@@ -528,21 +605,22 @@ Future<void> _openAdminForm(
     }) {
   return showAdminSheet(
     context, mode: AppSheetMode.side,
-        (ctx) => _AdminForm(provider: p, existing: existing),
+        (ctx) => AdminForm(provider: p, existing: existing),
   );
 }
 
-class _AdminForm extends StatefulWidget {
-  const _AdminForm({required this.provider, this.existing});
+/// Add (the reference's invite sheet) or edit an admin.
+class AdminForm extends StatefulWidget {
+  const AdminForm({super.key, required this.provider, this.existing});
 
   final AdminAdminsProvider provider;
   final Map<String, dynamic>? existing;
 
   @override
-  State<_AdminForm> createState() => _AdminFormState();
+  State<AdminForm> createState() => _AdminFormState();
 }
 
-class _AdminFormState extends State<_AdminForm> {
+class _AdminFormState extends State<AdminForm> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: asStr(widget.existing?['name']));
   late final _email = TextEditingController(text: asStr(widget.existing?['gmail']));
@@ -611,57 +689,85 @@ class _AdminFormState extends State<_AdminForm> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SheetHeader(editing ? 'admin_edit_admin'.tr : 'admin_add_admin'.tr),
-        Flexible(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xxs, AppSpace.md, AppSpace.lg),
-            child: Form(
-              key: _form,
-              child: Column(
-                children: [
-                  Field(
-                    controller: _name,
-                    label: 'name_label'.tr,
-                    validator: (v) => (v == null || v.trim().length < 2)
-                        ? 'admin_name_is_required'.tr
-                        : null,
-                  ),
-                  AppEmailField(controller: _email, label: 'admin_email'.tr),
-                  PhoneInputField(
-                    controller: _phone,
-                    label: 'admin_phone'.tr,
-                  ),
-                  if (editing)
-                    AdminUsernameField(
-                      controller: _username,
-                      currentUsername: _currentUsername,
-                      error: _usernameError,
-                      onStatusChanged: (s) => setState(() => _usernameStatus = s),
-                    ),
-                  AppPasswordField(controller: _password, label: editing
-                        ? 'admin_new_password_optional'.tr
-                        : 'password'.tr, required: !editing),
-                  if (editing)
-                    AppSwitchTile(
-                      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-                      title: 'exam_status_active'.tr,
-                      value: _active,
-                      onChanged: (v) => setState(() => _active = v),
-                    ),
-                  const SizedBox(height: AppSpace.xs),
-                  PrimaryButton(
-                    label: 'save'.tr,
-                    isLoading: busy,
-                    onPressed: _submit,
-                  ),
-                ],
-              ),
+    final name = Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.sm),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        AppFieldLabel('name_label'.tr, required: true),
+        TextFormField(
+          key: const ValueKey('admin_form.name'),
+          controller: _name,
+          style: appFieldTextStyle(context),
+          decoration: appFieldDecoration(context, icon: Icons.person_outline_rounded),
+          textInputAction: TextInputAction.next,
+          validator: (v) => (v == null || v.trim().length < 2) ? 'admin_name_is_required'.tr : null,
+        ),
+      ]),
+    );
+    final email = AppEmailField(controller: _email, label: 'admin_email'.tr);
+    return SupSheetFrame(
+      title: editing ? 'admin_edit_admin'.tr : 'a2k_adm_inv_title'.tr,
+      subtitle: editing ? 'a2k_adm_edit_sub'.tr : 'a2k_adm_inv_sub'.tr,
+      body: Form(
+        key: _form,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          LayoutBuilder(builder: (context, box) {
+            if (box.maxWidth >= AppWidth.control) {
+              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: name),
+                AppSpace.gapSm,
+                Expanded(child: email),
+              ]);
+            }
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [name, email]);
+          }),
+          PhoneInputField(controller: _phone, label: 'admin_phone'.tr),
+          if (editing)
+            AdminUsernameField(
+              controller: _username,
+              currentUsername: _currentUsername,
+              error: _usernameError,
+              onStatusChanged: (s) => setState(() => _usernameStatus = s),
             ),
+          AppPasswordField(
+              controller: _password, label: editing ? 'admin_new_password_optional'.tr : 'password'.tr, required: !editing),
+          if (!editing) ...[
+            AppSpace.gapMd,
+            AppFieldLabel('a2k_adm_role'.tr),
+            SupOption(
+              title: 'admin_role_admin'.tr,
+              subtitle: 'a2k_adm_role_sub'.tr,
+              icon: Icons.admin_panel_settings_outlined,
+              selected: true,
+              onTap: null,
+            ),
+            AppSpace.gapSm,
+            SupNote(text: 'a2k_adm_role_note'.tr, icon: Icons.info_outline_rounded, dense: true),
+          ],
+          if (editing) ...[
+            AppSpace.gapSm,
+            SupSwitchRow(
+              title: 'exam_status_active'.tr,
+              subtitle: 'a2k_adm_active_sub'.tr,
+              value: _active,
+              last: true,
+              onChanged: (v) => setState(() => _active = v),
+            ),
+          ],
+        ]),
+      ),
+      actions: [
+        Expanded(
+          flex: 3,
+          child: AppButton.primary(
+            key: const ValueKey('admin_form.save'),
+            label: editing ? 'save'.tr : 'admin_add_admin'.tr,
+            icon: editing ? Icons.check_rounded : Icons.person_add_alt_1_rounded,
+            busy: busy,
+            expand: true,
+            onPressed: busy ? null : _submit,
           ),
         ),
+        Expanded(flex: 2, child: AppButton.secondary(label: 'cancel'.tr, expand: true, onPressed: () => Navigator.of(context).maybePop())),
       ],
     );
   }

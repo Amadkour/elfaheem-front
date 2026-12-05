@@ -27,6 +27,7 @@ import '../../core/display/app_fonts.dart';
 import '../../design/app_area.dart';
 import '../../design/app_blocks.dart';
 import '../../design/app_hero.dart';
+import '../../design/app_badges.dart' show AppTone, appKitTone;
 import '../../design/app_motion_kit.dart' show AppEase, AppSquiggle;
 import '../../design/app_responsive.dart' show Breakpoints;
 import '../../design/app_tokens.dart';
@@ -375,14 +376,40 @@ class AuthHeroPanelBody extends StatelessWidget {
           const SizedBox(height: AppSpace.xl),
           AuthHeroText(kicker: kicker, title: title, squiggle: squiggle, subtitle: subtitle, large: true),
           const SizedBox(height: AppSpace.xl),
-          for (final (icon, key) in const [
-            (Icons.live_tv_rounded, 'sa_feat_live'),
-            (Icons.groups_rounded, 'sa_feat_teachers'),
-            (Icons.insights_rounded, 'sa_feat_progress'),
-          ]) ...[
-            _GlassRow(icon: icon, text: key.tr),
-            const SizedBox(height: AppSpace.sm),
-          ],
+          // three moments of a student's day float on the panel, staggered (Stu1Auth web: `.float-card`)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _FloatCard(
+              lead: _FloatGlyph(letter: 's7l_float_live_initial'.tr, tone: AppTone.gold),
+              title: 's7l_float_live_title'.tr,
+              subtitle: 's7l_float_live_sub'.tr,
+              live: true,
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: AppSpace.xxl),
+              child: _FloatCard(
+                lead: const _FloatGlyph(icon: Icons.check_rounded, tone: AppTone.success),
+                title: 's7l_float_exam_title'.tr,
+                subtitle: 's7l_float_exam_sub'.tr,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: AppSpace.xxxl + AppSpace.xl),
+              child: _FloatCard(
+                lead: const _FloatGlyph(icon: Icons.local_fire_department_rounded, tone: AppTone.warning),
+                title: 's7l_float_streak_title'.tr,
+                subtitle: 's7l_float_streak_sub'.tr,
+              ),
+            ),
+          ),
           const Spacer(),
         ]),
       ),
@@ -390,33 +417,88 @@ class AuthHeroPanelBody extends StatelessWidget {
   }
 }
 
-/// One glass row on the hero panel: a glass glyph box and a short line.
-class _GlassRow extends StatelessWidget {
-  const _GlassRow({required this.icon, required this.text});
+/// A floating glass card on the wide hero panel: a glyph tile, a bold line and a small line (a live dot before it
+/// on the live card). Decorative: one label for screen readers.
+class _FloatCard extends StatelessWidget {
+  const _FloatCard({required this.lead, required this.title, required this.subtitle, this.live = false});
 
-  final IconData icon;
-  final String text;
+  final Widget lead;
+  final String title;
+  final String subtitle;
+  final bool live;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.sm),
-      decoration: BoxDecoration(
-        color: c.heroGlass,
-        borderRadius: BorderRadius.circular(AppRadius.tile),
-        border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
-      ),
-      child: Row(children: [
-        Container(
-          width: AppDashSize.glyph,
-          height: AppDashSize.glyph,
-          decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.glyph)),
-          child: Icon(icon, size: AppIconSize.md, color: c.kit.warmOnDark),
+    return Semantics(
+      label: '$title. $subtitle',
+      child: ExcludeSemantics(
+        child: Container(
+          constraints: BoxConstraints(maxWidth: AppWidth.reading.max / 2),
+          padding: const EdgeInsets.all(AppSpace.sm),
+          decoration: BoxDecoration(
+            color: c.heroGlass,
+            borderRadius: BorderRadius.circular(AppRadius.tile),
+            border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+            boxShadow: AppShadow.card(context),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            lead,
+            const SizedBox(width: AppSpace.sm),
+            Flexible(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: AppType.row(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+                const SizedBox(height: AppSpace.xxs),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (live) ...[
+                    Container(
+                      width: AppSpace.xs,
+                      height: AppSpace.xs,
+                      decoration: BoxDecoration(color: c.liveBase, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: AppSpace.xxs),
+                  ],
+                  Flexible(
+                    child: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: AppType.meta(context).copyWith(
+                            color: live ? c.kit.warmOnDark : c.onHeroMuted, fontWeight: FontWeight.w600)),
+                  ),
+                ]),
+              ]),
+            ),
+          ]),
         ),
-        const SizedBox(width: AppSpace.sm),
-        Expanded(child: Text(text, style: AppType.row(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600))),
-      ]),
+      ),
+    );
+  }
+}
+
+/// The floating card's glyph tile: a letter (the live teacher) or an icon, on the tone's solid fill.
+class _FloatGlyph extends StatelessWidget {
+  const _FloatGlyph({this.letter, this.icon, required this.tone});
+
+  final String? letter;
+  final IconData? icon;
+  final AppTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = context.colors.kit;
+    final t = appKitTone(context, tone);
+    // the letter sits on the hot (forward) fill, an icon on its tone's glass
+    return Container(
+      width: AppTouch.min,
+      height: AppTouch.min,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: letter != null ? kit.hotButton : null,
+        color: letter != null ? null : t.color.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(letter != null ? AppRadius.pill : AppRadius.glyph),
+      ),
+      child: letter != null
+          ? Text(letter!, style: AppType.row(context).copyWith(color: kit.hotFg, fontWeight: FontWeight.w700))
+          : Icon(icon, size: AppIconSize.md, color: t.color),
     );
   }
 }

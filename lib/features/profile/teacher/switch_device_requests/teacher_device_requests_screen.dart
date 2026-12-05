@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/utils/widget/swipe_request_card.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/features/profile/teacher/switch_device_requests/teacher_device_requests_provider.dart';
+import 'package:flutter_education_app/features/sessions/teacher/students/course_students_logic.dart' show agoText;
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_chip.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -157,6 +158,12 @@ class _Card extends StatelessWidget {
     return ok;
   }
 
+  /// "1 h ago" when the server sent the request's time.
+  String? _when() {
+    final at = DateTime.tryParse(item.createdAt ?? '');
+    return at == null ? null : agoText(at.toUtc(), DateTime.now().toUtc());
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -182,12 +189,21 @@ class _Card extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        item.studentName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.bodyStrong(context),
-                      ),
+                      // the name, and when it was sent at the end (Tea2Account devices)
+                      Row(children: [
+                        Expanded(
+                          child: Text(
+                            item.studentName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.bodyStrong(context),
+                          ),
+                        ),
+                        if (_when() != null) ...[
+                          const SizedBox(width: AppSpace.xs),
+                          Text(_when()!, style: AppType.meta(context)),
+                        ],
+                      ]),
                       // the student and the course open their detail where the server allows it (D-290)
                       if (item.studentId != null || item.courseId != null)
                         Wrap(spacing: AppSpace.xs, children: [
@@ -223,11 +239,20 @@ class _Card extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  RequestInfoRow(
-                    icon: Icons.phone_iphone_rounded,
-                    label: 'new_device'.tr,
-                    value: item.newDeviceName ?? 'unknown_value'.tr,
-                  ),
+                  // the new device as the well's headline (Tea2Account devices): a tinted glyph box, its name large
+                  Row(children: [
+                    AppIconBox(icon: Icons.phone_iphone_rounded, tone: c.kit.primaryTone),
+                    const SizedBox(width: AppSpace.sm),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text('new_device'.tr, style: AppType.meta(context)),
+                        Text(item.newDeviceName ?? 'unknown_value'.tr,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+                      ]),
+                    ),
+                  ]),
                   if (item.studentPhone?.isNotEmpty ?? false) ...[
                     const SizedBox(height: AppSpace.xs),
                     RequestInfoRow(

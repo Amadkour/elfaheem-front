@@ -101,6 +101,9 @@ class _AdminPendingAccountsPageState extends State<AdminPendingAccountsPage> {
   String _role = '';
   List<Map<String, dynamic>>? _items;
   int _total = 0;
+
+  /// The whole queue by role, counted by the server (null on an older server: the loaded page is counted instead).
+  Map<String, int>? _byRole;
   String? _error;
   final _busy = <int>{};
   StreamSubscription<LiveEvent>? _sub;
@@ -136,6 +139,8 @@ class _AdminPendingAccountsPageState extends State<AdminPendingAccountsPage> {
       if (r.ok) {
         _items = asMapList(r.map['items']);
         _total = (r.map['total'] as num?)?.toInt() ?? _items!.length;
+        final br = r.map['by_role'];
+        _byRole = br is Map ? {for (final e in br.entries) '${e.key}': (e.value as num?)?.toInt() ?? 0} : null;
         _error = null;
       } else if (_items == null) {
         _error = r.error?.message;
@@ -163,42 +168,58 @@ class _AdminPendingAccountsPageState extends State<AdminPendingAccountsPage> {
       // redesign A1 (AdmApprovals accounts): how many wait, as the hero's headline
       headline: _items == null
           ? t('حسابات تنتظر الموافقة', 'Accounts waiting for approval')
-          : countText(_total,
+          : countText(_queueTotal,
               ar0: 'ما فيه حسابات تنتظرك', ar1: 'حساب جديد واحد ينتظرك', ar2: 'حسابين جديدين ينتظرونك', arFew: '{n} حسابات جديدة تنتظرك', arMany: '{n} حساب جديد ينتظرك',
               en0: 'No account waits for you', en1: 'One new account waits for you', en: '{n} new accounts wait for you'),
       subtitle: t('معلمين وأولياء أمور سجّلوا وينتظرون موافقة الإدارة قبل ما يبدون.',
           'Teachers and parents who signed up and wait for the admins before they start.'),
       onRefresh: () => _load(keep: _items != null),
-      body: Column(children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.fromLTRB(AppSpace.gutter(MediaQuery.sizeOf(context).width), AppSpace.sm, AppSpace.md, AppSpace.xs),
-          child: Row(children: [
-            for (final f in statuses.entries)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
-                child: AppChoiceChip(
-                    key: ValueKey('pending_accounts.status.${f.key}'),
-                    label: f.value,
-                    selected: _status == f.key,
-                    onTap: () {
-                      _status = f.key;
-                      _load();
-                    }),
-              ),
-            const SizedBox(width: AppSpace.sm),
-            for (final f in roles.entries)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
-                child: AppChoiceChip(
-                    label: f.value,
-                    selected: _role == f.key,
-                    onTap: () {
-                      _role = f.key;
-                      _load();
-                    }),
-              ),
-          ]),
+      // the hero's figures: the server's counts of the whole queue (by_role), the loaded page on an older server
+      stats: _items == null
+          ? const []
+          : [
+              AppHeroStat(value: '$_queueTotal', label: statuses[_status]!),
+              AppHeroStat(value: '${_count('teacher')}', label: t('معلمين', 'Teachers')),
+              AppHeroStat(value: '${_count('parent')}', label: t('أولياء أمور', 'Parents')),
+              AppHeroStat(value: '${_count('student')}', label: t('طلاب', 'Students')),
+            ],
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(AppSpace.gutter(MediaQuery.sizeOf(context).width), AppSpace.sm,
+              AppSpace.gutter(MediaQuery.sizeOf(context).width), AppSpace.xs),
+          child: AppCard(
+            child: Wrap(
+              spacing: AppSpace.md,
+              runSpacing: AppSpace.sm,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                AppTabs(
+                  hug: true,
+                  items: [
+                    for (final f in statuses.entries)
+                      AppTabItem(f.value, count: f.key == _status && _items != null && _queueTotal > 0 ? _queueTotal : null),
+                  ],
+                  index: statuses.keys.toList().indexOf(_status),
+                  onChanged: (i) {
+                    _status = statuses.keys.elementAt(i);
+                    _load();
+                  },
+                ),
+                Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+                  for (final f in roles.entries)
+                    AppChoiceChip(
+                        key: ValueKey('pending_accounts.role.${f.key}'),
+                        label: f.value,
+                        selected: _role == f.key,
+                        onTap: () {
+                          _role = f.key;
+                          _load();
+                        }),
+                ]),
+              ],
+            ),
+          ),
         ),
         Expanded(
           child: _items == null
@@ -213,24 +234,51 @@ class _AdminPendingAccountsPageState extends State<AdminPendingAccountsPage> {
                           'New accounts of the roles that need an admin\'s approval show here.'))
                   : AppRefresh(
                       onRefresh: () => _load(keep: true),
-                      child: ListView.separated(
-                        padding: AdminPage.bodyPadding(context),
-                        itemCount: _items!.length,
-                        separatorBuilder: (_, _) => AppSpace.gapSm,
-                        itemBuilder: (_, i) {
-                          final u = _items![i];
-                          final id = (u['id'] as num).toInt();
-                          return PendingAccountCard(
-                            user: u,
-                            busy: _busy.contains(id),
-                            onApprove: () => _decide(u, true),
-                            onReject: u['rejected_at'] == null ? () => _decide(u, false) : null,
-                          );
-                        },
-                      ),
+                      child: LayoutBuilder(builder: (context, box) {
+                        final pad = AdminPage.bodyPadding(context);
+                        final inner = box.maxWidth - pad.horizontal;
+                        // the reference's grid: three cards a row on a wide page, two on a tablet, one on a phone
+                        final per = inner >= AppWidth.reading.max ? 3 : (inner >= AppWidth.form.max ? 2 : 1);
+                        final rows = <List<Map<String, dynamic>>>[
+                          for (var i = 0; i < _items!.length; i += per)
+                            _items!.sublist(i, (i + per).clamp(0, _items!.length)),
+                        ];
+                        return ListView.separated(
+                          padding: pad,
+                          itemCount: rows.length,
+                          separatorBuilder: (_, _) => AppSpace.gapSm,
+                          itemBuilder: (_, r) => IntrinsicHeight(
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              for (var j = 0; j < per; j++) ...[
+                                if (j > 0) AppSpace.gapSm,
+                                Expanded(
+                                  child: j < rows[r].length ? _card(rows[r][j]) : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ]),
+                          ),
+                        );
+                      }),
                     ),
         ),
       ]),
+    );
+  }
+
+  int _count(String role) =>
+      _byRole?[role] ?? (_items ?? const []).where((u) => '${u['role']}' == role).length;
+
+  /// The queue's size for the hero: the server's count over every role, not the filtered list's.
+  int get _queueTotal => _byRole == null ? _total : _byRole!.values.fold(0, (a, b) => a + b);
+
+  Widget _card(Map<String, dynamic> u) {
+    final id = (u['id'] as num).toInt();
+    return PendingAccountCard(
+      user: u,
+      busy: _busy.contains(id),
+      onApprove: () => _decide(u, true),
+      onReject: u['rejected_at'] == null ? () => _decide(u, false) : null,
+      fill: true,
     );
   }
 }
@@ -244,7 +292,10 @@ class PendingAccountCard extends StatelessWidget {
   /// null: already rejected (it can still be approved).
   final VoidCallback? onReject;
 
-  const PendingAccountCard({super.key, required this.user, required this.onApprove, this.onReject, this.busy = false});
+  const PendingAccountCard({super.key, required this.user, required this.onApprove, this.onReject, this.busy = false, this.fill = false});
+
+  /// In a grid row of a bounded height: the buttons sit at the card's foot, level with the row's other cards.
+  final bool fill;
 
   @override
   Widget build(BuildContext context) {
@@ -256,31 +307,49 @@ class PendingAccountCard extends StatelessWidget {
     final reason = '${user['rejection_reason'] ?? ''}'.trim();
     final created = orgParseUtc(user['created_at']);
     final contact = [user['gmail'], user['phone']].where((x) => x != null && '$x'.isNotEmpty).join(' · ');
+    final name = '${user['name'] ?? '#${user['id']}'}';
+    final initial = name.trim().isEmpty ? '?' : name.trim().characters.first;
+    final block = AppBlockColors.of(context, AppBlockTone.forKey('person-$name'));
     return AppCard(
       key: ValueKey('pending_accounts.${user['id']}'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('${user['name'] ?? '#${user['id']}'}',
-            maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          CircleAvatar(
+            radius: AppTouch.min / 2,
+            backgroundColor: block.surface,
+            child: Text(initial, style: AppType.section(context).copyWith(color: block.ink)),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+              if (created != null)
+                Text(t('سجّل ${AppTime.dateTime(created)}', 'Signed up ${AppTime.dateTime(created)}'),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ]),
+          ),
+          const SizedBox(width: AppSpace.xs),
+          AppStatusBadge(label: _roleLabel(role), tone: AppTone.info, dense: true),
+        ]),
         if (contact.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.xxs),
+          const SizedBox(height: AppSpace.xs),
           Text(contact, maxLines: 2, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(context)),
         ],
         const SizedBox(height: AppSpace.xs),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          AppStatusBadge(label: _roleLabel(role), tone: AppTone.neutral),
           if (rejected)
-            AppStatusBadge(label: t('مرفوض', 'Rejected'), tone: AppTone.danger)
+            AppStatusBadge(label: t('مرفوض', 'Rejected'), tone: AppTone.danger, dense: true)
           else
-            AppStatusBadge(label: t('بانتظار الموافقة', 'Waiting'), tone: AppTone.warning),
+            AppStatusBadge(label: t('بانتظار الموافقة', 'Waiting'), tone: AppTone.warning, dense: true),
           if (feeDue)
             AppStatusBadge(
                 key: const ValueKey('pending_accounts.fee_due'),
                 label: t('لم يدفع الرسوم بعد · ${money(user['fee_amount'], '${user['fee_currency'] ?? ''}')}',
                     'Has not paid the fee yet · ${money(user['fee_amount'], '${user['fee_currency'] ?? ''}')}'),
-                tone: AppTone.warning)
+                tone: AppTone.warning,
+                dense: true)
           else if (paid)
-            AppStatusBadge(label: t('دفع الرسوم', 'Fee paid'), tone: AppTone.success),
-          if (created != null) Text(t('سجّل ${AppTime.dateTime(created)}', 'Signed up ${AppTime.dateTime(created)}'), style: AppType.meta(context)),
+            AppStatusBadge(label: t('دفع الرسوم', 'Fee paid'), tone: AppTone.success, dense: true),
         ]),
         if (rejected && reason.isNotEmpty) ...[
           AppSpace.gapXs,
@@ -291,24 +360,25 @@ class PendingAccountCard extends StatelessWidget {
           Text(t('${accountFeeRoleTitle(role)}: يدفع الحساب أولاً ثم يُوافق عليه.', '${accountFeeRoleTitle(role)}: the account pays first, then is approved.'),
               style: AppType.meta(context)),
         ],
+        if (fill) const Spacer(),
         AppSpace.gapSm,
-        LayoutBuilder(builder: (context, box) {
-          final approve = AppButton.primary(
-              key: const ValueKey('pending_accounts.approve'),
-              expand: true,
-              label: t('موافقة', 'Approve'),
-              icon: Icons.check_rounded,
-              onPressed: busy ? null : onApprove);
-          if (onReject == null) return approve;
-          final reject = AppButton.secondary(
-              key: const ValueKey('pending_accounts.reject'),
-              expand: true,
-              label: t('رفض', 'Reject'),
-              icon: Icons.close_rounded,
-              onPressed: busy ? null : onReject);
-          if (box.maxWidth < 360) return Column(children: [approve, AppSpace.gapXs, reject]);
-          return Row(children: [Expanded(child: approve), AppSpace.gapXs, Expanded(child: reject)]);
-        }),
+        Row(children: [
+          Expanded(
+            child: AppButton.primary(
+                key: const ValueKey('pending_accounts.approve'),
+                expand: true,
+                label: t('موافقة', 'Approve'),
+                icon: Icons.check_rounded,
+                onPressed: busy ? null : onApprove),
+          ),
+          if (onReject != null) ...[
+            AppSpace.gapXs,
+            AppButton.secondary(
+                key: const ValueKey('pending_accounts.reject'),
+                label: t('رفض', 'Reject'),
+                onPressed: busy ? null : onReject),
+          ],
+        ]),
       ]),
     );
   }

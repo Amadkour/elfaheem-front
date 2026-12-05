@@ -20,7 +20,7 @@ import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitSet
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import 'app_area.dart';
-import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppCarveClipper, AppCarveAccent, appBarDepth, appBarJoin, appEdgeSweep;
+import 'app_fold_head.dart' show AppFieldPaint, AppCarveClipper, AppCarveAccent, appBarDepth, appBarJoin, appEdgeSweep;
 import 'app_shell_nav.dart' show ShellScope;
 import 'app_contrast.dart' show passesContrast;
 import 'app_motion_kit.dart';
@@ -62,9 +62,10 @@ class AppHeroSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = set ?? AppAreaScope.of(context);
-    // D-1900: a full-bleed hero inside the shell is the window's green field (one piece with the bar and the sidebar);
-    // a rounded hero card keeps its own gradient
-    final field = borderRadius == BorderRadius.zero && AppFieldScope.keyOf(context) != null;
+    // D-1900: a full-bleed hero is the brand's field — inside the shell (one piece with the sidebar) and on a page
+    // pushed over it alike, so a page never changes colour by how it was opened; a rounded hero card keeps its own
+    // gradient
+    final field = borderRadius == BorderRadius.zero;
     return ClipRRect(
       borderRadius: borderRadius,
       child: Stack(children: [
@@ -217,6 +218,7 @@ class AppHero extends StatelessWidget {
     this.icon,
     this.stats = const [],
     this.kicker,
+    this.kickerPill = false,
     this.squiggle,
     this.leading,
     this.actions = const [],
@@ -240,6 +242,9 @@ class AppHero extends StatelessWidget {
 
   /// The small line above the title ("Good morning, Faisal").
   final String? kicker;
+
+  /// The kicker drawn as a glass pill (an exam or course name above a result title) instead of the bare line.
+  final bool kickerPill;
 
   /// ONE word of [title]; that word gets the squiggle (M7). Not found in the title: ignored.
   final String? squiggle;
@@ -332,11 +337,21 @@ class AppHero extends StatelessWidget {
     final sub = subtitle;
     final textCol = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       if (kicker != null && kicker!.isNotEmpty) ...[
-        Text(kicker!,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppType.kicker(context).copyWith(color: kickerInk(context, s))),
-        const SizedBox(height: AppSpace.xxs),
+        if (kickerPill)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+            decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.pill)),
+            child: Text(kicker!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
+          )
+        else
+          Text(kicker!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.kicker(context).copyWith(color: kickerInk(context, s))),
+        SizedBox(height: kickerPill ? AppSpace.xs : AppSpace.xxs),
       ],
       _title(context, titleStyle, kickerInk(context, s)),
       if (sub != null && sub.isNotEmpty) ...[
@@ -425,7 +440,7 @@ class _Stats extends StatelessWidget {
   final List<AppHeroStat> stats;
   final bool wide;
 
-  static const double _oneRowMin = 360;
+  static const double _oneRowMin = 340; // v7: a 390 phone (358 inside) shows four across, as the reference heroes do
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {

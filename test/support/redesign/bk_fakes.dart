@@ -295,6 +295,8 @@ Widget demoGuestSpace({bool booking = true}) => SubjectGuestSpace(
             meta: s.meta,
             kind: s.kind,
             state: i == 0 ? SubjectStepState.todo : SubjectStepState.locked,
+            onTap: i == 0 ? () {} : null,
+            play: i == 0,
           ),
       ],
       price: booking ? sbT('199 ريال', 'SAR 199') : null,

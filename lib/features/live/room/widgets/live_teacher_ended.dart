@@ -91,7 +91,9 @@ class TeacherEndedView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppAreaScope.role(
         role: AppRoleAccent.teacher,
+        // the surface fills the page (the gradient behind everything, as Tea1Live ended), not just the content
         child: StudentLiveSurface(
+          child: SizedBox.expand(
           child: SafeArea(
             child: LayoutBuilder(
               builder: (context, box) {
@@ -108,6 +110,7 @@ class TeacherEndedView extends StatelessWidget {
               },
             ),
           ),
+          ),
         ),
       );
 
@@ -115,20 +118,20 @@ class TeacherEndedView extends StatelessWidget {
     final c = context.colors;
     final set = AppAreaScope.of(context);
     final s = summary;
-    final line = [s.title, if ((s.subtitle ?? '').trim().isNotEmpty) s.subtitle!.trim()].join('، ');
+    final line = [s.title, if ((s.subtitle ?? '').trim().isNotEmpty) s.subtitle!.trim()].join(AppConfig.lang == 'ar' ? '، ' : ', ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Center(
           child: Container(
-            width: AppDashSize.ring * 2,
-            height: AppDashSize.ring * 2,
+            width: AppDashSize.ring,
+            height: AppDashSize.ring,
             decoration: BoxDecoration(
               color: c.heroGlass,
               borderRadius: BorderRadius.circular(AppRadius.hero),
               border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
             ),
-            child: Icon(Icons.check_rounded, size: AppIconSize.hero, color: c.onHero),
+            child: Icon(Icons.check_rounded, size: AppIconSize.xl, color: c.onHero),
           ),
         ),
         const SizedBox(height: AppSpace.lg),
@@ -184,27 +187,37 @@ class TeacherEndedView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpace.md),
-                Wrap(
-                  spacing: AppSpace.sm,
-                  runSpacing: AppSpace.sm,
-                  alignment: WrapAlignment.end,
-                  children: [
-                    if (onAddMaterials != null)
-                      AppButton.secondary(
-                        key: const ValueKey('live_end.materials'),
-                        label: 't1_lv_end_materials'.tr,
-                        icon: Icons.attach_file_rounded,
-                        size: AppButtonSize.lg,
-                        onPressed: onAddMaterials,
-                      ),
-                    AppButton.primary(
-                      key: const ValueKey('live_end.back'),
-                      label: 't1_lv_end_back'.tr,
-                      size: AppButtonSize.lg,
-                      onPressed: onBack,
-                    ),
-                  ],
-                ),
+                // "Back to the course" fills the start, "Add materials" beside it (Tea1Live ended); one under the other
+                // when the card is narrow
+                LayoutBuilder(builder: (context, box) {
+                  final back = AppButton.primary(
+                    key: const ValueKey('live_end.back'),
+                    label: 't1_lv_end_back'.tr,
+                    size: AppButtonSize.lg,
+                    expand: true,
+                    onPressed: onBack,
+                  );
+                  if (onAddMaterials == null) return back;
+                  final more = AppButton.secondary(
+                    key: const ValueKey('live_end.materials'),
+                    label: 't1_lv_end_materials'.tr,
+                    icon: Icons.attach_file_rounded,
+                    size: AppButtonSize.lg,
+                    onPressed: onAddMaterials,
+                  );
+                  if (box.maxWidth < AppWidth.form.max * .5 || MediaQuery.textScalerOf(context).scale(1) > 1.1) {
+                    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      back,
+                      const SizedBox(height: AppSpace.sm),
+                      more,
+                    ]);
+                  }
+                  return Row(children: [
+                    Expanded(child: back),
+                    const SizedBox(width: AppSpace.sm),
+                    more,
+                  ]);
+                }),
               ],
             ),
           ),

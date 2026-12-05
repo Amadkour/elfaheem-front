@@ -93,7 +93,7 @@ class _ParentAddChildPageState extends State<ParentAddChildPage> {
   @override
   Widget build(BuildContext context) {
     final ready = _first.text.trim().isNotEmpty && _d.stageId != null && _d.gradeId != null;
-    final hero = AppHero(kicker: 'pa_add_child'.tr, title: 'pa_add_child_title'.tr, subtitle: 'pa_add_child_sub'.tr);
+    final hero = PaHero(kicker: 'pa_add_child'.tr, title: 'pa_add_child_title'.tr, subtitle: 'pa_add_child_sub'.tr);
     final form = AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AppField(key: const ValueKey('pa.add.first'), controller: _first, label: 'pa_child_first_name'.tr, icon: Icons.person_outline_rounded),

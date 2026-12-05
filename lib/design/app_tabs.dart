@@ -33,7 +33,8 @@ class AppTabItem {
 }
 
 class AppTabs extends StatelessWidget {
-  const AppTabs({super.key, required this.items, required this.index, required this.onChanged, this.expand = false, this.hug = false});
+  const AppTabs(
+      {super.key, required this.items, required this.index, required this.onChanged, this.expand = false, this.hug = false, this.narrow = false});
 
   final List<AppTabItem> items;
   final int index;
@@ -44,9 +45,26 @@ class AppTabs extends StatelessWidget {
   /// header ([AppSectionCard.tabs]). Only while the pills fit; a strip that scrolls keeps the full width.
   final bool hug;
 
+  /// On a wide row the track keeps a strip's width ([AppWidth.strip]) at the start instead of the full width (a page's
+  /// two or three tabs under a wide hero); on a phone it fills the row as before.
+  final bool narrow;
+
   @override
-  Widget build(BuildContext context) =>
-      _TabStrip(items: items, index: index, onChanged: onChanged, expand: expand, underline: false, hug: hug);
+  Widget build(BuildContext context) {
+    final strip = _TabStrip(items: items, index: index, onChanged: onChanged, expand: expand, underline: false, hug: hug);
+    if (!narrow) return strip;
+    return LayoutBuilder(builder: (context, box) {
+      // four tabs or more get a chip's width more, so none hides behind the scroll
+      final width = items.length > 3 ? AppWidth.strip + AppWidth.chip : AppWidth.strip;
+      if (box.maxWidth <= width) return strip;
+      return Align(
+        alignment: AlignmentDirectional.centerStart,
+        widthFactor: 1,
+        heightFactor: 1,
+        child: SizedBox(width: width, child: strip),
+      );
+    });
+  }
 }
 
 class AppUnderlineTabs extends StatelessWidget {

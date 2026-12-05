@@ -27,9 +27,12 @@ import 'package:flutter_education_app/design/app_motion_kit.dart' show AppOdomet
 /// The hero band of the teacher home: [head] on top (built by the screen: icons, headline, line, call to action),
 /// then the figures and the chips, on the role's gradient, with the body riding up over it.
 class T1HomeHero extends StatelessWidget {
-  const T1HomeHero({super.key, required this.head, this.stats = const [], this.chips = const [], required this.body});
+  const T1HomeHero({super.key, required this.head, this.stats = const [], this.chips = const [], this.footer, required this.body});
 
   final Widget head;
+
+  /// Under the chips, at the band's start (the phone's context switcher).
+  final Widget? footer;
   final List<Widget> stats;
   final List<Widget> chips;
 
@@ -63,6 +66,10 @@ class T1HomeHero extends StatelessWidget {
                       for (var i = 0; i < chips.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.xs), chips[i]],
                     ]),
                   ),
+                ],
+                if (footer != null) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  Align(alignment: AlignmentDirectional.centerStart, child: footer!),
                 ],
               ]),
             ),
@@ -125,6 +132,41 @@ class T1Figure extends StatelessWidget {
     );
     if (onTap == null) return Semantics(container: true, child: tile);
     return Material(type: MaterialType.transparency, child: InkWell(borderRadius: radius, onTap: onTap, child: tile));
+  }
+}
+
+/// A glass button on the hero (Tea1Home web: "Meeting links" beside Go live): the glyph and the label on a glass pill.
+class T1GlassButton extends StatelessWidget {
+  const T1GlassButton({super.key, required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AppPressScale(
+      enabled: onTap != null,
+      child: Material(
+        color: c.heroGlass,
+        shape: StadiumBorder(side: BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline)),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: AppIconSize.md, color: c.onHero),
+                const SizedBox(width: AppSpace.xs),
+                Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600))),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -233,56 +275,88 @@ class _T1LiveCardState extends State<T1LiveCard> with SingleTickerProviderStateM
         ),
         borderRadius: BorderRadius.circular(AppRadius.card),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          RepaintBoundary(child: AnimatedBuilder(
-            animation: _halo,
-            builder: (context, _) => Container(
-              width: AppSpace.sm,
-              height: AppSpace.sm,
-              decoration: BoxDecoration(color: c.onHero, shape: BoxShape.circle, boxShadow: [
-                BoxShadow(color: c.onHero.withValues(alpha: .45 * (1 - _halo.value)), blurRadius: AppSpace.xs + AppSpace.xs * _halo.value, spreadRadius: AppSpace.xxs * _halo.value),
-              ]),
-            ),
-          )),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(
-            child: Text(
-              host.isEmpty ? 't1_hm_live_now'.tr : 't1_hm_live_invited'.tr.replaceAll('{name}', host),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600),
-            ),
+      child: LayoutBuilder(builder: (context, box) {
+        final dot = RepaintBoundary(child: AnimatedBuilder(
+          animation: _halo,
+          builder: (context, _) => Container(
+            width: AppSpace.sm,
+            height: AppSpace.sm,
+            decoration: BoxDecoration(color: c.onHero, shape: BoxShape.circle, boxShadow: [
+              BoxShadow(color: c.onHero.withValues(alpha: .45 * (1 - _halo.value)), blurRadius: AppSpace.xs + AppSpace.xs * _halo.value, spreadRadius: AppSpace.xxs * _halo.value),
+            ]),
           ),
-        ]),
-        const SizedBox(height: AppSpace.xs),
-        Text(r.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
-        const SizedBox(height: AppSpace.sm),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppPressScale(
-            child: Material(
-              color: c.onHero,
-              shape: const StadiumBorder(),
-              child: InkWell(
-                key: const ValueKey('t1_home.live_join'),
-                onTap: widget.onJoin,
-                customBorder: const StadiumBorder(),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: AppTouch.min),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-                    child: Center(
-                      widthFactor: 1,
-                      child: Text('t1_hm_join_now'.tr, style: AppType.label(context).copyWith(color: ensureInk(c.liveBase, c.onHero), fontWeight: FontWeight.w700)),
-                    ),
+        ));
+        final glyph = Container(
+          width: AppDashSize.avatarSm,
+          height: AppDashSize.avatarSm,
+          decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.tile), border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline)),
+          child: Icon(Icons.videocam_outlined, size: AppIconSize.lg, color: c.onHero),
+        );
+        final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            dot,
+            const SizedBox(width: AppSpace.xs),
+            Expanded(
+              child: Text(
+                host.isEmpty ? 't1_hm_live_now'.tr : 't1_hm_live_invited'.tr.replaceAll('{name}', host),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ]),
+          const SizedBox(height: AppSpace.xs),
+          Text(r.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
+        ]);
+        // who is in the room: the host's initial (the room's people are not in the home's answer)
+        final faces = host.isEmpty
+            ? null
+            : Container(
+                width: AppSpace.xxl - AppSpace.xs,
+                height: AppSpace.xxl - AppSpace.xs,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: c.accent2, shape: BoxShape.circle, border: Border.all(color: c.onHero, width: AppBorder.focus)),
+                child: Text(host.replaceFirst(RegExp(r'^(أ\.|د\.|Mr\.|Ms\.|Dr\.)\s*'), '').trim().characters.firstOrNull ?? '',
+                    style: AppType.label(context).copyWith(color: appInkOnFill(context, c.accent2), fontWeight: FontWeight.w700)),
+              );
+        final join = AppPressScale(
+          child: Material(
+            color: c.onHero,
+            shape: const StadiumBorder(),
+            child: InkWell(
+              key: const ValueKey('t1_home.live_join'),
+              onTap: widget.onJoin,
+              customBorder: const StadiumBorder(),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppTouch.min),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text('t1_hm_join_now'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: ensureInk(c.liveBase, c.onHero), fontWeight: FontWeight.w700)),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ]),
+        );
+        if (box.maxWidth >= Breakpoints.mobile) {
+          return Row(children: [
+            glyph,
+            const SizedBox(width: AppSpace.md),
+            Expanded(child: text),
+            const SizedBox(width: AppSpace.md),
+            ?faces,
+            const SizedBox(width: AppSpace.sm),
+            Flexible(child: join),
+          ]);
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [glyph, const SizedBox(width: AppSpace.sm), Expanded(child: text)]),
+          const SizedBox(height: AppSpace.md),
+          Row(children: [?faces, const SizedBox(width: AppSpace.sm), Flexible(child: join)]),
+        ]);
+      }),
     );
   }
 }

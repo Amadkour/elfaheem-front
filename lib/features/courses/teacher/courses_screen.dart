@@ -23,10 +23,11 @@ import 'package:flutter_education_app/features/home/student/models.dart' show Di
 import 'package:flutter_education_app/features/home/teacher/teacher_home_provider.dart';
 import 'package:flutter_education_app/features/home/teacher/schedules/schedules_screen.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_refresh.dart';
 import 'package:flutter_education_app/design/app_infinite_scroll.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppActionCard, AppBorder, AppButton, AppHeroOverlap, AppHeroStat, AppIconSize, AppRadius, AppSheetContent, AppSpace, AppTouch, AppType, AppWidth, showAppSheet;
+import 'package:flutter_education_app/design/app_kit.dart' show AppActionCard, AppBorder, AppButton, AppButtonSize, AppHeroOverlap, AppHeroStat, AppIconSize, AppRadius, AppSheetContent, AppSpace, AppTouch, AppType, AppWidth, showAppSheet;
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/context_switcher.dart' show contextSwitchVisible, openOrgDashboard, showContextSwitcherSheet;
@@ -163,7 +164,7 @@ class _TeacherCoursesScreenState extends State<TeacherCoursesScreen> {
                   list: TeacherCoursesBody(controller: _searchCtrl, panel: _panel, onSpace: tabs ? _setSpace : null),
                 )
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  TeacherSpaceHero(space: _space, onSelect: _setSpace, overlap: false),
+                  TeacherSpaceHero(space: _space, onSelect: _setSpace, overlap: false, teacherId: me),
                   Expanded(child: TeacherSpaceList(space: _space, teacherId: me)),
                 ]),
         ),
@@ -374,16 +375,16 @@ void _openNewCourse(BuildContext context) =>
 
 class _FloatingAddBtn extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => FloatingActionButton(
-    heroTag: "add_course_float",
-    key: const ValueKey("add_course_float"),
-    tooltip: 'add_new_course'.tr,
-    onPressed: () => _openNewCourse(context),
-    backgroundColor: context.colors.primaryFill,
-    foregroundColor: context.colors.onHero,
-    elevation: 2,
-    child: const Icon(Icons.add_rounded, size: AppIconSize.lg),
-  );
+  // Tea1Courses: the labelled pill "+ Add a new course" at the bottom (the kit's primary button, its shadow lifting it)
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+    AppButton.primary(
+      key: const ValueKey("add_course_float"),
+      label: 'add_new_course'.tr,
+      icon: Icons.add_rounded,
+      size: AppButtonSize.lg,
+      onPressed: () => _openNewCourse(context),
+    ),
+  ]);
 }
 
 /// "New course" at the end of the toolbar on wide screens.
@@ -673,7 +674,7 @@ class _TeacherCourseCard extends StatelessWidget {
         ?where,
         if (c.reviewRejected && (c.reviewReason ?? '').trim().isNotEmpty) '${'ow_pq_reason_label'.tr}: ${c.reviewReason!.trim()}',
       ],
-      priceLine: coursePriceLabel(c.currency, c.effectivePrice),
+      priceLine: teacherPlanPrice(c),
       isPrivate: c.isPrivate,
       footer: ParentComponent(
         featureKey: 'teacher_courses.card_stats',
@@ -686,6 +687,19 @@ class _TeacherCourseCard extends StatelessWidget {
       onTap: () => EntityNavigator.open(context, courseRefOf(c)),
     );
   }
+}
+
+/// The card's price as its plans read (Tea1Courses: "450 SAR a year, or 85 a month"); a course without plans shows
+/// its one price.
+String teacherPlanPrice(TeacherCourse c) {
+  final y = c.priceYearly ?? 0, m = c.priceMonthly ?? 0;
+  String n(double v) => appDigits(v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2));
+  if (y > 0) {
+    final head = 't1_cs_price_year'.tr.replaceAll('{p}', coursePriceLabel(c.currency, y));
+    return m > 0 ? '$head${'t1_cs_price_or_month'.tr.replaceAll('{n}', n(m))}' : head;
+  }
+  if (m > 0) return 't1_cs_price_month'.tr.replaceAll('{p}', coursePriceLabel(c.currency, m));
+  return coursePriceLabel(c.currency, c.effectivePrice);
 }
 
 /// The ref of a course card (the card's own title and cover draw at once in the panel).

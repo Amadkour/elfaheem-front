@@ -144,7 +144,11 @@ class SubjectsCard extends StatelessWidget {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
             Expanded(child: Text('sa_explore_subjects'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
-            if (link != null) ...[const SizedBox(width: AppSpace.xs), Flexible(child: link)],
+            // the link keeps its own width at the end (a Flexible would split the row with the title)
+            if (link != null) ...[
+              const SizedBox(width: AppSpace.xs),
+              ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth / 2), child: link),
+            ],
           ]),
           const SizedBox(height: AppSpace.sm),
           grid,

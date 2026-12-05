@@ -23,6 +23,9 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/features/messaging/notification/notifications_provider.dart';
+import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly, AppOdometer;
 import 'package:provider/single_child_widget.dart';
 
 import 'parent_link_providers.dart';
@@ -117,6 +120,55 @@ Color? paStatusDot(BuildContext context, String? status) {
 /// Wraps a pushed page in the parent's accent (the hero, tiles and buttons follow it).
 Widget paRole(Widget child) => AppAreaScope.role(role: AppRoleAccent.parent, child: child);
 
+/// The header tools of a pushed parent page (Pa2 `mtools`, the shell's [ShellPhoneTools] for the parent): messages,
+/// the bell with its count, the avatar menu.
+List<Widget> paBarTools(BuildContext context, {String? helpPageId}) {
+  try {
+    context.read<MyAuthProvider>();
+  } on ProviderNotFoundException {
+    return const []; // a host without the app's providers (a layout test)
+  }
+  var unread = 0;
+  try {
+    unread = context.select<NotificationsProvider, int>((p) => p.unreadCount);
+  } on ProviderNotFoundException {
+    // no notifications provider: the bell without a count
+  }
+  return [ShellPhoneTools(helpPageId: helpPageId, unread: unread)];
+}
+
+/// A destructive step as a red, underlined text link (Pa2 `.kd-revoke`, "إلغاء الطلب"): never a button, 48 px tall.
+class PaDangerLink extends StatelessWidget {
+  const PaDangerLink({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.colors.kit.live.ink;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppTouch.min),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+            child: Align(
+              widthFactor: 1,
+              child: Text(label,
+                  style: AppType.label(context).copyWith(
+                      color: ink, fontWeight: FontWeight.w700, decoration: TextDecoration.underline, decorationColor: ink)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A child's initial on the child's accent.
 class PaKidAvatar extends StatelessWidget {
   const PaKidAvatar({super.key, required this.id, required this.name, this.size = AppChip.avatar});
@@ -177,97 +229,154 @@ class PaKidSwitcher extends StatelessWidget {
     final c = context.colors;
     final chips = <Widget>[
       if (showAll)
-        AppChip(
+        _KidChip(
           key: const ValueKey('pa.kid.all'),
           label: 'pa_all'.tr,
           onHero: onHero,
           selected: selected == null,
-          leading: Container(
+          tone: c.kit.role(AppRoleAccent.parent).tone,
+          avatar: Container(
             width: AppChip.avatar,
             height: AppChip.avatar,
             alignment: Alignment.center,
             decoration: BoxDecoration(shape: BoxShape.circle, color: c.kit.role(AppRoleAccent.parent).a),
-            child: Text(appDigits('${kids.length}'),
-                style: appText(AppIconSize.xs, w: FontWeight.w700, c: c.onHero)),
+            child: Text(appDigits('${kids.length}'), style: appText(AppIconSize.xs, w: FontWeight.w700, c: c.onHero)),
           ),
           onTap: () => onSelect(null),
         ),
       for (final k in kids)
-        Semantics(
+        _KidChip(
+          key: ValueKey('pa.kid.${k.id}'),
+          label: k.firstName,
+          onHero: onHero,
           selected: selected == k.id,
-          child: AppChip(
-            key: ValueKey('pa.kid.${k.id}'),
-            label: k.firstName,
-            onHero: onHero,
-            selected: selected == k.id,
-            leading: PaKidAvatar(id: k.id, name: k.name),
-            count: null,
-            icon: null,
-            onTap: () => onSelect(k.id),
-          ),
+          tone: paKidTone(context, k.id),
+          dot: paStatusDot(context, k.status),
+          avatar: PaKidAvatar(id: k.id, name: k.name),
+          onTap: () => onSelect(k.id),
         ),
     ];
+    final add = onAdd;
+    // on the phone's band the "+" scrolls with the chips (the design's strip)
+    final inList = add != null && onHero;
+    final list = ListView(
+      scrollDirection: Axis.horizontal,
+      shrinkWrap: add != null && !inList,
+      padding: EdgeInsets.zero,
+      children: [
+        for (final (i, w) in chips.indexed) ...[
+          if (i > 0) const SizedBox(width: AppSpace.xs),
+          Center(child: w),
+        ],
+        if (inList) ...[
+          const SizedBox(width: AppSpace.xs),
+          _AddChip(onTap: add, onHero: true),
+        ],
+      ],
+    );
+    if (add == null || inList) return SizedBox(height: AppTouch.min, child: list);
+    // a wide row: the add chip stays in view after the chips (they scroll when there are many); with room it carries
+    // its label, "+ Add a child" (Pa2 `.pa-kadd`), else the dashed "+"
     return SizedBox(
       height: AppTouch.min,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.zero,
-        children: [
-          for (final (i, w) in chips.indexed) ...[
-            if (i > 0) const SizedBox(width: AppSpace.xs),
-            _WithDot(dot: i == 0 && showAll ? null : paStatusDot(context, kids[i - (showAll ? 1 : 0)].status), child: w),
-          ],
-          if (onAdd != null) ...[
-            const SizedBox(width: AppSpace.xs),
-            _AddChip(onTap: onAdd!, onHero: onHero),
-          ],
-        ],
+      child: LayoutBuilder(builder: (context, box) {
+        final roomy = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= AppTile.narrow * 1.75;
+        return Row(children: [
+          Flexible(child: list),
+          const SizedBox(width: AppSpace.xs),
+          _AddChip(onTap: add, onHero: onHero, label: roomy),
+        ]);
+      }),
+    );
+  }
+}
+
+/// One chip of the switcher (Pa2 `.pa-kid`): the avatar at the start, the first name, the status dot after it. On a
+/// phone's green band a glass chip (picked: the card fill); on a wide page a card chip (picked: the child's tint and
+/// edge).
+class _KidChip extends StatelessWidget {
+  const _KidChip({
+    super.key,
+    required this.label,
+    required this.avatar,
+    required this.selected,
+    required this.onHero,
+    required this.tone,
+    required this.onTap,
+    this.dot,
+  });
+
+  final String label;
+  final Widget avatar;
+  final bool selected, onHero;
+  final KitTone tone;
+  final Color? dot;
+  final VoidCallback onTap;
+
+  static const double _dot = AppSpace.xs;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final Color fill, edge, ink;
+    if (onHero) {
+      fill = selected ? c.cardBg : c.heroGlass;
+      edge = selected ? c.cardBg : c.heroGlassBorder;
+      ink = selected ? c.textDark : c.onHero;
+    } else {
+      fill = selected ? tone.tint : c.cardBg;
+      edge = selected ? tone.color : c.kit.line;
+      ink = c.textDark;
+    }
+    final radius = BorderRadius.circular(AppRadius.pill);
+    final d = dot;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: AppJelly(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: AnimatedContainer(
+              duration: AppMotion.of(context).base,
+              height: AppChip.height,
+              padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs, end: AppSpace.sm),
+              decoration: BoxDecoration(
+                color: fill,
+                borderRadius: radius,
+                border: Border.all(color: edge, width: AppBorder.strong),
+                boxShadow: selected && !onHero ? [BoxShadow(color: tone.color.withValues(alpha: .35), blurRadius: AppSpace.md, offset: const Offset(0, AppSpace.xs), spreadRadius: -AppSpace.xs)] : null,
+              ),
+              child: ExcludeSemantics(
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  avatar,
+                  const SizedBox(width: AppSpace.xs),
+                  Text(label, maxLines: 1, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
+                  if (d != null) ...[
+                    const SizedBox(width: AppSpace.xs),
+                    Container(width: _dot, height: _dot, decoration: BoxDecoration(shape: BoxShape.circle, color: d)),
+                  ],
+                ]),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
-/// The status dot at the chip's end edge.
-class _WithDot extends StatelessWidget {
-  const _WithDot({required this.dot, required this.child});
-
-  final Color? dot;
-  final Widget child;
-
-  static const double _size = AppSpace.xs;
-
-  @override
-  Widget build(BuildContext context) {
-    final d = dot;
-    if (d == null) return Center(child: child);
-    return Center(
-      child: Stack(clipBehavior: Clip.none, children: [
-        child,
-        PositionedDirectional(
-          end: AppSpace.xxs,
-          top: AppSpace.xxs,
-          child: IgnorePointer(
-            child: Container(
-              width: _size,
-              height: _size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: d,
-                border: Border.all(color: context.colors.cardBg, width: AppBorder.hairline),
-              ),
-            ),
-          ),
-        ),
-      ]),
-    );
-  }
-}
-
 class _AddChip extends StatelessWidget {
-  const _AddChip({required this.onTap, required this.onHero});
+  const _AddChip({required this.onTap, required this.onHero, this.label = false});
 
   final VoidCallback onTap;
   final bool onHero;
+
+  /// "+ Add a child" as a dashed pill instead of the dashed "+".
+  final bool label;
 
   @override
   Widget build(BuildContext context) {
@@ -282,18 +391,41 @@ class _AddChip extends StatelessWidget {
           key: const ValueKey('pa.kid.add'),
           onTap: onTap,
           radius: AppTouch.min / 2,
-          child: SizedBox.square(
-            dimension: AppTouch.min,
-            child: Center(
-              child: CustomPaint(
-                painter: _DashedCircle(color: onHero ? c.heroGlassBorder : c.kit.line),
-                child: SizedBox.square(
-                  dimension: AppChip.height,
-                  child: Icon(Icons.add_rounded, size: AppIconSize.md, color: ink),
+          child: !label
+              ? SizedBox.square(
+                  dimension: AppTouch.min,
+                  child: Center(
+                    child: CustomPaint(
+                      painter: _DashedCircle(color: onHero ? c.heroGlassBorder : c.kit.line),
+                      child: SizedBox.square(
+                        dimension: AppChip.height,
+                        child: Icon(Icons.add_rounded, size: AppIconSize.md, color: ink),
+                      ),
+                    ),
+                  ),
+                )
+              // wide (Pa2 `.pa-kadd` with its label): a dashed pill, "+ Add a child" in the accent
+              : SizedBox(
+                  height: AppTouch.min,
+                  child: Center(
+                    child: CustomPaint(
+                      painter: _DashedCircle(color: c.kit.line),
+                      child: Container(
+                        height: AppChip.height,
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                        child: ExcludeSemantics(
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.add_rounded, size: AppIconSize.sm, color: AppAreaScope.of(context).ink),
+                            const SizedBox(width: AppSpace.xxs),
+                            Text('pa_add_child'.tr,
+                                maxLines: 1,
+                                style: AppType.label(context).copyWith(color: AppAreaScope.of(context).ink, fontWeight: FontWeight.w700)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ),
         ),
       ),
     );
@@ -312,6 +444,17 @@ class _DashedCircle extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = AppBorder.strong;
     final r = Rect.fromLTWH(0, 0, size.width, size.height).deflate(AppBorder.strong / 2);
+    if ((size.width - size.height).abs() > AppBorder.strong) {
+      // a pill: dash its outline
+      final pill = r.height / 2;
+      final path = Path()..addRRect(RRect.fromRectAndRadius(r, Radius.circular(pill)));
+      for (final m in path.computeMetrics()) {
+        for (var d = 0.0; d < m.length; d += AppSpace.xs) {
+          canvas.drawPath(m.extractPath(d, d + AppSpace.xs * .55), paint);
+        }
+      }
+      return;
+    }
     const dashes = 18;
     const sweep = 3.14159265 * 2 / dashes;
     for (var i = 0; i < dashes; i++) {
@@ -326,7 +469,13 @@ class _DashedCircle extends CustomPainter {
 /// The band under the phone top bar that carries the switcher (the top bar's colour, so both read as one); on a wide
 /// screen a plain row above the hero.
 class PaSwitcherBand extends StatelessWidget {
-  const PaSwitcherBand({super.key, this.showAll = true, this.onAdd, this.onSelect, this.selectedId});
+  const PaSwitcherBand({super.key, this.showAll = true, this.onAdd, this.onSelect, this.selectedId, this.kids, this.allSelected = false});
+
+  /// The children to show when the page has its own list (no dashboard [PaKids] above it).
+  final List<PaKid>? kids;
+
+  /// "All" drawn picked even though [selectedId] is null for another reason (a page with its own pick).
+  final bool allSelected;
 
   /// The chip shown picked (a page about one child); null = the one in [PaKids].
   final int? selectedId;
@@ -339,18 +488,17 @@ class PaSwitcherBand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final kids = PaKids.maybeOf(context);
-    if (kids == null || kids.kids.isEmpty) {
-      if (onAdd == null) return const SizedBox.shrink();
-    }
+    final shared = PaKids.maybeOf(context);
+    final list = kids ?? shared?.kids ?? const <PaKid>[];
+    if (list.isEmpty && onAdd == null) return const SizedBox.shrink();
     final wide = paWide(context);
     final row = PaKidSwitcher(
-      kids: kids?.kids ?? const [],
-      selected: selectedId ?? kids?.selected,
-      showAll: showAll && (kids?.kids.length ?? 0) > 0,
+      kids: list,
+      selected: allSelected ? null : (selectedId ?? (kids == null ? shared?.selected : null)),
+      showAll: showAll && list.isNotEmpty,
       onAdd: onAdd,
       onHero: !wide,
-      onSelect: onSelect ?? (id) => kids?.select(id),
+      onSelect: onSelect ?? (id) => shared?.select(id),
     );
     if (wide) {
       return Padding(
@@ -542,4 +690,446 @@ Future<T?> paPush<T>(BuildContext context, Widget page) {
   return Navigator.of(context).push<T>(MaterialPageRoute<T>(
     builder: (_) => paRole(providers.isEmpty ? page : MultiProvider(providers: providers, child: page)),
   ));
+}
+
+/// One figure on the parent's hero (Pa2Today `.td-stat`): a glass tile, the label on top, the figure (rolled in by
+/// AppOdometer, M10) under it and, on a wide page, one line that explains it.
+class PaHeroStat extends StatelessWidget {
+  const PaHeroStat({
+    super.key,
+    required this.label,
+    required this.value,
+    this.note,
+    this.noteIcon,
+    this.onTap,
+    this.dot,
+    this.valueFirst = false,
+  });
+
+  /// A coloured dot in the tile's top end corner (Alerts' priority).
+  final Color? dot;
+
+  /// The figure above its label (Alerts, Payments) instead of under it (Today).
+  final bool valueFirst;
+
+  /// A glyph before the note (the trend arrow).
+  final IconData? noteIcon;
+
+  final String label, value;
+
+  /// The line under the figure (wide pages only); null = none.
+  final String? note;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final wide = paWide(context);
+    final radius = BorderRadius.circular(AppRadius.tile);
+    final n = note;
+    final labelText = Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: AppType.label(context).copyWith(color: c.onHeroMuted, fontWeight: FontWeight.w600));
+    final tile = Container(
+      padding: EdgeInsets.symmetric(vertical: wide ? AppSpace.sm : AppSpace.xs, horizontal: wide ? AppSpace.md : AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.heroGlass,
+        borderRadius: radius,
+        border: Border.all(color: c.heroGlassBorder, width: AppBorder.strong),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        if (!valueFirst) ...[labelText, const SizedBox(height: AppSpace.xxs)],
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: AppOdometer(value,
+                  memoryKey: 'pa.herostat:$label',
+                  style: AppType.statFigure(context, wide: wide).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+            ),
+          ),
+          if (dot != null)
+            Container(
+              width: AppSpace.sm,
+              height: AppSpace.sm,
+              margin: const EdgeInsetsDirectional.only(start: AppSpace.xs, top: AppSpace.xxs),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: dot),
+            ),
+        ]),
+        if (valueFirst) ...[const SizedBox(height: AppSpace.xxs), labelText],
+        if (wide && n != null && n.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Row(children: [
+            if (noteIcon != null) Icon(noteIcon, size: AppIconSize.sm, color: c.onHeroMuted),
+            Expanded(
+              child: Text(n, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+            ),
+          ]),
+        ],
+      ]),
+    );
+    final cell = Semantics(
+      container: true,
+      label: '$label $value${n == null || n.isEmpty ? '' : '. $n'}',
+      child: ExcludeSemantics(child: tile),
+    );
+    if (onTap == null) return cell;
+    return Material(type: MaterialType.transparency, child: InkWell(borderRadius: radius, onTap: onTap, child: cell));
+  }
+}
+
+/// The hero's quiet button (Pa2Today `.td-glass`): a glass pill with the on-hero ink, beside the one filled button.
+class PaGlassButton extends StatelessWidget {
+  const PaGlassButton({super.key, required this.label, required this.onPressed, this.icon, this.trailingIcon, this.expand = false});
+
+  final String label;
+  final IconData? icon, trailingIcon;
+  final VoidCallback onPressed;
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(AppRadius.pill);
+    final i = icon;
+    return Semantics(
+      button: true,
+      label: label,
+      child: AppJelly(
+        wide: expand,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onPressed,
+            child: Container(
+              height: AppTouch.min,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              decoration: BoxDecoration(
+                color: c.heroGlass,
+                borderRadius: radius,
+                border: Border.all(color: c.heroGlassBorder, width: AppBorder.strong),
+              ),
+              child: ExcludeSemantics(
+                child: Row(
+                  mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (i != null) ...[Icon(i, size: AppIconSize.md, color: c.onHero), const SizedBox(width: AppSpace.xs)],
+                    Flexible(
+                      child: Text(label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+                    ),
+                    if (trailingIcon != null) ...[const SizedBox(width: AppSpace.xxs), Icon(trailingIcon, size: AppIconSize.md, color: c.onHero)],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A dashed hairline between rows (Pa2 `.td-ev` border).
+class PaDashedRule extends StatelessWidget {
+  const PaDashedRule({super.key, required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: AppBorder.hairline,
+        width: double.infinity,
+        child: CustomPaint(painter: _DashedLine(color)),
+      );
+}
+
+class _DashedLine extends CustomPainter {
+  const _DashedLine(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = size.height;
+    const dash = AppSpace.xxs, gap = AppBorder.focus * 1.5;
+    for (var x = 0.0; x < size.width; x += dash + gap) {
+      canvas.drawLine(Offset(x, size.height / 2), Offset((x + dash).clamp(0, size.width), size.height / 2), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedLine old) => old.color != color;
+}
+
+/// A score bar with a marker (Pa2 `.td-bar`): a 10 px track, the child's figure in [color], the class average as a
+/// dark upright line with a card-coloured halo.
+class PaMarkerBar extends StatelessWidget {
+  const PaMarkerBar({super.key, required this.value, required this.color, this.marker});
+
+  /// 0..100.
+  final double value;
+  final double? marker;
+  final Color color;
+
+  static const double _track = AppSpace.xs + AppBorder.focus;
+  static const double _mark = AppSpace.md + AppBorder.focus;
+  static const double _markWidth = AppBorder.focus * 1.5;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final v = (value / 100).clamp(0.0, 1.0);
+    final m = marker == null ? null : (marker! / 100).clamp(0.0, 1.0);
+    return SizedBox(
+      height: _mark,
+      child: LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth;
+        return Stack(alignment: AlignmentDirectional.centerStart, clipBehavior: Clip.none, children: [
+          Container(
+            height: _track,
+            decoration: BoxDecoration(color: c.kit.line, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          ),
+          Container(
+            width: w * v,
+            height: _track,
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          ),
+          if (m != null)
+            PositionedDirectional(
+              start: (w * m - _markWidth / 2).clamp(0.0, w - _markWidth),
+              top: 0,
+              bottom: 0,
+              child: Container(
+                width: _markWidth,
+                decoration: BoxDecoration(
+                  color: c.kit.ink,
+                  borderRadius: BorderRadius.circular(AppBorder.focus),
+                  boxShadow: [BoxShadow(color: c.cardBg, spreadRadius: AppBorder.focus)],
+                ),
+              ),
+            ),
+        ]);
+      }),
+    );
+  }
+}
+
+/// A round outlined icon button (Pa2 `.k-ib`): the card fill, the kit line, the area ink; 48 px hit area.
+class PaRoundIconButton extends StatelessWidget {
+  const PaRoundIconButton({super.key, required this.icon, required this.tooltip, required this.onPressed});
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: InkResponse(
+          onTap: onPressed,
+          radius: AppTouch.min / 2,
+          child: SizedBox.square(
+            dimension: AppTouch.min,
+            child: Center(
+              child: Container(
+                width: AppChip.height + AppBorder.focus * 2,
+                height: AppChip.height + AppBorder.focus * 2,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.cardBg,
+                  border: Border.all(color: c.kit.line, width: AppBorder.strong),
+                ),
+                child: Icon(icon, size: AppIconSize.sm, color: set.ink),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Cards in rows of [columns] with the kit's gap; each row as tall as its tallest card.
+class PaGrid extends StatelessWidget {
+  const PaGrid({super.key, required this.children, required this.columns, this.gap = AppSpace.md, this.stretch = true});
+
+  final List<Widget> children;
+  final int columns;
+  final double gap;
+
+  /// Each row as tall as its tallest card (IntrinsicHeight: not for cards that hold a LayoutBuilder).
+  final bool stretch;
+
+  @override
+  Widget build(BuildContext context) {
+    if (columns <= 1) return PaStack(gap: gap, children: children);
+    final rows = (children.length / columns).ceil();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (var r = 0; r < rows; r++) ...[
+        if (r > 0) SizedBox(height: gap),
+        _row(r),
+      ],
+    ]);
+  }
+
+  Widget _row(int r) {
+    final row = Row(crossAxisAlignment: stretch ? CrossAxisAlignment.stretch : CrossAxisAlignment.start, children: [
+      for (var i = 0; i < columns; i++) ...[
+        if (i > 0) SizedBox(width: gap),
+        Expanded(child: r * columns + i < children.length ? children[r * columns + i] : const SizedBox.shrink()),
+      ],
+    ]);
+    return stretch ? IntrinsicHeight(child: row) : row;
+  }
+}
+
+/// The parent's hero (Pa2 `.k-hero`): the window's green field without the drifting shapes, the carved S bottom, the
+/// body riding up over it (inside [AppHeroOverlap]). [top] above the text (the child's "How is …?" row), the greeting
+/// kicker, the title, one sentence; [action] at the end of the text on a wide page (bottom-aligned), under it on a
+/// phone; the [stats] in one row (four: two by two on a phone).
+class PaHero extends StatelessWidget {
+  const PaHero({
+    super.key,
+    required this.title,
+    this.kicker,
+    this.subtitle,
+    this.top,
+    this.action,
+    this.actions = const [],
+    this.leading,
+    this.bottom,
+    this.stats = const [],
+    this.statsOnPhone = true,
+    this.statColumns,
+    this.icon,
+  });
+
+  /// The wide grid's columns (default: one per figure); more than [stats] leaves the end free (Alerts: 3 of 4).
+  final int? statColumns;
+
+  final String title;
+  final String? kicker, subtitle;
+  final Widget? top, action;
+
+  /// At most two buttons (AppHero's `actions`): drawn as [action] in a row.
+  final List<Widget> actions;
+
+  /// An avatar before the text (the child's page).
+  final Widget? leading;
+
+  /// Under everything, full width, still on the field (a period switch, a notice).
+  final Widget? bottom;
+  final List<Widget> stats;
+  final bool statsOnPhone;
+
+  /// Kept for AppHero callers: the redesign's parent hero draws no glyph.
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final wide = paWide(context);
+    final set = AppAreaScope.of(context);
+    final k = kicker, sub = subtitle;
+    final two = actions.take(2).toList();
+    final Widget? act = action ??
+        (two.isEmpty
+            ? null
+            : wide
+                ? Row(mainAxisSize: MainAxisSize.min, children: [
+                    for (var i = 0; i < two.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm), two[i]],
+                  ])
+                : Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: two));
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      if (k != null && k.isNotEmpty) ...[
+        Text(k, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: AppType.kicker(context).copyWith(color: AppHero.kickerInk(context, set))),
+        const SizedBox(height: AppSpace.xxs),
+      ],
+      Semantics(
+        header: true,
+        child: Text(title, maxLines: 3, overflow: TextOverflow.ellipsis,
+            style: (wide ? AppType.display(context) : AppType.headline(context)).copyWith(color: c.onHero)),
+      ),
+      if (sub != null && sub.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.xs),
+        Text(sub, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.onHeroMuted)),
+      ],
+    ]);
+    final gap = wide ? AppSpace.md : AppSpace.xs;
+    final lead = leading;
+    final textBlock = lead == null
+        ? text
+        : Row(children: [
+            SizedBox.square(dimension: AppHero.leadingSize(wide), child: lead),
+            SizedBox(width: wide ? AppSpace.md : AppSpace.sm),
+            Expanded(child: text),
+          ]);
+    final statRows = stats.isEmpty || (!wide && !statsOnPhone)
+        ? null
+        : PaGrid(columns: wide ? (statColumns ?? stats.length) : (stats.length != 4 ? stats.length : 2), gap: gap, children: stats);
+    final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (top != null) ...[top!, SizedBox(height: wide ? AppSpace.sm : AppSpace.xs)],
+      if (wide && act != null)
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: textBlock), const SizedBox(width: AppSpace.lg), act])
+      else ...[
+        textBlock,
+        if (act != null) ...[
+          const SizedBox(height: AppSpace.md),
+          Align(alignment: AlignmentDirectional.centerStart, child: act),
+        ],
+      ],
+      if (statRows != null) ...[SizedBox(height: wide ? AppSpace.ml : AppSpace.md), statRows],
+      if (bottom != null) ...[const SizedBox(height: AppSpace.md), bottom!],
+    ]);
+    final overlap = AppHeroOverlap.defaultOverlap(context);
+    final pad = EdgeInsetsDirectional.fromSTEB(
+      wide ? AppSpace.lg : AppSpace.md,
+      wide ? AppHeroMetrics.padTopWide : AppHeroMetrics.padTopPhone,
+      wide ? AppSpace.lg : AppSpace.md,
+      AppHeroMetrics.padBottom(overlap) + AppCarvedHead.roomOf(context),
+    );
+    final content = Padding(
+      padding: pad,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: AppWidth.content.max),
+          child: DefaultTextStyle.merge(style: TextStyle(color: c.onHero), child: body),
+        ),
+      ),
+    );
+    return AppCarvedHead(child: AppHeroSurface(set: set, shapes: false, child: content));
+  }
+}
+
+/// A score as a pill in its tone (Pa2 `.pa-pill`): at least 52 px wide, 28 high, the figure bold.
+class PaScorePill extends StatelessWidget {
+  const PaScorePill({super.key, required this.label, required this.tone});
+
+  final String label;
+  final KitTone tone;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        constraints: const BoxConstraints(minWidth: AppTouch.min + AppSpace.xxs, minHeight: AppChip.height - AppSpace.xxs - AppBorder.focus),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs + AppBorder.focus),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+        child: Text(label,
+            maxLines: 1,
+            style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
+      );
 }

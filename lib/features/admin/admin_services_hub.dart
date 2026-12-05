@@ -63,6 +63,7 @@ import 'package:flutter_education_app/features/payments/points/points_api.dart' 
 import 'admin_theme_page.dart';
 import 'admin_app_versions_page.dart';
 import 'admin_fees_page.dart';
+import 'admin_parents_page.dart' show AdminParentsPage;
 import 'admin_parent_linking_page.dart';
 import 'admin_parent_requests_page.dart' show AdminParentRequestsPage;
 import 'approvals/admin_approvals_inbox.dart' show AdminApprovalsInboxPage;
@@ -70,8 +71,9 @@ import 'governance/admin_roles_page.dart' show AdminRolesPage;
 import 'governance/audit_log_page.dart' show AdminAuditLogPage;
 import 'governance/gov_api.dart' show kAdminRolesKey, kAuditLogKey, kPublishQueueKey;
 import 'governance/publish_queue_page.dart' show AdminPublishQueuePage;
+import 'governance/cert_queue_page.dart' show AdminCertificateQueuePage;
+import 'governance/gov_api.dart' show kCertQueueKey;
 import 'help/admin_help_page.dart' show AdminHelpPage;
-import 'package:flutter_education_app/features/certificates/certificate_requests_screen.dart' show CertificateRequestsScreen;
 import 'package:flutter_education_app/features/profile/teacher/switch_device_requests/teacher_device_requests_screen.dart' show TeacherDeviceRequestsScreen;
 import 'admin_recents.dart';
 import 'adm_kit.dart';
@@ -265,6 +267,15 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           featureKey: kAuditLogKey,
           onTap: () => push(const AdminAuditLogPage()),
         ),
+        // the parents directory (redesign AdmPeople 027 / 028), beside the parent linking it shares a permission with
+        AdminService(
+          labelKey: 'svc_parents',
+          perm: 'parents.manage',
+          descKey: 'svc_parents_d',
+          icon: Icons.family_restroom_rounded,
+          colors: AdminPalette.teal,
+          onTap: () => push(const AdminParentsPage()),
+        ),
         AdminService(
           labelKey: 'admin_parent_linking',
           perm: 'parents.manage',
@@ -304,7 +315,8 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           descKey: 'a1_inbox_d',
           icon: Icons.inbox_rounded,
           colors: AdminPalette.orange,
-          badge: AttentionService.instance.count(AttentionTabs.adminUsers) + transfers,
+          badge: AttentionService.instance.count(AttentionTabs.adminUsers) + transfers +
+              AttentionService.instance.count(AttentionTabs.adminApprovals),
           onTap: () => push(const AdminApprovalsInboxPage()),
         ),
         // D-1121: new accounts waiting for approval (the admin.users attention count)
@@ -327,6 +339,7 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           icon: Icons.fact_check_rounded,
           colors: AdminPalette.teal,
           featureKey: kPublishQueueKey,
+          badge: _approvalsItem(AttentionTabs.publishQueueItem),
           onTap: () => push(const AdminPublishQueuePage()),
         ),
         AdminService(
@@ -347,14 +360,16 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           colors: AdminPalette.slate,
           onTap: () => push(const TeacherDeviceRequestsScreen()),
         ),
+        // D-2010: the requests still waiting on their teachers, late ones counted on the badge
         AdminService(
           labelKey: 'a1_cert_requests',
           perm: 'certificates.manage',
           descKey: 'a1_cert_requests_d',
           icon: Icons.workspace_premium_rounded,
           colors: AdminPalette.violet,
-          featureKey: 'profile.certificate_requests',
-          onTap: () => push(const CertificateRequestsScreen()),
+          featureKey: kCertQueueKey,
+          badge: _approvalsItem(AttentionTabs.certQueueItem),
+          onTap: () => push(const AdminCertificateQueuePage()),
         ),
         AdminService(
           labelKey: 'pl_requests_title',
@@ -1185,3 +1200,7 @@ class ServiceCard extends StatelessWidget {
     return card;
   }
 }
+
+/// One queue's count inside the `admin.approvals` tab (an item key of [AttentionTabs]), D-2010.
+int _approvalsItem(String key) =>
+    AttentionService.instance.items(AttentionTabs.adminApprovals).where((i) => i.key == key).fold(0, (n, i) => n + i.count);

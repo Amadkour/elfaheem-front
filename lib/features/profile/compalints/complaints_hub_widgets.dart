@@ -27,8 +27,11 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp, AppPressScale, AppReveal, AppTilt, AppTiltLayer;
 
 import 'package:flutter_education_app/features/profile/compalints/complaints_hub_model.dart';
@@ -138,7 +141,18 @@ class ComplaintsHubView extends StatelessWidget {
     this.failed = false,
     this.busy = const {},
     this.teacher = false,
+    this.admin = false,
+    this.student = false,
   });
+
+  /// The platform admin's page (redesign A2x/f, AdmSupport tickets): the admin hero sits above (SupPage), the list is
+  /// one card with the search, the status chips and the rows.
+  final bool admin;
+
+  /// The student's page (Stu1Comm screen=complaints): "We listen" hero with New complaint beside the title, then ONE
+  /// card "Your complaints" with its count and compact rows (category box, title, new-reply pill, kind and date, the
+  /// status pill on the end). Search and the filter chips come in only when the list is long.
+  final bool student;
 
   /// The teacher's page (redesign T2b, Tea2Account complaints): the teacher hero with New complaint and the status
   /// pills on it, the list riding up over its edge.
@@ -178,6 +192,8 @@ class ComplaintsHubView extends StatelessWidget {
     final counts = filterCounts(rows, filters, now);
     final filtered = filter != defaultFilter(seg) || query.trim().isNotEmpty;
     if (teacher) return _teacherPage(context, seg, rows, filters, shown, counts, filtered);
+    if (student && !showToResolve) return _studentPage(context, seg, rows, filters, shown, counts, filtered);
+    if (admin) return _adminList(context, seg, rows, filters, shown, counts, filtered);
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 720;
       final side = wide ? AppSpace.lg : AppSpace.md;
@@ -299,6 +315,99 @@ class ComplaintsHubView extends StatelessWidget {
       ]),
     );
     return AppRefresh(onRefresh: onRefresh, child: T2HeroScroll(hero: hero, width: AppWidth.content, children: [list]));
+  }
+
+  Widget _studentPage(BuildContext context, HubSegment seg, List<HubRow> rows, List<HubFilter> filters, List<HubRow> shown,
+      Map<HubFilter, int> counts, bool filtered) {
+    final hero = AppHero(
+      title: 'sc_chub_hero'.tr,
+      wipe: false,
+      headAction: AppButton.hot(key: const ValueKey('chub.new'), label: 'chub_new'.tr, icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: onNew),
+    );
+    final long = rows.length > 5;
+    final list = AppCard(
+      title: 'sc_chub_yours'.tr,
+      action: rows.isEmpty
+          ? null
+          : Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                  appDigits(countText(rows.length, ar1: 'شكوى وحدة', ar2: 'شكوتين', arFew: '{n} شكاوى', arMany: '{n} شكوى', en1: '1 complaint', en: '{n} complaints')),
+                  style: AppType.meta(context))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (long || filtered) ...[
+          HubSearchField(controller: searchController),
+          const SizedBox(height: AppSpace.sm),
+          HubFilterChips(filters: filters, selected: filter, counts: counts, onSelect: onFilter),
+          const SizedBox(height: AppSpace.md),
+        ],
+        if (failed && !loading) ...[
+          AppBanner(icon: Icons.cloud_off_rounded, text: 'chub_partial'.tr, color: context.colors.warning),
+          const SizedBox(height: AppSpace.sm),
+        ],
+        if (loading)
+          const AppListSkeleton(items: 4, padding: EdgeInsets.zero)
+        else if (shown.isEmpty)
+          _empty(context, seg, filtered)
+        else
+          for (var i = 0; i < shown.length; i++) ...[
+            if (i > 0) const SizedBox(height: AppSpace.sm),
+            _rise(i, HubStudentRow(row: shown[i], now: now, onTap: () => onOpen(shown[i]))),
+          ],
+      ]),
+    );
+    return AppRefresh(
+      onRefresh: onRefresh,
+      child: ListView(padding: const EdgeInsets.only(bottom: AppSpace.xxl), children: [
+        AppHeroOverlap(
+          hero: hero,
+          body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: list),
+        ),
+      ]),
+    );
+  }
+
+  Widget _adminList(BuildContext context, HubSegment seg, List<HubRow> rows, List<HubFilter> filters, List<HubRow> shown,
+      Map<HubFilter, int> counts, bool filtered) {
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    final chips = HubFilterChips(filters: filters, selected: filter, counts: counts, onSelect: onFilter);
+    final card = AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (showToResolve) ...[_segments(context, seg), const SizedBox(height: AppSpace.sm)],
+        HubSearchField(controller: searchController),
+        const SizedBox(height: AppSpace.sm),
+        chips,
+        const SizedBox(height: AppSpace.md),
+        if (failed && !loading) ...[
+          AppBanner(icon: Icons.cloud_off_rounded, text: 'chub_partial'.tr, color: context.colors.warning),
+          const SizedBox(height: AppSpace.sm),
+        ],
+        if (loading)
+          const AppListSkeleton(items: 4, padding: EdgeInsets.zero)
+        else if (shown.isEmpty)
+          _empty(context, seg, filtered)
+        else
+          for (var i = 0; i < shown.length; i++)
+            Padding(
+              padding: i == shown.length - 1 ? EdgeInsets.zero : const EdgeInsets.only(bottom: AppSpace.sm),
+              child: HubRowCard(
+                row: shown[i],
+                now: now,
+                busy: busy.contains(shown[i].key),
+                onTap: () => onOpen(shown[i]),
+                onAction: (a) => onAction(shown[i], a),
+              ),
+            ),
+      ]),
+    );
+    final g = AppSpace.gutter(MediaQuery.sizeOf(context).width);
+    return AppRefresh(
+      onRefresh: onRefresh,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(g, wide ? AppSpace.lg : AppSpace.md, g, AppSpace.xl),
+        children: [card],
+      ),
+    );
   }
 
   /// The first cards follow the hero in; the rest of the list is simply there.
@@ -632,6 +741,96 @@ class HubFilterChips extends StatelessWidget {
 }
 
 // ── one complaint ───────────────────────────────────────────────────────────────────────────────────────────────
+
+/// A student's complaint row (Stu1Comm screen=complaints): the category in a tinted box, the title, a "New reply"
+/// pill, "kind, date", and the status as a pill on the end; a row with an unread reply wears the area's edge.
+class HubStudentRow extends StatelessWidget {
+  const HubStudentRow({super.key, required this.row, required this.now, required this.onTap});
+
+  final HubRow row;
+  final DateTime now;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = c.kit;
+    final r = row;
+    final set = AppAreaScope.of(context);
+    final box = switch (r.category) {
+      'technical' => k.accent(AppAccent.sky),
+      'payment' || 'financial' => k.accent(AppAccent.sun),
+      'course_content' || 'academic' => k.ok,
+      _ => KitTone(c.textMedium, c.inputBg, c.textMedium),
+    };
+    final status = switch (r.status) {
+      HubStatus.open => k.accent(AppAccent.sun),
+      HubStatus.inProgress => k.accent(AppAccent.sky),
+      HubStatus.waiting => k.accent(AppAccent.grape),
+      HubStatus.resolved => k.ok,
+      HubStatus.closed => KitTone(c.textMedium, c.inputBg, c.textMedium),
+    };
+    final place = hubPlaceLabel(r);
+    final meta = [if (place.isNotEmpty) place, hubTimeLabel(r.updatedAt, now)].join(AppConfig.lang == 'ar' ? '، ' : ', ');
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+      decoration: BoxDecoration(color: status.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+      child: Text(hubStatusLabel(r.status, mine: true),
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: status.ink, fontWeight: FontWeight.w600)),
+    );
+    return Semantics(
+      button: true,
+      label: r.title,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: AppRadius.cardAll,
+          onTap: onTap,
+          child: Ink(
+            decoration: BoxDecoration(
+              color: r.unread ? set.tint.withValues(alpha: 0.4) : c.cardBg,
+              borderRadius: AppRadius.cardAll,
+              border: Border.all(color: r.unread ? set.tone.color : k.line, width: r.unread ? AppBorder.strong : AppBorder.hairline),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Row(children: [
+                Container(
+                  width: AppTouch.min,
+                  height: AppTouch.min,
+                  decoration: BoxDecoration(color: box.tint, borderRadius: BorderRadius.circular(AppRadius.control)),
+                  child: Icon(_categoryIcon(r.category), size: AppIconSize.md, color: box.ink),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  flex: 3,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(r.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: AppType.bodyStrong(context).copyWith(color: r.status.active ? c.textDark : c.textMedium)),
+                    if (r.unread) ...[
+                      const SizedBox(height: AppSpace.xxs),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                        decoration: BoxDecoration(color: k.error.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                        child: Text('sc_chub_new_reply'.tr, style: AppType.meta(context).copyWith(color: k.error.ink, fontWeight: FontWeight.w600)),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpace.xxs),
+                    Text(appDigits(meta), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                  ]),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                // the status gives way on a narrow phone (it ellipsizes) rather than squeezing the title out
+                Flexible(flex: 2, child: Align(alignment: AlignmentDirectional.centerEnd, child: pill)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 
 class HubRowCard extends StatelessWidget {
   const HubRowCard({super.key, required this.row, required this.now, required this.onTap, required this.onAction, this.busy = false});

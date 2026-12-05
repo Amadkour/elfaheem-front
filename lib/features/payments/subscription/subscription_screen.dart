@@ -156,11 +156,13 @@ class _ViewState extends State<_View> {
     final isAr = AppConfig.lang == 'ar';
 
     Widget body;
-    var scrollable = false; // the plans list scrolls by itself; the status cards are laid out by AppRefresh
+    var framed = true; // loading and a failed load stand alone; every other state is a card under the hero
     if (!p.loaded) {
       body = const AppListSkeleton(withAvatar: false);
+      framed = false;
     } else if (p.error != null && p.plans.isEmpty) {
       body = AppErrorState(message: p.error!, onRetry: p.load);
+      framed = false;
     } else if (p.hasAccess && p.required && p.active != null) {
       body = _Status(
         icon: Icons.verified_rounded,
@@ -217,16 +219,17 @@ class _ViewState extends State<_View> {
           ? 'bank_transfer'
           : (method == 'bank_transfer' && p.transfer['bank_transfer_enabled'] != true ? 'instapay' : method);
       final rejected = p.last != null && '${p.last!['status']}' == 'rejected';
-      scrollable = true;
       // ONE entrance (system.md §6): the intro block leads, the plans follow it once; the payment part answers a
       // choice, so it is simply there
       Widget enter(int i, Widget w) => AppReveal(index: i, group: 'subscription', child: w);
-      body = ListView(
-        padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.xl),
-        children: [
-          AppWidthBox(
+      final intro = p.reason == 'organization' || rejected;
+      body = AppWidthBox(
             width: AppWidth.form,
+            gutters: false,
+            child: AppCard(
+            padding: AppSpace.card,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (intro) ...[
               enter(
                 0,
                 _Intro(
@@ -240,6 +243,10 @@ class _ViewState extends State<_View> {
                 ),
               ),
               const SizedBox(height: AppSpace.lg),
+              ],
+              // Stu2Money state=choose: "Choose your plan" heads the card
+              Text('sd2_sub_choose'.tr, style: AppType.pageTitle(context)),
+              const SizedBox(height: AppSpace.md),
               for (var i = 0; i < p.plans.length; i++)
                 ParentComponent(
                   featureKey: 'subscription.plans',
@@ -360,8 +367,7 @@ class _ViewState extends State<_View> {
               ),
             ]),
           ),
-        ],
-      );
+          );
     }
 
     return Directionality(
@@ -373,16 +379,26 @@ class _ViewState extends State<_View> {
           showBack: Navigator.of(context).canPop(),
           actions: [AppRefreshAction(onRefresh: p.load), const HelpInfoButton(pageId: 'account.subscription')],
         ),
-        // redesign S-D (Stu2Money `screen=subscribe`): the money hero over the plans and the request's state
-        body: SdHeroColumn(
-          title: 'sub_title'.tr,
-          subtitle: 'sd_sub_sub'.tr,
-          icon: Icons.workspace_premium_outlined,
-          child: p.loaded ? AppRefresh(onRefresh: p.load, scrollable: scrollable, child: body) : body,
+        // redesign S-D (Stu2Money `screen=subscribe`): the money hero, the plans or the request's state in one card
+        // riding up over it
+        body: SdArea(
+          area: AppArea.money,
+          child: framed ? _framed(context, body, refresh: p.load) : body,
         ),
       ),
     );
   }
+}
+
+/// [body] riding up over the subscription hero, in one scroll (pull to refresh once loaded).
+Widget _framed(BuildContext context, Widget body, {Future<void> Function()? refresh}) {
+  final list = ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
+    AppHeroOverlap(
+      hero: AppHero(title: 'sub_title'.tr, subtitle: 'sd_sub_sub'.tr, wipe: false),
+      body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: body),
+    ),
+  ]);
+  return refresh == null ? list : AppRefresh(onRefresh: refresh, child: list);
 }
 
 /// The paywall's opening block: the one tinted surface of the page (peach), the editorial title, who asks for the
@@ -536,16 +552,14 @@ class _Status extends StatelessWidget {
   final String subtitle;
   final Widget action;
 
-  /// The comfortable measure of the state's text.
-  static const double _measure = 420;
-
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
+    return AppWidthBox(
+      width: AppWidth.form,
+      gutters: false,
+      child: AppCard(
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.xl),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _measure),
+        child: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             AppStatePlate(icon: icon, tone: tone, accent: accent),
             const SizedBox(height: AppSpace.lg),

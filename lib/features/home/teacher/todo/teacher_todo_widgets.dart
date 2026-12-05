@@ -61,7 +61,7 @@ String todoActionLabel(TodoItem x) => switch (x.kind) {
       'attendance_missing' => 'todo_do_attendance'.tr,
       'materials_missing' => 'todo_do_materials'.tr,
       'recording_missing' => 'todo_do_upload'.tr,
-      'at_risk' => 'todo_do_students'.tr,
+      'at_risk' => 't1_hm_open_course'.tr,
       'conflict' => 'todo_do_calendar'.tr,
       'quiet_course' => 'todo_do_plan'.tr,
       _ => 'todo_do_open'.tr,
@@ -206,15 +206,16 @@ class TodoRow extends StatelessWidget {
           ],
         ]),
         const SizedBox(height: AppSpace.xs),
-        Text(x.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark, height: 1.3)),
+        Text(x.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(height: 1.35)),
         if (x.why.isNotEmpty) ...[
           const SizedBox(height: AppSpace.xxs),
           Text(x.why, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.4)),
         ],
-        if (x.students.isNotEmpty) ...[const SizedBox(height: AppSpace.sm), _Students(students: x.students, total: x.count)],
-        if ((x.courseName ?? '').isNotEmpty || x.returned) ...[
-          const SizedBox(height: AppSpace.sm),
-          Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        if (x.students.isNotEmpty) ...[const SizedBox(height: AppSpace.sm), TodoStudentChips(students: x.students, total: x.count)],
+        const SizedBox(height: AppSpace.sm),
+        // Tea1Home todo: the course at the start and "More" beside it; the one action under them at the end
+        Builder(builder: (context) {
+          final course = Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if ((x.courseName ?? '').isNotEmpty)
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: _Chip._maxWidth),
@@ -225,13 +226,14 @@ class TodoRow extends StatelessWidget {
                 ]),
               ),
             if (x.returned) _Chip(text: 'todo_returned'.tr, icon: Icons.replay_rounded, color: c.textMedium),
-          ]),
-        ],
-        const SizedBox(height: AppSpace.sm),
-        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          if (onMenu != null) _MoreMenu(onMenu: busy ? null : onMenu!),
-          if (onOpen != null) AppButton.primary(label: todoActionLabel(x), size: AppButtonSize.sm, onPressed: busy ? null : onOpen),
-        ]),
+          ]);
+          final more = onMenu == null ? null : _MoreMenu(onMenu: busy ? null : onMenu!);
+          final act = onOpen == null ? null : AppButton.primary(label: todoActionLabel(x), size: AppButtonSize.sm, onPressed: busy ? null : onOpen);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [Expanded(child: course), if (more != null) ...[const SizedBox(width: AppSpace.sm), Flexible(child: more)]]),
+            if (act != null) ...[const SizedBox(height: AppSpace.sm), Align(alignment: AlignmentDirectional.centerEnd, child: act)],
+          ]);
+        }),
       ]),
     );
     return AnimatedOpacity(
@@ -248,12 +250,12 @@ class TodoRow extends StatelessWidget {
           body,
           if (x.priority != 'low')
             PositionedDirectional(
-              end: 0,
+              start: 0,
               top: AppSpace.md,
               child: Container(
                 width: AppSpace.xxs,
                 height: AppSpace.xl,
-                decoration: BoxDecoration(color: tone, borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(AppSpace.xxs))),
+                decoration: BoxDecoration(color: tone, borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(AppSpace.xxs))),
               ),
             ),
         ]),
@@ -579,5 +581,181 @@ class _SummaryTile extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The kind's glyph tone on the home tile (Tea1Home): urgent work in the danger tint, "soon" in the warning tint, the
+/// rest quiet.
+Color todoWellTone(BuildContext context, String priority) {
+  final c = context.colors;
+  return switch (priority) {
+    'high' => c.danger,
+    'medium' => c.warning,
+    _ => c.textMedium,
+  };
+}
+
+/// One to-do on the home (Tea1Home "مهامك"): the kind's glyph in its priority's tint, the priority pill and "course,
+/// age" on one line, the title, the evidence, the students who need a word (at_risk), and ONE action: a full-width
+/// button under the text on a phone, a compact one at the end on a wide card (filled for urgent work, outlined for the
+/// rest). The priority's stripe sits on the start edge. Done / snooze / dismiss stay one tap away in the corner ⋯.
+class TodoHomeTile extends StatelessWidget {
+  const TodoHomeTile({super.key, required this.item, this.onOpen, this.onMenu, this.wide = false, this.busy = false});
+
+  final TodoItem item;
+  final VoidCallback? onOpen;
+  final ValueChanged<TodoMenu>? onMenu;
+
+  /// The wide card: the action at the end, beside the text.
+  final bool wide;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final x = item;
+    final tone = todoWellTone(context, x.priority);
+    final tint = appTintOn(context, tone);
+    final age = todoAgeLabel(x.at);
+    final meta = [if ((x.courseName ?? '').isNotEmpty) x.courseName!, ?age].join(AppConfig.lang == 'ar' ? '، ' : ', ');
+    final urgent = x.priority == 'high';
+    final action = onOpen == null
+        ? null
+        : urgent
+            ? AppButton.primary(label: todoActionLabel(x), size: AppButtonSize.sm, expand: !wide, onPressed: busy ? null : onOpen)
+            : AppButton.secondary(label: todoActionLabel(x), size: AppButtonSize.sm, expand: !wide, onPressed: busy ? null : onOpen);
+    final menu = onMenu == null ? null : _MenuPopup(onMenu: busy ? null : onMenu, icon: Icon(Icons.more_horiz_rounded, color: c.textLight, size: AppIconSize.md));
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(
+          child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            _Chip(text: todoPriorityLabel(x.priority), color: tone, strong: true),
+            if (meta.isNotEmpty) Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),
+          ]),
+        ),
+        if (menu != null) SizedBox.square(dimension: AppSpace.lg, child: OverflowBox(maxWidth: AppTouch.min, maxHeight: AppTouch.min, child: menu)),
+      ]),
+      const SizedBox(height: AppSpace.xs),
+      Text(x.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark, height: 1.3)),
+      if (x.why.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.xxs),
+        Text(x.why, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium, height: 1.5)),
+      ],
+      if (x.students.isNotEmpty) ...[const SizedBox(height: AppSpace.sm), TodoStudentChips(students: x.students, total: x.count)],
+    ]);
+    final glyph = Container(
+      width: AppDashSize.glyph,
+      height: AppDashSize.glyph,
+      decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      child: Icon(todoHomeIcon(x.kind), size: AppIconSize.md, color: appInkOn(context, tone, tint)),
+    );
+    final body = Padding(
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: wide
+          ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              glyph,
+              const SizedBox(width: AppSpace.sm),
+              Expanded(child: text),
+              if (action != null) ...[const SizedBox(width: AppSpace.md), action],
+            ])
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                glyph,
+                const SizedBox(width: AppSpace.sm),
+                Expanded(child: text),
+              ]),
+              if (action != null) ...[const SizedBox(height: AppSpace.md), action],
+            ]),
+    );
+    return AnimatedOpacity(
+      opacity: busy ? 0.5 : 1,
+      duration: AppMotion.of(context).fast,
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.cardBg2,
+          borderRadius: AppRadius.cardAll,
+          border: Border.all(color: c.divider, width: AppBorder.hairline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(children: [
+          body,
+          if (x.priority != 'low')
+            PositionedDirectional(
+              start: 0,
+              top: AppSpace.md,
+              bottom: AppSpace.md,
+              child: Container(
+                width: AppSpace.xxs,
+                decoration: BoxDecoration(color: tone, borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(AppSpace.xxs))),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The home tile's glyph per kind (Tea1Home: a pen to grade, a clipboard for attendance, people, a paperclip for files).
+IconData todoHomeIcon(String kind) => switch (kind) {
+      'grading' || 'exam_grading' => Icons.edit_outlined,
+      'attendance_missing' => Icons.assignment_turned_in_outlined,
+      'at_risk' || 'low_engagement' => Icons.people_outline_rounded,
+      'materials_missing' => Icons.attach_file_rounded,
+      _ => todoKindIcon(kind),
+    };
+
+/// at_risk on the home: one pill per student — the initial in a coloured disc, "name," and why in the warning ink.
+class TodoStudentChips extends StatelessWidget {
+  const TodoStudentChips({super.key, required this.students, required this.total});
+  final List<TodoStudent> students;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tones = [c.primary, c.warning, c.success, c.accent2];
+    final shown = students.take(5).toList();
+    final more = total - shown.length;
+    final why = appInk(context, c.warning);
+    return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+      for (final (i, s) in shown.indexed)
+        Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xxs, AppSpace.xxs, AppSpace.sm, AppSpace.xxs),
+          decoration: BoxDecoration(
+            color: c.cardBg,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(color: c.divider, width: AppBorder.hairline),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: AppSpace.lg,
+              height: AppSpace.lg,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: tones[i % tones.length], shape: BoxShape.circle),
+              child: Text(s.name.trim().isEmpty ? '' : s.name.trim().characters.first,
+                  style: AppType.meta(context).copyWith(color: appInkOnFill(context, tones[i % tones.length]), fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(width: AppSpace.xs),
+            Flexible(
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: '${s.name}${AppConfig.lang == 'ar' ? '،' : ','} ', style: AppType.meta(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                  TextSpan(text: s.reasons.map(todoReasonLabel).join(' · '), style: AppType.meta(context).copyWith(color: why, fontWeight: FontWeight.w600)),
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ]),
+        ),
+      if (more > 0)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+          child: Text(
+            countText(more, ar1: 'وطالب آخر', ar2: 'وطالبان آخران', arFew: 'و{n} طلاب آخرين', arMany: 'و{n} طالبًا آخر', en1: 'and 1 more', en: 'and {n} more'),
+            style: AppType.meta(context),
+          ),
+        ),
+    ]);
   }
 }

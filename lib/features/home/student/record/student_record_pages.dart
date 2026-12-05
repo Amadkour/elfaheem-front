@@ -163,23 +163,86 @@ class _TwoListsPageState extends State<_TwoListsPage> {
     final me = context.select<MyAuthProvider, int?>((a) => a.currentUser?.id);
     return SdArea(area: AppArea.me, child: BasePage(
       key: ValueKey(widget.pageKey),
-      useWebCard: true,
-      width: AppWidth.wide,
       appBar: ScreenAppBar(title: widget.title),
-      child: SdHeroColumn(title: widget.title, subtitle: widget.pageKey.contains('money') ? 'sd_h_payments_d'.tr : 'sd_h_grades_d'.tr, icon: Icons.workspace_premium_outlined, child: SafeArea(
+      // Stu2Profile screen=grades: the hero, and ONE card riding up over its edge with the switch at its head and the
+      // list filling the rest of the window (the list keeps its own scrolling)
+      child: SafeArea(
         bottom: false,
         child: me == null
             ? const SizedBox.shrink()
-            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-                  child: AppTabs(items: widget.tabs, index: _tab, onChanged: (i) => setState(() => _tab = i), expand: true),
+            : _HeroFill(
+                hero: AppHero(
+                  title: widget.title,
+                  subtitle: widget.pageKey.contains('money') ? 'sd_h_payments_d'.tr : 'sd_h_grades_d'.tr,
                 ),
-                Expanded(child: KeyedSubtree(key: ValueKey('${widget.pageKey}.$_tab'), child: widget.builder(context, _tab, me))),
-              ]),
-      )),
+                body: LayoutBuilder(builder: (context, box) {
+                  final side = AppSpace.gutter(box.maxWidth);
+                  return Padding(
+                    padding: EdgeInsets.fromLTRB(side, 0, side, AppSpace.md),
+                    child: AppWidthBox(
+                      width: AppWidth.wide,
+                      gutters: false,
+                      child: AppCard(
+                        padding: const EdgeInsets.fromLTRB(0, AppSpace.md, 0, 0),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: AppTabs(
+                                items: widget.tabs,
+                                index: _tab,
+                                onChanged: (i) => setState(() => _tab = i),
+                                expand: box.maxWidth < 600,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: KeyedSubtree(key: ValueKey('${widget.pageKey}.$_tab'), child: widget.builder(context, _tab, me)),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+      ),
     ));
   }
+}
+
+/// The hero on top and [body] riding up over its lower edge, the body filling the rest of the window (for a body that
+/// scrolls on its own, where [SdHeroList] cannot hold it).
+class _HeroFill extends StatelessWidget {
+  const _HeroFill({required this.hero, required this.body});
+
+  final Widget hero;
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) => CustomMultiChildLayout(
+        delegate: _HeroFillLayout(AppHeroOverlap.defaultOverlap(context)),
+        // the hero inside an AppHeroOverlap of its own, so it keeps the bottom room the card rides up over
+        children: [LayoutId(id: 0, child: AppHeroOverlap(hero: hero, body: const SizedBox.shrink())), LayoutId(id: 1, child: body)],
+      );
+}
+
+class _HeroFillLayout extends MultiChildLayoutDelegate {
+  _HeroFillLayout(this.overlap);
+
+  final double overlap;
+
+  @override
+  void performLayout(Size size) {
+    final hero = layoutChild(0, BoxConstraints(minWidth: size.width, maxWidth: size.width, maxHeight: size.height));
+    final top = (hero.height - overlap).clamp(0.0, size.height);
+    layoutChild(1, BoxConstraints.tightFor(width: size.width, height: size.height - top));
+    positionChild(0, Offset.zero);
+    positionChild(1, Offset(0, top));
+  }
+
+  @override
+  bool shouldRelayout(_HeroFillLayout old) => old.overlap != overlap;
 }
 
 /// Grades and certificates.

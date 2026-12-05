@@ -12,11 +12,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdText;
 import 'package:provider/provider.dart';
 
 import 'admin_common.dart';
-import 'admin_page.dart';
-import 'adm_kit.dart' show AdmPage;
+import 'adm_kit.dart' show admRole;
+import 'sup/sup_kit.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/teachers/teachers_api.dart' show TeachersApi;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart'
@@ -217,105 +219,160 @@ class _AdminRequiredDocumentsPageState extends State<AdminRequiredDocumentsPage>
         ),
       );
 
-  Widget _summary() {
-    final requiredActive = _items.where((e) => asBool(e['is_required']) && asBool(e['is_active'])).length;
-    final active = _items.where((e) => asBool(e['is_active'])).length;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        Text('doc_intro'.tr, style: AppType.meta(context)),
-        AppStatusBadge(label: trp('doc_count', {'n': _items.length}), tone: AppTone.neutral),
-        AppStatusBadge(label: trp('doc_active_count', {'n': active}), tone: AppTone.success),
-        AppStatusBadge(label: trp('doc_required_count', {'n': requiredActive}), tone: AppTone.warning),
+  /// One document of the list (the reference's `.rd-row`): move up / down, the icon box, the title with its two
+  /// states and how many uploaded it, the rules line; the two switches and Edit / Delete at the end.
+  Widget _row(Map<String, dynamic> d, int i, {required bool wide}) {
+    final c = context.colors;
+    final tone = c.kit.accent(AppAccent.sky);
+    final required = asBool(d['is_required']), active = asBool(d['is_active']);
+    final other = _otherTitle(d);
+    final arrows = Column(mainAxisSize: MainAxisSize.min, children: [
+      AppIconButton(
+        key: ValueKey('doc.up.${d['id']}'),
+        icon: Icons.keyboard_arrow_up_rounded,
+        tooltip: t('تحريك لأعلى', 'Move up'),
+        onPressed: i > 0 ? () => _move(i, i - 1) : null,
+      ),
+      AppIconButton(
+        key: ValueKey('doc.down.${d['id']}'),
+        icon: Icons.keyboard_arrow_down_rounded,
+        tooltip: t('تحريك لأسفل', 'Move down'),
+        onPressed: i < _items.length - 1 ? () => _move(i, i + 1) : null,
+      ),
+    ]);
+    final switches = Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      for (final (key, label) in [('is_required', 'doc_required'.tr), ('is_active', 'doc_active'.tr)])
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(label, style: AppType.meta(context)),
+          _toggleCell(d, key, label),
+        ]),
+    ]);
+    final buttons = Row(mainAxisSize: MainAxisSize.min, children: [
+      AppIconButton(icon: Icons.edit_outlined, tooltip: t('تعديل', 'Edit'), onPressed: () => _edit(d)),
+      AppIconButton(icon: Icons.delete_outline_rounded, tooltip: 'delete'.tr, onPressed: () => _delete(d)),
+    ]);
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(_title(d), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+      if (other.isNotEmpty) Text(other, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+      const SizedBox(height: AppSpace.xxs),
+      Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        AppStatusBadge(
+            label: required ? 'a2g_doc_required'.tr : 'a2g_doc_optional'.tr,
+            tone: required ? AppTone.success : AppTone.neutral,
+            dense: true),
+        AppStatusBadge(
+            label: active ? 'a2g_doc_on'.tr : 'a2g_doc_off'.tr,
+            tone: active ? AppTone.info : AppTone.neutral,
+            dense: true),
+        Text(mdText('a2g_doc_uploads', {'n': '${asInt(d['uploads'])}'}), style: AppType.meta(context)),
       ]),
+      Text(_rules(d), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+    ]);
+    return InkWell(
+      key: ValueKey('doc.row.${d['id']}'),
+      borderRadius: BorderRadius.circular(AppRadius.tile),
+      onTap: () => _edit(d),
+      child: Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xxs, AppSpace.xs, AppSpace.sm, AppSpace.xs),
+        decoration: BoxDecoration(
+          color: c.cardBg,
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          border: Border.all(color: c.kit.line, width: AppBorder.hairline),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            arrows,
+            AppSpace.gapXs,
+            Container(
+              width: AppIconSize.xl,
+              height: AppIconSize.xl,
+              decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.control)),
+              child: Icon(docIcon(d['icon_name'] as String?), size: AppIconSize.sm, color: tone.ink),
+            ),
+            AppSpace.gapSm,
+            Expanded(child: text),
+            if (wide) ...[AppSpace.gapSm, switches],
+            buttons,
+          ]),
+          if (!wide) Padding(padding: const EdgeInsetsDirectional.only(start: AppTouch.min), child: switches),
+        ]),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     context.watch<LangProvider>(); // whole page re-translates when the language changes
-    final c = context.colors;
-    return AdmPage(
-      kicker: 'a1_teachers'.tr,
-      helpPageId: 'admin.teacher_documents',
+    final requiredActive = _items.where((e) => asBool(e['is_required']) && asBool(e['is_active'])).length;
+    final active = _items.where((e) => asBool(e['is_active'])).length;
+    final uploads = _items.fold<int>(0, (s, e) => s + asInt(e['uploads']));
+    final ready = !_loading && _error == null;
+    final Widget list;
+    if (_loading) {
+      list = const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
+    } else if (_error != null) {
+      list = AppErrorState(message: appErrorMessage(_error), onRetry: _load);
+    } else if (_items.isEmpty) {
+      list = AppEmpty(icon: Icons.note_add_rounded, title: 'doc_empty'.tr);
+    } else {
+      list = LayoutBuilder(
+        builder: (context, box) {
+          final wide = box.maxWidth >= AppWidth.strip * 1.3;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < _items.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppSpace.xs),
+              _row(_items[i], i, wide: wide),
+            ],
+          ]);
+        },
+      );
+    }
+    // redesign A2 (AdmTeachers, required documents): the role's hero with how many documents and how many of them are
+    // required, the four figures, then the list in one card in the order the teacher sees it
+    return SupPage(
+      role: admRole(context),
       title: 'required_documents_title'.tr,
-      icon: Icons.folder_shared_rounded,
-      onRefresh: _loading ? null : () => _load(silent: true),
+      kicker: 'required_documents_title'.tr,
+      helpPageId: 'admin.teacher_documents',
+      headline: ready
+          ? mdText('a2g_docs_head', {
+              'n': countText(_items.length,
+                  ar0: 'ما فيه مستندات', ar1: 'مستند واحد', ar2: 'مستندان', arFew: '{n} مستندات', arMany: '{n} مستندًا',
+                  en0: 'No documents', en1: 'One document', en: '{n} documents'),
+              'm': '$requiredActive',
+            })
+          : 'required_documents_title'.tr,
+      line: 'a2g_docs_line'.tr,
+      width: AppWidth.content,
       updatedAt: _loadedAt,
-      // ONE "add" button: the header's (the empty state only explains)
-      primaryAction: AppButton.primary(
-        label: 'doc_add'.tr,
-        icon: Icons.add_rounded,
-        onPressed: _loading || _error != null ? null : () => _edit(),
-      ),
-      body: Padding(
-        padding: AdminPage.bodyPadding(context),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (!_loading && _error == null && _items.isNotEmpty) _summary(),
-          Expanded(
-            child: AppDataTable<Map<String, dynamic>>(
-              state: _loading
-                  ? AppTableState.loading
-                  : _error != null
-                      ? AppTableState.error
-                      : AppTableState.ready,
-              errorText: appErrorMessage(_error),
-              onRetry: _load,
-              rows: _items,
-              empty: AppEmpty(icon: Icons.note_add_rounded, title: 'doc_empty'.tr),
-              onRowTap: _edit,
-              columns: [
-                AppTableColumn<Map<String, dynamic>>(
-                  key: 'title',
-                  label: t('المستند', 'Document'),
-                  primary: true,
-                  flex: 3,
-                  cell: (context, d) {
-                    final other = _otherTitle(d);
-                    return Row(children: [
-                      Icon(docIcon(d['icon_name'] as String?), color: c.primary, size: AppIconSize.lg),
-                      AppSpace.gapSm,
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                          Text(_title(d), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
-                          if (other.isNotEmpty) Text(other, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                          Text(_rules(d), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                        ]),
-                      ),
-                    ]);
-                  },
-                ),
-                AppTableColumn<Map<String, dynamic>>(
-                  key: 'required',
-                  label: 'doc_required'.tr,
-                  cell: (context, d) => _toggleCell(d, 'is_required', 'doc_required'.tr),
-                ),
-                AppTableColumn<Map<String, dynamic>>(
-                  key: 'active',
-                  label: 'doc_active'.tr,
-                  cell: (context, d) => _toggleCell(d, 'is_active', 'doc_active'.tr),
-                ),
-                AppTableColumn<Map<String, dynamic>>.text(
-                  key: 'uploads',
-                  label: t('المرفوعات', 'Uploads'),
-                  numeric: true,
-                  text: (d) => '${asInt(d['uploads'])}',
-                ),
-              ],
-              rowActions: (d) {
-                final i = _items.indexOf(d);
-                return [
-                  AppRowAction(icon: Icons.edit_rounded, label: t('تعديل', 'Edit'), onTap: () => _edit(d)),
-                  AppRowAction(icon: Icons.delete_outline_rounded, label: 'delete'.tr, danger: true, onTap: () => _delete(d)),
-                  if (i > 0) AppRowAction(icon: Icons.arrow_upward_rounded, label: t('تحريك لأعلى', 'Move up'), onTap: () => _move(i, i - 1)),
-                  if (i >= 0 && i < _items.length - 1)
-                    AppRowAction(icon: Icons.arrow_downward_rounded, label: t('تحريك لأسفل', 'Move down'), onTap: () => _move(i, i + 1)),
-                ];
-              },
-            ),
-          ),
-        ]),
-      ),
+      onRefresh: _loading ? null : () => _load(silent: true),
+      // ONE "add" button: the hero's (the empty state only explains)
+      actions: [
+        AppButton.hot(
+          label: 'doc_add'.tr,
+          icon: Icons.add_rounded,
+          onPressed: _loading || _error != null ? null : () => _edit(),
+        ),
+      ],
+      stats: [
+        if (ready) ...[
+          AppHeroStat(value: '${_items.length}', label: 'a2g_docs_stat_all'.tr),
+          AppHeroStat(value: '$requiredActive', label: 'a2g_doc_required'.tr),
+          AppHeroStat(value: '$active', label: 'a2g_doc_on'.tr),
+          AppHeroStat(value: '$uploads', label: 'a2g_docs_stat_uploads'.tr),
+        ],
+      ],
+      body: ListView(padding: SupPage.bodyPadding(context), children: [
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('a2g_docs_card'.tr, style: AppType.section(context)),
+            const SizedBox(height: AppSpace.xxs),
+            Text('doc_intro'.tr, style: AppType.meta(context)),
+            const SizedBox(height: AppSpace.sm),
+            list,
+          ]),
+        ),
+      ]),
     );
   }
 }

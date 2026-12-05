@@ -26,7 +26,14 @@ import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoin
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult, engineCall;
+import 'sup/sup_home_body.dart' show supMoney;
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_a.dart' show SupFigureGrid;
+import 'sup/sup_parts_d.dart'
+    show SupBanner, SupBannerTone, SupConsequence, SupGrid, SupOptionCard, SupPanel, showSupConfirm, supRoleTone, supUnsavedText;
+import 'admin_fees_page.dart' show AdminFeesPage;
+import 'admin_finance_page.dart' show AdminFinancePage;
+import 'admin_payouts_page.dart' show AdminPayoutsPage;
 import 'admin_common.dart' show asBool, asDouble, asInt, asMap, asMapList, asStr, asStrOrNull, isSuperNow, money, shortDateTime, t;
 
 // ── shared pure helpers (also used by the feedback / RAG library screens) ───────────────────────────────────────
@@ -530,10 +537,14 @@ class _AdminMoneyPageState extends State<AdminMoneyPage> {
 /// The fee-policy editor with its own load / save / reset (reused by [AdminMoneyPage] and the Fees page).
 /// [onDirty] reports whether the form holds unsaved changes; [footer] is drawn under the form.
 class FeePolicyTab extends StatefulWidget {
-  const FeePolicyTab({super.key, required this.superAdmin, this.onDirty, this.footer = const []});
+  const FeePolicyTab({super.key, required this.superAdmin, this.onDirty, this.footer = const [], this.aside});
   final bool superAdmin;
   final ValueChanged<bool>? onDirty;
   final List<Widget> footer;
+
+  /// A card beside the form on a wide body (under it on a phone), rebuilt with the form's unsaved draft (null before
+  /// any edit): the Fees page's worked example.
+  final Widget Function(FeePolicyDraft? draft)? aside;
   @override
   State<FeePolicyTab> createState() => FeePolicyTabState();
 }
@@ -541,6 +552,7 @@ class FeePolicyTab extends StatefulWidget {
 class FeePolicyTabState extends State<FeePolicyTab> {
   final _api = MoneyP8Api();
   FeePolicy? _policy;
+  FeePolicyDraft? _draft;
   bool _loading = true, _busy = false;
   String? _error;
 
@@ -558,24 +570,35 @@ class FeePolicyTabState extends State<FeePolicyTab> {
     setState(() {
       _loading = false;
       _error = r.ok ? null : feeCodeText(r.code, r.message);
-      if (r.ok) _policy = FeePolicy.fromJson(asMap(r.map['policy']));
+      if (r.ok) {
+        _policy = FeePolicy.fromJson(asMap(r.map['policy']));
+        _draft = null;
+      }
     });
   }
 
   Future<void> _save(FeePolicyDraft d) async {
-    // the policy applies to every LATER payment: the confirm states exactly what changes
+    // the policy applies to every LATER payment: the confirm states exactly what changes (SupPricing 027)
     final old = _policy;
     final lines = <String>[
-      if (old == null || old.feeBearer != d.bearer)
-        '${t('متحمل الرسوم', 'Fee bearer')}: ${old == null ? '—' : feeBearerText(old.feeBearer)} \u2192 ${feeBearerText(d.bearer)}',
-      if (d.bearer == 'split' && (old == null || old.feeBearer != 'split' || numText(old.studentShare * 100) != numText(parseNum(d.share))))
-        '${t('حصة الطالب', 'Student share')}: ${numText(parseNum(d.share))}%',
+      if (old == null || old.feeBearer != d.bearer || (d.bearer == 'split' && numText(old.studentShare * 100) != numText(parseNum(d.share))))
+        d.bearer == 'split'
+            ? 'a2i_pol_split_line'.tr.replaceAll('{s}', numText(parseNum(d.share))).replaceAll('{t}', numText(100 - (parseNum(d.share) ?? 0)))
+            : '${t('متحمل الرسوم', 'Fee bearer')}: ${old == null ? '—' : feeBearerText(old.feeBearer)} \u2192 ${feeBearerText(d.bearer)}',
       if (old == null || old.vatOn != d.vatOn)
         '${t('أساس الضريبة', 'VAT base')}: ${old == null ? '—' : vatBaseText(old.vatOn)} \u2192 ${vatBaseText(d.vatOn)}',
     ];
-    final ok = await appConfirm(
+    final ok = await showSupConfirm(
       context,
-      message: '${lines.isEmpty ? t('لا تغيير في القيم.', 'No value changes.') : lines.join('\n')}\n\n${t('تنطبق السياسة على كل عملية دفع قادمة. حفظ؟', 'The policy applies to every later payment. Save?')}',
+      title: 'a2i_pol_confirm_title'.tr,
+      message: 'a2i_pol_confirm_msg'.tr,
+      icon: Icons.percent_rounded,
+      confirmLabel: 'a2i_pol_confirm_ok'.tr,
+      consequences: [
+        if (lines.isEmpty) SupConsequence(t('لا تغيير في القيم.', 'No value changes.')),
+        for (final l in lines) SupConsequence(l),
+        SupConsequence('a2i_pol_prices_change'.tr, warn: true),
+      ],
     );
     if (!ok || !mounted) return;
     setState(() => _busy = true);
@@ -607,25 +630,46 @@ class FeePolicyTabState extends State<FeePolicyTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const AppListSkeleton(items: 3, withAvatar: false);
+    final pad = SupPage.bodyPadding(context);
+    if (_loading) return ListView(padding: pad, children: const [AppListSkeleton(items: 3, withAvatar: false)]);
     if (_policy == null) {
-      return AppEmpty(icon: Icons.error_outline_rounded, title: _error ?? t('تعذر التحميل', 'Could not load'), actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load);
+      return ListView(padding: pad, children: [
+        AppEmpty(icon: Icons.error_outline_rounded, title: _error ?? t('تعذر التحميل', 'Could not load'), actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load),
+      ]);
     }
-    return ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
-      AppCard(
-        padding: const EdgeInsets.all(AppSpace.md),
-        child: FeePolicyForm(
-            key: ValueKey('${_policy!.feeBearer}${_policy!.studentShare}${_policy!.vatOn}'),
-            policy: _policy!, readOnly: !widget.superAdmin, busy: _busy, onSave: _save, onReset: _policy!.isDefault ? null : _reset, onDirty: widget.onDirty),
-      ),
-      ...widget.footer,
-    ]);
+    final form = FeePolicyForm(
+        key: ValueKey('${_policy!.feeBearer}${_policy!.studentShare}${_policy!.vatOn}'),
+        policy: _policy!,
+        readOnly: !widget.superAdmin,
+        busy: _busy,
+        onSave: _save,
+        onReset: _policy!.isDefault ? null : _reset,
+        onDirty: widget.onDirty,
+        onDraft: widget.aside == null ? null : (d) => setState(() => _draft = d));
+    final aside = widget.aside?.call(_draft);
+    return LayoutBuilder(builder: (context, box) {
+      final wide = aside != null && box.maxWidth >= AppWidth.reading.max;
+      return ListView(padding: pad, children: [
+        if (wide)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: form),
+            AppSpace.gapMd,
+            SizedBox(width: AppWidth.control, child: aside),
+          ])
+        else ...[
+          form,
+          if (aside != null) ...[AppSpace.gapMd, aside],
+        ],
+        ...widget.footer,
+      ]);
+    });
   }
 }
 
-/// The platform fee policy editor (presentational — the page owns the calls).
+/// The platform fee policy editor (presentational — the page owns the calls): who bears the fee as four choice cards
+/// (the split one with the student's share on a slider), where VAT applies as three, then Save (SupPricing 026).
 class FeePolicyForm extends StatefulWidget {
-  const FeePolicyForm({super.key, required this.policy, required this.onSave, this.onReset, this.readOnly = false, this.busy = false, this.onDirty});
+  const FeePolicyForm({super.key, required this.policy, required this.onSave, this.onReset, this.readOnly = false, this.busy = false, this.onDirty, this.onDraft});
   final FeePolicy policy;
   final bool readOnly, busy;
   final void Function(FeePolicyDraft draft) onSave;
@@ -633,6 +677,9 @@ class FeePolicyForm extends StatefulWidget {
 
   /// Whether the form differs from [policy] (told on every edit).
   final ValueChanged<bool>? onDirty;
+
+  /// The draft after every edit (a live preview follows it).
+  final ValueChanged<FeePolicyDraft>? onDraft;
 
   @override
   State<FeePolicyForm> createState() => _FeePolicyFormState();
@@ -649,12 +696,30 @@ class _FeePolicyFormState extends State<FeePolicyForm> {
     _share.addListener(_tellDirty);
   }
 
-  void _tellDirty() {
+  int get _changes {
     final p = widget.policy;
-    final dirty = _d.bearer != p.feeBearer ||
-        _d.vatOn != p.vatOn ||
-        (_d.bearer == 'split' && numText(parseNum(_share.text) ?? -1) != numText(p.studentShare * 100));
-    widget.onDirty?.call(dirty);
+    var n = 0;
+    if (_d.bearer != p.feeBearer || (_d.bearer == 'split' && numText(parseNum(_share.text) ?? -1) != numText(p.studentShare * 100))) n++;
+    if (_d.vatOn != p.vatOn) n++;
+    return n;
+  }
+
+  void _tellDirty() {
+    widget.onDirty?.call(_changes > 0);
+    _d.share = _share.text;
+    widget.onDraft?.call(FeePolicyDraft(bearer: _d.bearer, share: _share.text, vatOn: _d.vatOn));
+  }
+
+  void _undo() {
+    final p = widget.policy;
+    setState(() {
+      _d
+        ..bearer = p.feeBearer
+        ..vatOn = p.vatOn;
+      _share.text = numText(p.studentShare * 100);
+      _err = null;
+    });
+    _tellDirty();
   }
 
   @override
@@ -670,36 +735,115 @@ class _FeePolicyFormState extends State<FeePolicyForm> {
     if (e == null) widget.onSave(_d);
   }
 
+  static String _bearerTitle(String b) => switch (b) {
+        'both' => 'a2i_bear_both'.tr,
+        'student' => 'a2i_bear_student'.tr,
+        'teacher' => 'a2i_bear_teacher'.tr,
+        _ => 'a2i_bear_split'.tr,
+      };
+
+  static String _bearerLine(String b) => switch (b) {
+        'both' => 'a2i_bear_both_line'.tr,
+        'student' => 'a2i_bear_student_line'.tr,
+        'teacher' => 'a2i_bear_teacher_line'.tr,
+        _ => 'a2i_bear_split_line'.tr,
+      };
+
+  static String _vatTitle(String v) => switch (v) {
+        'fee' => 'a2i_vat_fee'.tr,
+        'price' => 'a2i_vat_price'.tr,
+        _ => 'a2i_vat_none'.tr,
+      };
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Expanded(child: Text(t('من يتحمل رسوم البوابة؟', 'Who bears the gateway fee?'), style: AppType.section(context).copyWith(color: c.textDark))),
-        if (widget.policy.isDefault) AppBadgePill(t('افتراضي', 'Default'), color: c.textMedium),
-      ]),
-      const SizedBox(height: AppSpace.sm),
-      AppDropdown<String>(
-        value: _d.bearer,
-        decoration: InputDecoration(labelText: t('متحمل الرسوم', 'Fee bearer')),
-        items: [for (final b in feeBearers) DropdownMenuItem(value: b, child: Text(feeBearerText(b), maxLines: 1, overflow: TextOverflow.ellipsis))],
-        onChanged: widget.readOnly ? null : (v) { setState(() => _d.bearer = v ?? 'both'); _tellDirty(); },
+    final tone = supRoleTone(context);
+    final ro = widget.readOnly;
+    final share = (parseNum(_share.text) ?? 50).clamp(0, 100).toDouble();
+    final changes = _changes;
+    final save = AppButton.primary(
+      key: const ValueKey('fee.policy.save'),
+      label: 'a2i_pol_save'.tr,
+      icon: Icons.check_rounded,
+      size: AppButtonSize.sm,
+      busy: widget.busy,
+      onPressed: widget.busy ? null : _submit,
+    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      SupPanel(
+        title: 'a2i_pol_who'.tr,
+        trailing: widget.policy.isDefault ? AppBadgePill(t('افتراضي', 'Default'), color: c.textMedium) : null,
+        children: [
+          SupGrid(columns: 2, min: AppWidth.strip, children: [
+            for (final b in feeBearers)
+              SupOptionCard(
+                title: _bearerTitle(b),
+                subtitle: _bearerLine(b),
+                selected: _d.bearer == b,
+                onTap: ro ? null : () { setState(() => _d.bearer = b); _tellDirty(); },
+              ),
+          ]),
+          if (_d.bearer == 'split')
+            AppCard(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
+                  Expanded(child: Text('a2i_pol_share'.tr, style: AppType.bodyStrong(context))),
+                  Text('${numText(share)}%', textDirection: TextDirection.ltr, style: AppType.bodyStrong(context).copyWith(color: tone.ink)),
+                ]),
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(activeTrackColor: tone.color, thumbColor: c.cardBg, inactiveTrackColor: c.kit.track),
+                  child: Slider(
+                    value: share,
+                    max: 100,
+                    divisions: 20,
+                    label: '${numText(share)}%',
+                    semanticFormatterCallback: (v) => '${'a2i_pol_share'.tr} ${numText(v)}%',
+                    onChanged: ro ? null : (v) => setState(() => _share.text = numText(v)),
+                  ),
+                ),
+                Row(children: [
+                  Expanded(child: Text('a2i_pol_student_pct'.tr.replaceAll('{n}', numText(share)), style: AppType.meta(context))),
+                  Flexible(child: Text('a2i_pol_teacher_pct'.tr.replaceAll('{n}', numText(100 - share)), style: AppType.meta(context))),
+                ]),
+              ]),
+            ),
+        ],
       ),
-      const SizedBox(height: AppSpace.sm),
-      if (_d.bearer == 'split')
-        AppNumberField(controller: _share, label: t('حصة الطالب من الرسوم %', 'Student share of the fee %'), min: 0, max: 100),
-      AppDropdown<String>(
-        value: _d.vatOn,
-        decoration: InputDecoration(labelText: t('أساس الضريبة', 'VAT base')),
-        items: [for (final b in vatBases) DropdownMenuItem(value: b, child: Text(vatBaseText(b), maxLines: 1, overflow: TextOverflow.ellipsis))],
-        onChanged: widget.readOnly ? null : (v) { setState(() => _d.vatOn = v ?? 'fee'); _tellDirty(); },
+      AppSpace.gapMd,
+      SupPanel(
+        title: 'a2i_pol_vat_on'.tr,
+        children: [
+          SupGrid(columns: 3, min: AppWidth.strip, children: [
+            for (final v in vatBases)
+              SupOptionCard(
+                title: _vatTitle(v),
+                selected: _d.vatOn == v,
+                onTap: ro ? null : () { setState(() => _d.vatOn = v); _tellDirty(); },
+              ),
+          ]),
+        ],
       ),
       if (_err != null) Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: draftErrorText(_err!))),
-      if (!widget.readOnly) ...[
-        const SizedBox(height: AppSpace.md),
-        AppPrimaryButton(label: t('حفظ', 'Save'), icon: Icons.check_rounded, busy: widget.busy, onPressed: widget.busy ? null : _submit),
-        if (widget.onReset != null)
-          TextButton.icon(onPressed: widget.busy ? null : widget.onReset, icon: const Icon(Icons.restart_alt_rounded), label: Text(t('استعادة الافتراضي', 'Reset to default'))),
+      if (!ro) ...[
+        AppSpace.gapMd,
+        if (changes > 0)
+          SupBanner(
+            tone: SupBannerTone.warn,
+            text: 'a2i_pol_unsaved'.tr.replaceAll('{n}', supUnsavedText(changes)),
+            action: Row(mainAxisSize: MainAxisSize.min, children: [
+              AppButton.ghost(label: 'a2d_undo'.tr, size: AppButtonSize.sm, onPressed: widget.busy ? null : _undo),
+              AppSpace.gapXs,
+              save,
+            ]),
+          )
+        else
+          Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            if (widget.onReset != null)
+              AppButton.ghost(label: t('استعادة الافتراضي', 'Reset to default'), icon: Icons.restart_alt_rounded, size: AppButtonSize.sm, onPressed: widget.busy ? null : widget.onReset),
+            save,
+          ]),
       ],
     ]);
   }
@@ -1080,59 +1224,125 @@ class _RefundSheetState extends State<RefundSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final o = _out;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.md),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppSheetHeader('${t('استرداد الدفعة', 'Refund payment')} #${widget.paymentId}'),
-        if (o != null) ...[
+    final cur = widget.currency;
+    final typed = parseNum(_amount.text);
+    final sum = typed ?? _remaining;
+    final noneLeft = _remaining != null && _remaining! <= 0.0001;
+    Widget body(List<Widget> children) => Flexible(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.lg, AppSpace.lg),
+            children: children,
+          ),
+        );
+    Widget footer(List<Widget> buttons) => DecoratedBox(
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.md),
+            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: buttons),
+          ),
+        );
+    final err = _err == null
+        ? null
+        : Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _err!));
+    if (o != null) {
+      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        AppSheetHeader(t('استرداد مبلغ', 'Refund an amount'), subtitle: t('النتيجة: تم الاسترداد، أو قيد التأكيد، أو فشل مع السبب', 'The result: refunded, waiting for confirmation, or failed with the reason')),
+        body([
           AppBanner(
               icon: o.pending ? Icons.hourglass_top_rounded : (o.status == 'failed' ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded),
               color: o.pending ? c.warning : (o.status == 'failed' ? c.danger : c.success),
               text: '${refundStatusText(o.status)} — ${money(o.amount, o.currency)}'
                   '${o.pending && o.outcomeUnknown ? '\n${t('لم تؤكد البوابة النتيجة بعد، وستُسوّى تلقائياً. يمكنك التسوية الآن.', 'The gateway has not confirmed yet; it is reconciled automatically. You can reconcile now.')}' : ''}'),
-          if (_err != null) Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _err!)),
-          const SizedBox(height: AppSpace.sm),
+          ?err,
+        ]),
+        footer([
           if (o.pending)
-            AppPrimaryButton(label: t('تسوية مع البوابة', 'Reconcile with the gateway'), icon: Icons.sync_rounded, busy: _busy, onPressed: _busy ? null : _reconcile),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(t('تم', 'Done'))),
-        ] else ...[
-          if (_external != null)
-            Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                child: AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: _external!.text(widget.currency))),
-          if (_refunded > 0.0001)
-            Padding(padding: const EdgeInsets.only(bottom: AppSpace.xxs), child: Text('${t('مسترد سابقاً', 'Already refunded')}: ${money(_refunded, widget.currency)}', style: AppType.label(context).copyWith(color: c.textMedium))),
-          if (_remaining != null)
-            Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: Text('${t('المتبقي القابل للاسترداد', 'Left to refund')}: ${money(_remaining!, widget.currency)}', style: AppType.label(context).copyWith(color: c.textMedium))),
-          AppNumberField(controller: _amount, label: t('المبلغ (فارغ = كل المتبقي)', 'Amount (empty = everything left)'), min: 0, decimals: 2),
-          AppField(controller: _reason, label: t('السبب', 'Reason'), maxLines: 2),
-          if (widget.superAdmin) ...[
-            AppSwitchTile(
-                title: t('استرداد يدوي', 'Manual refund'),
-                subtitle: t('تسجيل استرداد تم خارج النظام دون استدعاء البوابة', 'Record a refund made by hand — the gateway is not called'),
-                value: _d.manual,
-                onChanged: (v) => setState(() {
-                      _d.manual = v;
-                      if (!v) _d.force = false;
-                    })),
-            if (_d.manual)
+            AppButton.primary(label: t('تسوية مع البوابة', 'Reconcile with the gateway'), icon: Icons.sync_rounded, busy: _busy, onPressed: _busy ? null : _reconcile),
+          AppButton.secondary(label: t('تم', 'Done'), onPressed: () => Navigator.pop(context, true)),
+        ]),
+      ]);
+    }
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppSheetHeader(t('استرداد مبلغ', 'Refund an amount'), subtitle: t('النتيجة: تم الاسترداد، أو قيد التأكيد، أو فشل مع السبب', 'The result: refunded, waiting for confirmation, or failed with the reason')),
+      body([
+        if (_external != null)
+          Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.sm),
+              child: AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: _external!.text(cur))),
+        // the payment and what is left to refund (the reference's summary card)
+        Container(
+          padding: const EdgeInsets.all(AppSpace.md),
+          decoration: BoxDecoration(
+            color: c.kit.accent(AppAccent.sky).tint.withValues(alpha: .45),
+            borderRadius: BorderRadius.circular(AppRadius.cardWide),
+            border: Border.all(color: c.divider, width: AppBorder.hairline),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+                [
+                  '${t('عملية', 'Payment')} #${widget.paymentId}',
+                  if (_refunded > 0.0001) '${t('مسترد سابقاً', 'Already refunded')}: ${money(_refunded, cur)}',
+                ].join('، '),
+                style: AppType.meta(context)),
+            if (_remaining != null) ...[
+              const SizedBox(height: AppSpace.xxs),
+              Text('${t('المتبقي القابل للاسترداد الحين', 'Left to refund')}: ${money(_remaining!, cur)}',
+                  style: AppType.section(context).copyWith(color: c.textDark)),
+            ],
+          ]),
+        ),
+        AppSpace.gapMd,
+        AppNumberField(
+            controller: _amount,
+            label: t('المبلغ (فارغ = كل المتبقي)', 'Amount (empty = everything left)'),
+            min: 0,
+            decimals: 2,
+            helper: _remaining == null ? null : t('لا يتعدى المتبقي', 'Not more than what is left'),
+            onChanged: (_) => setState(() {})),
+        AppSpace.gapSm,
+        AppField(controller: _reason, label: t('السبب', 'Reason'), maxLines: 2),
+        if (widget.superAdmin)
+          Container(
+            margin: const EdgeInsets.only(top: AppSpace.sm),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.cardWide),
+              border: Border.all(color: c.divider, width: AppBorder.hairline),
+            ),
+            child: Column(children: [
               AppSwitchTile(
-                  title: t('إجبار', 'Force'),
-                  subtitle: t('لبوابة تسترد آلياً — يتطلب كتابة السبب', 'For a gateway that refunds by API — needs a reason'),
-                  value: _d.force,
-                  onChanged: (v) => setState(() => _d.force = v)),
-          ],
-          if (_err != null) Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _err!)),
-          const SizedBox(height: AppSpace.sm),
-          AppPrimaryButton(
-              label: t('استرداد', 'Refund'),
-              icon: Icons.undo_rounded,
-              busy: _busy,
-              onPressed: _busy || (_remaining != null && _remaining! <= 0.0001) ? null : _submit),
-          if (_external != null) TextButton(onPressed: () => Navigator.pop(context, true), child: Text(t('إغلاق', 'Close'))),
-        ],
+                  title: t('استرداد يدوي', 'Manual refund'),
+                  subtitle: t('تسجيل استرداد تم خارج النظام دون استدعاء البوابة', 'Record a refund made by hand — the gateway is not called'),
+                  value: _d.manual,
+                  onChanged: (v) => setState(() {
+                        _d.manual = v;
+                        if (!v) _d.force = false;
+                      })),
+              if (_d.manual) ...[
+                Divider(height: AppBorder.hairline, color: c.divider),
+                AppSwitchTile(
+                    title: t('إجبار', 'Force'),
+                    subtitle: t('لبوابة تسترد آلياً — يتطلب كتابة السبب', 'For a gateway that refunds by API — needs a reason'),
+                    value: _d.force,
+                    onChanged: (v) => setState(() => _d.force = v)),
+              ],
+            ]),
+          ),
+        ?err,
       ]),
-    );
+      footer([
+        AppButton.danger(
+            key: const ValueKey('refund.submit'),
+            label: sum == null ? t('استرداد', 'Refund') : '${t('استرداد', 'Refund')} ${money(sum, cur)}',
+            icon: Icons.undo_rounded,
+            busy: _busy,
+            onPressed: _busy || noneLeft ? null : _submit),
+        AppButton.secondary(
+            label: _external != null ? t('إغلاق', 'Close') : 'cancel'.tr,
+            onPressed: () => Navigator.pop(context, _external != null ? true : null)),
+      ]),
+    ]);
   }
 }
 
@@ -1295,60 +1505,231 @@ class _LedgerTabState extends State<_LedgerTab> {
     if (mounted) setState(() => _saving = false);
   }
 
-  Future<void> _pick(bool from) async {
+  String get _rangeText {
+    final f = _q.from, to = _q.to;
+    if (f == null && to == null) return 'a2a_led_all_dates'.tr;
+    return '${f == null ? '…' : AppTime.date(f.toUtc())} – ${to == null ? '…' : AppTime.date(to.toUtc())}';
+  }
+
+  /// "From" then "To", one picker after the other (the reference's date chip).
+  Future<void> _pickRange() async {
     final now = DateTime.now();
-    final d = await showDatePicker(context: context, initialDate: (from ? _q.from : _q.to) ?? now, firstDate: DateTime(2020), lastDate: DateTime(now.year + 1));
-    if (d == null || !mounted) return;
-    setState(() => _q = _query(from: from ? d : null, to: from ? null : d));
+    final from = await showDatePicker(
+        context: context, initialDate: _q.from ?? now, firstDate: DateTime(2020), lastDate: DateTime(now.year + 1), helpText: t('من', 'From'));
+    if (from == null || !mounted) return;
+    final to = await showDatePicker(
+        context: context, initialDate: _q.to ?? now, firstDate: from, lastDate: DateTime(now.year + 1), helpText: t('إلى', 'To'));
+    if (!mounted) return;
+    setState(() => _q = _query(from: from, to: to, clearTo: to == null));
     _run();
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final g in ['teacher', 'org', 'month'])
-          AppChoiceChip(label: ledgerGroupText(g), selected: _q.groupBy == g, onTap: () {
-            setState(() => _q = _query(groupBy: g));
-            _run();
-          }),
+    final r = _report;
+    final groups = ['teacher', 'month', 'org'];
+    final controls = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      AppTabs(
+        hug: true,
+        items: [for (final g in groups) AppTabItem('a2a_led_by_$g'.tr)],
+        index: math.max(0, groups.indexOf(_q.groupBy)),
+        onChanged: (i) {
+          setState(() => _q = _query(groupBy: groups[i]));
+          _run();
+        },
+      ),
+      ActionChip(
+        avatar: const Icon(Icons.event_rounded, size: AppIconSize.sm),
+        label: Text(_rangeText),
+        onPressed: _pickRange,
+      ),
+      if (_q.from != null || _q.to != null)
+        TextButton(
+            onPressed: () {
+              setState(() => _q = _query(clearFrom: true, clearTo: true));
+              _run();
+            },
+            child: Text(t('مسح التواريخ', 'Clear dates'))),
+      SizedBox(
+        width: AppWidth.chip,
+        child: AppField(
+            controller: _cur,
+            label: t('العملة (اختياري)', 'Currency (optional)'),
+            ltr: true,
+            onChanged: _currencyChanged,
+            onSubmitted: (_) {
+              _curTimer?.cancel();
+              _run();
+            }),
+      ),
+    ]);
+    final ledger = AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text(t('دفتر الأستاذ', 'Ledger'), style: AppType.section(context))),
+          TextButton.icon(
+            onPressed: _saving ? null : _csv,
+            icon: const Icon(Icons.download_rounded, size: AppIconSize.sm),
+            label: Text('a2a_led_csv'.tr),
+          ),
+        ]),
+        AppSpace.gapSm,
+        controls,
+        if (_error != null) Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!)),
+        AppSpace.gapSm,
+        if (_loading) const SizedBox(height: AppSpace.xxxl * 3, child: AppListSkeleton(items: 3, withAvatar: false)),
+        if (!_loading && r != null) LedgerReportView(report: r),
       ]),
-      const SizedBox(height: AppSpace.sm),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        OutlinedButton.icon(onPressed: () => _pick(true), icon: const Icon(Icons.event_rounded, size: 18), label: Text('${t('من', 'From')}: ${_q.from == null ? '—' : AppTime.date(_q.from!.toUtc())}')),
-        OutlinedButton.icon(onPressed: () => _pick(false), icon: const Icon(Icons.event_rounded, size: 18), label: Text('${t('إلى', 'To')}: ${_q.to == null ? '—' : AppTime.date(_q.to!.toUtc())}')),
-        if (_q.from != null || _q.to != null)
-          TextButton(onPressed: () {
-            setState(() => _q = _query(clearFrom: true, clearTo: true));
-            _run();
-          }, child: Text(t('مسح التواريخ', 'Clear dates'))),
-      ]),
-      const SizedBox(height: AppSpace.sm),
-      Row(children: [
-        Expanded(
-            child: AppField(
-                controller: _cur,
-                label: t('العملة (اختياري)', 'Currency (optional)'),
-                ltr: true,
-                onChanged: _currencyChanged,
-                onSubmitted: (_) {
-                  _curTimer?.cancel();
-                  _run();
-                })),
-        const SizedBox(width: AppSpace.xs),
-        Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: IconButton.filled(tooltip: t('تطبيق', 'Apply'), onPressed: _run, icon: const Icon(Icons.check_rounded))),
-        const SizedBox(width: AppSpace.xxs),
-        Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: IconButton.outlined(tooltip: 'CSV', onPressed: _saving ? null : _csv, icon: const Icon(Icons.download_rounded))),
-      ]),
-      if (_error != null) AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
-      if (_loading) const SizedBox(height: 240, child: AppListSkeleton(items: 3, withAvatar: false)),
-      if (!_loading && _report != null) LedgerReportView(report: _report!),
+    );
+    return ListView(padding: SupPage.bodyPadding(context), children: [
+      if (!_loading && r != null)
+        for (final e in r.totals.entries) ...[LedgerGaugeCard(currency: e.key, totals: e.value), AppSpace.gapMd],
+      _LedgerPair(ledger: ledger, side: const LedgerLinksCard()),
     ]);
   }
 }
 
-/// The report: an integrity banner, the totals per currency, then the rows (a horizontally scrollable table).
+/// The ledger card and the links card side by side on a wide screen (1.6 : 1), stacked on a phone.
+class _LedgerPair extends StatelessWidget {
+  const _LedgerPair({required this.ledger, required this.side});
+  final Widget ledger, side;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width < AppWidth.strip * 2) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [ledger, AppSpace.gapMd, side]);
+    }
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(flex: 16, child: ledger),
+      AppSpace.gapMd,
+      Expanded(flex: 7, child: side),
+    ]);
+  }
+}
+
+/// "Where the income went" (the reference's money card): the collected total of one currency, a stacked bar of
+/// where it went (teachers' net, the platform, tax, gateways, refunds) and one small figure per part.
+class LedgerGaugeCard extends StatelessWidget {
+  const LedgerGaugeCard({super.key, required this.currency, required this.totals});
+  final String currency;
+  final Map<String, double> totals;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = c.kit;
+    final parts = <(String, double, Color)>[
+      ('teacher_net', totals['teacher_net'] ?? 0, k.ok.color),
+      ('platform', totals['platform'] ?? 0, k.warmTone.color),
+      ('tax', totals['tax'] ?? 0, k.accent(AppAccent.sky).color),
+      ('gateway', totals['gateway'] ?? 0, k.accent(AppAccent.grape).color),
+      ('refunded', totals['refunded'] ?? 0, k.live.color),
+    ];
+    final whole = parts.fold<double>(0, (s, p) => s + p.$2.abs());
+    String fig(double v) => supMoney(v.round());
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('a2a_led_where'.tr, style: AppType.section(context))),
+          AppStatusBadge(label: '$currency ${fig(totals['collected'] ?? 0)}', tone: AppTone.gold),
+        ]),
+        AppSpace.gapMd,
+        Semantics(
+          label: [for (final p in parts) '${ledgerMetricText(p.$1)} ${fig(p.$2)}'].join(', '),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: SizedBox(
+              height: AppSpace.md + AppSpace.xxs / 2,
+              child: whole <= 0
+                  ? ColoredBox(color: c.divider)
+                  : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      for (final p in parts)
+                        if (p.$2.abs() > 0) Expanded(flex: math.max(1, (p.$2.abs() / whole * 1000).round()), child: ColoredBox(color: p.$3)),
+                    ]),
+            ),
+          ),
+        ),
+        AppSpace.gapMd,
+        SupFigureGrid(per: 6, min: AppWidth.strip * 2, children: [
+          for (final p in [...parts, ('teacher_balance', totals['teacher_balance'] ?? 0, c.textLight)])
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.tile),
+                border: Border.all(color: c.divider, width: AppBorder.hairline),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
+                  Container(width: AppSpace.xs, height: AppSpace.xs, decoration: BoxDecoration(color: p.$3, shape: BoxShape.circle)),
+                  const SizedBox(width: AppSpace.xxs + AppSpace.xxs / 2),
+                  Flexible(child: Text(ledgerMetricText(p.$1), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+                ]),
+                const SizedBox(height: AppSpace.xxs),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(fig(p.$2), textDirection: TextDirection.ltr, style: AppType.figure(context).copyWith(color: c.textDark)),
+                ),
+              ]),
+            ),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// Quick links beside the ledger: resolve a pending refund, the fees, teacher payouts, transfers and payments.
+class LedgerLinksCard extends StatelessWidget {
+  const LedgerLinksCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+    Widget tile(IconData icon, String label, VoidCallback onTap) => Padding(
+          padding: const EdgeInsets.only(top: AppSpace.xs),
+          child: Material(
+            color: c.cardBg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              side: BorderSide(color: c.divider, width: AppBorder.hairline),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppTouch.min),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                  child: Row(children: [
+                    Icon(icon, size: AppIconSize.md, color: c.kit.warmTone.ink),
+                    AppSpace.gapSm,
+                    Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark))),
+                    Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('a2a_led_links'.tr, style: AppType.section(context)),
+        tile(Icons.sync_alt_rounded, t('معالجة استرداد معلّق', 'Resolve a pending refund'), () => showRefundResolveSheet(context)),
+        tile(Icons.percent_rounded, 'a2a_led_fees'.tr, () => push(const AdminFeesPage(initialTab: 1))),
+        tile(Icons.send_rounded, 'a2a_led_payouts'.tr, () => push(const AdminPayoutsPage())),
+        tile(Icons.receipt_long_rounded, 'a2a_led_payments'.tr, () => push(const AdminFinancePage())),
+        AppSpace.gapSm,
+        Text('a2a_led_refund_note'.tr, style: AppType.meta(context)),
+      ]),
+    );
+  }
+}
+
+/// The report: an integrity line, then the rows — a table on a wide screen (the group, collected, refunded,
+/// teacher's net, paid out, the balance as a tag, the platform's share; clawback / tax / gateway columns when any row
+/// has them), one card per row on a phone.
 class LedgerReportView extends StatelessWidget {
   const LedgerReportView({super.key, required this.report});
   final LedgerReport report;
@@ -1357,86 +1738,101 @@ class LedgerReportView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     if (report.rows.isEmpty) return AppEmpty(icon: Icons.table_chart_outlined, title: t('لا حركات في هذه الفترة', 'No entries in this period'));
-    String fmt(double v) => v.toStringAsFixed(2);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppBanner(
-          icon: report.balanced ? Icons.verified_outlined : Icons.warning_amber_rounded,
-          color: report.balanced ? c.success : c.danger,
-          text: report.balanced
-              ? t('الدفتر متوازن (${report.groups} عملية)', 'The ledger balances (${report.groups} transactions)')
-              : t('${report.unbalanced} عملية غير متوازنة — راجع المحاسبة', '${report.unbalanced} unbalanced transactions — review the books')),
-      for (final e in report.totals.entries)
-        AppCard(
-          margin: const EdgeInsets.only(top: AppSpace.sm),
-          padding: const EdgeInsets.all(AppSpace.sm),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${t('الإجمالي', 'Total')} · ${e.key}', style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
-            const SizedBox(height: AppSpace.xs),
-            Wrap(spacing: 14, runSpacing: 6, children: [
-              for (final m in ledgerMetrics)
-                Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(ledgerMetricText(m), style: AppType.overline(context).copyWith(color: c.textLight)),
-                  Text(fmt(e.value[m] ?? 0), style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
-                ]),
-            ]),
-          ]),
+    String fmt(double v) => supMoney(v.round());
+    final extra = [for (final m in const ['clawback', 'tax', 'gateway']) if (report.rows.any((r) => (r.values[m] ?? 0) != 0)) m];
+    final cols = ['collected', 'refunded', 'teacher_net', 'paid_out', 'teacher_balance', 'platform', ...extra];
+    final integrity = Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.xs),
+      child: Row(children: [
+        Icon(report.balanced ? Icons.verified_outlined : Icons.warning_amber_rounded,
+            size: AppIconSize.sm, color: report.balanced ? c.success : c.danger),
+        const SizedBox(width: AppSpace.xxs),
+        Expanded(
+          child: Text(
+              report.balanced
+                  ? t('الدفتر متوازن (${report.groups} عملية)', 'The ledger balances (${report.groups} transactions)')
+                  : t('${report.unbalanced} عملية غير متوازنة — راجع المحاسبة', '${report.unbalanced} unbalanced transactions — review the books'),
+              style: AppType.meta(context).copyWith(color: report.balanced ? null : c.danger)),
         ),
-      const SizedBox(height: AppSpace.sm),
-      LayoutBuilder(builder: (context, box) {
-        if (box.maxWidth >= Breakpoints.mobile) return _table(context, fmt);
-        // phone: one card per row (the label, its currency, then label / value lines), never a sideways-scrolling table
-        return Column(children: [
-          for (final r in report.rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.xs),
-              child: AppCard(
-                padding: const EdgeInsets.all(AppSpace.sm),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(children: [
-                    Expanded(child: Text(r.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
-                    AppSpace.gapXs,
-                    Text(r.currency, style: AppType.meta(context)),
-                  ]),
-                  AppSpace.gapXs,
-                  for (final m in ledgerMetrics)
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppSpace.xxs),
-                      child: Row(children: [
-                        Expanded(child: Text(ledgerMetricText(m), style: AppType.meta(context))),
-                        Text(fmt(r.values[m] ?? 0), style: AppType.bodyStrong(context), textDirection: TextDirection.ltr),
-                      ]),
-                    ),
-                ]),
-              ),
-            ),
+      ]),
+    );
+    Widget balance(double v) => AppStatusBadge(
+          label: fmt(v),
+          tone: v > 0.004 ? AppTone.warning : (v < -0.004 ? AppTone.danger : AppTone.success),
+          dense: true,
+        );
+    Widget who(LedgerRow r) => Row(children: [
+          if (report.groupBy != 'month') ...[
+            AppAvatar(name: r.label, size: AppSpace.xl),
+            AppSpace.gapXs,
+          ],
+          Flexible(
+            child: Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+          ),
         ]);
-      }),
-    ]);
-  }
-
-  Widget _table(BuildContext context, String Function(double) fmt) {
-    return Column(children: [
-      AppCard(
-        padding: const EdgeInsets.all(AppSpace.xs),
-        child: AppHScroll(
-          child: DataTable(
-            columnSpacing: 18,
-            columns: [
-              DataColumn(label: Text(ledgerGroupText(report.groupBy))),
-              DataColumn(label: Text(t('العملة', 'Currency'))),
-              for (final m in ledgerMetrics) DataColumn(label: Text(ledgerMetricText(m)), numeric: true),
-            ],
-            rows: [
-              for (final r in report.rows)
-                DataRow(cells: [
-                  DataCell(ConstrainedBox(constraints: const BoxConstraints(maxWidth: 180), child: Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis))),
-                  DataCell(Text(r.currency)),
-                  for (final m in ledgerMetrics) DataCell(Text(fmt(r.values[m] ?? 0))),
-                ]),
-            ],
+    if (MediaQuery.sizeOf(context).width < Breakpoints.mobile) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        integrity,
+        for (final r in report.rows)
+          Container(
+            margin: const EdgeInsets.only(bottom: AppSpace.xs),
+            padding: const EdgeInsets.all(AppSpace.sm),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              border: Border.all(color: c.divider, width: AppBorder.hairline),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [Expanded(child: who(r)), AppSpace.gapXs, Text(r.currency, style: AppType.meta(context))]),
+              AppSpace.gapXs,
+              for (final m in cols)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.xxs),
+                  child: Row(children: [
+                    Expanded(child: Text(ledgerMetricText(m), style: AppType.meta(context))),
+                    if (m == 'teacher_balance')
+                      balance(r.values[m] ?? 0)
+                    else
+                      Text(fmt(r.values[m] ?? 0), style: AppType.bodyStrong(context), textDirection: TextDirection.ltr),
+                  ]),
+                ),
+            ]),
+          ),
+      ]);
+    }
+    final head = AppType.meta(context).copyWith(fontWeight: FontWeight.w700);
+    Widget cell(String m, LedgerRow r) => Expanded(
+          flex: 10,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: m == 'teacher_balance'
+                ? balance(r.values[m] ?? 0)
+                : Text(fmt(r.values[m] ?? 0),
+                    maxLines: 1,
+                    style: m == 'collected'
+                        ? AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)
+                        : AppType.body(context).copyWith(color: c.textMedium)),
+          ),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      integrity,
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.xs, horizontal: AppSpace.xxs),
+        child: Row(children: [
+          Expanded(flex: 20, child: Text(ledgerGroupText(report.groupBy), style: head)),
+          for (final m in cols) Expanded(flex: 10, child: Text(ledgerMetricText(m), maxLines: 2, style: head)),
+        ]),
+      ),
+      for (final r in report.rows)
+        DecoratedBox(
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.xxs),
+            child: Row(children: [
+              Expanded(flex: 20, child: who(r)),
+              for (final m in cols) cell(m, r),
+            ]),
           ),
         ),
-      ),
     ]);
   }
 }

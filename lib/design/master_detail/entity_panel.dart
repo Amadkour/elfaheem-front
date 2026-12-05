@@ -34,6 +34,7 @@ class EntityPanel extends StatelessWidget {
     this.onHandleDrag,
     this.onHandleTap,
     this.onPageBack,
+    this.detailBuilder,
   });
 
   final EntityPanelController controller;
@@ -52,6 +53,9 @@ class EntityPanel extends StatelessWidget {
 
   /// The full page's Back (null: Navigator.maybePop).
   final VoidCallback? onPageBack;
+
+  /// The page's own detail instead of the standard one (null, or a null result: the standard [EntityDetailView]).
+  final EntityDetailBuilder? detailBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -82,13 +86,14 @@ class EntityPanel extends StatelessWidget {
                 Expanded(
                   child: PageStorage(
                     bucket: controller.storage,
-                    child: EntityDetailView(
-                      key: ValueKey('md.detail.${current.toToken()}'),
-                      entity: _withSiblingLabel(current),
-                      controller: controller,
-                      actions: actions,
-                      scrollController: scrollController,
-                    ),
+                    child: detailBuilder?.call(context, current, scrollController) ??
+                        EntityDetailView(
+                          key: ValueKey('md.detail.${current.toToken()}'),
+                          entity: _withSiblingLabel(current),
+                          controller: controller,
+                          actions: actions,
+                          scrollController: scrollController,
+                        ),
                   ),
                 ),
               ]),

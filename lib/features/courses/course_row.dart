@@ -1,6 +1,8 @@
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/courses/student/student_course_facts.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart' show ThemeConfigX;
 import 'package:flutter_education_app/features/home/student/models.dart' show CourseModel, DiscountInfoX;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart';
@@ -142,8 +144,9 @@ class CourseCard extends StatelessWidget {
     final title = (ar ? c.titleAr ?? c.titleEn : c.titleEn ?? c.titleAr) ?? '';
     // who: the organization for an organization course, else the teacher (a teacher's own list skips himself)
     final who = c.org?.name ?? (isTeacher ? null : c.teacher?.name);
+    // a student reads "lessons" (درس), never "sessions" (RULES §1.8); a teacher's list keeps its words
     final amount = c.sessionsCount > 0
-        ? courseLessonsLabel(c.sessionsCount)
+        ? (isTeacher ? courseLessonsLabel(c.sessionsCount) : studentLessonsLabel(c.sessionsCount))
         : (c.hoursCount > 0 ? courseHoursLabel(c.hoursCount) : null);
     final meta = <String>[
       if (badge == null && who != null && !courseFeatureOff('course_card.instructor')) who,
@@ -158,7 +161,14 @@ class CourseCard extends StatelessWidget {
         rating: c.rateSummary?.average,
       );
     } else if (c.isEnrolled) {
-      footer = CourseProgressFooter(progress: c.progress);
+      // Stu1Discover: "Next · <the next lesson>" in the subject's ink (from the home payload), "Finished · your
+      // certificate is ready" once done
+      footer = CourseProgressFooter(
+        progress: c.progress,
+        next: studentNextLessonOf(c),
+        subject: courseSubjectKeyOf(title),
+        certified: c.certificates.isNotEmpty,
+      );
     } else {
       final off = c.hasDiscount ? c.discountPercentage?.round() : null;
       footer = CoursePriceFooter(
@@ -178,7 +188,12 @@ class CourseCard extends StatelessWidget {
           ? (courseFeatureOff('course_card.publish_status')
               ? null
               : CourseCoverChip.status(context, published: c.isPublished))
-          : (courseFeatureOff('course_card.type_badge') ? null : CourseCoverChip.type(context, live: c.type == 'live')),
+          : courseFeatureOff('course_card.type_badge')
+              ? null
+              // an enrolled student's card: "Live today" when a class of it is on today (the home's day), else none
+              : c.isEnrolled
+                  ? (studentLiveToday(c) ? CourseCoverChip(label: 'sa_my_live_today'.tr, dot: context.colors.danger) : null)
+                  : CourseCoverChip.type(context, live: c.type == 'live'),
       corner: !isTeacher && c.isFavorite && !courseFeatureOff('course_card.favorite') ? const CourseFavoriteMark() : null,
       meta: meta,
       metaLead: badge,

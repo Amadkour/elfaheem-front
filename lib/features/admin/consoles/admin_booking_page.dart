@@ -183,7 +183,8 @@ class _AdminBookingPageState extends State<AdminBookingPage> {
         _api.get('/api/v1/admin/booking/centres'),
         _fetchGroups(),
         _fetchRequests(),
-        _fetchTransfers(),
+        // the transfers tab came later: a server without it (or a failed list) leaves that tab empty, never the console
+        _fetchTransfers().then<dynamic>((v) => v, onError: (Object _) => const <String, dynamic>{'items': []}),
       ]);
       if (!mounted) return;
       setState(() {

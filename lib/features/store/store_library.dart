@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -27,9 +28,10 @@ import 'package:flutter_education_app/features/store/store_checkout.dart';
 import 'package:flutter_education_app/features/store/store_fetch.dart';
 import 'package:flutter_education_app/features/store/store_models.dart';
 import 'package:flutter_education_app/features/store/store_reader.dart';
+import 'package:flutter_education_app/features/store/store_shelf.dart';
+import 'package:flutter_education_app/features/help/help_info_button.dart';
 import 'package:flutter_education_app/features/store/store_vault.dart';
 import 'package:flutter_education_app/features/store/store_widgets.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/core/share/external_link.dart' show openExternalLink;
 
@@ -134,10 +136,11 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
   @override
   Widget build(BuildContext context) {
     return SdArea(area: AppArea.store, child: BasePage(
-      width: AppWidth.content,
-      appBar: ScreenAppBar(title: t('مكتبتي', 'My Library'), helpPageId: 'store.library'),
-      child: SdHeroColumn(title: 'sd_h_library'.tr, subtitle: 'sd_h_library_d'.tr, icon: Icons.local_library_outlined, child: SafeArea(
+      width: AppWidth.reading,
+      appBar: AppHeader(title: t('مكتبتي', 'My Library'), actions: const [HelpInfoButton(pageId: 'store.library')]),
+      child: SafeArea(
         child: StoreLibraryView(
+          hero: AppHero(title: t('مكتبتي', 'My Library'), subtitle: 'sc_lib_sub'.tr, wipe: false),
           tab: _tab,
           onTab: (i) => setState(() => _tab = i),
           items: _items,
@@ -153,7 +156,7 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
           onDownloadAgain: _download,
           onRemoveCopy: _removeCopy,
         ),
-      )),
+      ),
     ));
   }
 }
@@ -210,10 +213,10 @@ Future<void> openStoreLibraryItem(
 
 String storeOrderStatusText(StoreOrderStatus s) => switch (s) {
       StoreOrderStatus.paid => t('مدفوع', 'Paid'),
-      StoreOrderStatus.pending => t('بانتظار الدفع', 'Pending'),
-      StoreOrderStatus.failed => t('فشل', 'Failed'),
+      StoreOrderStatus.pending => t('ننتظر الدفع', 'Waiting for payment'),
+      StoreOrderStatus.failed => t('ما اكتمل', 'Not completed'),
       StoreOrderStatus.cancelled => t('أُلغي', 'Cancelled'),
-      StoreOrderStatus.refunded => t('مُسترد', 'Refunded'),
+      StoreOrderStatus.refunded => t('رجع لك المبلغ', 'Refunded'),
     };
 
 AppTone storeOrderTone(StoreOrderStatus s) => switch (s) {
@@ -224,8 +227,8 @@ AppTone storeOrderTone(StoreOrderStatus s) => switch (s) {
     };
 
 String storeMethodText(String m) => switch (m) {
-      'points' => t('بالنقاط', 'Points'),
-      'free' => t('مجاني', 'Free'),
+      'points' => t('نقاط', 'Points'),
+      'free' => t('بدون مقابل', 'No charge'),
       _ => t('بطاقة', 'Card'),
     };
 
@@ -247,6 +250,7 @@ class StoreLibraryView extends StatelessWidget {
     this.onOpen,
     this.onDownloadAgain,
     this.onRemoveCopy,
+    this.hero,
   });
 
   final int tab;
@@ -268,6 +272,9 @@ class StoreLibraryView extends StatelessWidget {
   final Future<void> Function()? onRefresh;
   final ValueChanged<StoreLibraryItem>? onOpen, onDownloadAgain, onRemoveCopy;
 
+  /// The page's hero (Stu2Store screen=library); the card rides up over its edge. Null: the card alone.
+  final Widget? hero;
+
   @override
   Widget build(BuildContext context) {
     final Widget body;
@@ -284,7 +291,16 @@ class StoreLibraryView extends StatelessWidget {
               message: t('ما تشتريه من المتجر يظهر هنا.', 'What you buy in the store shows up here.'),
             )
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final it in items) _ItemRow(item: it, view: this),
+              // the books standing on the shelf, then one row per file (the newest first, its Read is the hot one)
+              StoreBookShelf(
+                books: [for (final it in items) StoreShelfBook.fromLibrary(it)],
+                onOpen: (b) {
+                  final it = b.library;
+                  if (it != null) onOpen?.call(it);
+                },
+              ),
+              const SizedBox(height: AppSpace.md),
+              for (final (i, it) in items.indexed) _ItemRow(item: it, view: this, first: i == 0),
             ]);
     } else {
       body = orders.isEmpty
@@ -294,75 +310,149 @@ class StoreLibraryView extends StatelessWidget {
               title: t('لا توجد مشتريات بعد', 'No purchases yet'),
             )
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final o in orders) _OrderRow(order: o),
+              for (final (i, o) in orders.indexed) ...[
+                if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: context.colors.kit.line),
+                _OrderRow(order: o),
+              ],
             ]);
     }
-    final list = ListView(
-      padding: const EdgeInsets.all(AppSpace.md),
-      children: [
+    final card = AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AppTabs(
+          expand: true,
           items: [
-            AppTabItem(t('ملفاتي', 'My files'), icon: Icons.menu_book_rounded, count: items.isEmpty ? null : items.length),
-            AppTabItem(t('المشتريات', 'Purchases'), icon: Icons.receipt_long_rounded),
+            AppTabItem(t('ملفاتي', 'My files'), count: items.isEmpty ? null : items.length),
+            AppTabItem(t('المشتريات', 'Purchases'), count: orders.isEmpty ? null : orders.length),
           ],
           index: tab,
           onChanged: (i) => onTab?.call(i),
         ),
         const SizedBox(height: AppSpace.md),
         body,
+      ]),
+    );
+    final h = hero;
+    final list = ListView(
+      padding: h == null ? const EdgeInsets.all(AppSpace.md) : const EdgeInsets.only(bottom: AppSpace.xl),
+      children: [
+        if (h == null)
+          card
+        else
+          AppHeroOverlap(hero: h, body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: card)),
       ],
     );
     return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
   }
 }
 
+/// One owned file (Stu2Store screen=library): its cover, the title, "On your phone" and when it was last read or
+/// bought, and ONE action pill on the end (Read, or Download for a file not kept yet; the newest file's is the hot
+/// one). Download again and Remove from the device sit in the row's menu.
 class _ItemRow extends StatelessWidget {
-  const _ItemRow({required this.item, required this.view});
+  const _ItemRow({required this.item, required this.view, this.first = false});
 
   final StoreLibraryItem item;
   final StoreLibraryView view;
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final k = c.kit;
     final p = view.progress[item.itemId];
     final kept = view.kept.contains(item.itemId);
-    final meta = [
-      storeKindLabel(item.kind),
-      if (item.pages != null && item.pages! > 0) storePagesText(item.pages!),
-      if (item.fileSize > 0) storeSizeText(item.fileSize),
-      if (view.keepsFiles && kept) t('محفوظ على الجهاز', 'On this device'),
-    ].join(' · ');
     final last = item.lastDownloadAt;
     final readable = item.isPdf;
     final label = readable && (kept || !view.keepsFiles)
         ? t('اقرأ', 'Read')
         : readable
-            ? t('نزّل واقرأ', 'Download & read')
+            ? t('نزّله', 'Download')
             : t('افتح', 'Open');
-    return AppCard(
+    final meta = [
+      storeKindLabel(item.kind),
+      if (item.pages != null && item.pages! > 0) storePagesText(item.pages!),
+    ].join(' · ');
+    final when = last != null
+        ? t('قرأته ${_ago(last)}', 'Read ${_ago(last)}')
+        : item.grantedAt != null
+            ? t('اشتريته ${_ago(item.grantedAt!)}', 'Bought ${_ago(item.grantedAt!)}')
+            : null;
+    final busy = p != null;
+    final action = first
+        ? AppButton.hot(
+            key: ValueKey('store.library.open.${item.itemId}'),
+            label: label,
+            size: AppButtonSize.sm,
+            busy: busy,
+            onPressed: busy ? null : () => view.onOpen?.call(item))
+        : AppButton.secondary(
+            key: ValueKey('store.library.open.${item.itemId}'),
+            label: label,
+            size: AppButtonSize.sm,
+            busy: busy,
+            onPressed: busy ? null : () => view.onOpen?.call(item));
+    final more = readable && kept && view.keepsFiles && !busy;
+    return Container(
       key: ValueKey('store.library.${item.itemId}'),
       margin: const EdgeInsets.only(bottom: AppSpace.sm),
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: c.inputBg.withValues(alpha: 0.5),
+        borderRadius: AppRadius.cardAll,
+        border: Border.all(color: k.line, width: AppBorder.hairline),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(
-            width: AppTouch.primary + AppSpace.sm,
-            height: (AppTouch.primary + AppSpace.sm) * 4 / 3,
-            child: StoreCover(id: item.itemId, title: item.title, url: item.coverUrl),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-              const SizedBox(height: AppSpace.xxs),
-              Text(meta, style: AppType.meta(context)),
-              if (last != null) ...[
+        LayoutBuilder(builder: (context, box) {
+          // a narrow card (a small phone, large text) puts the action under the text instead of beside it
+          final narrow = box.maxWidth < AppWidth.control;
+          final tools = Row(mainAxisSize: MainAxisSize.min, children: [
+            action,
+            if (more)
+              PopupMenuButton<int>(
+                tooltip: t('المزيد', 'More'),
+                padding: EdgeInsets.zero,
+                icon: Icon(Icons.more_vert_rounded, color: c.textMedium),
+                onSelected: (v) => v == 0 ? view.onDownloadAgain?.call(item) : view.onRemoveCopy?.call(item),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 0, child: Text(t('نزّل من جديد', 'Download again'))),
+                  PopupMenuItem(value: 1, child: Text(t('احذف من الجهاز', 'Remove from device'))),
+                ],
+              ),
+          ]);
+          final head = Row(children: [
+            SizedBox(
+              width: AppTouch.primary,
+              height: AppTouch.primary * 4 / 3,
+              child: StoreCover(id: item.itemId, title: item.title, url: item.coverUrl),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
                 const SizedBox(height: AppSpace.xxs),
-                Text('${t('آخر تنزيل', 'Last downloaded')}: ${AppTime.dateTime(last)}', style: AppType.meta(context)),
-              ],
-            ]),
-          ),
-        ]),
+                Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                const SizedBox(height: AppSpace.xxs),
+                Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  if (view.keepsFiles && kept)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                      decoration: BoxDecoration(color: k.ok.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                      child: Text(t('على جوالك', 'On your phone'),
+                          style: AppType.meta(context).copyWith(color: k.ok.ink, fontWeight: FontWeight.w600)),
+                    ),
+                  if (when != null) Text(appDigits(when), style: AppType.meta(context)),
+                ]),
+              ]),
+            ),
+            if (!narrow) ...[const SizedBox(width: AppSpace.xs), tools],
+          ]);
+          if (!narrow) return head;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            head,
+            const SizedBox(height: AppSpace.sm),
+            Align(alignment: AlignmentDirectional.centerEnd, child: tools),
+          ]);
+        }),
         if (p != null) ...[
           const SizedBox(height: AppSpace.sm),
           ClipRRect(
@@ -371,36 +461,23 @@ class _ItemRow extends StatelessWidget {
                 value: p > 0 ? p : null, minHeight: AppSpace.xxs, color: c.primary, backgroundColor: c.primaryTint),
           ),
         ],
-        const SizedBox(height: AppSpace.sm),
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          AppButton.primary(
-            key: ValueKey('store.library.open.${item.itemId}'),
-            label: label,
-            icon: readable ? Icons.auto_stories_rounded : Icons.open_in_new_rounded,
-            size: AppButtonSize.sm,
-            busy: p != null,
-            onPressed: p != null ? null : () => view.onOpen?.call(item),
-          ),
-          if (readable && kept && view.keepsFiles) ...[
-            AppButton.ghost(
-              label: t('نزّل من جديد', 'Download again'),
-              icon: Icons.download_rounded,
-              size: AppButtonSize.sm,
-              onPressed: p != null ? null : () => view.onDownloadAgain?.call(item),
-            ),
-            AppButton.ghost(
-              label: t('احذف من الجهاز', 'Remove from device'),
-              icon: Icons.delete_outline_rounded,
-              size: AppButtonSize.sm,
-              onPressed: p != null ? null : () => view.onRemoveCopy?.call(item),
-            ),
-          ],
-        ]),
       ]),
     );
   }
 }
 
+/// "today", "yesterday" or the date.
+String _ago(DateTime at) {
+  final now = DateTime.now();
+  final local = at.toLocal();
+  final days = DateTime(now.year, now.month, now.day).difference(DateTime(local.year, local.month, local.day)).inDays;
+  if (days <= 0) return t('اليوم', 'today');
+  if (days == 1) return t('أمس', 'yesterday');
+  return AppTime.date(at);
+}
+
+/// One purchase (Stu2Store tab=orders): what was bought and the date with the status pill under it on the start,
+/// how it was paid and the amount on the end.
 class _OrderRow extends StatelessWidget {
   const _OrderRow({required this.order});
 
@@ -413,32 +490,32 @@ class _OrderRow extends StatelessWidget {
     final amount = o.method == 'points' && o.pointsSpent != null
         ? t('${o.pointsSpent} نقطة', '${o.pointsSpent} points')
         : storeMoney(o.total, o.currency);
-    return AppCard(
+    final title = o.items.isEmpty ? '${t('طلب', 'Order')} #${o.id}' : o.items.map((l) => l.title).join(' + ');
+    return Padding(
       key: ValueKey('store.order.${o.id}'),
-      margin: const EdgeInsets.only(bottom: AppSpace.sm),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Wrap(
-          spacing: AppSpace.xs,
-          runSpacing: AppSpace.xxs,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text('${t('طلب', 'Order')} #${o.id}', style: AppType.bodyStrong(context)),
-            AppStatusBadge(label: storeOrderStatusText(o.status), tone: storeOrderTone(o.status), dense: true),
-          ],
-        ),
+        Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
         const SizedBox(height: AppSpace.xxs),
-        for (final l in o.items)
-          Text('• ${l.title}', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context)),
-        const SizedBox(height: AppSpace.xxs),
-        Text(
-          [
-            amount,
-            storeMethodText(o.method),
-            if (o.method != 'points' && o.vatAmount > 0) '${t('منها ضريبة', 'incl. VAT')} ${storeMoney(o.vatAmount, o.currency)}',
-            if (when != null) AppTime.dateTime(when),
-          ].join(' · '),
-          style: AppType.meta(context),
-        ),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (when != null) Text(appDigits(AppTime.date(when)), style: AppType.meta(context)),
+              const SizedBox(height: AppSpace.xxs),
+              AppStatusBadge(label: storeOrderStatusText(o.status), tone: storeOrderTone(o.status), dense: true),
+            ]),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(storeMethodText(o.method), style: AppType.meta(context)),
+            const SizedBox(height: AppSpace.xxs),
+            Text(appDigits(amount), style: AppType.bodyStrong(context), textAlign: TextAlign.end),
+          ]),
+        ]),
+        if (o.method != 'points' && o.vatAmount > 0) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Text('${t('منها ضريبة', 'incl. VAT')} ${storeMoney(o.vatAmount, o.currency)}', style: AppType.meta(context)),
+        ],
         if (o.failureCode != null && o.status != StoreOrderStatus.paid) ...[
           const SizedBox(height: AppSpace.xxs),
           Text(storeFailureText(o.failureCode), style: AppType.meta(context)),

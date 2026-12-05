@@ -3,7 +3,9 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_errors.dart' show appSharedFix, showAppError;
-import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppHeader, AppHero, showAppSheet;
+import 'package:flutter_education_app/design/app_image_cropper.dart' show CropShape, showAppImageCropper;
+import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppHeader, AppHero, AppStatusBadge, AppTone, appConfirm, showAppSheet;
+import 'package:flutter_education_app/design/app_side_sheet.dart' show showAppSideSheet;
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_tokens.dart' show AppWidth;
 import 'package:flutter_education_app/features/courses/course_setup_views.dart' show courseAreaRequiredText;
@@ -14,7 +16,7 @@ import 'package:flutter_education_app/features/courses/teacher/course_form_provi
 import 'package:flutter_education_app/features/courses/teacher/teacher_courses_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/course_form_draft.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/step_panels.dart';
-import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart';
+import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_frame.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/weekly_slot_sheet.dart';
@@ -22,6 +24,10 @@ import 'package:flutter_education_app/features/help/help_info_button.dart' show 
 import 'package:flutter_education_app/features/home/student/models.dart' show CourseStatus;
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
+import 'package:flutter_education_app/core/plural.dart' show countText;
+import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
+import 'package:flutter_education_app/utils/widget/editable_image.dart' show ImageSheetChoice, ImageSourceSheet;
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 
@@ -424,84 +430,167 @@ class _CourseFormInnerState extends State<_CourseFormInner>
       addSlot: () => _openSlotSheet(),
       editSlot: (i) => _openSlotSheet(editIndex: i),
       deleteSlot: _deleteSlot,
+      changeCover: _pickCover,
+      confirmRemoveCover: _confirmRemoveCover,
     );
+
+    final phone = wizardIsPhone(context);
+    final title = wizardTitle(_draft);
+    final students = widget.course?.studentsCount ?? 0;
 
     final hero = AppHero(
-      kicker: '${'t1_wz_crumb_courses'.tr}  ›  ${_isEdit ? 'edit_course_title'.tr : 't1_wz_new'.tr}',
+      kicker: '${'t1_wz_crumb_courses'.tr}  ›  ${_isEdit ? (title.isEmpty ? 'edit_course_title'.tr : title) : 't1_wz_new'.tr}',
       title: _isEdit ? 't1_wz_hero_edit'.tr : 't1_wz_hero_new'.tr,
-      subtitle: _isEdit ? 't1_wz_hero_sub_edit'.tr : 't1_wz_hero_sub'.tr,
-      bottom: WzBand(step: _step),
+      subtitle: _isEdit ? 't1_wz_hero_sub_edit2'.tr : 't1_wz_hero_sub'.tr,
+      trailing: _isEdit
+          ? AppStatusBadge(
+              key: const ValueKey('wizard.status_tag'),
+              label: '${_draft.isPublished ? 't1_wz_tag_published'.tr : 't1_wz_tag_draft'.tr}، '
+                  '${countText(students, ar1: 'طالب واحد', ar2: 'طالبين', arFew: '$students طلاب', arMany: '$students طالبًا', ar0: 'بدون طلاب', en1: '1 student', en: '$students students', en0: 'no students')}'
+                  .replaceAll('، ', AppConfig.lang == 'ar' ? '، ' : ', '),
+              tone: _draft.isPublished ? AppTone.success : AppTone.warning,
+            )
+          : null,
+      bottom: WzHeroSteps(step: _step, onTap: _goTo, allDone: _isEdit),
     );
 
-    final Widget primary = last
-        ? AppButton.primary(
-            key: const ValueKey('wizard.publish'),
-            label: canSave
-                ? (_isEdit ? 'btn_save_edits'.tr : 'publish_course_btn'.tr)
-                : (_isEdit ? 'no_changes_to_save'.tr : 'enter_course_title_first'.tr),
-            icon: Icons.public_rounded,
-            expand: true,
-            busy: busy,
-            onPressed: ready ? () => save() : null,
-          )
-        : AppButton.primary(
-            key: const ValueKey('wizard.next'),
-            label: 't1_wz_next'.tr,
-            icon: Icons.arrow_forward_rounded,
-            expand: true,
-            onPressed: _next,
+    // the one primary button: Next (create), Save edits (edit), Publish on the last step
+    final nextLabel = phone ? 't1_wz_next'.tr : wizardNextLine(_step);
+    final Widget nextButton = AppButton.primary(
+      key: const ValueKey('wizard.next'),
+      label: nextLabel,
+      expand: phone,
+      onPressed: _next,
+    );
+    final Widget primary;
+    if (_isEdit) {
+      primary = AppButton.primary(
+        key: const ValueKey('wizard.save_edits'),
+        label: 'btn_save_edits'.tr,
+        expand: phone,
+        busy: busy,
+        onPressed: ready ? () => save() : null,
+      );
+    } else if (last) {
+      primary = AppButton.primary(
+        key: const ValueKey('wizard.publish'),
+        label: canSave ? (phone ? 't1_wz_publish_short'.tr : 't1_wz_publish_all'.tr) : 'enter_course_title_first'.tr,
+        icon: Icons.public_rounded,
+        expand: phone,
+        busy: busy,
+        onPressed: ready ? () => save() : null,
+      );
+    } else {
+      primary = nextButton;
+    }
+
+    // editing: Save edits is the primary, Next walks the steps beside it; creating: a draft at the start
+    final Widget? editNext =
+        _isEdit && !last ? AppButton.secondary(key: const ValueKey('wizard.next'), label: nextLabel, onPressed: _next) : null;
+    final Widget? secondary = _isEdit
+        ? null
+        : AppButton.secondary(
+            key: const ValueKey('wizard.save_draft'),
+            label: phone ? 't1_wz_draft_short'.tr : 't1_wz_save_draft'.tr,
+            icon: Icons.description_outlined,
+            onPressed: ready ? () => save(publish: false) : null,
           );
 
-    // the header holds the one save that is always there: a draft while creating, the edits while editing
-    final headerSave = IconButton(
-      key: ValueKey(_isEdit ? 'wizard.save_edits' : 'wizard.save_draft'),
-      tooltip: _isEdit ? 'btn_save_edits'.tr : 'save_as_draft_btn'.tr,
-      icon: Icon(_isEdit ? Icons.save_outlined : Icons.bookmark_border_rounded),
-      onPressed: ready ? () => save(publish: _isEdit) : null,
-    );
+    final (price, oldPrice, discount) = wizardPreviewPrice(_draft, provider);
+    final grade = provider.targets.isEmpty ? '' : provider.targets.first.label;
+    final teacherName = Provider.of<MyAuthProvider?>(context)?.currentUser?.name ?? '';
+    final teacher = [teacherName, grade].where((e) => e.trim().isNotEmpty).join(AppConfig.lang == 'ar' ? '، ' : ', ');
+    final side = <Widget>[
+      WzPreviewCard(
+        subjectKey: wizardSubjectKey(_draft, provider),
+        title: title,
+        live: ((provider.selectedTeachingType?['text'] as String?) ?? 'recorded') != 'recorded',
+        isPrivate: _draft.isPrivate,
+        bytes: _draft.logoBytes,
+        url: _draft.coverUrl,
+        teacher: teacher,
+        price: price,
+        oldPrice: oldPrice,
+        discount: discount,
+      ),
+      WzReadyCard(items: wizardReadyItems(_draft, provider)),
+    ];
 
     return T2Scope(
-      child: BasePage(
-        key: const ValueKey('course_form'),
-        enableFooterWidget: false,
-        appBar: AppHeader(
-          title: _isEdit ? 'edit_course_title'.tr : 't1_wz_new'.tr,
-          actions: [headerSave, const HelpInfoButton(pageId: 'teacher.course_editor')],
-        ),
-        child: FadeTransition(
-          opacity: _fadeAnim,
-          child: Column(children: [
-            Expanded(
-              child: Form(
-                key: _formKey,
-                child: T2HeroScroll(
-                  // a new step opens at its top
-                  key: ValueKey(_step),
-                  hero: hero,
-                  width: AppWidth.content,
-                  children: [
-                    if (_isEdit)
-                      T2Steps(
-                        key: const ValueKey('wizard.steps'),
-                        labels: [for (final s in CourseWizardStep.values) s.label],
-                        index: _step.index,
-                        onTap: (i) => _goTo(CourseWizardStep.values[i]),
+      child: PopScope(
+        // on a phone the footer has no Back: the system back walks the steps first
+        canPop: !phone || _step.index == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _back();
+        },
+        child: BasePage(
+          key: const ValueKey('course_form'),
+          enableFooterWidget: false,
+          appBar: AppHeader(
+            title: _isEdit ? 'edit_course_title'.tr : 't1_wz_new'.tr,
+            actions: const [HelpInfoButton(pageId: 'teacher.course_editor')],
+          ),
+          child: FadeTransition(
+            opacity: _fadeAnim,
+            child: Column(children: [
+              Expanded(
+                child: Form(
+                  key: _formKey,
+                  child: T2HeroScroll(
+                    // a new step opens at its top
+                    key: ValueKey(_step),
+                    hero: hero,
+                    width: AppWidth.wide,
+                    children: [
+                      T2Columns(
+                        startFlex: 2,
+                        endFlex: 1,
+                        start: [WizardStepBody(step: _step, draft: _draft, actions: actions)],
+                        end: side,
                       ),
-                    WizardStepBody(step: _step, draft: _draft, actions: actions),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            WzBar(
-              primary: primary,
-              secondary: [
-                if (_step.index > 0)
-                  AppButton.secondary(key: const ValueKey('wizard.back'), label: 't1_wz_back'.tr, icon: Icons.arrow_back_rounded, onPressed: _back),
-              ],
-            ),
-          ]),
+              WzFoot(
+                save: secondary,
+                next: editNext,
+                back: _step.index > 0
+                    ? AppButton.secondary(key: const ValueKey('wizard.back'), label: 't1_wz_back'.tr, onPressed: _back)
+                    : null,
+                hint: _isEdit ? null : (last ? 't1_wz_or_draft'.tr : null),
+                primary: primary,
+              ),
+            ]),
+          ),
         ),
       ),
     );
+  }
+
+  // ── The cover (Tea1Wizard: "Change the cover" / "Remove" on the cover band) ──
+
+  /// Gallery or camera, then the app's cropper (wide), then the form keeps the picture until Save.
+  Future<void> _pickCover() async {
+    final choice = await showAppSideSheet<ImageSheetChoice>(context, builder: (_) => const ImageSourceSheet());
+    if (choice == null || choice == ImageSheetChoice.remove || !mounted) return;
+    final xFile = await ImagePicker().pickImage(
+      source: choice == ImageSheetChoice.camera ? ImageSource.camera : ImageSource.gallery,
+      maxWidth: 2400,
+      maxHeight: 2400,
+      imageQuality: 92,
+    );
+    if (xFile == null || !mounted) return;
+    final cropped = await showAppImageCropper(context, await xFile.readAsBytes(), shape: CropShape.wide);
+    if (cropped == null || !mounted) return;
+    final file = XFile.fromData(cropped, name: 'photo.png', mimeType: 'image/png');
+    _draft.logoBytes = await file.readAsBytes();
+    _draft.logoFile = file;
+    _draft.touch();
+  }
+
+  Future<void> _confirmRemoveCover() async {
+    final ok = await appConfirm(context, message: 'cover_remove_confirm'.tr, danger: true, confirmLabel: 't1_wz_cover_remove'.tr);
+    if (ok && mounted) await _removeCover();
   }
 }

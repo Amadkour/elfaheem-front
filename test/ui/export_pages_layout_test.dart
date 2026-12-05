@@ -318,11 +318,12 @@ void main() {
       AppConfig.lang = 'en';
       await t.pumpWidget(layoutHost(const ExportsCenterPage(admin: true), scaffold: false));
       await t.pump(const Duration(milliseconds: 100));
-      expect(find.text('Export log'), findsOneWidget);
-      expect(find.text('Scheduled exports'), findsOneWidget);
+      // the hub's tabs (exports reference 099-101): Log · Scheduled · Shared links
+      expect(find.text('Log'), findsOneWidget);
+      expect(find.text('Scheduled'), findsWidgets); // the tab, and the schedules page's own label
       await t.pumpWidget(layoutHost(const ExportsCenterPage(), scaffold: false));
       await t.pump(const Duration(milliseconds: 100));
-      expect(find.text('Export log'), findsNothing);
+      expect(find.text('Log'), findsNothing);
       await t.pumpWidget(const SizedBox());
     });
   });

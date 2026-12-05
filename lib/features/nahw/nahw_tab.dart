@@ -3,7 +3,9 @@
 //
 //   NahwTab               GET /api/v1/nahw/levels, for the student's remembered stage / grade ("My grade") or every
 //                         level; loads nothing until the tab opens (LazyTabStack). A guest is asked to sign in.
-//   NahwLevelsView        the levels with progress per level and per lesson, plain values (read-only for a parent)
+//   NahwLevelsView        the levels with progress per level and per lesson, plain values (read-only for a parent):
+//                         Stu2Nahw `screen=nahw`
+//   NahwGuestView         a guest (Stu2Nahw `state=guest`)
 //   ParentChildNahwPage   GET /api/v1/parent/children/{id}/nahw: the same view of a linked child
 library;
 
@@ -20,7 +22,12 @@ import 'package:flutter_education_app/features/parent/parent_consent.dart' show 
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
-import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' show SelfLearningSection;
+import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' show openSelfLearning;
+import 'package:flutter_education_app/features/self_learning/sl_daily_cards.dart';
+import 'package:flutter_education_app/features/self_learning/sl_models.dart' show SlState;
+import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart' show StuLearnHero, StuPhoneTools;
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 
 import 'nahw_api.dart';
 import 'nahw_lesson_page.dart';
@@ -82,54 +89,59 @@ class _NahwTabState extends State<NahwTab> {
 
   void _open(NahwLessonRef l) => Navigator.of(context).push(MaterialPageRoute<void>(
         settings: RouteSettings(name: '/nahw/lessons/${l.id}'),
-        builder: (_) => NahwLessonPage(lessonId: l.id, title: l.title, api: _api),
+        builder: (_) => NahwLessonPage(lessonId: l.id, title: l.title, api: _api, kicker: _kicker(l)),
       ));
+
+  /// "Level Beginner, lesson 4" for the lesson's hero (from the list already loaded).
+  String? _kicker(NahwLessonRef l) {
+    for (final level in _levels ?? const <NahwLevel>[]) {
+      final i = level.lessons.indexWhere((x) => x.id == l.id);
+      if (i >= 0) return appDigits(t('المستوى ${level.title}، الدرس ${i + 1}', '${level.title} level, lesson ${i + 1}'));
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
     final Widget body;
     if (GuestState.active) {
-      body = Padding(
-        padding: AppSpace.card,
-        child: AppEmpty(
-          icon: Icons.translate_rounded,
-          title: t('تعلّم النحو خطوة بخطوة', 'Learn Arabic grammar step by step'),
-          message: t('سجّل الدخول لتحفظ تقدّمك في الدروس والتمارين', 'Sign in to keep your progress in the lessons and exercises'),
-          actionLabel: t('تسجيل الدخول', 'Sign in'),
-          onAction: () => GuestGuard.ensure(context),
-        ),
-      );
+      // Stu2Nahw `state=guest`: sign in, or create an account
+      body = NahwGuestView(onSignIn: () => GuestGuard.ensure(context), onRegister: GuestGuard.goToRegister);
     } else {
-      body = NahwLevelsView(
+      body = SlStoreBuilder(
+        builder: (context, daily) => NahwLevelsView(
         levels: _levels,
         error: _error,
         onRetry: _load,
         onOpen: _open,
-        // today's grammar lesson and reviews (Learning Hub v2 §5, D-1603)
-        top: const SelfLearningSection(subjects: {'nahw'}),
+        // today's grammar progress; the lesson and the reviews are on the daily page (D-1603)
+        daily: daily,
+        onDaily: () => openSelfLearning(context),
         hero: true,
         mine: _stageId == null ? null : _mine,
         onMine: (v) {
           setState(() => _mine = v);
           _load();
         },
+      ),
       );
     }
     return SdArea(
       area: AppArea.nahw,
       child: BasePage(
         width: AppWidth.reading,
-        appBar: ScreenAppBar(title: t('النحو', 'Arabic grammar'), showBack: false),
+        appBar: ScreenAppBar(title: t('النحو', 'Arabic grammar'), showBack: false, actions: const [StuPhoneTools()]),
         child: SafeArea(child: body),
       ),
     );
   }
 }
 
-/// The levels (Stu2Nahw `screen=nahw`): with [hero] (the student's tab) the calm hero "النحو" and the daily lesson
-/// riding up over it, then "دروس النحو" with the For my grade / Every level pill, and each level as a card: its
-/// number, its progress bar (drawn in once, M2) and its lessons with a done tick, the next one's number or a ring.
-/// Without [hero] (a parent's read-only view) the same cards in a plain list.
+/// The levels (Stu2Nahw `screen=nahw`): with [hero] (the student's tab) the hero with the play-and-learn switch
+/// ("النحو", on wide the kicker line and four figures), the dark "Today's grammar lesson" card riding up over it,
+/// then "دروس النحو" with the For my grade / Every level pill, and each level as a card: its number, its title with
+/// "3 of 6", its progress bar and its lessons (two columns on wide) with a done tick, the next one's number and a
+/// "Now" / "New" tag. Without [hero] (a parent's read-only view) the same cards in a plain list.
 class NahwLevelsView extends StatelessWidget {
   const NahwLevelsView({
     super.key,
@@ -141,9 +153,13 @@ class NahwLevelsView extends StatelessWidget {
     this.onMine,
     this.top,
     this.hero = false,
+    this.daily,
+    this.onDaily,
+    this.learnTabs,
+    this.onLearnTab,
   });
 
-  /// Drawn first (the tab's daily learning section).
+  /// Drawn first (before the daily card).
   final Widget? top;
 
   /// null = loading.
@@ -160,6 +176,40 @@ class NahwLevelsView extends StatelessWidget {
 
   /// The student's tab: the hero band on top.
   final bool hero;
+
+  /// The daily lessons (null: off, a guest, or not loaded: no card, no review / streak figures).
+  final SlState? daily;
+  final VoidCallback? onDaily;
+
+  /// The hero switch's tabs and tap (tests; default: the dashboard's).
+  final List<String>? learnTabs;
+  final ValueChanged<String>? onLearnTab;
+
+  /// The hero's figures: lessons done of all, the average best score, to review, days in a row.
+  List<AppHeroStat> _stats(List<NahwLevel> list) {
+    var done = 0, total = 0, sum = 0, tried = 0;
+    for (final l in list) {
+      done += l.completed;
+      total += l.total;
+      for (final r in l.lessons) {
+        final p = r.progress;
+        if (p != null && p.attempts > 0) {
+          sum += p.percent;
+          tried++;
+        }
+      }
+    }
+    final d = daily;
+    final on = d != null && d.on;
+    final due = on ? (d.progress.perSubject['nahw']?.due ?? 0) : 0;
+    return [
+      AppHeroStat(
+          value: 's7q_of'.tr.replaceAll('{n}', appDigits('$done')).replaceAll('{t}', appDigits('$total')), label: 's7q_stat_done'.tr),
+      if (tried > 0) AppHeroStat(value: appDigits('${(sum / tried).round()}%'), label: 's7q_stat_avg'.tr),
+      if (on) AppHeroStat(value: appDigits('$due'), label: 's7q_stat_due'.tr),
+      if (on && d.progress.streakDays > 0) AppHeroStat(value: slDaysText(d.progress.streakDays), label: 's7q_stat_streak'.tr),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -190,22 +240,45 @@ class NahwLevelsView extends StatelessWidget {
         ),
       ];
     } else {
+      // ONE lesson to do next on the page: the first not done, level by level (the design's single "Now")
+      int? nextId;
+      for (final l in list) {
+        for (final r in l.lessons) {
+          if (nextId == null && r.progress?.completed != true) nextId = r.id;
+        }
+      }
       body = [
         for (var i = 0; i < list.length; i++) ...[
           if (i > 0) AppSpace.gapMd,
-          _LevelCard(level: list[i], step: i + 1, onOpen: onOpen),
+          _LevelCard(level: list[i], step: i + 1, nextId: nextId, onOpen: onOpen),
         ],
       ];
     }
+    final d = daily;
+    final dailyCard = hero && d != null && (d.on || slInviteCard(d, onDaily) != null) ? SlNahwTodayCard(state: d, onOpen: onDaily) : null;
     final children = <Widget>[
       if (top != null) ...[top!, AppSpace.gapLg],
+      if (dailyCard != null) ...[dailyCard, AppSpace.gapLg],
       head,
       AppSpace.gapSm,
       ...body,
     ];
     if (hero) {
+      final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
       return SdHeroList(
-        hero: AppHero(title: t('النحو', 'Arabic grammar'), subtitle: 'sd_nahw_sub'.tr, icon: Icons.translate_rounded),
+        width: AppWidth.wide,
+        hero: StuLearnHero(
+          current: 'nahw',
+          available: learnTabs,
+          onOpen: onLearnTab,
+          hero: AppHero(
+            surface: false,
+            kicker: wide ? 's7q_nahw_kicker'.tr : null,
+            title: t('النحو', 'Arabic grammar'),
+            subtitle: 'sd_nahw_sub'.tr,
+            stats: list == null || list.isEmpty ? const [] : _stats(list),
+          ),
+        ),
         children: children,
       );
     }
@@ -213,34 +286,94 @@ class NahwLevelsView extends StatelessWidget {
   }
 }
 
+/// A guest on the Nahw tab (Stu2Nahw `state=guest`): the hero asks to sign in, one card with the sign-in button and
+/// the "No account? Create one" link.
+class NahwGuestView extends StatelessWidget {
+  const NahwGuestView({super.key, required this.onSignIn, required this.onRegister, this.learnTabs, this.onLearnTab});
+
+  final VoidCallback onSignIn, onRegister;
+  final List<String>? learnTabs;
+  final ValueChanged<String>? onLearnTab;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return SdHeroList(
+      width: AppWidth.wide,
+      hero: StuLearnHero(
+        current: 'nahw',
+        available: learnTabs,
+        onOpen: onLearnTab,
+        hero: AppHero(surface: false, title: 's7q_nahw_guest_title'.tr, subtitle: 's7q_nahw_guest_sub'.tr),
+      ),
+      children: [
+        AppCard(
+          key: const ValueKey('nahw.guest'),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            AppEmpty(
+              icon: Icons.notes_rounded,
+              title: 's7q_nahw_guest_card'.tr,
+              message: 's7q_nahw_guest_msg'.tr,
+              actionLabel: 's7q_sign_in'.tr,
+              onAction: onSignIn,
+            ),
+            Center(
+              child: TextButton(
+                key: const ValueKey('nahw.guest.register'),
+                onPressed: onRegister,
+                style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
+                child: Text('s7q_no_account'.tr,
+                    textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w700)),
+              ),
+            ),
+            const SizedBox(height: AppSpace.md),
+          ]),
+        ),
+      ],
+    );
+  }
+}
+
 class _LevelCard extends StatelessWidget {
-  const _LevelCard({required this.level, required this.step, this.onOpen});
+  const _LevelCard({required this.level, required this.step, this.nextId, this.onOpen});
 
   final NahwLevel level;
   final int step;
+
+  /// The page's one lesson to do next.
+  final int? nextId;
   final ValueChanged<NahwLessonRef>? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final set = AppAreaScope.of(context);
     final c = context.colors;
-    // the first lesson not done is the one to do next
-    final next = level.lessons.indexWhere((l) => l.progress?.completed != true);
+    final rows = [
+      for (final (i, l) in level.lessons.indexed) _LessonRow(lesson: l, number: i + 1, next: l.id == nextId, onOpen: onOpen),
+    ];
     return AppCard(
       key: ValueKey('nahw.level.${level.id}'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Container(
-            width: AppDashSize.glyph,
-            height: AppDashSize.glyph,
+            width: AppTouch.min,
+            height: AppTouch.min,
             alignment: Alignment.center,
-            decoration: BoxDecoration(gradient: set.button, borderRadius: BorderRadius.circular(AppRadius.glyph)),
+            decoration: BoxDecoration(gradient: set.button, borderRadius: BorderRadius.circular(AppRadius.tile)),
             child: Text(appDigits('$step'), style: AppType.section(context).copyWith(color: set.btnFg)),
           ),
           const SizedBox(width: AppSpace.sm),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(level.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(
+                  child: Text(level.title,
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
+                ),
+                const SizedBox(width: AppSpace.xs),
+                Text('s7q_of'.tr.replaceAll('{n}', appDigits('${level.completed}')).replaceAll('{t}', appDigits('${level.total}')),
+                    maxLines: 1, style: AppType.meta(context).copyWith(color: c.textMedium)),
+              ]),
               const SizedBox(height: AppSpace.xs),
               Semantics(
                 label: t('أتممت ${level.completed} من ${level.total}', '${level.completed} of ${level.total} done'),
@@ -248,18 +381,29 @@ class _LevelCard extends StatelessWidget {
               ),
             ]),
           ),
-          const SizedBox(width: AppSpace.xs),
-          AppStatusBadge(
-            label: appDigits('${level.completed} / ${level.total}'),
-            tone: level.total > 0 && level.completed >= level.total ? AppTone.success : AppTone.neutral,
-            dense: true,
-          ),
         ]),
-        AppSpace.gapSm,
-        for (final (i, l) in level.lessons.indexed) ...[
-          if (i > 0) const SizedBox(height: AppSpace.xs),
-          _LessonRow(lesson: l, number: i + 1, next: i == next, onOpen: onOpen),
-        ],
+        AppSpace.gapMd,
+        if (rows.isNotEmpty)
+          LayoutBuilder(builder: (context, box) {
+            final two = box.maxWidth >= Breakpoints.mobile;
+            if (!two) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = 0; i < rows.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.xs), rows[i]],
+              ]);
+            }
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var i = 0; i < rows.length; i += 2) ...[
+                if (i > 0) const SizedBox(height: AppSpace.xs),
+                IntrinsicHeight(
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Expanded(child: rows[i]),
+                    const SizedBox(width: AppSpace.xs),
+                    Expanded(child: i + 1 < rows.length ? rows[i + 1] : const SizedBox.shrink()),
+                  ]),
+                ),
+              ],
+            ]);
+          }),
         if (level.lessons.isEmpty) Text(t('لا توجد دروس بعد', 'No lessons yet'), style: AppType.meta(context).copyWith(color: c.textMedium)),
       ]),
     );
@@ -276,42 +420,87 @@ class _LessonRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final kit = context.colors.kit;
-    final set = AppAreaScope.of(context);
+    final c = context.colors;
+    final kit = c.kit;
+    final lime = kit.accent(AppAccent.lime);
     final p = lesson.progress;
     final done = p?.completed == true;
-    final status = done || (p != null && p.percent > 0)
+    final tried = p != null && p.percent > 0;
+    final String? status = done || tried
         ? 'sd_nahw_best'.tr.replaceAll('{n}', appDigits('${p!.percent}'))
         : next
             ? 'sd_nahw_continue'.tr
-            : t('جديد', 'New');
-    final Widget mark = done
+            : lesson.exerciseCount > 0
+                ? countText(lesson.exerciseCount,
+                    ar1: 'تمرين واحد',
+                    ar2: 'تمرينان',
+                    arFew: '${lesson.exerciseCount} تمارين',
+                    arMany: '${lesson.exerciseCount} تمريناً',
+                    en1: '1 exercise',
+                    en: '${lesson.exerciseCount} exercises')
+                : null;
+    final String? tag = done ? null : (next ? 's7q_now'.tr : (tried ? null : 's7q_new'.tr));
+    const mark = AppIconSize.xl;
+    final Widget badge = done
         ? Container(
-            width: AppIconSize.xl + AppSpace.xs,
-            height: AppIconSize.xl + AppSpace.xs,
+            width: mark,
+            height: mark,
             decoration: BoxDecoration(color: kit.ok.color, shape: BoxShape.circle),
-            child: Icon(Icons.check_rounded, color: context.colors.onHero, size: AppIconSize.md),
+            child: Icon(Icons.check_rounded, color: appInkOnFill(context, kit.ok.color), size: AppIconSize.sm),
           )
         : Container(
-            width: AppIconSize.xl + AppSpace.xs,
-            height: AppIconSize.xl + AppSpace.xs,
+            width: mark,
+            height: mark,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: next ? set.a : kit.track,
+              color: next ? lime.color : kit.track,
               shape: BoxShape.circle,
-              border: next ? Border.all(color: set.tint, width: AppBorder.focus * 2) : null,
+              boxShadow: next ? [BoxShadow(color: lime.tint, spreadRadius: AppSpace.xxs)] : null,
             ),
             child: Text(appDigits('$number'),
-                style: AppType.label(context).copyWith(color: next ? set.btnFg : context.colors.textMedium, fontWeight: FontWeight.w600)),
+                style: AppType.label(context)
+                    .copyWith(color: next ? appInkOnFill(context, lime.color) : c.textMedium, fontWeight: FontWeight.w700)),
           );
-    return AppTile(
+    final radius = BorderRadius.circular(AppRadius.tile);
+    return Semantics(
       key: ValueKey('nahw.lesson.${lesson.id}'),
-      dense: true,
-      leading: ExcludeSemantics(child: mark),
-      title: lesson.title,
-      subtitle: status,
+      button: onOpen != null,
       selected: next,
-      onTap: onOpen == null ? null : () => onOpen!(lesson),
+      label: [lesson.title, ?status, ?tag].join('، '),
+      excludeSemantics: true,
+      child: Material(
+        color: kit.well,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: next ? lime.color : kit.line, width: AppBorder.strong),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpen == null ? null : () => onOpen!(lesson),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.primary),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+              child: Row(children: [
+                badge,
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(lesson.title,
+                        maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark)),
+                    if (status != null)
+                      Text(status, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                  ]),
+                ),
+                if (tag != null) ...[
+                  const SizedBox(width: AppSpace.xs),
+                  AppStatusBadge(label: tag, accent: next ? AppAccent.sun : AppAccent.mint, dense: true),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

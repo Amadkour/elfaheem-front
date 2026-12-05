@@ -33,7 +33,6 @@ import 'username.dart';
 import 'username_field.dart';
 import 'mfa_verify_screen.dart';
 import 'auth_widgets.dart';
-import '../../design/app_blocks.dart';
 import '../../design/app_charts.dart' show appInk;
 import '../../design/app_motion_kit.dart' show AppEase, AppPressScale;
 import '../../design/app_tokens.dart';
@@ -381,16 +380,15 @@ class _GoogleAuthSectionState extends State<GoogleAuthSection>
           children: [
             ValueListenableBuilder<bool>(
               valueListenable: _flow.busy,
-              builder: (_, busy, __) => _JoinCard(
-                button: GoogleAuthButton(
-                  label: _t('join_with_google', 'Join with Google',
-                      'الانضمام عبر جوجل'),
-                  loading: busy,
-                  onPressed: _start,
-                ),
+              // the register lead is the plain outlined button, then "or fill in the form" (Stu1Auth register)
+              builder: (_, busy, __) => GoogleAuthButton(
+                label: _t('join_with_google', 'Join with Google',
+                    'الانضمام عبر جوجل'),
+                loading: busy,
+                onPressed: _start,
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: AppSpace.lg),
             AuthOrDivider(
               label: _t('or_fill_form', 'or fill in the form',
                   'أو املأ البيانات يدوياً'),
@@ -440,79 +438,6 @@ class _GoogleAuthSectionState extends State<GoogleAuthSection>
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Register-screen lead: a sky block (information, system.md §5) with "the fastest way" heading, the Google button and
-/// three short facts — vector checks in the success ink, no capsules.
-class _JoinCard extends StatelessWidget {
-  const _JoinCard({required this.button});
-
-  final Widget button;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-
-    return AppBlock(
-      tone: AppBlockTone.sky,
-      padding: const EdgeInsets.all(AppSpace.md),
-      child: Builder(builder: (context) {
-        final ink = AppBlock.colorsOf(context);
-        Widget fact(IconData icon, String text) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: AppIconSize.sm, color: ink.accentInk(c.success)),
-                const SizedBox(width: AppSpace.xxs),
-                Flexible(child: Text(text, style: AppType.meta(context).copyWith(color: ink.ink, fontWeight: FontWeight.w500))),
-              ],
-            );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: AppTouch.min - AppSpace.xxs,
-                  height: AppTouch.min - AppSpace.xxs,
-                  decoration: BoxDecoration(color: c.cardBg, borderRadius: AppRadius.controlAll),
-                  child: Icon(Icons.bolt_rounded, color: ink.ink, size: AppIconSize.lg),
-                ),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _t('google_join_title', 'Join in one tap', 'انضم بضغطة واحدة'),
-                        style: AppType.section(context).copyWith(color: ink.ink),
-                      ),
-                      Text(
-                        _t('google_join_sub', 'The fastest way to create your account', 'أسرع طريقة لإنشاء حسابك'),
-                        style: AppType.meta(context).copyWith(color: ink.muted),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.md),
-            button,
-            const SizedBox(height: AppSpace.sm),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: AppSpace.md,
-              runSpacing: AppSpace.xs,
-              children: [
-                fact(Icons.verified_rounded, _t('google_chip_verified', 'Verified e-mail', 'بريد موثّق')),
-                fact(Icons.key_off_rounded, _t('google_chip_nopass', 'No password', 'بدون كلمة مرور')),
-                fact(Icons.touch_app_rounded, _t('google_chip_role', 'Pick your role', 'اختر دورك')),
-              ],
-            ),
-          ],
-        );
-      }),
     );
   }
 }

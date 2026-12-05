@@ -1913,6 +1913,23 @@ class _Panel extends StatelessWidget {
     final item = v._item;
     final q = item is QuestionItem ? s.question(item.n) : null;
     final note = q?.stateNote;
+    // what a drag moves (one bubble / the whole question, then which bubble): on a phone it sits pinned above the
+    // buttons, never half under the scrolling text's edge
+    final editModes = <Widget>[
+      if (v.editing) ...[
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          KeyedSubtree(key: const ValueKey('omr.edit.one'), child: AppChoiceChip(label: t('فقاعة واحدة', 'One bubble'), selected: !v.moveAll, onTap: () => v.onMoveAll(false))),
+          KeyedSubtree(key: const ValueKey('omr.edit.all'), child: AppChoiceChip(label: t('السؤال كله', 'Whole question'), selected: v.moveAll, onTap: () => v.onMoveAll(true))),
+        ]),
+        if (!v.moveAll && v.draft != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            for (var i = 0; i < v.draft!.length; i++)
+              KeyedSubtree(key: ValueKey('omr.edit.bubble.$i'), child: AppChoiceChip(label: v.draft![i].label, selected: v.selected == i, onTap: () => v.onSelect(i))),
+          ]),
+        ],
+      ],
+    ];
     final text = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       if (wide) ...[
         Text(v._title(), style: appText(13, w: FontWeight.w800, c: c.textMedium)),
@@ -1954,17 +1971,9 @@ class _Panel extends StatelessWidget {
             t('اسحب الفقاعة لتحريكها، واسحب مقبضها لتغيير حجمها. على لوحة المفاتيح: الأسهم تحرّك 0.1 مم (مع Shift ‏1 مم)، Enter للحفظ، Esc للإلغاء.',
                 'Drag a bubble to move it, drag its handle to resize it. On a keyboard: arrows move 0.1 mm (Shift: 1 mm), Enter saves, Esc cancels.'),
             style: appText(12.5, c: c.textMedium, h: 1.45)),
-        const SizedBox(height: AppSpace.sm),
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          KeyedSubtree(key: const ValueKey('omr.edit.one'), child: AppChoiceChip(label: t('فقاعة واحدة', 'One bubble'), selected: !v.moveAll, onTap: () => v.onMoveAll(false))),
-          KeyedSubtree(key: const ValueKey('omr.edit.all'), child: AppChoiceChip(label: t('السؤال كله', 'Whole question'), selected: v.moveAll, onTap: () => v.onMoveAll(true))),
-        ]),
-        if (!v.moveAll && v.draft != null) ...[
-          const SizedBox(height: AppSpace.xs),
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            for (var i = 0; i < v.draft!.length; i++)
-              KeyedSubtree(key: ValueKey('omr.edit.bubble.$i'), child: AppChoiceChip(label: v.draft![i].label, selected: v.selected == i, onTap: () => v.onSelect(i))),
-          ]),
+        if (wide) ...[
+          const SizedBox(height: AppSpace.sm),
+          ...editModes,
         ],
       ],
       if (item is IdentifierItem && s.identifier.columns.isNotEmpty && v.editing) ...[
@@ -2017,6 +2026,11 @@ class _Panel extends StatelessWidget {
               constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.3),
               child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xs), child: text),
             ),
+            if (editModes.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: editModes),
+              ),
             actions,
           ]);
     return DecoratedBox(

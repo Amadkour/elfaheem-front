@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppPrimaryButton;
+import 'package:flutter_education_app/design/app_kit.dart' show AppButton;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult;
 import 'package:flutter_education_app/features/admin/admin_feedback_settings.dart';
 import 'package:flutter_education_app/features/admin/admin_money_p8.dart';
@@ -204,7 +204,7 @@ void main() {
           scale: 1));
       expect(find.textContaining('Left to refund: 100 SAR'), findsOneWidget);
       Future<void> refund() async {
-        await t.tap(find.text('Refund').last);
+        await t.tap(find.byKey(const ValueKey('refund.submit')));
         await t.pumpAndSettle();
         await t.tap(find.byKey(const ValueKey('app.confirm.ok')));   // the confirm dialog
         await t.pumpAndSettle();
@@ -220,7 +220,7 @@ void main() {
       expect(api.keys, hasLength(2));
       expect(api.keys[1], api.keys[0], reason: 'nothing was reserved, so the same key is safe to reuse');
       expect(find.textContaining('Nothing is left to refund'), findsOneWidget);
-      final button = t.widget<AppPrimaryButton>(find.byType(AppPrimaryButton));
+      final button = t.widget<AppButton>(find.byKey(const ValueKey('refund.submit')));
       expect(button.onPressed, isNull, reason: 'nothing left: the refund button is off');
       expect(find.text('Close'), findsOneWidget);
     });
@@ -231,7 +231,7 @@ void main() {
       ]);
       await expectNoLayoutErrors(t, () => RefundSheet(paymentId: 5, remaining: 9999.75, refunded: 0, currency: 'SAR', superAdmin: true, api: api),
           act: (t) async {
-        await t.tap(find.byType(AppPrimaryButton));
+        await t.tap(find.byKey(const ValueKey('refund.submit')));
         await t.pumpAndSettle();
         await t.tap(find.byKey(const ValueKey('app.confirm.ok')));
         await t.pumpAndSettle();
@@ -340,7 +340,7 @@ void main() {
 
     testWidgets('fee policy form', (t) async {
       await expectNoLayoutErrors(t, () => SingleChildScrollView(child: FeePolicyForm(policy: policy, onSave: (_) {}, onReset: () {})));
-      await expectNoLayoutErrors(t, () => FeePolicyForm(policy: policy, readOnly: true, onSave: (_) {}));
+      await expectNoLayoutErrors(t, () => SingleChildScrollView(child: FeePolicyForm(policy: policy, readOnly: true, onSave: (_) {})));
     });
     testWidgets('org fee form', (t) async {
       await expectNoLayoutErrors(t, () => SingleChildScrollView(child: OrgFeeForm(settings: org, onSave: (_) {}, onReset: () {})));

@@ -144,7 +144,7 @@ class _LevelMapState extends State<LevelMap> with SingleTickerProviderStateMixin
   @override
   void initState() {
     super.initState();
-    _revealCurrent();
+    _revealCurrent(opening: true);
   }
 
   @override
@@ -165,8 +165,10 @@ class _LevelMapState extends State<LevelMap> with SingleTickerProviderStateMixin
     super.dispose();
   }
 
-  /// After the frame: when the current node is not fully on screen, scroll the list so it sits mid-screen.
-  void _revealCurrent() {
+  /// After the frame: when the current node is not fully on screen, scroll the list so it sits mid-screen — but
+  /// never past the map's own top: the page's hero (and Continue on it) is not pushed off by a jump on open, and a
+  /// later move only scrolls within the map.
+  void _revealCurrent({bool opening = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final ctx = _currentKey.currentContext;
@@ -181,7 +183,18 @@ class _LevelMapState extends State<LevelMap> with SingleTickerProviderStateMixin
       final atEnd = viewport.getOffsetToReveal(ro, 1).offset;
       if (pos.pixels >= atEnd && pos.pixels <= atTop) return;
       final mid = viewport.getOffsetToReveal(ro, 0.5).offset;
-      pos.jumpTo(mid.clamp(pos.minScrollExtent, pos.maxScrollExtent));
+      final map = context.findRenderObject();
+      final mapTop = map == null || !map.attached ? mid : viewport.getOffsetToReveal(map, 0).offset;
+      // the map's top stays at or under the screen's top (the hero above it is not scrolled past)
+      final double target;
+      if (mid <= pos.pixels || mapTop <= pos.pixels) {
+        target = mid; // upwards, or the map already fills the screen: within the map
+      } else if (opening) {
+        return; // on open the hero stays whole; Continue on it reaches the level
+      } else {
+        target = mid < mapTop ? mid : mapTop;
+      }
+      pos.jumpTo(target.clamp(pos.minScrollExtent, pos.maxScrollExtent));
     });
   }
 

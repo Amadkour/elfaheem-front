@@ -193,7 +193,7 @@ class NotebookBlockView extends StatelessWidget {
     };
     if (stamp != null) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs / 2),
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.hair),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -273,10 +273,13 @@ Widget? notebookStampLine(NoteBlock block) {
 /// A captured video frame (D-1961): the picture from its signed URL, the video time on a corner; a tap shows it
 /// large (and, beside the video, a tap on the time seeks it). A missing or expired picture draws a calm placeholder.
 class NotebookFrameImage extends StatelessWidget {
-  const NotebookFrameImage({super.key, required this.block, this.compact = false});
+  const NotebookFrameImage({super.key, required this.block, this.compact = false, this.onPin});
 
   final NoteBlock block;
   final bool compact;
+
+  /// Offered in the large view: "Pin it on the page" (the pen page's rail).
+  final VoidCallback? onPin;
 
   @override
   Widget build(BuildContext context) {
@@ -306,7 +309,7 @@ class NotebookFrameImage extends StatelessWidget {
         child: Material(
           color: c.kit.track,
           child: InkWell(
-            onTap: () => showNotebookFrame(context, block),
+            onTap: () => showNotebookFrame(context, block, onPin: onPin),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -330,7 +333,7 @@ class NotebookFrameImage extends StatelessWidget {
 const double kNotebookFrameMinHeight = AppSpace.xl * 4;
 
 /// The frame large, over everything (pinch to zoom); its time seeks the video when one is beside.
-Future<void> showNotebookFrame(BuildContext context, NoteBlock block) {
+Future<void> showNotebookFrame(BuildContext context, NoteBlock block, {VoidCallback? onPin}) {
   final seek = NotebookSeekScope.maybeOf(context)?.seek;
   final at = block.at == null ? null : Duration(seconds: block.at!);
   return showDialog<void>(
@@ -352,7 +355,12 @@ Future<void> showNotebookFrame(BuildContext context, NoteBlock block) {
           ),
           Padding(
             padding: const EdgeInsets.all(AppSpace.sm),
-            child: Row(
+            // a phone: the time on its own line, the buttons under it
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpace.xs,
+              runSpacing: AppSpace.xs,
               children: [
                 if (at != null)
                   NotebookSeekScope(
@@ -362,8 +370,23 @@ Future<void> showNotebookFrame(BuildContext context, NoteBlock block) {
                     },
                     child: NotebookStampChip(at: at, label: notebookStampTime(at)),
                   ),
-                const Spacer(),
-                AppButton.ghost(label: 'close'.tr, onPressed: () => Navigator.of(ctx).pop()),
+                Wrap(
+                  spacing: AppSpace.xs,
+                  runSpacing: AppSpace.xs,
+                  children: [
+                    if (onPin != null)
+                      AppButton.tonal(
+                        key: const ValueKey('nb.frame.pin'),
+                        label: 'nb_photo_pin'.tr,
+                        icon: Icons.push_pin_outlined,
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          onPin();
+                        },
+                      ),
+                    AppButton.ghost(label: 'close'.tr, icon: Icons.close_rounded, onPressed: () => Navigator.of(ctx).pop()),
+                  ],
+                ),
               ],
             ),
           ),

@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
@@ -19,6 +20,8 @@ import 'package:flutter_education_app/design/app_language_switch.dart' show AppL
 import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/design/calendar_entry.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:flutter_education_app/features/calendar/calendar_meeting.dart' show startQuickMeeting;
+import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/auth/reauth_sheet.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_verify_page.dart' show CertVerifyEntryTile;
 import 'package:flutter_education_app/features/get_app/get_app_banner.dart' show GetAppTile;
@@ -79,68 +82,83 @@ class _ParentMorePageState extends State<ParentMorePage> {
     final kids = [for (final ch in link?.children ?? const <Map<String, dynamic>>[]) if (ch['id'] is num) ch];
     final wide = paWide(context);
     final name = p.name.trim();
+    final contact = [if (p.email.isNotEmpty) p.email, if (p.phone.isNotEmpty) p.phone];
+    final edit = PaGlassButton(key: const ValueKey('pa.more.edit'), label: 'update_account'.tr, icon: Icons.edit_outlined, onPressed: _edit);
+    // Pa2More `.me`: avatar · name with the role · email and phone, Edit the account at the end (under it on a phone)
     final hero = AppHeroSurface(
+      set: AppAreaScope.of(context),
+      shapes: false,
       borderRadius: BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width)),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpace.md),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AppAvatar(name: name, url: p.imageUrl.isEmpty ? null : p.imageUrl, size: AppHero.leadingSize(wide)),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Text(name, style: AppType.headline(context).copyWith(color: c.onHero)),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-                  decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                  child: Text('role_parent'.tr, style: AppType.meta(context).copyWith(color: c.onHero)),
-                ),
+        padding: EdgeInsets.all(wide ? AppSpace.lg : AppSpace.md),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            AppAvatar(name: name, url: p.imageUrl.isEmpty ? null : p.imageUrl, size: AppHero.leadingSize(wide)),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text(name, style: AppType.headline(context).copyWith(color: c.onHero)),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                    decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                    child: Text('role_parent'.tr, style: AppType.meta(context).copyWith(color: c.onHero)),
+                  ),
+                ]),
+                if (contact.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.xxs),
+                  Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xxs, children: [
+                    for (final x in contact)
+                      Text(x, textDirection: TextDirection.ltr, style: AppType.body(context).copyWith(color: c.onHeroMuted)),
+                  ]),
+                ],
               ]),
-              if (p.email.isNotEmpty)
-                Text(p.email, textDirection: TextDirection.ltr, style: AppType.body(context).copyWith(color: c.onHeroMuted)),
-              if (p.phone.isNotEmpty)
-                Text(p.phone, textDirection: TextDirection.ltr, style: AppType.body(context).copyWith(color: c.onHeroMuted)),
-              const SizedBox(height: AppSpace.sm),
-              AppButton.secondary(key: const ValueKey('pa.more.edit'), label: 'update_account'.tr, icon: Icons.edit_outlined, onPressed: _edit),
-            ]),
-          ),
+            ),
+            if (wide) ...[const SizedBox(width: AppSpace.md), edit],
+          ]),
+          if (!wide) ...[const SizedBox(height: AppSpace.sm), Align(alignment: AlignmentDirectional.centerStart, child: edit)],
         ]),
       ),
     );
     final grape = c.kit.accent(AppAccent.grape), sky = c.kit.accent(AppAccent.sky), sun = c.kit.accent(AppAccent.sun);
+    final shortcuts = <Widget>[
+      _MoreShortcut(
+        key: const ValueKey('pa.more.link'),
+        icon: Icons.link_rounded,
+        tone: grape,
+        title: 'pa_link_child'.tr,
+        subtitle: pending > 0 ? paFmt('pa_link_pending', {'n': appDigits('$pending')}) : 'pa_link_sub'.tr,
+        count: pending,
+        onTap: widget.onOpenLink,
+      ),
+      if (widget.onBook != null)
+        _MoreShortcut(
+          key: const ValueKey('pa.more.book'),
+          icon: Icons.edit_calendar_outlined,
+          tone: sky,
+          title: 'pa_book_for_child'.tr,
+          subtitle: 'pa_book_for_child_sub'.tr,
+          onTap: widget.onBook,
+        ),
+      if (widget.onPayments != null)
+        _MoreShortcut(
+          key: const ValueKey('pa.more.pay'),
+          icon: Icons.receipt_long_outlined,
+          tone: sun,
+          title: 'pa_payments'.tr,
+          subtitle: 'pa_payments_sub'.tr,
+          onTap: widget.onPayments,
+        ),
+    ];
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.md),
       child: PaStack(children: [
         hero,
-        AppTile(
-          key: const ValueKey('pa.more.link'),
-          icon: Icons.link_rounded,
-          tone: grape,
-          title: 'pa_link_child'.tr,
-          subtitle: pending > 0 ? paFmt('pa_link_pending', {'n': appDigits('$pending')}) : 'pa_link_sub'.tr,
-          trailing: pending > 0 ? AppCountBadge(count: pending) : const Icon(Icons.chevron_right_rounded),
-          onTap: widget.onOpenLink,
-        ),
-        if (widget.onBook != null)
-          AppTile(
-            key: const ValueKey('pa.more.book'),
-            icon: Icons.edit_calendar_outlined,
-            tone: sky,
-            title: 'pa_book_for_child'.tr,
-            subtitle: 'pa_book_for_child_sub'.tr,
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: widget.onBook,
-          ),
-        if (widget.onPayments != null)
-          AppTile(
-            key: const ValueKey('pa.more.pay'),
-            icon: Icons.receipt_long_outlined,
-            tone: sun,
-            title: 'pa_payments'.tr,
-            subtitle: 'pa_payments_sub'.tr,
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: widget.onPayments,
-          ),
+        // Pa2More: link · book · payments as three cards in a row on a wide screen, one under another on a phone
+        LayoutBuilder(builder: (context, box) {
+          final cols = box.maxWidth >= Breakpoints.mobile ? shortcuts.length : 1;
+          return PaGrid(columns: cols, children: shortcuts);
+        }),
         if (kids.isNotEmpty)
           AppCard(
             title: 'pa_my_linked_kids'.tr,
@@ -169,6 +187,8 @@ class _ParentMorePageState extends State<ParentMorePage> {
     final c = context.colors;
     final p = context.watch<ProfileProvider>();
     return AppSettingsPage(
+      searchHint: 'v8_more_search_parent'.tr,
+      columns: true,
       header: _header(context, p),
       groups: [
         AppSettingsGroup(
@@ -185,6 +205,17 @@ class _ParentMorePageState extends State<ParentMorePage> {
             ),
             const CalendarEntryTile(),
             const ChatEntryTile(),
+            // "Meet now" left the phone top bar (Pa2 draws only messages and the bell there): it lives here now
+            ParentComponent(
+              featureKey: 'live.quick_meeting',
+              child: AppSettingsTile(
+                key: const ValueKey('pa.more.meet'),
+                icon: Icons.video_call_rounded,
+                color: c.primary,
+                label: 'course_meet_now'.tr,
+                onTap: () => startQuickMeeting(context),
+              ),
+            ),
           ],
         ),
         AppSettingsGroup(
@@ -250,3 +281,39 @@ class _ParentMorePageState extends State<ParentMorePage> {
   }
 }
 
+/// One shortcut card on the More page (Pa2More `.qa`): the icon in its tone, the name, one line, a count or a chevron.
+class _MoreShortcut extends StatelessWidget {
+  const _MoreShortcut({super.key, required this.icon, required this.tone, required this.title, required this.subtitle, required this.onTap, this.count = 0});
+
+  final IconData icon;
+  final KitTone tone;
+  final String title, subtitle;
+  final int count;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Semantics(
+        button: true,
+        label: count > 0 ? '$title ${appDigits('$count')}' : title,
+        child: ExcludeSemantics(
+          child: Row(children: [
+            AppIconBox(icon: icon, tone: tone),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              ]),
+            ),
+            const SizedBox(width: AppSpace.xs),
+            count > 0 ? AppCountBadge(count: count) : const Icon(Icons.chevron_right_rounded, size: AppIconSize.md),
+          ]),
+        ),
+      ),
+    );
+  }
+}

@@ -587,8 +587,8 @@ class _BootSplashState extends State<BootSplash> with SingleTickerProviderStateM
                         child: ShaderMask(
                           blendMode: BlendMode.srcATop,
                           shaderCallback: (r) {
-                            const clear = Color(0x00FFFFFF);
-                            if (sweep < 0) return const LinearGradient(colors: [clear, clear]).createShader(r);
+                            final clear = Colors.white.withValues(alpha: 0);
+                            if (sweep < 0) return LinearGradient(colors: [clear, clear]).createShader(r);
                             final c = -0.35 + 1.7 * sweep;
                             return LinearGradient(
                               begin: Alignment.topLeft,

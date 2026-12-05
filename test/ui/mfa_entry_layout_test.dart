@@ -156,7 +156,7 @@ void main() {
       await t.tap(find.text('go'));
       await t.pumpAndSettle();
       expect(find.textContaining('"Mona"'), findsOneWidget, reason: 'the question names the user');
-      await t.tap(find.text(yes ? 'Reset' : 'exam_cancel'.tr));
+      await t.tap(yes ? find.text('Reset') : find.byKey(const ValueKey('sup_confirm.cancel')));
       await t.pumpAndSettle();
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 5)); // let any notice timer finish

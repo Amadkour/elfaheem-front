@@ -78,7 +78,7 @@ const Map<String, (String, String)> _fallback = {
     'The code is wrong or has expired. Enter the current code from the teacher\'s screen.'
   ),
   'att_reason_session_closed': ('أُغلقت جلسة الحضور', 'The attendance window is closed'),
-  'att_reason_not_enrolled': ('أنت غير مسجّل في هذا الكورس', 'You are not enrolled in this course'),
+  'att_reason_not_enrolled': ('أنت غير مسجّل في هذه الدورة', 'You are not enrolled in this course'),
   'att_pending_title': ('الطلب محفوظ بانتظار التأكيد', 'Request saved, waiting for confirmation'),
   'att_pending_body': (
     'لم يصلنا ردّ الخادم بعد. سيُعاد إرسال نفس الطلب تلقائياً عند توفر الإنترنت دون تسجيل مكرّر. لن يُعتبر حضورك مسجّلاً قبل تأكيد الخادم.',
@@ -122,7 +122,7 @@ const Map<String, (String, String)> _fallback = {
     'Your device could not be verified. Sign in while online and try again.'
   ),
   'att_err_relay_not_allowed': (
-    'الزميل الوسيط غير مسجّل في هذا الكورس. جرّب زميلاً آخر.',
+    'الزميل الوسيط غير مسجّل في هذه الدورة. جرّب زميلاً آخر.',
     'That classmate is not enrolled in this course. Try another one.'
   ),
 
@@ -184,9 +184,9 @@ const Map<String, (String, String)> _fallback = {
   'att_launch_empty': ('لا توجد محاضرات بعد', 'No lessons yet'),
   'att_tab_downloads': ('التنزيلات', 'Downloads'),
   'att_tab_attendance': ('الحضور', 'Attendance'),
-  'att_courses_title': ('كورساتك للحضور', 'Your courses for attendance'),
+  'att_courses_title': ('دوراتك للحضور', 'Your courses for attendance'),
   'att_courses_empty': (
-    'لا توجد كورسات محفوظة. افتح التطبيق مرة واحدة وأنت متصل لتظهر هنا.',
+    'لا توجد دورات محفوظة. افتح التطبيق مرة واحدة وأنت متصل لتظهر هنا.',
     'No saved courses yet. Open the app once while online and they will appear here.'
   ),
   'att_course_tap': ('اضغط لإدخال كود الحضور', 'Tap to enter the attendance code'),

@@ -12,6 +12,7 @@ import 'package:flutter_education_app/features/calendar/schedule_logic.dart';
 import 'package:flutter_education_app/features/calendar/schedule_page.dart';
 import 'package:flutter_education_app/features/calendar/schedule_parts.dart';
 import 'package:flutter_education_app/features/calendar/schedule_store.dart';
+import 'package:flutter_education_app/features/calendar/student_schedule_parts.dart' show StuSchRow;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -322,8 +323,22 @@ void main() {
         tester,
         SchedulePage(api: _Api(), store: CalendarStore(), now: _now, initialView: CalView.agenda, liveKeys: const {}, role: 'student', weeklyGet: (_) async => throw Exception('500')),
       );
-      expect(find.byType(CalAgendaTile), findsWidgets);
+      // a student's own list draws its rows as StuSchRow (Stu2Schedule)
+      expect(find.byType(StuSchRow), findsWidgets);
       expect(find.text('Could not load your schedule'), findsNothing);
+    });
+
+    testWidgets('a student opens on the list on a phone, the week on a wide screen, and keeps their own choice', (tester) async {
+      SchedulePage page() => SchedulePage(api: _Api(), store: CalendarStore(), now: _now, liveKeys: const {}, role: 'student', weeklyGet: (_) async => {'all_courses': []});
+      await _pumpPage(tester, page());
+      expect(find.byType(StuSchRow), findsWidgets);
+      await tester.pumpWidget(const SizedBox());
+      await _pumpPage(tester, page(), size: const Size(1400, 900));
+      expect(find.byType(StuSchRow), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      SharedPreferences.setMockInitialValues({calViewPrefKey: calViewEncode(CalView.agenda, null)});
+      await _pumpPage(tester, page(), size: const Size(1400, 900));
+      expect(find.byType(StuSchRow), findsWidgets);
     });
 
     testWidgets('weekly appointments of a personal course join the agenda', (tester) async {
@@ -352,6 +367,7 @@ void main() {
           },
         ),
       );
+      await tester.dragUntilVisible(find.text('Business English'), find.byType(ListView).first, const Offset(0, -200));
       expect(find.text('Business English'), findsWidgets);
     });
 

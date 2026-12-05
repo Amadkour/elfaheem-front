@@ -6,6 +6,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_models.dart';
+import 'package:flutter_education_app/features/parent/pa_chat_frame.dart';
 import 'package:flutter_education_app/features/parent/pa_child_pages.dart';
 import 'package:flutter_education_app/features/parent/pa_kit.dart';
 import 'package:flutter_education_app/features/parent/pa_more_page.dart';
@@ -26,6 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import '../support/redesign/pa_fakes.dart';
+import '../support/redesign/wire_fakes.dart' show wireParentRoutes;
 import 'layout_harness.dart';
 
 const _long = 'إدارة شؤون الطلاب والدراسات العليا والبحث العلمي بكلية الهندسة Office of Student Affairs and Research';
@@ -86,6 +88,12 @@ void main() {
   testWidgets('book, payments, receipt', (t) async {
     await expectNoLayoutErrors(t, () => withKids(const ParentBookPage(childId: paReem)), frames: 8);
     await expectNoLayoutErrors(t, () => paRole(const ParentPaymentsPage()), frames: 8);
+    // every child at once ("All" on the dashboard): one table with each child's tag, "By child" beside it
+    await paSetUp(paApi(extra: wireParentRoutes()));
+    await expectNoLayoutErrors(t, () => withKids(const ParentPaymentsPage()), frames: 8);
+    await expectNoLayoutErrors(t, () => paRole(const PaInvoicePage(childId: paReem, paymentId: 1191, sheet: true)), frames: 6);
+    // the parent's Messages frame (Pa2Shared): the hero, the chats in one card over it
+    await expectNoLayoutErrors(t, () => const PaChatFrame(child: SizedBox.expand()));
     await expectNoLayoutErrors(t, () => SingleChildScrollView(
           child: paRole(PaReceiptSheet(payment: PaPayment.tryParse({'id': 123456789, 'amount': 123456.75, 'status': 'refunded', 'payment_method': _long, 'transaction_id': _long})!)),
         ));

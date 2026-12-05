@@ -5,6 +5,7 @@
 //   POST   /api/v1/teacher/payout/accounts      PUT/DELETE /accounts/{id} · POST /accounts/{id}/default
 //   POST   /api/v1/payments/iban/check          {iban} → {valid, code, iban}: checked before an account is saved
 //   GET    /api/v1/teacher/withdrawals          history
+//   GET    /api/v1/teacher/earnings             earning rows for the monthly chart (pages of 100, the last year)
 //   POST   /api/v1/teacher/withdrawals          {amount, payout_account_id, note}
 //   DELETE /api/v1/teacher/withdrawals/{id}     cancel while pending
 library;
@@ -51,11 +52,21 @@ class TeacherPayoutProvider extends AdminBase {
   Map<String, dynamic> summary = {};
   List<Withdrawal> withdrawals = [];
 
+  /// The earning rows of the last year (newest first) for the monthly chart; empty until [loadEarnings] answers.
+  List<Map<String, dynamic>> earnings = [];
+
   double get available => asDouble(summary['pending_balance']);
   double get withdrawn => asDouble(summary['withdrawn_total']);
   double get inFlight => asDouble(summary['pending_withdrawal']);
   double get totalNet => asDouble(summary['total_net']);
   bool get hasOpenRequest => withdrawals.any((w) => w.status == 'pending' || w.status == 'approved');
+
+  /// The payout currency's code when the server sent one (the default account's, else the first method's); null =
+  /// amounts are drawn without a currency mark.
+  String? get currency {
+    final a = accounts.where((x) => x.isDefault).firstOrNull ?? accounts.firstOrNull;
+    return a?.currency ?? methods.map((m) => m.currency).whereType<String>().firstOrNull;
+  }
 
   Future<void> load() async {
     final st = await run(() => api.get('/api/v1/teacher/payout/status'));
@@ -79,6 +90,24 @@ class TeacherPayoutProvider extends AdminBase {
       methods = [for (final m in methods) PayoutMethodInfo({...m.j, ...?byId[m.id]})];
     }
     loaded = true;
+    notifyListeners();
+    await loadEarnings();
+  }
+
+  /// The chart's rows: pages of 100 until a row is older than a year (at most 5 pages). A failure keeps the page.
+  Future<void> loadEarnings() async {
+    final from = DateTime.now().toUtc().subtract(const Duration(days: 380));
+    final rows = <Map<String, dynamic>>[];
+    for (var page = 0; page < 5; page++) {
+      final r = await run(() => api.get('/api/v1/teacher/earnings', queryParams: {'skip': page * 100, 'limit': 100}),
+          makLoading: false);
+      if (r is! Map) break;
+      final items = asMapList(r['items']);
+      rows.addAll(items);
+      final last = items.isEmpty ? null : DateTime.tryParse(asStr(items.last['earned_at']));
+      if (items.length < 100 || (last != null && last.isBefore(from))) break;
+    }
+    earnings = rows;
     notifyListeners();
   }
 

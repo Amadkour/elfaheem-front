@@ -67,6 +67,8 @@ class AdmQueueRow extends StatelessWidget {
     this.tagTone = AppTone.danger,
     this.onTap,
     this.review = true,
+    this.chip,
+    this.end,
   });
 
   final IconData icon;
@@ -81,33 +83,82 @@ class AdmQueueRow extends StatelessWidget {
   /// Draw the "Review" button at the end (a one-column list); off in a two-column grid.
   final bool review;
 
+  /// A soft pill under the title (the request's kind in the inbox).
+  final String? chip;
+
+  /// A column at the row's end (the inbox: the age chip over the amount); drawn before the Review button.
+  final Widget? end;
+
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final n = count ?? 0;
     final sub = subtitle;
     final t = tag;
+    final tone = this.tone ?? c.kit.role(AppAreaScope.roleOf(context) ?? AppRoleAccent.admin).tone;
+    final radius = BorderRadius.circular(AppRadius.tile);
+    // the reference's `.k-tile` row: the glyph box, the count beside it, the title with its line and tag, and the
+    // quiet Review button at the end on wide screens
     return Semantics(
       label: [title, if (n > 0) '$n', ?sub, ?t].join('. '),
       excludeSemantics: true,
       button: onTap != null,
       onTap: onTap,
-      child: AppTile(
-        icon: icon,
-        tone: tone,
-        title: title,
-        subtitle: [?sub, if (t != null && (sub == null || sub.isEmpty)) t].join(),
-        onTap: onTap,
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (t != null && sub != null && sub.isNotEmpty) ...[
-            Flexible(child: AppStatusBadge(label: t, tone: tagTone, dense: true)),
-            const SizedBox(width: AppSpace.sm),
-          ],
-          if (n > 0) Text(appCompactNumber(n), style: AppType.figure(context)),
-          if (review && onTap != null) ...[
-            const SizedBox(width: AppSpace.sm),
-            AppButton.secondary(label: 'a1_review'.tr, size: AppButtonSize.sm, onPressed: onTap),
-          ],
-        ]),
+      child: Material(
+        color: c.kit.accent(AppAccent.sky).tint.withValues(alpha: .3),
+        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.divider, width: AppBorder.hairline)),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+            child: LayoutBuilder(builder: (context, box) {
+            // a narrow row takes the end column under the text
+            final endBelow = end != null && box.maxWidth < AppWidth.control;
+            return Row(children: [
+              Container(
+                width: AppDashSize.ringSm,
+                height: AppDashSize.ringSm,
+                decoration: BoxDecoration(color: tone.tint, borderRadius: radius),
+                child: Icon(icon, size: AppIconSize.md, color: tone.ink),
+              ),
+              if (n > 0) ...[
+                AppSpace.gapSm,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: AppSpace.xxxl),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(appCompactNumber(n), style: AppType.figure(context).copyWith(color: c.textDark)),
+                  ),
+                ),
+              ],
+              AppSpace.gapSm,
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark)),
+                  if (chip != null) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    AppStatusBadge(label: chip!, tone: AppTone.neutral, dense: true),
+                    const SizedBox(height: AppSpace.xxs),
+                  ],
+                  if (sub != null && sub.isNotEmpty)
+                    Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                  if (t != null) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    AppStatusBadge(label: t, tone: tagTone, dense: true),
+                  ],
+                  if (endBelow) ...[const SizedBox(height: AppSpace.xxs), end!],
+                ]),
+              ),
+              if (end != null && !endBelow) ...[AppSpace.gapSm, ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppWidth.chip), child: end!)],
+              if (review && onTap != null) ...[
+                AppSpace.gapSm,
+                AppButton.secondary(label: 'a1_review'.tr, size: AppButtonSize.sm, onPressed: onTap),
+              ],
+            ]);
+            }),
+          ),
+        ),
       ),
     );
   }
@@ -435,6 +486,7 @@ class AdmPage extends StatelessWidget {
     this.onTab,
     this.heroBottom,
     this.refreshable = true,
+    this.pageKey,
   });
 
   /// The page refreshes (pull and the bar's button). [onRefresh] may be null for a moment (while loading): the
@@ -467,6 +519,9 @@ class AdmPage extends StatelessWidget {
   final ValueChanged<int>? onTab;
   final Widget? heroBottom;
 
+  /// The page's kill-switch id, a `ValueKey('<id>')` (BasePage shows "coming soon" when it is switched off).
+  final Key? pageKey;
+
   @override
   Widget build(BuildContext context) {
     final role = admRole(context);
@@ -489,6 +544,7 @@ class AdmPage extends StatelessWidget {
       width: width ?? (maxWidth == double.infinity ? AppWidth.full : AppWidth.wide),
       showBack: showBack,
       helpPageId: helpPageId,
+      pageKey: pageKey,
       body: body,
     );
   }

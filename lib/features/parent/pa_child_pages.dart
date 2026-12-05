@@ -25,7 +25,10 @@ import 'package:flutter_education_app/features/data_lab/data_lab_models.dart' sh
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'pa_kit.dart';
-import 'parent_children_page.dart' show ParentChildActions, paGiveConsent;
+import 'package:flutter_education_app/features/games/games_api.dart' show gamesOff;
+import 'package:flutter_education_app/features/nahw/nahw_api.dart' show nahwOff;
+import 'package:flutter_education_app/features/quran/quran_api.dart' show quranOff;
+import 'parent_children_page.dart' show ParentChildFollowList, paGiveConsent;
 import 'parent_consent.dart';
 import 'parent_link_providers.dart';
 import 'parent_message_teacher.dart';
@@ -120,7 +123,7 @@ class _ParentChildPageState extends State<ParentChildPage> {
             : AppEmpty(icon: Icons.person_off_outlined, title: 'pl_no_children'.tr))
         : _page(context, row, p!.profiles[widget.childId], p.profiles.containsKey(widget.childId), _overview(context, widget.childId));
     return BasePage(
-      appBar: ScreenAppBar(title: name.split(' ').first),
+      appBar: ScreenAppBar(title: name.split(' ').first, actions: paBarTools(context)),
       child: Column(children: [
         PaSwitcherBand(showAll: false, selectedId: widget.childId, onSelect: _switch),
         Expanded(child: body),
@@ -138,31 +141,38 @@ class _ParentChildPageState extends State<ParentChildPage> {
     final needsConsent = row['needs_consent'] == true;
     String pct(double? v) => v == null ? '—' : appDigits('${v.round()}%');
 
-    final hero = AppHero(
+    final book = ParentChildPage.onBook;
+    final hero = PaHero(
       kicker: grade.isEmpty ? null : grade,
       title: name,
       subtitle: linked == null ? null : paFmt('pa_linked_since', {'date': AppTime.date(linked)}),
       leading: PaKidAvatar(id: id, name: name, size: AppHero.leadingSize(wide)),
-      actions: [
-        AppButton.hot(
+      // Pa2 `.hero-acts`: Book a subject (glass) beside View the report (hot), side by side on a phone too
+      action: LayoutBuilder(builder: (context, box) {
+        final report = AppButton.hot(
           key: const ValueKey('pa.child.report'),
           label: 'pa_view_report'.tr,
           expand: !wide,
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ParentChildReportScreen(studentId: id, studentName: name))),
-        ),
-        if (ParentChildPage.onBook != null)
-          AppButton.secondary(
-            key: const ValueKey('pa.child.book'),
-            label: 'pa_book_subject'.tr,
-            expand: !wide,
-            onPressed: () => ParentChildPage.onBook!(context, id),
-          ),
-      ],
+        );
+        if (book == null) return report;
+        final glass = PaGlassButton(
+          key: const ValueKey('pa.child.book'),
+          label: 'pa_book_subject'.tr,
+          expand: !wide,
+          onPressed: () => book(context, id),
+        );
+        if (wide) return Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [glass, report]);
+        if (box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < _pairMin) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [report, const SizedBox(height: AppSpace.sm), glass]);
+        }
+        return Row(children: [Expanded(child: glass), const SizedBox(width: AppSpace.sm), Expanded(child: report)]);
+      }),
       stats: [
-        AppHeroStat(label: 'pa_courses'.tr, value: pr == null ? (ov == null ? '—' : appDigits('${ov.courses}')) : appDigits('${pr.courses.length}')),
-        AppHeroStat(label: 'pa_progress'.tr, value: pct(pr?.progress)),
-        AppHeroStat(label: 'pa_attendance'.tr, value: pct(pr?.attendance ?? ov?.attendancePct30d?.toDouble())),
-        AppHeroStat(label: 'pa_exams'.tr, value: pct(pr?.examAvg)),
+        PaHeroStat(label: 'pa_courses'.tr, value: pr == null ? (ov == null ? '—' : appDigits('${ov.courses}')) : appDigits('${pr.courses.length}')),
+        PaHeroStat(label: 'pa_progress'.tr, value: pct(pr?.progress)),
+        PaHeroStat(label: 'pa_attendance'.tr, value: pct(pr?.attendance ?? ov?.attendancePct30d?.toDouble())),
+        PaHeroStat(label: 'pa_exams'.tr, value: pct(pr?.examAvg)),
       ],
     );
 
@@ -172,7 +182,7 @@ class _ParentChildPageState extends State<ParentChildPage> {
             title: 'pa_overview'.tr,
             action: pulse == null
                 ? null
-                : AppStatusBadge(label: pulseStatusLabel(pulse.status), tone: pulseStatusTone(pulse.status)),
+                : Flexible(flex: 0, child: AppStatusBadge(label: pulseStatusLabel(pulse.status), tone: pulseStatusTone(pulse.status))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(
                 pulse != null && pulse.insights.isNotEmpty
@@ -181,43 +191,81 @@ class _ParentChildPageState extends State<ParentChildPage> {
                 style: AppType.body(context),
               ),
               if (pulse != null) ...[
-                const SizedBox(height: AppSpace.sm),
-                Row(children: [
-                  Expanded(child: AppStatTile(icon: Icons.local_fire_department_rounded, label: 'pa_active_days'.tr, value: appDigits('${pulse.week.activeDays}'))),
-                  const SizedBox(width: AppSpace.xs),
-                  Expanded(child: AppStatTile(icon: Icons.event_busy_rounded, label: 'pa_missed'.tr, value: appDigits('${pulse.week.missed + pulse.week.homeworkMissing}'))),
-                  const SizedBox(width: AppSpace.xs),
-                  Expanded(child: AppStatTile(icon: Icons.assignment_outlined, label: 'pa_hw_soon'.tr, value: appDigits('${pulse.week.homeworkDueSoon}'))),
+                const SizedBox(height: AppSpace.md),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: _MiniStat(value: appDigits('${pulse.week.activeDays}'), label: 'pa_active_days'.tr)),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(child: _MiniStat(value: appDigits('${pulse.week.missed + pulse.week.homeworkMissing}'), label: 'pa_missed'.tr)),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(child: _MiniStat(value: appDigits('${pulse.week.homeworkDueSoon}'), label: 'pa_hw_soon'.tr)),
                 ]),
               ],
             ]),
           );
 
+    void openCourse(DlCourseBlock b) => paPush<void>(
+          context,
+          ParentChildCoursePage(childId: id, childName: name, course: b, subject: _subject(pulse, b.courseId), teachers: pulse?.teachers ?? const []),
+        );
     final courses = pr == null || pr.courses.isEmpty
         ? (loaded ? null : const AppListSkeleton(items: 2, padding: EdgeInsets.zero))
         : AppCard(
             title: 'pa_courses_title'.tr,
-            action: Text('pa_courses_hint'.tr, style: AppType.meta(context)),
+            action: Flexible(child: Text('pa_courses_hint'.tr, textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
             child: PaStack(gap: AppSpace.sm, children: [
-              for (final b in pr.courses)
-                AppTile(
-                  key: ValueKey('pa.child.course.${b.courseId}'),
-                  icon: Icons.menu_book_rounded,
-                  title: b.title,
-                  subtitle: [
-                    if (b.attendance != null) paFmt('pa_att_n', {'n': pct(b.attendance)}),
-                    if (b.examAvg != null) paFmt('pa_exams_n', {'n': pct(b.examAvg)}),
-                  ].join(paT('، ', ', ')),
-                  trailing: AppProgressRing(value: (b.progress ?? 0) / 100, size: AppDashSize.ringSm),
-                  onTap: () => paPush<void>(
-                    context,
-                    ParentChildCoursePage(childId: id, childName: name, course: b, subject: _subject(pulse, b.courseId), teachers: pulse?.teachers ?? const []),
-                  ),
+              for (var i = 0; i < pr.courses.length; i++)
+                _CourseFold(
+                  key: ValueKey('pa.child.course.${pr.courses[i].courseId}'),
+                  course: pr.courses[i],
+                  teacher: _subject(pulse, pr.courses[i].courseId)?.teacher?.name,
+                  open: i == 0,
+                  onOpen: () => openCourse(pr.courses[i]),
                 ),
             ]),
           );
 
+    final follow = ParentChildFollowList.hasAny(book: book != null)
+        ? AppCard(
+            title: 'pa_follow_more'.tr,
+            child: ParentChildFollowList(id: id, name: name, needsConsent: needsConsent, onBook: book == null ? null : () => book(context, id)),
+          )
+        : null;
+    final teachers = pulse?.teachers ?? const <PulseTeacher>[];
+    final teachersCard = teachers.isEmpty ? null : _TeachersCard(childId: id, childName: name, teachers: teachers);
     final code = ParentChildPage.codeBlock?.call(context, row);
+    final canRevoke = !needsConsent && !(gamesOff() && quranOff() && nahwOff());
+    final link = AppCard(
+      title: 'pa_link_card'.tr,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+          [
+            if (linked != null) paFmt('pa_linked_since', {'date': AppTime.date(linked)}),
+            if (!needsConsent) 'pa_consent_recorded'.tr,
+          ].join(paT('، ', ', ')),
+          style: AppType.meta(context),
+        ),
+        const SizedBox(height: AppSpace.xs),
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          AppButton.ghost(
+            key: ValueKey('pa.child.panel.$id'),
+            label: 'pa_as_child_sees'.tr,
+            icon: Icons.open_in_new_rounded,
+            size: AppButtonSize.sm,
+            onPressed: () => EntityNavigator.open(context, EntityRef(EntityKind.student, id, label: name)),
+          ),
+          // Pa2Kids `.kd-revoke`: a red, underlined text link (a destructive step, never a button)
+          if (canRevoke)
+            PaDangerLink(
+              key: ValueKey('consent.revoke.$id'),
+              label: 'pa_withdraw_consent'.tr,
+              onTap: () async {
+                final p = context.read<ParentLinkProvider>();
+                if (await revokeParentConsentFlow(context, id, name)) await p.refreshChildrenAndRequests();
+              },
+            ),
+        ]),
+      ]),
+    );
     return PaHeroPage(
       onRefresh: () async {
         try {
@@ -228,30 +276,15 @@ class _ParentChildPageState extends State<ParentChildPage> {
       },
       hero: hero,
       body: PaColumns(
+        // Pa2Kids detail: overview + courses in the wide column, Follow more + Teachers beside them
         start: [
           if (needsConsent) ConsentNeededNotice(onGive: () => paGiveConsent(context, id, name, grade)),
           ?overview,
           ?courses,
         ],
-        end: [
-          AppCard(
-            title: 'pa_more_about'.tr.replaceAll('{name}', name.split(' ').first),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              ParentChildActions(id: id, name: name, needsConsent: needsConsent),
-              const SizedBox(height: AppSpace.xs),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: AppButton.ghost(
-                  key: ValueKey('pa.child.panel.$id'),
-                  label: 'pa_as_child_sees'.tr,
-                  icon: Icons.open_in_new_rounded,
-                  onPressed: () => EntityNavigator.open(context, EntityRef(EntityKind.student, id, label: name)),
-                ),
-              ),
-            ]),
-          ),
-          ?code,
-        ],
+        end: [?follow, ?teachersCard, ?code, link],
+        startFlex: 2,
+        endFlex: 1,
       ),
     );
   }
@@ -261,6 +294,175 @@ class _ParentChildPageState extends State<ParentChildPage> {
       if (s.courseId == courseId) return s;
     }
     return null;
+  }
+}
+
+/// Under this width (logical px over the text scale) the hero's two buttons stack.
+const double _pairMin = 300;
+
+/// A small figure on the well (Pa2 `.ov-mini`): the value large, its name under it.
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({required this.value, required this.label});
+  final String value, label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      label: '$label $value',
+      child: ExcludeSemantics(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+          decoration: BoxDecoration(
+            color: c.kit.well,
+            borderRadius: BorderRadius.circular(AppRadius.tile),
+            border: Border.all(color: c.kit.line, width: AppBorder.hairline),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: AppSpace.xxs),
+            Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// One course of the child that opens in place (Pa2 `.crs`): subject icon · title · teacher · ring; open: progress,
+/// attendance, exams, classes attended and "Open the whole course".
+class _CourseFold extends StatefulWidget {
+  const _CourseFold({super.key, required this.course, required this.onOpen, this.teacher, this.open = false});
+  final DlCourseBlock course;
+  final String? teacher;
+  final bool open;
+  final VoidCallback onOpen;
+
+  @override
+  State<_CourseFold> createState() => _CourseFoldState();
+}
+
+class _CourseFoldState extends State<_CourseFold> {
+  late bool _open = widget.open;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final b = widget.course;
+    final p = b.progress ?? 0;
+    final tone = p >= 75 ? c.kit.ok : (p >= 50 ? c.kit.warn : c.kit.live);
+    String pct(double? v) => v == null ? '—' : appDigits('${v.round()}%');
+    final head = InkWell(
+      onTap: () => setState(() => _open = !_open),
+      borderRadius: BorderRadius.circular(AppRadius.tile),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppTouch.min),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.sm),
+          child: Row(children: [
+            AppIconBox(icon: parentSubjectIcon(b.title), tone: c.kit.warmTone),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                if ((widget.teacher ?? '').isNotEmpty)
+                  Text(widget.teacher!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              ]),
+            ),
+            const SizedBox(width: AppSpace.xs),
+            AppProgressRing(value: p / 100, tone: tone, size: AppDashSize.ringSm, semanticLabel: pct(b.progress)),
+            const SizedBox(width: AppSpace.xxs),
+            Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: AppIconSize.md, color: c.kit.ink),
+          ]),
+        ),
+      ),
+    );
+    return Semantics(
+      expanded: _open,
+      child: Container(
+        decoration: BoxDecoration(
+          color: _open ? c.cardBg : c.kit.well,
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          border: Border.all(color: _open ? tone.color.withValues(alpha: .45) : c.kit.line, width: AppBorder.hairline),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          head,
+          AnimatedSize(
+            duration: AppMotion.of(context).base,
+            curve: AppMotion.curve,
+            alignment: AlignmentDirectional.topCenter,
+            child: !_open
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.sm),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(
+                          child: _MiniStat(
+                            value: b.held == 0 ? '—' : paFmt('pa_n_of_m', {'n': appDigits('${b.attended}'), 'm': appDigits('${b.held}')}),
+                            label: 'pa_sessions_attended'.tr,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.xs),
+                        Expanded(child: _MiniStat(value: pct(b.attendance), label: 'pa_attendance'.tr)),
+                        const SizedBox(width: AppSpace.xs),
+                        Expanded(child: _MiniStat(value: pct(b.examAvg), label: 'pa_exams'.tr)),
+                      ]),
+                      const SizedBox(height: AppSpace.xs),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AppButton.ghost(
+                          key: ValueKey('pa.child.course.open.${b.courseId}'),
+                          label: 'pa_open_course'.tr,
+                          size: AppButtonSize.sm,
+                          onPressed: widget.onOpen,
+                        ),
+                      ),
+                    ]),
+                  ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The child's teachers (Pa2 `.tch`): avatar · name · course, and a round message button on each.
+class _TeachersCard extends StatelessWidget {
+  const _TeachersCard({required this.childId, required this.childName, required this.teachers});
+  final int childId;
+  final String childName;
+  final List<PulseTeacher> teachers;
+
+  @override
+  Widget build(BuildContext context) {
+    final canMessage = parentMessageTeacherOn;
+    return AppCard(
+      title: 'pa_teachers'.tr,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final t in teachers)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+            child: Row(children: [
+              PaKidAvatar(id: t.id, name: t.name, size: AppTouch.min - AppSpace.sm),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                  if (t.course.isNotEmpty) Text(t.course, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                ]),
+              ),
+              if (canMessage)
+                PaRoundIconButton(
+                  key: ValueKey('pa.child.teacher.${t.id}.${t.courseId}'),
+                  icon: Icons.chat_bubble_outline_rounded,
+                  tooltip: '${'pa_message_teacher'.tr} · ${t.name}',
+                  onPressed: () => showParentMessageTeacher(context, childId: childId, childName: childName, teachers: [t], courseId: t.courseId),
+                ),
+            ]),
+          ),
+      ]),
+    );
   }
 }
 
@@ -309,7 +511,7 @@ class ParentChildCoursePage extends StatelessWidget {
     final progress = b.progress ?? 0;
     final tone = progress >= 75 ? AppTone.success : (progress >= 50 ? AppTone.warning : AppTone.danger);
     final canMessage = parentMessageTeacherOn && teachers.any((t) => t.courseId == b.courseId);
-    final hero = AppHero(
+    final hero = PaHero(
       kicker: paFmt('pa_course_of', {'name': childName}),
       title: b.title,
       subtitle: teacher == null ? null : paFmt('pa_with_teacher', {'name': teacher.name}),
@@ -334,7 +536,7 @@ class ParentChildCoursePage extends StatelessWidget {
       ],
     );
     return BasePage(
-      appBar: ScreenAppBar(title: 'pa_course'.tr),
+      appBar: ScreenAppBar(title: 'pa_course'.tr, actions: paBarTools(context)),
       child: PaHeroPage(
         hero: hero,
         body: PaColumns(

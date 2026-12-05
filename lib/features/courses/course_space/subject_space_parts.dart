@@ -84,6 +84,7 @@ class SubjectStep {
     this.chip,
     this.onTap,
     this.onJoin,
+    this.play = false,
   });
 
   /// A stable key ("s12", "e4").
@@ -99,6 +100,9 @@ class SubjectStep {
 
   /// A live step's "ادخل الحصة" (the lessons page draws it under the row).
   final VoidCallback? onJoin;
+
+  /// A free preview to watch (the page before subscribing): the mint "شغّل" chip at the end.
+  final bool play;
 }
 
 /// One fact on the open book's inside page (lessons, minutes a class, hours, rating). Never a student count.
@@ -1471,7 +1475,7 @@ class SubjectLiveCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            AppLiveTag(label: 'sb_subj_live_now'.tr),
+            const _LiveNowPill(),
             if (startedAgo != null) Text(startedAgo!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
           ]),
           const SizedBox(height: AppSpace.md),
@@ -1499,6 +1503,42 @@ class SubjectLiveCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "مباشر الحين" on the live card (the reference): the live fill, a ringed on-hero dot, on-hero ink.
+class _LiveNowPill extends StatelessWidget {
+  const _LiveNowPill();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AppSlap(
+      child: Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xs, AppSpace.xxs, AppSpace.sm, AppSpace.xxs),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [c.kit.liveFill, c.kit.live.color]),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          boxShadow: AppElevation.of(context, 1),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: AppSpace.sm,
+            height: AppSpace.sm,
+            decoration: BoxDecoration(
+              color: c.onHero,
+              shape: BoxShape.circle,
+              border: Border.all(color: c.onHero.withValues(alpha: .5), width: AppBorder.strong),
+            ),
+          ),
+          const SizedBox(width: AppSpace.xs),
+          Flexible(
+            child: Text('sb_subj_live_now'.tr, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+          ),
+        ]),
       ),
     );
   }
@@ -1571,7 +1611,7 @@ class SubjectStepRow extends StatelessWidget {
     final tone = switch (s) {
       SubjectStepState.live => c.kit.live,
       SubjectStepState.done => c.kit.ok,
-      _ => step.kind == SubjectStepKind.exam ? c.kit.accent(AppAccent.grape) : set.tone,
+      _ => set.tone,
     };
     final hot = s == SubjectStepState.live || s == SubjectStepState.current;
     final num = Container(
@@ -1593,24 +1633,32 @@ class SubjectStepRow extends StatelessWidget {
             fontWeight: FontWeight.w600,
           )),
     );
+    final locked = s == SubjectStepState.locked;
     final Widget? chip = switch (s) {
       SubjectStepState.done => AppStatusBadge(label: 'sb_subj_done'.tr, tone: AppTone.success, icon: Icons.check_rounded),
-      SubjectStepState.live => AppStatusBadge(label: 'sb_subj_live'.tr, tone: AppTone.danger, dot: true),
+      SubjectStepState.live => const _LiveDotChip(),
       SubjectStepState.current => _GoChip(label: (step.kind == SubjectStepKind.lesson && step.number > 1)
           ? 'sb_subj_continue'.tr
           : 'sb_subj_start_here'.tr),
+      // the reference: a locked step keeps its number, a small lock sits at the end
+      SubjectStepState.locked => Icon(Icons.lock_outline_rounded, size: AppIconSize.sm, color: c.kit.lockInk),
+      _ when step.play && step.onTap != null => AppStatusBadge(
+          label: 'sb_subj_play'.tr, tone: AppTone.success, icon: Icons.play_arrow_rounded),
       _ => step.chip == null ? null : AppStatusBadge(label: step.chip!, tone: AppTone.warning),
     };
-    final tile = AppTile(
-      leading: s == SubjectStepState.locked ? null : num,
-      icon: s == SubjectStepState.locked ? Icons.lock_outline_rounded : null,
-      tone: tone,
-      title: step.title,
-      subtitle: step.meta,
-      trailing: chip,
-      selected: hot,
-      locked: s == SubjectStepState.locked,
-      onTap: step.onTap,
+    final tile = Semantics(
+      enabled: !locked,
+      hint: locked ? 'sb_subj_locked'.tr : null,
+      child: AppTile(
+        leading: num,
+        tone: tone,
+        title: step.title,
+        subtitle: step.meta,
+        // the chip stays on the row beside the text (the reference), shrinking on a very narrow one
+        trailing: chip == null || chip is Icon ? chip : _endChip(chip),
+        selected: hot,
+        onTap: locked ? null : step.onTap,
+      ),
     );
     if (!(showJoin && s == SubjectStepState.live && step.onJoin != null)) return tile;
     return Container(
@@ -1634,6 +1682,41 @@ class SubjectStepRow extends StatelessWidget {
             ),
           ),
         ),
+      ]),
+    );
+  }
+}
+
+/// A step's chip at the end of its row: a SizedBox under [AppTile.wideTrailing] wide, so the tile keeps it on the
+/// row (a longer one shrinks).
+SizedBox _endChip(Widget child) => SizedBox(
+      // a little under the tile's limit: the chips of the reference ("خلّصته", "مباشر", "كمّل") fit whole, the title
+      // keeps its room
+      width: AppTile.wideTrailing - AppSpace.md,
+      child: Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerEnd, child: child),
+      ),
+    );
+
+/// "● مباشر": the live step's chip (the live tint, a solid dot).
+class _LiveDotChip extends StatelessWidget {
+  const _LiveDotChip();
+
+  @override
+  Widget build(BuildContext context) {
+    final live = context.colors.kit.live;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+      decoration: BoxDecoration(color: live.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: AppSpace.xs,
+          height: AppSpace.xs,
+          decoration: BoxDecoration(color: live.color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: AppSpace.xs),
+        Text('sb_subj_live'.tr, style: AppType.label(context).copyWith(color: live.ink, fontWeight: FontWeight.w600)),
       ]),
     );
   }
@@ -1725,9 +1808,10 @@ class SubjectToolsCard extends StatelessWidget {
               icon: t.icon,
               tone: t.accent == null ? null : c.kit.accent(t.accent!),
               title: t.label,
+              // the reference: no chevron; a short note ("٢ قريب") at the end of the row
               trailing: t.note == null
-                  ? Icon(Icons.chevron_right_rounded, color: c.textLight)
-                  : Text(t.note!, style: AppType.meta(context)),
+                  ? null
+                  : _endChip(Text(t.note!, maxLines: 1, style: AppType.meta(context))),
               onTap: t.onTap,
             ),
           ],
@@ -1766,7 +1850,7 @@ class SubjectMoreCard extends StatelessWidget {
               subtitle: a.caption,
               trailing: a.badge == null
                   ? Icon(Icons.chevron_right_rounded, color: c.textLight)
-                  : AppCountBadge(count: int.tryParse(a.badge!) ?? 0),
+                  : _endChip(AppCountBadge(count: int.tryParse(a.badge!) ?? 0)),
               onTap: a.onTap,
             ),
           ],

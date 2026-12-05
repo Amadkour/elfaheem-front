@@ -56,7 +56,8 @@ Map<String, dynamic> _pulse(String status, {required int rate, required double a
       'subjects': [
         {'course_id': 1, 'name_ar': 'الرياضيات، مجموعة أ', 'name_en': 'Maths, group A', 'progress': 84.0, 'avg': 92.0, 'class_avg': 78.0, 'missed': 0, 'tone': 'strength', 'teacher': {'id': 31, 'name': 'أ. ماجد الشهري'}},
         {'course_id': 2, 'name_ar': 'العلوم', 'name_en': 'Science', 'progress': 61.0, 'avg': 71.0, 'class_avg': 75.0, 'missed': 1, 'tone': 'focus', 'teacher': {'id': 32, 'name': 'أ. فهد المطيري'}},
-        {'course_id': 3, 'name_ar': 'الإنجليزي', 'name_en': 'English', 'progress': 77.0, 'avg': 90.0, 'class_avg': 78.0, 'missed': 0, 'tone': 'steady', 'teacher': {'id': 33, 'name': 'أ. خالد العتيبي'}},
+        {'course_id': 3, 'name_ar': 'الإنجليزي', 'name_en': 'English', 'progress': 77.0, 'avg': 90.0, 'class_avg': 78.0, 'missed': 0, 'tone': 'strength', 'teacher': {'id': 33, 'name': 'أ. خالد العتيبي'}},
+        {'course_id': 4, 'name_ar': 'لغتي', 'name_en': 'Arabic', 'progress': 50.0, 'avg': 82.0, 'class_avg': 80.0, 'missed': 0, 'tone': 'steady', 'teacher': {'id': 34, 'name': 'أ. لطيفة الزهراني'}},
       ],
       'upcoming': [
         _event('u1', 'الرياضيات، مجموعة أ', 'أ. ماجد الشهري', _now.add(const Duration(hours: 2))),
@@ -84,8 +85,9 @@ Map<String, dynamic> paOverview({int kids = 3, bool pulse = true}) {
     ],
     'attendance_pct_30d': 92,
     'latest_marks': [
-      {'exam_id': 11, 'exam': 'اختبار الكسور', 'course_ar': 'الرياضيات', 'course_en': 'Maths', 'percentage': 92.0, 'passed': true},
-      {'exam_id': 12, 'exam': 'الوحدة ٣', 'course_ar': 'الإنجليزي', 'course_en': 'English', 'percentage': 88.0, 'passed': true},
+      {'exam_id': 11, 'exam': 'اختبار الكسور', 'course_ar': 'الرياضيات', 'course_en': 'Maths', 'percentage': 92.0, 'passed': true, 'submitted_at': _iso(today.subtract(const Duration(days: 3)))},
+      {'exam_id': 13, 'exam': 'اختبار قصير ٢', 'course_ar': 'العلوم', 'course_en': 'Science', 'percentage': 78.0, 'passed': true, 'submitted_at': _iso(today.subtract(const Duration(days: 7)))},
+      {'exam_id': 12, 'exam': 'Unit 5 quiz', 'course_ar': 'الإنجليزي', 'course_en': 'English', 'percentage': 95.0, 'passed': true, 'submitted_at': _iso(today.subtract(const Duration(days: 8)))},
     ],
     'open_alerts': 2,
     'next_exam': {'id': 2, 'name': 'اختبار الرياضيات «المعادلات»', 'starts_at': _iso(today.add(const Duration(days: 4))), 'source': 'course'},
@@ -137,7 +139,10 @@ Map<String, dynamic> paOverview({int kids = 3, bool pulse = true}) {
 
 Map<String, dynamic> paProfile(int id) => {
       'student': {'id': id, 'name': paChildRow(id)['name']},
-      'overall': {'progress': 72, 'attendance': 92, 'exam_avg': 86},
+      'overall': {
+        paReem: {'progress': 72, 'attendance': 92, 'exam_avg': 86},
+        paFaisal: {'progress': 54, 'attendance': 71, 'exam_avg': 64},
+      }[id] ?? {'progress': 35, 'attendance': 100, 'exam_avg': 88},
       'courses': [
         {
           'course': {'id': 1, 'title': 'الرياضيات، مجموعة أ'},
@@ -168,7 +173,7 @@ Map<String, dynamic> _alert(String key, String prio, int child, String type, Dur
       'status': unread ? 'unread' : 'read',
       'at': _iso(_now.subtract(ago)),
       'child': {'id': child, 'name': paChildRow(child)['name']},
-      'params': {'pct': 48, 'exam': 'اختبار الوحدة ٢', 'course_ar': 'الفيزياء', 'course_en': 'Physics', 'title': 'الروابط', 'days': 3, 'pass': 50},
+      'params': {'pct': 48, 'exam': 'اختبار الوحدة ٢', 'course_ar': 'الفيزياء', 'course_en': 'Physics', 'title': 'الروابط', 'session': 'الروابط', 'avg': 70, 'days': 3, 'pass': 50},
     };
 
 Map<String, dynamic> paAlerts() => {

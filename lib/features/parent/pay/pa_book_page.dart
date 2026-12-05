@@ -133,7 +133,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
     final grade = '${row?['grade_name'] ?? ''}';
     final c = context.colors;
 
-    final hero = AppHero(kicker: 'pa_book_for_child'.tr, title: 'pa_book_title'.tr, subtitle: 'pa_book_sub'.tr);
+    final hero = PaHero(kicker: 'pa_book_for_child'.tr, title: 'pa_book_title'.tr, subtitle: 'pa_book_sub'.tr);
     final who = AppCard(
       title: 'pa_book_who'.tr,
       child: kids.isEmpty
@@ -193,7 +193,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
                 : _offer(context, _options),
           );
     return BasePage(
-      appBar: ScreenAppBar(title: 'pa_book_for_child'.tr),
+      appBar: ScreenAppBar(title: 'pa_book_for_child'.tr, actions: paBarTools(context)),
       child: Column(children: [
         PaSwitcherBand(showAll: false, selectedId: _child, onSelect: (id) => setState(() {
               _child = id;

@@ -412,9 +412,11 @@ class _InboxPageState extends State<InboxPage> {
   }
 
   Widget _body(InboxTab t) => switch (t) {
-        InboxTab.notifications => const NotificationsTab(),
+        InboxTab.notifications => NotificationsTab(boxed: _role() == 'student' && !_orgScoped),
         _ => InboxSegmentList(
             controller: _inbox!,
+            boxed: _role() == 'student' && !_orgScoped,
+            onAllDone: () => setState(() => _tab = InboxTab.done),
             segments: inboxTabSegments(t, orgScoped: _orgScoped),
             empty: t == InboxTab.announcements && !_orgScoped
                 ? AppEmpty(
@@ -468,6 +470,7 @@ class _InboxPageState extends State<InboxPage> {
                     tabs: tabs.length > 1
                         ? AppTabs(
                             expand: true,
+                            narrow: true,
                             index: tabs.indexOf(tab),
                             onChanged: (i) => setState(() => _tab = tabs[i]),
                             items: [

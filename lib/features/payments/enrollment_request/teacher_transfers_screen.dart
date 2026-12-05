@@ -2,6 +2,9 @@
 /// review bank-transfer / InstaPay proofs and accept or reject them, either
 /// with the buttons or by dragging the card (accept one way, reject the other).
 ///
+/// An admin or a super admin signed in gets the admins' one-at-a-time review of the same queue
+/// (AdminTransferReview, redesign A1 rows 033-034); a teacher keeps this list.
+///
 /// Open from the teacher dashboard:
 ///   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TeacherTransfersScreen()));
 library;
@@ -23,6 +26,8 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2HeroPage;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/admin/approvals/admin_transfer_review.dart' show AdminTransferReview;
+import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 
 class TeacherTransfersScreen extends StatefulWidget {
   const TeacherTransfersScreen({super.key});
@@ -41,8 +46,17 @@ class _TeacherTransfersScreenState extends State<TeacherTransfersScreen> {
     });
   }
 
+  /// An admin or a super admin is signed in (no auth provider above: a teacher's view).
+  bool _staff(BuildContext context) {
+    String? role;
+    try {
+      role = Provider.of<MyAuthProvider>(context, listen: false).currentUser?.role;
+    } catch (_) {}
+    return const {'admin', 'super-admin', 'developer'}.contains(role?.trim().toLowerCase());
+  }
+
   @override
-  Widget build(BuildContext context) => const _TransfersView();
+  Widget build(BuildContext context) => _staff(context) ? const AdminTransferReview() : const _TransfersView();
 }
 
 class _TransfersView extends StatelessWidget {

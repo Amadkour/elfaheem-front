@@ -103,22 +103,68 @@ Map<String, dynamic> t2Withdrawals() => {
         {
           'id': 9,
           'amount': 2360,
-          'status': 'pending',
-          'requested_at': '2026-11-22T09:00:00',
+          'status': 'approved',
+          'requested_at': '2026-11-22T09:00:00Z',
           'payout_method': 'bank_account',
-          'bank_snapshot': {'method': 'bank_account', 'iban': 'SA4480000000000000002207'},
+          'bank_snapshot': {'method': 'bank_account', 'bank_name': 'مصرف الراجحي', 'iban': 'SA4480000000000000002207'},
         },
         {
           'id': 8,
-          'amount': 5000,
+          'amount': 6000,
           'status': 'paid',
-          'requested_at': '2026-10-28T09:00:00',
+          'requested_at': '2026-11-02T09:00:00Z',
           'payout_method': 'bank_account',
-          'bank_reference': 'TRX-55120',
+          'bank_reference': 'TRX-88214',
+          'receipt_url': 'https://example.invalid/r/8',
+          'bank_snapshot': {'method': 'bank_account', 'iban': 'SA4480000000000000002207'},
+        },
+        {
+          'id': 7,
+          'amount': 1500,
+          'status': 'rejected',
+          'requested_at': '2026-10-28T09:00:00Z',
+          'payout_method': 'bank_account',
+          'rejected_reason': 'اسم الحساب ما يطابق الهوية',
+          'bank_snapshot': {'method': 'bank_account', 'iban': 'SA4480000000000000002207'},
+        },
+        {
+          'id': 6,
+          'amount': 8200,
+          'status': 'paid',
+          'requested_at': '2026-10-03T09:00:00Z',
+          'payout_method': 'bank_account',
+          'bank_reference': 'TRX-80117',
+          'receipt_url': 'https://example.invalid/r/6',
           'bank_snapshot': {'method': 'bank_account', 'iban': 'SA4480000000000000002207'},
         },
       ],
     };
+
+/// Earning rows for the monthly chart: six months up to this one (3.2K … 7.6K), this month split by course.
+Map<String, dynamic> t2Earnings() {
+  final now = DateTime.now().toUtc();
+  final rows = <Map<String, dynamic>>[];
+  var id = 1;
+  void add(int back, double net, int course, String name) => rows.add({
+        'id': id++,
+        'teacher_id': 7,
+        'course_id': course == 0 ? null : course,
+        'course_name': course == 0 ? null : name,
+        'gross_amount': net * 1.1,
+        'platform_fee': net * .1,
+        'net_amount': net,
+        'status': 'pending',
+        'earned_at': DateTime.utc(now.year, now.month - back, 3, 9).toIso8601String(),
+      });
+  add(0, 3496, 41, 'تحصيلي رياضيات');
+  add(0, 2356, 42, 'الرياضيات ٣ ث');
+  add(0, 1140, 43, 'قدرات كمي');
+  add(0, 608, 0, '');
+  for (final (back, v) in [(1, 8100.0), (2, 9400.0), (3, 6800.0), (4, 4100.0), (5, 3200.0)]) {
+    add(back, v, 41, 'تحصيلي رياضيات');
+  }
+  return {'items': rows, 'total': rows.length};
+}
 
 /// Certificate requests (three students finished the course).
 List<Map<String, dynamic>> t2CertRequests() => [
@@ -258,6 +304,7 @@ Map<String, FakeHandler> t2Routes() => {
       'GET /api/v1/data-lab/overview': (_) => t2Overview(),
       'GET /api/v1/teacher/payout/status': (_) => t2PayoutStatus(),
       'GET /api/v1/teacher/withdrawals': (_) => t2Withdrawals(),
+      'GET /api/v1/teacher/earnings': (_) => t2Earnings(),
       'GET /api/v1/teacher/payout/methods': (_) => {
             'country': 'SA',
             'methods': [

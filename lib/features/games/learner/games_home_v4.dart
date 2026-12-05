@@ -18,9 +18,11 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/champions/champions_models.dart';
-import 'package:flutter_education_app/features/games/champions/champions_strip.dart';
+import 'package:flutter_education_app/features/games/champions/champions_page.dart' show championsCountdownText;
+import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart';
 import 'package:flutter_education_app/features/games/content/games_v4_api.dart';
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart' show kGameTemplates;
@@ -351,64 +353,102 @@ class GamesHomeV4View extends StatelessWidget {
         final coins = (showCoins ?? !AppConfig.disableList.contains('games.cosmetics')) ? p.coins : null;
         // the review counts only what its tap can open (the levels with items due), so it is never a dead tap
         final reviewDue = home.reviewLevels.values.fold(0, (a, b) => a + b);
-        final hero = AppHero(
+        final cont = home.continueLevel;
+        final playable = cont != null && !cont.locked;
+        final hero = StuLearnHero(
+          current: 'games',
+          hero: AppHero(
+          surface: false,
           title: t('العب وتعلّم', 'Play and learn'),
-          squiggle: AppConfig.lang == 'ar' ? 'العب' : 'Play',
           leading: const _Mascot(),
           wipe: false,
-          bottom: _HeroChips(coins: coins, onSettings: onSettings, onNickname: onNickname),
+          // Stu2Games web: the forward button on the hero's end side
+          trailing: wide && playable && onContinue != null
+              ? Align(
+                  alignment: AlignmentDirectional.bottomEnd,
+                  child: AppButton.hot(
+                    key: const ValueKey('games.v4.heroContinue'),
+                    label: t('كمّل المستوى ${cont.levelNo}', 'Continue level ${cont.levelNo}'),
+                    icon: Icons.play_arrow_rounded,
+                    onPressed: onContinue,
+                  ),
+                )
+              : null,
+          actions: [
+            _HeroChips(
+            coins: coins,
+            stars: subjects.fold<int>(0, (a, s) => a + s.stars),
+            onSettings: onSettings,
+            onNickname: onNickname,
+          ),
+          ],
+          ),
         );
-        final cont = home.continueLevel;
-        final contCard = cont == null || cont.locked
+        final contCard = !playable
             ? null
             : _ContinueCard(level: cont, subject: [for (final s in subjects) if (s.id == cont.subjectId) s].firstOrNull, onTap: onContinue);
-        final strip = champions == null ? null : ChampionsStrip(data: champions!, onOpen: onChampions);
+        final reviewCard = reviewDue > 0 ? _ReviewCard(due: reviewDue, onTap: onReview) : null;
+        final strip = champions == null ? null : _ChampionsBanner(data: champions!, onOpen: onChampions);
+        final board = champions == null || champions!.top.isEmpty ? null : _TopBoard(data: champions!, onAll: onChampions);
         final map = _MapCard(subject: cur, levels: levels, loading: levelsLoading, home: home, onOpen: onOpen);
-        final rail = wide
-            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final s in subjects) ...[
-                  _SubjectTile(subject: s, selected: s.id == subjectId, onTap: () => onSubject?.call(s.id), wide: true),
-                  const SizedBox(height: AppSpace.xs),
-                ],
-              ])
-            : SizedBox(
-                height: _SubjectTile.height(context),
-                child: ListView.separated(
-                  key: const ValueKey('games.v4.subjects'),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: subjects.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: AppSpace.xs),
-                  itemBuilder: (_, i) => _SubjectTile(subject: subjects[i], selected: subjects[i].id == subjectId, onTap: () => onSubject?.call(subjects[i].id)),
-                ),
-              );
+        // Stu2Games: the subjects are one row of chips (the chosen one filled); the levels of the chosen one below
+        final chips = SingleChildScrollView(
+          key: const ValueKey('games.v4.subjects'),
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final (i, s) in subjects.indexed) ...[
+              if (i > 0) const SizedBox(width: AppSpace.xs),
+              _SubjectChip(subject: s, selected: s.id == subjectId, onTap: () => onSubject?.call(s.id)),
+            ],
+          ]),
+        );
         final Widget levelsBody;
         if (subjects.isEmpty) {
           levelsBody = AppEmpty(key: const ValueKey('games.v4.empty'), icon: Icons.extension_rounded, title: t('لا توجد مواد بعد', 'No subjects yet'));
         } else if (wide) {
           levelsBody = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: _kRailW, child: rail),
-            const SizedBox(width: AppSpace.lg),
+            if (board != null) ...[SizedBox(width: _kRailW, child: board), const SizedBox(width: AppSpace.md)],
             Expanded(child: map),
           ]);
         } else {
-          levelsBody = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [rail, const SizedBox(height: AppSpace.md), map]);
+          levelsBody = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            map,
+            if (board != null) ...[const SizedBox(height: AppSpace.md), board],
+          ]);
         }
+        final cardHead = wide
+            ? Row(children: [
+                if (viewSwitch != null) ...[SizedBox(width: _kRailW + _kRailTileW, child: viewSwitch!), const SizedBox(width: AppSpace.md)],
+                Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: chips)),
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (viewSwitch != null) ...[viewSwitch!, const SizedBox(height: AppSpace.md)],
+                chips,
+              ]);
         final shortcuts = [
           if (onProgress != null)
-            (key: 'games.v4.progress', icon: Icons.bar_chart_rounded, accent: AppAccent.sky, label: t('تقدّمي وشاراتي', 'My progress and badges'), onTap: onProgress!),
+            (key: 'games.v4.progress', icon: Icons.bar_chart_rounded, accent: AppAccent.sky, label: t('تقدّمي وشاراتي', 'My progress and badges'), sub: null, onTap: onProgress!),
           if (coins != null && onWardrobe != null)
-            (key: 'games.v4.wardrobe', icon: Icons.checkroom_rounded, accent: AppAccent.pink, label: t('خزانتي', 'Wardrobe'), onTap: onWardrobe!),
+            (key: 'games.v4.wardrobe', icon: Icons.checkroom_rounded, accent: AppAccent.pink, label: t('خزانتي', 'Wardrobe'), sub: 'stu_games_dress'.tr, onTap: onWardrobe!),
           if (onChallenges != null)
-            (key: 'games.v4.challenges', icon: Icons.bolt_rounded, accent: AppAccent.sun, label: t('التحدّيات', 'Challenges'), onTap: onChallenges!),
+            (key: 'games.v4.challenges', icon: Icons.bolt_rounded, accent: AppAccent.sun, label: t('التحدّيات', 'Challenges'), sub: null, onTap: onChallenges!),
         ];
         return SdHeroList(hero: hero, width: AppWidth.wide, children: [
           ?lead,
-          if (contCard != null) ...[contCard, const SizedBox(height: AppSpace.sm)],
-          if (onQuranPath != null || onNahwPath != null) ...[
-            PathEntryCards(onQuran: onQuranPath, onNahw: onNahwPath),
+          // wide (Stu2Games web): "continue" and the review side by side; a phone stacks them
+          if (wide && contCard != null && reviewCard != null) ...[
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: contCard),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(child: reviewCard),
+              ]),
+            ),
             const SizedBox(height: AppSpace.sm),
+          ] else ...[
+            if (contCard != null) ...[contCard, const SizedBox(height: AppSpace.sm)],
+            if (reviewCard != null) ...[reviewCard, const SizedBox(height: AppSpace.sm)],
           ],
-          if (reviewDue > 0) ...[_ReviewCard(due: reviewDue, onTap: onReview), const SizedBox(height: AppSpace.sm)],
           if (strip != null) ...[strip, const SizedBox(height: AppSpace.sm)],
           if (shortcuts.isNotEmpty)
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -417,7 +457,7 @@ class GamesHomeV4View extends StatelessWidget {
                 Expanded(
                   child: AppPop(
                     delay: Duration(milliseconds: 80 * i),
-                    child: _ShortcutTile(key: ValueKey(s.key), icon: s.icon, accent: s.accent, label: s.label, onTap: s.onTap),
+                    child: _ShortcutTile(key: ValueKey(s.key), icon: s.icon, accent: s.accent, label: s.label, sub: wide ? s.sub : null, onTap: s.onTap, row: wide),
                   ),
                 ),
               ],
@@ -425,10 +465,17 @@ class GamesHomeV4View extends StatelessWidget {
           const SizedBox(height: AppSpace.md),
           AppCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (viewSwitch != null) ...[viewSwitch!, const SizedBox(height: AppSpace.md)],
+              if (subjects.isEmpty) ...[
+                if (viewSwitch != null) ...[viewSwitch!, const SizedBox(height: AppSpace.md)],
+              ] else ...[cardHead, const SizedBox(height: AppSpace.md)],
               levelsBody,
             ]),
           ),
+          // the learning paths (v5 G7) are kept under the levels (the design's switch opens the Quran / Nahw tabs)
+          if (onQuranPath != null || onNahwPath != null) ...[
+            const SizedBox(height: AppSpace.md),
+            PathEntryCards(onQuran: onQuranPath, onNahw: onNahwPath),
+          ],
         ]);
       }),
     );
@@ -460,9 +507,12 @@ class _Mascot extends StatelessWidget {
 
 /// The hero's chips: the coins (sun) and the settings button.
 class _HeroChips extends StatelessWidget {
-  const _HeroChips({this.coins, this.onSettings, this.onNickname});
+  const _HeroChips({this.coins, this.stars = 0, this.onSettings, this.onNickname});
 
   final int? coins;
+
+  /// Every star earned across the subjects (the hero's second pill, Stu2Games).
+  final int stars;
   final VoidCallback? onSettings, onNickname;
 
   @override
@@ -486,13 +536,30 @@ class _HeroChips extends StatelessWidget {
             ]),
           ),
         ),
+      if (stars > 0)
+        Semantics(
+          label: countText(stars, ar1: 'نجمة واحدة', ar2: 'نجمتان', arFew: '{n} نجوم', arMany: '{n} نجمة', en1: '1 star', en: '{n} stars'),
+          excludeSemantics: true,
+          child: Container(
+            key: const ValueKey('games.v4.stars'),
+            constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+            decoration: BoxDecoration(color: kit.warmTone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.star_rounded, color: kit.warmTone.ink, size: AppIconSize.md),
+              const SizedBox(width: AppSpace.xs),
+              Text('$stars', style: AppType.figure(context).copyWith(color: kit.warmTone.ink)),
+            ]),
+          ),
+        ),
+      // Stu2Games draws only the pills and the settings: "your name in games" stays, as a quiet round button
       if (onNickname != null)
-        AppChip(
+        AppIconButton(
           key: const ValueKey('games.v4.nickname'),
-          label: 'sd_nick_chip'.tr,
           icon: Icons.badge_outlined,
+          tooltip: 'sd_nick_chip'.tr,
           onHero: true,
-          onTap: onNickname,
+          onPressed: onNickname,
         ),
       AppIconButton(
         key: const ValueKey('games.v4.settings'),
@@ -519,22 +586,29 @@ class _ReviewCard extends StatelessWidget {
       button: true,
       label: t('مراجعة، $due ينتظر', 'Review, $due due'),
       excludeSemantics: true,
-      child: AppCard(
+      child: _WashCard(
         key: const ValueKey('games.v4.review'),
-        variant: AppCardVariant.tint,
-        tone: sun,
+        wash: sun.tint,
         onTap: onTap,
         child: Row(children: [
           AppIconBox(icon: Icons.sync_rounded, tone: sun, solid: true),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('sd_games_review'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+              Text(
+                  countText(due,
+                      ar1: 'مراجعة: سؤال واحد ينتظرك',
+                      ar2: 'مراجعة: سؤالان ينتظرانك',
+                      arFew: 'مراجعة: {n} أسئلة تنتظرك',
+                      arMany: 'مراجعة: {n} سؤالًا ينتظرك',
+                      en1: 'Review: 1 question is waiting',
+                      en: 'Review: {n} questions are waiting'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.tileTitle(context)),
               Text('sd_games_review_sub'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             ]),
           ),
-          const SizedBox(width: AppSpace.xs),
-          AppCountBadge(count: due, tone: AppTone.gold),
         ]),
       ),
     );
@@ -543,12 +617,18 @@ class _ReviewCard extends StatelessWidget {
 
 /// One of the three shortcut tiles under the cards (progress, wardrobe, challenges).
 class _ShortcutTile extends StatelessWidget {
-  const _ShortcutTile({super.key, required this.icon, required this.accent, required this.label, required this.onTap});
+  const _ShortcutTile({super.key, required this.icon, required this.accent, required this.label, required this.onTap, this.sub, this.row = false});
 
   final IconData icon;
   final AppAccent accent;
   final String label;
+
+  /// Wide only: one quiet line under the label.
+  final String? sub;
   final VoidCallback onTap;
+
+  /// Wide (Stu2Games web): the icon beside the label instead of over it.
+  final bool row;
 
   @override
   Widget build(BuildContext context) {
@@ -559,12 +639,23 @@ class _ShortcutTile extends StatelessWidget {
       excludeSemantics: true,
       child: AppCard(
         onTap: onTap,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.md),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          AppIconBox(icon: icon, tone: tone, solid: true),
-          const SizedBox(height: AppSpace.xs),
-          Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppType.tileTitle(context)),
-        ]),
+        padding: EdgeInsets.symmetric(horizontal: row ? AppSpace.md : AppSpace.xs, vertical: AppSpace.md),
+        child: row
+            ? Row(children: [
+                AppIconBox(icon: icon, tone: tone, solid: true),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                    if (sub != null) Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                  ]),
+                ),
+              ])
+            : Column(mainAxisSize: MainAxisSize.min, children: [
+                AppIconBox(icon: icon, tone: tone, solid: true),
+                const SizedBox(height: AppSpace.xs),
+                Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppType.tileTitle(context)),
+              ]),
       ),
     );
   }
@@ -579,94 +670,307 @@ class _ContinueCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final age = AgeThemeScope.of(context);
+    final grape = c.kit.accent(AppAccent.grape);
     final g = GameSummary.fromJson(level.raw);
+    final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
+    // Stu2Games: a filled card in the play colours, the white play disc on the start side
     return Semantics(
       button: true,
       label: '${t('تابع', 'Continue')}, ${g.title}',
       excludeSemantics: true,
-      child: AppCard(
-        key: const ValueKey('games.v4.continue'),
-        highlight: true,
-        onTap: onTap,
-        child: Row(children: [
-          Container(
-            width: AppTouch.primary,
-            height: AppTouch.primary,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: age.palette.accent),
-            child: Icon(Icons.play_arrow_rounded, color: age.palette.paper, size: AppIconSize.xl),
+      child: AppPressScale(
+        enabled: onTap != null,
+        child: Container(
+          key: const ValueKey('games.v4.continue'),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            gradient: LinearGradient(
+              colors: [grape.color, grape.ink],
+              begin: AlignmentDirectional.topEnd,
+              end: AlignmentDirectional.bottomStart,
+            ),
+            boxShadow: AppElevation.of(context, 2),
           ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t('تابع من حيث وقفت', 'Pick up where you left off'), style: AppType.meta(context)),
-              const SizedBox(height: AppSpace.xxs),
-              Text(g.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
-              if (subject != null) Text('${subjectName(subject!)} · ${t('المستوى', 'Level')} ${level.levelNo}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),
-            ]),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: radius,
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.md),
+                child: Row(children: [
+                  Container(
+                    width: AppTouch.primary,
+                    height: AppTouch.primary,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: c.cardBg),
+                    child: Icon(Icons.play_arrow_rounded, color: grape.ink, size: AppIconSize.xl),
+                  ),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('stu_games_pick_up'.tr, style: AppType.meta(context).copyWith(color: c.onHero)),
+                      const SizedBox(height: AppSpace.xxs),
+                      Text(t('المستوى ${level.levelNo}: ${g.title}', 'Level ${level.levelNo}: ${g.title}'),
+                          maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
+                      if (subject != null)
+                        Text(subjectName(subject!),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHero)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
           ),
-        ]),
+        ),
       ),
     );
   }
 }
 
-class _SubjectTile extends StatelessWidget {
-  const _SubjectTile({required this.subject, required this.selected, this.onTap, this.wide = false});
-  final V4Subject subject;
-  final bool selected, wide;
-  final VoidCallback? onTap;
+/// A white card washing into [wash] at its end (Stu2Games' review card).
+class _WashCard extends StatelessWidget {
+  const _WashCard({super.key, required this.wash, required this.child, this.onTap});
 
-  static double height(BuildContext context) {
-    final s = MediaQuery.textScalerOf(context);
-    return AppSpace.sm * 2 + AppTouch.min - AppSpace.xs + AppSpace.xs + s.scale(14) * 1.5 + AppSpace.xxs * 2 + AppSpace.xs + s.scale(12) * 1.5 + AppBorder.line * 2;
-  }
+  final Color wash;
+  final Widget child;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final age = AgeThemeScope.of(context);
-    final tint = parseHexColor(subject.color) ?? age.palette.accent;
-    final frac = subject.levels == 0 ? 0.0 : (subject.done / subject.levels).clamp(0.0, 1.0);
-    final border = selected ? tint : c.divider;
-    final ring = age.age == GameAge.kids ? AppBorder.line : AppBorder.strong;
-    final icon = Container(
-      width: AppTouch.min - AppSpace.xs,
-      height: AppTouch.min - AppSpace.xs,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: Color.alphaBlend(tint.withValues(alpha: 0.18), c.cardBg)),
-      child: Icon(subjectIcon(subject.icon), color: tint, size: AppIconSize.lg),
-    );
-    final progress = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(subjectName(subject), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
-      const SizedBox(height: AppSpace.xxs),
-      ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        child: LinearProgressIndicator(value: frac, minHeight: AppSpace.xs, color: tint, backgroundColor: c.divider.withValues(alpha: 0.6)),
+    final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
+    return AppPressScale(
+      enabled: onTap != null,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.centerStart,
+            end: AlignmentDirectional.centerEnd,
+            colors: [c.cardBg, wash],
+          ),
+          boxShadow: AppElevation.of(context, 1),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: Padding(padding: const EdgeInsets.all(AppSpace.md), child: child),
+          ),
+        ),
       ),
-      const SizedBox(height: AppSpace.xxs),
-      Row(children: [
-        Flexible(child: Text('${subject.done}/${subject.levels} · ${subject.stars}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
-        const SizedBox(width: AppSpace.xxs),
-        Icon(Icons.star_rounded, size: AppIconSize.xs, color: age.palette.gold),
+    );
+  }
+}
+
+/// "أبطال اليوم": the champions strip of Stu2Games, a filled band in the games colours with the trophy, my place
+/// and the time left, the top three as small discs at its end (no request of its own: GET /games' block).
+class _ChampionsBanner extends StatelessWidget {
+  const _ChampionsBanner({required this.data, this.onOpen});
+
+  final ChampionsStripData data;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final kit = c.kit;
+    final grape = kit.accent(AppAccent.grape), pink = kit.accent(AppAccent.pink);
+    final me = data.me;
+    final end = data.periodEnd;
+    final weekly = data.period == 'weekly';
+    final title = weekly ? t('أبطال الأسبوع', 'This week\'s champions') : t('أبطال اليوم', 'Today\'s champions');
+    final line = [
+      if (me?.rank != null) t('ترتيبك ${me!.rank}', 'You are number ${me.rank}'),
+      if (end != null) championsCountdownText(end.difference(DateTime.now().toUtc())),
+    ].join(t('، ', ', '));
+    final sub = data.top.isEmpty ? t('العب ٣ ألعاب مختلفة لتدخل اللوحة', 'Play 3 different games to enter') : line;
+    final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
+    final tones = [kit.accent(AppAccent.sky), kit.accent(AppAccent.sun), kit.accent(AppAccent.pink)];
+    final icons = [Icons.bolt_rounded, Icons.star_rounded, Icons.edit_rounded];
+    return Semantics(
+      button: true,
+      label: [title, for (final r in data.top) '${r.rank ?? ''} ${r.name}', sub].join(', '),
+      excludeSemantics: true,
+      child: AppPressScale(
+        enabled: onOpen != null,
+        child: Container(
+          key: const ValueKey('games.champions.strip'),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.centerStart,
+              end: AlignmentDirectional.centerEnd,
+              colors: [grape.color, pink.color],
+            ),
+            boxShadow: AppElevation.of(context, 2),
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: radius,
+              onTap: onOpen,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.md),
+                child: Row(children: [
+                  Container(
+                    width: AppTouch.primary,
+                    height: AppTouch.primary,
+                    decoration: BoxDecoration(
+                      color: c.heroGlass,
+                      borderRadius: BorderRadius.circular(AppRadius.tile),
+                      border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+                    ),
+                    child: Icon(Icons.emoji_events_outlined, color: kit.accent(AppAccent.sun).color, size: AppIconSize.lg),
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
+                      if (sub.isNotEmpty)
+                        Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHero)),
+                    ]),
+                  ),
+                  if (data.top.isNotEmpty && MediaQuery.sizeOf(context).width >= Breakpoints.mobile) ...[
+                    const SizedBox(width: AppSpace.xs),
+                    // the top three as discs, overlapping like the design's stack
+                    SizedBox(
+                      width: AppIconSize.xl + (data.top.take(3).length - 1) * AppIconSize.md,
+                      height: AppIconSize.xl,
+                      child: Stack(children: [
+                        for (var i = 0; i < data.top.take(3).length; i++)
+                          PositionedDirectional(
+                            end: i * AppIconSize.md,
+                            child: Container(
+                              width: AppIconSize.xl,
+                              height: AppIconSize.xl,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: tones[i].color,
+                                border: Border.all(color: c.onHero, width: AppBorder.line),
+                              ),
+                              child: Icon(icons[i], color: c.onHero, size: AppIconSize.sm),
+                            ),
+                          ),
+                      ]),
+                    ),
+                  ],
+                  const SizedBox(width: AppSpace.xs),
+                  Icon(Icons.chevron_right_rounded, color: c.onHero),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "متصدرين اليوم / الأسبوع": the side card of the levels (wide) or under the map (phone): the board's top rows by
+/// nickname with their points, "الكل" opens the Hall of Champions.
+class _TopBoard extends StatelessWidget {
+  const _TopBoard({required this.data, this.onAll});
+
+  final ChampionsStripData data;
+  final VoidCallback? onAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final kit = c.kit;
+    final weekly = data.period == 'weekly';
+    final tones = [kit.accent(AppAccent.sun), kit.accent(AppAccent.sky), kit.accent(AppAccent.pink), kit.accent(AppAccent.grape), kit.accent(AppAccent.mint)];
+    final icons = [Icons.star_rounded, Icons.bolt_rounded, Icons.favorite_rounded, Icons.auto_awesome_rounded, Icons.eco_rounded];
+    final rows = [...data.top];
+    final me = data.me;
+    if (me != null && !rows.any((r) => r.isMe)) rows.add(me);
+    return Container(
+      key: const ValueKey('games.v4.board'),
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: AppRadius.blockAll,
+        border: Border.all(color: c.divider, width: AppBorder.hairline),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(weekly ? t('متصدرين الأسبوع', 'Top of the week') : t('متصدرين اليوم', 'Top of the day'),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+              if (data.scope.name.isNotEmpty)
+                Text(data.scope.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ]),
+          ),
+          if (onAll != null) AppButton.ghost(label: t('الكل', 'All'), size: AppButtonSize.sm, onPressed: onAll),
+        ]),
+        const SizedBox(height: AppSpace.sm),
+        for (final (i, r) in rows.indexed)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+            child: Row(children: [
+              SizedBox(
+                width: AppIconSize.lg,
+                child: Text('${r.rank ?? '-'}', style: AppType.meta(context).copyWith(color: c.textMedium)),
+              ),
+              Container(
+                width: AppIconSize.xl,
+                height: AppIconSize.xl,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: tones[i % tones.length].color),
+                child: Icon(icons[i % icons.length], color: c.onHero, size: AppIconSize.sm),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Text(r.isMe ? t('أنت', 'You') : (r.name.isEmpty ? t('لاعب', 'Player') : r.name),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.row(context).copyWith(fontWeight: r.isMe ? FontWeight.w800 : null)),
+              ),
+              Text('${r.points}', style: AppType.meta(context).copyWith(color: c.textMedium)),
+            ]),
+          ),
       ]),
-    ]);
+    );
+  }
+}
+
+/// A subject as a chip of the Stu2Games row: the chosen one filled in the games ink.
+class _SubjectChip extends StatelessWidget {
+  const _SubjectChip({required this.subject, required this.selected, this.onTap});
+  final V4Subject subject;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ink = c.kit.accent(AppAccent.grape).ink;
+    final shape = BorderRadius.circular(AppRadius.pill);
     return Semantics(
       button: true,
       selected: selected,
       label: '${subjectName(subject)}, ${subject.done}/${subject.levels}',
       excludeSemantics: true,
       child: Material(
-        color: selected ? Color.alphaBlend(tint.withValues(alpha: 0.08), c.cardBg) : c.cardBg,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: border, width: selected ? ring : AppBorder.hairline)),
+        color: selected ? ink : c.cardBg,
+        shape: RoundedRectangleBorder(borderRadius: shape, side: BorderSide(color: selected ? ink : c.divider, width: AppBorder.hairline)),
         child: InkWell(
           key: ValueKey('games.v4.subject.${subject.id}'),
-          borderRadius: AppRadius.cardAll,
+          borderRadius: shape,
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.sm),
-            child: wide
-                ? Row(children: [icon, const SizedBox(width: AppSpace.sm), Expanded(child: progress)])
-                : SizedBox(width: _kRailTileW, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [icon, const SizedBox(height: AppSpace.xs), progress])),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              child: Center(
+                widthFactor: 1,
+                child: Text(subjectName(subject),
+                    maxLines: 1,
+                    style: AppType.label(context).copyWith(color: selected ? c.onHero : c.textDark, fontWeight: FontWeight.w700)),
+              ),
+            ),
           ),
         ),
       ),

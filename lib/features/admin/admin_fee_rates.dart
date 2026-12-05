@@ -12,8 +12,8 @@
 //   PUT /api/v1/admin/fees/vat          {percent} or {reset: true}      (students)
 //   PUT /api/v1/admin/fees/teacher-vat  {percent} or {reset: true}      (teachers)
 //
-// Drop <AdminFeeRatesSection/> anywhere under a ChangeNotifierProvider<AdminFeeRatesProvider>
-// (admin_system_page.dart does exactly that).
+// The Fees page (admin_fees_page.dart) draws FeeRateCards, FeeGatewayTable and FeeExampleCard under a
+// ChangeNotifierProvider<AdminFeeRatesProvider>; showFeeRateSheet edits one rate (the reference's SupPricing 024/025).
 library;
 
 import 'package:flutter/material.dart';
@@ -25,8 +25,11 @@ import '../../core/api_client.dart';
 import '../../core/base_provider.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart' show asJsonMap;
 import 'admin_common.dart';
-import 'admin_money_p8.dart' show AdminMoneyPage, parseAmountLoose;
+import 'admin_money_p8.dart' show parseAmountLoose;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'sup/sup_parts_d.dart' show SupConsequence, SupGrid, SupPanel, showSupConfirm, supRoleTone;
+import 'sup/sup_parts_f.dart' show SupCol, SupListRow, SupTable;
+import 'sup/sup_parts_i.dart';
 
 class AdminFeeRatesProvider extends BaseProvider {
   AdminFeeRatesProvider({ApiClient? api}) : api = api ?? ApiClient();
@@ -36,6 +39,9 @@ class AdminFeeRatesProvider extends BaseProvider {
   Map<String, dynamic> platform = {};
   Map<String, dynamic> vat = {};
   Map<String, dynamic> teacherVat = {};
+
+  /// Who bears the fee and where VAT applies (`policy` of the same answer): the worked example follows it.
+  Map<String, dynamic> policy = {};
   double vatPercent = 0;
   bool loaded = false;
 
@@ -66,6 +72,7 @@ class AdminFeeRatesProvider extends BaseProvider {
     platform = json['platform'] is Map ? Map<String, dynamic>.from(json['platform'] as Map) : {};
     vat = json['vat'] is Map ? Map<String, dynamic>.from(json['vat'] as Map) : {};
     teacherVat = json['teacher_vat'] is Map ? Map<String, dynamic>.from(json['teacher_vat'] as Map) : {};
+    policy = json['policy'] is Map ? Map<String, dynamic>.from(json['policy'] as Map) : {};
     vatPercent = ((vat['percent'] ?? json['vat_percent']) as num?)?.toDouble() ?? 0;
     loaded = true;
     notifyListeners();
@@ -143,186 +150,271 @@ class AdminFeeRatesProvider extends BaseProvider {
   }
 }
 
-typedef _FeeSave = Future<bool> Function({double? percent, double? fixed, bool reset});
+
+typedef FeeRateSave = Future<bool> Function({double? percent, double? fixed, bool reset});
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
-
-class AdminFeeRatesSection extends StatelessWidget {
-  const AdminFeeRatesSection({super.key, this.showPolicyLink = true});
-
-  /// The "Fee policy & organizations" button; the Fees page has the policy in its own tab and turns it off.
-  final bool showPolicyLink;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.watch<AdminFeeRatesProvider>();
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      AppSection(
-        title: 'admin_fee_rates'.tr,
-        subtitle: 'admin_fee_rates_hint'.tr,
-        // Phase 8: fee policy, per-organization fees, ledger report
-        child: !showPolicyLink ? const SizedBox.shrink() : Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppButton.secondary(
-            label: _t('سياسة الرسوم والمؤسسات', 'Fee policy & organizations'),
-            icon: Icons.tune_rounded,
-            size: AppButtonSize.sm,
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminMoneyPage())),
-          ),
-        ),
-      ),
-      AppSpace.gapXs,
-      if (!p.loaded && p.isLoading)
-        const AppLoadingState(shape: AppLoadingShape.cards, items: 3)
-      else if (!p.loaded)
-        AppErrorState(message: p.errorMessage ?? 'admin_could_not_load'.tr, onRetry: p.load)
-      else ...[
-          if (p.platform.isNotEmpty)
-            _FeeRateCard(
-              title: _t('رسوم المنصة', 'Platform fee'),
-              m: p.platform,
-              icon: Icons.account_balance_rounded,
-              onSave: p.savePlatform,
-              provider: p,
-              note: _t(
-                'النسبة هي الافتراضية لكل الكورسات (يمكن تخصيصها لكل كورس)، والمبلغ الثابت يُضاف على كل كورس.',
-                'The percent is the default for all courses (a course can override it); the fixed amount is added per course.',
-              ),
-            ),
-          if (p.vat.isNotEmpty)
-            _FeeRateCard(
-              title: _t('ضريبة الطلاب (القيمة المضافة)', 'Student VAT'),
-              m: p.vat,
-              icon: Icons.receipt_long_rounded,
-              onSave: ({double? percent, double? fixed, bool reset = false}) =>
-                  p.saveVat(percent: percent, reset: reset),
-              provider: p,
-              hasFixed: false,
-              note: _t('تُضاف على سعر الاشتراك للطالب، وتُحسب على رسوم المنصة فقط.',
-                  'Added to what the student pays; charged on the platform fee only.'),
-            ),
-          if (p.teacherVat.isNotEmpty)
-            _FeeRateCard(
-              title: _t('ضريبة المعلّم (القيمة المضافة)', 'Teacher VAT'),
-              m: p.teacherVat,
-              icon: Icons.cast_for_education_rounded,
-              onSave: ({double? percent, double? fixed, bool reset = false}) =>
-                  p.saveTeacherVat(percent: percent, reset: reset),
-              provider: p,
-              hasFixed: false,
-              note: _t('تُخصم من أرباح المعلّم، وتُحسب على رسوم المنصة المخصومة منه.',
-                  'Deducted from the teacher\'s earnings; charged on the platform fee taken from them.'),
-            ),
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpace.sm, bottom: AppSpace.xs),
-            child: Text(_t('رسوم بوابات الدفع', 'Payment gateway fees'), style: AppType.section(context)),
-          ),
-          for (final m in p.items)
-            _FeeRateCard(
-              title: asStr(AppConfig.lang == 'ar' ? m['label_ar'] : m['label_en']),
-              m: m,
-              onSave: ({double? percent, double? fixed, bool reset = false}) =>
-                  p.save(asStr(m['method']), percent: percent, fixed: fixed, reset: reset),
-              provider: p,
-              note: m['group'] == 'manual' ? 'admin_fee_manual_note'.tr : null,
-            ),
-          AppSpace.gapSm,
-        ],
-    ]);
-  }
-}
 
 String _num(Object? v) {
   final d = (v as num?)?.toDouble() ?? 0;
   return d.truncateToDouble() == d ? d.toStringAsFixed(0) : d.toString();
 }
 
-class _FeeRateCard extends StatelessWidget {
-  const _FeeRateCard({
-    required this.title,
-    required this.m,
-    required this.onSave,
-    required this.provider,
-    this.hasFixed = true,
-    this.note,
-    this.icon = Icons.credit_score_rounded,
-  });
-  final IconData icon;
-  final String title;
-  final Map<String, dynamic> m;
-  final _FeeSave onSave;
-  final AdminFeeRatesProvider provider;
-  final bool hasFixed;
-  final String? note;
+double _d(Object? v) => (v as num?)?.toDouble() ?? 0;
+
+/// The example payment every preview is worked on.
+const double feeExamplePrice = 240;
+
+/// The rate of a gateway method as "2.4%", "+ 1" for a fixed part.
+String feeRateText(Map<String, dynamic> m) => '${supRate(_d(m['percent']))}%';
+
+/// The three platform rates (platform fee, student VAT, teacher VAT), side by side on a wide body (the reference's
+/// first row), each with its edit button.
+class FeeRateCards extends StatelessWidget {
+  const FeeRateCards({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final p = context.watch<AdminFeeRatesProvider>();
     final c = context.colors;
-    final isCustom = m['is_default'] != true;
+    final custom = AppStatusBadge(label: 'admin_fee_custom'.tr, tone: AppTone.warning, dense: true);
+    final cards = <Widget>[
+      if (p.platform.isNotEmpty)
+        SupRateCard(
+          icon: Icons.percent_rounded,
+          tone: supRoleTone(context),
+          title: 'a2i_platform_fee'.tr,
+          value: _rateWithFixed(p.platform),
+          badge: p.platform['is_default'] == true ? null : custom,
+          line: 'a2i_platform_fee_line'.tr,
+          onEdit: () => showFeeRateSheet(context, p, kind: FeeRateKind.platform),
+        ),
+      if (p.vat.isNotEmpty)
+        SupRateCard(
+          icon: Icons.receipt_long_rounded,
+          tone: c.kit.accent(AppAccent.sky),
+          title: 'a2i_student_vat'.tr,
+          value: '${supRate(_d(p.vat['percent']))}%',
+          badge: p.vat['is_default'] == true ? null : custom,
+          line: 'a2i_student_vat_line'.tr,
+          onEdit: () => showFeeRateSheet(context, p, kind: FeeRateKind.vat),
+        ),
+      if (p.teacherVat.isNotEmpty)
+        SupRateCard(
+          icon: Icons.person_outline_rounded,
+          tone: c.kit.ok,
+          title: 'a2i_teacher_vat'.tr,
+          value: '${supRate(_d(p.teacherVat['percent']))}%',
+          badge: p.teacherVat['is_default'] == true ? null : custom,
+          line: _d(p.teacherVat['percent']) == 0 ? 'a2i_teacher_vat_none'.tr : 'a2i_teacher_vat_line'.tr,
+          onEdit: () => showFeeRateSheet(context, p, kind: FeeRateKind.teacherVat),
+        ),
+    ];
+    return SupGrid(columns: 3, min: AppWidth.strip * 1.6, children: cards);
+  }
+}
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: AppCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(color: c.primaryTint, borderRadius: AppRadius.chipAll),
-              child: Icon(icon, size: AppIconSize.md, color: c.primary),
+String _rateWithFixed(Map<String, dynamic> m) {
+  final f = _d(m['fixed']);
+  return f == 0 ? '${supRate(_d(m['percent']))}%' : '${supRate(_d(m['percent']))}% + ${supRate(f)}';
+}
+
+/// The gateway fees (the reference's table): method, percent, fixed amount, state, edit.
+class FeeGatewayTable extends StatelessWidget {
+  const FeeGatewayTable({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<AdminFeeRatesProvider>();
+    final c = context.colors;
+    final items = p.items;
+    String name(Map<String, dynamic> m) => asStr(AppConfig.lang == 'ar' ? m['label_ar'] : m['label_en']);
+    Widget edit(Map<String, dynamic> m) => AppIconButton(
+          icon: Icons.edit_outlined,
+          tooltip: '${'a2i_edit'.tr} ${name(m)}',
+          onPressed: () => showFeeRateSheet(context, p, kind: FeeRateKind.gateway, method: m),
+        );
+    String state(Map<String, dynamic> m) => m['is_default'] == true ? 'a2i_state_default'.tr : 'admin_fee_custom'.tr;
+    final table = SupTable(
+      columns: [
+        SupCol('a2i_col_method'.tr, flex: 14, primary: true),
+        SupCol('a2i_col_percent'.tr, flex: 8),
+        SupCol('a2i_col_fixed'.tr, flex: 8),
+        SupCol('a2i_col_state'.tr, flex: 10),
+        const SupCol('', flex: 5),
+      ],
+      rows: items.length,
+      cell: (context, r, col) {
+        final m = items[r];
+        return switch (col) {
+          0 => Text(name(m)),
+          1 => Text('${supRate(_d(m['percent']))}%', textDirection: TextDirection.ltr),
+          2 => Text(_d(m['fixed']) == 0 ? '—' : supRate(_d(m['fixed'])), textDirection: TextDirection.ltr),
+          3 => Text(
+              state(m),
+              style: AppType.meta(context).copyWith(color: m['is_default'] == true ? c.textLight : c.kit.warn.ink),
             ),
-            const SizedBox(width: AppSpace.xs),
-            Expanded(child: Text(title, style: AppType.section(context))),
-            if (isCustom) AppStatusBadge(label: 'admin_fee_custom'.tr, tone: AppTone.warning, dense: true),
-          ]),
-          AppSpace.gapXs,
-          KeyValue('admin_fee_percent'.tr, '${_num(m['percent'])}%'),
-          if (hasFixed) KeyValue('admin_fee_fixed'.tr, _num(m['fixed'])),
-          if (note != null) Text(note!, style: AppType.meta(context)),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: AppButton.tonal(
-              icon: Icons.edit_rounded,
-              size: AppButtonSize.sm,
-              label: 'admin_edit_details'.tr,
-              onPressed: () => showAdminSheet(
-                context,
-                (_) => _FeeEditSheet(provider: provider, m: m, title: title, onSave: onSave, hasFixed: hasFixed),
-              ),
-            ),
-          ),
-        ]),
-      ),
+          _ => Align(alignment: AlignmentDirectional.centerEnd, child: edit(m)),
+        };
+      },
+    );
+    return SupPanel(
+      title: 'a2i_gateway_fees'.tr,
+      children: [
+        // a phone: one line per method (its rate and state under the name, the edit button at the end)
+        LayoutBuilder(
+          builder: (context, box) => box.maxWidth >= AppWidth.strip * 1.4
+              ? table
+              : Column(mainAxisSize: MainAxisSize.min, children: [
+                  for (var i = 0; i < items.length; i++)
+                    SupListRow(
+                      title: name(items[i]),
+                      meta: '${_rateWithFixed(items[i])} · ${state(items[i])}',
+                      end: edit(items[i]),
+                      divider: i < items.length - 1,
+                    ),
+                ]),
+        ),
+        if (items.any((m) => m['group'] == 'manual')) Text('admin_fee_manual_note'.tr, style: AppType.meta(context)),
+      ],
     );
   }
 }
 
-/// The edit sheet owns its text controllers and disposes them in State.dispose, i.e. only once the
-/// sheet has fully left the screen. (Disposing them when the route future completes — as soon as it is
-/// popped — crashes: the sheet still rebuilds during its closing animation, e.g. when the keyboard hides.)
-class _FeeEditSheet extends StatefulWidget {
-  const _FeeEditSheet({
-    required this.provider,
-    required this.m,
-    required this.title,
-    required this.onSave,
-    this.hasFixed = true,
-  });
-  final AdminFeeRatesProvider provider;
-  final Map<String, dynamic> m;
-  final String title;
-  final _FeeSave onSave;
-  final bool hasFixed;
+/// The worked example (the reference's dark "Live example" card): a course of [feeExamplePrice] under the current
+/// rates and [policy] (the policy tab passes its unsaved draft, so the example follows every choice).
+class FeeExampleCard extends StatelessWidget {
+  const FeeExampleCard({super.key, this.bearer, this.studentShare, this.vatOn});
+
+  final String? bearer;
+  final double? studentShare;
+  final String? vatOn;
 
   @override
-  State<_FeeEditSheet> createState() => _FeeEditSheetState();
+  Widget build(BuildContext context) {
+    final p = context.watch<AdminFeeRatesProvider>();
+    final c = context.colors;
+    final gw = p.items.where((m) => m['group'] == 'card').firstOrNull ?? p.items.firstOrNull ?? const <String, dynamic>{};
+    final gwName = asStr(AppConfig.lang == 'ar' ? gw['label_ar'] : gw['label_en']);
+    final pol = p.policy;
+    final x = FeeExample.of(
+      price: feeExamplePrice,
+      platformPercent: _d(p.platform['percent']),
+      platformFixed: _d(p.platform['fixed']),
+      vatPercent: _d(p.vat['percent']),
+      teacherVatPercent: _d(p.teacherVat['percent']),
+      bearer: bearer ?? asStr(pol['fee_bearer'], 'both'),
+      studentShare: studentShare ?? ((pol['student_share'] as num?)?.toDouble() ?? .5),
+      vatOn: vatOn ?? asStr(pol['vat_on'], 'fee'),
+      gatewayPercent: _d(gw['percent']),
+      gatewayFixed: _d(gw['fixed']),
+    );
+    final rows = <(String, double)>[
+      ('a2i_ex_price'.tr, x.price),
+      if (x.studentFee > 0) ('${'a2i_ex_platform'.tr} ${supRate(_d(p.platform['percent']))}%', x.studentFee),
+      if (x.vat > 0) ('${'a2i_ex_vat'.tr} ${supRate(_d(p.vat['percent']))}%', x.vat),
+      if (gwName.isNotEmpty) ('${'a2i_ex_gateway'.tr.replaceAll('{m}', gwName)} ${supRate(_d(gw['percent']))}%', x.gateway),
+      if (x.teacherFee > 0) ('a2i_ex_teacher_part'.tr, x.teacherFee),
+      if (x.teacherVat > 0) ('a2i_ex_teacher_vat'.tr, x.teacherVat),
+    ];
+    return SupInkCard(
+      title: 'a2i_ex_title'.tr.replaceAll('{p}', supRate(feeExamplePrice)),
+      children: [
+        for (final (label, v) in rows) SupCalcRow(label: label, value: supAmount(v)),
+        SupCalcRow(label: 'a2i_ex_student_pays'.tr, value: supAmount(x.studentPays), total: true, tone: c.kit.warmOnDark),
+        SupCalcRow(label: 'a2i_ex_teacher_gets'.tr, value: supAmount(x.teacherGets), total: true, tone: c.kit.ok.color, last: true),
+        AppSpace.gapSm,
+        Text('a2i_ex_note'.tr, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+      ],
+    );
+  }
 }
 
-class _FeeEditSheetState extends State<_FeeEditSheet> {
+/// Which rate a [showFeeRateSheet] edits.
+enum FeeRateKind { gateway, platform, vat, teacherVat }
+
+/// The edit sheet of one rate (the reference's side drawer): both fields side by side, the fee on the example payment
+/// now and after the edit, "back to the default", and what the change does. Saving applies to later payments only.
+Future<void> showFeeRateSheet(BuildContext context, AdminFeeRatesProvider p,
+    {required FeeRateKind kind, Map<String, dynamic>? method}) {
+  final m = switch (kind) {
+    FeeRateKind.gateway => method ?? const <String, dynamic>{},
+    FeeRateKind.platform => p.platform,
+    FeeRateKind.vat => p.vat,
+    FeeRateKind.teacherVat => p.teacherVat,
+  };
+  final name = switch (kind) {
+    FeeRateKind.gateway => asStr(AppConfig.lang == 'ar' ? m['label_ar'] : m['label_en']),
+    FeeRateKind.platform => 'a2i_platform_fee'.tr,
+    FeeRateKind.vat => 'a2i_student_vat'.tr,
+    FeeRateKind.teacherVat => 'a2i_teacher_vat'.tr,
+  };
+  final FeeRateSave onSave = switch (kind) {
+    FeeRateKind.gateway => ({double? percent, double? fixed, bool reset = false}) =>
+        p.save(asStr(m['method']), percent: percent, fixed: fixed, reset: reset),
+    FeeRateKind.platform => p.savePlatform,
+    FeeRateKind.vat => ({double? percent, double? fixed, bool reset = false}) => p.saveVat(percent: percent, reset: reset),
+    FeeRateKind.teacherVat => ({double? percent, double? fixed, bool reset = false}) =>
+        p.saveTeacherVat(percent: percent, reset: reset),
+  };
+  // the VATs are worked on the platform fee of the example, the others on its price
+  final base = kind == FeeRateKind.gateway || kind == FeeRateKind.platform
+      ? feeExamplePrice
+      : feeExamplePrice * _d(p.platform['percent']) / 100 + _d(p.platform['fixed']);
+  return showAdminSheet(
+    context,
+    (_) => FeeRateSheet(
+      provider: p,
+      m: m,
+      name: name,
+      kind: kind,
+      base: base,
+      onSave: onSave,
+    ),
+    mode: AppSheetMode.side,
+  );
+}
+
+/// The edit sheet's body (the layout tests pump it). It owns its text controllers and disposes them in
+/// State.dispose, i.e. only once the sheet has fully left the screen (disposing them when the route future completes
+/// crashes: the sheet still rebuilds during its closing animation, e.g. when the keyboard hides).
+class FeeRateSheet extends StatefulWidget {
+  const FeeRateSheet({
+    super.key,
+    required this.provider,
+    required this.m,
+    required this.name,
+    required this.kind,
+    required this.base,
+    required this.onSave,
+  });
+
+  final AdminFeeRatesProvider provider;
+  final Map<String, dynamic> m;
+  final String name;
+  final FeeRateKind kind;
+  final double base;
+  final FeeRateSave onSave;
+
+  @override
+  State<FeeRateSheet> createState() => _FeeRateSheetState();
+}
+
+class _FeeRateSheetState extends State<FeeRateSheet> {
   late final TextEditingController _percent = TextEditingController(text: _num(widget.m['percent']));
   late final TextEditingController _fixed = TextEditingController(text: _num(widget.m['fixed']));
   bool _busy = false;
+
+  bool get _hasFixed => widget.kind == FeeRateKind.gateway || widget.kind == FeeRateKind.platform;
+
+  @override
+  void initState() {
+    super.initState();
+    _percent.addListener(_changed);
+    _fixed.addListener(_changed);
+  }
+
+  void _changed() => setState(() {});
 
   @override
   void dispose() {
@@ -345,66 +437,122 @@ class _FeeEditSheetState extends State<_FeeEditSheet> {
     }
   }
 
-  String _was(Object? v) => _num(v);
-
   Future<void> _save() async {
     final pct = parseAmountLoose(_percent.text);
-    final fx = widget.hasFixed ? parseAmountLoose(_fixed.text) : null;
+    final fx = _hasFixed ? parseAmountLoose(_fixed.text) : null;
     if (pct == null || pct < 0 || pct > 100) {
       toast('admin_fee_percent_invalid'.tr, error: true);
       return;
     }
-    if (widget.hasFixed && (fx == null || fx < 0)) {
+    if (_hasFixed && (fx == null || fx < 0)) {
       toast('admin_fee_fixed_invalid'.tr, error: true);
       return;
     }
-    // fees apply to every LATER payment: say what changes before it does
-    final change = StringBuffer('${_was(widget.m['percent'])}% \u2192 ${_num(pct)}%');
-    if (widget.hasFixed) change.write('  |  ${_was(widget.m['fixed'])} \u2192 ${_num(fx)}');
-    final ok = await appConfirm(
-      context,
-      message: '${widget.title}\n${change.toString()}\n\n${_t('ينطبق التغيير على كل عملية دفع قادمة. حفظ؟', 'The change applies to every later payment. Save?')}',
-    );
-    if (!ok || !mounted) return;
+    // the sheet itself states the old and the new fee and that only later payments change
     await _run(() => widget.onSave(percent: pct, fixed: fx));
   }
 
   Future<void> _reset() async {
-    final ok = await appConfirm(
+    final ok = await showSupConfirm(
       context,
-      message: '${widget.title}\n\n${_t('ستعود الرسوم إلى قيمتها الافتراضية وتنطبق على كل عملية دفع قادمة. متابعة؟', 'The fee goes back to its default and applies to every later payment. Continue?')}',
+      title: 'a2i_reset_title'.tr.replaceAll('{m}', widget.name),
+      message: _defaultText(),
+      confirmLabel: 'a2i_reset_confirm'.tr,
+      icon: Icons.restart_alt_rounded,
+      consequences: [SupConsequence('a2i_applies_next'.tr.replaceAll('{m}', widget.name), warn: true)],
     );
     if (!ok || !mounted) return;
     await _run(() => widget.onSave(reset: true));
   }
 
+  String _defaultText() {
+    final m = widget.m;
+    final pct = '${supRate(_d(m['default_percent']))}%';
+    if (!_hasFixed) return pct;
+    final f = _d(m['default_fixed']);
+    return f == 0 ? '$pct ${'a2i_no_fixed'.tr}' : '$pct + ${supRate(f)}';
+  }
+
+  double _fee(double pct, double fixed) => widget.base * pct / 100 + (_hasFixed ? fixed : 0);
+
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final m = widget.m;
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      SheetHeader(widget.title),
-      Flexible(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xxs, AppSpace.md, AppSpace.lg),
-          child: Column(children: [
-            AppNumberField(controller: _percent, label: 'admin_fee_percent'.tr, min: 0, max: 100, decimals: 2),
-            if (widget.hasFixed) ...[
-              AppSpace.gapSm,
-              AppNumberField(controller: _fixed, label: 'admin_fee_fixed'.tr, min: 0, decimals: 2),
-            ],
-            AppButton.primary(label: 'save'.tr, busy: _busy, onPressed: _busy ? null : _save),
-            if (m['is_default'] != true)
-              TextButton(
-                onPressed: _busy ? null : _reset,
-                child: Text(
-                  widget.hasFixed
-                      ? '${'admin_fee_reset'.tr} (${_num(m['default_percent'])}% + ${_num(m['default_fixed'])})'
-                      : '${'admin_fee_reset'.tr} (${_num(m['default_percent'])}%)',
-                ),
-              ),
+    final now = _fee(_d(m['percent']), _d(m['fixed']));
+    final after = _fee(parseAmountLoose(_percent.text) ?? _d(m['percent']), parseAmountLoose(_fixed.text) ?? _d(m['fixed']));
+    final subtitle = switch (widget.kind) {
+      FeeRateKind.gateway => 'a2i_sheet_gateway_line'.tr,
+      FeeRateKind.platform => 'a2i_platform_fee_line'.tr,
+      FeeRateKind.vat => 'a2i_student_vat_line'.tr,
+      FeeRateKind.teacherVat => 'a2i_teacher_vat_line'.tr,
+    };
+    final percent = AppNumberField(controller: _percent, label: '${'a2i_col_percent'.tr} %', min: 0, max: 100, decimals: 2);
+    final fixed = AppNumberField(controller: _fixed, label: 'a2i_fixed_each'.tr, min: 0, decimals: 2);
+    return SupSheetFrame(
+      title: 'a2i_edit_rate'.tr.replaceAll('{m}', widget.name),
+      subtitle: subtitle,
+      actions: [
+        AppButton.primary(
+          key: const ValueKey('fee.sheet.save'),
+          label: 'save'.tr,
+          icon: Icons.check_rounded,
+          busy: _busy,
+          onPressed: _busy ? null : _save,
+        ),
+        AppButton.secondary(label: 'a2d_cancel'.tr, onPressed: _busy ? null : () => Navigator.of(context).maybePop()),
+      ],
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        if (_hasFixed) SupGrid(columns: 2, min: AppWidth.chip * 2, stretch: false, children: [percent, fixed]) else percent,
+        AppSpace.gapMd,
+        AppCard(
+          padding: const EdgeInsets.all(AppSpace.md - AppSpace.hair),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Text('a2i_on_payment'.tr.replaceAll('{p}', supRate(widget.base)), style: AppType.bodyStrong(context)),
+            AppSpace.gapXs,
+            _PreviewLine(label: 'a2i_now'.tr, value: supAmount(now)),
+            _PreviewLine(label: 'a2i_after'.tr, value: supAmount(after), color: supRoleTone(context).ink),
           ]),
         ),
-      ),
-    ]);
+        if (m['is_default'] != true) ...[
+          AppSpace.gapSm,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.ghost(
+              label: '${'a2i_back_default'.tr} (${_defaultText()})',
+              onPressed: _busy ? null : _reset,
+            ),
+          ),
+        ],
+        AppSpace.gapMd,
+        SupOutcomeBox(lines: [
+          ('a2i_applies_next'.tr.replaceAll('{m}', widget.name), true),
+          ('a2i_past_kept'.tr, false),
+        ]),
+        if (widget.kind == FeeRateKind.gateway && m['group'] == 'manual') ...[
+          AppSpace.gapSm,
+          Text('admin_fee_manual_note'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
+        ],
+      ]),
+    );
   }
+}
+
+class _PreviewLine extends StatelessWidget {
+  const _PreviewLine({required this.label, required this.value, this.color});
+
+  final String label;
+  final String value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: AppSpace.xxs),
+        child: Row(children: [
+          Expanded(child: Text(label, style: AppType.meta(context))),
+          Text(value,
+              textDirection: TextDirection.ltr,
+              style: AppType.bodyStrong(context).copyWith(color: color ?? context.colors.textDark)),
+        ]),
+      );
 }

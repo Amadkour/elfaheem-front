@@ -11,7 +11,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter/services.dart';
 
 import '../../../config/theme/theme_config_provider.dart';
@@ -171,7 +170,15 @@ class AppReleasesPageState extends State<AppReleasesPage> {
     setState(() => _preparingNew = false);
     final created = await Navigator.of(context).push<AppRelease>(MaterialPageRoute(
       settings: const RouteSettings(name: '/app_releases/new'),
-      builder: (_) => NewAppReleasePage(api: _api, latest: latest, nextBuild: next, initialPlatform: _platform ?? 'android', askPassword: widget.askPassword),
+      builder: (_) => NewAppReleasePage(
+          api: _api,
+          latest: latest,
+          nextBuild: next,
+          initialPlatform: _platform ?? 'android',
+          askPassword: widget.askPassword,
+          recent: _page?.items.take(4).toList() ?? const [],
+          onNewToken: _rotate,
+      ),
       // the form checks the setup itself (fresh), so a stale page never enables Create
     ));
     if (!mounted) return;
@@ -210,7 +217,9 @@ class AppReleasesPageState extends State<AppReleasesPage> {
   Widget build(BuildContext context) {
     final page = _page;
     return SupPage(
-        kicker: 'a2_rel_kicker'.tr, headline: 'a2_build_head'.tr, line: 'a2_build_line'.tr,
+        kicker: t('البناء والنشر', 'Build and publish'),
+        headline: t('كل البناءات في مكان واحد', 'Every build in one place'),
+        line: t('افتح أي بناء تشوف خطواته وسجله، أو ابدأ إصدار جديد.', 'Open any build to see its steps and log, or start a new version.'),
         helpPageId: 'admin.app_releases',
         key: const ValueKey(kAppReleasesFeatureKey),
         title: t('إصدارات التطبيق', 'App versions'),
@@ -274,10 +283,10 @@ class AppReleasesPageState extends State<AppReleasesPage> {
           ],
         ),
       ),
-        actions: [AppButton.primary(
+        actions: [SupHeroButton(icon: Icons.key_rounded, label: t('رمز جديد للخادم', 'New server token'), onTap: _rotate), AppButton.primary(
         key: const ValueKey('releases.new'),
-        label: t('إصدار جديد', 'New version'),
-        icon: Icons.add_rounded,
+        label: t('بناء إصدار', 'Build a version'),
+        icon: Icons.rocket_launch_rounded,
         busy: _preparingNew,
         onPressed: _preparingNew ? null : _new,
       )],

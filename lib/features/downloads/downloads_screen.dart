@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
 import 'package:flutter_education_app/design/app_kit.dart'
     show AppListSkeleton, AppRefresh, AppTabs, AppTabItem, AppEmpty, AppStatusBadge, AppTone, AppButton, AppWidth, AppWidthBox,
-        AppCard, AppHero, AppTile, AppIconButton, AppAccent, AppArea;
+        AppCard, AppHero, AppHeroStat, AppIconButton, AppAccent, AppArea, AppButtonSize, appInkOnFill;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppDeal;
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
@@ -30,6 +30,8 @@ import 'package:flutter_education_app/features/exams/offline/offline_exam_screen
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/design/app_header.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 
 // ════════════════════════════════════════════════════════════════════════════
 // DownloadsScreen — every encrypted video saved on this device.
@@ -40,7 +42,11 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 // ════════════════════════════════════════════════════════════════════════════
 
 class DownloadsScreen extends StatefulWidget {
-  const DownloadsScreen({super.key});
+  const DownloadsScreen({super.key, this.debugItems});
+
+  /// Test seam (review renders): these rows instead of the device's saved videos.
+  @visibleForTesting
+  final List<OfflineItem>? debugItems;
 
   @override
   State<DownloadsScreen> createState() => _DownloadsScreenState();
@@ -67,7 +73,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   }
 
   Future<void> _load() async {
-    final items = await _svc.listItems();
+    final items = widget.debugItems ?? await _svc.listItems();
     if (!mounted) return;
     setState(() {
       _items = items;
@@ -150,17 +156,27 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
+  /// "620 MB" / "٦٢٠ م.ب", "5.3 GB" / "٥٫٣ جيجا".
   String _fmtSize(int bytes) {
     if (bytes <= 0) return '—';
     const mb = 1024 * 1024;
-    if (bytes >= 1024 * mb) return '${(bytes / (1024 * mb)).toStringAsFixed(2)} GB';
-    return '${(bytes / mb).toStringAsFixed(bytes >= 10 * mb ? 0 : 1)} MB';
+    if (bytes >= 1024 * mb) return appDigits('${(bytes / (1024 * mb)).toStringAsFixed(1)} ${'s7f_unit_gb'.tr}');
+    return appDigits('${(bytes / mb).toStringAsFixed(bytes >= 10 * mb ? 0 : 1)} ${'s7f_unit_mb'.tr}');
   }
 
+  /// The time left on a saved lesson ("25 days left").
   String _fmtExpiry(DateTime expiresAt) {
     final days = expiresAt.difference(DateTime.now()).inDays;
     if (days <= 0) return offlineT('dl_expires_today');
-    return offlineT('dl_expires_in_days').replaceAll('{n}', '$days');
+    return appDigits(countText(days,
+        ar1: 'يبقى يوم', ar2: 'يبقى يومين', arFew: 'يبقى {n} أيام', arMany: 'يبقى {n} يوم', en1: '1 day left', en: '{n} days left'));
+  }
+
+  /// The empty page's "Open my courses": back to the dashboard, on the courses tab.
+  void _openMyCourses() {
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    AppNavigator.requestedTab.value = null;
+    AppNavigator.requestedTab.value = 'my_courses';
   }
 
   @override
@@ -172,12 +188,12 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     final wide = MediaQuery.sizeOf(context).width >= 600;
 
     final tabs = AppTabs(
-      expand: true,
+      expand: !wide,
       index: _tab,
       onChanged: (v) => setState(() => _tab = v),
       // phones: the three labels alone (with their icons they no longer fit 360 px)
       items: [
-        AppTabItem(attT('att_tab_downloads'), icon: wide ? Icons.download_done_rounded : null, count: _items.isEmpty ? null : _items.length),
+        AppTabItem('s7f_dl_tab_lessons'.tr, icon: wide ? Icons.download_done_rounded : null, count: _items.isEmpty ? null : _items.length),
         AppTabItem(attT('att_tab_attendance'), icon: wide ? Icons.how_to_reg_rounded : null),
         AppTabItem(t('الاختبارات', 'Exams'), icon: wide ? Icons.offline_pin_rounded : null),
       ],
@@ -187,7 +203,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         ? _StatusCard(
             icon: Icons.wifi_off_rounded,
             danger: true,
-            text: offlineT('dl_offline_info'),
+            text: 's7f_dl_offline'.tr,
             actionLabel: offlineT('dl_retry_connection'),
             loading: tc.isRetrying,
             onAction: () => context.read<ThemeConfigProvider>().reload(),
@@ -213,18 +229,20 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       ]);
     } else {
       final empty = !_loading && _items.isEmpty;
+      final soon = _items.where((it) => it.expiresAt.difference(DateTime.now()).inDays <= 3).length;
       final card = AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          tabs,
+          // Stu2Profile: the lessons / attendance switch at the head of the card, its own width on a wide page
+          Align(alignment: AlignmentDirectional.centerStart, child: tabs),
           const SizedBox(height: AppSpace.md),
           if (_loading)
             const AppListSkeleton(items: 3, padding: EdgeInsets.zero)
           else if (empty)
-            const _EmptyState()
+            _EmptyState(onOpenCourses: canPop ? _openMyCourses : null)
           else ...[
             Row(children: [
-              Expanded(child: Text(offlineT('dl_storage_used'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w600))),
-              Text(appDigits(_fmtSize(totalBytes)), textDirection: TextDirection.ltr, style: AppType.meta(context)),
+              Expanded(child: Text('s7f_dl_space'.tr, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700))),
+              Text(_fmtSize(totalBytes), style: AppType.meta(context)),
             ]),
             const SizedBox(height: AppSpace.sm),
             for (final (i, it) in _items.indexed)
@@ -248,11 +266,22 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       body = AppRefresh(
         onRefresh: _load,
         child: SdHeroList(
+          width: AppWidth.content,
           hero: AppHero(
-            title: empty ? 'sd_dl_empty_title'.tr : offlineT('dl_title'),
+            title: empty ? 'sd_dl_empty_title'.tr : 's7f_dl_title'.tr,
             subtitle: empty ? 'sd_dl_empty_sub'.tr : 'sd_dl_sub'.tr,
-            icon: Icons.download_rounded,
             wipe: false, // the rows are dealt in (M5)
+            // wide: what is saved, from the device's own list (no request)
+            stats: empty || _loading
+                ? const []
+                : [
+                    AppHeroStat(
+                      value: appDigits('${_items.length}'),
+                      label: countText(_items.length, ar1: 'درس', arFew: 'دروس', arMany: 'درس', en1: 'lesson', en: 'lessons'),
+                    ),
+                    AppHeroStat(value: _fmtSize(totalBytes), label: 's7f_dl_space'.tr),
+                    if (soon > 0) AppHeroStat(value: appDigits('$soon'), label: 's7f_dl_soon'.tr),
+                  ],
           ),
           children: [
             ?status,
@@ -268,7 +297,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         area: AppArea.me,
         child: BasePage(
           appBar: AppHeader(
-            title: offlineT('dl_title'),
+            title: 's7f_dl_title'.tr,
             // Opened as the start page (nothing to go back to) → home button.
             leading: canPop
                 ? null
@@ -295,7 +324,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
 // Widgets
 // ════════════════════════════════════════════════════════════════════════════
 
-/// The connection line on top: a paper card with the tone in its icon well and a tonal action, never a wash.
+/// The connection line on top (Stu2Profile state=offline): a sun note with the icon and the words, the action as a
+/// small text button at its end (offline: try again; back online on the start page: go home).
 class _StatusCard extends StatelessWidget {
   const _StatusCard({
     required this.icon,
@@ -312,58 +342,56 @@ class _StatusCard extends StatelessWidget {
   final String text;
   final String actionLabel;
   final VoidCallback onAction;
+
+  /// No connection: the sun note; otherwise the mint one.
   final bool danger;
   final bool loading;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tone = danger ? c.danger : c.primary;
-    final tint = danger ? c.dangerTint : c.primaryTint;
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpace.md),
-      padding: const EdgeInsets.all(AppSpace.md),
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        borderRadius: AppRadius.cardAll,
-        border: Border.all(color: danger ? c.danger.withValues(alpha: 0.35) : c.divider, width: AppBorder.hairline),
-      ),
-      child: LayoutBuilder(builder: (context, box) {
-        final mark = Container(
-          width: AppSpace.xl + AppSpace.xs,
-          height: AppSpace.xl + AppSpace.xs,
-          decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-          child: Icon(icon, color: c.blockAccentInk(tone, Color.alphaBlend(tint, c.cardBg)), size: AppIconSize.md),
-        );
-        final label = Text(text, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w500));
-        final action = AppButton.tonal(
-          label: actionLabel,
-          icon: actionIcon,
-          busy: loading,
-          onPressed: loading ? null : onAction,
-        );
-        // wide: one line (mark, text, action at the end); a phone stacks the action under the text
-        if (box.maxWidth >= 560) {
-          return Row(children: [
-            mark,
-            const SizedBox(width: AppSpace.sm),
-            Expanded(child: label),
-            const SizedBox(width: AppSpace.md),
-            action,
+    final tone = danger ? c.kit.warn : c.kit.ok;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
+      child: Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.xxs, AppSpace.xxs, AppSpace.xxs),
+        constraints: const BoxConstraints(minHeight: AppTouch.min),
+        decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+        child: LayoutBuilder(builder: (context, box) {
+          final note = Row(children: [
+            Icon(icon, color: tone.ink, size: AppIconSize.sm),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+                child: Text(text, style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700)),
+              ),
+            ),
           ]);
-        }
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [mark, const SizedBox(width: AppSpace.sm), Expanded(child: label)]),
-          const SizedBox(height: AppSpace.sm),
-          Align(alignment: AlignmentDirectional.centerEnd, child: action),
-        ]);
-      }),
+          final action = AppButton.ghost(
+            label: actionLabel,
+            icon: actionIcon,
+            size: AppButtonSize.sm,
+            busy: loading,
+            onPressed: loading ? null : onAction,
+          );
+          // a narrow note puts its action under the words
+          if (box.maxWidth < 420) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              note,
+              Align(alignment: AlignmentDirectional.centerEnd, child: action),
+            ]);
+          }
+          return Row(children: [Expanded(child: note), action]);
+        }),
+      ),
     );
   }
 }
 
-/// One saved lesson (Stu2Profile `screen=downloads`): a coloured play thumbnail, the title, its facts (subject,
-/// size, quality), the time left as a tag (sky, sun when ≤ 3 days, coral when the plan ended) and a round delete.
+/// One saved lesson (Stu2Profile `screen=downloads`): a soft bordered row with a coloured video thumbnail and its
+/// play mark, the title, its facts (subject, size), the time left as a tag (sky; sun when ≤ 3 days; coral when the
+/// plan ended) and a round delete at the end.
 class _DownloadTile extends StatelessWidget {
   const _DownloadTile({
     required this.item,
@@ -384,47 +412,100 @@ class _DownloadTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
+  static const _thumbs = [AppAccent.sun, AppAccent.grape, AppAccent.sky, AppAccent.mint, AppAccent.pink, AppAccent.lime];
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tone = c.kit.accent(AppAccent.values[index % AppAccent.values.length]);
+    final tone = c.kit.accent(_thumbs[index % _thumbs.length]);
     final facts = [
       if ((item.description ?? '').isNotEmpty) item.description!,
       sizeLabel,
-      item.tier.label,
-    ].join((AppConfig.lang == 'ar' ? '، ' : ', '));
+    ].join(AppConfig.lang == 'ar' ? '، ' : ', ');
+    final radius = BorderRadius.circular(AppRadius.tile);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: AppTile(
-        leading: ExcludeSemantics(
-          child: Container(
-            decoration: BoxDecoration(color: tone.color, borderRadius: BorderRadius.circular(AppRadius.glyph)),
-            child: Icon(Icons.play_arrow_rounded, color: c.onHero, size: AppIconSize.lg),
+      child: Material(
+        color: c.background,
+        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.divider, width: AppBorder.strong)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.sm),
+            child: Row(children: [
+              // the video: a 16:10 coloured plate with the play mark
+              ExcludeSemantics(
+                child: Container(
+                  width: AppDashSize.avatar + AppSpace.ml,
+                  height: AppDashSize.disc - AppBorder.strong * 4,
+                  decoration: BoxDecoration(color: tone.color, borderRadius: BorderRadius.circular(AppRadius.chip)),
+                  child: Icon(Icons.play_arrow_rounded, color: appInkOnFill(context, tone.color), size: AppIconSize.lg),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                  const SizedBox(height: AppSpace.xxs / 2),
+                  Text(appDigits(facts), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                  const SizedBox(height: AppSpace.xxs),
+                  if (accessEnded)
+                    AppStatusBadge(label: 's7f_dl_ended'.tr, tone: AppTone.danger, dense: true)
+                  else
+                    AppStatusBadge(label: expiryLabel, tone: expiringSoon ? AppTone.warning : AppTone.info, dense: true),
+                ]),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              _RoundDelete(label: 'delete'.tr, onPressed: onDelete),
+            ]),
           ),
         ),
-        title: item.title,
-        subtitle: appDigits(facts),
-        onTap: onTap,
-        trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-          AppIconButton(tooltip: 'delete'.tr, icon: Icons.delete_outline_rounded, onPressed: onDelete),
-          const SizedBox(height: AppSpace.xxs),
-          if (accessEnded)
-            AppStatusBadge(label: 'dl_access_ended'.tr, tone: AppTone.danger, dense: true)
-          else
-            AppStatusBadge(label: appDigits(expiryLabel), tone: expiringSoon ? AppTone.warning : AppTone.info, dense: true),
-        ]),
+      ),
+    );
+  }
+}
+
+/// The row's round outlined delete (44, a hairline ring on the card colour).
+class _RoundDelete extends StatelessWidget {
+  const _RoundDelete({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Tooltip(
+      message: label,
+      child: Material(
+        color: c.cardBg,
+        shape: CircleBorder(side: BorderSide(color: c.divider, width: AppBorder.strong)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox.square(
+            dimension: AppTouch.min,
+            child: Icon(Icons.delete_outline_rounded, size: AppIconSize.sm, color: c.textDark, semanticLabel: label),
+          ),
+        ),
       ),
     );
   }
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+  const _EmptyState({this.onOpenCourses});
+
+  /// "Open my courses" (left out when the page is the offline start page).
+  final VoidCallback? onOpenCourses;
 
   @override
   Widget build(BuildContext context) => AppEmpty(
         icon: Icons.download_rounded,
         title: 'sd_dl_empty_how'.tr,
         message: 'sd_dl_empty_later'.tr,
+        actionLabel: onOpenCourses == null ? null : 's7f_dl_open_courses'.tr,
+        onAction: onOpenCourses,
       );
 }

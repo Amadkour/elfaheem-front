@@ -146,13 +146,13 @@ class AppLiveBanner extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
                 child: Row(mainAxisSize: wide ? MainAxisSize.min : MainAxisSize.max, mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(Icons.play_arrow_rounded, size: AppIconSize.md, color: kit.primaryTone.ink),
+                  Icon(Icons.play_arrow_rounded, size: AppIconSize.md, color: kit.live.ink), // KIT_SPEC 5.10: the live ink
                   const SizedBox(width: AppSpace.xs),
                   Flexible(
                     child: Text(actionLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppType.bodyStrong(context).copyWith(color: kit.primaryTone.ink)),
+                        style: AppType.bodyStrong(context).copyWith(color: kit.live.ink, fontWeight: FontWeight.w700)),
                   ),
                 ]),
               ),
@@ -168,13 +168,15 @@ class AppLiveBanner extends StatelessWidget {
             const SizedBox(width: AppSpace.md),
             Expanded(child: text),
             const SizedBox(width: AppSpace.md),
-            Flexible(child: action),
+            // the action hugs the end (KIT_SPEC 5.10: "the action at the end")
+            Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, child: action)),
           ])
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: text),
-              const SizedBox(width: AppSpace.sm),
+            // the host first, as on a wide window (KIT_SPEC 5.10, StuHome .sh-live)
+            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               avatar,
+              const SizedBox(width: AppSpace.sm),
+              Expanded(child: text),
             ]),
             const SizedBox(height: AppSpace.md),
             action,

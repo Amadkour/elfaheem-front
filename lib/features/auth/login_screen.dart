@@ -6,7 +6,7 @@ import '../../config/app_config.dart';
 import '../../config/theme/theme_config_provider.dart';
 import '../../design/app_charts.dart' show appInk;
 import '../../design/app_area.dart' show AppAreaScope;
-import '../../design/app_kit.dart' show appConfirm;
+import '../../design/app_kit.dart' show AppBanner, appConfirm;
 import '../../design/app_motion_kit.dart' show AppFeedback, AppFeedbackController;
 import '../../design/app_tokens.dart';
 import '../../design/app_notice.dart';
@@ -44,11 +44,21 @@ class _LoginScreenState extends State<LoginScreen> {
   /// M15: the fields shake on a wrong sign-in.
   final _shake = AppFeedbackController();
 
+  /// The last failed sign-in's message, shown in the card above the fields until the next keystroke (Stu1Auth error).
+  String? _error;
+
+  void _clearError() {
+    if (_error != null) setState(() => _error = null);
+  }
+
   @override
   void initState() {
     super.initState();
     _emailController.clear();
     _passwordController.clear();
+    // typing again clears the failed sign-in's message
+    _emailController.addListener(_clearError);
+    _passwordController.addListener(_clearError);
     // Which identifiers the admin allows (email / phone / either).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -141,10 +151,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } else {
       _shake.shake();
-      Helpers.showMessage(
-        authProvider.errorMessage ?? 'incorrect_email_or_password'.tr,
-        isError: true,
-      );
+      setState(() => _error = authProvider.errorMessage ?? 'incorrect_email_or_password'.tr);
     }
   }
 
@@ -194,6 +201,19 @@ class _LoginScreenState extends State<LoginScreen> {
                 onSignIn: _biometricLogin,
                 onForget: _forgetBiometric,
               ),
+            // ── A failed sign-in says so in the card, above the fields ─────
+            if (_error != null) ...[
+              Semantics(
+                liveRegion: true,
+                child: AppBanner(
+                  key: const ValueKey('login.error'),
+                  icon: Icons.error_outline_rounded,
+                  color: c.danger,
+                  text: _error!,
+                ),
+              ),
+              const SizedBox(height: AppSpace.md),
+            ],
             // ── Email / phone / either (+ @username) — controlled by the admin ─
             // (a remembered account already shows who signs in: its identifier is used, "Not you?" brings the field back)
             AppFeedback(

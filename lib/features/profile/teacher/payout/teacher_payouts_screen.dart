@@ -11,13 +11,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/admin/admin_common.dart'
     show asStr, confirm, dir, money, shortDate, toast, trp;
 import 'package:flutter_education_app/features/admin/admin_models.dart';
 import 'package:flutter_education_app/features/admin/receipt_viewer.dart';
+import 'package:flutter_education_app/features/profile/teacher/payout/teacher_earnings_chart.dart';
 import 'package:flutter_education_app/features/profile/teacher/payout/teacher_payout_provider.dart';
+import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart' show currencySymbolFor;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:provider/provider.dart';
+
+/// An amount with the payout currency's mark when the server sent a currency ("8,420.50 ج.م"); none = the number.
+String _money(num v, String? code) => money(v, code == null ? null : currencySymbolFor(code));
 
 class TeacherPayoutsScreen extends StatelessWidget {
   const TeacherPayoutsScreen({super.key});
@@ -75,24 +81,47 @@ class TeacherPayoutsView extends StatelessWidget {
       body = [AppCard(child: AppErrorState(message: p.error!, onRetry: p.load))];
     } else {
       final canRequest = p.allowed && p.accounts.isNotEmpty && !p.hasOpenRequest && p.available >= p.minAmount;
+      final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+      final request = AppButton.hot(
+        key: const ValueKey('teacher_payouts.request'),
+        label: 't2_pay_request'.tr,
+        icon: Icons.payments_outlined,
+        onPressed: canRequest ? () => _requestSheet(context, p) : null,
+      );
+      final statement = _GlassButton(
+        key: const ValueKey('teacher_payouts.statement'),
+        label: 't2_pay_statement'.tr,
+        icon: Icons.download_rounded,
+        onPressed: p.earnings.isEmpty ? null : () => _statement(context, p),
+      );
+      // the three running totals side by side on every width (the reference's one row)
+      final stats = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final (i, (v, l)) in [
+          (p.totalNet, 'admin_total_net'.tr),
+          (p.withdrawn, 'withdrawn_label'.tr),
+          (p.inFlight, 'admin_in_progress_2'.tr),
+        ].indexed) ...[
+          if (i > 0) SizedBox(width: wide ? AppSpace.md : AppSpace.xs),
+          Expanded(child: AppHeroStat(value: _money(v, p.currency), label: l)),
+        ],
+      ]);
       hero = AppHero(
         key: const ValueKey('teacher_payouts.balance'),
         kicker: 'admin_available_to_withdraw'.tr,
-        title: money(p.available),
+        title: _money(p.available, p.currency),
         subtitle: 't2_pay_after_fees'.tr,
-        actions: [
-          AppButton.hot(
-            key: const ValueKey('teacher_payouts.request'),
-            label: 't2_pay_request'.tr,
-            icon: Icons.payments_outlined,
-            onPressed: canRequest ? () => _requestSheet(context, p) : null,
-          ),
-        ],
-        stats: [
-          AppHeroStat(value: money(p.totalNet), label: 'admin_total_net'.tr),
-          AppHeroStat(value: money(p.withdrawn), label: 'withdrawn_label'.tr),
-          AppHeroStat(value: money(p.inFlight), label: 'admin_in_progress_2'.tr),
-        ],
+        // wide: the buttons at the end beside the figure; phones: the request under the line, then the totals
+        trailing: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [request, statement]),
+        ),
+        bottom: wide
+            ? stats
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                Align(alignment: AlignmentDirectional.centerStart, child: request),
+                const SizedBox(height: AppSpace.md),
+                stats,
+              ]),
       );
       body = [
         if (!p.allowed) _Notice(icon: Icons.lock_clock_rounded, text: 'admin_withdrawals_are_not_enabled_for_your'.tr),
@@ -103,10 +132,12 @@ class TeacherPayoutsView extends StatelessWidget {
             text: 't2_pay_open_rest'.tr,
           ),
         if (p.allowed && !p.hasOpenRequest && p.available < p.minAmount)
-          _Notice(icon: Icons.info_outline_rounded, text: '${'admin_minimum_withdrawal'.tr}: ${money(p.minAmount)}'),
+          _Notice(icon: Icons.info_outline_rounded, text: '${'admin_minimum_withdrawal'.tr}: ${_money(p.minAmount, p.currency)}'),
         T2Columns(
-          start: [_HistoryCard(p: p)],
-          end: [_AccountsCard(p: p), _HowCard(min: p.minAmount)],
+          start: [TeacherEarningsCard(rows: p.earnings), _HistoryCard(p: p)],
+          end: [_AccountsCard(p: p), _HowCard(min: p.minAmount, currency: p.currency)],
+          startFlex: 2,
+          endFlex: 1,
         ),
       ];
     }
@@ -119,6 +150,47 @@ class TeacherPayoutsView extends StatelessWidget {
         onRefresh: p.load,
         hero: hero,
         children: body,
+      ),
+    );
+  }
+}
+
+/// A quiet button on the hero: the glass fill and edge, the on-hero ink (the reference's "Statement").
+class _GlassButton extends StatelessWidget {
+  const _GlassButton({super.key, required this.label, required this.icon, required this.onPressed});
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ink = onPressed == null ? c.onHeroMuted : c.onHero;
+    final radius = BorderRadius.circular(AppRadius.pill);
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onPressed,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.ml),
+            decoration: BoxDecoration(
+              color: c.heroGlass,
+              borderRadius: radius,
+              border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: AppIconSize.sm, color: ink),
+              const SizedBox(width: AppSpace.xs),
+              Text(label, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ),
       ),
     );
   }
@@ -160,26 +232,42 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// The history of requests (newest first).
-class _HistoryCard extends StatelessWidget {
+/// The history of requests (newest first): the first four, "All" in the head opens the rest.
+class _HistoryCard extends StatefulWidget {
   const _HistoryCard({required this.p});
 
   final TeacherPayoutProvider p;
 
   @override
+  State<_HistoryCard> createState() => _HistoryCardState();
+}
+
+class _HistoryCardState extends State<_HistoryCard> {
+  bool _all = false;
+
+  @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final p = widget.p;
+    final shown = _all ? p.withdrawals : p.withdrawals.take(4).toList();
     return AppCard(
       title: 'admin_withdrawals'.tr,
+      action: p.withdrawals.length > 4 && !_all
+          ? AppButton.ghost(
+              size: AppButtonSize.sm,
+              label: 't3_all'.tr,
+              onPressed: () => setState(() => _all = true),
+            )
+          : null,
       child: p.withdrawals.isEmpty
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
               child: Text('admin_no_withdrawals_yet'.tr, style: AppType.body(context)),
             )
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (var i = 0; i < p.withdrawals.length; i++) ...[
+              for (var i = 0; i < shown.length; i++) ...[
                 if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
-                _WithdrawalTile(p.withdrawals[i]),
+                _WithdrawalTile(shown[i], currency: p.currency),
               ],
             ]),
     );
@@ -221,15 +309,16 @@ class _AccountsCard extends StatelessWidget {
 
 /// "How does the money reach you?": three numbered steps on the dark card.
 class _HowCard extends StatelessWidget {
-  const _HowCard({required this.min});
+  const _HowCard({required this.min, this.currency});
 
   final double min;
+  final String? currency;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final steps = [
-      trp('t2_pay_how_1', {'min': money(min)}),
+      trp('t2_pay_how_1', {'min': _money(min, currency)}),
       't2_pay_how_2'.tr,
       't2_pay_how_3'.tr,
     ];
@@ -334,64 +423,137 @@ class _AccountTile extends StatelessWidget {
   }
 }
 
+/// One request (Tea2Money earn): a status glyph box, the amount, the status pill + date, what happened (where it
+/// went, the reference, the reason) and, at the end, the receipt or Cancel.
 class _WithdrawalTile extends StatelessWidget {
-  const _WithdrawalTile(this.w);
+  const _WithdrawalTile(this.w, {this.currency});
 
   final Withdrawal w;
+  final String? currency;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = context.read<TeacherPayoutProvider>();
     final line = AppType.meta(context);
+    final tone = _statusTone(w.status);
+    final kitTone = switch (tone) {
+      AppTone.success => c.kit.ok,
+      AppTone.danger => c.kit.error,
+      AppTone.info => c.kit.primaryTone,
+      _ => c.kit.warn,
+    };
+    final glyph = switch (w.status) {
+      'paid' => Icons.check_rounded,
+      'rejected' => Icons.close_rounded,
+      _ => Icons.schedule_rounded,
+    };
+    final at = DateTime.tryParse(w.requestedAt ?? '');
+    final date = at == null ? shortDate(w.requestedAt) : AppTime.date(at.isUtc ? at : at.toUtc(), pattern: 'd MMMM');
+    final details = <Widget>[
+      if (w.status == 'pending' || (w.status == 'approved' && w.bankReference == null))
+        Text('${payoutMethodLabel(w.method)} • ${payoutDestinationSummary(w.destination)}', style: line),
+      if (w.status == 'approved' && w.automatic && w.state == 'processing')
+        Text('admin_transfer_in_progress_at_the_payment'.tr, style: line.copyWith(color: c.textDark)),
+      if (w.status == 'approved' && !w.automatic) Text('admin_waiting_for_the_admin_to_transfer_it'.tr, style: line),
+      if (w.bankReference != null)
+        Text('${'admin_reference_2'.tr} ${w.bankReference}', style: line.copyWith(color: c.textDark)),
+      if (w.rejectedReason != null)
+        Text('${'admin_reason'.tr}: ${w.rejectedReason}', style: line.copyWith(color: c.kit.error.ink)),
+    ];
+    final Widget? end = w.receiptUrl != null
+        ? AppButton.secondary(
+            size: AppButtonSize.sm,
+            label: 'admin_view_receipt'.tr,
+            onPressed: () async {
+              final link = await p.receiptLink(w.id);
+              if (!context.mounted) return;
+              await openReceipt(context, link);
+            },
+          )
+        : w.status == 'pending'
+            ? AppButton(
+                variant: AppButtonVariant.danger,
+                dangerOutline: true,
+                size: AppButtonSize.sm,
+                label: 'admin_cancel_request'.tr,
+                onPressed: () async {
+                  final ok = await confirm(context, message: 'admin_cancel_this_request'.tr, danger: true);
+                  if (ok) await p.cancelWithdrawal(w.id);
+                },
+              )
+            : null;
+    final info = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        AppStatusBadge(label: statusLabel(w.status), tone: tone),
+        Text(date, style: line),
+      ]),
+      if (details.isNotEmpty) ...[const SizedBox(height: AppSpace.xxs), ...details],
+    ]);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text(money(w.amount), style: AppType.figure(context)),
-          AppStatusBadge(label: statusLabel(w.status), tone: _statusTone(w.status)),
-          Text(shortDate(w.requestedAt), style: line),
-        ]),
-        const SizedBox(height: AppSpace.xxs),
-        Text('${payoutMethodLabel(w.method)} • ${payoutDestinationSummary(w.destination)}', style: line),
-        if (w.status == 'approved' && w.automatic && w.state == 'processing')
-          Text('admin_transfer_in_progress_at_the_payment'.tr, style: line.copyWith(color: c.textDark)),
-        if (w.status == 'approved' && !w.automatic) Text('admin_waiting_for_the_admin_to_transfer_it'.tr, style: line),
-        if (w.bankReference != null)
-          Text('${'admin_reference_2'.tr}: ${w.bankReference}', style: line.copyWith(color: c.textDark)),
-        if (w.receiptUrl != null)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppButton.ghost(
-              size: AppButtonSize.sm,
-              icon: Icons.receipt_long_rounded,
-              label: 'admin_view_receipt'.tr,
-              onPressed: () async {
-                final link = await p.receiptLink(w.id);
-                if (!context.mounted) return;
-                await openReceipt(context, link);
-              },
+      child: LayoutBuilder(builder: (context, box) {
+        final roomy = box.maxWidth >= Breakpoints.mobile;
+        final head = Row(children: [
+          Container(
+            width: AppSpace.xl + AppSpace.xxs,
+            height: AppSpace.xl + AppSpace.xxs,
+            decoration: BoxDecoration(color: kitTone.tint, borderRadius: BorderRadius.circular(AppRadius.chip)),
+            child: Icon(glyph, size: AppIconSize.sm, color: kitTone.ink),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Text(_money(w.amount, currency), style: AppType.figure(context)),
+        ]);
+        if (roomy) {
+          // wide: glyph · amount | status + details | the action at the end
+          return Row(children: [
+            head,
+            const SizedBox(width: AppSpace.lg),
+            Expanded(child: info),
+            if (end != null) ...[const SizedBox(width: AppSpace.sm), end],
+          ]);
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          head,
+          const SizedBox(height: AppSpace.xs),
+          // the action beside the details while both fit, under them on a narrow phone
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.xs,
+              children: [info, ?end],
             ),
           ),
-        if (w.rejectedReason != null)
-          Text('${'admin_reason'.tr}: ${w.rejectedReason}', style: line.copyWith(color: c.kit.error.ink)),
-        if (w.status == 'pending')
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: AppButton(
-              variant: AppButtonVariant.danger,
-              dangerOutline: true,
-              size: AppButtonSize.sm,
-              label: 'admin_cancel_request'.tr,
-              onPressed: () async {
-                final ok = await confirm(context, message: 'admin_cancel_this_request'.tr, danger: true);
-                if (ok) await p.cancelWithdrawal(w.id);
-              },
-            ),
-          ),
-      ]),
+        ]);
+      }),
     );
   }
+}
+
+/// "Statement": the earning rows of the last year as an Excel / Word / PDF table (the Export Studio).
+void _statement(BuildContext context, TeacherPayoutProvider p) {
+  showAppExportSheet(
+    context,
+    bilingualExport(() => AppTableExport(
+          id: 'teacher.earnings',
+          title: 't3_pay_statement_title'.tr,
+          columns: [
+            AppExportColumn('earned_at', 't3_pay_col_date'.tr, type: AppColType.date),
+            AppExportColumn('course_name', 't3_pay_col_course'.tr),
+            AppExportColumn('gross_amount', 't3_pay_col_gross'.tr, type: AppColType.money, total: AppTotal.sum),
+            AppExportColumn('platform_fee', 't3_pay_col_fee'.tr, type: AppColType.money, total: AppTotal.sum),
+            AppExportColumn('net_amount', 't3_pay_col_net'.tr, type: AppColType.money, total: AppTotal.sum),
+            AppExportColumn('status', 't3_pay_col_status'.tr),
+          ],
+          rows: [
+            for (final r in p.earnings)
+              {...r, 'course_name': asStr(r['course_name']).isEmpty ? 't2_earn_other'.tr : asStr(r['course_name'])},
+          ],
+        )),
+  );
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -459,6 +621,7 @@ class _RequestFormState extends State<_RequestForm> {
     final ok = c.kit.ok;
     final acct = p.accounts.firstWhere((a) => a.id == _accountId, orElse: () => p.accounts.first);
     final picks = [for (final q in _quick) if (q <= p.available && q >= p.minAmount) q];
+    final cur = acct.currency ?? p.currency;
     return AppSheetContent(
       title: 't2_pay_request'.tr,
       icon: Icons.payments_outlined,
@@ -469,23 +632,28 @@ class _RequestFormState extends State<_RequestForm> {
           decoration: BoxDecoration(color: ok.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
           child: Row(children: [
             Expanded(child: Text('admin_available_to_withdraw'.tr, style: AppType.label(context).copyWith(color: ok.ink))),
-            Text(money(p.available), style: AppType.figure(context).copyWith(color: ok.ink)),
+            Text(_money(p.available, cur), style: AppType.figure(context).copyWith(color: ok.ink)),
           ]),
         ),
         const SizedBox(height: AppSpace.md),
-        AppNumberField(
+        // the amount as typed with the currency mark at the field's end (Tea2Money withdraw), no steppers
+        AppField(
+          key: const ValueKey('teacher_payouts.amount'),
           controller: _amount,
           label: 'admin_amount'.tr,
-          min: 0,
-          step: 50,
-          decimals: 2,
-          helper: trp('t2_pay_range', {'min': money(p.minAmount)}),
+          keyboard: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [AppNumberFormatter(decimals: 2, negative: false)],
+          suffix: cur == null
+              ? null
+              : Center(widthFactor: 1, child: Text(currencySymbolFor(cur), style: AppType.meta(context))),
+          onChanged: (_) => setState(() {}),
+          helper: trp('t2_pay_range', {'min': _money(p.minAmount, cur)}),
         ),
         const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (final q in picks)
             AppChip(
-              label: _plain(q),
+              label: money(q),
               selected: _amount.text == _plain(q),
               onTap: () => setState(() => _amount.text = _plain(q)),
             ),
@@ -496,7 +664,7 @@ class _RequestFormState extends State<_RequestForm> {
           ),
         ]),
         const SizedBox(height: AppSpace.md),
-        AppFieldLabel('admin_to_account'.tr),
+        AppFieldLabel('t3_pay_which_account'.tr),
         for (final a in p.accounts) ...[
           AppTile(
             icon: _methodIcon(a.method),
@@ -512,7 +680,7 @@ class _RequestFormState extends State<_RequestForm> {
           const SizedBox(height: AppSpace.xs),
         ],
         const SizedBox(height: AppSpace.xs),
-        AppField(controller: _note, label: 'admin_note_optional'.tr, hint: 't2_pay_note_hint'.tr, maxLines: 2),
+        AppField(controller: _note, label: 'admin_note_optional'.tr, hint: 't2_pay_note_hint'.tr),
         const SizedBox(height: AppSpace.sm),
         Container(
           padding: const EdgeInsets.all(AppSpace.sm),
@@ -531,17 +699,34 @@ class _RequestFormState extends State<_RequestForm> {
           ]),
         ),
         const SizedBox(height: AppSpace.md),
-        AppButtonRow(
+        _SheetFooter(
           primary: AppButton.primary(
             label: 'admin_send_request'.tr,
             icon: Icons.send_rounded,
             busy: _busy,
+            expand: true,
             onPressed: () => _send(p, acct),
           ),
-          secondary: [AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.pop(context))],
         ),
       ],
     );
+  }
+}
+
+/// The sheets' footer (Tea2Money withdraw / addacc): the filled action fills the row from the start, Cancel sits
+/// small at the end.
+class _SheetFooter extends StatelessWidget {
+  const _SheetFooter({required this.primary});
+
+  final Widget primary;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(children: [
+      Expanded(child: primary),
+      const SizedBox(width: AppSpace.sm),
+      AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.pop(context)),
+    ]);
   }
 }
 
@@ -809,9 +994,8 @@ class _AccountFormState extends State<_AccountForm> {
             onChanged: (v) => setState(() => _makeDefault = v),
           ),
         const SizedBox(height: AppSpace.sm),
-        AppButtonRow(
-          primary: AppButton.primary(label: 't2_pay_save_account'.tr, busy: _busy, onPressed: () => _save(p)),
-          secondary: [AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.pop(context))],
+        _SheetFooter(
+          primary: AppButton.primary(label: 't2_pay_save_account'.tr, busy: _busy, expand: true, onPressed: () => _save(p)),
         ),
       ],
     );

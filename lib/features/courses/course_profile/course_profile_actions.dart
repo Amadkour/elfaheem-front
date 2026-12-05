@@ -129,11 +129,11 @@ Future<void> showCpManualAttendance(BuildContext context, CourseProfile p,
   if (id == null) {
     final list = cpMarkableSessions(p);
     if (list.isEmpty) {
-      appToast(t('لا جلسات بدأت بعد', 'No session has started yet'));
+      appToast(t('لا حصص بدأت بعد', 'No session has started yet'));
       return;
     }
     id = await showAppSheet<int>(context, (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AppSheetHeader(t('اختر الجلسة', 'Choose the session')),
+          AppSheetHeader(t('اختر الحصة', 'Choose the session')),
           Flexible(
             child: ListView(shrinkWrap: true, children: [
               for (final s in list)

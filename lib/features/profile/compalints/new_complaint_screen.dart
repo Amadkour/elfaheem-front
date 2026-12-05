@@ -185,6 +185,7 @@ class _NewComplaintScreenState extends State<NewComplaintScreen>
   }
 
   Widget _form(ComplaintProvider p) => _FormTab(
+        student: Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser?.role == 'student',
         target: ComplaintTargetPicker(
           type: _targetType,
           id: _targetId,
@@ -470,7 +471,13 @@ class _FormTab extends StatelessWidget {
     required this.onPickCamera,
     required this.onPickFile,
     required this.onRemoveImage,
+    this.student = false,
   });
+
+  /// The student's form (Stu1Comm screen=newcomplaint): "We listen · New complaint" hero, then ONE card of labelled
+  /// fields (about, kind as chips, urgency as tabs, title, what happened, the optional idea, attachments) and the hot
+  /// Send at its end.
+  final bool student;
 
   final GlobalKey<FormState> formKey;
   final TextEditingController titleCtrl;
@@ -491,8 +498,114 @@ class _FormTab extends StatelessWidget {
   final VoidCallback onPickFile;
   final ValueChanged<int> onRemoveImage;
 
+  Widget _label(BuildContext context, String text) => Padding(
+        padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.xs),
+        child: Text(text, style: AppType.bodyStrong(context)),
+      );
+
+  Widget _studentForm(BuildContext context) {
+    final kinds = {
+      ComplaintCategory.general: 'category_general'.tr,
+      ComplaintCategory.technical: 'category_technical'.tr,
+      ComplaintCategory.payment: 'category_payment'.tr,
+      ComplaintCategory.courseContent: 'category_content'.tr,
+      ComplaintCategory.teacher: 'category_teacher'.tr,
+      ComplaintCategory.student: 'category_student'.tr,
+    };
+    final urgency = {
+      ComplaintPriority.low: 'sc_nc_p_low'.tr,
+      ComplaintPriority.medium: 'sc_nc_p_medium'.tr,
+      ComplaintPriority.high: 'sc_nc_p_high'.tr,
+      ComplaintPriority.urgent: 'sc_nc_p_urgent'.tr,
+    };
+    final card = AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // the picker carries its own question ("About what?")
+        ?target,
+        ParentComponent(
+          featureKey: 'new_complaint.category',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _label(context, 'sc_nc_kind'.tr),
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              for (final k in kComplaintKinds)
+                AppChip(label: kinds[k] ?? k.name, selected: category == k, onTap: () => onCategoryChanged(k)),
+            ]),
+          ]),
+        ),
+        ParentComponent(
+          featureKey: 'new_complaint.priority',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _label(context, 'sc_nc_urgency'.tr),
+            AppTabs(
+              expand: true,
+              index: ComplaintPriority.values.indexOf(priority),
+              onChanged: (i) => onPriorityChanged(ComplaintPriority.values[i]),
+              items: [for (final pr in ComplaintPriority.values) AppTabItem(urgency[pr] ?? pr.name)],
+            ),
+          ]),
+        ),
+        _label(context, 'sc_nc_title'.tr),
+        MyTextField(
+          controller: titleCtrl,
+          label: 'complaint_title_hint'.tr,
+          validator: (v) => (v == null || v.trim().length < 5) ? 'title_too_short'.tr : null,
+        ),
+        _label(context, 'sc_nc_what'.tr),
+        Mentions(
+          controller: descCtrl,
+          source: MentionApi.source('complaint'),
+          child: MyTextField(
+            controller: descCtrl,
+            label: 'description_complaint_hint'.tr,
+            maxLine: 5,
+            validator: (v) => (v == null || v.trim().length < 10) ? 'description_too_short'.tr : null,
+          ),
+        ),
+        ParentComponent(
+          featureKey: 'new_complaint.suggested_solution',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _label(context, 'sc_nc_suggest'.tr),
+            MyTextField(controller: suggestionCtrl, label: 'suggested_solution_placeholder'.tr, maxLine: 3),
+          ]),
+        ),
+        const SizedBox(height: AppSpace.md),
+        ParentComponent(
+          featureKey: 'new_complaint.attachments',
+          child: _AttachmentSection(
+            attachments: pendingAttachments,
+            onPickGallery: onPickGallery,
+            onPickCamera: onPickCamera,
+            onPickFile: onPickFile,
+            onRemove: onRemoveImage,
+          ),
+        ),
+        AppButton.hot(
+          label: 'send_complaint_btn'.tr,
+          busy: isSending,
+          onPressed: isSending ? null : onSubmit,
+          icon: Icons.send_rounded,
+          size: AppButtonSize.lg,
+          expand: true,
+        ),
+      ]),
+    );
+    return Form(
+      key: formKey,
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: AppSpace.xxl),
+        children: [
+          AppHeroOverlap(
+            hero: AppHero(kicker: 'sc_nc_kicker'.tr, title: 'chub_new'.tr, wipe: false, subtitle: courseTitle),
+            body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: card),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (student) return _studentForm(context);
     final c = context.colors;
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),

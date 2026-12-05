@@ -248,7 +248,8 @@ class OrgPrimaryButton extends StatelessWidget {
       onPressed: run,
       style: FilledButton.styleFrom(
         backgroundColor: bar ? c.cardBg : c.primaryFill,
-        foregroundColor: bar ? c.primary : c.onHero,
+        // the theme paints the primary fill as the cta (orange, D-1940): its own ink, else the on-hero white
+        foregroundColor: bar ? c.primary : (c.ctaFg ?? c.onHero),
         minimumSize: const Size(0, AppTouch.min),
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),

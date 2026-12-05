@@ -73,6 +73,7 @@ class ExamResultBody extends StatelessWidget {
                 : (resultStateText(state, needsReview: needsReview), score == null ? null : t('$score من $max', '$score of $max'));
     final hero = AppHero(
       kicker: examTitle,
+      kickerPill: true,
       title: appDigits(title),
       squiggle: visible && passed == true ? word : null,
       subtitle: sub == null ? null : appDigits(sub),
@@ -167,16 +168,50 @@ class _PendingBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final k = context.colors.kit;
+    final sun = k.accent(AppAccent.sun);
+    final set = AppAreaScope.of(context);
     return AppCard(
-      child: AppEmpty(
-        icon: Icons.hourglass_top_rounded,
-        title: stateText,
-        message: needsReview
-            ? t('بعض الإجابات تنتظر المعلم، والنتيجة تطلع لما تنتشر', 'Some answers wait for the teacher; the result shows once it is published')
-            : t('النتيجة تطلع لما ينشرها المعلم', 'The result shows once the teacher publishes it'),
-        actionLabel: onDone == null ? null : t('ارجع للدورة', 'Back to the course'),
-        onAction: onDone,
-      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        // the empty ring with the clock: the mark is with the teacher (Stu2Exams state=pending)
+        SizedBox.square(
+          dimension: ExamScoreCard.ring,
+          child: Stack(alignment: Alignment.center, children: [
+            AppProgressRing(value: 0, size: ExamScoreCard.ring, stroke: AppSpace.sm, tone: set.tone, showPercent: false,
+                semanticLabel: t('عند المعلم', 'With the teacher')),
+            Padding(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: AppTouch.min + AppSpace.md,
+                height: AppTouch.min + AppSpace.md,
+                decoration: BoxDecoration(color: sun.tint, borderRadius: BorderRadius.circular(AppRadius.cardWide)),
+                child: Icon(Icons.schedule_rounded, size: AppIconSize.xl, color: sun.ink),
+              ),
+              AppSpace.gapXs,
+              Text(t('عند المعلم', 'With the teacher'), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+        AppSpace.gapMd,
+        Text(stateText, textAlign: TextAlign.center, style: AppType.section(context)),
+        AppSpace.gapSm,
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.center, children: [
+          AppStatusBadge(
+              label: needsReview
+                  ? t('فيه سؤال مكتوب ينتظر', 'A written question is waiting')
+                  : t('النتيجة تطلع لما ينشرها المعلم', 'The result shows once the teacher publishes it'),
+              tone: needsReview ? AppTone.warning : AppTone.neutral),
+        ]),
+        if (onDone != null) ...[
+          AppSpace.gapMd,
+          AppButton.primary(label: t('ارجع للدورة', 'Back to the course'), icon: Icons.menu_book_rounded, onPressed: onDone),
+        ],
+      ]),
     );
   }
 }
@@ -328,8 +363,10 @@ class _AnswersCardState extends State<_AnswersCard> {
           for (final (v, label) in filters) AppChip(label: label, selected: _only == v, onTap: () => setState(() => _only = v)),
         ]),
         AppSpace.gapSm,
-        for (final (i, a) in shown.indexed)
+        for (final (i, a) in shown.indexed) ...[
+          if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: context.colors.kit.line),
           AppReveal(index: i, group: 'exam.result', child: ResultAnswerCard(answer: a, footer: widget.appealLine(a))),
+        ],
       ]),
     );
   }

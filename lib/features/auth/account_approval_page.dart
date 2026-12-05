@@ -218,29 +218,33 @@ class AccountApprovalView extends StatelessWidget {
           ),
           AppSpace.gapMd,
         ],
-        AppRoadmap(
-          dense: true,
-          axis: Axis.vertical,
-          nodes: [
-            if (paidFirst) AppRoadmapNode(title: 'sa_appr_step_paid'.tr, state: AppRoadmapState.done),
-            AppRoadmapNode(title: 'sa_appr_step_signed'.tr, state: AppRoadmapState.done),
-            AppRoadmapNode(
-              title: rejected ? 'sa_appr_step_fix'.tr : 'sa_appr_step_review'.tr,
-              subtitle: 'sa_appr_now'.tr,
-              state: rejected ? AppRoadmapState.warn : AppRoadmapState.current,
-            ),
-            AppRoadmapNode(title: 'sa_appr_step_open'.tr, subtitle: 'sa_appr_soon'.tr),
-          ],
-        ),
+        // the steps as one quiet path (Stu1Auth approval): done in green, now in gold with a halo, soon in grey
+        Column(mainAxisSize: MainAxisSize.min, children: [
+          if (paidFirst) ApprovalStep(title: 'sa_appr_step_paid'.tr, state: ApprovalStepState.done),
+          ApprovalStep(title: 'sa_appr_step_signed'.tr, state: ApprovalStepState.done),
+          ApprovalStep(
+            title: rejected ? 'sa_appr_step_fix'.tr : 'sa_appr_step_review'.tr,
+            subtitle: 'sa_appr_now'.tr,
+            state: rejected ? ApprovalStepState.warn : ApprovalStepState.now,
+          ),
+          ApprovalStep(title: 'sa_appr_step_open'.tr, subtitle: 'sa_appr_soon'.tr, last: true),
+        ]),
         AppSpace.gapLg,
-        KeyedSubtree(
-          key: const ValueKey('account_approval.check'),
-          child: AuthButton(label: 'sa_appr_check'.tr, loading: checking, onPressed: onCheck),
-        ),
+        // ONE button: browse the courses while waiting (the design); "check now" when there is nothing to browse
+        if (onBrowse != null)
+          KeyedSubtree(
+            key: const ValueKey('account_approval.browse'),
+            child: AuthButton(label: 'sa_appr_browse'.tr, onPressed: onBrowse),
+          )
+        else
+          KeyedSubtree(
+            key: const ValueKey('account_approval.check'),
+            child: AuthButton(label: 'sa_appr_check'.tr, loading: checking, onPressed: onCheck),
+          ),
         AppSpace.gapXs,
         Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
           if (onBrowse != null) ...[
-            link('account_approval.browse', 'sa_appr_browse'.tr, onBrowse, ink),
+            link('account_approval.check', checking ? 'sa_appr_checking'.tr : 'sa_appr_check'.tr, checking ? null : onCheck, ink),
             ExcludeSemantics(child: Text('•', style: AppType.meta(context).copyWith(color: c.textLight))),
           ],
           link('account_approval.contact', 'sa_appr_contact'.tr, onContact, ink),
@@ -248,6 +252,92 @@ class AccountApprovalView extends StatelessWidget {
           link('account_approval.sign_out', 'sa_appr_sign_out'.tr, onSignOut, c.kit.error.ink),
         ]),
       ],
+    );
+  }
+}
+
+enum ApprovalStepState { done, now, warn, soon }
+
+/// One step of the waiting path: a round marker (a check when done, a dot with a soft halo now) joined to the next
+/// by a line, then the step in bold and its time in the medium ink.
+class ApprovalStep extends StatelessWidget {
+  const ApprovalStep({super.key, required this.title, this.subtitle, this.state = ApprovalStepState.soon, this.last = false});
+
+  final String title;
+  final String? subtitle;
+  final ApprovalStepState state;
+
+  /// The last step draws no line under it.
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = switch (state) {
+      ApprovalStepState.done => appKitTone(context, AppTone.success),
+      ApprovalStepState.now => appKitTone(context, AppTone.warning),
+      ApprovalStepState.warn => appKitTone(context, AppTone.danger),
+      ApprovalStepState.soon => appKitTone(context, AppTone.neutral),
+    };
+    final lit = state != ApprovalStepState.soon;
+    final dot = Container(
+      width: AppTouch.min - AppSpace.sm,
+      height: AppTouch.min - AppSpace.sm,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: lit ? k.color : c.divider,
+        shape: BoxShape.circle,
+        border: state == ApprovalStepState.now || state == ApprovalStepState.warn
+            ? Border.all(color: k.tint, width: AppSpace.xxs + AppBorder.hairline, strokeAlign: BorderSide.strokeAlignOutside)
+            : null,
+      ),
+      child: switch (state) {
+        ApprovalStepState.done => Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero),
+        ApprovalStepState.warn => Icon(Icons.priority_high_rounded, size: AppIconSize.sm, color: c.onHero),
+        _ => null,
+      },
+    );
+    return Semantics(
+      label: [title, ?subtitle].join('، '),
+      child: ExcludeSemantics(
+        child: ConstrainedBox(
+          // a step is never shorter than its marker and a visible stretch of line
+          constraints: BoxConstraints(minHeight: last ? 0 : AppTouch.min + AppSpace.lg),
+          child: IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(
+              width: AppTouch.min,
+              child: Column(children: [
+                dot,
+                if (!last)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+                      child: Container(
+                        width: AppBorder.strong,
+                        color: state == ApprovalStepState.done ? k.color : c.divider,
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: last ? 0 : AppSpace.md),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(title, style: AppType.bodyStrong(context)),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    Text(subtitle!, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                  ],
+                ]),
+              ),
+            ),
+          ]),
+        ),
+        ),
+      ),
     );
   }
 }

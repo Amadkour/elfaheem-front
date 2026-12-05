@@ -7,7 +7,10 @@
 @Tags(['visual'])
 library;
 
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
+import 'package:flutter_education_app/design/app_kit.dart' show AppButton;
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/features/ads/ads_pages.dart';
 import 'package:flutter_education_app/features/analytics/teacher/flags/teacher_read_flags_screen.dart';
@@ -48,8 +51,9 @@ void main() {
   late StorageService storage;
   setUp(() async => storage = await kitGoldenSetUp());
 
-  Future<void> render(WidgetTester tester, String name, Widget Function() build) async {
-    await t2SetUp(t2Api(extra: _extra()));
+  Future<void> render(WidgetTester tester, String name, Widget Function() build,
+      {bool grow = true, Future<void> Function(WidgetTester tester)? act, Map<String, FakeHandler>? routes}) async {
+    await t2SetUp(t2Api(extra: {..._extra(), ...?routes}));
     await kitRender(
       tester,
       't2/$name',
@@ -57,11 +61,28 @@ void main() {
       storage: storage,
       modes: const [false],
       scaffold: false,
+      grow: grow,
+      act: act,
+      root: routes != null,
     );
   }
 
   testWidgets('t2 flags', (t) => render(t, 'flags', () => const TeacherReadFlagsScreen(courseId: 41, courseTitle: 'الرياضيات ٣ ث، أ')));
   testWidgets('t2 payouts', (t) => render(t, 'payouts', () => const TeacherPayoutsScreen()));
+  // the two sheets of the earnings page (Tea2Money withdraw / addacc), at the screen's size
+  Future<void> tap(WidgetTester t, String key) async {
+    // pressed in code: the button may sit below the fold of the fixed-size window
+    unawaited(Future.sync(t.widget<AppButton>(find.byKey(ValueKey(key))).onPressed!));
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.pump();
+  }
+
+  testWidgets('t2 withdraw sheet',
+      (t) => render(t, 'withdraw', () => const TeacherPayoutsScreen(), grow: false, routes: _sheetRoutes(), act: (t) => tap(t, 'teacher_payouts.request')));
+  testWidgets('t2 add account sheet',
+      (t) => render(t, 'addacc', () => const TeacherPayoutsScreen(), grow: false, routes: _sheetRoutes(), act: (t) => tap(t, 'teacher_payouts.add_account')));
   testWidgets('t2 devices', (t) => render(t, 'devices', () => const TeacherDeviceRequestsScreen()));
   testWidgets('t2 cert requests', (t) => render(t, 'cert_requests', () => const CertificateRequestsScreen()));
   testWidgets('t2 cert designs', (t) => render(t, 'cert_designs', () => const CertificateDesignsScreen()));
@@ -69,4 +90,23 @@ void main() {
   testWidgets('t2 store', (t) => render(t, 'store', () => const StoreManagePage()));
   testWidgets('t2 teach hub', (t) => render(t, 'teach_hub', () => const TeacherHubPage()));
   testWidgets('t2 quran', (t) => render(t, 'quran', () => const QuranTeacherHubPage()));
+}
+
+/// The sheets' page: no request in flight (Request opens) and accounts in the teacher's own currency.
+Map<String, FakeHandler> _sheetRoutes() {
+  final st = t2PayoutStatus();
+  return {
+    'GET /api/v1/teacher/payout/status': (_) => {
+          ...st,
+          'accounts': [
+            for (final a in st['accounts'] as List) {...a as Map<String, dynamic>, 'currency': 'EGP'},
+          ],
+        },
+    'GET /api/v1/teacher/withdrawals': (_) => {
+          'items': [
+            for (final w in t2Withdrawals()['items'] as List)
+              if ((w as Map)['status'] == 'paid') w,
+          ],
+        },
+  };
 }

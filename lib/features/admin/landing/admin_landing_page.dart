@@ -9,15 +9,31 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 
-import '../admin_common.dart' show t;
+import 'package:flutter_education_app/core/app_identity.dart';
+import 'package:flutter_education_app/core/plural.dart' show countText;
+import 'package:flutter_education_app/core/share/app_links.dart' show AppLink;
+import 'package:flutter_education_app/core/share/external_link.dart' show openExternalLink;
+import 'package:provider/provider.dart';
+
+import '../admin_common.dart' show t, trp;
+import '../admin_providers.dart' show AdminThemesProvider;
+import '../admin_theme_page.dart' show AdminThemesPanel;
 import 'landing_admin_api.dart';
 import 'landing_admin_widgets.dart';
 import '../sup/sup_kit.dart';
+import '../sup/sup_parts_e.dart';
+import '../sup/sup_parts_e_site.dart';
 
 String landingTitle() => t('الصفحة الرئيسية للموقع', 'Landing page');
 
 class AdminLandingPage extends StatefulWidget {
-  const AdminLandingPage({super.key});
+  const AdminLandingPage({super.key, this.initialTab = 0, this.themes});
+
+  /// The tab to open on: 0 sections · 1 reviews · 2 protection · 3 theme.
+  final int initialTab;
+
+  /// Tests hand a loaded themes provider in.
+  final AdminThemesProvider? themes;
 
   @override
   State<AdminLandingPage> createState() => _AdminLandingPageState();
@@ -31,6 +47,8 @@ class _AdminLandingPageState extends State<AdminLandingPage> {
 
   LandingRateLimit _rate = const LandingRateLimit();
   List<LandingReview> _list = [];
+  late int _tab = widget.initialTab;
+  late bool _themeSeen = widget.initialTab == 3;
 
   @override
   void initState() {
@@ -122,16 +140,78 @@ class _AdminLandingPageState extends State<AdminLandingPage> {
     if (picked != null && mounted) setState(() => _list = picked);
   }
 
+  /// "Publish the changes": what a save would change, confirmed in the reference's sheet, then both saves.
+  Future<void> _publish() async {
+    final s = _saved;
+    if (s == null) return;
+    if (!_rateDirty && !_listDirty) {
+      showAppNotice('a2e_site_nothing_to_publish'.tr);
+      return;
+    }
+    final ok = await showSupConfirm(
+      context,
+      icon: Icons.rocket_launch_outlined,
+      title: 'a2e_site_publish_title'.tr,
+      message: 'a2e_site_publish_line'.tr,
+      confirmLabel: 'a2e_site_publish_now'.tr,
+      consequences: landingPublishConsequences(saved: s, rate: _rate, reviews: _list, rateDirty: _rateDirty, listDirty: _listDirty),
+    );
+    if (ok == null || !mounted) return;
+    if (_rateDirty) await _saveRate();
+    if (_listDirty && mounted) await _saveList();
+  }
+
+  void _openSite() => openExternalLink('${AppLink.site}/', webOnlyWindowName: '_blank');
+
   @override
   Widget build(BuildContext context) {
     final s = _saved;
+    final dirty = (_rateDirty ? 1 : 0) + (_listDirty ? 1 : 0);
     return SupPage(
       title: landingTitle(),
       kicker: 'a2_site_kicker'.tr,
       headline: 'a2_landing_head'.tr,
-      line: 'a2_landing_line'.tr,
-      width: AppWidth.reading,
+      line: 'a2e_site_landing_line'.tr,
+      width: AppWidth.wide,
+      dirty: dirty > 0,
       onRefresh: _load,
+      actions: [
+        SupHeroButton(key: const ValueKey('landing.preview'), label: 'a2e_site_full_preview'.tr, icon: Icons.visibility_outlined, onTap: _openSite),
+        AppButton.primary(
+          key: const ValueKey('landing.publish'),
+          label: 'a2e_site_publish'.tr,
+          icon: Icons.rocket_launch_outlined,
+          busy: _savingRate || _savingList,
+          onPressed: s == null ? null : _publish,
+        ),
+      ],
+      stats: s == null
+          ? const []
+          : [
+              AppHeroStat(value: '${_list.length} ${'a2e_site_of'.tr} $kLandingMaxTestimonials', label: 'a2e_site_stat_reviews'.tr),
+              AppHeroStat(
+                value: _rate.enabled ? '${_rate.perMinute}' : 'a2e_site_off'.tr,
+                label: 'a2e_site_stat_rate'.tr,
+              ),
+              AppHeroStat(value: '${kSupSiteSections.length}', label: 'a2e_site_stat_sections'.tr),
+              AppHeroStat(
+                value: dirty > 0 ? 'a2e_site_draft'.tr : 'a2e_site_live'.tr,
+                label: dirty > 0
+                    ? countText(dirty, ar1: 'فيه تعديل ما انتشر', ar2: 'فيه تعديلين ما انتشروا', arFew: 'فيه {n} تعديلات ما انتشرت', arMany: 'فيه {n} تعديل ما انتشر', en1: '1 change not published', en: '{n} changes not published')
+                    : 'a2e_site_all_published'.tr,
+              ),
+            ],
+      tabs: [
+        supTab('a2e_site_tab_sections'.tr),
+        supTab('a2e_site_tab_reviews'.tr),
+        supTab('a2e_site_tab_protection'.tr),
+        supTab('a2e_site_tab_theme'.tr),
+      ],
+      tab: _tab,
+      onTab: (i) => setState(() {
+        _tab = i;
+        if (i == 3) _themeSeen = true;
+      }),
       body: s == null
           ? (_error != null
               ? Padding(
@@ -143,30 +223,86 @@ class _AdminLandingPageState extends State<AdminLandingPage> {
                   ]),
                 )
               : const AppListSkeleton(items: 4))
-          : (ListView(
-                padding: SupPage.bodyPadding(context),
-                children: [
-                  LandingAdminBody(
-                    rate: _rate,
-                    minPerMinute: s.minPerMinute,
-                    maxPerMinute: s.maxPerMinute,
-                    rateDirty: _rateDirty,
-                    savingRate: _savingRate,
-                    onRate: (v) => setState(() => _rate = v),
-                    onSaveRate: _saveRate,
-                    reviews: _list,
-                    listDirty: _listDirty,
-                    savingList: _savingList,
-                    onReorder: _reorder,
-                    onRemove: (id) => setState(() => _list.removeWhere((r) => r.id == id)),
-                    onAdd: _add,
-                    onSaveList: _saveList,
-                  ),
-                ],
-              )),
+          : SupTabStack(index: _tab, children: [
+              ListView(padding: SupPage.bodyPadding(context), children: [
+                SupSplit(
+                  sideWidth: AppWidth.strip,
+                  main: [
+                    SupSiteSectionsCard(
+                      reviews: _list.length,
+                      onOpen: (src) => setState(() => _tab = src == SupSiteSource.reviews ? 1 : 2),
+                    ),
+                  ],
+                  side: [
+                    SupSitePreviewCard(
+                      name: AppIdentity.instance.name.isEmpty ? 'Alfaheem' : AppIdentity.instance.name,
+                      tagline: AppIdentity.instance.tagline,
+                      host: Uri.parse(AppLink.site).host,
+                      onOpen: _openSite,
+                    ),
+                  ],
+                ),
+              ]),
+              ListView(padding: SupPage.bodyPadding(context), children: [
+                LandingTestimonialsCard(
+                  reviews: _list,
+                  dirty: _listDirty,
+                  saving: _savingList,
+                  onReorder: _reorder,
+                  onRemove: (id) => setState(() => _list.removeWhere((r) => r.id == id)),
+                  onAdd: _add,
+                  onSave: _saveList,
+                ),
+              ]),
+              ListView(padding: SupPage.bodyPadding(context), children: [
+                LandingProtectionTab(
+                  rate: _rate,
+                  minPerMinute: s.minPerMinute,
+                  maxPerMinute: s.maxPerMinute,
+                  dirty: _rateDirty,
+                  saving: _savingRate,
+                  onChanged: (v) => setState(() => _rate = v),
+                  onSave: _saveRate,
+                ),
+              ]),
+              // the theme presets load the first time the tab is opened
+              _themeSeen || widget.themes != null
+                  ? ChangeNotifierProvider<AdminThemesProvider>(
+                      create: (_) => widget.themes ?? (AdminThemesProvider()..load()),
+                      child: Builder(
+                        builder: (context) => ListView(
+                          padding: SupPage.bodyPadding(context),
+                          children: const [AdminThemesPanel()],
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ]),
     );
   }
 }
+
+/// What "Publish the changes" will change, as the confirm sheet's lines.
+List<SupConseq> landingPublishConsequences({
+  required LandingOverview saved,
+  required LandingRateLimit rate,
+  required List<LandingReview> reviews,
+  required bool rateDirty,
+  required bool listDirty,
+}) =>
+    [
+      if (rateDirty)
+        SupConseq(
+          rate.enabled ? trp('a2e_site_pub_rate_on', {'n': rate.perMinute}) : 'a2e_site_pub_rate_off'.tr,
+          tone: AppTone.success,
+        ),
+      if (listDirty)
+        SupConseq(
+          reviews.isEmpty ? 'a2e_site_pub_reviews_none'.tr : trp('a2e_site_pub_reviews', {'n': reviews.length}),
+          tone: reviews.isEmpty ? AppTone.warning : AppTone.success,
+        ),
+      SupConseq('a2e_site_pub_minute'.tr, tone: AppTone.info),
+    ];
 
 /// The "Add reviews" sheet: loads the candidates (search, stars, kind, paging) and pops the new ordered selection.
 class LandingCandidatesSheet extends StatefulWidget {

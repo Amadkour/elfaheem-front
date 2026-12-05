@@ -66,7 +66,7 @@ void main() {
   testWidgets('both tabs: requests first, then the settings form', (tester) async {
     await open(tester);
     expect(find.text('Parent One'), findsWidgets);
-    expect(find.text('Student One'), findsWidgets);
+    expect(find.textContaining('Student One'), findsWidgets); // the row says "wants to link with Student One" (A2x/k)
     expect(find.byKey(const ValueKey('admin_parent_linking.save')), findsNothing);
     await tester.tap(tab('Settings'));
     await cfgPump(tester, 5);
@@ -77,9 +77,9 @@ void main() {
 
   testWidgets('plain admin: requests only, no tab bar', (tester) async {
     await open(tester, role: 'admin');
-    expect(find.byType(AppTabs), findsNothing);
+    expect(tab('Settings'), findsNothing); // the status pill is an AppTabs too (A2x/k); no Settings tab for a plain admin
     expect(find.text('Parent One'), findsWidgets);
-    expect(find.text('Student One'), findsWidgets);
+    expect(find.textContaining('Student One'), findsWidgets); // the row says "wants to link with Student One" (A2x/k)
     await close(tester);
   });
 

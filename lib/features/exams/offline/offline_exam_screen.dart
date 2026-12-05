@@ -631,6 +631,7 @@ class _OfflinePage extends StatelessWidget {
       title: title,
       subtitle: examTitle,
       kicker: t('اختبار بدون نت', 'Offline exam'),
+      kickerPill: true,
     );
     return ExamPageWidth(
       width: AppWidth.form,

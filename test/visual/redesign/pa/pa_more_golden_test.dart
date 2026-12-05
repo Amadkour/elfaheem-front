@@ -8,6 +8,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
+import 'package:flutter_education_app/features/messaging/chat/chat_page.dart';
+import 'package:flutter_education_app/features/parent/pa_kit.dart';
 import 'package:flutter_education_app/features/parent/parent_dashboard_screen.dart';
 import 'package:flutter_education_app/features/parent/parent_link_providers.dart';
 import 'package:flutter_education_app/features/parent/parent_link_screen.dart';
@@ -20,16 +22,71 @@ import 'package:flutter_education_app/features/parent/signup/pa_join_child_field
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import '../../../support/fake_api.dart';
 import '../../../support/redesign/pa_fakes.dart';
+import '../../../support/redesign/t2b_fakes.dart' show t2bChats;
 import '../kit_golden_harness.dart';
 import 'pa_golden_harness.dart';
 
 Future<void> _tab(WidgetTester t, String ar, String en) async {
-  final f = find.text(ar).evaluate().isNotEmpty ? find.text(ar) : find.text(en);
+  // the tab in the sidebar (wide; a phone taps the last match, the bottom bar): the home has the same words on its cards
+  final side = find.byKey(const ValueKey('app.shell.side'));
+  final inBar = side.evaluate().isEmpty
+      ? find.byKey(const ValueKey('none'))
+      : (find.descendant(of: side, matching: find.text(ar)).evaluate().isNotEmpty
+          ? find.descendant(of: side, matching: find.text(ar))
+          : find.descendant(of: side, matching: find.text(en)));
+  final f = inBar.evaluate().isNotEmpty ? inBar : (find.text(ar).evaluate().isNotEmpty ? find.text(ar) : find.text(en));
   await t.tap(f.last, warnIfMissed: false);
   for (var i = 0; i < 12; i++) {
     await t.pump(const Duration(milliseconds: 100));
   }
+  if (side.evaluate().isEmpty) {
+    // a phone: the bar's last slot opens the sheet of the other tabs; the tab is in that sheet
+    final bar = find.byKey(const ValueKey('app.shell.bottom'));
+    final all = find.text(ar).evaluate().isNotEmpty ? find.text(ar) : find.text(en);
+    final inBarCount = find.descendant(of: bar, matching: all).evaluate().length;
+    if (all.evaluate().length > inBarCount) {
+      await t.tap(all.last, warnIfMissed: false);
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
+  }
+}
+
+Map<String, dynamic> _row(int id, String course, double amount, String status, int days) => {
+      'id': id, 'course_id': id, 'course_name': course, 'amount': amount, 'currency': 'SAR', 'status': status, 'method': 'card',
+      'paid_at': status == 'pending' ? null : DateTime.utc(2026, 11, 26).subtract(Duration(days: days)).toIso8601String(),
+      'created_at': DateTime.utc(2026, 11, 26).subtract(Duration(days: days)).toIso8601String(),
+      'has_invoice': status != 'pending', 'invoice_number': status == 'pending' ? null : 'INV-2026-$id',
+    };
+
+/// Each CAST child's payments (Pa2Pay's seven invoices), the status filter on the server.
+Map<String, FakeHandler> _payments() {
+  final rows = {
+    paFaisal: [_row(1191, 'الفيزياء ١، فردي عن بعد', 449, 'completed', 6), _row(1150, 'الكيمياء ١، مجموعة حضوري', 299, 'completed', 42)],
+    paReem: [_row(1184, 'الإنجليزي، مجموعة عن بعد', 199, 'completed', 11), _row(1169, 'العلوم، مجموعة حضوري', 299, 'pending', 25), _row(1140, 'الرياضيات، مجموعة عن بعد', 199, 'refunded', 60)],
+    paSara: [_row(1172, 'القرآن الكريم، مجموعة عن بعد', 199, 'completed', 24), _row(1131, 'لغتي، مجموعة عن بعد', 149, 'completed', 70)],
+  };
+  return {
+    for (final e in rows.entries) ...{
+      'GET /api/v1/parent/children/${e.key}/payments': (o) {
+        final st = o.uri.queryParameters['status'];
+        final items = [for (final r in e.value) if (st == null || st.isEmpty || r['status'] == st) r];
+        return {'items': items, 'total': items.length};
+      },
+    },
+    'GET /api/v1/parent/children/$paFaisal/payments/1191/invoice': (_) => {
+          'invoice_number': 'INV-2026-1191', 'payment_id': 1191, 'status': 'completed', 'issued_at': '2026-11-20T12:00:00',
+          'currency': 'SAR', 'seller': {'country': 'SA', 'tax_number': '300000000000003'},
+          'student': {'id': paFaisal, 'name': 'فيصل العنزي'}, 'billed_to': {'id': 3, 'name': 'أحمد العنزي'},
+          'course': {'id': 1191, 'name': 'الفيزياء ١، فردي عن بعد'}, 'method': 'mada',
+          'items': [{'key': 'course', 'label': 'الفيزياء ١، فردي عن بعد', 'plan': 'monthly', 'amount': 390.43}],
+          'subtotal': 390.43, 'vat': [{'label': 'ضريبة القيمة المضافة ١٥٪', 'percent': 15.0, 'amount': 58.57}],
+          'total': 449.0, 'total_label': '449 ر.س',
+        },
+  };
 }
 
 Widget _link() => ChangeNotifierProvider(create: (_) => ParentLinkProvider()..loadAll(), child: const ParentLinkPage());
@@ -57,7 +114,17 @@ void main() {
       })));
   testWidgets('pa book', (t) => paRender(t, 'book', () => const ParentBookPage(childId: paReem), storage: storage, pushed: true,
       act: (t) => paTap(t, const ValueKey('pa.book.subject.104'))));
-  testWidgets('pa payments', (t) => paRender(t, 'payments', () => const ParentPaymentsPage(), storage: storage, pushed: true));
+  testWidgets('pa payments', (t) => paRender(t, 'payments', () => ChangeNotifierProvider(
+        create: (_) => PaKids()
+          ..setKids(const [
+            PaKid(id: paReem, name: 'ريم العنزي', status: 'on_track'),
+            PaKid(id: paFaisal, name: 'فيصل العنزي', status: 'watch'),
+            PaKid(id: paSara, name: 'سارة العنزي', status: 'quiet'),
+          ]),
+        child: const ParentPaymentsPage(),
+      ), storage: storage, pushed: true, api: paApi(extra: _payments())));
+  testWidgets('pa invoice sheet', (t) => paRender(t, 'invoice_sheet', () => const PaInvoicePage(childId: paFaisal, paymentId: 1191, sheet: true),
+      storage: storage, pushed: true, api: paApi(extra: _payments())));
   testWidgets('pa invoice', (t) => paRender(t, 'invoice', () => SingleChildScrollView(child: PaReceiptSheet(payment: PaPayment.tryParse({
         'id': 1191, 'amount': 449, 'status': 'completed', 'payment_method': 'mada', 'transaction_id': 'TX-88213', 'meta_data': {'currency': 'SAR'},
         'paid_at': '2026-11-20T15:00:00Z', 'course_id': 1,
@@ -70,5 +137,10 @@ void main() {
         child: const PaCreatedChild(id: 9, name: 'فيصل العنزي', firstName: 'فيصل', gradeAr: 'الصف الثاني الثانوي، عن بعد', gradeEn: 'Grade 11, remote'),
         code: PaLoginCode(code: '482917', display: '482 917', ttlSeconds: 172800, expiresAt: DateTime.utc(2026, 11, 29)),
       ), storage: storage, pushed: true));
+  testWidgets('pa chats', (t) async {
+    await paRender(t, 'chats', () => const ChatHomePage(), storage: storage, grow: false,
+        api: paApi(extra: {'GET /api/v1/chat/conversations': (_) => t2bChats()}));
+    await t.pump(const Duration(minutes: 2)); // the presence poll and the typing timers end with the page
+  });
   testWidgets('pa add child', (t) => paRender(t, 'add_child', () => const ParentAddChildPage(), storage: storage, pushed: true));
 }

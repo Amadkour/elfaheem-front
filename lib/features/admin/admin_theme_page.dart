@@ -14,7 +14,7 @@ import 'admin_page.dart';
 import 'admin_models.dart';
 import 'admin_providers.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppListSkeleton, AppRefresh, AppButton, AppIconButton, AppCard, AppSpace, AppType, AppStatusBadge, AppTone, AppErrorState, AppUnsavedGuard, AppTouch, AppRadius, AppGrid, AppBorder, AppIconSize, appInk, appFieldDecoration, appFieldTextStyle;
+    show AppListSkeleton, AppRefresh, AppButton, AppButtonSize, AppRoleAccent, AppIconButton, AppCard, AppSpace, AppType, AppStatusBadge, AppTone, AppErrorState, AppUnsavedGuard, AppTouch, AppRadius, AppGrid, AppBorder, AppIconSize, appInk, appFieldDecoration, appFieldTextStyle;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal, AppTilt;
 import 'sup/sup_kit.dart';
 
@@ -40,43 +40,17 @@ class AdminThemePage extends StatelessWidget {
 class _View extends StatelessWidget {
   const _View();
 
-  /// A preset card is never narrower than this: the mock screen and its three actions stay readable.
-  static const double _cardMinWidth = AppSpace.xxxl * 5;
-
   @override
   Widget build(BuildContext context) {
     final p = context.watch<AdminThemesProvider>();
-
-    Widget body;
-    if (p.items.isEmpty && p.isLoading) {
-      body = const AppListSkeleton();
-    } else if (p.items.isEmpty) {
-      body = AppErrorState(message: p.error ?? 'admin_could_not_load_data'.tr, onRetry: p.load);
-    } else {
-      body = AppRefresh(
-        onRefresh: p.load,
-        child: ListView(
-          padding: AdminPage.bodyPadding(context),
-          children: [
-            // the presets side by side on wide screens, so they compare at a glance; one column on phones
-            AppGrid(
-              minTile: _View._cardMinWidth,
-              padding: EdgeInsets.zero,
-              children: [
-                for (final (i, th) in p.items.indexed)
-                  AppReveal(index: i, group: 'admin_themes', child: _ThemeCard(th, active: th.key == p.activeKey)),
-              ],
-            ),
-          ],
-        ),
-      );
-    }
-
     return SupPage(
         kicker: 'a2_site_kicker'.tr, headline: 'a2_theme_head'.tr,
         title: 'theme'.tr,
         onRefresh: p.load,
-        body: body,
+        body: AppRefresh(
+          onRefresh: p.load,
+          child: ListView(padding: AdminPage.bodyPadding(context), children: const [AdminThemesPanel(showAdd: false)]),
+        ),
         actions: [AppButton.primary(
         key: const ValueKey('theme_float'),
         label: 'admin_custom_theme'.tr,
@@ -84,6 +58,48 @@ class _View extends StatelessWidget {
         onPressed: p.items.isEmpty ? null : () => _openEditor(context, p),
       )],
       );
+  }
+}
+
+/// The theme presets as the reference's cards (four to a row on wide windows): reads the [AdminThemesProvider] above
+/// it. The website home page's "Theme" tab shows it too ([showAdd]: its own "Custom theme" button under the cards).
+class AdminThemesPanel extends StatelessWidget {
+  const AdminThemesPanel({super.key, this.showAdd = true});
+
+  final bool showAdd;
+
+  /// A preset card is never narrower than this: its swatches and three actions stay readable.
+  static const double _cardMinWidth = AppSpace.xxxl * 3 + AppSpace.lg;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<AdminThemesProvider>();
+    if (p.items.isEmpty && p.isLoading) return const AppListSkeleton(padding: EdgeInsets.zero);
+    if (p.items.isEmpty) return AppErrorState(message: p.error ?? 'admin_could_not_load_data'.tr, onRetry: p.load);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppGrid(
+        minTile: _cardMinWidth,
+        padding: EdgeInsets.zero,
+        children: [
+          for (final (i, th) in p.items.indexed)
+            AppReveal(index: i, group: 'admin_themes', child: _ThemeCard(th, active: th.key == p.activeKey)),
+        ],
+      ),
+      if (showAdd) ...[
+        AppSpace.gapMd,
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.secondary(
+            key: const ValueKey('theme_add'),
+            label: 'admin_custom_theme'.tr,
+            icon: Icons.palette_rounded,
+            onPressed: () => _openEditor(context, p),
+          ),
+        ),
+      ],
+      AppSpace.gapSm,
+      Text('admin_all_other_colours_success_danger_dark'.tr, style: AppType.meta(context)),
+    ]);
   }
 }
 
@@ -96,42 +112,40 @@ class _ThemeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.read<AdminThemesProvider>();
+    final c = context.colors;
     final col = th.colors;
-    Color sw(String k) => _parseHex(col[k] ?? '') ?? context.colors.textLight;
+    Color sw(String k) => _parseHex(col[k] ?? '') ?? c.textLight;
+    final swatches = [sw('accent1_hex'), sw('primary_light_hex'), sw('primary_hex'), sw('primary_dark_hex')];
 
     final card = DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
         borderRadius: AppRadius.cardAll,
-        border: active ? Border.all(color: context.colors.primary, width: AppBorder.focus) : null,
+        border: active ? Border.all(color: c.kit.role(AppRoleAccent.superAdmin).mark, width: AppBorder.strong) : null,
       ),
       child: AppCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ExcludeSemantics(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              child: SizedBox(
+                height: AppSpace.xxl + AppSpace.xs,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final s in swatches) Expanded(child: ColoredBox(color: s))]),
+              ),
+            ),
+          ),
+          AppSpace.gapSm,
           Row(
             children: [
               Expanded(
                 child: Text(th.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
               ),
-              if (active) AppStatusBadge(label: 'admin_active_2'.tr, tone: AppTone.success),
-              if (!th.isBuiltin) ...[
-                AppSpace.gapXs,
-                AppStatusBadge(label: 'admin_custom'.tr, tone: AppTone.brand),
-              ],
+              if (active) AppStatusBadge(label: 'admin_active_2'.tr, tone: AppTone.success, dense: true),
             ],
           ),
-          AppSpace.gapSm,
-          _Preview(
-            primary: sw('primary_hex'),
-            dark: sw('primary_dark_hex'),
-            light: sw('primary_light_hex'),
-            accent1: sw('accent1_hex'),
-            accent2: sw('accent2_hex'),
-            background: sw('background_hex'),
-            text: sw('text_dark'),
-            card: sw('surface_card'),
-          ),
+          Text(th.isBuiltin ? 'a2e_site_theme_builtin'.tr : 'admin_custom'.tr, style: AppType.meta(context)),
           AppSpace.gapSm,
           // wraps: three actions never overflow a 320 px phone
           Wrap(
@@ -139,8 +153,8 @@ class _ThemeCard extends StatelessWidget {
             runSpacing: AppSpace.xs,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              AppButton.primary(
-                icon: Icons.check_rounded,
+              AppButton.secondary(
+                size: AppButtonSize.sm,
                 label: active ? 'admin_currently_active'.tr : 'admin_activate'.tr,
                 onPressed: active
                     ? null
@@ -152,11 +166,17 @@ class _ThemeCard extends StatelessWidget {
                         if (ok) await p.activate(th.id);
                       },
               ),
-              AppButton.secondary(
-                icon: th.isBuiltin ? Icons.copy_rounded : Icons.edit_rounded,
-                label: th.isBuiltin ? 'admin_copy'.tr : 'btn_edit'.tr,
-                onPressed: () => _openEditor(context, p, base: th, edit: !th.isBuiltin),
+              AppIconButton(
+                tooltip: 'admin_copy'.tr,
+                icon: Icons.copy_rounded,
+                onPressed: () => _openEditor(context, p, base: th, edit: false),
               ),
+              if (!th.isBuiltin)
+                AppIconButton(
+                  tooltip: 'btn_edit'.tr,
+                  icon: Icons.edit_rounded,
+                  onPressed: () => _openEditor(context, p, base: th, edit: true),
+                ),
               if (!th.isBuiltin && !active)
                 AppIconButton(
                   tooltip: t('حذف', 'Delete'),

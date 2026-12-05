@@ -10,9 +10,9 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
@@ -20,7 +20,6 @@ import 'package:flutter_education_app/features/parent/parent_consent.dart' show 
 import 'package:flutter_education_app/features/quran/quran_api.dart';
 import 'package:flutter_education_app/features/quran/quran_models.dart';
 import 'package:flutter_education_app/features/quran/quran_record_sheet.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 enum _Source { mine, student, child }
@@ -138,9 +137,9 @@ class _QuranProgressPageState extends State<QuranProgressPage> {
         ((widget._source == _Source.mine && _selfLog) || widget._source == _Source.student);
     final m = _meta, p = _progress;
     return SdArea(area: AppArea.quran, child: BasePage(
-      width: AppWidth.content,
-      appBar: ScreenAppBar(title: _title),
-      child: SdHeroColumn(title: 'sd_h_quran_progress'.tr, subtitle: 'sd_quran_progress_sub'.tr, icon: Icons.auto_graph_rounded, child: SafeArea(
+      width: AppWidth.reading,
+      appBar: AppHeader(title: _title),
+      child: SafeArea(
         child: _consent
             ? ParentConsentRequired(studentId: widget.personId!, childName: widget.personName, onGranted: _load)
             : m == null || p == null
@@ -149,10 +148,11 @@ class _QuranProgressPageState extends State<QuranProgressPage> {
                 meta: m,
                 progress: p,
                 mine: widget._source == _Source.mine,
+                title: _title,
                 onRecord: canRecord ? _record : null,
                 onRefresh: _load,
               ),
-      )),
+      ),
     ));
   }
 }
@@ -166,7 +166,11 @@ String quranDate(String? iso) {
 }
 
 class QuranProgressView extends StatefulWidget {
-  const QuranProgressView({super.key, required this.meta, required this.progress, this.mine = true, this.onRecord, this.onRefresh});
+  const QuranProgressView(
+      {super.key, required this.meta, required this.progress, this.mine = true, this.onRecord, this.onRefresh, this.title});
+
+  /// The hero's title ("My memorization", or the student's name); null: the own page's words.
+  final String? title;
 
   final QuranMeta meta;
   final QuranProgress progress;
@@ -183,56 +187,93 @@ class QuranProgressView extends StatefulWidget {
 class _QuranProgressViewState extends State<QuranProgressView> {
   bool _all = false;
 
-  /// A juz's surahs open in a sheet right where the person tapped (QA_PHASE6 4.7: below the 30 tiles they were out
-  /// of sight on a phone).
-  void _openJuz(int juz) {
-    final m = widget.meta, p = widget.progress;
-    final surahs = m.surahsInJuz(juz);
-    showAppSheet<void>(
-      context,
-      (ctx) => AppSheetContent(
-        key: ValueKey('quran.juz_sheet.$juz'),
-        icon: Icons.menu_book_rounded,
-        title: '${t('سور الجزء', 'Surahs of juz')} $juz',
-        subtitle: '${(p.juz[juz] ?? 0).toStringAsFixed(1)}%',
-        children: [
-          for (var i = 0; i < surahs.length; i++) ...[
-            if (i > 0) Divider(height: AppBorder.hairline, color: ctx.colors.divider),
-            _SurahRow(surah: surahs[i], progress: p.surahs[surahs[i].number]),
-          ],
-        ],
-      ),
-    );
+  /// The juz whose surahs show under the grid (Stu2Quran screen=memo): the last one begun and not finished, else
+  /// the first begun, else the first.
+  late int _juz = _startJuz();
+
+  int _startJuz() {
+    final p = widget.progress.juz;
+    for (var j = 30; j >= 1; j--) {
+      final v = p[j] ?? 0;
+      if (v > 0 && v < 100) return j;
+    }
+    for (var j = 1; j <= 30; j++) {
+      if ((p[j] ?? 0) > 0) return j;
+    }
+    return 1;
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final k = c.kit;
     final m = widget.meta, p = widget.progress;
     final surahs = _all
             ? m.surahs
             : [for (final s in m.surahs) if ((p.surahs[s.number]?.memorized ?? 0) > 0) s];
-    final children = <Widget>[
-      _Hero(progress: p, mine: widget.mine, onRecord: widget.onRecord),
-      AppSection(
-        title: t('الأجزاء', 'Juz'),
-        subtitle: t('اضغط جزءاً لترى سوره.', 'Tap a juz to see its surahs.'),
-        child: AppGrid(
-          minTile: 96,
-          spacing: AppSpace.xs,
-          padding: EdgeInsets.zero,
-          children: [
-            for (var j = 1; j <= 30; j++)
-              _JuzTile(
-                juz: j,
-                percent: p.juz[j] ?? 0,
-                selected: false,
-                onTap: () => _openJuz(j),
-              ),
-          ],
-        ),
+    final juzSurahs = m.surahsInJuz(_juz);
+    final juzPct = p.juz[_juz] ?? 0;
+    Widget legend(Color fill, String label, {Color? edge}) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: AppIconSize.sm,
+            height: AppIconSize.sm,
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(AppRadius.chip),
+              border: edge == null ? null : Border.all(color: edge, width: AppBorder.hairline),
+            ),
+          ),
+          const SizedBox(width: AppSpace.xxs),
+          Text(label, style: AppType.meta(context)),
+        ]);
+    final juzCard = AppCard(
+      title: t('الأجزاء', 'Juz'),
+      action: Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: Text(t('اختر جزء تشوف سوره', 'Pick a juz to see its surahs'), style: AppType.meta(context)),
       ),
-      AppSection(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        LayoutBuilder(builder: (context, box) {
+          const cols = 6;
+          final side = (box.maxWidth - AppSpace.xs * (cols - 1)) / cols;
+          return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            for (var j = 1; j <= 30; j++)
+              SizedBox(
+                width: side,
+                height: side.clamp(AppTouch.min, AppTouch.primary * 2),
+                child: _JuzTile(juz: j, percent: p.juz[j] ?? 0, selected: j == _juz, onTap: () => setState(() => _juz = j)),
+              ),
+          ]);
+        }),
+        const SizedBox(height: AppSpace.sm),
+        Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xs, children: [
+          legend(k.ok.color, t('كامل', 'Complete')),
+          legend(k.ok.tint, t('بدأت فيه', 'Begun')),
+          legend(c.cardBg, t('ما بدأت', 'Not begun'), edge: k.line),
+        ]),
+        const SizedBox(height: AppSpace.lg),
+        Row(children: [
+          Expanded(
+            child: Text(appDigits('${t('سور الجزء', 'Surahs of juz')} $_juz'),
+                key: ValueKey('quran.juz_sheet.$_juz'), style: AppType.section(context)),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+            decoration: BoxDecoration(color: k.ok.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+            child: Text(appDigits('${juzPct.toStringAsFixed(juzPct == juzPct.roundToDouble() ? 0 : 1)}%'),
+                style: AppType.meta(context).copyWith(color: k.ok.ink, fontWeight: FontWeight.w600)),
+          ),
+        ]),
+        const SizedBox(height: AppSpace.xs),
+        for (var i = 0; i < juzSurahs.length; i++) ...[
+          if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: k.line),
+          _JuzSurahRow(surah: juzSurahs[i], progress: p.surahs[juzSurahs[i].number], mine: widget.mine),
+        ],
+      ]),
+    );
+    final cards = <Widget>[
+      juzCard,
+      AppCard(
         title: t('السور', 'Surahs'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -259,93 +300,149 @@ class _QuranProgressViewState extends State<QuranProgressView> {
               onAction: _all ? null : () => setState(() => _all = true),
             )
           else
-            AppCard(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-              child: Column(children: [
-                for (var i = 0; i < surahs.length; i++) ...[
-                  if (i > 0) Divider(height: AppBorder.hairline, color: c.divider),
-                  _SurahRow(surah: surahs[i], progress: p.surahs[surahs[i].number]),
-                ],
-              ]),
-            ),
+            for (var i = 0; i < surahs.length; i++) ...[
+              if (i > 0) Divider(height: AppBorder.hairline, color: c.divider),
+              _SurahRow(surah: surahs[i], progress: p.surahs[surahs[i].number]),
+            ],
         ]),
       ),
-      AppSection(
+      AppCard(
         title: t('آخر ما سُجّل', 'Recent entries'),
         child: p.recent.isEmpty
             ? Text(t('لا تسجيلات بعد.', 'No entries yet.'), style: AppType.body(context).copyWith(color: c.textMedium))
-            : AppCard(
-                padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-                child: Column(children: [
-                  for (var i = 0; i < p.recent.length; i++) ...[
-                    if (i > 0) Divider(height: AppBorder.hairline, color: c.divider),
-                    QuranEntryRow(entry: p.recent[i], meta: m),
-                  ],
-                ]),
-              ),
+            : Column(children: [
+                for (var i = 0; i < p.recent.length; i++) ...[
+                  if (i > 0) Divider(height: AppBorder.hairline, color: c.divider),
+                  QuranEntryRow(entry: p.recent[i], meta: m),
+                ],
+              ]),
       ),
-      const SizedBox(height: AppSpace.lg),
     ];
-    final list = ListView(padding: const EdgeInsets.all(AppSpace.md), children: children);
+    final hero = AppHero(
+      title: widget.title ?? t('تقدّمي في الحفظ', 'My memorization'),
+      wipe: false,
+      leading: Semantics(
+        label: '${p.percent.toStringAsFixed(1)}% ${t('من القرآن', 'of the Quran')}',
+        child: ExcludeSemantics(child: _HeroRing(percent: p.percent)),
+      ),
+      subtitle: appDigits(t('${p.memorizedTotal} من ${p.totalAyahs} آية، ${p.juzDone} من 30 جزء كامل',
+          '${p.memorizedTotal} of ${p.totalAyahs} ayahs, ${p.juzDone} of 30 juz complete')),
+      actions: [
+        if (widget.onRecord != null)
+          AppButton.hot(
+            key: const ValueKey('quran.record'),
+            label: widget.mine ? t('سجّل ما حفظت', 'Log what I memorized') : t('سجّل تسميعاً', 'Record a recitation'),
+            icon: Icons.add_rounded,
+            onPressed: widget.onRecord,
+          ),
+      ],
+    );
+    final list = ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
+      AppHeroOverlap(
+        hero: hero,
+        body: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.md), cards[i]],
+          ]),
+        ),
+      ),
+    ]);
     return widget.onRefresh == null ? list : AppRefresh(onRefresh: widget.onRefresh!, child: list);
   }
 }
 
-class _Hero extends StatelessWidget {
-  const _Hero({required this.progress, required this.mine, this.onRecord});
+/// The share of the Quran memorized as a ring on the hero.
+class _HeroRing extends StatelessWidget {
+  const _HeroRing({required this.percent});
 
-  final QuranProgress progress;
-  final bool mine;
-  final VoidCallback? onRecord;
+  final double percent;
 
   @override
   Widget build(BuildContext context) {
-    final p = progress;
-    return AppBlock(
-      tone: AppBlockTone.emerald,
-      hero: true,
-      child: Builder(builder: (context) {
-        final b = AppBlock.colorsOf(context);
-        Widget figure(String value, String label) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.figure(context).copyWith(color: b.ink)),
-              Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: b.muted)),
-            ]);
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Wrap(
-            spacing: AppSpace.lg,
-            runSpacing: AppSpace.md,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Semantics(
-                label: '${p.percent.toStringAsFixed(1)}% ${t('من القرآن', 'of the Quran')}',
-                child: ExcludeSemantics(
-                  child: AppRing(value: p.percent, label: t('من القرآن', 'of the Quran'), color: b.accentInk(context.colors.primary)),
+    final c = context.colors;
+    const size = AppTouch.primary + AppSpace.lg;
+    return SizedBox.square(
+      dimension: size,
+      child: Stack(alignment: Alignment.center, children: [
+        SizedBox.square(
+          dimension: size,
+          child: CircularProgressIndicator(
+            value: (percent / 100).clamp(0.0, 1.0),
+            strokeWidth: AppSpace.xs,
+            strokeCap: StrokeCap.round,
+            color: c.kit.ok.color,
+            backgroundColor: c.heroGlass,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(AppSpace.sm),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(appDigits('${percent.toStringAsFixed(1)}%'),
+                style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A surah of the picked juz: its name, "22 ayahs", the bar and the state as a pill.
+class _JuzSurahRow extends StatelessWidget {
+  const _JuzSurahRow({required this.surah, this.progress, required this.mine});
+
+  final QuranSurah surah;
+  final QuranSurahProgress? progress;
+  final bool mine;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = c.kit;
+    final mem = progress?.memorized ?? 0;
+    final total = progress?.total ?? surah.ayahs;
+    final done = total > 0 && mem >= total;
+    final (label, tone) = done
+        ? (t('كاملة', 'Complete'), k.ok)
+        : mem > 0
+            ? (mine ? t('بدأت فيها', 'Begun') : t('بدأ فيها', 'Begun'), k.accent(AppAccent.sun))
+            : (mine ? t('ما بدأت', 'Not begun') : t('ما بدأ', 'Not begun'), KitTone(c.textMedium, c.inputBg, c.textMedium));
+    return Semantics(
+      label: '${surah.name}: $mem / $total',
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+          child: Row(children: [
+            Expanded(
+              flex: 3,
+              child: Text(surah.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+            ),
+            Expanded(
+              flex: 2,
+              child: Text(appDigits(t('$total آية', '$total ayahs')),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ),
+            Expanded(
+              flex: 3,
+              child: AppProgressBar(value: mem.toDouble(), max: total <= 0 ? 1 : total.toDouble(), height: AppSpace.xs, color: k.ok.color),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Flexible(
+              flex: 3,
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+                  decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                  child: Text(label,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600)),
                 ),
               ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: AppTouch.min * 6),
-                child: Wrap(spacing: AppSpace.lg, runSpacing: AppSpace.sm, children: [
-                  figure('${p.memorizedTotal} / ${p.totalAyahs}', t('آية محفوظة', 'ayahs memorized')),
-                  figure('${p.juzDone} / 30', t('جزءاً كاملاً', 'full juz')),
-                  figure('${p.surahsDone} / 114', t('سورة كاملة', 'full surahs')),
-                ]),
-              ),
-            ],
-          ),
-          if (onRecord != null) ...[
-            const SizedBox(height: AppSpace.md),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppButton.primary(
-                key: const ValueKey('quran.record'),
-                label: mine ? t('سجّل ما حفظت', 'Log what I memorized') : t('سجّل تسميعاً', 'Record a recitation'),
-                icon: Icons.edit_note_rounded,
-                onPressed: onRecord,
-              ),
             ),
-          ],
-        ]);
-      }),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -361,47 +458,40 @@ class _JuzTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final k = c.kit;
     final done = percent >= 100;
     final f = (percent / 100).clamp(0.0, 1.0);
-    // the tile's wash deepens with the memorized share (the primary at most 30 % over the card: ink stays dark)
-    final bg = Color.lerp(c.cardBg, c.primary, 0.04 + 0.26 * f)!;
     final r = BorderRadius.circular(AppRadius.card);
+    // Stu2Quran memo: a whole juz is filled in the ok tone, a begun one fills from the bottom in its tint, the picked
+    // one wears a heavy edge
     return Semantics(
       button: true,
       selected: selected,
       label: '${t('الجزء', 'Juz')} $juz، ${percent.toStringAsFixed(0)}%',
       child: Material(
-        color: bg,
+        color: done ? k.ok.color : c.cardBg,
+        clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: r,
-          side: BorderSide(color: selected ? c.primary : c.divider, width: selected ? AppBorder.focus : AppBorder.hairline),
+          side: BorderSide(
+              color: selected ? k.ok.ink : (done ? k.ok.color : k.line),
+              width: selected ? AppBorder.focus + AppBorder.hairline : AppBorder.hairline),
         ),
         child: InkWell(
           key: ValueKey('quran.juz.$juz'),
-          borderRadius: r,
           onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppTouch.min),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpace.xs),
+          child: Stack(fit: StackFit.expand, children: [
+            if (!done && f > 0)
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: FractionallySizedBox(heightFactor: f.clamp(0.08, 1.0), widthFactor: 1, child: ColoredBox(color: k.ok.tint)),
+              ),
+            Center(
               child: ExcludeSemantics(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Row(children: [
-                    Expanded(
-                      child: Text('${t('الجزء', 'Juz')} $juz',
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark)),
-                    ),
-                    if (done) Icon(Icons.check_circle_rounded, size: AppIconSize.sm, color: c.primary),
-                  ]),
-                  const SizedBox(height: AppSpace.xxs),
-                  Text('${percent.toStringAsFixed(percent == percent.roundToDouble() ? 0 : 1)}%',
-                      maxLines: 1, style: AppType.meta(context).copyWith(color: c.textMedium)),
-                  const SizedBox(height: AppSpace.xxs),
-                  AppProgressBar(value: percent, height: AppSpace.xxs, color: c.primary),
-                ]),
+                child: Text(appDigits('$juz'), style: AppType.bodyStrong(context).copyWith(color: done ? c.onHero : c.textDark)),
               ),
             ),
-          ),
+          ]),
         ),
       ),
     );

@@ -49,6 +49,18 @@ class T2bHeroPills extends StatelessWidget {
   }
 }
 
+/// One glass chip that toggles on its own (a section shown or hidden), drawn like a hero pill; null [onTap] = busy.
+class T2bHeroChip extends StatelessWidget {
+  const T2bHeroChip({super.key, required this.label, required this.selected, this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => _HeroPill(item: T2bPill(label), selected: selected, onTap: onTap ?? () {});
+}
+
 class _HeroPill extends StatelessWidget {
   const _HeroPill({required this.item, required this.selected, required this.onTap});
 
@@ -124,14 +136,26 @@ class T2bHeroFigures extends StatelessWidget {
 
   final List<AppHeroStat> stats;
 
-  static const double _oneRowFrom = 560;
+  static const double _oneRowFrom = AppWidth.phoneMax / 2; // the reference: one row of four from a 320 px phone up
+  static const double _wideFrom = 560;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         Widget row(List<AppHeroStat> s) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               for (var i = 0; i < s.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.xs), Expanded(child: s[i])],
             ]);
-        if (box.maxWidth >= _oneRowFrom || stats.length <= 3) return row(stats);
+        if (box.maxWidth >= _wideFrom) return row(stats);
+        if (box.maxWidth >= _oneRowFrom) {
+          // a phone: four small glass tiles in one row, the label free to take two lines (the reference)
+          return IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var i = 0; i < stats.length; i++) ...[
+                if (i > 0) const SizedBox(width: AppSpace.xs),
+                Expanded(child: _SmallFigure(value: stats[i].value, label: stats[i].label)),
+              ],
+            ]),
+          );
+        }
         final half = (stats.length / 2).ceil();
         return Column(mainAxisSize: MainAxisSize.min, children: [
           row(stats.sublist(0, half)),
@@ -139,6 +163,42 @@ class T2bHeroFigures extends StatelessWidget {
           row(stats.sublist(half)),
         ]);
       });
+}
+
+/// One figure of the phone row: the value, the label under it on up to two lines, on the hero glass.
+class _SmallFigure extends StatelessWidget {
+  const _SmallFigure({required this.value, required this.label});
+
+  final String value, label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      label: '$label: $value',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.sm),
+        decoration: BoxDecoration(
+          color: c.heroGlass,
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value, maxLines: 1, style: AppType.statFigure(context, wide: false).copyWith(color: c.onHero)),
+          ),
+          const SizedBox(height: AppSpace.xxs),
+          Text(label,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.overline(context).copyWith(color: c.onHeroMuted)),
+        ]),
+      ),
+    );
+  }
 }
 
 /// A button on the hero: glass with the on-hero ink (the reference's light button), jelly press (M9).

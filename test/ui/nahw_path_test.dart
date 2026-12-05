@@ -334,7 +334,8 @@ void main() {
         {'exercise_id': 13, 'wrong_index': 1, 'correct': 'الطالب$_damma'},
       ],
     });
-    expect(find.text('1 / 2 · 50%'), findsOneWidget);
+    // the v7 result card (Stu2Nahw step=result): the percent in the ring
+    expect(find.text('50%'), findsOneWidget);
     expect(find.byKey(const ValueKey('nahw.result.12.why')), findsOneWidget, reason: 'a wrong answer is open');
     expect(find.text('server: the subject takes damma'), findsOneWidget, reason: "the server's explanation wins");
     expect(find.byKey(const ValueKey('nahw.result.12.expected')), findsOneWidget);

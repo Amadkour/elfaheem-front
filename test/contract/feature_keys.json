@@ -17,6 +17,7 @@
  "admin.app_releases",
  "admin.audit_log",
  "admin.booking",
+ "admin.certificate_queue",
  "admin.course_students",
  "admin.course_trash",
  "admin.edu_levels",

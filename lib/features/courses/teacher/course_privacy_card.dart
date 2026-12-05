@@ -84,16 +84,38 @@ class _CoursePrivacyCardState extends State<CoursePrivacyCard> {
     return Container(
       padding: AppSpace.card,
       decoration: BoxDecoration(
-        color: c.cardBg,
+        color: c.inputBg,
         borderRadius: BorderRadius.circular(AppRadius.tile),
-        border: Border.all(color: set.a.withValues(alpha: 0.4), width: AppBorder.strong),
+        border: Border.all(color: set.a.withValues(alpha: 0.25), width: AppBorder.strong),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Text('t1_wz_code'.tr, style: AppType.tileTitle(context)),
-        const SizedBox(height: AppSpace.xxs),
-        Text('t1_wz_code_sub'.tr, style: AppType.meta(context)),
+        // Tea1Wizard: the name and its line at the start, the six boxes at the end (one under the other on a phone)
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpace.md,
+          runSpacing: AppSpace.sm,
+          children: [
+            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('t1_wz_code'.tr, style: AppType.tileTitle(context)),
+              const SizedBox(height: AppSpace.xxs),
+              Text('t1_wz_code_sub'.tr, style: AppType.meta(context)),
+            ]),
+            ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppWidth.control), child: _boxes(context)),
+          ],
+        ),
         const SizedBox(height: AppSpace.sm),
-        FormField<String>(
+        Wrap(alignment: WrapAlignment.end, spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
+          AppButton.secondary(key: const ValueKey('wizard.privacy.generate'), label: 'pc_generate'.tr, icon: Icons.autorenew_rounded, onPressed: _generate),
+          AppButton.primary(key: const ValueKey('wizard.privacy.copy'), label: 'pc_copy'.tr, icon: Icons.copy_rounded, onPressed: _copy),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _boxes(BuildContext context) {
+    final c = context.colors;
+    return FormField<String>(
           validator: (_) => CoursePrivacyCard.validateCode(widget.isPrivate, widget.codeCtrl.text),
           builder: (state) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Semantics(
@@ -128,14 +150,7 @@ class _CoursePrivacyCardState extends State<CoursePrivacyCard> {
               Text(state.errorText!, style: AppType.meta(context).copyWith(color: c.danger)),
             ],
           ]),
-        ),
-        const SizedBox(height: AppSpace.sm),
-        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
-          AppButton.secondary(key: const ValueKey('wizard.privacy.generate'), label: 'pc_generate'.tr, icon: Icons.autorenew_rounded, onPressed: _generate),
-          AppButton.primary(key: const ValueKey('wizard.privacy.copy'), label: 'pc_copy'.tr, icon: Icons.copy_rounded, onPressed: _copy),
-        ]),
-      ]),
-    );
+        );
   }
 
   @override
@@ -144,22 +159,32 @@ class _CoursePrivacyCardState extends State<CoursePrivacyCard> {
     return ParentComponent(
       featureKey: 'course_form.privacy',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        WzOption(
-          key: const ValueKey('wizard.privacy.public'),
-          selected: !priv,
-          title: 'pc_public_course'.tr,
-          subtitle: 't1_wz_public_sub'.tr,
-          onTap: () => widget.onChanged(false),
-        ),
-        const SizedBox(height: AppSpace.sm),
-        WzOption(
-          key: const ValueKey('wizard.privacy.private'),
-          selected: priv,
-          icon: Icons.lock_outline_rounded,
-          title: 'cas_private_course'.tr,
-          subtitle: 't1_wz_private_sub'.tr,
-          onTap: () => widget.onChanged(true),
-        ),
+        // public and private side by side on a wide card
+        LayoutBuilder(builder: (context, box) {
+          final public = WzOption(
+            key: const ValueKey('wizard.privacy.public'),
+            selected: !priv,
+            title: 't1_wz_public_title'.tr,
+            subtitle: 't1_wz_public_sub'.tr,
+            onTap: () => widget.onChanged(false),
+          );
+          final private = WzOption(
+            key: const ValueKey('wizard.privacy.private'),
+            selected: priv,
+            icon: Icons.lock_outline_rounded,
+            title: 't1_wz_private_title'.tr,
+            subtitle: 't1_wz_private_sub'.tr,
+            onTap: () => widget.onChanged(true),
+          );
+          if (box.maxWidth < WzThree.from) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [public, const SizedBox(height: AppSpace.sm), private]);
+          }
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: public),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(child: private),
+          ]);
+        }),
         if (priv) ...[const SizedBox(height: AppSpace.sm), _code(context)],
       ]),
     );

@@ -94,9 +94,13 @@ class AiModelsView extends StatelessWidget {
     this.system,
     this.busy = const {},
     this.actions = const AiModelsActions(),
+    this.showSystem = true,
   });
 
   final HubOverview overview;
+
+  /// The summary block on top (the page's tasks tab draws [HubServerCard] beside the roles instead).
+  final bool showSystem;
 
   /// model id → its live download (queued / running / paused).
   final Map<int, HubDownload> downloads;
@@ -120,7 +124,7 @@ class AiModelsView extends StatelessWidget {
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= kModelsTableWidth;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _SystemBlock(
+        if (showSystem) _SystemBlock(
           active: active,
           total: roles.length,
           facts: [
@@ -133,13 +137,13 @@ class AiModelsView extends StatelessWidget {
           if (s?.cpuCount != null)
             _Fact(icon: Icons.developer_board_rounded, value: '${s!.cpuCount}', label: t('أنوية', 'cores')),
         ]),
-        for (final a in alerts) ...[
-          const SizedBox(height: AppSpace.sm),
+        for (final (i, a) in alerts.indexed) ...[
+          if (showSystem || i > 0) const SizedBox(height: AppSpace.sm),
           AppBanner(icon: Icons.warning_amber_rounded, color: context.colors.warning, text: _alertText(a)),
         ],
         // per-task roles first (an older hub has none); the Exam grading task's roles sit together under its banner (D-252)
         if (tasks.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.md),
+          if (showSystem || alerts.isNotEmpty) const SizedBox(height: AppSpace.md),
           _TasksHeader(actions: actions),
         ],
         for (final (i, r) in tasks.indexed) ...[
@@ -819,35 +823,52 @@ class AiModelsHistory extends StatelessWidget {
     if (audit.isEmpty) {
       return AppEmpty(icon: Icons.history_rounded, title: t('لا تغييرات بعد', 'No changes yet'));
     }
+    // the reference's timeline: the time at the start, a dot on the line, what changed and who did it
     return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-      child: Column(children: [
-        for (final (i, a) in audit.indexed) ...[
-          if (i > 0) Divider(height: 1, color: c.divider),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.xxs),
-                child: Icon(Icons.circle, size: AppSpace.xs, color: a.actor == null ? c.textLight : c.textDark),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(t('سجل التغييرات', 'Change log'), style: AppType.section(context)),
+        const SizedBox(height: AppSpace.sm),
+        for (final (i, a) in audit.indexed)
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SizedBox(
+                width: AppWidth.chip * .7,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.xxs),
+                  child: Text(a.at == null ? '' : AppTime.dateTime(a.at!), maxLines: 2, style: AppType.meta(context)),
+                ),
               ),
               const SizedBox(width: AppSpace.sm),
+              Column(children: [
+                const SizedBox(height: AppSpace.xs),
+                Container(
+                  width: AppSpace.sm,
+                  height: AppSpace.sm,
+                  decoration: BoxDecoration(
+                    color: i == 0 ? c.kit.warn.color : c.cardBg,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: i == 0 ? c.kit.warn.color : c.divider, width: AppBorder.focus),
+                  ),
+                ),
+                if (i < audit.length - 1)
+                  Expanded(child: Container(width: AppBorder.focus, color: c.divider)),
+              ]),
+              const SizedBox(width: AppSpace.sm),
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(
-                    [hubAuditAction(a.action), if (a.role != null) hubRoleName(a.role!)].join(' · '),
-                    style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark),
-                  ),
-                  if (_what(a).isNotEmpty) Text(_what(a), style: AppType.meta(context).copyWith(color: c.textMedium, height: 1.4)),
-                  Text(
-                    '${hubActor(a.actor, me)} · ${a.at == null ? '' : AppTime.dateTime(a.at!)}',
-                    style: AppType.meta(context),
-                  ),
-                ]),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.md),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(
+                      [hubAuditAction(a.action), if (a.role != null) hubRoleName(a.role!)].join(' · '),
+                      style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark),
+                    ),
+                    if (_what(a).isNotEmpty) Text(_what(a), style: AppType.meta(context).copyWith(color: c.textMedium, height: 1.4)),
+                    Text(hubActor(a.actor, me), style: AppType.meta(context)),
+                  ]),
+                ),
               ),
             ]),
           ),
-        ],
       ]),
     );
   }
@@ -916,5 +937,187 @@ class ModelFacts extends StatelessWidget {
         if (acc.isNotEmpty) line(Icons.fact_check_outlined, acc),
       ]),
     ]);
+  }
+}
+
+/// The tasks tab's side card (the reference's "الخادم"): disk, memory and processor of the model server as bars, and
+/// "Use the recommended models".
+class HubServerCard extends StatelessWidget {
+  const HubServerCard({super.key, required this.system, this.onApplyDefaults});
+
+  final HubSystem? system;
+  final VoidCallback? onApplyDefaults;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final s = system;
+    Widget bar(String label, String value, double? used, Color color) => Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.sm),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Text(label, style: AppType.row(context))),
+              Flexible(child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+            ]),
+            const SizedBox(height: AppSpace.xxs),
+            AppProgressBar(value: ((used ?? 0) * 100).clamp(0, 100).toDouble(), height: AppSpace.xs, color: color),
+          ]),
+        );
+    double? share(int? free, int? total) => free == null || total == null || total <= 0 ? null : 1 - free / total;
+    String of(int? free, int? total) => free == null
+        ? '—'
+        : (total == null ? t('${hubMb(free)} متاح', '${hubMb(free)} free') : t('${hubMb(total - free)} من ${hubMb(total)}', '${hubMb(total - free)} of ${hubMb(total)}'));
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Text(t('الخادم', 'Server'), style: AppType.section(context)),
+        const SizedBox(height: AppSpace.sm),
+        bar(t('القرص', 'Disk'), of(s?.diskFreeMb, s?.diskTotalMb), share(s?.diskFreeMb, s?.diskTotalMb), c.kit.warn.color),
+        bar(t('الذاكرة', 'Memory'), of(s?.ramAvailableMb, s?.ramTotalMb), share(s?.ramAvailableMb, s?.ramTotalMb), c.kit.accent(AppAccent.sky).color),
+        if (s?.cpuCount != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+            child: Row(children: [
+              Expanded(child: Text(t('المعالج', 'Processor'), style: AppType.row(context))),
+              Text(t('${s!.cpuCount} نواة', '${s.cpuCount} cores'), style: AppType.meta(context)),
+            ]),
+          ),
+        if (onApplyDefaults != null)
+          AppButton.secondary(
+            key: const ValueKey('server_apply_defaults'),
+            icon: Icons.check_rounded,
+            label: t('استخدم النماذج المستحسنة', 'Use the recommended models'),
+            onPressed: onApplyDefaults,
+          ),
+      ]),
+    );
+  }
+}
+
+/// The models tab (the reference's table): every model on the hub once, its size, source, status and last test, with
+/// Activate (for the first role it serves), the health test and Delete; a card per model on a phone.
+class AiModelsFlatList extends StatelessWidget {
+  const AiModelsFlatList({super.key, required this.overview, this.downloads = const {}, this.busy = const {}, this.actions = const AiModelsActions()});
+
+  final HubOverview overview;
+  final Map<int, HubDownload> downloads;
+  final Set<int> busy;
+  final AiModelsActions actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    // each model once, with the first role that lists it
+    final rows = <int, (HubRole, HubModel)>{};
+    for (final r in overview.roles) {
+      for (final m in r.models) {
+        rows.putIfAbsent(m.id, () => (r, m));
+      }
+    }
+    if (rows.isEmpty) return AppEmpty(icon: Icons.memory_rounded, title: t('لا نماذج بعد', 'No models yet'));
+    final list = rows.values.toList();
+    String status(HubRole r, HubModel m) {
+      final d = downloads[m.id];
+      if (d != null) return d.paused ? 'paused' : 'downloading';
+      if (overview.roles.any((x) => x.activeId == m.id)) return 'active';
+      return r.statusOf(m);
+    }
+
+    Widget badge(HubRole r, HubModel m) {
+      final st = status(r, m);
+      final d = downloads[m.id];
+      final label = st == 'downloading' && d?.fraction != null ? '${hubStatusLabel(st)} ${((d!.fraction ?? 0) * 100).round()}%' : hubStatusLabel(st);
+      final tone = switch (st) {
+        'active' => AppTone.success,
+        'downloading' || 'paused' => AppTone.warning,
+        'failed' => AppTone.danger,
+        _ => m.isFallback ? AppTone.info : AppTone.neutral,
+      };
+      return AppStatusBadge(label: m.isFallback && st != 'active' ? t('احتياطي', 'Fallback') : label, tone: tone, dense: true);
+    }
+
+    String lastTest(HubModel m) {
+      final x = m.lastTest;
+      if (x == null) return '—';
+      return x.at == null ? hubTestLine(x) : '${x.ok ? t('سليم', 'Healthy') : t('فشل', 'Failed')}، ${AppTime.date(x.at!)}';
+    }
+
+    Widget acts(HubRole r, HubModel m) {
+      final st = status(r, m);
+      final canActivate = st == 'ready' && (actions.onActivateRole != null || actions.onActivate != null);
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        if (busy.contains(m.id))
+          const SizedBox(
+              width: AppTouch.min,
+              height: AppTouch.min,
+              child: Center(child: SizedBox(width: AppIconSize.md, height: AppIconSize.md, child: CircularProgressIndicator(strokeWidth: AppBorder.focus))))
+        else if (canActivate)
+          AppButton.secondary(
+            key: ValueKey('flat_activate_${m.id}'),
+            label: t('تفعيل', 'Activate'),
+            size: AppButtonSize.sm,
+            onPressed: () => actions.onActivateRole != null ? actions.onActivateRole!(r, m) : actions.onActivate!(m),
+          ),
+        if (m.onDisk && actions.onTest != null)
+          AppIconButton(icon: Icons.health_and_safety_outlined, tooltip: t('اختبار السلامة', 'Run health test'), onPressed: () => actions.onTest!(m)),
+        if (m.onDisk && actions.onDelete != null)
+          AppIconButton(icon: Icons.delete_outline_rounded, tooltip: t('حذف', 'Delete'), onPressed: () => actions.onDelete!(m)),
+      ]);
+    }
+
+    final mono = AppType.bodyStrong(context).copyWith(color: c.textDark, fontFeatures: const [FontFeature.tabularFigures()]);
+    return AppCard(
+      child: LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < AppWidth.reading.max) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, (r, m)) in list.indexed)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+                decoration: BoxDecoration(
+                    border: i == list.length - 1 ? null : Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Expanded(child: Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, textAlign: TextAlign.start, style: mono)),
+                    AppSpace.gapXs,
+                    badge(r, m),
+                  ]),
+                  const SizedBox(height: AppSpace.xxs),
+                  Text([hubSizeUnit(hubBytes(m.sizeBytes)), hubSourceLabel(m.source), lastTest(m)].join(' · '), style: AppType.meta(context)),
+                  Align(alignment: AlignmentDirectional.centerEnd, child: acts(r, m)),
+                ]),
+              ),
+          ]);
+        }
+        Widget head(String s) => Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600));
+        const flex = [5, 2, 3, 3, 3];
+        Widget cell(int i, Widget w) => Expanded(flex: flex[i], child: Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.sm), child: w));
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.xs),
+            child: Row(children: [
+              cell(0, head(t('النموذج', 'Model'))),
+              cell(1, head(t('الحجم', 'Size'))),
+              cell(2, head(t('المصدر', 'Source'))),
+              cell(3, head(t('الحالة', 'Status'))),
+              cell(4, head(t('آخر اختبار', 'Last test'))),
+              const SizedBox(width: AppWidth.chip + AppSpace.xxl),
+            ]),
+          ),
+          for (final (r, m) in list)
+            Container(
+              key: ValueKey('flat_row_${m.id}'),
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+              child: Row(children: [
+                cell(0, Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono)),
+                cell(1, Text(hubSizeUnit(hubBytes(m.sizeBytes)), style: AppType.row(context))),
+                cell(2, Text(hubSourceLabel(m.source), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
+                cell(3, Align(alignment: AlignmentDirectional.centerStart, child: badge(r, m))),
+                cell(4, Text(lastTest(m), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+                SizedBox(width: AppWidth.chip + AppSpace.xxl, child: Align(alignment: AlignmentDirectional.centerEnd, child: acts(r, m))),
+              ]),
+            ),
+        ]);
+      }),
+    );
   }
 }

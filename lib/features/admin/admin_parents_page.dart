@@ -1,0 +1,823 @@
+// lib/features/admin/admin_parents_page.dart
+// Admin / super admin: the parents directory (redesign AdmPeople, reference rows 027 the list, 028 one parent).
+//
+//   GET    /api/v1/admin/parents?search=&status=active|inactive|never&page=&size=
+//          -> {items, total, page, size, pages, stats (page 1: total, active, inactive, never_signed_in,
+//              linked_students, linked_parents, avg_children, pending_requests)}
+//   GET    /api/v1/admin/parents/{id}   profile basics, children (stage / grade, courses, how linked), requests,
+//                                       the link history, messages sent
+//   DELETE /api/v1/admin/parents/{id}/children/{studentId}   ends one link
+//   PUT    /api/v1/admin/users/{id} {is_active}               the danger zone (switch the account off / on)
+//
+// The hero says how many parents are linked to how many students; one card holds the search, the status pill and
+// the parents (the initial, the name and phone, the children as chips, how they were linked, the status, the last
+// sign-in). On a wide window the chosen parent opens in a side panel beside the list, on a phone it is pushed as its
+// own page. Not drawn because the server does not store it: an "import" link method (an imported link shows as
+// "Direct"), a "changed the phone number" history line, Excel import and "link a child" from the admin side.
+//
+//   Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminParentsPage()));
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:provider/provider.dart';
+
+import '../../config/app_config.dart';
+import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/base_provider.dart';
+import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdAgo;
+import 'package:flutter_education_app/features/messaging/chat/chat_page.dart' show openChatWith;
+import 'package:flutter_education_app/utils/widget/base_page.dart';
+import 'adm_kit.dart' show AdmPage, admRole;
+import 'admin_parent_requests_page.dart' show AdminParentRequestsPage;
+import 'sup/sup_kit.dart' show SupHeroButton, SupPage;
+import 'sup/sup_parts_e.dart' show SupCardHead;
+import 'sup/sup_parts_g.dart' show AdmAvatar, AdmPersonCell;
+
+List<Map<String, dynamic>> _maps(Object? v) =>
+    v is List ? [for (final e in v) if (e is Map) Map<String, dynamic>.from(e)] : const [];
+
+int _int(Object? v) => (v as num?)?.toInt() ?? 0;
+
+/// The status filter, in the pill's order ('' = all).
+const parentStatuses = ['', 'active', 'never', 'inactive'];
+
+AppTone _statusTone(String s) => switch (s) {
+      'active' => AppTone.success,
+      'inactive' => AppTone.danger,
+      _ => AppTone.neutral,
+    };
+
+String _statusLabel(String s) => 'a2l_par_status_$s'.tr;
+
+/// How a link was made: easy · advanced · external · created · direct.
+String _methodLabel(String m) => 'a2l_par_method_$m'.tr;
+
+// ═════════════════════════════════════════════════════════════════════════════
+/// The directory's state: the page of parents, the filters and the hero's figures.
+class AdminParentsProvider extends BaseProvider {
+  AdminParentsProvider({ApiClient? api}) : _api = api ?? ApiClient();
+  final ApiClient _api;
+
+  static const base = '/api/v1/admin/parents';
+
+  List<Map<String, dynamic>> items = [];
+  Map<String, dynamic>? stats;
+  String search = '';
+  String status = '';
+  int page = 1, pages = 1, total = 0;
+  bool loadingMore = false;
+
+  Future<void> load({bool reset = true}) async {
+    if (reset) page = 1;
+    final r = await run(
+      () => _api.get(base, queryParams: {
+        if (search.trim().isNotEmpty) 'search': search.trim(),
+        if (status.isNotEmpty) 'status': status,
+        'page': page,
+        'size': 20,
+      }),
+      makLoading: reset,
+    );
+    if (r is! Map) return;
+    final list = _maps(r['items']);
+    items = reset ? list : [...items, ...list];
+    pages = _int(r['pages']).clamp(1, 1 << 20);
+    total = _int(r['total']);
+    // the figures come with page 1 only, and stay what they were while a filter is on
+    final s = r['stats'];
+    if (s is Map && (search.isEmpty && status.isEmpty || stats == null)) stats = Map<String, dynamic>.from(s);
+    notifyListeners();
+  }
+
+  Future<void> loadMore() async {
+    if (loadingMore || page >= pages) return;
+    loadingMore = true;
+    page++;
+    notifyListeners();
+    await load(reset: false);
+    loadingMore = false;
+    notifyListeners();
+  }
+
+  void setStatus(String s) {
+    if (status == s) return;
+    status = s;
+    load();
+  }
+
+  Future<Map<String, dynamic>?> detail(int id) async {
+    try {
+      final r = await _api.get('$base/$id');
+      return r is Map ? Map<String, dynamic>.from(r) : null;
+    } catch (e) {
+      setError(ApiException.from(e).message);
+      return null;
+    }
+  }
+
+  /// Ends one link; null on success, else the error's text.
+  Future<String?> unlink(int parentId, int studentId) async {
+    try {
+      await _api.delete('$base/$parentId/children/$studentId');
+      load();
+      return null;
+    } catch (e) {
+      return ApiException.from(e).message;
+    }
+  }
+
+  /// Switches the account off / on; null on success, else the error's text.
+  Future<String?> setActive(int parentId, bool active) async {
+    try {
+      await _api.put('/api/v1/admin/users/$parentId', body: {'is_active': active});
+      load();
+      return null;
+    } catch (e) {
+      return ApiException.from(e).message;
+    }
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+class AdminParentsPage extends StatelessWidget {
+  const AdminParentsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => ChangeNotifierProvider(
+        create: (_) => AdminParentsProvider()..load(),
+        child: const _Page(),
+      );
+}
+
+class _Page extends StatefulWidget {
+  const _Page();
+
+  @override
+  State<_Page> createState() => _PageState();
+}
+
+class _PageState extends State<_Page> {
+  DateTime? _loadedAt;
+
+  Future<void> _reload() async {
+    await context.read<AdminParentsProvider>().load();
+    if (mounted) setState(() => _loadedAt = DateTime.now());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<AdminParentsProvider>();
+    final s = p.stats;
+    final parents = _int(s?['total']), students = _int(s?['linked_students']), pending = _int(s?['pending_requests']);
+    final avg = (s?['avg_children'] as num?)?.toDouble() ?? 0;
+    final headline = s == null
+        ? 'a2l_par_title'.tr
+        : countText(parents,
+                ar1: 'ولي أمر واحد',
+                ar2: 'ولِيّا أمر',
+                arFew: '{n} أولياء أمور',
+                arMany: '{n} ولي أمر',
+                en1: 'One parent',
+                en: '{n} parents') +
+            (students > 0
+                ? ' ${'a2l_par_head_linked'.tr.replaceAll('{n}', countText(students, ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب', en1: 'one student', en: '{n} students'))}'
+                : '');
+    return AdmPage(
+      kicker: 'a2l_par_title'.tr,
+      width: AppWidth.wide,
+      title: 'a2l_par_title'.tr,
+      headline: headline,
+      subtitle: 'a2l_par_line'.tr,
+      helpPageId: 'admin.users',
+      onRefresh: p.isLoading ? null : _reload,
+      updatedAt: _loadedAt,
+      actions: [
+        SupHeroButton(
+          label: pending > 0 ? '${'a2l_par_requests'.tr} · $pending' : 'a2l_par_requests'.tr,
+          icon: Icons.link_rounded,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminParentRequestsPage())),
+        ),
+      ],
+      stats: s == null
+          ? const []
+          : [
+              AppHeroStat(value: '${_int(s['active'])}', label: 'a2l_par_stat_active'.tr),
+              AppHeroStat(value: '${_int(s['never_signed_in'])}', label: 'a2l_par_stat_never'.tr),
+              AppHeroStat(value: avg.toStringAsFixed(1), label: 'a2l_par_stat_avg'.tr),
+              AppHeroStat(value: '$pending', label: 'a2l_par_stat_requests'.tr),
+            ],
+      body: const AdminParentsBody(),
+    );
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+/// The parents card (search, status pill, show more) and, on a wide window, the chosen parent in a side panel; on
+/// a phone a row pushes the parent's page. Reads the [AdminParentsProvider] above it.
+class AdminParentsBody extends StatefulWidget {
+  const AdminParentsBody({super.key});
+
+  @override
+  State<AdminParentsBody> createState() => _AdminParentsBodyState();
+}
+
+class _AdminParentsBodyState extends State<AdminParentsBody> {
+  /// The parent in the side panel; null = the panel closed (the list at full width, the reference's 027).
+  int? _selected;
+
+  void _runSearch(String v) {
+    final p = context.read<AdminParentsProvider>();
+    if (p.search == v.trim()) return;
+    p.search = v.trim();
+    p.load();
+  }
+
+  void _open(AdminParentsProvider p, int id, bool side) {
+    if (side) {
+      setState(() => _selected = id);
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ChangeNotifierProvider.value(value: p, child: AdminParentDetailPage(id: id)),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<AdminParentsProvider>();
+    final width = MediaQuery.sizeOf(context).width;
+    final side = width >= Breakpoints.desktop;
+    final table = width >= Breakpoints.mobile;
+    final rows = p.items;
+    int? idOf(Map<String, dynamic>? r) => (r?['id'] as num?)?.toInt();
+    final sel = side ? idOf(rows.where((r) => idOf(r) == _selected).firstOrNull) : null;
+    // the side panel leaves the list too narrow for the link and last sign-in columns
+    final full = table && sel == null;
+
+    final pill = AppTabs(
+      items: [for (final s in parentStatuses) AppTabItem(s.isEmpty ? 'a2k_all'.tr : _statusLabel(s))],
+      index: parentStatuses.indexOf(p.status).clamp(0, parentStatuses.length - 1),
+      onChanged: (i) => p.setStatus(parentStatuses[i]),
+      hug: true,
+    );
+    final search = AppSearchField(hint: 'a2l_par_search'.tr, onChanged: _runSearch);
+    final head = full
+        ? Row(children: [Expanded(child: search), AppSpace.gapSm, Flexible(child: pill)])
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            search,
+            AppSpace.gapSm,
+            Align(alignment: AlignmentDirectional.centerStart, child: pill),
+          ]);
+
+    Widget list;
+    if (p.isLoading && rows.isEmpty) {
+      list = const AppListSkeleton(items: 5);
+    } else if (p.hasError && rows.isEmpty) {
+      list = AppErrorState(message: p.errorMessage, onRetry: p.load);
+    } else if (rows.isEmpty) {
+      list = AppEmpty(
+        icon: Icons.family_restroom_rounded,
+        title: p.search.isEmpty && p.status.isEmpty ? 'a2l_par_empty'.tr : 'a2l_par_no_match'.tr,
+      );
+    } else {
+      final headStyle = AppType.meta(context).copyWith(fontWeight: FontWeight.w700);
+      list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (table)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+            child: Row(children: [
+              Expanded(flex: 4, child: Text('a2l_par_col_parent'.tr, style: headStyle)),
+              Expanded(flex: 4, child: Text('a2l_par_col_children'.tr, style: headStyle)),
+              if (full) Expanded(flex: 2, child: Text('a2l_par_col_link'.tr, style: headStyle)),
+              Expanded(flex: 2, child: Text('a2k_col_status'.tr, style: headStyle)),
+              if (full) Expanded(flex: 2, child: Text('a2l_par_col_login'.tr, style: headStyle)),
+            ]),
+          ),
+        for (final r in rows)
+          ParentRow(
+            r: r,
+            table: table,
+            full: full,
+            selected: side && sel != null && idOf(r) == sel,
+            onTap: () => _open(p, idOf(r)!, side),
+          ),
+      ]);
+    }
+    final more = p.page < p.pages
+        ? Padding(
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: Center(
+              child: p.loadingMore ? const AppBusySpinner() : TextButton(onPressed: p.loadMore, child: Text('a2k_show_more'.tr)),
+            ),
+          )
+        : const SizedBox.shrink();
+    final card = AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.xs), child: head),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs), child: list),
+        more,
+        AppSpace.gapSm,
+      ]),
+    );
+    return ListView(padding: SupPage.bodyPadding(context), children: [
+      if (side && sel != null)
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(flex: 11, child: card),
+          AppSpace.gapMd,
+          Expanded(
+            flex: 9,
+            child: AppCard(
+              padding: EdgeInsets.zero,
+              child: ParentDetailView(key: ValueKey('parent-$sel'), id: sel, onClose: () => setState(() => _selected = null)),
+            ),
+          ),
+        ])
+      else
+        card,
+    ]);
+  }
+}
+
+/// A child's name as a soft pill (the list's children column).
+class _KidChip extends StatelessWidget {
+  const _KidChip(this.name, {this.onTint = false});
+
+  final String name;
+
+  /// The row is selected (drawn on the role tint): the chip takes the card's surface so it stays visible.
+  final bool onTint;
+
+  @override
+  Widget build(BuildContext context) {
+    final role = context.colors.kit.role(admRole(context));
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+      decoration: BoxDecoration(color: onTint ? context.colors.surface : role.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+      child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: role.ink, fontWeight: FontWeight.w600)),
+    );
+  }
+}
+
+/// One parent: the initial, the name and phone, the children as chips, how they were linked, the status, when they
+/// last signed in. Plain values in, so the layout harness can draw it alone.
+class ParentRow extends StatelessWidget {
+  const ParentRow({super.key, required this.r, required this.table, this.full = true, this.selected = false, this.onTap});
+
+  final Map<String, dynamic> r;
+  final bool table, full, selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final role = c.kit.role(admRole(context));
+    final name = '${r['name'] ?? ''}';
+    final phone = '${r['phone'] ?? ''}';
+    final email = '${r['email'] ?? ''}';
+    final status = '${r['status'] ?? 'active'}';
+    final kids = _maps(r['children']);
+    final methods = [for (final m in (r['link_methods'] as List? ?? const [])) '$m'];
+    final badge = AppStatusBadge(label: _statusLabel(status), tone: _statusTone(status), dense: true);
+    final chips = kids.isEmpty
+        ? Text('a2l_par_no_children'.tr, style: AppType.meta(context))
+        : Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [for (final k in kids) _KidChip('${k['name'] ?? ''}', onTint: selected)]);
+    final who = AdmPersonCell(
+      name: name.isEmpty ? '—' : name,
+      line: phone.isNotEmpty ? phone : email,
+      url: r['image_url'] as String?,
+      seed: _int(r['id']),
+      lineLtr: true,
+    );
+    final method = methods.isEmpty
+        ? Text('—', style: AppType.meta(context))
+        : Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppStatusBadge(label: _methodLabel(methods.first), tone: AppTone.neutral, dense: true),
+          );
+    final login = parseUtc(r['last_login']);
+    final body = table
+        ? Row(children: [
+            Expanded(flex: 4, child: who),
+            AppSpace.gapXs,
+            Expanded(flex: 4, child: chips),
+            if (full) Expanded(flex: 2, child: method),
+            Expanded(flex: 2, child: Align(alignment: AlignmentDirectional.centerStart, child: badge)),
+            if (full)
+              Expanded(
+                flex: 2,
+                child: Text(login == null ? '—' : mdAgo(login), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              ),
+          ])
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            who,
+            AppSpace.gapXs,
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: AppDashSize.ringSm + AppSpace.sm),
+              child: Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                for (final k in kids) _KidChip('${k['name'] ?? ''}'),
+                if (kids.isEmpty) Text('a2l_par_no_children'.tr, style: AppType.meta(context)),
+                badge,
+              ]),
+            ),
+          ]);
+    return Container(
+      decoration: BoxDecoration(
+        color: selected ? role.tint : null,
+        border: BorderDirectional(
+          top: BorderSide(color: c.divider, width: AppBorder.hairline),
+          end: BorderSide(color: selected ? role.ink : c.divider.withValues(alpha: 0), width: AppBorder.focus),
+        ),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.md),
+            child: Padding(padding: const EdgeInsets.all(AppSpace.sm), child: body),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+/// One parent as its own page (a phone): the detail card under the top bar. Reads the [AdminParentsProvider] above.
+class AdminParentDetailPage extends StatelessWidget {
+  const AdminParentDetailPage({super.key, required this.id});
+
+  final int id;
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = Navigator.of(context);
+    return AppAreaScope.role(
+      role: admRole(context),
+      child: BasePage(
+        appBar: AppHeader(title: 'a2l_par_one'.tr, onBack: () => nav.maybePop()),
+        child: ListView(padding: SupPage.bodyPadding(context), children: [
+          AppCard(padding: EdgeInsets.zero, child: ParentDetailView(id: id, onClose: () => nav.maybePop(), back: true)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A parent's detail from the server: the head, Message, the linked children (unlink), the facts, the link history
+/// and the danger zone (switch the account off / on).
+class ParentDetailView extends StatefulWidget {
+  const ParentDetailView({super.key, required this.id, required this.onClose, this.back = false});
+
+  final int id;
+  final VoidCallback onClose;
+
+  /// A pushed page: the head's button goes back instead of closing a panel.
+  final bool back;
+
+  @override
+  State<ParentDetailView> createState() => _ParentDetailViewState();
+}
+
+class _ParentDetailViewState extends State<ParentDetailView> {
+  Map<String, dynamic>? _d;
+  bool _loading = true, _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    final p = context.read<AdminParentsProvider>();
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final d = await p.detail(widget.id);
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _d = d;
+      if (d == null) _error = p.errorMessage ?? 'ds_error_body'.tr;
+    });
+  }
+
+  Future<void> _unlink(Map<String, dynamic> kid) async {
+    final ok = await appConfirm(context,
+        message: 'a2l_par_unlink_q'.tr.replaceAll('{child}', '${kid['name'] ?? ''}').replaceAll('{parent}', '${_d?['name'] ?? ''}'),
+        danger: true,
+        confirmLabel: 'a2l_par_unlink'.tr);
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    final err = await context.read<AdminParentsProvider>().unlink(widget.id, _int(kid['id']));
+    if (!mounted) return;
+    setState(() => _busy = false);
+    showAppNotice(err ?? 'a2l_par_unlinked'.tr, error: err != null);
+    if (err == null) _load();
+  }
+
+  Future<void> _toggleActive(bool active) async {
+    final ok = await appConfirm(context,
+        message: (active ? 'a2l_par_on_q' : 'a2l_par_off_q').tr.replaceAll('{name}', '${_d?['name'] ?? ''}'),
+        danger: !active,
+        confirmLabel: (active ? 'a2l_par_on' : 'a2l_par_off').tr);
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    final err = await context.read<AdminParentsProvider>().setActive(widget.id, active);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    showAppNotice(err ?? 'a2_saved'.tr, error: err != null);
+    if (err == null) _load();
+  }
+
+  Widget _head() {
+    final c = context.colors;
+    final d = _d;
+    final name = '${d?['name'] ?? ''}';
+    final phone = '${d?['phone'] ?? ''}';
+    final button = DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: c.divider, width: AppBorder.hairline),
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+      ),
+      child: widget.back
+          ? AppIconButton(icon: Icons.arrow_back_rounded, tooltip: 'a2k_back'.tr, onPressed: widget.onClose)
+          : AppIconButton(icon: Icons.close_rounded, tooltip: 'close'.tr, onPressed: widget.onClose),
+    );
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: c.kit.well,
+        border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline)),
+      ),
+      child: Row(children: [
+        if (widget.back) ...[button, AppSpace.gapSm],
+        if (d != null) ...[AdmAvatar(name: name, url: d['image_url'] as String?, seed: widget.id, size: widget.back ? AppDashSize.ringSm : AppDashSize.avatarSm), AppSpace.gapSm],
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(d == null ? 'a2l_par_one'.tr : name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+            if (d != null)
+              Row(children: [
+                if (phone.isNotEmpty) ...[
+                  Flexible(
+                    child: Text(phone,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(context)),
+                  ),
+                  Text(AppConfig.lang == 'ar' ? '، ' : ', ', style: AppType.meta(context)),
+                ],
+                Flexible(child: Text('a2l_par_role'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+              ]),
+          ]),
+        ),
+        if (!widget.back) ...[AppSpace.gapSm, button],
+      ]),
+    );
+  }
+
+  String _kidLine(Map<String, dynamic> k) {
+    final ar = AppConfig.lang == 'ar';
+    final grade = '${(ar ? k['grade_ar'] : k['grade_en']) ?? (ar ? k['stage_ar'] : k['stage_en']) ?? ''}';
+    final n = _int(k['courses_count']);
+    return [
+      if (grade.isNotEmpty) grade,
+      countText(n, ar1: 'دورة واحدة', ar2: 'دورتين', arFew: '{n} دورات', arMany: '{n} دورة', en1: '1 course', en: '{n} courses'),
+      _methodLabel('${k['method'] ?? 'direct'}'),
+    ].join(ar ? '، ' : ', ');
+  }
+
+  String _historyLine(Map<String, dynamic> h) {
+    final kind = '${h['kind'] ?? ''}';
+    final method = _methodLabel('${h['method'] ?? 'direct'}');
+    return 'a2l_par_h_$kind'.tr.replaceAll('{child}', '${h['student_name'] ?? ''}').replaceAll('{method}', method);
+  }
+
+  Widget _content(Map<String, dynamic> d) {
+    final c = context.colors;
+    final kids = _maps(d['children']);
+    final history = _maps(d['history']);
+    final active = d['is_active'] != false;
+    final joined = parseUtc(d['created_at']);
+    final login = parseUtc(d['last_login']);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        AppButton.primary(
+          label: 'a2l_par_message'.tr,
+          icon: Icons.send_rounded,
+          onPressed: () => openChatWith(context, peerId: widget.id),
+        ),
+      ]),
+      AppSpace.gapLg,
+      SupCardHead('a2l_par_children'.tr,
+          trailing: kids.isEmpty ? null : Text(countText(kids.length, ar1: 'ابن واحد', ar2: 'ابنين', arFew: '{n} أبناء', arMany: '{n} ابن', en1: '1 child', en: '{n} children'),
+              style: AppType.meta(context))),
+      if (kids.isEmpty)
+        Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.sm), child: Text('a2l_par_no_children_long'.tr, style: AppType.meta(context)))
+      else
+        for (var i = 0; i < kids.length; i++) ...[
+          if (i > 0) AppSpace.gapSm,
+          ChildLinkTile(
+            name: '${kids[i]['name'] ?? ''}',
+            line: _kidLine(kids[i]),
+            seed: _int(kids[i]['id']),
+            url: kids[i]['image_url'] as String?,
+            onUnlink: _busy ? null : () => _unlink(kids[i]),
+          ),
+        ],
+      AppSpace.gapLg,
+      _grid([
+        _Fact(label: 'a2k_email'.tr, value: '${d['email'] ?? ''}', ltr: true),
+        _Fact(label: 'a2l_par_joined'.tr, value: joined == null ? '' : AppTime.date(joined)),
+        _Fact(label: 'a2l_par_col_login'.tr, value: login == null ? 'a2l_par_status_never'.tr : mdAgo(login)),
+        _Fact(label: 'a2l_par_messages'.tr, value: '${_int(d['messages_sent'])}'),
+      ]),
+      if (history.isNotEmpty) ...[
+        AppSpace.gapLg,
+        SupCardHead('a2l_par_history'.tr),
+        for (var i = 0; i < history.length; i++)
+          _HistoryLine(
+            text: _historyLine(history[i]),
+            at: parseUtc(history[i]['at']),
+            tone: switch ('${history[i]['kind']}') {
+              'rejected' => AppTone.danger,
+              'requested' => AppTone.warning,
+              _ => AppTone.success,
+            },
+            first: i == 0,
+          ),
+      ],
+      AppSpace.gapLg,
+      Container(
+        padding: const EdgeInsets.all(AppSpace.md),
+        decoration: BoxDecoration(
+          color: appKitTone(context, AppTone.danger).tint,
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          border: Border.all(color: c.danger.withValues(alpha: .35), width: AppBorder.hairline),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('a2l_par_danger'.tr, style: AppType.row(context).copyWith(color: c.danger, fontWeight: FontWeight.w700)),
+          const SizedBox(height: AppSpace.xxs),
+          Text(active ? 'a2l_par_off_line'.tr : 'a2l_par_on_line'.tr, style: AppType.meta(context)),
+          AppSpace.gapSm,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: active
+                ? AppButton.danger(
+                    label: 'a2l_par_off'.tr,
+                    icon: Icons.block_rounded,
+                    dangerOutline: true,
+                    onPressed: _busy ? null : () => _toggleActive(false),
+                  )
+                : AppButton.secondary(
+                    label: 'a2l_par_on'.tr,
+                    icon: Icons.check_circle_outline_rounded,
+                    onPressed: _busy ? null : () => _toggleActive(true),
+                  ),
+          ),
+        ]),
+      ),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _d;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      _head(),
+      Padding(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: _loading
+            ? const AppListSkeleton(items: 3)
+            : d == null
+                ? AppErrorState(message: _error, onRetry: _load)
+                : _content(d),
+      ),
+    ]);
+  }
+}
+
+/// A linked child: the initial, the name, "grade, N courses, how linked", the Linked badge and × (unlink).
+class ChildLinkTile extends StatelessWidget {
+  const ChildLinkTile({super.key, required this.name, required this.line, this.seed = 0, this.url, this.onUnlink});
+
+  final String name, line;
+  final int seed;
+  final String? url;
+  final VoidCallback? onUnlink;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.kit.well,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.divider, width: AppBorder.hairline),
+      ),
+      child: Row(children: [
+        Expanded(child: AdmPersonCell(name: name.isEmpty ? '—' : name, line: line, url: url, seed: seed)),
+        AppSpace.gapXs,
+        AppStatusBadge(label: 'a2l_par_linked'.tr, tone: AppTone.success, dense: true),
+        AppSpace.gapXs,
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.surface,
+            border: Border.all(color: c.divider, width: AppBorder.hairline),
+            borderRadius: BorderRadius.circular(AppRadius.tile),
+          ),
+          child: AppIconButton(icon: Icons.close_rounded, tooltip: 'a2l_par_unlink'.tr, onPressed: onUnlink),
+        ),
+      ]),
+    );
+  }
+}
+
+/// One line of the link history: a tinted link glyph, the sentence, the date; a dashed rule between lines.
+class _HistoryLine extends StatelessWidget {
+  const _HistoryLine({required this.text, required this.at, required this.tone, required this.first});
+
+  final String text;
+  final DateTime? at;
+  final AppTone tone;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = appKitTone(context, tone);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+      decoration: BoxDecoration(
+        border: first ? null : Border(top: BorderSide(color: c.divider, width: AppBorder.hairline)),
+      ),
+      child: Row(children: [
+        Container(
+          width: AppTouch.min - AppSpace.xxs,
+          height: AppTouch.min - AppSpace.xxs,
+          decoration: BoxDecoration(color: t.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+          child: Icon(Icons.link_rounded, size: AppIconSize.md, color: t.color),
+        ),
+        AppSpace.gapSm,
+        Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w500))),
+        AppSpace.gapSm,
+        Text(at == null ? '' : AppTime.date(at!, pattern: 'd MMM'), style: AppType.meta(context)),
+      ]),
+    );
+  }
+}
+
+/// Fact boxes two to a row (one on a narrow column), each row as tall as its tallest box.
+Widget _grid(List<Widget> tiles) => LayoutBuilder(builder: (context, box) {
+      final two = box.maxWidth >= AppWidth.chip * 2;
+      final step = two ? 2 : 1;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < tiles.length; i += step) ...[
+          if (i > 0) AppSpace.gapSm,
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: tiles[i]),
+              if (two) ...[AppSpace.gapSm, Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox.shrink())],
+            ]),
+          ),
+        ],
+      ]);
+    });
+
+/// A fact in a light box: the label over its value.
+class _Fact extends StatelessWidget {
+  const _Fact({required this.label, required this.value, this.ltr = false});
+
+  final String label, value;
+  final bool ltr;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: c.kit.well,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.divider, width: AppBorder.hairline),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+        const SizedBox(height: AppSpace.xxs),
+        Text(value.isEmpty ? '—' : value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textDirection: ltr && value.isNotEmpty ? TextDirection.ltr : null,
+            style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+      ]),
+    );
+  }
+}

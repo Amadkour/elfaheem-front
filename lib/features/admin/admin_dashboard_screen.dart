@@ -18,22 +18,17 @@
 // Register the route in main.dart:  case '/admin_dashboard': → AdminDashboardScreen()
 library;
 
-import 'help/admin_help_page.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/features/profile/legal/legal_links.dart' show legalSettingsGroup;
-import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/attention/attention_service.dart' show AttentionTabs;
 import 'package:flutter_education_app/core/attention/decision_refresh.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart' show EntityKind, EntityRef;
 import 'package:flutter_education_app/design/master_detail/entity_navigator.dart' show EntityNavigator;
 import 'package:flutter_education_app/design/app_shell.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
-import 'package:flutter_education_app/design/app_settings.dart';
-import 'package:flutter_education_app/features/profile/profile_provider.dart';
 import 'package:flutter_education_app/features/courses/student/details/components/app_responsive.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppPageHeader, AppHeroSurface, AppAreaScope, AppRadius, AppSpace, AppTouch, AppType;
+import 'package:flutter_education_app/design/app_kit.dart' show AppPageHeader;
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_navigator.dart';
 import 'package:flutter_education_app/design/app_keyboard.dart' show AppCommandPaletteScope;
@@ -41,34 +36,25 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/app_config.dart';
-import '../../design/app_switch.dart';
-import '../../design/calendar_entry.dart';
-import '../../utils/helpers.dart';
-import '../../design/app_language_switch.dart' show AppLanguageTile;
-import 'package:flutter_education_app/features/profile/display/display_settings_page.dart' show DisplaySettingsTile;
-import 'package:flutter_education_app/features/get_app/get_app_banner.dart' show GetAppTile;
-import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistantOpenTile, AppAssistantBubbleTile;
 import 'package:flutter_education_app/features/profile/compalints/complaint_provider.dart';
 import 'admin_common.dart';
-import 'adm_kit.dart' show admRole;
 import 'admin_courses_page.dart';
 import 'admin_finance_page.dart' show AdminFinancePage;
 import 'admin_global_search.dart';
 import 'admin_organizations_page.dart' show AdminOrganizationsPage;
-import 'package:flutter_education_app/core/app_mode.dart' show AppModeController;
-import 'package:flutter_education_app/design/context_switcher.dart' show contextSwitchVisible, kContextSwitchFeature, showContextSwitcherSheet;
 import 'admin_page.dart' show AdminRefreshScope, AdminRefreshSlot;
 import 'admin_overview_page.dart';
+import 'admin_view_as_page.dart' show AdminViewAsPage;
+import 'approvals/admin_approvals_inbox.dart' show AdminApprovalsInboxPage;
 import 'admin_premium_widgets.dart';
 import 'admin_profile_page.dart';
+import 'admin_more_page.dart' show AdminMorePage;
 import 'admin_providers.dart' show AdminPendingPayoutsProvider;
 import 'admin_services_hub.dart';
 import 'governance/admin_perms.dart' show AdminPerms;
 import 'admin_users_page.dart';
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_provider.dart';
-import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/utils/live_events.dart';
-import 'package:flutter_education_app/features/certificates/issue/cert_verify_page.dart' show CertVerifyEntryTile;
 
 /// Current tab of the admin shell (the teacher uses TeacherDashboardProvider).
 class AdminDashboardProvider extends ChangeNotifier {
@@ -172,6 +158,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   void initState() {
     super.initState();
     AdminPerms.instance.addListener(_onPerms);
+    // the shell's top-bar buttons that open admin pages (the inbox for an admin, View as for the super admin)
+    ShellAdminTools.openInbox = () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminApprovalsInboxPage()));
+    ShellAdminTools.openViewAs = () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminViewAsPage()));
     _live = LiveEvents.instance.listen({LiveEvents.complaints, LiveEvents.attentionChanged}, (e) {
       if (!mounted || !_isAdmin) return;
       // a decision on this device (DecisionRefresh) may have been a complaint status / reply
@@ -219,7 +208,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       int i,
       Widget page,
     ) => DashboardItem(o, a, label, () => _refreshTab(i), page,
-        attentionKeys: i == 0 ? const [AttentionTabs.home] : const []);
+        attentionKeys: i == 0 ? const [AttentionTabs.home] : const [],
+        // the sidebar's headings (AdmHome): the day-to-day lists, then the hubs, then the account
+        section: i == 0 ? null : 'shell_section_daily');
 
     final head = [
       data(
@@ -267,9 +258,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         null, // the "More" page has no refresh button
         const _AdminTab(
           titleKey: _moreLabel,
-          child: _MorePage(showServices: true),
+          child: AdminMorePage(),
         ),
-        attentionKeys: const [AttentionTabs.adminFinance, AttentionTabs.adminSupport, AttentionTabs.adminUsers],
+        attentionKeys: const [AttentionTabs.adminFinance, AttentionTabs.adminSupport, AttentionTabs.adminUsers, AttentionTabs.adminApprovals],
       ),
     ];
 
@@ -285,10 +276,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             onRefresh: _refreshBadges,
             child: AdminServicesHub(groupId: groupId, onRefresh: _refreshBadges),
           ),
+          section: 'shell_section_hubs',
           attentionKeys: switch (groupId) {
             'finance' => const [AttentionTabs.adminFinance],
             'people' => const [AttentionTabs.adminUsers],
-            'approvals' => const [AttentionTabs.adminUsers, AttentionTabs.adminFinance],
+            'approvals' => const [AttentionTabs.adminUsers, AttentionTabs.adminFinance, AttentionTabs.adminApprovals],
             'support' => const [AttentionTabs.adminSupport],
             _ => const [],
           },
@@ -342,14 +334,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         null,
         const _AdminTab(
           titleKey: 'admin_my_account',
-          child: _MorePage(showServices: false),
+          child: AdminProfilePage(asTab: true),
         ),
+        section: 'shell_section_account',
       ),
     ];
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _isAdmin) {
-        unawaited(AdminPerms.instance.load()); // custom admin roles: once per admin home (governance.md §3.4)
+        // custom admin roles: once per admin home (governance.md §3.4); a super admin has no limit by definition, so
+        // the home skips the call (the perf budget, test/perf/home_requests_harness.dart)
+        if (context.read<MyAuthProvider>().currentUser?.role != 'super-admin') unawaited(AdminPerms.instance.load());
         _payouts.refresh();
         _complaints.refreshCount();
         context.read<TeacherTransfersProvider>().ensureLoaded();
@@ -400,6 +395,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   void dispose() {
     _live?.cancel();
+    ShellAdminTools.openInbox = null;
+    ShellAdminTools.openViewAs = null;
     AdminPerms.instance.removeListener(_onPerms);
     _tabs.dispose();
     _payouts.dispose();
@@ -529,192 +526,6 @@ class _AdminTab extends StatelessWidget {
               Expanded(child: content),
             ])
           : content,
-    );
-  }
-}
-
-// ── "More" tab (phone) / "My account" tab (web) ──────────────────────────────
-class _MorePage extends StatefulWidget {
-  const _MorePage({required this.showServices});
-
-  /// true  → phone "More": profile header + every service group + account
-  /// false → web "My account": profile header + account groups only
-  ///         (the services already have their own sidebar tabs)
-  final bool showServices;
-
-  @override
-  State<_MorePage> createState() => _MorePageState();
-}
-
-class _MorePageState extends State<_MorePage> {
-  Future<void> _push(Widget screen) async => await Navigator.of(
-    context,
-  ).push(MaterialPageRoute(builder: (_) => screen));
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      context.read<ProfileProvider>().initData(
-        context.read<MyAuthProvider>().currentUser,
-      );
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    context.watch<LangProvider>();
-    final c = context.colors;
-    final p = context.watch<ProfileProvider>();
-    final groups = widget.showServices
-        ? adminServiceGroups(context)
-        : const <AdminServiceGroup>[];
-
-    // AppSettingsPage: grouped cards, and a search field once the services push the page past 8 tiles.
-    return AppSettingsPage(
-      // the phone's More (redesign A1, AdmHome more): "All services" on the role's hero; the web's My account keeps
-      // the profile header
-      header: widget.showServices
-          ? _MoreHero(name: p.name, imageUrl: p.imageUrl)
-          : AppSettingsHeader(
-              name: p.name,
-              role: p.role,
-              email: p.email,
-              username: p.username,
-              imageUrl: p.imageUrl,
-              heroTag: 'profile-user-${p.id}',
-            ),
-      groups: [
-        // ── Service groups (phone only) ──────────────────────────────────
-        for (final g in groups)
-          AppSettingsGroup(
-            title: g.titleKey.tr,
-            subtitle: g.badgeTotal > 0 ? 'a1_n_waiting'.tr.replaceAll('{n}', '${g.badgeTotal}') : g.subtitleKey.tr,
-            icon: g.icon,
-            children: [for (final s in g.visibleServices) adminServiceTile(s)],
-          ),
-
-        // ── Settings ─────────────────────────────────────────────────────
-        AppSettingsGroup(
-          title: 'settings'.tr,
-          icon: Icons.settings_rounded,
-          children: [
-            // organizations I belong to / manage: the one shared switcher (Personal <-> organization)
-            if (contextSwitchVisible(AppModeController.instance))
-              AppSettingsTile(
-                key: const ValueKey('admin.ctx.switch'),
-                featureKey: kContextSwitchFeature,
-                icon: Icons.swap_horiz_rounded,
-                color: AdminPalette.indigo.last,
-                label: 'ctx_switch_title'.tr,
-                onTap: () => showContextSwitcherSheet(context, allowPersonal: false),
-              ),
-            const CalendarEntryTile(),
-            const ChatEntryTile(),
-            const CertVerifyEntryTile(),
-            AppSettingsTile(
-              icon: Icons.manage_accounts_rounded,
-              color: AdminPalette.indigo.last,
-              label: 'admin_my_account'.tr,
-              onTap: () => _push(const AdminProfilePage()),
-            ),
-            AppLanguageTile(color: AdminPalette.violet.last),
-            const DisplaySettingsTile(),
-            if (GetAppTile.available) const GetAppTile(), // web: the store / installer for this device
-            const AppAssistantOpenTile(),
-            const AppAssistantBubbleTile(),
-            AppSettingsTile(
-              featureKey: 'admin.help',
-              icon: Icons.help_outline_rounded,
-              color: AdminPalette.indigo.last,
-              label: t('إدارة المساعدة', 'Help management'),
-              onTap: () => _push(const AdminHelpPage()),
-            ),
-            AppSettingsTile(
-              icon: Icons.dark_mode_rounded,
-              color: c.textDark,
-              label: 'dark_mode'.tr,
-              trailing: AppSwitch(
-                value: p.darkMode,
-                onChanged: (b) async {
-                  await p.changeMode(b);
-                },
-                semanticLabel: 'dark_mode'.tr,
-              ),
-            ),
-          ],
-        ),
-
-        // ── Privacy & terms (D-308) ──────────────────────────────────────
-        legalSettingsGroup(context),
-
-        // ── Logout ───────────────────────────────────────────────────────
-        AppSettingsGroup(
-          title: 'exit'.tr,
-          icon: DirIcons.exitToApp,
-          danger: true,
-          children: [
-            AppSettingsTile(
-              key: const ValueKey('profile.logout'),
-              featureKey: 'profile.logout',
-              icon: DirIcons.logout,
-              color: c.danger,
-              label: 'logout'.tr,
-              onTap: () async {
-                final ok = await Helpers.confirmDialog(context);
-                if (ok == true && context.mounted) {
-                  await context.read<ProfileProvider>().logout(context);
-                }
-              },
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// The phone More page's hero: the admin's initial, "All services" and one line, on the role's gradient.
-class _MoreHero extends StatelessWidget {
-  const _MoreHero({required this.name, required this.imageUrl});
-
-  final String name, imageUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final who = name.trim();
-    final initial = who.isEmpty ? '' : who.characters.first.toUpperCase();
-    return AppAreaScope.role(
-      role: admRole(context),
-      budget: false,
-      child: AppHeroSurface(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        shapes: false,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: Row(children: [
-            CircleAvatar(
-              radius: AppTouch.min / 2 + AppSpace.xs,
-              backgroundColor: c.heroGlass,
-              backgroundImage: imageUrl.isEmpty ? null : NetworkImage(imageUrl),
-              child: imageUrl.isEmpty
-                  ? Text(initial, style: AppType.headline(context).copyWith(color: c.onHero))
-                  : null,
-            ),
-            AppSpace.gapMd,
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text('a1_all_services'.tr,
-                    style: AppType.headline(context).copyWith(color: c.onHero), maxLines: 1, overflow: TextOverflow.ellipsis),
-                AppSpace.gapXs,
-                Text('a1_all_services_d'.tr, style: AppType.body(context).copyWith(color: c.onHeroMuted), maxLines: 2, overflow: TextOverflow.ellipsis),
-              ]),
-            ),
-          ]),
-        ),
-      ),
     );
   }
 }

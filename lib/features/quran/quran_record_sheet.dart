@@ -18,6 +18,7 @@ import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
 import 'package:flutter_education_app/core/offline/sync/outbox.dart';
 import 'package:flutter_education_app/core/offline/sync/sync_engine.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/quran/quran_api.dart';
@@ -135,6 +136,11 @@ class QuranRecordForm extends StatefulWidget {
 class _QuranRecordFormState extends State<QuranRecordForm> {
   String _clientId = newQuranClientId();
   late int _surah = widget.initialSurah ?? 1;
+
+  /// The juz whose surahs the surah list offers (Stu2Quran sheet=log: Juz, then Surah); none when the meta has no
+  /// juz map.
+  late int _juz = widget.meta.juzOf(_surah, 1);
+  bool get _byJuz => widget.meta.juz.isNotEmpty;
   final _from = TextEditingController(text: '1');
   final _to = TextEditingController();
   final _note = TextEditingController();
@@ -168,6 +174,13 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
 
   int get _ayahs => widget.meta.surah(_surah)?.ayahs ?? 1;
 
+  /// The picked juz's surahs (always holding the picked surah), else every surah.
+  List<QuranSurah> get _surahChoices {
+    final list = _byJuz ? widget.meta.surahsInJuz(_juz) : const <QuranSurah>[];
+    if (list.isEmpty || !list.any((s) => s.number == _surah)) return widget.meta.surahs;
+    return list;
+  }
+
   Future<void> _pickCourse(int? id) async {
     setState(() {
       _courseId = id;
@@ -192,6 +205,13 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
         _error = quranErrorText(e);
       });
     }
+  }
+
+  void _pickJuz(int? j) {
+    if (j == null) return;
+    final list = widget.meta.surahsInJuz(j);
+    setState(() => _juz = j);
+    if (list.isNotEmpty && !list.any((s) => s.number == _surah)) _pickSurah(list.first.number);
   }
 
   void _pickSurah(int? n) {
@@ -302,48 +322,59 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
           ),
         const SizedBox(height: AppSpace.sm),
       ],
+      AppFieldLabel(t('نوع التسجيل', 'What you are logging')),
+      // the kind first, as the sheet's segmented switch (Stu2Quran sheet=log)
+      AppTabs(
+        key: const ValueKey('quran.record.kind'),
+        expand: true,
+        items: [for (final k in quranKinds) AppTabItem(k == 'memorization' ? t('حفظ جديد', 'New memorization') : quranGoalLabel(k))],
+        index: quranKinds.indexOf(_kind).clamp(0, quranKinds.length - 1),
+        onChanged: (i) => setState(() => _kind = quranKinds[i]),
+      ),
+      const SizedBox(height: AppSpace.md),
+      if (_byJuz) ...[
+        AppDropdown<int>(
+          key: const ValueKey('quran.record.juz'),
+          decoration: InputDecoration(labelText: t('الجزء', 'Juz')),
+          value: _juz,
+          items: [
+            for (var j = 1; j <= 30; j++) DropdownMenuItem(value: j, child: Text(appDigits('${t('الجزء', 'Juz')} $j'), overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: _pickJuz,
+        ),
+        const SizedBox(height: AppSpace.sm),
+      ],
       AppDropdown<int>(
         key: const ValueKey('quran.record.surah'),
         decoration: InputDecoration(labelText: t('السورة', 'Surah')),
         value: _surah,
         items: [
-          for (final s in widget.meta.surahs)
-            DropdownMenuItem(value: s.number, child: Text('${s.number}. ${s.name}', overflow: TextOverflow.ellipsis)),
+          for (final s in _surahChoices)
+            DropdownMenuItem(value: s.number, child: Text(s.name, overflow: TextOverflow.ellipsis)),
         ],
         onChanged: _pickSurah,
       ),
       const SizedBox(height: AppSpace.sm),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: AppNumberField(
-            key: ValueKey('quran.record.from.$_surah'),
-            controller: _from,
-            label: t('من آية', 'From ayah'),
-            min: 1,
-            max: _ayahs,
-          ),
-        ),
-        const SizedBox(width: AppSpace.sm),
-        Expanded(
-          child: AppNumberField(
-            key: ValueKey('quran.record.to.$_surah'),
-            controller: _to,
-            label: t('إلى آية', 'To ayah'),
-            min: 1,
-            max: _ayahs,
-          ),
-        ),
-      ]),
+      AppNumberField(
+        key: ValueKey('quran.record.from.$_surah'),
+        controller: _from,
+        label: t('من آية', 'From ayah'),
+        min: 1,
+        max: _ayahs,
+      ),
+      const SizedBox(height: AppSpace.sm),
+      AppNumberField(
+        key: ValueKey('quran.record.to.$_surah'),
+        controller: _to,
+        label: t('إلى آية', 'To ayah'),
+        min: 1,
+        max: _ayahs,
+      ),
       Padding(
         padding: const EdgeInsets.only(top: AppSpace.xxs),
-        child: Text('${t('عدد آيات السورة', 'Ayahs in the surah')}: $_ayahs', style: AppType.meta(context).copyWith(color: c.textMedium)),
+        child: Text(appDigits('${t('عدد آيات السورة', 'Ayahs in the surah')}: $_ayahs'),
+            style: AppType.meta(context).copyWith(color: c.textMedium)),
       ),
-      const SizedBox(height: AppSpace.md),
-      AppFieldLabel(t('النوع', 'Kind')),
-      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        for (final k in quranKinds)
-          AppChoiceChip(key: ValueKey('quran.record.kind.$k'), label: quranGoalLabel(k), selected: _kind == k, onTap: () => setState(() => _kind = k)),
-      ]),
       const SizedBox(height: AppSpace.md),
       AppFieldLabel(t('التقدير (اختياري)', 'Grade (optional)')),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -358,24 +389,48 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
       const SizedBox(height: AppSpace.md),
       AppField(
         controller: _note,
-        label: t('ملاحظة (اختيارية)', 'Note (optional)'),
+        label: t('ملاحظة (اختياري)', 'Note (optional)'),
+        hint: widget.selfLog ? t('مثلاً: حفظتها مع أبويا بعد العشا', 'e.g. memorized it with my father after the night prayer') : null,
         maxLines: 3,
         maxLength: 500,
+      ),
+      const SizedBox(height: AppSpace.sm),
+      // offline-first (D-1351): the entry waits on the device when there is no connection
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+        decoration: BoxDecoration(color: c.kit.ok.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+        child: Row(children: [
+          Icon(Icons.wifi_off_rounded, size: AppIconSize.md, color: c.kit.ok.ink),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Text(t('مافيش نت؟ هنبعته أول ما يرجع.', 'No connection? We send it as soon as it is back.'),
+                style: AppType.body(context).copyWith(color: c.kit.ok.ink)),
+          ),
+        ]),
       ),
       if (_error != null) ...[
         const SizedBox(height: AppSpace.sm),
         AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
       ],
       const SizedBox(height: AppSpace.md),
-      AppButtonRow(
-        primary: AppButton.primary(
-          key: const ValueKey('quran.record.save'),
-          label: t('حفظ', 'Save'),
-          icon: Icons.check_rounded,
-          busy: _busy,
+      // Save and Cancel side by side (Stu2Quran sheet=log's footer)
+      Row(children: [
+        Expanded(
+          child: AppButton.primary(
+            key: const ValueKey('quran.record.save'),
+            label: t('احفظ', 'Save'),
+            busy: _busy,
+            expand: true,
           onPressed: _busy ? null : _save,
+          ),
         ),
-      ),
+        const SizedBox(width: AppSpace.sm),
+        AppButton.secondary(
+          key: const ValueKey('quran.record.cancel'),
+          label: t('إلغاء', 'Cancel'),
+          onPressed: _busy ? null : () => Navigator.of(context).maybePop(false),
+        ),
+      ]),
     ]);
   }
 }

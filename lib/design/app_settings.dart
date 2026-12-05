@@ -614,11 +614,17 @@ class AppSettingsPage extends StatefulWidget {
     required this.groups,
     this.footer,
     this.searchThreshold = 8,
+    this.searchHint,
     this.gutter,
     this.columns = false,
+    this.bleedHeader,
   });
 
   final Widget? header;
+
+  /// A header drawn edge to edge over the page (the More page's hero), above [header] and outside the gutter and
+  /// the content width; it runs under the status bar, so it pads for it itself. Null = none (the default).
+  final Widget? bleedHeader;
   final List<AppSettingsGroup> groups;
   final Widget? footer;
 
@@ -631,6 +637,9 @@ class AppSettingsPage extends StatefulWidget {
 
   /// A search field appears once the groups hold more tiles than this.
   final int searchThreshold;
+
+  /// The search field's hint ("Search settings" when null); a More page names what its tiles are about.
+  final String? searchHint;
 
   /// The side gutter; null follows the page gutter (16 on phones, 24 above).
   final double? gutter;
@@ -670,7 +679,9 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     final c = context.colors;
     final searchable = _tileCount > widget.searchThreshold;
     final side = EdgeInsets.symmetric(horizontal: widget.gutter ?? AppSpace.gutter(MediaQuery.sizeOf(context).width));
+    final bleed = widget.bleedHeader;
     return SafeArea(
+      top: bleed == null,
       child: ValueListenableBuilder<TextEditingValue>(
         valueListenable: _query,
         builder: (context, q, _) {
@@ -678,9 +689,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
           final searching = searchable && q.text.trim().isNotEmpty;
           return LayoutBuilder(builder: (context, box) {
           final two = widget.columns && box.maxWidth >= AppSettingsPage.twoColumnMin && groups.length > 1;
-          return SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: ContentBox(
+          final content = ContentBox(
               width: two ? AppWidth.content : null,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const SizedBox(height: AppSpace.lg),
@@ -693,7 +702,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                       controller: _query,
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
-                        hintText: 'settings_search'.tr,
+                        hintText: widget.searchHint ?? 'settings_search'.tr,
                         prefixIcon: Icon(Icons.search_rounded, size: AppIconSize.md, color: c.textLight),
                         suffixIcon: q.text.isEmpty
                             ? null
@@ -735,7 +744,12 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                 ],
                 const SizedBox(height: AppSpace.xl),
               ]),
-            ),
+            );
+          return SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: bleed == null || searching
+                ? content
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [bleed, content]),
           );
           });
         },

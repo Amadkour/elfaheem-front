@@ -6,6 +6,7 @@ import 'package:flutter_education_app/features/exams/exam_words.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_grading.dart';
@@ -335,79 +336,80 @@ class ResultAnswerCard extends StatelessWidget {
     final a = answer;
     final verdict = examVerdictOf(score: a.score, max: a.max, voided: a.isVoided);
     final wrong = verdict == ExamVerdict.wrong;
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ExamVerdictMark(verdict: verdict),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: AppSpace.xxs),
-              child: Text(a.prompt.isEmpty ? t('السؤال ${a.position}', 'Question ${a.position}') : a.prompt,
-                  maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-            ),
-          ),
-          if (a.score != null) ...[
-            const SizedBox(width: AppSpace.sm),
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.xxs),
-              child: Text(omrLtr(a.max == null ? answerValueText(a.score) : '${gradeLogValueText(a.score)} / ${gradeLogValueText(a.max)}'),
-                  style: AppType.label(context).copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: a.isVoided ? c.textLight : appInkOn(context, examVerdictColor(context, verdict), c.cardBg),
-                      fontFeatures: const [FontFeature.tabularFigures()])),
-            ),
-          ],
-        ]),
-        if (a.isVoided) ...[
-          const SizedBox(height: AppSpace.xs),
-          Align(alignment: AlignmentDirectional.centerStart, child: AppBadgePill(voidedChipText(a.voided!), color: c.warning, icon: Icons.block_rounded)),
-        ],
-        const SizedBox(height: AppSpace.sm),
-        _AnswerLine(
-          label: t('إجابتك', 'Your answer'),
-          value: answerValueText(a.yourAnswer),
-          icon: wrong ? Icons.close_rounded : null,
-          color: wrong ? c.danger : null,
+    final k = c.kit;
+    // Stu2Exams result: a flat row (the list card holds the rows, hairlines between them): the verdict box, "1. the
+    // question" with the mark ("2 of 2") on the end, the answers as tinted pills under it
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ExamVerdictMark(verdict: verdict),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.xxs),
+                  child: Text(appDigits('${a.position}. ${a.prompt.isEmpty ? t('السؤال ${a.position}', 'Question ${a.position}') : a.prompt}'),
+                      maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+                ),
+              ),
+              if (a.score != null) ...[
+                const SizedBox(width: AppSpace.sm),
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.xxs),
+                  child: Text(
+                      appDigits(a.max == null
+                          ? answerValueText(a.score)
+                          : t('${gradeLogValueText(a.score)} من ${gradeLogValueText(a.max)}', '${gradeLogValueText(a.score)} of ${gradeLogValueText(a.max)}')),
+                      style: AppType.meta(context).copyWith(
+                          color: a.isVoided ? c.textLight : c.textMedium, fontFeatures: const [FontFeature.tabularFigures()])),
+                ),
+              ],
+            ]),
+            if (a.isVoided) ...[
+              const SizedBox(height: AppSpace.xs),
+              Align(alignment: AlignmentDirectional.centerStart, child: AppBadgePill(voidedChipText(a.voided!), color: c.warning, icon: Icons.block_rounded)),
+            ],
+            const SizedBox(height: AppSpace.xs),
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              _AnswerLine(label: t('إجابتك', 'Your answer'), value: answerValueText(a.yourAnswer), tone: wrong ? k.error : null, icon: wrong ? Icons.close_rounded : null),
+              if (a.hasCorrect) _AnswerLine(label: t('الصح', 'Correct'), value: answerValueText(a.correctAnswer), tone: k.ok, icon: Icons.check_rounded),
+            ]),
+            ?footer,
+          ]),
         ),
-        if (a.hasCorrect) ...[
-          const SizedBox(height: AppSpace.xs),
-          _AnswerLine(label: t('الإجابة الصحيحة', 'Correct answer'), value: answerValueText(a.correctAnswer), icon: Icons.check_rounded, color: c.success),
-        ],
-        ?footer,
       ]),
     );
   }
 }
 
-/// A labelled answer in a calm well; [icon] and [color] mark it right or wrong (the text says which too: the label).
+/// An answer as a pill ("Your answer: 8"): calm grey, the error tint when it was wrong, the ok tint for the right one.
 class _AnswerLine extends StatelessWidget {
-  const _AnswerLine({required this.label, required this.value, this.icon, this.color});
+  const _AnswerLine({required this.label, required this.value, this.tone, this.icon});
   final String label;
   final String value;
+  final KitTone? tone;
+
+  /// A cross on a wrong answer, a check on the key: the tint is never the only sign.
   final IconData? icon;
-  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tone = color;
-    final ink = tone == null ? c.textDark : appInkOn(context, tone, c.inputBg);
+    final fill = tone?.tint ?? c.inputBg;
+    final ink = tone?.ink ?? c.textMedium;
     return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.sm, AppSpace.xs),
-      decoration: BoxDecoration(color: c.inputBg, borderRadius: AppRadius.controlAll),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+      decoration: BoxDecoration(color: fill, borderRadius: AppRadius.controlAll),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[
-          Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: Icon(icon, size: AppIconSize.sm, color: ink)),
-          const SizedBox(width: AppSpace.xs),
+          ExcludeSemantics(child: Icon(icon, size: AppIconSize.sm, color: ink)),
+          const SizedBox(width: AppSpace.xxs),
         ],
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: AppType.meta(context)),
-            Text(value, maxLines: 6, overflow: TextOverflow.ellipsis,
-                style: AppType.row(context).copyWith(color: ink, fontWeight: tone == null ? FontWeight.w500 : FontWeight.w600)),
-          ]),
+        Flexible(
+          child: Text(appDigits('$label: $value'),
+              maxLines: 6, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
         ),
       ]),
     );

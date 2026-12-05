@@ -22,6 +22,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/edu_pickers.dart';
 
 import '../../admin/admin_common.dart' show t, money, shortDateTime;
+import '../../admin/sup/sup_parts_e.dart' show SupNote, supGridOf;
 import 'store_manage_api.dart';
 
 AppTone storeStatusTone(String status) => switch (status) {
@@ -606,57 +607,92 @@ class StoreReviewQueueBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // the redesign (SupFinance store review, reference row 022): what the queue is above the cards, three to a row
+    final note = SupNote(icon: Icons.help_outline_rounded, tone: AppTone.info, dense: true, text: 'a2k_store_review_note'.tr);
     if (loading) return const AppListSkeleton(items: 3);
     if (items.isEmpty) {
-      return AppEmpty(
-        icon: Icons.task_alt_rounded,
-        title: t('لا شيء بانتظار المراجعة', 'Nothing waiting for review'),
-        message: t('تظهر هنا العناصر التي يرسلها المعلمون للنشر.', 'Items teachers send for publishing show up here.'),
-      );
-    }
-    return LayoutBuilder(builder: (context, box) {
-      final cols = box.maxWidth >= 1000 ? 2 : 1;
-      final w = (box.maxWidth - AppSpace.sm * (cols - 1)) / cols;
-      return Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
-        for (final it in items)
-          SizedBox(
-            width: w,
-            child: AppCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                StoreItemCard(item: it),
-                if ((AppConfig.lang == 'ar' ? it.descriptionAr : it.descriptionEn).isNotEmpty) ...[
-                  AppSpace.gapXs,
-                  Text(AppConfig.lang == 'ar' ? it.descriptionAr : it.descriptionEn, style: AppType.body(context), maxLines: 3, overflow: TextOverflow.ellipsis),
-                ],
-                AppSpace.gapXs,
-                Text(
-                  [
-                    if (it.hasPreview) t('فيه معاينة', 'Has a preview') else t('بلا معاينة', 'No preview'),
-                    if (it.updatedAt != null) shortDateTime(it.updatedAt),
-                  ].join(' · '),
-                  style: AppType.meta(context),
-                ),
-                AppSpace.gapSm,
-                Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.end, children: [
-                  AppButton.secondary(
-                    label: t('رفض', 'Reject'),
-                    icon: Icons.close_rounded,
-                    size: AppButtonSize.sm,
-                    onPressed: busyId == it.id ? null : () => onReject(it),
-                  ),
-                  AppButton.primary(
-                    label: t('موافقة ونشر', 'Approve'),
-                    icon: Icons.check_rounded,
-                    size: AppButtonSize.sm,
-                    busy: busyId == it.id,
-                    onPressed: busyId == it.id ? null : () => onApprove(it),
-                  ),
-                ]),
-              ]),
-            ),
-          ),
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        note,
+        AppSpace.gapMd,
+        AppEmpty(
+          icon: Icons.task_alt_rounded,
+          title: t('لا شيء بانتظار المراجعة', 'Nothing waiting for review'),
+          message: t('تظهر هنا العناصر التي يرسلها المعلمون للنشر.', 'Items teachers send for publishing show up here.'),
+        ),
       ]);
-    });
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      note,
+      AppSpace.gapMd,
+      LayoutBuilder(
+        builder: (context, box) => supGridOf(
+          box.maxWidth,
+          [for (final it in items) _ReviewCard(item: it, busy: busyId == it.id, onApprove: () => onApprove(it), onReject: () => onReject(it))],
+          min: AppWidth.chip * 1.8,
+        ),
+      ),
+    ]);
+  }
+}
+
+/// One item waiting: the cover, the title, what it is, the price and preview chips, Approve and publish / Reject.
+class _ReviewCard extends StatelessWidget {
+  const _ReviewCard({required this.item, required this.busy, required this.onApprove, required this.onReject});
+  final StoreManageItem item;
+  final bool busy;
+  final VoidCallback onApprove, onReject;
+
+  @override
+  Widget build(BuildContext context) {
+    final desc = AppConfig.lang == 'ar' ? item.descriptionAr : item.descriptionEn;
+    final meta = [
+      storeKindLabel(item.kind),
+      if (item.fileName != null) item.fileName!.split('.').last.toUpperCase(),
+      if ((item.pages ?? 0) > 0) t('${item.pages} صفحة', '${item.pages} pages'),
+      if (item.updatedAt != null) shortDateTime(item.updatedAt),
+    ].join(t('، ', ', '));
+    return AppCard(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        StoreCoverThumb(url: item.coverUrl, width: AppTouch.min + AppSpace.lg),
+        AppSpace.gapSm,
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(item.title, style: AppType.row(context), maxLines: 2, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: AppSpace.xxs),
+            Text(meta, style: AppType.meta(context), maxLines: 2, overflow: TextOverflow.ellipsis),
+            if (desc.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.xxs),
+              Text(desc, style: AppType.meta(context), maxLines: 2, overflow: TextOverflow.ellipsis),
+            ],
+            AppSpace.gapXs,
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+              AppStatusBadge(label: storePriceLine(item), tone: AppTone.warning, dense: true),
+              if (item.hasPreview)
+                AppStatusBadge(label: t('فيه معاينة', 'Has a preview'), tone: AppTone.success, dense: true)
+              else
+                AppStatusBadge(label: t('بلا معاينة', 'No preview'), tone: AppTone.danger, dense: true),
+              if (!item.hasFile) AppStatusBadge(label: t('بلا ملف', 'No file'), tone: AppTone.danger, dense: true),
+            ]),
+            AppSpace.gapSm,
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              AppButton.primary(
+                label: 'a2k_store_approve'.tr,
+                icon: Icons.check_rounded,
+                size: AppButtonSize.sm,
+                busy: busy,
+                onPressed: busy ? null : onApprove,
+              ),
+              AppButton.danger(
+                label: t('رفض', 'Reject'),
+                dangerOutline: true,
+                size: AppButtonSize.sm,
+                onPressed: busy ? null : onReject,
+              ),
+            ]),
+          ]),
+        ),
+      ]),
+    );
   }
 }
 
@@ -709,7 +745,7 @@ class _StoreRejectSheetState extends State<StoreRejectSheet> {
 
 const kStoreOrderStatuses = ['pending', 'paid', 'failed', 'cancelled', 'refunded'];
 
-class StoreOrdersBody extends StatelessWidget {
+class StoreOrdersBody extends StatefulWidget {
   const StoreOrdersBody({
     super.key,
     required this.orders,
@@ -721,6 +757,7 @@ class StoreOrdersBody extends StatelessWidget {
     this.hasMore = false,
     this.loadingMore = false,
     this.onLoadMore,
+    this.showExport = true,
   });
 
   final List<StoreOrderRow> orders;
@@ -732,46 +769,179 @@ class StoreOrdersBody extends StatelessWidget {
   final bool hasMore, loadingMore;
   final VoidCallback? onLoadMore;
 
+  /// The card's own Export button (off when the page's hero carries it).
+  final bool showExport;
+
+  @override
+  State<StoreOrdersBody> createState() => _StoreOrdersBodyState();
+}
+
+/// The redesign (SupFinance store, reference row 021): one card with the status chips (and "needs a refund"), a
+/// search over the loaded orders, then the orders as a table (cards on phones).
+class _StoreOrdersBodyState extends State<StoreOrdersBody> {
+  String _q = '';
+  bool _refundOnly = false;
+
+  bool _match(StoreOrderRow o) {
+    if (_refundOnly && !o.needsRefund) return false;
+    final q = _q.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return '#${o.id}'.contains(q) || '${o.id}' == q || o.userName.toLowerCase().contains(q) || (o.username ?? '').toLowerCase().contains(q);
+  }
+
+  String _total(StoreOrderRow o) =>
+      o.method == 'points' && o.pointsSpent != null ? t('${o.pointsSpent} نقطة', '${o.pointsSpent} pts') : money(o.total, o.currency);
+
+  String _totalLine(StoreOrderRow o) => o.method == 'points'
+      ? 'a2k_store_by_points'.tr
+      : o.vatAmount > 0
+          ? '${'a2k_tr_vat'.tr} ${money(o.vatAmount, o.currency)}'
+          : '';
+
+  Widget _badges(StoreOrderRow o) => Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
+        AppStatusBadge(label: storeOrderStatusLabel(o.status), tone: storeOrderTone(o.status), dense: true),
+        if (o.needsRefund) AppStatusBadge(label: t('يحتاج استرداداً', 'Needs refund'), tone: AppTone.danger, icon: Icons.undo_rounded, dense: true),
+      ]);
+
   @override
   Widget build(BuildContext context) {
-    return AppDataTable<StoreOrderRow>(
-      state: state,
-      onRetry: onRetry,
-      rows: orders,
-      rowId: (o) => '${o.id}',
-      hasMore: hasMore,
-      loadingMore: loadingMore,
-      onLoadMore: onLoadMore,
-      filters: [
-        AppTableFilter(
-          label: t('الحالة', 'Status'),
-          value: status,
-          options: [for (final s in kStoreOrderStatuses) (s, storeOrderStatusLabel(s))],
-          onChanged: onStatus,
+    final c = context.colors;
+    final table = MediaQuery.sizeOf(context).width >= 700;
+    final rows = widget.orders.where(_match).toList();
+    final refunds = widget.orders.where((o) => o.needsRefund).length;
+    final chips = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+      AppChoiceChip(label: 'a2k_all'.tr, selected: widget.status == null && !_refundOnly, onTap: () {
+        setState(() => _refundOnly = false);
+        if (widget.status != null) widget.onStatus(null);
+      }),
+      for (final s in kStoreOrderStatuses)
+        AppChoiceChip(label: storeOrderStatusLabel(s), selected: widget.status == s && !_refundOnly, onTap: () {
+          setState(() => _refundOnly = false);
+          widget.onStatus(s);
+        }),
+      AppChoiceChip(
+        label: refunds > 0 ? '${'a2k_store_needs_refund'.tr} $refunds' : 'a2k_store_needs_refund'.tr,
+        selected: _refundOnly,
+        onTap: () => setState(() => _refundOnly = !_refundOnly),
+      ),
+    ]);
+    final search = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AppWidth.control),
+      child: AppSearchField(hint: 'a2k_store_search'.tr, onChanged: (v) => setState(() => _q = v)),
+    );
+    final head = table
+        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: chips),
+            AppSpace.gapSm,
+            Flexible(child: search),
+            if (widget.showExport) ...[
+              AppSpace.gapXs,
+              AppButton.secondary(label: t('تصدير', 'Export'), icon: Icons.ios_share_rounded, size: AppButtonSize.sm, onPressed: widget.orders.isEmpty ? null : widget.onExport),
+            ],
+          ])
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            search,
+            AppSpace.gapSm,
+            chips,
+            if (widget.showExport) ...[
+              AppSpace.gapSm,
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: AppButton.secondary(label: t('تصدير', 'Export'), icon: Icons.ios_share_rounded, size: AppButtonSize.sm, onPressed: widget.orders.isEmpty ? null : widget.onExport),
+              ),
+            ],
+          ]);
+
+    Widget list;
+    if (widget.state == AppTableState.loading) {
+      list = const AppListSkeleton(items: 4);
+    } else if (widget.state == AppTableState.error) {
+      list = AppErrorState(onRetry: widget.onRetry);
+    } else if (rows.isEmpty) {
+      list = AppEmpty(icon: Icons.receipt_long_rounded, title: t('لا طلبات', 'No orders'), message: t('تظهر هنا مشتريات المتجر.', 'Store purchases show up here.'));
+    } else if (table) {
+      final hs = AppType.meta(context).copyWith(fontWeight: FontWeight.w700);
+      Widget cells(List<(int, Widget)> xs) => Row(children: [for (final (f, w) in xs) Expanded(flex: f, child: w)]);
+      list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+          child: cells([
+            (9, Text(t('رقم الطلب', 'Order'), style: hs)),
+            (14, Text(t('المشتري', 'Buyer'), style: hs)),
+            (20, Text(t('العناصر', 'Items'), style: hs)),
+            (12, Text(t('الإجمالي', 'Total'), style: hs)),
+            (11, Text(t('الطريقة', 'Method'), style: hs)),
+            (15, Text(t('الحالة', 'Status'), style: hs)),
+          ]),
         ),
-      ],
-      toolbarTrailing: AppButton.secondary(label: t('تصدير', 'Export'), icon: Icons.ios_share_rounded, size: AppButtonSize.sm, onPressed: orders.isEmpty ? null : onExport),
-      empty: AppEmpty(icon: Icons.receipt_long_rounded, title: t('لا طلبات', 'No orders'), message: t('تظهر هنا مشتريات المتجر.', 'Store purchases show up here.')),
-      columns: [
-        AppTableColumn.text(key: 'id', label: '#', width: 72, text: (o) => '#${o.id}'),
-        AppTableColumn.text(key: 'user', label: t('المشتري', 'Buyer'), primary: true, flex: 2, text: (o) => o.username == null ? o.userName : '${o.userName} · @${o.username}'),
-        AppTableColumn.text(key: 'items', label: t('العناصر', 'Items'), flex: 3, text: (o) => o.items.join((AppConfig.lang == 'ar' ? '، ' : ', '))),
-        AppTableColumn.text(key: 'total', label: t('الإجمالي', 'Total'), numeric: true, text: (o) => o.method == 'points' && o.pointsSpent != null ? t('${o.pointsSpent} نقطة', '${o.pointsSpent} pts') : money(o.total, o.currency)),
-        AppTableColumn.text(key: 'vat', label: t('الضريبة', 'VAT'), numeric: true, hideBelow: 900, text: (o) => money(o.vatAmount, o.currency)),
-        AppTableColumn.text(key: 'method', label: t('الطريقة', 'Method'), text: (o) => storeMethodLabel(o.method)),
-        AppTableColumn(
-          key: 'status',
-          label: t('الحالة', 'Status'),
-          cell: (context, o) => Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
-              AppStatusBadge(label: storeOrderStatusLabel(o.status), tone: storeOrderTone(o.status), dense: true),
-              if (o.needsRefund) AppStatusBadge(label: t('يحتاج استرداداً', 'Needs refund'), tone: AppTone.danger, icon: Icons.undo_rounded, dense: true),
+        for (final o in rows)
+          Container(
+            constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.md),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+            child: cells([
+              (9, Align(alignment: AlignmentDirectional.centerStart, child: Text('#${o.id}', textDirection: TextDirection.ltr, style: AppType.label(context).copyWith(color: c.textDark)))),
+              (
+                14,
+                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(o.userName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark)),
+                  if (o.username != null) Text('@${o.username}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                ]),
+              ),
+              (20, Text(o.items.join(AppConfig.lang == 'ar' ? '، ' : ', '), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark))),
+              (
+                12,
+                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(_total(o), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                  if (_totalLine(o).isNotEmpty) Text(_totalLine(o), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                ]),
+              ),
+              (11, Text(storeMethodLabel(o.method), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context))),
+              (15, _badges(o)),
             ]),
           ),
-        ),
-        AppTableColumn.text(key: 'created_at', label: t('التاريخ', 'Date'), hideBelow: 1100, text: (o) => shortDateTime(o.createdAt)),
-      ],
+      ]);
+    } else {
+      list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final o in rows)
+          Container(
+            padding: const EdgeInsets.all(AppSpace.sm),
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(child: Text(o.userName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
+                Text('#${o.id}', textDirection: TextDirection.ltr, style: AppType.meta(context)),
+              ]),
+              Text(o.items.join(AppConfig.lang == 'ar' ? '، ' : ', '), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              AppSpace.gapXs,
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: _badges(o)),
+                AppSpace.gapXs,
+                Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                  Text(_total(o), style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                  Text(storeMethodLabel(o.method), style: AppType.meta(context)),
+                ]),
+              ]),
+            ]),
+          ),
+      ]);
+    }
+    final more = widget.hasMore
+        ? Padding(
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: Center(
+              child: widget.loadingMore ? const AppBusySpinner() : TextButton(onPressed: widget.onLoadMore, child: Text('a2k_show_more'.tr)),
+            ),
+          )
+        : const SizedBox.shrink();
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.sm), child: head),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs), child: list),
+        more,
+        AppSpace.gapSm,
+      ]),
     );
   }
 }

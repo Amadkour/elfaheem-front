@@ -619,6 +619,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
       squiggle: 'sa_verify_squiggle'.tr,
       title: 'verification'.tr,
       subtitle: _isReg ? 'auth_verify_sub'.tr : 'auth_reset_code_sub'.tr,
+      header: false, // the body draws the step bar above its own heading (Stu1Auth verify)
       maxWidth: 480,
       builder: (context, isWide) => FadeTransition(
         opacity: _fadeAnimation,
@@ -626,7 +627,12 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_isReg) ...[
-              const ProgressBar(currentStep: 1, totalSteps: 3),
+              // the sign-up's last step: every segment filled, "Last step" on the end
+              Row(children: [
+                const Expanded(child: ProgressBar(currentStep: 2, totalSteps: 3)),
+                const SizedBox(width: AppSpace.sm),
+                Text('s7l_verify_last'.tr, style: AppType.label(context).copyWith(color: context.colors.textMedium)),
+              ]),
               const SizedBox(height: AppSpace.lg),
             ],
             _content(),
@@ -668,12 +674,6 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
     return 'reset_code_sent_neutral'.tr.replaceAll('{name}', '${String.fromCharCode(0x200E)}@$name');
   }
 
-  String get _sentHint => switch (_way) {
-    VerifyWay.sms => 'verification_code_sent_sms'.tr,
-    VerifyWay.whatsapp => 'verification_code_sent_whatsapp'.tr,
-    _ => 'verification_code_sent'.tr,
-  };
-
   Widget _content() {
     final way = _way ?? VerifyWay.email;
     final ways = _visibleWays;
@@ -691,28 +691,39 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
           ),
           const SizedBox(height: AppSpace.lg),
         ],
-        Center(child: VerifyWayHero(way: way)),
-        const SizedBox(height: AppSpace.md),
+        // the heading at the start: "Confirm your phone", then where the code went in one sentence
         AnimatedSwitcher(
           duration: AppMotion.of(context).base,
+          layoutBuilder: (current, previous) =>
+              Stack(alignment: AlignmentDirectional.topStart, children: [...previous, ?current]),
           child: Column(
             key: ValueKey('head-${way.name}-$link'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                link ? 'phone_link_title'.tr : 'enter_verification_code'.tr,
-                textAlign: TextAlign.center,
-                style: AppType.pageTitle(context),
+              Semantics(
+                header: true,
+                child: Text(
+                  link
+                      ? 'phone_link_title'.tr
+                      : !_isReg
+                          ? 'enter_verification_code'.tr
+                          : way.isPhone
+                              ? 's7l_verify_phone_title'.tr
+                              : 's7l_verify_email_title'.tr,
+                  style: AppType.pageTitle(context),
+                ),
               ),
               const SizedBox(height: AppSpace.xs),
               Text(
-                link ? 'phone_link_hint'.tr : (_destinationHidden ? _hiddenDestinationText : _sentHint),
-                textAlign: TextAlign.center,
-                style: AppType.body(context).copyWith(height: 1.5),
+                link
+                    ? 'phone_link_hint'.tr
+                    : _destinationHidden
+                        ? _hiddenDestinationText
+                        : 's7l_verify_sent'.tr
+                            .replaceAll('{n}', '$otpLength')
+                            .replaceAll('{to}', '${String.fromCharCode(0x2068)}$_destination${String.fromCharCode(0x2069)}'),
+                style: AppType.body(context).copyWith(color: context.colors.textMedium, height: 1.5),
               ),
-              if (!_destinationHidden) ...[
-                const SizedBox(height: AppSpace.sm),
-                VerifyDestinationChip(way: way, text: _destination),
-              ],
             ],
           ),
         ),
@@ -729,7 +740,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
           ),
           const SizedBox(height: AppSpace.lg),
         ],
-        AnimatedSize(
+        AuthAnimatedSize(
           duration: AppMotion.of(context).slow,
           curve: AppMotion.curve,
           alignment: Alignment.topCenter,
@@ -753,12 +764,15 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
           ),
         ),
 
-        const SizedBox(height: AppSpace.lg),
-        Text(
-          'verify_try_another_way'.tr,
-          textAlign: TextAlign.center,
-          style: AppType.meta(context),
-        ),
+        // "try another way above" only when there is another way to try
+        if (ways.length > 1) ...[
+          const SizedBox(height: AppSpace.lg),
+          Text(
+            'verify_try_another_way'.tr,
+            textAlign: TextAlign.center,
+            style: AppType.meta(context),
+          ),
+        ],
       ],
     );
   }
@@ -766,7 +780,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
   // ── code ways ────────────────────────────────────────────────────────────
 
   List<Widget> _buildCodeSection() => [
-    AnimatedSize(
+    AuthAnimatedSize(
       duration: AppMotion.of(context).base,
       child: _sending
           ? Padding(
@@ -912,36 +926,17 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
                 icon: Icon(Icons.refresh_rounded, size: AppIconSize.md, color: ink),
                 label: Text('resend'.tr, style: AppType.bodyStrong(context).copyWith(color: ink)),
               )
-            : Container(
+            : ConstrainedBox(
                 key: const ValueKey('timer'),
                 constraints: const BoxConstraints(minHeight: AppTouch.min),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-                decoration: BoxDecoration(
-                  color: c.inputBg,
-                  borderRadius: AppRadius.controlAll,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: AppIconSize.md,
-                      height: AppIconSize.md,
-                      child: CircularProgressIndicator(
-                        value: left / resendSeconds,
-                        strokeWidth: 2.4,
-                        color: (w ?? VerifyWay.email).brand,
-                        backgroundColor: c.divider,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpace.xs),
-                    Flexible(
-                      child: Text(
-                        'resend_in'.tr + _timerText,
-                        style: AppType.label(context)
-                            .copyWith(fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
-                      ),
-                    ),
-                  ],
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    's7l_verify_resend_in'.tr.replaceAll('{t}', _timerText),
+                    textAlign: TextAlign.center,
+                    style: AppType.label(context).copyWith(
+                        color: c.textMedium, fontFeatures: const [FontFeature.tabularFigures()]),
+                  ),
                 ),
               ),
       ),

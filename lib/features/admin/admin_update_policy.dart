@@ -28,12 +28,12 @@ const kUpdatePlatforms = ['android', 'ios', 'windows', 'macos', 'linux', 'web'];
 bool updateNeedsLink(String platform) => platform != 'web';
 
 String updatePlatformName(String platform) => switch (platform) {
-      'android' => 'Android',
-      'ios' => 'iOS',
+      'android' => t('أندرويد', 'Android'),
+      'ios' => t('آيفون', 'iOS'),
       'web' => t('الويب', 'Web'),
-      'windows' => 'Windows',
-      'macos' => 'macOS',
-      'linux' => 'Linux',
+      'windows' => t('ويندوز', 'Windows'),
+      'macos' => t('ماك', 'macOS'),
+      'linux' => t('لينكس', 'Linux'),
       _ => platform,
     };
 

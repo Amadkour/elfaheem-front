@@ -18,7 +18,8 @@ import '../../design/app_hero.dart' show AppHeroSurface;
 import '../../design/app_language_switch.dart';
 import '../../design/app_tokens.dart';
 import '../auth/auth_shell.dart' show AuthLangButton;
-import '../auth/auth_widgets.dart' show AuthButton;
+import '../../design/app_buttons.dart';
+import '../auth/auth_widgets.dart' show AuthBrandName, AuthLogoTile;
 import 'onboarding_store.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -62,7 +63,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final c = context.colors;
     final last = _index == _count - 1;
     final items = <_Slide>[
-      _Slide(icon: null, kicker: 'sa_ob_kicker1'.tr, title: 'ob_p1_title'.tr, body: 'ob_p1_body'.tr),
+      _Slide(icon: Icons.videocam_outlined, kicker: 'sa_ob_kicker1'.tr, title: 'ob_p1_title'.tr, body: 'ob_p1_body'.tr),
       _Slide(icon: Icons.verified_user_rounded, kicker: 'sa_ob_kicker2'.tr, title: 'ob_p2_title'.tr, body: 'ob_p2_body'.tr),
       _Slide(icon: Icons.explore_rounded, kicker: 'sa_ob_kicker3'.tr, title: 'ob_p3_title'.tr, body: 'ob_p3_body'.tr),
     ];
@@ -72,79 +73,96 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         backgroundColor: c.kit.deep,
         body: AppHeroSurface(
           child: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: AppWidth.form.max),
-                child: Column(children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      Flexible(
-                        child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Visibility(
-                        visible: _index == 0,
-                        maintainSize: true,
-                        maintainAnimation: true,
-                        maintainState: true,
-                        child: AuthLangButton(
-                          arabic: AppConfig.lang == 'ar',
-                          onHero: true,
-                          onTap: () => (widget.onLanguage ?? (v) => switchAppLanguage(context, v))(AppConfig.lang == 'ar' ? 'en' : 'ar'),
-                        ),
-                      ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpace.xs),
-                      if (!last)
-                        TextButton(
-                          onPressed: _finish,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(AppTouch.min, AppTouch.min),
-                            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-                            foregroundColor: c.onHero,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
-                              side: BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline),
+            child: Column(children: [
+              // the brand at the reading start, the language (first page) and Skip at the end (the design's top row)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
+                child: Row(children: [
+                  const AuthLogoTile(size: AppTouch.min - AppSpace.xs, hero: true),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(child: AuthBrandName(ink: c.onHero, muted: c.onHeroMuted)),
+                  const SizedBox(width: AppSpace.xs),
+                  // the switches never push the row past a narrow phone: they scale down before they overflow
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (_index == 0)
+                          AuthLangButton(
+                            arabic: AppConfig.lang == 'ar',
+                            onHero: true,
+                            onTap: () =>
+                                (widget.onLanguage ?? (v) => switchAppLanguage(context, v))(AppConfig.lang == 'ar' ? 'en' : 'ar'),
+                          ),
+                        if (!last) ...[
+                          const SizedBox(width: AppSpace.xxs),
+                          TextButton(
+                            onPressed: _finish,
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(AppTouch.min, AppTouch.min),
+                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                              foregroundColor: c.onHero,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                                side: BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline),
+                              ),
                             ),
+                            child: Text('ob_skip'.tr,
+                                style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.onHero)),
                           ),
-                          child: Text('ob_skip'.tr, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.onHero)),
-                        ),
-                    ]),
-                  ),
-                  Expanded(
-                    child: PageView.builder(
-                      controller: _pages,
-                      itemCount: _count,
-                      onPageChanged: (i) => setState(() => _index = i),
-                      itemBuilder: (_, i) => _SlideView(slide: items[i]),
+                        ],
+                      ]),
                     ),
-                  ),
-                  Semantics(
-                    label: 'ob_page_of'.tr.replaceAll('{n}', '${_index + 1}').replaceAll('{total}', '$_count'),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      for (var i = 0; i < _count; i++)
-                        AnimatedContainer(
-                          duration: AppMotion.of(context).slow,
-                          curve: AppMotion.curve,
-                          margin: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-                          height: AppSpace.xs,
-                          width: i == _index ? AppSpace.xl : AppSpace.xs,
-                          decoration: BoxDecoration(
-                            color: i == _index ? c.kit.accent(AppAccent.sun).color : c.heroGlassBorder,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                        ),
-                    ]),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(AppSpace.md),
-                    child: AuthButton(label: last ? 'ob_start'.tr : 'ob_next'.tr, onPressed: _next),
                   ),
                 ]),
               ),
-            ),
+              // the art, the words, the dots and Next as ONE centred group with calm room under it
+              Expanded(
+                flex: 5,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: AppWidth.form.max),
+                  child: PageView.builder(
+                    controller: _pages,
+                    itemCount: _count,
+                    onPageChanged: (i) => setState(() => _index = i),
+                    itemBuilder: (_, i) => _SlideView(slide: items[i]),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpace.md),
+              Semantics(
+                label: 'ob_page_of'.tr.replaceAll('{n}', '${_index + 1}').replaceAll('{total}', '$_count'),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  for (var i = 0; i < _count; i++)
+                    AnimatedContainer(
+                      duration: AppMotion.of(context).slow,
+                      curve: AppMotion.curve,
+                      margin: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+                      height: AppSpace.xs,
+                      width: i == _index ? AppSpace.xl : AppSpace.xs,
+                      decoration: BoxDecoration(
+                        color: i == _index ? c.kit.accent(AppAccent.sun).color : c.heroGlassBorder,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                    ),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpace.md),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: AppWidth.strip),
+                  child: AppButton.hot(
+                    key: const ValueKey('onboarding.next'),
+                    expand: true,
+                    size: AppButtonSize.lg,
+                    label: last ? 'ob_start'.tr : 'ob_next'.tr,
+                    onPressed: _next,
+                  ),
+                ),
+              ),
+              const Spacer(),
+            ]),
           ),
         ),
       ),
@@ -177,14 +195,19 @@ class _SlideView extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: box.maxHeight),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.end, // the words sit right above the dots
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ExcludeSemantics(
                   child: SizedBox(
                     height: art,
                     child: CustomPaint(
-                      painter: _OrbitPainter(color: c.onHero.withValues(alpha: 0.28), disc: disc),
+                      painter: _OrbitPainter(
+                        color: c.onHero.withValues(alpha: 0.28),
+                        disc: disc,
+                        dotA: c.kit.accent(AppAccent.sun).color,
+                        dotB: c.kit.accent(AppAccent.sky).color,
+                      ),
                       child: Stack(alignment: Alignment.center, children: [
                         Container(
                           width: disc,
@@ -286,10 +309,13 @@ class _OrbitChip extends StatelessWidget {
 
 /// Two dashed orbits around the disc: the page's one drawn detail, in the faint on-hero ink.
 class _OrbitPainter extends CustomPainter {
-  const _OrbitPainter({required this.color, required this.disc});
+  const _OrbitPainter({required this.color, required this.disc, required this.dotA, required this.dotB});
 
   final Color color;
   final double disc;
+
+  /// The two small planets riding the orbits (the design's sun dot on the outer one, the sky dot on the inner one).
+  final Color dotA, dotB;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -306,8 +332,11 @@ class _OrbitPainter extends CustomPainter {
         canvas.drawArc(Rect.fromCircle(center: centre, radius: r), a, b - a, false, paint);
       }
     }
+    final outer = disc * 0.5 + AppSpace.xxl + AppSpace.lg, inner = disc * 0.5 + AppSpace.xl;
+    canvas.drawCircle(centre + Offset.fromDirection(-math.pi * 0.36, outer), AppSpace.xs, Paint()..color = dotA);
+    canvas.drawCircle(centre + Offset.fromDirection(-math.pi * 0.78, inner), AppSpace.xs, Paint()..color = dotB);
   }
 
   @override
-  bool shouldRepaint(_OrbitPainter old) => old.color != color || old.disc != disc;
+  bool shouldRepaint(_OrbitPainter old) => old.color != color || old.disc != disc || old.dotA != dotA || old.dotB != dotB;
 }

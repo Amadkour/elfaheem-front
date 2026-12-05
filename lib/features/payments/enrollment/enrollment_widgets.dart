@@ -4,7 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_area.dart' show AppArea;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppAreaScope, AppCard, AppCardVariant, AppSuccess;
+import 'package:flutter_education_app/design/app_kit.dart' show AppAreaScope, AppCard, AppCardVariant, AppHero, AppHeroOverlap, AppSuccess;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show BurstMoment;
 import 'package:flutter_education_app/design/app_badges.dart' show appInkOn, appTintOn;
 import 'package:flutter_education_app/design/app_buttons.dart';
@@ -305,7 +305,16 @@ class PaymentResultView extends StatelessWidget {
     required this.onPrimary,
     this.secondaryLabel,
     this.onSecondary,
+    this.hero,
+    this.steps,
   });
+
+  /// Waiting on a receipt (Stu2Money state=review): what happens next as a short timeline under the message.
+  final Widget? steps;
+
+  /// The course's hero ("You enrolled in · Maths 2 · with Mr Majed", Stu2Money screen=enroll states): the result
+  /// card rides up over its edge. Null: the card alone, centred.
+  final Widget? hero;
 
   @override
   Widget build(BuildContext context) {
@@ -315,13 +324,41 @@ class PaymentResultView extends StatelessWidget {
         : AppButton.ghost(label: secondaryLabel!, onPressed: onSecondary, expand: true);
     final Widget body;
     if (kind == ResultKind.success) {
-      body = AppSuccess(
+      final success = AppSuccess(
         title: title,
         message: message,
         actionLabel: primaryLabel,
         onAction: onPrimary,
         burst: BurstMoment.bookingConfirmed,
         secondary: secondary,
+      );
+      body = hero == null ? success : AppCard(child: success);
+    } else if (hero != null) {
+      // under the course hero: a white card with the toned mark (the tint stays on the mark, the card stays calm)
+      final tone = kind == ResultKind.pending ? c.kit.warn : c.kit.error;
+      final icon = kind == ResultKind.pending ? Icons.hourglass_top_rounded : Icons.error_outline_rounded;
+      body = AppCard(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Center(
+            child: Semantics(
+              liveRegion: true,
+              child: Container(
+                width: AppTouch.primary * 2,
+                height: AppTouch.primary * 2,
+                decoration: BoxDecoration(color: tone.tint, shape: BoxShape.circle),
+                child: Icon(icon, color: tone.ink, size: AppIconSize.hero),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+          Text(title, textAlign: TextAlign.center, style: AppType.pageTitle(context)),
+          const SizedBox(height: AppSpace.xs),
+          Text(message, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.textMedium)),
+          if (steps != null) ...[const SizedBox(height: AppSpace.md), steps!],
+          const SizedBox(height: AppSpace.lg),
+          AppButton.hot(label: primaryLabel, onPressed: onPrimary, expand: true),
+          if (secondary != null) ...[const SizedBox(height: AppSpace.xs), secondary],
+        ]),
       );
     } else {
       final tone = kind == ResultKind.pending ? c.kit.warn : c.kit.error;
@@ -351,9 +388,90 @@ class PaymentResultView extends StatelessWidget {
         ]),
       );
     }
+    final h = hero;
+    if (h != null) {
+      return ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
+        AppHeroOverlap(hero: h, body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: body)),
+      ]);
+    }
     return Center(child: SingleChildScrollView(padding: const EdgeInsets.all(AppSpace.md), child: body));
   }
 }
+
+/// A receipt under review (Stu2Money state=review): Sent → We check it → The course opens, the done step ticked,
+/// the current one numbered in the warning tone, the next one plain, joined by a short rail.
+class ReceiptReviewSteps extends StatelessWidget {
+  const ReceiptReviewSteps({super.key, this.current = 1});
+
+  /// 0 sent, 1 checking, 2 open.
+  final int current;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final warn = c.kit.warn;
+    final steps = [
+      ('sd2_review_s1'.tr, 'sd2_review_s1_d'.tr),
+      ('sd2_review_s2'.tr, 'sd2_review_s2_d'.tr),
+      ('sd2_review_s3'.tr, 'sd2_review_s3_d'.tr),
+    ];
+    final lastStep = steps.length - 1;
+    return Container(
+      padding: AppSpace.card,
+      decoration: BoxDecoration(color: warn.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < steps.length; i++)
+          Semantics(
+            container: true,
+            label: '${i + 1}. ${steps[i].$1}, ${steps[i].$2}',
+            child: ExcludeSemantics(
+              child: IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Column(children: [
+                    Container(
+                      width: AppIconSize.xl,
+                      height: AppIconSize.xl,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i < current ? c.kit.ok.color : (i == current ? warn.color : c.cardBg),
+                      ),
+                      child: i < current
+                          ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero)
+                          : Text(appDigits('${i + 1}'),
+                              style: AppType.label(context).copyWith(
+                                  color: i == current ? appInkOn(context, c.textDark, warn.color) : c.textDark, fontWeight: FontWeight.w700)),
+                    ),
+                    if (i < steps.length - 1)
+                      Expanded(child: Container(width: AppBorder.strong, color: warn.color)),
+                  ]),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: i < lastStep ? AppSpace.md : AppSpace.xxs),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text(steps[i].$1, style: AppType.bodyStrong(context)),
+                        Text(steps[i].$2, style: AppType.meta(context)),
+                      ]),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// The course hero over an enrolment result (Stu2Money screen=enroll): [kicker] ("You enrolled in"), the course's
+/// title and "with" its teacher.
+Widget enrollResultHero({required String kicker, required String course, String? teacher}) => AppHero(
+      kicker: kicker,
+      title: course,
+      subtitle: teacher == null || teacher.isEmpty ? null : 'sc_enroll_with'.tr.replaceAll('{name}', teacher),
+      wipe: false,
+    );
 
 /// Copy for the three result kinds, shared so both flows say the same thing.
 class ResultCopy {

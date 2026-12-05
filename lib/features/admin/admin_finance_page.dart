@@ -21,6 +21,7 @@ import 'package:flutter_education_app/core/entities/entity_ref.dart' show Entity
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/utils/widget/paged_progress.dart';
 // ⚠ adjust this path to wherever swipe_request_card.dart lives in your project (the file the
 // transfer / device-request screens already import).
@@ -32,6 +33,7 @@ import 'admin_bulk.dart';
 import 'admin_common.dart' hide StatusChip;
 import 'admin_page.dart';
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_k.dart' show showSupReason, showSupReceipt;
 import 'admin_premium_widgets.dart' show AdminPalette;
 import 'admin_finance_provider.dart';
 import 'admin_fees_page.dart';
@@ -507,7 +509,9 @@ class _PendingTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<AdminFinanceProvider>();
-    final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
+    final width = MediaQuery.sizeOf(context).width;
+    final gutter = AppSpace.gutter(width);
+    final per = width >= Breakpoints.desktop ? 3 : (width >= Breakpoints.mobile ? 2 : 1);
 
     Widget content;
     if (l.loading && l.items.isEmpty) {
@@ -543,20 +547,28 @@ class _PendingTab extends StatelessWidget {
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsetsDirectional.fromSTEB(gutter, AppSpace.xxs, gutter, AppSpace.xxl + AppSpace.xl),
-            itemCount: l.items.length + 1,
+            itemCount: (per > 1 ? (l.items.length / per).ceil() : l.items.length) + 1,
             itemBuilder: (_, i) {
-              if (i == l.items.length) {
+              final rows = per > 1 ? (l.items.length / per).ceil() : l.items.length;
+              if (i < rows && per > 1) {
+                // the reference's grid of transfer cards: [per] to a row, top aligned
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.md),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    for (var j = i * per; j < i * per + per; j++) ...[
+                      if (j > i * per) AppSpace.gapMd,
+                      Expanded(child: j < l.items.length ? _pendingItem(l.items[j], grid: true) : const SizedBox.shrink()),
+                    ],
+                  ]),
+                );
+              }
+              if (i == rows) {
                 if (l.moreError != null) {
                   return AppErrorState(compact: true, message: l.moreError, onRetry: () => p.loadMore(0));
                 }
                 return PagedListFooter(loadingMore: l.loadingMore, hasMore: l.items.length < l.total);
               }
-              final item = l.items[i];
-              if (item['pending_review'] == true) return _SwipePending(item: item);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                child: _PaymentCard(item: item),
-              );
+              return _pendingItem(l.items[i]);
             },
           ),
         ),
@@ -582,6 +594,15 @@ class _PendingTab extends StatelessWidget {
       ],
     );
   }
+}
+
+/// One row of the Pending tab: a transfer waiting for review swipes (or uses its buttons); anything else is a plain card.
+Widget _pendingItem(Map<String, dynamic> item, {bool grid = false}) {
+  if (item['pending_review'] == true) return _SwipePending(item: item);
+  return Padding(
+    padding: EdgeInsets.only(bottom: grid ? 0 : AppSpace.sm),
+    child: _PaymentCard(item: item),
+  );
 }
 
 class _SwipeHint extends StatelessWidget {
@@ -1112,11 +1133,14 @@ class _SwipePending extends StatelessWidget {
 
   Future<bool> _reject(BuildContext context) async {
     final p = context.read<AdminFinanceProvider>();
-    final reason = await showReasonDialog(
+    // SupFinance reject (reference row 018): the question names the student, the ready reasons as chips
+    final name = asStr(asMap(item['student'])['name']);
+    final reason = await showSupReason(
       context,
-      title: t('سبب الرفض', 'Reason for rejection'),
-      hint: t('اكتب السبب ليراه الطالب', 'Write the reason the student will see'),
-      quickReasons: [
+      title: name.isEmpty ? 'a2k_pay_reject_q0'.tr : 'a2k_pay_reject_q'.tr.replaceAll('{name}', name),
+      line: 'a2k_pay_reject_line'.tr,
+      confirmLabel: 'a2k_pay_reject_ok'.tr,
+      reasons: [
         t('الإيصال غير واضح', 'The receipt is not clear'),
         t('المبلغ غير مطابق', 'The amount does not match'),
         t('لم يصلنا التحويل', 'We did not receive the transfer'),
@@ -1201,6 +1225,10 @@ class _PaymentCardState extends State<_PaymentCard> {
     final refunds = paymentRefundFigures(p);
     // an older server sends no refundable_amount: then the button stays as before (any completed payment)
     final canRefund = p['refundable_amount'] == null || (refunds.refundable ?? 0) > 0.0001;
+    final details = _details(context, p, student, teacher, currency, fees);
+    if (widget.ctl != null) {
+      return _transfer(context, p, student, courseName, proof, currency, details);
+    }
 
     return RequestCardShell(
       accent: color,
@@ -1323,6 +1351,17 @@ class _PaymentCardState extends State<_PaymentCard> {
             ),
           ],
 
+          ...details,
+        ],
+      ),
+    );
+  }
+
+  /// "Show details" and the full record under it (every field the server sends).
+  List<Widget> _details(BuildContext context, Map<String, dynamic> p, Map<String, dynamic> student,
+      Map<String, dynamic> teacher, String currency, Map<String, dynamic>? fees) {
+    final c = context.colors;
+    return [
           // ── details toggle ────────────────────────────────────────────────
           GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -1369,6 +1408,135 @@ class _PaymentCardState extends State<_PaymentCard> {
               ),
             ),
           ),
+    ];
+  }
+
+  /// A transfer waiting for review (the reference's card): who and which course with the time, the receipt with
+  /// the amount, amount / plan / sender / reference, then "approve and activate" and "reject".
+  Widget _transfer(BuildContext context, Map<String, dynamic> p, Map<String, dynamic> student, String courseName,
+      Map<String, dynamic>? proof, String currency, List<Widget> details) {
+    final c = context.colors;
+    final ctl = widget.ctl!;
+    final amount = money(asDouble(p['amount']), currency);
+    final url = asStr(proof?['image_url']);
+    final sender = [asStr(proof?['sender_name']), if (asStr(proof?['sender_phone']).isNotEmpty) ltrIsolate(asStr(proof?['sender_phone']))]
+        .where((e) => e.isNotEmpty)
+        .join(t('، ', ', '));
+    final reference = asStr(proof?['transfer_reference']).isNotEmpty ? asStr(proof?['transfer_reference']) : asStr(p['transaction_id']);
+    Widget kv(String label, Widget value) => Padding(
+          padding: const EdgeInsets.only(top: AppSpace.xs),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: AppSpace.xxxl + AppSpace.xs, child: Text(label, style: AppType.meta(context))),
+            AppSpace.gapXs,
+            Expanded(child: value),
+          ]),
+        );
+    Text strong(String v, {bool big = false}) => Text(v.isEmpty ? '—' : v,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: (big ? AppType.bodyStrong(context) : AppType.label(context)).copyWith(color: c.textDark, fontWeight: big ? FontWeight.w800 : FontWeight.w600));
+
+    return RequestCardShell(
+      accent: c.cardBg,
+      busy: ctl.busy,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // ── who · course · when ──────────────────────────────────────────
+          Row(children: [
+            _Avatar(name: asStr(student['name']), url: asStrOrNull(student['image_url'])),
+            AppSpace.gapSm,
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(asStr(student['name'], '—'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+                Text(courseName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              ]),
+            ),
+            AppSpace.gapXs,
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                child: Text(shortDate(asStrOrNull(p['created_at'])), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              ),
+            ),
+          ]),
+          AppSpace.gapSm,
+          // ── the receipt: its kind, the picture (tap to zoom) and the amount ──
+          Container(
+            padding: const EdgeInsets.all(AppSpace.sm),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              border: Border.all(color: c.divider, width: AppBorder.hairline),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Text('${t('إيصال', 'Receipt')} ${_methodLabel(asStrOrNull(p['method']))}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+              AppSpace.gapXs,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                child: SizedBox(
+                  height: AppSpace.xxxl + AppSpace.xl,
+                  child: url.isEmpty
+                      ? ColoredBox(color: c.inputBg, child: Icon(Icons.receipt_long_rounded, color: c.textLight))
+                      : Image.network(url, fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => ColoredBox(color: c.inputBg, child: Icon(Icons.broken_image_rounded, color: c.textLight))),
+                ),
+              ),
+              AppSpace.gapXs,
+              Row(children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(amount, style: AppType.figure(context).copyWith(color: context.colors.kit.ok.ink)),
+                  ),
+                ),
+                AppSpace.gapXs,
+                IconButton.filled(
+                  tooltip: t('عرض الإيصال', 'View the receipt'),
+                  onPressed: url.isEmpty
+                      ? null
+                      : () => _showImage(context, url, [asStr(student['name']), if (reference.isNotEmpty) reference].join(t('، ', ', '))),
+                  icon: const Icon(Icons.search_rounded, size: AppIconSize.sm),
+                  style: IconButton.styleFrom(
+                    backgroundColor: c.heroShade,
+                    foregroundColor: c.onHero,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+          // ── amount · plan · sender · reference ───────────────────────────
+          kv(t('المبلغ', 'Amount'), strong(amount)),
+          if (asStr(p['plan']).isNotEmpty) kv(t('الخطة', 'Plan'), strong(_planLabel(asStrOrNull(p['plan'])))),
+          kv(t('المُرسِل', 'Sender'), strong(sender)),
+          kv(t('المرجع', 'Reference'), strong(reference, big: true)),
+          AppSpace.gapMd,
+          // ── approve and activate · reject ────────────────────────────────
+          LayoutBuilder(builder: (context, box) {
+            final approve = AppButton.primary(
+              label: t('اعتمد وفعّل', 'Approve and activate'),
+              icon: Icons.check_rounded,
+              expand: true,
+              onPressed: ctl.busy ? null : ctl.approve,
+            );
+            final reject = AppButton.danger(
+              label: t('رفض', 'Reject'),
+              dangerOutline: true,
+              expand: box.maxWidth < AppWidth.chip * 1.75,
+              onPressed: ctl.busy ? null : ctl.reject,
+            );
+            // a very narrow card (a small phone with large text) stacks the two
+            if (box.maxWidth < AppWidth.chip * 1.75) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [approve, AppSpace.gapXs, reject]);
+            }
+            return Row(children: [Expanded(child: approve), AppSpace.gapSm, reject]);
+          }),
+          ...details,
         ],
       ),
     );
@@ -1704,55 +1872,7 @@ class _Kv extends StatelessWidget {
 // Full-screen image viewer (pinch to zoom)
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// The receipt sheet (SupFinance receipt, reference row 019): zoom in place, Open in browser, Copy link, Rotate.
 void _showImage(BuildContext context, String url, String title) {
-  Navigator.of(context).push(
-    MaterialPageRoute(
-      fullscreenDialog: true,
-      builder: (_) => _ImageViewer(url: url, title: title),
-    ),
-  );
-}
-
-class _ImageViewer extends StatelessWidget {
-  const _ImageViewer({required this.url, required this.title});
-
-  final String url;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Scaffold(
-      backgroundColor: c.heroShade,
-      appBar: AppHeader(
-        title: title,
-        actions: [
-          IconButton(
-            tooltip: t('نسخ الرابط', 'Copy link'),
-            icon: const Icon(Icons.link_rounded),
-            onPressed: () => _copy(url),
-          ),
-          IconButton(
-            tooltip: t('فتح في المتصفح', 'Open in browser'),
-            icon: const Icon(Icons.open_in_new_rounded),
-            onPressed: () => _openUrl(url),
-          ),
-        ],
-      ),
-      body: Center(
-        child: InteractiveViewer(
-          minScale: 1,
-          maxScale: 5,
-          child: Image.network(
-            url,
-            fit: BoxFit.contain,
-            loadingBuilder: (_, child, prog) => prog == null
-                ? child
-                : Center(child: CircularProgressIndicator(color: c.onHero)),
-            errorBuilder: (_, _, _) => Icon(Icons.broken_image_rounded, color: c.onHeroMuted, size: 64),
-          ),
-        ),
-      ),
-    );
-  }
+  showSupReceipt(context, url: url, subtitle: title);
 }

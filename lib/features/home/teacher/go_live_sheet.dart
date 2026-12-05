@@ -91,11 +91,14 @@ class GoLiveButton extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.xs),
                 child: Center(
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: ink))),
                     const SizedBox(width: AppSpace.sm),
                     dot,
                   ]),
+                  ),
                 ),
               ),
             ),

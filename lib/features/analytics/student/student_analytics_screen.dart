@@ -28,6 +28,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
 import 'package:flutter_education_app/features/analytics/analytics_summary.dart';
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon, courseSubjectKeyOf;
 import 'package:flutter_education_app/features/analytics/analytics_summary_ui.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_models.dart';
 import 'package:flutter_education_app/features/attendance/analysis/student/student_attendance_model.dart';
@@ -252,6 +253,18 @@ class _StudentAnalyticsViewState extends State<_StudentAnalyticsView> with Autom
         kicker: _kicker(prov),
         title: appDigits('sc_an_headline'.tr.replaceAll('{word}', word).replaceAll('{n}', '$good').replaceAll('{m}', '${facts.length}')),
         squiggle: word,
+        // wide only: "My full profile" on the hero's end (the same page as the courses card's link)
+        trailing: p == null
+            ? null
+            : ParentComponent(
+                featureKey: 'data_lab.my_profile',
+                child: AppChip(
+                  label: 'sc_an_full_profile'.tr,
+                  icon: Icons.person_outline_rounded,
+                  onHero: true,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentAnalyticsProfileScreen.forStudent())),
+                ),
+              ),
         stats: [
           AppHeroStat(icon: Icons.trending_up_rounded, value: '${(totals.value(AnMetric.progress) ?? 0).round()}%', label: anMetricLabel(AnMetric.progress)),
           if (p != null && totals.value(AnMetric.attendance) != null)
@@ -376,17 +389,17 @@ class _StudentAnalyticsViewState extends State<_StudentAnalyticsView> with Autom
             ],
           );
 
-    final main = <Widget>[?forYou, courses];
-    final side = <Widget>[tiles, ?exams];
+    // wide (Stu2Analysis): "For you now" and the latest results in the start column, "Your courses" wider at the end
+    final side = <Widget>[?forYou, ?exams, tiles];
     final gutter = wide ? AppSpace.lg : AppSpace.md;
     final content = wide
         ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(flex: 3, child: Column(children: [for (final w in main) ...[w, AppSpace.gapMd]])),
-            SizedBox(width: gutter),
             Expanded(flex: 2, child: Column(children: [for (final w in side) ...[w, AppSpace.gapMd]])),
+            SizedBox(width: gutter),
+            Expanded(flex: 3, child: courses),
           ])
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final w in [...main, ...side]) ...[w, AppSpace.gapMd],
+            for (final w in [?forYou, courses, tiles, ?exams]) ...[w, AppSpace.gapMd],
           ]);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.xl),
@@ -418,7 +431,8 @@ class ScCourseBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
         child: Row(children: [
-          AppIconBox(icon: Icons.menu_book_rounded, tone: sub.tone, solid: true),
+          // the subject's own glyph (Stu2Analysis: a calculator for maths, an atom for physics …)
+          AppIconBox(icon: courseSubjectIcon(courseSubjectKeyOf(title)), tone: sub.tone, solid: true),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

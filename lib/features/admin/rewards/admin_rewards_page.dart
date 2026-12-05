@@ -28,6 +28,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import '../admin_common.dart' show t;
 import '../admin_points_page.dart' show AdminPointsPage;
 import '../sup/sup_kit.dart';
+import '../sup/sup_parts_d.dart' show SupGlyph, SupGrid;
 import 'admin_rewards_api.dart';
 import 'reward_course_picker.dart';
 
@@ -194,21 +195,48 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
   final _visited = <int>{0};
   int _tab = 0;
 
+  // the hero's figures: rules from the rules tab, the two counts from one small page each
+  int? _rulesOn, _rulesAll, _couponsActive, _refsPending;
+
+  /// The tabs in the reference's order (SupPricing 032-037).
+  static const _tRules = 0, _tCoupons = 1, _tChampions = 2, _tReferrals = 3;
+
+  @override
+  void initState() {
+    super.initState();
+    _counts();
+  }
+
+  Future<void> _counts() async {
+    try {
+      final r = await Future.wait([_api.coupons(status: 'active', limit: 1), _api.referrals(status: 'pending', limit: 1)]);
+      if (!mounted) return;
+      setState(() {
+        _couponsActive = r[0].total;
+        _refsPending = r[1].total;
+      });
+    } catch (_) {
+      // the figures are a summary: a failure leaves them out, the tabs say what went wrong
+    }
+  }
+
   void _refresh() {
+    _counts();
     switch (_tab) {
-      case 0:
+      case _tRules:
         _rules.currentState?._load();
-      case 1:
+      case _tChampions:
         _champions.currentState?._load();
-      case 2:
+      case _tCoupons:
         _coupons.currentState?._load();
-      default:
+      case _tReferrals:
         _referrals.currentState?._load();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final on = _rulesOn, all = _rulesAll, coupons = _couponsActive, refs = _refsPending;
     return BasePage(
       key: const ValueKey(kAdminRewardsFeatureKey),
       child: SupPage(
@@ -219,17 +247,28 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
         helpPageId: 'admin.rewards',
         onRefresh: _refresh,
         actions: [
-          SupHeroButton(
-            label: 'a2_points_wallets'.tr,
-            icon: Icons.stars_rounded,
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminPointsPage())),
+          AppButton.hot(
+            key: const ValueKey('admin.rewards.rules.add'),
+            label: t('قاعدة جديدة', 'New rule'),
+            icon: Icons.add_rounded,
+            onPressed: () {
+              if (_tab != _tRules) setState(() => _tab = _tRules);
+              _rules.currentState?.add();
+            },
           ),
+        ],
+        stats: [
+          if (on != null && all != null)
+            AppHeroStat(value: 'a2i_n_of_m'.tr.replaceAll('{n}', '$on').replaceAll('{m}', '$all'), label: 'a2i_rules_on'.tr),
+          if (coupons != null) AppHeroStat(value: '$coupons', label: 'a2i_coupons_active'.tr),
+          if (refs != null) AppHeroStat(value: '$refs', label: 'a2i_refs_review'.tr),
         ],
         tabs: [
           supTab(t('القواعد', 'Rules')),
-          supTab(t('الأبطال', 'Champions')),
           supTab(t('القسائم', 'Coupons')),
-          supTab(t('الدعوات', 'Referrals')),
+          supTab(t('الأبطال', 'Champions')),
+          supTab(t('الدعوات', 'Referrals'), count: refs),
+          supTab('a2i_points_tab'.tr),
         ],
         tab: _tab,
         onTab: (i) => setState(() {
@@ -237,13 +276,77 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
           _visited.add(i);
         }),
         body: SupTabStack(index: _tab, children: [
-          _RulesTab(key: _rules, api: _api),
-          _visited.contains(1) ? _ChampionsTab(key: _champions, api: _api) : const SizedBox.shrink(),
-          _visited.contains(2) ? _CouponsTab(key: _coupons, api: _api) : const SizedBox.shrink(),
-          _visited.contains(3) ? _ReferralsTab(key: _referrals, api: _api) : const SizedBox.shrink(),
+          _RulesTab(key: _rules, api: _api, onLoaded: (n, m) => setState(() {
+            _rulesOn = n;
+            _rulesAll = m;
+          })),
+          _visited.contains(_tCoupons) ? _CouponsTab(key: _coupons, api: _api) : const SizedBox.shrink(),
+          _visited.contains(_tChampions) ? _ChampionsTab(key: _champions, api: _api) : const SizedBox.shrink(),
+          _visited.contains(_tReferrals) ? _ReferralsTab(key: _referrals, api: _api) : const SizedBox.shrink(),
+          const RewardsPointsTab(),
         ]),
       ),
     );
+  }
+}
+
+/// The Points tab (SupPricing 037): what each of the student's balances is, and the way to the Points & wallets
+/// page (top-ups, balances, the package and minutes settings).
+class RewardsPointsTab extends StatelessWidget {
+  const RewardsPointsTab({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tiles = <(IconData, KitTone, String, String)>[
+      (Icons.monetization_on_outlined, c.kit.warn, 'a2i_bal_points'.tr, 'a2i_bal_points_line'.tr),
+      (Icons.star_border_rounded, c.kit.accent(AppAccent.grape), 'a2i_bal_coins'.tr, 'a2i_bal_coins_line'.tr),
+      (Icons.trending_up_rounded, c.kit.accent(AppAccent.sky), 'a2i_bal_rank'.tr, 'a2i_bal_rank_line'.tr),
+      (Icons.card_giftcard_rounded, c.kit.ok, 'a2i_bal_coupons'.tr, 'a2i_bal_coupons_line'.tr),
+    ];
+    return ListView(padding: SupPage.bodyPadding(context), children: [
+      AppCard(
+        padding: const EdgeInsets.all(AppSpace.lg - AppSpace.xxs),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Text('a2i_bal_title'.tr, style: AppType.section(context)),
+          AppSpace.gapSm,
+          SupGrid(columns: 4, min: AppWidth.reading.max * .8, gap: AppSpace.sm, children: [
+            for (final (icon, tone, title, line) in tiles)
+              Container(
+                padding: const EdgeInsets.all(AppSpace.md),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.tile),
+                  border: Border.all(color: c.divider, width: AppBorder.strong),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  SupGlyph(icon, tone),
+                  AppSpace.gapSm,
+                  Text(title, style: AppType.bodyStrong(context)),
+                  Text(line, style: AppType.meta(context)),
+                ]),
+              ),
+          ]),
+        ]),
+      ),
+      AppSpace.gapMd,
+      AppCard(
+        padding: const EdgeInsets.all(AppSpace.lg - AppSpace.xxs),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Text('a2_points_wallets'.tr, style: AppType.section(context)),
+          const SizedBox(height: AppSpace.xxs),
+          Text('a2i_points_page_line'.tr, style: AppType.meta(context)),
+          AppSpace.gapSm,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.secondary(
+              label: 'a2i_points_open'.tr,
+              icon: Icons.stars_rounded,
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminPointsPage())),
+            ),
+          ),
+        ]),
+      ),
+    ]);
   }
 }
 
@@ -388,8 +491,11 @@ Widget _stateBody({required bool loading, String? error, VoidCallback? onRetry, 
 // ═════════════════════════════════════════════════════════════════════════════
 
 class _RulesTab extends StatefulWidget {
-  const _RulesTab({super.key, required this.api});
+  const _RulesTab({super.key, required this.api, this.onLoaded});
   final AdminRewardsApi api;
+
+  /// (switched on, all) after every load and toggle: the hero's figure.
+  final void Function(int on, int all)? onLoaded;
 
   @override
   State<_RulesTab> createState() => _RulesTabState();
@@ -422,6 +528,7 @@ class _RulesTabState extends State<_RulesTab> with AutomaticKeepAliveClientMixin
         _items = r;
         _loading = false;
       });
+      _tell();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -431,6 +538,11 @@ class _RulesTabState extends State<_RulesTab> with AutomaticKeepAliveClientMixin
     }
   }
 
+  void _tell() => widget.onLoaded?.call(_items.where((x) => x.active).length, _items.length);
+
+  /// The hero's "New rule".
+  Future<void> add() => _edit();
+
   Future<void> _toggle(RewardRule r, bool on) async {
     final id = r.id;
     if (id == null) return;
@@ -439,6 +551,7 @@ class _RulesTabState extends State<_RulesTab> with AutomaticKeepAliveClientMixin
       final saved = await widget.api.updateRule(id, r.copyWith(active: on));
       if (!mounted) return;
       setState(() => _items = [for (final x in _items) x.id == id ? saved : x]);
+      _tell();
       showAppNotice(on ? t('القاعدة تعمل الآن', 'The rule is on') : t('أُوقفت القاعدة', 'The rule is off'));
     } catch (e) {
       showAppNotice(rewardsAdminErrorText(e), error: true);
@@ -491,6 +604,7 @@ class _RulesTabState extends State<_RulesTab> with AutomaticKeepAliveClientMixin
   Widget build(BuildContext context) {
     super.build(context);
     return AdminRewardRulesView(
+      showAdd: false,
       rules: _items,
       loading: _loading,
       error: _error,
@@ -517,9 +631,11 @@ class AdminRewardRulesView extends StatelessWidget {
     this.onEdit,
     this.onToggle,
     this.onDelete,
+    this.showAdd = true,
   });
 
   final List<RewardRule> rules;
+  final bool showAdd;
   final bool loading;
   final String? error;
   final Set<int> busyIds;
@@ -532,17 +648,19 @@ class AdminRewardRulesView extends StatelessWidget {
     final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
     return ListView(
       key: const ValueKey('admin.rewards.rules'),
-      padding: EdgeInsets.fromLTRB(gutter, AppSpace.sm, gutter, AppSpace.lg),
+      padding: EdgeInsets.fromLTRB(gutter, AppSpace.md, gutter, AppSpace.lg),
       children: [
-        _HeadRow(
-          lead: Text(
-            t('القواعد تبدأ متوقفة. راجع القيم ثم شغّل القاعدة.', 'Rules start switched off. Check the values, then switch one on.'),
-            style: AppType.meta(context),
+        // "New rule" sits on the page's hero (SupPricing 032); a bare view keeps its own button
+        if (showAdd)
+          _HeadRow(
+            lead: Text(
+              t('القواعد تبدأ متوقفة. راجع القيم ثم شغّل القاعدة.', 'Rules start switched off. Check the values, then switch one on.'),
+              style: AppType.meta(context),
+            ),
+            action: AppButton.primary(
+                key: const ValueKey('admin.rewards.rules.add'), label: t('قاعدة جديدة', 'New rule'), icon: Icons.add_rounded, onPressed: onAdd),
           ),
-          action: AppButton.primary(
-              key: const ValueKey('admin.rewards.rules.add'), label: t('قاعدة جديدة', 'New rule'), icon: Icons.add_rounded, onPressed: onAdd),
-        ),
-        AppSpace.gapMd,
+        if (showAdd) AppSpace.gapMd,
         _stateBody(
           loading: loading,
           error: error,
@@ -555,7 +673,7 @@ class AdminRewardRulesView extends StatelessWidget {
             actionLabel: t('قاعدة جديدة', 'New rule'),
             onAction: onAdd,
           ),
-          list: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          list: SupGrid(columns: 2, min: AppWidth.strip * 1.6, children: [
             for (final r in rules)
               RewardRuleCard(
                 key: ValueKey('admin.rewards.rule.${r.id}'),
@@ -614,48 +732,69 @@ class RewardRuleCard extends StatelessWidget {
   final VoidCallback? onEdit, onDelete;
   final ValueChanged<bool>? onToggle;
 
+  static IconData iconOf(String trigger) => switch (trigger) {
+        'champion_daily' || 'champion_weekly' => Icons.star_border_rounded,
+        'referrals' => Icons.group_outlined,
+        'shares' => Icons.link_rounded,
+        'referee_welcome' => Icons.card_giftcard_rounded,
+        _ => Icons.emoji_events_outlined,
+      };
+
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final r = rule;
+    final tone = c.kit.warn;
     final cap = r.perUserMonthCap == null
         ? null
         : t('حد ${r.perUserMonthCap} لكل مستخدم شهرياً', 'Max ${r.perUserMonthCap} per user a month');
+    Widget chip(String label, KitTone k) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+          decoration: BoxDecoration(color: k.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          child: Text(label, style: AppType.meta(context).copyWith(color: k.ink, fontWeight: FontWeight.w600)),
+        );
+    final limits = [
+      ?cap,
+      if (r.monthBudget != null) t('ميزانية شهرية ${_num(r.monthBudget!)}', 'Monthly budget ${_num(r.monthBudget!)}'),
+      if (r.countryCode != null) r.countryCode!,
+    ];
     return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpace.sm),
+      padding: const EdgeInsets.all(AppSpace.lg - AppSpace.xxs),
       onTap: onEdit,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text(rewardTriggerName(r.trigger), style: AppType.section(context)),
-              AppStatusBadge(
-                  label: r.active ? t('تعمل', 'On') : t('متوقفة', 'Off'), tone: r.active ? AppTone.success : AppTone.neutral, dense: true),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: AppDashSize.glyph,
+            height: AppDashSize.glyph,
+            decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.glyph)),
+            child: Icon(iconOf(r.trigger), size: AppIconSize.md, color: tone.ink),
+          ),
+          AppSpace.gapSm,
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(rewardTriggerName(r.trigger), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+              Text(rewardRuleWho(r), style: AppType.meta(context)),
             ]),
-            const SizedBox(height: AppSpace.xxs),
-            Text(rewardRuleWho(r), style: AppType.body(context)),
-            Text(rewardRuleGives(r), style: AppType.meta(context)),
-            if (cap != null || r.monthBudget != null || r.countryCode != null)
-              Text(
-                [
-                  ?cap,
-                  if (r.monthBudget != null) t('ميزانية شهرية ${_num(r.monthBudget!)}', 'Monthly budget ${_num(r.monthBudget!)}'),
-                  if (r.countryCode != null) r.countryCode!,
-                ].join(' · '),
-                style: AppType.meta(context),
-              ),
-            AppSpace.gapXs,
-            Wrap(spacing: AppSpace.xs, children: [
-              AppButton.ghost(label: t('تعديل', 'Edit'), icon: Icons.edit_rounded, size: AppButtonSize.sm, onPressed: onEdit),
-              AppButton.ghost(label: t('حذف', 'Delete'), icon: Icons.delete_outline_rounded, size: AppButtonSize.sm, onPressed: onDelete),
-            ]),
-          ]),
-        ),
-        const SizedBox(width: AppSpace.sm),
-        AppSwitch(
-          value: r.active,
-          semanticLabel: t('تشغيل القاعدة', 'Rule on'),
-          onChanged: busy || onToggle == null ? null : onToggle,
-        ),
+          ),
+          AppSpace.gapSm,
+          AppSwitch(
+            value: r.active,
+            semanticLabel: '${t('تشغيل القاعدة', 'Rule on')} ${rewardTriggerName(r.trigger)}',
+            onChanged: busy || onToggle == null ? null : onToggle,
+          ),
+        ]),
+        AppSpace.gapSm,
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          chip(rewardRuleGives(r), c.kit.accent(AppAccent.grape)),
+          if (limits.isNotEmpty) chip(limits.join(' · '), KitTone(c.textMedium, c.kit.well, c.textMedium)),
+          chip(r.active ? t('تعمل', 'On') : t('متوقفة', 'Off'),
+              r.active ? c.kit.ok : KitTone(c.textLight, c.kit.well, c.textLight)),
+        ]),
+        AppSpace.gapXs,
+        Wrap(spacing: AppSpace.xs, children: [
+          AppButton.ghost(label: t('تعديل القاعدة', 'Edit the rule'), size: AppButtonSize.sm, onPressed: onEdit),
+          AppButton.ghost(label: t('حذف', 'Delete'), icon: Icons.delete_outline_rounded, size: AppButtonSize.sm, onPressed: onDelete),
+        ]),
       ]),
     );
   }

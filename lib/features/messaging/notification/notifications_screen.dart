@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
 import 'package:flutter_education_app/design/app_refresh.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton, AppEmpty, appInk, appText;
+import 'package:flutter_education_app/design/app_kit.dart'
+    show AppAccent, AppAreaScope, AppButton, AppButtonSize, AppCard, AppListSkeleton, AppEmpty, KitTone, appInk, appText;
+import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/master_detail/entity_chip.dart';
@@ -31,7 +33,11 @@ class NotificationsScreen extends StatelessWidget {
 /// (N12), pull to refresh and the next page near the end. It asks for the list when it is first built (the tab's
 /// first visit) — the same one GET /notifications the old screen made on open; marking read is unchanged.
 class NotificationsTab extends StatefulWidget {
-  const NotificationsTab({super.key});
+  const NotificationsTab({super.key, this.boxed = false});
+
+  /// The student's inbox (Stu1Comm tab=notif): the day groups in ONE card titled "Notifications" with "Mark all read"
+  /// at its head, the rows flat (an unread one on the area's tint, its time and dot on the end).
+  final bool boxed;
 
   @override
   State<NotificationsTab> createState() => _NotificationsTabState();
@@ -58,6 +64,38 @@ class _NotificationsTabState extends State<NotificationsTab> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<NotificationsProvider>();
+    if (widget.boxed) {
+      final canMarkAll = provider.unreadCount > 0 && !AppConfig.disableList.contains('notifications.mark_all_read');
+      return NotificationsStateBody(
+        loading: provider.isLoading,
+        empty: provider.allNotifs.isEmpty,
+        error: provider.hasError ? (provider.errorMessage ?? '') : null,
+        onRefresh: provider.fetchNotifications,
+        onLoadMore: provider.hasMore ? () => provider.loadMore() : null,
+        gap: 0,
+        children: [
+          AppCard(
+            title: 'notifications'.tr,
+            action: canMarkAll
+                ? Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: AppButton.ghost(
+                      label: 'sc_notif_mark_all'.tr,
+                      size: AppButtonSize.sm,
+                      onPressed: () => context.read<NotificationsProvider>().markAllAsRead(),
+                    ),
+                  )
+                : null,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (!AppConfig.disableList.contains('notifications.today'))
+                ...notificationGroupRows(provider.todayNotifs, title: 'today'.tr, reveal: true, boxed: true),
+              if (!AppConfig.disableList.contains('notifications.yesterday'))
+                ...notificationGroupRows(provider.yesterdayNotifs, title: 'yesterday'.tr, boxed: true),
+            ]),
+          ),
+        ],
+      );
+    }
     return MasterDetailScaffold(
       controller: _panel,
       rootLabel: 'notifications'.tr,
@@ -158,10 +196,11 @@ class NotificationsStateBody extends StatelessWidget {
 /// One day group as flat rows for the lazy list: its header, then one row per tile — two tiles a row when [twoUp]
 /// (the list has the room; the panel beside it takes that room back) — and the group's closing space. Nothing for an
 /// empty group. ONE entrance: [reveal] (today) lets the first rows rise in once; yesterday is simply there.
-List<Widget> notificationGroupRows(List<NotificationModel> notifs, {required String title, bool reveal = false, bool twoUp = false}) {
+List<Widget> notificationGroupRows(List<NotificationModel> notifs,
+    {required String title, bool reveal = false, bool twoUp = false, bool boxed = false}) {
   if (notifs.isEmpty) return const [];
   Widget tile(int i) {
-    final t = NotificationTile(key: ValueKey('notif.${notifs[i].id}'), notif: notifs[i]);
+    final t = NotificationTile(key: ValueKey('notif.${notifs[i].id}'), notif: notifs[i], boxed: boxed);
     return reveal ? AppReveal(index: i, group: 'notifs', cap: 5, child: t) : t;
   }
 
@@ -170,7 +209,9 @@ List<Widget> notificationGroupRows(List<NotificationModel> notifs, {required Str
     // Group header (the page's single "Mark all read" sits above the groups, N12)
     Builder(builder: (context) => Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.sm),
-          child: Semantics(header: true, child: Text(title, style: AppType.section(context))),
+          child: Semantics(
+              header: true,
+              child: Text(title, style: boxed ? AppType.meta(context).copyWith(fontWeight: FontWeight.w600) : AppType.section(context))),
         )),
     if (!twoUp)
       for (var i = 0; i < notifs.length; i++) Padding(padding: row, child: tile(i))
@@ -254,7 +295,24 @@ IconData notificationIcon(NotifKind kind) => switch (kind) {
 class NotificationTile extends StatelessWidget {
   final NotificationModel notif;
 
-  const NotificationTile({super.key, required this.notif});
+  /// Inside the student's notifications card: no border, the unread row on the area's tint, the time on the end.
+  final bool boxed;
+
+  const NotificationTile({super.key, required this.notif, this.boxed = false});
+
+  /// The tone of a kind's icon box in the boxed row (live in the live tone, a result in ok, money in grape, …).
+  static KitTone boxedTone(BuildContext context, NotifKind kind) {
+    final k = context.colors.kit;
+    return switch (kind) {
+      NotifKind.live => k.live,
+      NotifKind.exam || NotifKind.certificate => k.ok,
+      NotifKind.course || NotifKind.recording => k.accent(AppAccent.sun),
+      NotifKind.payment => k.accent(AppAccent.grape),
+      NotifKind.announcement || NotifKind.organization => k.accent(AppAccent.sky),
+      NotifKind.complaint => k.accent(AppAccent.pink),
+      _ => AppAreaScope.of(context).tone,
+    };
+  }
 
   Widget _buildIcon(String asset, BuildContext context) {
     final kind = notificationKind(notif.type, notif.relatedType);
@@ -305,14 +363,23 @@ class NotificationTile extends StatelessWidget {
           },
           child: Container(
             padding: const EdgeInsets.all(AppSpace.md),
-            decoration: BoxDecoration(
-              borderRadius: AppRadius.cardAll,
-              border: Border.all(color: c.divider, width: AppBorder.hairline),
-            ),
+            decoration: boxed
+                ? BoxDecoration(borderRadius: AppRadius.cardAll, color: isRead ? null : AppAreaScope.of(context).tint.withValues(alpha: 0.5))
+                : BoxDecoration(
+                    borderRadius: AppRadius.cardAll,
+                    border: Border.all(color: c.divider, width: AppBorder.hairline),
+                  ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildIcon(notif.iconAsset, context),
+                if (boxed)
+                  Builder(builder: (context) {
+                    final kind = notificationKind(notif.type, notif.relatedType);
+                    final tone = boxedTone(context, kind);
+                    return _IconBadge(icon: notificationIcon(kind), bg: tone.tint, iconColor: tone.ink);
+                  })
+                else
+                  _buildIcon(notif.iconAsset, context),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Column(
@@ -340,7 +407,20 @@ class NotificationTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (!isRead) ...[
+                if (boxed) ...[
+                  const SizedBox(width: AppSpace.xs),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    if (notif.createdAt != null) Text(AppTime.time(notif.createdAt!), style: AppType.meta(context)),
+                    if (!isRead) ...[
+                      AppSpace.gapXs,
+                      Container(
+                        width: AppSpace.xs,
+                        height: AppSpace.xs,
+                        decoration: BoxDecoration(color: AppAreaScope.of(context).tone.color, shape: BoxShape.circle),
+                      ),
+                    ],
+                  ]),
+                ] else if (!isRead) ...[
                   const SizedBox(width: AppSpace.xs),
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpace.xxs + 2),

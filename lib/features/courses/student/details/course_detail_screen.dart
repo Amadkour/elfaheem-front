@@ -62,6 +62,7 @@ import 'package:flutter_education_app/features/courses/student/details/growth_tr
 import 'package:flutter_education_app/features/courses/student/details/subject_page_glue.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_panel.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_space.dart';
+import 'package:flutter_education_app/features/notebook/notebook_dock.dart';
 import 'package:flutter_education_app/features/notebook/notebook_panel.dart';
 import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
 import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent;
@@ -218,7 +219,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     final loading = provider.isLoading && provider.sessions.isEmpty;
     final block = provider.block;
 
-    return BasePage(
+    // the notebook opens as a dock over this page (resizable, shrinks to a floating card) and closes with it
+    return NotebookDockHost(
+      child: BasePage(
       useWebCard: true,
       enableFooterWidget: false,
       width: AppWidth.wide,
@@ -238,6 +241,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
               onEnterCode: () => _enterCode(provider),
             )
           : _Body(hub: _hub, initialTab: widget.initialTab),
+      ),
     );
   }
 
@@ -896,6 +900,7 @@ class _CoursePageState extends State<_CoursePage> {
         kind: s.isLive ? SubjectStepKind.live : SubjectStepKind.lesson,
         state: i == 0 ? SubjectStepState.todo : SubjectStepState.locked,
         onTap: i == 0 && reel != null ? () => _openPreview(reel, c.imageUrl.isNotEmpty ? c.imageUrl : null, title) : null,
+        play: i == 0 && reel != null,
       ));
     }
 
@@ -1192,11 +1197,18 @@ class _CoursePageState extends State<_CoursePage> {
           ? null
           : () => openSubjectChatPanel(context, teacherId: teacher.id, teacherName: teacherName, courseId: courseId),
       onBot: subjectBotOff() ? null : () => openSubjectBotPanel(context, courseId: courseId, subjectTitle: title),
-      onNotes: () => showSubjectPanel<void>(
-        context,
-        title: 'sb_nb_title'.tr.replaceAll('{subject}', title),
-        child: (_) => NotebookPanel(courseId: courseId, subjectId: c.setup.subject?.id, subjectTitle: title),
-      ),
+      onNotes: () {
+        final docked = openNotebookDock(
+          context,
+          NotebookDockSpec(courseId: courseId, subjectId: c.setup.subject?.id, subjectTitle: title),
+        );
+        if (docked) return;
+        showSubjectPanel<void>(
+          context,
+          title: 'sb_nb_title'.tr.replaceAll('{subject}', title),
+          child: (_) => NotebookPanel(courseId: courseId, subjectId: c.setup.subject?.id, subjectTitle: title),
+        );
+      },
       onSchedule: () => openSubjectSchedulePanel(
             context,
             courseId: courseId,

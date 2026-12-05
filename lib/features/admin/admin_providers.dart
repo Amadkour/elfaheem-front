@@ -393,11 +393,12 @@ class AdminUsersProvider extends AdminPagedProvider {
     return r != null;
   }
 
-  Future<bool> grant(int userId, {String? planCode, int? days}) async {
+  Future<bool> grant(int userId, {String? planCode, int? days, String? note}) async {
     final r = await call(
             () => api.post('$_base/users/$userId/subscription/grant', body: {
         'plan_code': ?planCode,
         'days': ?days,
+        'note': ?note,
         }),
         ok: 'admin_subscription_granted'.tr);
     if (r != null) await refresh();

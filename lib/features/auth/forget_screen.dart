@@ -7,7 +7,6 @@ import 'auth_provider.dart';
 import 'auth_shell.dart';
 import '../../design/app_tokens.dart';
 import 'auth_widgets.dart';
-import 'register_screen.dart';
 import 'username.dart';
 
 class ForgetScreen extends StatefulWidget {
@@ -102,25 +101,28 @@ class _ForgetScreenState extends State<ForgetScreen> {
                 );
               },
             ),
-            const SizedBox(height: AppSpace.md),
-
-            // ── Hint ───────────────────────────────────────────────────────
-            AuthInfoBanner(text: 'reset_link_hint'.tr, icon: Icons.mark_email_unread_outlined),
             const SizedBox(height: AppSpace.lg),
 
             // ── Send ───────────────────────────────────────────────────────
             AuthButton(
               loading: context.watch<MyAuthProvider>().isLoadingForget,
-              label: 'send_reset_link'.tr,
+              label: 's7l_forgot_send'.tr,
               onPressed: _submit,
             ),
             const SizedBox(height: AppSpace.md),
 
-            // ── Register link ──────────────────────────────────────────────
+            // ── Remembered it? Back to sign-in (Stu1Auth forgot); a page opened on its own replaces itself with it ─
             LinkRow(
-              message: 'auth_no_account'.tr,
-              linkText: 'auth_create_account'.tr,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
+              message: 's7l_forgot_remember'.tr,
+              linkText: 's7l_forgot_back'.tr,
+              onTap: () {
+                final nav = Navigator.of(context);
+                if (nav.canPop()) {
+                  nav.pop();
+                } else {
+                  nav.pushReplacementNamed('/login');
+                }
+              },
             ),
           ],
         ),

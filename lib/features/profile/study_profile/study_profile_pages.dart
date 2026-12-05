@@ -316,27 +316,32 @@ class _StudyProfilePageState extends State<StudyProfilePage> {
           interestChoices: _interests,
           onChanged: (v) => setState(() => _value = v),
         ),
-        AppSpace.gapMd,
-        AppButton.primary(
-          key: const ValueKey('study.save'),
-          label: t('حفظ', 'Save'),
-          icon: Icons.check_rounded,
-          busy: _saving,
-          onPressed: dirty && !_saving ? _save : null,
+        AppSpace.gapLg,
+        // Stu2Profile screen=study: the one save button at the end of the card, on the start side
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.primary(
+            key: const ValueKey('study.save'),
+            label: 's7f_edit_save'.tr,
+            busy: _saving,
+            onPressed: dirty && !_saving ? _save : null,
+          ),
         ),
       ]);
     }
     return SdArea(area: AppArea.me, child: BasePage(
       key: const ValueKey(kStudyProfileFeatureKey),
-      useWebCard: true, // the form width role on a wide screen (D-805), not a 1400 px wide form
-      width: AppWidth.form,
       appBar: ScreenAppBar(title: t('بيانات الدراسة', 'Study details')),
-      child: SdHeroColumn(title: 'sd_h_study'.tr, subtitle: 'sd_h_study_d'.tr, icon: Icons.school_outlined, child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: AppUnsavedGuard(dirty: dirty, child: body),
+      // Stu2Profile screen=study: the hero, then the form in ONE card riding up over its edge, in the form width
+      // role on a wide screen (D-805)
+      child: AppUnsavedGuard(
+        dirty: dirty,
+        child: SdHeroList(
+          width: AppWidth.form,
+          hero: AppHero(title: 'sd_h_study'.tr, subtitle: 'sd_h_study_d'.tr),
+          children: [AppCard(padding: const EdgeInsets.all(AppSpace.lg), child: body)],
         ),
-      )),
+      ),
     ));
   }
 }

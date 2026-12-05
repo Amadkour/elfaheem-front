@@ -201,7 +201,12 @@ void main() {
     online.value = false;
     await tester.pumpWidget(layoutHost(NahwLessonPage(lessonId: 7, api: NahwApi()), scaffold: false));
     await _settle(tester);
+    // the lesson's hero sits over the card (Stu2Nahw): bring the buttons into view first
+    await tester.ensureVisible(find.byKey(const ValueKey('nahw.start')));
+    await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('nahw.start')));
+    await _settle(tester);
+    await tester.ensureVisible(find.text('جلسَ'));
     await _settle(tester);
     await tester.tap(find.text('جلسَ'));
     await _settle(tester);
@@ -212,7 +217,10 @@ void main() {
     await _settle(tester);
     await tester.tap(find.text('See the result'));
     await _settle(tester);
-    expect(find.text('1 / 1 · 100%'), findsOneWidget);
+    // the result card (Stu2Nahw step=result): the ring's percent and the score line
+    expect(tester.widget<Text>(find.byKey(const ValueKey('learn.result.score'))).data, '100%');
+    // the "{n} of {t} right" line (the test loads no translation, so it shows its key)
+    expect(find.textContaining('s7q_res_right'), findsOneWidget);
     expect(find.text(keptOnDeviceText()), findsOneWidget);
     final rows = await db.outboxRows();
     expect(rows.single.kind, 'nahw_attempt');

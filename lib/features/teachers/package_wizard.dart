@@ -1044,6 +1044,7 @@ class MyPackagesSection extends StatefulWidget {
     this.subjects = const [],
     this.recurrenceSlot,
     this.onChanged,
+    this.newButton = true,
   });
 
   final List<TeacherPackage> packages;
@@ -1051,6 +1052,9 @@ class MyPackagesSection extends StatefulWidget {
   final List<String> subjects;
   final RecurrenceSlotBuilder? recurrenceSlot;
   final Future<void> Function()? onChanged;
+
+  /// False: the page draws "New package" itself (the teacher hub's hero, Tea2Teach); the empty state keeps its own.
+  final bool newButton;
 
   @override
   State<MyPackagesSection> createState() => _MyPackagesSectionState();
@@ -1125,11 +1129,13 @@ class _MyPackagesSectionState extends State<MyPackagesSection> {
       );
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: AppButton.primary(key: const ValueKey('package.new'), label: t('باقة جديدة', 'New package'), icon: Icons.add_rounded, onPressed: () => _open()),
-      ),
-      const SizedBox(height: AppSpace.sm),
+      if (widget.newButton) ...[
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.primary(key: const ValueKey('package.new'), label: t('باقة جديدة', 'New package'), icon: Icons.add_rounded, onPressed: () => _open()),
+        ),
+        const SizedBox(height: AppSpace.sm),
+      ],
       for (final p in l) ...[
         MyPackageCard(
           package: p,
@@ -1192,29 +1198,43 @@ class MyPackageCard extends StatelessWidget {
     return AppCard(
       key: ValueKey('mypackage.${p.id}'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        TitleWithStatus(
-          title: UserText(block: false, p.title.isEmpty ? t('بلا عنوان', 'Untitled') : p.title,
-              maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
-          status: AppStatusBadge(label: packageStatusLabel(p.status), tone: packageStatusTone(p.status), dense: true),
-        ),
+        // the reference's head: a tinted glyph box, the title and what it is, the status at the end
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          AppIconBox(icon: _packageIcon(p.delivery), tone: _packageTone(context, p.id)),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              UserText(block: false, p.title.isEmpty ? t('بلا عنوان', 'Untitled') : p.title,
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark)),
+              const SizedBox(height: AppSpace.xxs),
+              Text('${teacherSubjectLabel(p.subject)} · ${packageDeliveryLabel(p.delivery)} · ${sessionsText(p.sessionsCount)}',
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+            ]),
+          ),
+          const SizedBox(width: AppSpace.xs),
+          AppStatusBadge(label: packageStatusLabel(p.status), tone: packageStatusTone(p.status), dense: true),
+        ]),
         if (reviewOn) ...[
-          const SizedBox(height: AppSpace.xxs),
+          const SizedBox(height: AppSpace.xs),
           Align(alignment: AlignmentDirectional.centerStart, child: PackageReviewChip(package: p)),
         ],
-        const SizedBox(height: AppSpace.xxs),
-        Text('${teacherSubjectLabel(p.subject)} · ${packageDeliveryLabel(p.delivery)} · ${sessionsText(p.sessionsCount)}',
-            maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
         if (packageScheduleText(p.schedule, p.sessionsCount) case final sched?) ...[
           const SizedBox(height: AppSpace.xxs),
           AppInfoRow(Icons.event_repeat_rounded, sched),
         ],
-        const SizedBox(height: AppSpace.xs),
-        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          PackagePriceText(price: p.price, finalPrice: p.finalPrice, currency: p.currency, discountPercent: p.discountPercent),
-          Text(seatsTakenText(p.seatsTaken, p.maxStudents),
-              style: AppType.meta(context).copyWith(color: c.textMedium)),
-          if (p.waitlistCount > 0) Text(waitingText(p.waitlistCount), style: AppType.meta(context).copyWith(color: c.textMedium)),
+        const SizedBox(height: AppSpace.sm),
+        // the price at the start, the seats and their bar at the end
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+            child: PackagePriceText(price: p.price, finalPrice: p.finalPrice, currency: p.currency, discountPercent: p.discountPercent),
+          ),
+          const SizedBox(width: AppSpace.md),
+          Flexible(child: _SeatsBar(taken: p.seatsTaken, max: p.maxStudents)),
         ]),
+        if (p.waitlistCount > 0) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Text(waitingText(p.waitlistCount), style: AppType.meta(context).copyWith(color: c.textMedium)),
+        ],
         if (reviewOn && review != PackageReviewState.draft && !(review == PackageReviewState.approved && !p.hasPendingChanges && (p.reviewReason ?? '').isEmpty)) ...[
           const SizedBox(height: AppSpace.sm),
           PackageReviewPanel(package: p, onEditResubmit: closed || busy ? null : onEdit, showLive: false),
@@ -1232,19 +1252,67 @@ class MyPackageCard extends StatelessWidget {
           // a rejected package is edited through the review panel's "Edit and resubmit"; with the review switched
           // off that panel is hidden, so Edit stays here
           if (!closed && (review != PackageReviewState.rejected || !reviewOn))
-            AppButton.tonal(key: ValueKey('mypackage.edit.${p.id}'), label: t('تعديل', 'Edit'), icon: Icons.edit_rounded, size: AppButtonSize.sm, onPressed: busy ? null : onEdit),
+            AppButton.secondary(key: ValueKey('mypackage.edit.${p.id}'), label: t('تعديل', 'Edit'), icon: Icons.edit_outlined, size: AppButtonSize.sm, onPressed: busy ? null : onEdit),
           if (next != null)
             AppButton.secondary(
                 key: ValueKey('mypackage.status.${p.id}'), label: nextLabel!, icon: nextIcon, size: AppButtonSize.sm, busy: busy, onPressed: busy ? null : () => onStatus?.call(next)),
-          AppButton.ghost(
+          AppButton.secondary(
               key: ValueKey('mypackage.roster.${p.id}'), label: t('الطلاب', 'Roster'), icon: Icons.groups_rounded, size: AppButtonSize.sm, onPressed: onRoster),
-          AppButton.ghost(
+          AppButton.secondary(
               key: ValueKey('mypackage.duplicate.${p.id}'), label: t('نسخ', 'Duplicate'), icon: Icons.copy_rounded, size: AppButtonSize.sm, onPressed: busy ? null : onDuplicate),
           if (!closed)
-            AppButton.ghost(
+            AppButton.secondary(
                 key: ValueKey('mypackage.close.${p.id}'), label: t('إغلاق', 'Close'), icon: Icons.block_rounded, size: AppButtonSize.sm, onPressed: busy ? null : onClose),
         ]),
       ]),
+    );
+  }
+}
+
+IconData _packageIcon(String delivery) => switch (delivery) {
+      'in_person' => Icons.bar_chart_rounded,
+      'both' => Icons.bolt_rounded,
+      _ => Icons.track_changes_rounded,
+    };
+
+/// One tone per package (the reference's coloured glyph boxes), steady for a package.
+KitTone _packageTone(BuildContext context, int id) {
+  final k = context.colors.kit;
+  return [k.primaryTone, k.partnerTone, k.warmTone, k.hotTone][id % 4];
+}
+
+/// "Seats 7/10" over a short bar (no bar when the package has no limit).
+class _SeatsBar extends StatelessWidget {
+  const _SeatsBar({required this.taken, required this.max});
+
+  final int taken, max;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    return Semantics(
+      label: seatsTakenText(taken, max),
+      excludeSemantics: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppDashSize.courseTile * .6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Expanded(child: Text(t('المقاعد', 'Seats'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+            Text(max > 0 ? '$taken/$max' : '$taken', style: AppType.meta(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+          ]),
+          const SizedBox(height: AppSpace.xxs),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: LinearProgressIndicator(
+              value: max > 0 ? (taken / max).clamp(0.0, 1.0) : 0,
+              minHeight: AppSpace.xs,
+              color: set.a,
+              backgroundColor: c.kit.track,
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }

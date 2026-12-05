@@ -59,7 +59,15 @@ class SupPage extends StatelessWidget {
     this.updatedAt,
     this.role = AppRoleAccent.superAdmin,
     this.pageKey,
+    this.leading,
+    this.chips = const [],
   });
+
+  /// An avatar before the hero's text (the account page).
+  final Widget? leading;
+
+  /// Small chips right under the hero's text (a role, a status), before the buttons and the figures.
+  final List<Widget> chips;
 
   /// The page's BasePage key: a `ValueKey('<feature id>')` keeps the page's kill switch ("coming soon").
   final Key? pageKey;
@@ -130,13 +138,27 @@ class SupPage extends StatelessWidget {
 
     final heroActions = actions.take(3).toList();
     final tabItems = tabs;
+    // the reference's order on a phone: the text, the buttons (sharing the row), the figures, then the tabs
+    final phoneStats = !wide && stats.isNotEmpty;
     final bottom = <Widget>[
+      if (chips.isNotEmpty) Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: chips),
       if (!wide && heroActions.isNotEmpty)
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: heroActions),
+        Row(children: [
+          for (var i = 0; i < heroActions.length; i++) ...[
+            if (i > 0) AppSpace.gapXs,
+            heroActions[i] is SupMoreButton ? heroActions[i] : Expanded(child: heroActions[i]),
+          ],
+        ]),
+      if (phoneStats) supHeroStatGrid(stats, 2),
       if (tabItems != null && tabItems.length > 1)
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: AppTabs(items: tabItems, index: tab.clamp(0, tabItems.length - 1), onChanged: (i) => onTab?.call(i)),
+          child: AppTabs(
+            items: tabItems,
+            index: tab.clamp(0, tabItems.length - 1),
+            onChanged: (i) => onTab?.call(i),
+            hug: true,
+          ),
         ),
       ?heroBottom,
     ];
@@ -150,20 +172,14 @@ class SupPage extends StatelessWidget {
       title: headline,
       subtitle: lineText.isEmpty ? null : lineText,
       kicker: kicker,
-      stats: stats,
+      leading: leading,
+      stats: phoneStats ? const [] : stats,
       statsOnPhone: true,
       overlap: false,
       wipe: false,
-      trailing: wide && heroActions.isNotEmpty
-          ? Align(
-              alignment: AlignmentDirectional.bottomEnd,
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                spacing: AppSpace.xs,
-                runSpacing: AppSpace.xs,
-                children: heroActions,
-              ),
-            )
+      // wide: the buttons sit at the end of the title row, so the figures run the hero's full width (the reference)
+      headAction: wide && heroActions.isNotEmpty
+          ? Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: heroActions)
           : null,
       bottom: bottom.isEmpty
           ? null
@@ -172,15 +188,28 @@ class SupPage extends StatelessWidget {
             ]),
     );
 
-    final scroll = NestedScrollView(
-      headerSliverBuilder: (context, _) => [SliverToBoxAdapter(child: hero)],
-      body: Builder(
-        builder: (context) => PrimaryScrollController(
-          controller: PrimaryScrollController.of(context),
-          automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
-          child: Align(
-            alignment: AlignmentDirectional.topCenter,
-            child: ConstrainedBox(constraints: BoxConstraints(maxWidth: width.max), child: body),
+    // The body's sliver is only as tall as what the hero leaves on screen (a phone at a large text size: a few
+    // pixels) and grows as the hero scrolls away. A table under a line (Column + Expanded) would overflow there and
+    // build no rows, so the body is laid out at least half as tall as the scroll view (a desktop body that already
+    // has more keeps its own height, the table's pager in sight); what falls below the screen's edge is clipped until
+    // the hero scrolls away.
+    final scroll = LayoutBuilder(
+      builder: (context, outer) => NestedScrollView(
+        headerSliverBuilder: (context, _) => [SliverToBoxAdapter(child: hero)],
+        body: Builder(
+          builder: (context) => PrimaryScrollController(
+            controller: PrimaryScrollController.of(context),
+            automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
+            child: LayoutBuilder(
+              builder: (context, c) => OverflowBox(
+                alignment: AlignmentDirectional.topCenter,
+                minWidth: 0,
+                maxWidth: c.maxWidth < width.max ? c.maxWidth : width.max,
+                minHeight: 0,
+                maxHeight: outer.maxHeight.isFinite && outer.maxHeight / 2 > c.maxHeight ? outer.maxHeight / 2 : c.maxHeight,
+                child: body,
+              ),
+            ),
           ),
         ),
       ),
@@ -192,10 +221,14 @@ class SupPage extends StatelessWidget {
             title: title,
             showBack: showBack && nav.canPop(),
             onBack: () => nav.maybePop(),
-            actions: [
-              if (refresh != null && AppRefreshAction.wanted) AppRefreshAction(onRefresh: refresh),
-              if (helpPageId != null) HelpInfoButton(pageId: helpPageId!),
-            ],
+            // a phone header carries the shell's tools (the references' `mtools`: search, bell, the avatar's menu
+            // with help and refresh); a wide one keeps refresh and help beside the title
+            actions: wide
+                ? [
+                    if (refresh != null && AppRefreshAction.wanted) AppRefreshAction(onRefresh: refresh),
+                    if (helpPageId != null) HelpInfoButton(pageId: helpPageId!),
+                  ]
+                : [ShellPhoneTools(helpPageId: helpPageId, onRefresh: refresh)],
           );
 
     Widget page = BasePage(
@@ -222,6 +255,19 @@ class SupPage extends StatelessWidget {
     );
   }
 }
+
+/// The hero's figures [per] to a row (the phone's 2 × 2 grid under the buttons).
+Widget supHeroStatGrid(List<AppHeroStat> stats, int per) => Column(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < stats.length; i += per) ...[
+        if (i > 0) AppSpace.gapXs,
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var j = i; j < i + per; j++) ...[
+            if (j > i) AppSpace.gapXs,
+            Expanded(child: j < stats.length ? stats[j] : const SizedBox.shrink()),
+          ],
+        ]),
+      ],
+    ]);
 
 /// A button on the hero: glass with the on-hero ink (the reference's `.k-btn.light`), jelly press (M9).
 class SupHeroButton extends StatelessWidget {
