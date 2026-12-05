@@ -18,15 +18,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitSet;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/display/app_fonts.dart' show AppFonts;
 
 import 'app_area.dart';
-import 'app_fold_head.dart' show AppFieldPaint, AppCarveClipper, AppCarveAccent, appBarDepth, appBarJoin, appEdgeSweep;
+import 'app_fold_head.dart'
+    show AppFieldPaint, AppCarveClipper, AppCarveAccent, AppEllipseTransform, appBarDepth, appBarJoin, appEdgeSweep;
 import 'app_shell_nav.dart' show ShellScope;
 import 'app_contrast.dart' show passesContrast;
 import 'app_motion_kit.dart';
 import 'app_page_bleed.dart' show appBleedCarve;
 import 'app_responsive.dart' show Breakpoints;
 import 'app_tokens.dart';
+import 'stu_home_tokens.dart';
 
 bool _wideOf(BuildContext context) => MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
 
@@ -48,15 +51,21 @@ class AppHeroSurface extends StatelessWidget {
   final ScrollController? scroll;
   final BorderRadiusGeometry borderRadius;
 
-  /// The hero gradient of [set]: the light at the reading start, top.
+  /// The hero gradient of [set]: the light at the reading start, top. A gradient kit draws the design's
+  /// `radial-gradient(120% 160% at 85% -30%, …)` over the hero's own box.
   static RadialGradient gradientOf(BuildContext context, KitSet set) {
     final dir = Directionality.maybeOf(context) == TextDirection.rtl ? 1.0 : -1.0;
-    return RadialGradient(
-      center: Alignment(dir * 0.7, -1.6),
-      radius: 1.4,
-      colors: set.heroStops,
-      stops: const [0, .45, 1],
-    );
+    final center = Alignment(dir * 0.7, -1.6);
+    if (context.colors.kit.gradient) {
+      return RadialGradient(
+        center: center,
+        radius: 1,
+        colors: set.heroStops,
+        stops: const [0, .45, 1],
+        transform: AppEllipseTransform(center, 1.2, 1.6),
+      );
+    }
+    return RadialGradient(center: center, radius: 1.4, colors: set.heroStops, stops: const [0, .45, 1]);
   }
 
   @override
@@ -64,8 +73,8 @@ class AppHeroSurface extends StatelessWidget {
     final s = set ?? AppAreaScope.of(context);
     // D-1900: a full-bleed hero is the brand's field — inside the shell (one piece with the sidebar) and on a page
     // pushed over it alike, so a page never changes colour by how it was opened; a rounded hero card keeps its own
-    // gradient
-    final field = borderRadius == BorderRadius.zero;
+    // gradient. v11: under a gradient kit there is no window field: every hero paints its own gradient
+    final field = borderRadius == BorderRadius.zero && !context.colors.kit.gradient;
     return ClipRRect(
       borderRadius: borderRadius,
       child: Stack(children: [
@@ -84,7 +93,8 @@ class AppHeroSurface extends StatelessWidget {
 /// A full-bleed page head's carved bottom (D-1900): [child] (an [AppHeroSurface] or any band painting the field) is
 /// clipped by the S edge, the gold line runs along it and, beside a sidebar, the edge turns down into the sidebar
 /// with a rounded corner. The edge cuts into the head's own bottom: add [roomOf] to the content's bottom padding so
-/// nothing is clipped. Rounded hero CARDS do not use it.
+/// nothing is clipped. Rounded hero CARDS do not use it. Under a gradient kit (v11) the head's edge is straight:
+/// [child] is returned as it is and [roomOf], [depthOf] and [joinOf] are 0.
 ///
 ///   AppCarvedHead(child: AppHeroSurface(child: Padding(padding: EdgeInsets.only(bottom: gap + AppCarvedHead.roomOf(context)), ...)))
 class AppCarvedHead extends StatelessWidget {
@@ -103,13 +113,15 @@ class AppCarvedHead extends StatelessWidget {
   final double? depth, joinSize;
 
   /// How deep the S reaches.
-  static double depthOf(BuildContext context, {bool? wide}) =>
-      appEdgeSweep
+  static double depthOf(BuildContext context, {bool? wide}) => context.colors.kit.gradient
+      ? 0
+      : appEdgeSweep
           ? appBarDepth(wide: wide ?? _wideOf(context))
           : (wide ?? _wideOf(context)) ? AppHeroMetrics.carveHeroWide : AppHeroMetrics.carveHeroPhone;
 
   /// The corner into the sidebar: only while the shell draws one beside the page.
   static double joinOf(BuildContext context) {
+    if (context.colors.kit.gradient) return 0;
     final shell = ShellScope.maybeOf(context);
     return shell != null && shell.sideChrome > 0 && !shell.fullScreen
         ? (appEdgeSweep ? appBarJoin : AppHeroMetrics.carveJoin)
@@ -122,6 +134,7 @@ class AppCarvedHead extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (context.colors.kit.gradient) return child;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final depth = this.depth ?? depthOf(context, wide: wide);
     final j = (join ?? true) && joinOf(context) > 0 ? (joinSize ?? joinOf(context)) : 0.0;
@@ -293,7 +306,23 @@ class AppHero extends StatelessWidget {
     return passesContrast(c.kit.warmOnDark, set.heroStops) ? c.kit.warmOnDark : c.onHero;
   }
 
-  /// [squiggleInk]: the kicker's ink (D-1910: the line under the key word is the hero's warm kicker colour).
+  /// [style] on the font's own line height (CSS `line-height: normal`): the design's greeting sets none, and Aref
+  /// Ruqaa's line is taller than the kicker's 1.3. A browser takes Ruqaa's Windows ascent + descent (1221 + 439 of
+  /// 1000), which Flutter's natural height leaves out.
+  static const _ruqaa = AppFonts.ruqaaFamily, _ruqaaNormal = 1.66;
+
+  static TextStyle _naturalHeight(TextStyle style, Color color) => TextStyle(
+        height: style.fontFamily == _ruqaa ? _ruqaaNormal : null,
+        fontFamily: style.fontFamily,
+        fontFamilyFallback: style.fontFamilyFallback,
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        fontStyle: style.fontStyle,
+        letterSpacing: style.letterSpacing,
+        color: color,
+      );
+
+  /// [squiggleInk]: the kit's squiggle accent ([KitColors.decoB], v11; it was the kicker's ink, D-1910).
   Widget _title(BuildContext context, TextStyle style, Color squiggleInk) {
     final word = squiggle?.trim();
     final at = word == null || word.isEmpty ? -1 : title.indexOf(word);
@@ -326,14 +355,23 @@ class AppHero extends StatelessWidget {
     // D-1900: the carved S edge (and, beside a sidebar, the rounded corner into it) under the content
     final carve = surface ? AppCarvedHead.roomOf(context) : 0.0;
     final bottomPad = (ride != null ? AppHeroMetrics.padBottom(ride) : (wide ? AppSpace.lg : AppSpace.md)) + carve;
-    final pad = EdgeInsetsDirectional.fromSTEB(
-      wide ? AppSpace.lg : AppSpace.md,
-      wide ? AppHeroMetrics.padTopWide : AppHeroMetrics.padTopPhone,
-      wide ? AppSpace.lg : AppSpace.md,
-      bottomPad,
-    );
+    // a student area's hero takes the design's measures (StuHome .k-hero: 28 28 96 / 14 16 72)
+    final stu = wide ? StuHome.heroPadWide : StuHome.heroPadPhone;
+    final EdgeInsetsGeometry pad = playful
+        ? stu.copyWith(bottom: (ride != null ? stu.bottom : bottomPad - carve) + carve)
+        : EdgeInsetsDirectional.fromSTEB(
+            wide ? AppSpace.lg : AppSpace.md,
+            wide ? AppHeroMetrics.padTopWide : AppHeroMetrics.padTopPhone,
+            wide ? AppSpace.lg : AppSpace.md,
+            bottomPad,
+          );
 
-    final titleStyle = (wide ? AppType.display(context) : AppType.headline(context)).copyWith(color: c.onHero);
+    var titleStyle = (wide ? AppType.display(context) : AppType.headline(context)).copyWith(color: c.onHero);
+    if (playful) {
+      // the design's size, weight and line height on the heading face
+      final t = wide ? StuHomeType.heroTitleWide(context) : StuHomeType.heroTitlePhone(context);
+      titleStyle = titleStyle.copyWith(fontSize: t.fontSize, fontWeight: t.fontWeight, height: t.height);
+    }
     final sub = subtitle;
     final textCol = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       if (kicker != null && kicker!.isNotEmpty) ...[
@@ -350,16 +388,19 @@ class AppHero extends StatelessWidget {
           Text(kicker!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppType.kicker(context).copyWith(color: kickerInk(context, s))),
-        SizedBox(height: kickerPill ? AppSpace.xs : AppSpace.xxs),
+              style: playful ? _naturalHeight(AppType.kicker(context), kickerInk(context, s))
+                  : AppType.kicker(context).copyWith(color: kickerInk(context, s))),
+        SizedBox(height: kickerPill ? AppSpace.xs : (playful ? StuHome.heroGreetGap : AppSpace.xxs)),
       ],
-      _title(context, titleStyle, kickerInk(context, s)),
+      _title(context, titleStyle, c.kit.decoB),
       if (sub != null && sub.isNotEmpty) ...[
-        const SizedBox(height: AppSpace.xs),
+        SizedBox(height: playful ? StuHome.heroSubGap : AppSpace.xs),
         Text(sub,
             maxLines: !wide && playful ? 1 : 2,
             overflow: TextOverflow.ellipsis,
-            style: AppType.body(context).copyWith(color: c.onHeroMuted)),
+            style: playful
+                ? StuHomeType.heroSub(context).copyWith(color: c.onHero.withValues(alpha: .8))
+                : AppType.body(context).copyWith(color: c.onHeroMuted)),
       ],
     ]);
 
@@ -410,9 +451,10 @@ class AppHero extends StatelessWidget {
     if (wide && trailing != null) {
       final main = body;
       body = LayoutBuilder(
-        builder: (context, box) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // a student hero sets the block on the text's bottom line (StuHome .sh-hero-row: align-items flex-end)
+        builder: (context, box) => Row(crossAxisAlignment: playful ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
           Expanded(child: main),
-          const SizedBox(width: AppSpace.lg),
+          SizedBox(width: playful ? StuHome.countFromText : AppSpace.lg),
           ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .4), child: trailing),
         ]),
       );
@@ -420,7 +462,7 @@ class AppHero extends StatelessWidget {
     if (bottom != null) {
       body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         body,
-        const SizedBox(height: AppSpace.md),
+        SizedBox(height: playful ? StuHome.statTopGap : AppSpace.md),
         bottom!,
       ]);
     }

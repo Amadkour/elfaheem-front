@@ -9,11 +9,11 @@ import 'dart:math' as math;
 import 'dart:ui' show PathMetric;
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import '../app_motion_kit.dart' show appMotionOff;
 import '../app_tokens.dart';
+import '../stu_home_tokens.dart' show StuHome;
 import 'motion_gate.dart';
 import 'motion_spec.dart';
 
@@ -347,7 +347,8 @@ Path squigglePath(double w, double y) {
     ..quadraticBezierTo(c3.dx, c3.dy, f.dx, f.dy);
 }
 
-/// M7: a hand-drawn line under ONE key word ([child], a `Text`). Not mirrored in English. Student areas only.
+/// M7: a hand-drawn line under ONE key word ([child], a `Text`) in the kit's [KitColors.decoB]. Not mirrored in
+/// English. Student areas only.
 class AppSquiggle extends StatelessWidget {
   const AppSquiggle({super.key, required this.child, this.color, this.delay = AppMotionSpec.squiggleDelay});
 
@@ -357,7 +358,7 @@ class AppSquiggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? context.colors.kit.accent(AppAccent.sun).color;
+    final c = color ?? context.colors.kit.decoB;
     return _InkDriver(
       kind: MotionKind.squiggle,
       onceKey: 'squiggle',
@@ -366,7 +367,9 @@ class AppSquiggle extends StatelessWidget {
       curve: AppMotionSpec.squiggleCurve,
       playfulOnly: true,
       builder: (context, t) => CustomPaint(
-        foregroundPainter: _PathPainter((s) => squigglePath(s.width, s.height - 2), t, c, 4),
+        // StuHome .m-squig svg: a 10 px box whose bottom sits 6 px under the word's box, stroke 4, round caps
+        foregroundPainter: _PathPainter(
+            (s) => squigglePath(s.width, s.height + StuHome.squiggleGap - StuHome.squiggleH), t, c, StuHome.squiggleStroke),
         child: child,
       ),
     );
