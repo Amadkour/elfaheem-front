@@ -14,8 +14,7 @@
 // `LazyFontGate`) before any screen that draws with it is shown; uiInter is loaded by AppFonts.start /
 // ensureLanguage. NOT on it, because the first frame draws with them: MaterialIcons, CupertinoIcons, the Arabic UI
 // font (uiPlexArabic, which also draws the Latin of the Arabic UI), the editorial heading faces (D-611, D-631:
-// uiEditorial = Amiri Bold, uiEditorialLatin = Playfair Display 600 / 700; every page title draws with them, about
-// 575 KB together) and NotoSansSC (a tiny file whose
+// uiEditorialLatin = Playfair Display 600 / 700; every Latin page title draws with it) and NotoSansSC (a tiny file whose
 // NAME keeps the engine from fetching Noto Sans SC from Google for CJK glyphs).
 import 'dart:convert';
 import 'dart:io';

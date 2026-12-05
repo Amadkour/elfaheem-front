@@ -203,14 +203,10 @@ flutter:
           weight: 700
         - asset: assets/fonts/ui/inter/Inter-800.ttf
           weight: 800
-    # the editorial heading faces (D-611, D-631): Amiri Bold, a high-contrast naskh, for Arabic headings and Playfair
-    # Display 600 / 700 for Latin headings (OFL, assets/fonts/editorial/OFL.txt; subset to their scripts). Pubspec
-    # fonts so headings draw from the first frame; the web prune step keeps them in FontManifest.json. Never named in
-    # a TextStyle: AppFonts.editorial / AppFonts.editorialFamily pick one by language.
-    - family: uiEditorial
-      fonts:
-        - asset: assets/fonts/editorial/Amiri-Bold.ttf
-          weight: 700
+    # the Latin editorial heading face (D-611, D-631): Playfair Display 600 / 700 (OFL, assets/fonts/editorial/OFL.txt;
+    # subset). Pubspec font so headings draw from the first frame; the web prune step keeps it in FontManifest.json.
+    # Never named in a TextStyle: AppFonts.editorial / AppFonts.editorialFamily pick one by language (Arabic headings
+    # are uiNotoNaskh, F3; the old Amiri Bold uiEditorial family was removed as unreferenced).
     - family: uiEditorialLatin
       fonts:
         - asset: assets/fonts/editorial/PlayfairDisplay-600.ttf
