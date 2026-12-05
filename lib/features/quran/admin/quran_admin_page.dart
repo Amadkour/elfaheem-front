@@ -2,11 +2,13 @@
 // Phase 6, D-1347 / D-1350). Without it, switching `quran.teacher_verification_required` or
 // `quran.content_review_required` on would hide every teacher for good.
 //
-//   GET  /api/v1/admin/quran/teachers?status=pending|published|draft   the cards (super admin)
+//   GET  /api/v1/admin/quran/teachers[?status=pending|published|draft] the cards (super admin); the page asks once
+//                                                                      without a status and filters by tab
 //   POST /api/v1/admin/quran/teachers/{id}/verify {verified}           verify / remove the verification
 //   POST /api/v1/admin/quran/teachers/{id}/review {approve}            a pending card: approve / return to draft
 //
-//   QuranAdminPage         status tabs → one card per teacher; every action asks first (appConfirm)
+//   QuranAdminPage         redesign A2x/l (reference row 041, AdmContent quran): the role's hero with the four
+//                          counts, the status tabs on it, the cards three to a row; every action asks first
 //   QuranAdminTeacherCard  one teacher over plain values (tested by the layout harness)
 //
 // Entry: the admin services hub (super admin, hidden with `student_tab_quran`) and the module switches page under
@@ -16,14 +18,18 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/plural.dart' show countText;
+import 'package:flutter_education_app/design/app_bidi.dart' show AutoDirText;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/admin/adm_kit.dart' show AdmPage;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry, t;
-import 'package:flutter_education_app/features/admin/admin_page.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_kit.dart' show SupPage, supTab;
+import 'package:flutter_education_app/features/admin/sup/sup_parts_e.dart' show SupNote, supGridOf;
 import 'package:flutter_education_app/features/quran/quran_api.dart' show quranErrorText;
 import 'package:flutter_education_app/features/quran/quran_models.dart';
-import 'package:flutter_education_app/features/quran/quran_teacher_hub.dart' show quranStatusLabel;
 import 'package:flutter_education_app/features/teachers/teacher_review_admin.dart' show TeacherReviewPage;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart' show teacherOnboardingOff;
 
@@ -33,8 +39,9 @@ class QuranAdminApi {
 
   final ApiClient _api;
 
-  Future<List<QuranTeacher>> teachers(String status) async {
-    final r = await _api.get('/api/v1/admin/quran/teachers', queryParams: {'status': status});
+  /// The cards of one status, or every card when [status] is null.
+  Future<List<QuranTeacher>> teachers(String? status) async {
+    final r = await _api.get('/api/v1/admin/quran/teachers', queryParams: {'status': ?status});
     final items = r is Map ? r['items'] : null;
     return [
       for (final j in (items is List ? items : const []))
@@ -65,12 +72,16 @@ class QuranAdminPage extends StatefulWidget {
 class _QuranAdminPageState extends State<QuranAdminPage> {
   late final QuranAdminApi _api = widget.api ?? QuranAdminApi();
   late int _tab = kQuranAdminStatuses.contains(widget.initialStatus) ? kQuranAdminStatuses.indexOf(widget.initialStatus) : 0;
-  List<QuranTeacher>? _items;
+
+  /// Every card (one call, the server's cap of 200): the tabs filter it, the hero counts it.
+  List<QuranTeacher>? _all;
   String? _error;
   DateTime? _loadedAt;
   int? _busyId;
 
   String get _status => kQuranAdminStatuses[_tab];
+
+  int _count(String status) => (_all ?? const <QuranTeacher>[]).where((p) => p.status == status).length;
 
   @override
   void initState() {
@@ -79,20 +90,16 @@ class _QuranAdminPageState extends State<QuranAdminPage> {
   }
 
   Future<void> _load() async {
-    final status = _status;
-    setState(() {
-      _items = null;
-      _error = null;
-    });
+    setState(() => _error = null);
     try {
-      final items = await _api.teachers(status);
-      if (!mounted || status != _status) return;
+      final items = await _api.teachers(null);
+      if (!mounted) return;
       setState(() {
-        _items = items;
+        _all = items;
         _loadedAt = DateTime.now();
       });
     } catch (e) {
-      if (!mounted || status != _status) return;
+      if (!mounted) return;
       setState(() => _error = quranErrorText(e));
     }
   }
@@ -126,11 +133,25 @@ class _QuranAdminPageState extends State<QuranAdminPage> {
     }
   }
 
+  String _headline() {
+    final n = _count('pending');
+    return countText(n,
+        ar0: 'a2l_q_head_0'.tr,
+        ar1: 'a2l_q_head_1'.tr,
+        ar2: 'a2l_q_head_2'.tr,
+        arFew: 'a2l_q_head_few'.tr,
+        arMany: 'a2l_q_head_many'.tr,
+        en0: 'a2l_q_head_0'.tr,
+        en1: 'a2l_q_head_1'.tr,
+        en: 'a2l_q_head_few'.tr);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final items = _items;
+    final all = _all;
+    final items = all?.where((p) => p.status == _status).toList();
     final Widget list;
-    if (_error != null) {
+    if (_error != null && all == null) {
       list = ErrorRetry(message: _error!, onRetry: _load);
     } else if (items == null) {
       list = const AppListSkeleton(items: 3, padding: EdgeInsets.zero);
@@ -144,63 +165,76 @@ class _QuranAdminPageState extends State<QuranAdminPage> {
         },
       );
     } else {
-      list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final p in items) ...[
-          QuranAdminTeacherCard(
-            key: ValueKey('quran.admin.${p.userId}'),
-            teacher: p,
-            busy: _busyId == p.userId,
-            onVerify: (v) => _act(p, v ? 'verify' : 'unverify'),
-            onReview: p.status == 'pending' ? (approve) => _act(p, approve ? 'approve' : 'draft') : null,
-          ),
-          AppSpace.gapSm,
-        ],
-      ]);
+      // the reference's three cards to a row on a wide window, one under the other on a phone
+      list = LayoutBuilder(
+        builder: (context, box) => supGridOf(box.maxWidth, [
+          for (final p in items)
+            QuranAdminTeacherCard(
+              key: ValueKey('quran.admin.${p.userId}'),
+              teacher: p,
+              busy: _busyId == p.userId,
+              onVerify: (v) => _act(p, v ? 'verify' : 'unverify'),
+              onReview: p.status == 'pending' ? (approve) => _act(p, approve ? 'approve' : 'draft') : null,
+            ),
+        ], min: AppWidth.chip * 1.8),
+      );
     }
-    return AdminPage(
-      width: AppWidth.reading,
+    final loaded = all != null;
+    return AdmPage(
+      width: AppWidth.wide,
       title: t('معلمو القرآن', 'Quran teachers'),
-      subtitle: t('التوثيق ومراجعة البطاقات', 'Verification and card review'),
+      kicker: t('معلمو القرآن', 'Quran teachers'),
+      headline: loaded ? _headline() : t('معلمو القرآن', 'Quran teachers'),
+      subtitle: 'a2l_q_line'.tr,
       icon: Icons.verified_user_rounded,
       helpPageId: 'admin.quran',
       onRefresh: _load,
       updatedAt: _loadedAt,
-      body: ListView(padding: AdminPage.bodyPadding(context), children: [
+      // the four figures of the reference, all counted from the one list
+      stats: loaded
+          ? [
+              AppHeroStat(value: '${_count('pending')}', label: t('بانتظار المراجعة', 'Waiting for review')),
+              AppHeroStat(value: '${_count('published')}', label: t('منشورة', 'Published')),
+              AppHeroStat(value: '${all.where((p) => p.verified).length}', label: t('موثّق', 'Verified')),
+              AppHeroStat(value: '${_count('draft')}', label: t('مسودات', 'Drafts')),
+            ]
+          : const [],
+      tabs: [
+        supTab(t('بانتظار المراجعة', 'Pending'), count: loaded ? _count('pending') : null),
+        supTab(t('منشورة', 'Published')),
+        supTab(t('مسودات', 'Drafts')),
+      ],
+      tab: _tab,
+      onTab: (i) {
+        if (i != _tab) setState(() => _tab = i);
+      },
+      body: ListView(padding: SupPage.bodyPadding(context), children: [
         // one review for every teacher (D-1665): documents, approve and reject are on Teacher review; a card approved
         // there shows here as published, and this page adds the Quran "verified" badge
         if (!teacherOnboardingOff()) ...[
-          AppActionCard(
-            key: const ValueKey('quran.admin.teacher_review'),
-            icon: Icons.fact_check_rounded,
-            title: t('مراجعة المعلمين', 'Teacher review'),
-            subtitle: t('المستندات والقبول والرفض لكل المواد هناك. هنا توثيق معلمي القرآن فقط.',
-                'Documents, approval and rejection for every subject are there. This page only verifies Quran teachers.'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TeacherReviewPage())),
+          SupNote(
+            tone: AppTone.info,
+            dense: true,
+            icon: Icons.fact_check_outlined,
+            text: 'a2l_q_review_note'.tr,
+            action: AppButton.ghost(
+              key: const ValueKey('quran.admin.teacher_review'),
+              label: t('مراجعة المعلمين', 'Teacher review'),
+              size: AppButtonSize.sm,
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TeacherReviewPage())),
+            ),
           ),
-          const SizedBox(height: AppSpace.md),
+          AppSpace.gapMd,
         ],
-        AppTabs(
-          expand: true,
-          index: _tab,
-          onChanged: (i) {
-            if (i == _tab) return;
-            setState(() => _tab = i);
-            _load();
-          },
-          items: [
-            AppTabItem(t('بانتظار المراجعة', 'Pending'), icon: Icons.hourglass_top_rounded),
-            AppTabItem(t('منشورة', 'Published'), icon: Icons.public_rounded),
-            AppTabItem(t('مسودات', 'Drafts'), icon: Icons.edit_note_rounded),
-          ],
-        ),
-        AppSpace.gapMd,
         list,
       ]),
     );
   }
 }
 
-/// One teacher card with its actions. [onReview] is null unless the card is pending (the server reviews only those).
+/// One teacher card with its actions (the reference's `.qcard`): the avatar, the name and who they teach, the
+/// verified badge; the ijazah in its own box; the goals as chips; Approve and publish (a pending card) and the
+/// verification at the bottom. [onReview] is null unless the card is pending (the server reviews only those).
 class QuranAdminTeacherCard extends StatelessWidget {
   const QuranAdminTeacherCard({
     super.key,
@@ -219,76 +253,111 @@ class QuranAdminTeacherCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = teacher;
-    final goals = p.goals.map(quranGoalLabel).join(' · ');
+    final who = [
+      if (p.gender != null) quranGenderLabel(p.gender),
+      ...p.sessionTypes.map(quranSessionLabel),
+    ].join(t('، ', ', '));
+    final ijazah = (p.ijazah ?? '').trim();
+    final verify = p.verified
+        ? AppButton.secondary(
+            key: ValueKey('quran.admin.unverify.${p.userId}'),
+            label: t('إزالة التوثيق', 'Remove verification'),
+            size: AppButtonSize.sm,
+            onPressed: busy ? null : () => onVerify(false),
+          )
+        : AppButton.secondary(
+            key: ValueKey('quran.admin.verify.${p.userId}'),
+            label: 'a2l_q_verify'.tr,
+            size: AppButtonSize.sm,
+            busy: busy && onReview == null,
+            onPressed: busy ? null : () => onVerify(true),
+          );
     return AppCard(
       padding: AppSpace.card,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          AppAvatar(name: p.name, url: p.avatarUrl, size: AppTouch.min - AppSpace.xs),
+          // the initial of the name, not of its title ("أ.", "د.")
+          AppAvatar(name: p.name.replaceFirst(RegExp(r'^\S{1,3}\.\s*'), ''), url: p.avatarUrl, size: AppTouch.min),
           const SizedBox(width: AppSpace.sm),
           Expanded(
-            child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              AutoDirText(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
+              if (who.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.xxs),
+                Text(who, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              ],
+            ]),
           ),
-        ]),
-        AppSpace.gapSm,
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          AppStatusBadge(
-            label: quranStatusLabel(p.status),
-            tone: switch (p.status) { 'published' => AppTone.success, 'pending' => AppTone.warning, _ => AppTone.neutral },
-            dense: true,
-          ),
+          const SizedBox(width: AppSpace.xs),
           AppStatusBadge(
             label: p.verified ? t('موثّق', 'Verified') : t('غير موثّق', 'Not verified'),
-            tone: p.verified ? AppTone.success : AppTone.neutral,
-            icon: p.verified ? Icons.verified_rounded : null,
+            tone: p.verified ? AppTone.success : AppTone.warning,
             dense: true,
           ),
-          AppStatusBadge(label: quranGenderLabel(p.gender), tone: AppTone.info, dense: true),
         ]),
-        if ((p.ijazah ?? '').isNotEmpty) ...[
+        if (ijazah.isNotEmpty) ...[
           AppSpace.gapSm,
-          Text(t('الإجازة: ${p.ijazah}', 'Ijazah: ${p.ijazah}'), style: AppType.meta(context)),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+            decoration: BoxDecoration(
+              color: c.inputBg,
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              border: Border.all(color: c.divider, width: AppBorder.hairline),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(t('الإجازة', 'Ijazah'), style: AppType.meta(context)),
+              const SizedBox(height: AppSpace.xxs),
+              AutoDirText(ijazah, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+            ]),
+          ),
         ],
-        if (goals.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.xxs),
-          Text(t('الأهداف: $goals', 'Goals: $goals'), style: AppType.meta(context)),
+        if (p.goals.isNotEmpty) ...[
+          AppSpace.gapSm,
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            for (final g in p.goals) AppStatusBadge(label: quranGoalLabel(g), tone: AppTone.neutral, dense: true),
+          ]),
         ],
         AppSpace.gapMd,
-        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
-          if (p.verified)
-            AppButton.secondary(
-              key: ValueKey('quran.admin.unverify.${p.userId}'),
-              label: t('إزالة التوثيق', 'Remove verification'),
-              icon: Icons.remove_moderator_outlined,
-              size: AppButtonSize.sm,
-              onPressed: busy ? null : () => onVerify(false),
-            )
-          else
-            AppButton.tonal(
-              key: ValueKey('quran.admin.verify.${p.userId}'),
-              label: t('توثيق', 'Verify'),
-              icon: Icons.verified_rounded,
-              size: AppButtonSize.sm,
-              busy: busy,
-              onPressed: busy ? null : () => onVerify(true),
+        if (onReview == null)
+          Align(alignment: AlignmentDirectional.centerStart, child: verify)
+        else
+          Row(children: [
+            Expanded(
+              child: AppButton.primary(
+                key: ValueKey('quran.admin.approve.${p.userId}'),
+                label: t('اعتمد وانشر', 'Approve and publish'),
+                icon: Icons.check_rounded,
+                size: AppButtonSize.sm,
+                busy: busy,
+                expand: true,
+                onPressed: busy ? null : () => onReview!(true),
+              ),
             ),
-          if (onReview != null) ...[
-            AppButton.primary(
-              key: ValueKey('quran.admin.approve.${p.userId}'),
-              label: t('اعتماد ونشر', 'Approve'),
-              icon: Icons.check_rounded,
-              size: AppButtonSize.sm,
-              onPressed: busy ? null : () => onReview!(true),
+            const SizedBox(width: AppSpace.xs),
+            Flexible(child: verify),
+            // the card back to its teacher as a draft: kept, one tap behind the card's menu
+            PopupMenuButton<int>(
+              key: ValueKey('quran.admin.more.${p.userId}'),
+              tooltip: t('المزيد', 'More'),
+              enabled: !busy,
+              onSelected: (_) => onReview!(false),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  key: ValueKey('quran.admin.draft.${p.userId}'),
+                  value: 0,
+                  child: Row(children: [
+                    const Icon(Icons.undo_rounded, size: AppIconSize.md),
+                    const SizedBox(width: AppSpace.sm),
+                    Flexible(child: Text(t('إعادة للمسودة', 'Return to draft'))),
+                  ]),
+                ),
+              ],
+              child: SizedBox.square(
+                dimension: AppTouch.min,
+                child: Icon(Icons.more_vert_rounded, color: c.textLight, size: AppIconSize.md),
+              ),
             ),
-            AppButton.secondary(
-              key: ValueKey('quran.admin.draft.${p.userId}'),
-              label: t('إعادة للمسودة', 'Return to draft'),
-              icon: Icons.undo_rounded,
-              size: AppButtonSize.sm,
-              onPressed: busy ? null : () => onReview!(false),
-            ),
-          ],
-        ]),
+          ]),
       ]),
     );
   }

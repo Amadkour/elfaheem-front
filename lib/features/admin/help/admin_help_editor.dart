@@ -158,11 +158,13 @@ class HelpDraft {
   }
 }
 
-/// The form over a [HelpDraft]; [onChanged] fires after a list changes shape (add / remove / move).
+/// The form over a [HelpDraft]; [onChanged] fires after a list changes shape (add / remove / move). [lang] `ar` /
+/// `en` shows one language's fields (the editor's language switch, redesign A2x/l); null shows both.
 class HelpEntryForm extends StatefulWidget {
-  const HelpEntryForm({super.key, required this.draft, this.onChanged});
+  const HelpEntryForm({super.key, required this.draft, this.onChanged, this.lang});
   final HelpDraft draft;
   final VoidCallback? onChanged;
+  final String? lang;
 
   @override
   State<HelpEntryForm> createState() => _HelpEntryFormState();
@@ -177,11 +179,16 @@ class _HelpEntryFormState extends State<HelpEntryForm> {
     widget.onChanged?.call();
   }
 
-  Widget _bi(BiCtl c, String label, {int lines = 1}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppField(controller: c.ar, label: '$label · العربية', maxLines: lines),
-        AppSpace.gapXs,
-        AppField(controller: c.en, label: '$label · English', maxLines: lines, ltr: true),
-      ]);
+  Widget _bi(BiCtl c, String label, {int lines = 1}) {
+    final lang = widget.lang;
+    if (lang == 'ar') return AppField(controller: c.ar, label: label, maxLines: lines);
+    if (lang == 'en') return AppField(controller: c.en, label: label, maxLines: lines, ltr: true);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppField(controller: c.ar, label: '$label · العربية', maxLines: lines),
+      AppSpace.gapXs,
+      AppField(controller: c.en, label: '$label · English', maxLines: lines, ltr: true),
+    ]);
+  }
 
   Widget _head(String text, {Widget? trailing}) {
     final c = context.colors;

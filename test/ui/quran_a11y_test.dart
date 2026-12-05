@@ -60,7 +60,7 @@ void main() {
   testWidgets('admin page: loads a status, verify asks first and posts', (tester) async {
     final api = FakeApi({
       'GET /api/v1/admin/quran/teachers': (r) => {
-            'items': [_teacherJson(7, status: '${r.queryParameters['status']}')],
+            'items': [_teacherJson(7, status: r.queryParameters['status'] ?? 'pending')],
             'total': 1,
           },
       'POST /api/v1/admin/quran/teachers/7/verify': (_) => _teacherJson(7, status: 'pending', verified: true),
