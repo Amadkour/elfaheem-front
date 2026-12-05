@@ -6322,3 +6322,20 @@ snapped to the nearest side (`nb.dock.card`); the panel stays alive meanwhile. (
 over the full-screen video (notes over the whole screen), plus Ctrl+Shift+F (`NotebookFullScreenKeys`, the top
 route only); `NotebookApi.settled()` makes a notebook that opens wait for the saves of the one that just closed.
 (4) Every notebook button has an icon (`AppEmpty.actionIcon` added for the empty state's "Write a note").
+
+## D-2010 — Admin approval queues: the publish review page and the admins' certificate queue · 2026-12-05 · accepted
+
+Reference rows 038 (AdmApprovals `screen=courses`) and 037 (`screen=certs`). (1) The course publish review already
+existed (governance.md §1, `platform.publish_review`, OFF by default: a teacher's publish still goes live at once until
+a super admin turns it on); `GET /admin/publish-queue` now also sends `stats` (pending, approved this month, sent back,
+average review hours) and per waiting course its description, level, type, lessons (total / live / recorded + the
+first six), plans on sale and an intro-video flag. The page lays a waiting course out as the reference (course card,
+checklist, decision with an inline "ask for changes" note that becomes the rejection reason); the history tabs keep
+the compact card; the super admin's switch leads the page while the review is off. (2) New
+`GET /admin/certificates/queue` + `POST /{id}/issue · /remind · /reject` (certificates.manage, kill switch
+`admin.certificate_queue`, migration 0203 `certificate_requests.teacher_reminded_at`): the requests still waiting on a
+teacher, late from 3 days; issue uses the teacher's own issue path, remind is once a day, reject needs a reason; the
+teacher hears every admin action. Deviation: the reference's "final grade" fact has no source (no course grade is
+stored), so the card shows the last reminder instead. (3) Attention tab `admin.approvals` (items `courses:review`,
+`certificates:late`) counts the waiting courses and only the LATE certificate requests — a fresh request is the
+teacher's to answer — on the inbox button, the Approvals hub and both service tiles.

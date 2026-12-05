@@ -1,11 +1,14 @@
 // lib/features/admin/governance/publish_queue_page.dart
 //
 // The course publish-review queue (docs/redesign/api/governance.md §1): courses teachers sent for publishing while
-// the platform's "Review before publishing" is on. Three tabs (Waiting, Approved, Rejected); a waiting course is
-// approved (it goes live) or rejected with a reason the teacher receives. The super admin turns the review on or off
-// from the card on top. The list reloads on the `course_review` live event. Kill switch `admin.publish_queue`.
+// the platform's "Review before publishing" is on (off by default). Three tabs (Waiting, Approved, Rejected). The hero
+// carries the queue's figures (waiting, published this month, sent back, average review time); a waiting course is
+// laid out as the reference's AdmApprovals `screen=courses` (D-2010): the course with its lessons and plans, the
+// checklist, and the decision (publish, or send it back with the changes to make). The super admin turns the review
+// on or off from the setting card (on top while it is off). The list reloads on the `course_review` live event.
+// Kill switch `admin.publish_queue`.
 //
-// PublishQueueCard is the plain-values row (tested by the layout harness).
+// PublishQueueCard is the plain-values history row; the review parts are in publish_review_parts.dart.
 library;
 
 import 'dart:async';
@@ -25,6 +28,7 @@ import '../approvals/admin_approvals_inbox.dart' show admAgeText;
 import '../cfg_common.dart';
 import '../sup/sup_kit.dart';
 import 'gov_api.dart';
+import 'publish_review_parts.dart';
 
 /// True when the signed-in person is the super admin (no provider above, e.g. a preview: false).
 bool govIsSuper(BuildContext context) {
@@ -75,6 +79,16 @@ Future<String?> askRejectReason(BuildContext context, String courseName) async {
   final text = note.text.trim();
   WidgetsBinding.instance.addPostFrameCallback((_) => note.dispose());
   return ok == true ? text : null;
+}
+
+/// The average review time: "3 hours", "a day", "2 days"; a dash before the first decision.
+String publishAvgText(double? hours) {
+  if (hours == null) return '–';
+  if (hours < 24) {
+    final h = hours < 1 ? 1 : hours.round();
+    return countText(h, ar1: 'ساعة', ar2: 'ساعتين', arFew: '{n} ساعات', arMany: '{n} ساعة', en1: '1 hour', en: '{n} hours');
+  }
+  return countText((hours / 24).round(), ar1: 'يوم', ar2: 'يومين', arFew: '{n} أيام', arMany: '{n} يوم', en1: '1 day', en: '{n} days');
 }
 
 /// One course of the queue: cover glyph, name, teacher, age, the reason when rejected, and the two decisions while
@@ -201,9 +215,8 @@ class _AdminPublishQueuePageState extends State<AdminPublishQueuePage> {
     }
   }
 
-  Future<void> _decide(PublishItem it, bool approve) async {
-    String? reason;
-    if (!approve) {
+  Future<void> _decide(PublishItem it, bool approve, {String? reason}) async {
+    if (!approve && reason == null) {
       reason = await askRejectReason(context, it.name);
       if (reason == null || !mounted) return;
     }
@@ -230,22 +243,23 @@ class _AdminPublishQueuePageState extends State<AdminPublishQueuePage> {
     final p = _page;
     final now = DateTime.now().toUtc();
     final isSuper = govIsSuper(context);
-    final waiting = _tab == 0 ? (p?.total ?? 0) : null;
+    final waiting = _tab == 0 ? (p?.total ?? 0) : (p?.stats.pending);
+    final setting = isSuper && _required != null
+        ? SupCard(
+            title: 'ow_pq_setting'.tr,
+            icon: Icons.fact_check_rounded,
+            child: AppSwitchTile(
+              key: const ValueKey('publish_queue.require'),
+              title: 'ow_pq_require'.tr,
+              subtitle: 'ow_pq_require_d'.tr,
+              value: _required!,
+              onChanged: _savingSetting ? null : _setRequired,
+            ),
+          )
+        : null;
     final children = <Widget>[
-      if (isSuper && _required != null) ...[
-        SupCard(
-          title: 'ow_pq_setting'.tr,
-          icon: Icons.fact_check_rounded,
-          child: AppSwitchTile(
-            key: const ValueKey('publish_queue.require'),
-            title: 'ow_pq_require'.tr,
-            subtitle: 'ow_pq_require_d'.tr,
-            value: _required!,
-            onChanged: _savingSetting ? null : _setRequired,
-          ),
-        ),
-        AppSpace.gapMd,
-      ],
+      // while the review is off the switch leads (it is the only thing to do here); once on, it waits at the end
+      if (setting != null && _required == false) ...[setting, AppSpace.gapMd],
       if (_required == false && _tab == 0) ...[
         AppCard(child: Text('ow_pq_off_line'.tr, style: AppType.meta(context))),
         AppSpace.gapMd,
@@ -256,21 +270,33 @@ class _AdminPublishQueuePageState extends State<AdminPublishQueuePage> {
         AppEmpty(icon: Icons.fact_check_outlined, title: 'ow_pq_empty'.tr, message: 'ow_pq_empty_d'.tr)
       else
         for (var i = 0; i < p.items.length; i++) ...[
-          if (i > 0) AppSpace.gapSm,
-          PublishQueueCard(
-            item: p.items[i],
-            now: now,
-            busy: _busyId == p.items[i].courseId,
-            onApprove: () => _decide(p.items[i], true),
-            onReject: () => _decide(p.items[i], false),
-          ),
+          if (i > 0) _tab == 0 ? AppSpace.gapXl : AppSpace.gapSm,
+          if (_tab == 0 && p.items[i].status == 'pending_review')
+            PublishReviewBlock(
+              key: ValueKey('publish_queue.block.${p.items[i].courseId}'),
+              item: p.items[i],
+              now: now,
+              busy: _busyId == p.items[i].courseId,
+              onApprove: () => _decide(p.items[i], true),
+              onReject: (r) => _decide(p.items[i], false, reason: r),
+            )
+          else
+            PublishQueueCard(
+              item: p.items[i],
+              now: now,
+              busy: _busyId == p.items[i].courseId,
+              onApprove: () => _decide(p.items[i], true),
+              onReject: () => _decide(p.items[i], false),
+            ),
         ],
+      if (setting != null && _required == true) ...[AppSpace.gapXl, setting],
     ];
+    final st = p?.stats;
     return SupPage(
       pageKey: const ValueKey(kPublishQueueKey),
       role: admRole(context),
       title: 'ow_pq_title'.tr,
-      kicker: 'ow_gov_kicker'.tr,
+      kicker: 'ow_pq_title'.tr,
       headline: waiting == null
           ? 'ow_pq_head'.tr
           : waiting == 0
@@ -283,6 +309,14 @@ class _AdminPublishQueuePageState extends State<AdminPublishQueuePage> {
                   en1: 'One course waits for review',
                   en: '{n} courses wait for review'),
       line: 'ow_pq_line'.tr,
+      stats: st == null
+          ? const []
+          : [
+              AppHeroStat(value: '${st.pending}', label: 'v8q_st_pending'.tr),
+              AppHeroStat(value: '${st.approvedMonth}', label: 'v8q_st_month'.tr),
+              AppHeroStat(value: '${st.rejected}', label: 'v8q_st_back'.tr),
+              AppHeroStat(value: publishAvgText(st.avgReviewHours), label: 'v8q_st_avg'.tr),
+            ],
       tabs: [
         AppTabItem('ow_pq_tab_waiting'.tr, count: waiting),
         AppTabItem('ow_pq_tab_approved'.tr),

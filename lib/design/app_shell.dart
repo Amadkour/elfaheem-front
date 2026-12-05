@@ -2133,7 +2133,8 @@ class _TopBar extends StatelessWidget {
       };
 }
 
-/// The admin's requests & approvals button: the queues' count (users + money) on its corner.
+/// The admin's requests & approvals button: the queues' count (users + money + courses / late certificates) on its
+/// corner.
 class _InboxTool extends StatelessWidget {
   const _InboxTool();
 
@@ -2145,7 +2146,7 @@ class _InboxTool extends StatelessWidget {
           return ChromeIconButton(
             icon: Icons.inbox_outlined,
             label: 'a1_group_approvals'.tr,
-            badge: a.count(AttentionTabs.adminUsers) + a.count(AttentionTabs.adminFinance),
+            badge: a.count(AttentionTabs.adminUsers) + a.count(AttentionTabs.adminFinance) + a.count(AttentionTabs.adminApprovals),
             onTap: ShellAdminTools.openInbox,
           );
         },

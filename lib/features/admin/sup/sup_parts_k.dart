@@ -58,17 +58,20 @@ class SupFact extends StatelessWidget {
   }
 }
 
-/// Fact boxes two to a row (one on a column narrower than two chips), each row as tall as its tallest box.
-Widget supFactGrid(List<Widget> facts, {double gap = AppSpace.sm}) => LayoutBuilder(builder: (context, box) {
-      final two = box.maxWidth >= AppWidth.chip * 2;
-      final step = two ? 2 : 1;
+/// Fact boxes two to a row (one on a column narrower than two chips; up to [perRow] when every box still gets a
+/// chip's width), each row as tall as its tallest box.
+Widget supFactGrid(List<Widget> facts, {double gap = AppSpace.sm, int perRow = 2}) => LayoutBuilder(builder: (context, box) {
+      final fit = (box.maxWidth / AppWidth.chip).floor();
+      final step = fit < 2 ? 1 : (fit < perRow ? 2 : perRow);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         for (var i = 0; i < facts.length; i += step) ...[
           if (i > 0) SizedBox(height: gap),
           IntrinsicHeight(
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(child: facts[i]),
-              if (two) ...[SizedBox(width: gap), Expanded(child: i + 1 < facts.length ? facts[i + 1] : const SizedBox.shrink())],
+              for (var j = 0; j < step; j++) ...[
+                if (j > 0) SizedBox(width: gap),
+                Expanded(child: i + j < facts.length ? facts[i + j] : const SizedBox.shrink()),
+              ],
             ]),
           ),
         ],

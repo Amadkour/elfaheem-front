@@ -5,26 +5,33 @@
 //
 //   GET  /api/v1/admin/publish-queue?status&page&size · POST /{course_id}/approve · /{course_id}/reject {reason}
 //   GET|PUT /api/v1/admin/publish-queue/settings {require_review}
+//   GET  /api/v1/admin/certificates/queue?status&page&size · POST /{request_id}/issue · /remind · /reject {reason}
 //   GET  /api/v1/admin/audit-log?actor_id&action&q&date_from&date_to&ok&page&size · GET /audit-log/facets
 //   GET  /api/v1/admin/roles · POST · PUT /{id} · DELETE /{id} · PUT /roles/assignments/{user_id} · GET /roles/me
 //
-// Kill switches: admin.publish_queue, admin.audit_log, admin.roles. Live event `course_review` {course_id, status}.
+// Kill switches: admin.publish_queue, admin.certificate_queue, admin.audit_log, admin.roles. Live events
+// `course_review` {course_id, status} and `certificate_queue` {request_id, status} (D-2010).
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 
 const kPublishQueueKey = 'admin.publish_queue';
+const kCertQueueKey = 'admin.certificate_queue';
 const kAuditLogKey = 'admin.audit_log';
 const kAdminRolesKey = 'admin.roles';
 
 /// The live event a review decision (or a new submission) sends.
 const kCourseReviewEvent = 'course_review';
 
+/// The live event an admin's decision on a certificate request sends.
+const kCertQueueEvent = 'certificate_queue';
+
 String _s(dynamic v) => v == null ? '' : '$v';
 int? _i(dynamic v) => v is int ? v : (v is num ? v.toInt() : int.tryParse(_s(v)));
 DateTime? _d(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toUtc();
 Map<String, dynamic> _m(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+double? _f(dynamic v) => v is num ? v.toDouble() : double.tryParse(_s(v));
 List<Map<String, dynamic>> _l(dynamic v) => [if (v is List) for (final e in v) if (e is Map) Map<String, dynamic>.from(e)];
 
 /// The name in the app's language, falling back to the other one.
@@ -45,9 +52,21 @@ class PublishItem {
     this.reason,
     this.submittedAt,
     this.decidedAt,
+    this.description = '',
+    this.level,
+    this.type,
+    this.lessonsTotal = 0,
+    this.lessonsLive = 0,
+    this.lessons = const [],
+    this.prices = const [],
+    this.currency,
+    this.hasIntroVideo = false,
   });
 
-  factory PublishItem.fromJson(Map<String, dynamic> j) => PublishItem(
+  factory PublishItem.fromJson(Map<String, dynamic> j) {
+    final lessons = _m(j['lessons']);
+    final prices = _m(j['prices']);
+    return PublishItem(
         courseId: _i(j['course_id']) ?? 0,
         name: govName(j['name_ar'] as String?, j['name_en'] as String?),
         teacherName: _s(_m(j['teacher'])['name']),
@@ -56,20 +75,161 @@ class PublishItem {
         reason: j['review_reason'] as String?,
         submittedAt: _d(j['submitted_at']),
         decidedAt: _d(j['decided_at']),
+        description: govName(j['description_ar'] as String?, j['description_en'] as String?),
+        level: (j['level'] as String?)?.trim().isEmpty ?? true ? null : j['level'] as String,
+        type: j['type'] as String?,
+        lessonsTotal: _i(lessons['total']) ?? 0,
+        lessonsLive: _i(lessons['live']) ?? 0,
+        lessons: [for (final l in _l(lessons['items'])) PublishLesson.fromJson(l)],
+        prices: [
+          for (final k in const ['monthly', 'six_months', 'yearly'])
+            if ((_f(prices[k]) ?? 0) > 0) (plan: k, price: _f(prices[k])!),
+        ],
+        currency: j['currency'] as String?,
+        hasIntroVideo: j['has_intro_video'] == true,
       );
+  }
 
   final int courseId;
   final String name, teacherName, status;
   final String? imageUrl, reason;
   final DateTime? submittedAt, decidedAt;
+
+  /// The details the reviewer reads (the queue sends them; a decision's answer may not).
+  final String description;
+  final String? level, type, currency;
+  final int lessonsTotal, lessonsLive;
+  final List<PublishLesson> lessons;
+
+  /// The plans on sale, in the order monthly, six months, yearly (zero / missing plans left out).
+  final List<({String plan, double price})> prices;
+  final bool hasIntroVideo;
+
+  int get lessonsRecorded => lessonsTotal - lessonsLive;
+}
+
+/// One lesson of a waiting course (the first few, in order).
+class PublishLesson {
+  const PublishLesson({required this.name, this.live = false, this.minutes, this.at});
+
+  factory PublishLesson.fromJson(Map<String, dynamic> j) => PublishLesson(
+        name: _s(j['name']),
+        live: j['type'] == 'live',
+        minutes: _i(j['duration_minutes']),
+        at: _d(j['scheduled_at']),
+      );
+
+  final String name;
+  final bool live;
+  final int? minutes;
+  final DateTime? at;
+}
+
+/// The publish queue's figures: waiting, published this month, sent back for changes, average review time.
+class PublishStats {
+  const PublishStats({this.pending = 0, this.approvedMonth = 0, this.rejected = 0, this.avgReviewHours});
+
+  factory PublishStats.fromJson(Map<String, dynamic> j) => PublishStats(
+        pending: _i(j['pending']) ?? 0,
+        approvedMonth: _i(j['approved_month']) ?? 0,
+        rejected: _i(j['rejected']) ?? 0,
+        avgReviewHours: _f(j['avg_review_hours']),
+      );
+
+  final int pending, approvedMonth, rejected;
+  final double? avgReviewHours;
 }
 
 class PublishPage {
-  const PublishPage(this.items, this.total, this.hasMore, this.requireReview);
+  const PublishPage(this.items, this.total, this.hasMore, this.requireReview, {this.stats = const PublishStats()});
 
   final List<PublishItem> items;
   final int total;
   final bool hasMore, requireReview;
+  final PublishStats stats;
+}
+
+// ── certificate queue (D-2010) ────────────────────────────────────────────────
+
+/// A certificate request still waiting on the course teacher, as the admins see it.
+class CertQueueItem {
+  const CertQueueItem({
+    required this.requestId,
+    required this.studentName,
+    this.studentId = 0,
+    this.studentImageUrl,
+    this.courseId = 0,
+    this.courseName = '',
+    this.teacherName = '',
+    this.certificateTitle = '',
+    this.progress = 0,
+    this.note,
+    this.status = 'pending',
+    this.rejectionReason,
+    this.requestedAt,
+    this.reviewedAt,
+    this.remindedAt,
+    this.canRemind = true,
+    this.waitingDays = 0,
+    this.late = false,
+  });
+
+  factory CertQueueItem.fromJson(Map<String, dynamic> j) {
+    final s = _m(j['student']), c = _m(j['course']);
+    return CertQueueItem(
+      requestId: _i(j['request_id']) ?? 0,
+      studentId: _i(s['id']) ?? 0,
+      studentName: _s(s['name']),
+      studentImageUrl: (s['image_url'] as String?)?.trim().isEmpty ?? true ? null : s['image_url'] as String,
+      courseId: _i(c['id']) ?? 0,
+      courseName: govName(c['name_ar'] as String?, c['name_en'] as String?),
+      teacherName: _s(_m(j['teacher'])['name']),
+      certificateTitle: _s(j['certificate_title']),
+      progress: _f(j['progress']) ?? 0,
+      note: j['note'] as String?,
+      status: _s(j['status']),
+      rejectionReason: j['rejection_reason'] as String?,
+      requestedAt: _d(j['requested_at']),
+      reviewedAt: _d(j['reviewed_at']),
+      remindedAt: _d(j['teacher_reminded_at']),
+      canRemind: j['can_remind'] == true,
+      waitingDays: _i(j['waiting_days']) ?? 0,
+      late: j['late'] == true,
+    );
+  }
+
+  final int requestId, studentId, courseId, waitingDays;
+  final String studentName, courseName, teacherName, certificateTitle, status;
+  final String? studentImageUrl, note, rejectionReason;
+  final double progress;
+  final DateTime? requestedAt, reviewedAt, remindedAt;
+  final bool canRemind, late;
+}
+
+/// The certificate queue's figures: late on the teacher, waiting on the teacher, issued this month, average days.
+class CertQueueStats {
+  const CertQueueStats({this.pending = 0, this.late = 0, this.waitingTeacher = 0, this.issuedMonth = 0, this.avgIssueDays, this.lateDays = 3});
+
+  factory CertQueueStats.fromJson(Map<String, dynamic> j) => CertQueueStats(
+        pending: _i(j['pending']) ?? 0,
+        late: _i(j['late']) ?? 0,
+        waitingTeacher: _i(j['waiting_teacher']) ?? 0,
+        issuedMonth: _i(j['issued_month']) ?? 0,
+        avgIssueDays: _f(j['avg_issue_days']),
+        lateDays: _i(j['late_days']) ?? 3,
+      );
+
+  final int pending, late, waitingTeacher, issuedMonth, lateDays;
+  final double? avgIssueDays;
+}
+
+class CertQueuePage {
+  const CertQueuePage(this.items, this.total, this.hasMore, {this.stats = const CertQueueStats()});
+
+  final List<CertQueueItem> items;
+  final int total;
+  final bool hasMore;
+  final CertQueueStats stats;
 }
 
 class GovApi {
@@ -80,7 +240,8 @@ class GovApi {
   Future<PublishPage> queue({String status = 'pending_review', int page = 1, int size = 20}) async {
     final j = _m(await _api.get('/api/v1/admin/publish-queue', queryParams: {'status': status, 'page': page, 'size': size}));
     return PublishPage([for (final e in _l(j['items'])) PublishItem.fromJson(e)], _i(j['total']) ?? 0,
-        j['has_more'] == true, j['require_review'] == true);
+        j['has_more'] == true, j['require_review'] == true,
+        stats: PublishStats.fromJson(_m(j['stats'])));
   }
 
   Future<bool> requireReview() async =>
@@ -93,6 +254,21 @@ class GovApi {
 
   Future<void> reject(int courseId, String reason) =>
       _api.post('/api/v1/admin/publish-queue/$courseId/reject', body: {'reason': reason});
+
+  // ── certificate queue ──
+
+  Future<CertQueuePage> certQueue({String status = 'pending', int page = 1, int size = 20}) async {
+    final j = _m(await _api.get('/api/v1/admin/certificates/queue', queryParams: {'status': status, 'page': page, 'size': size}));
+    return CertQueuePage([for (final e in _l(j['items'])) CertQueueItem.fromJson(e)], _i(j['total']) ?? 0, j['has_more'] == true,
+        stats: CertQueueStats.fromJson(_m(j['stats'])));
+  }
+
+  Future<void> certIssue(int requestId) => _api.post('/api/v1/admin/certificates/queue/$requestId/issue');
+
+  Future<void> certRemind(int requestId) => _api.post('/api/v1/admin/certificates/queue/$requestId/remind');
+
+  Future<void> certReject(int requestId, String reason) =>
+      _api.post('/api/v1/admin/certificates/queue/$requestId/reject', body: {'reason': reason});
 
   // ── audit log ──
 
