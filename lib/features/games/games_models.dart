@@ -58,6 +58,9 @@ class GameSummary {
     this.theme = 'sand',
     this.status = 'published',
     this.sort = 0,
+    this.plays,
+    this.playsToday,
+    this.completionPct,
   });
 
   final int id;
@@ -80,6 +83,11 @@ class GameSummary {
   /// on / off is published ↔ hidden (CONTRACT C10: there is no `enabled` field).
   final String status;
   final int sort;
+
+  /// The admin list only (v9, `GET /admin/games`): every finished play, those since 00:00 UTC, and finishes / starts
+  /// in percent (null before the first start). Null from any other list or an older server.
+  final int? plays, playsToday;
+  final double? completionPct;
 
   bool get published => status == 'published';
 
@@ -104,6 +112,9 @@ class GameSummary {
         theme: _s(j['theme']).isEmpty ? 'sand' : _s(j['theme']),
         status: _s(j['status']).isEmpty ? 'published' : _s(j['status']),
         sort: _i(j['sort']),
+        plays: _io(j['plays']),
+        playsToday: _io(j['plays_today']),
+        completionPct: (j['completion_pct'] as num?)?.toDouble(),
       );
 
   GameSummary withProgress(GameProgress? p) => GameSummary(
@@ -125,6 +136,9 @@ class GameSummary {
         theme: theme,
         status: status,
         sort: sort,
+        plays: plays,
+        playsToday: playsToday,
+        completionPct: completionPct,
       );
 }
 

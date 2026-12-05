@@ -205,6 +205,8 @@ class QuranTeacher {
     this.genderOk,
     this.status,
     this.packagesCount = 0,
+    this.riwaya,
+    this.yearsExperience,
   });
 
   factory QuranTeacher.fromJson(Object? body) {
@@ -224,6 +226,8 @@ class QuranTeacher {
       genderOk: j['gender_ok'] is bool ? j['gender_ok'] as bool : null,
       status: _strOrNull(j['status']),
       packagesCount: _int(j['packages_count']) ?? 0,
+      riwaya: _strOrNull(j['riwaya']),
+      yearsExperience: _int(j['years_experience']),
     );
   }
 
@@ -245,6 +249,10 @@ class QuranTeacher {
 
   /// The teacher's published Learning Hub v2 packages (D-1664): the Quran tab links to them. 0 from an older server.
   final int packagesCount;
+
+  /// v9: the recitation the teacher teaches ("حفص عن عاصم") and the years of teaching; null = not said.
+  final String? riwaya;
+  final int? yearsExperience;
 }
 
 class QuranTeacherList {

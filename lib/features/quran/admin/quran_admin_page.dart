@@ -232,6 +232,10 @@ class _QuranAdminPageState extends State<QuranAdminPage> {
   }
 }
 
+/// "11 years teaching" (v9).
+String quranYearsText(int n) => countText(n,
+    ar1: 'سنة تدريس', ar2: 'سنتين تدريس', arFew: '{n} سنوات تدريس', arMany: '{n} سنة تدريس', en1: '1 year teaching', en: '{n} years teaching');
+
 /// One teacher card with its actions (the reference's `.qcard`): the avatar, the name and who they teach, the
 /// verified badge; the ijazah in its own box; the goals as chips; Approve and publish (a pending card) and the
 /// verification at the bottom. [onReview] is null unless the card is pending (the server reviews only those).
@@ -253,9 +257,12 @@ class QuranAdminTeacherCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = teacher;
+    // the reference's line: the recitation and the years of teaching first (v9, when the teacher said them)
     final who = [
+      if ((p.riwaya ?? '').trim().isNotEmpty) p.riwaya!.trim(),
       if (p.gender != null) quranGenderLabel(p.gender),
       ...p.sessionTypes.map(quranSessionLabel),
+      if ((p.yearsExperience ?? 0) > 0) quranYearsText(p.yearsExperience!),
     ].join(t('، ', ', '));
     final ijazah = (p.ijazah ?? '').trim();
     final verify = p.verified
@@ -284,7 +291,7 @@ class QuranAdminTeacherCard extends StatelessWidget {
               AutoDirText(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
               if (who.isNotEmpty) ...[
                 const SizedBox(height: AppSpace.xxs),
-                Text(who, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                Text(who, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
               ],
             ]),
           ),

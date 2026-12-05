@@ -5,7 +5,8 @@
 //                       is published ↔ hidden (CONTRACT C10), Edit / Delete in the row's menu; Add game. Redesign
 //                       A2x/l (reference row 042, AdmContent games): the role's hero with the counts (plays today and
 //                       completion from the Games v4 hub, left out when it is off), a search and a subject filter over
-//                       the list (dragging waits until neither narrows it), and on a wide window the tapped game beside
+//                       the list (dragging waits until neither narrows it), each row with its play count (v9: the admin
+//                       list sends plays, plays_today, completion_pct per game), and on a wide window the tapped game beside
 //                       the list (GameAdminDetail: live preview, facts, Edit / Delete); the sound check is in the
 //                       hero's More
 //   GameEditorPage      one game: the basics (titles, key, type, category, difficulty, level, theme, points, cover),
@@ -46,6 +47,9 @@ import 'package:flutter_education_app/features/games/games_models.dart';
 import 'package:flutter_education_app/features/games/shell/game_round.dart';
 import 'package:flutter_education_app/features/games/shell/game_shell.dart';
 import 'package:image_picker/image_picker.dart';
+
+/// "play" / "plays" under a game's count (Arabic: لعبة).
+String gamePlaysWord(int n) => countText(n, ar1: 'لعبة', ar2: 'لعبة', arFew: 'لعبات', arMany: 'لعبة', en1: 'play', en: 'plays');
 
 String gameStatusName(String s) => switch (s) {
       'published' => t('منشورة', 'Published'),
@@ -540,6 +544,14 @@ class GameAdminRow extends StatelessWidget {
               Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             ]),
           ),
+          // the reference's play count beside the switch: every finished play (the admin list sends it)
+          if (roomy && game.plays != null) ...[
+            Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(appCompactNumber(game.plays!), maxLines: 1, style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+              Text(gamePlaysWord(game.plays!), maxLines: 1, style: AppType.meta(context)),
+            ]),
+            const SizedBox(width: AppSpace.sm),
+          ],
           if (roomy)
             AppSwitch(
               key: ValueKey('games.admin.toggle.${game.id}'),
@@ -601,6 +613,12 @@ class _GameAdminDetailState extends State<GameAdminDetail> {
       ('a2l_g_fact_points'.tr, '${g.pointsReward}'),
       if (steps > 0) (t('الأسئلة', 'Questions'), '$steps'),
       if ((g.level ?? '').isNotEmpty) (t('المستوى', 'Level'), g.level!),
+      // v9: what the server recorded for this game (the admin list only)
+      if (g.plays != null)
+        ('v9_g_played'.tr,
+            countText(g.plays!, ar0: 'ولا مرة', ar1: 'مرة', ar2: 'مرتين', arFew: '{n} مرات', arMany: '{n} مرة', en0: 'Never', en1: 'Once', en: '{n} times')),
+      if (g.playsToday != null) ('a2l_g_stat_today'.tr, '${g.playsToday}'),
+      if (g.completionPct != null) ('a2l_g_stat_done'.tr, '${g.completionPct!.round()}%'),
     ];
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [

@@ -7,13 +7,18 @@
 // (the teacher's own issue path), Remind the teacher (once a day) and Reject (with a reason the student and the
 // teacher get). The hero carries the figures (late, waiting on the teacher, issued this month, average time to the
 // certificate). Tabs: Waiting, Issued, Rejected. Reloads on the `certificate_queue` live event.
+// v9: each card shows the final grade (the student's average over the course's exams, "—" without one) and the
+// certificate drawn by the server exactly as it would be issued (CertQueuePreviewImage; the names-only
+// CertificatePreview while it loads or when it can't be drawn).
 //
 //   GET  /api/v1/admin/certificates/queue?status&page&size · POST /{request_id}/issue · /remind · /reject {reason}
+//   GET  /api/v1/admin/certificates/queue/{request_id}/preview?lang&width   {png_b64}
 //
 // Kill switch `admin.certificate_queue`. CertQueueCard is the plain-values card (layout harness + goldens).
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -49,7 +54,60 @@ String certAvgText(double? days) {
   return countText(n, ar1: 'يوم', ar2: 'يومين', arFew: '{n} أيام', arMany: '{n} يوم', en1: '1 day', en: '{n} days');
 }
 
-/// One request of the queue from plain values.
+/// The final grade: "94%", or a dash before the first graded exam.
+String certGradeText(double? grade) => grade == null ? '—' : '${grade.round()}%';
+
+/// The certificate as the server draws it for the request (its real design), the names-only [fallback] while it
+/// loads or when it can't be drawn. One fetch per request and language for the app's life.
+class CertQueuePreviewImage extends StatefulWidget {
+  const CertQueuePreviewImage({super.key, required this.requestId, required this.fallback, this.api});
+
+  final int requestId;
+  final Widget fallback;
+  final GovApi? api;
+
+  static final Map<String, Future<Uint8List?>> _cache = {};
+
+  @override
+  State<CertQueuePreviewImage> createState() => _CertQueuePreviewImageState();
+}
+
+class _CertQueuePreviewImageState extends State<CertQueuePreviewImage> {
+  late Future<Uint8List?> _png;
+
+  @override
+  void initState() {
+    super.initState();
+    final lang = AppConfig.lang == 'en' ? 'en' : 'ar';
+    _png = CertQueuePreviewImage._cache.putIfAbsent('${widget.requestId}|$lang', () async {
+      try {
+        return await (widget.api ?? GovApi()).certPreview(widget.requestId, lang: lang);
+      } catch (_) {
+        return null;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
+        future: _png,
+        builder: (context, snap) {
+          final png = snap.data;
+          if (png == null || png.isEmpty) return widget.fallback;
+          return Semantics(
+            label: 'v9_cert_preview'.tr,
+            image: true,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              child: Image.memory(png, fit: BoxFit.contain, gaplessPlayback: true),
+            ),
+          );
+        },
+      );
+}
+
+/// One request of the queue from plain values. [preview] replaces the names-only certificate (the page passes the
+/// server-drawn one).
 class CertQueueCard extends StatelessWidget {
   const CertQueueCard({
     super.key,
@@ -59,12 +117,14 @@ class CertQueueCard extends StatelessWidget {
     this.onRemind,
     this.onReject,
     this.busy = false,
+    this.preview,
   });
 
   final CertQueueItem item;
   final DateTime now;
   final VoidCallback? onIssue, onRemind, onReject;
   final bool busy;
+  final Widget? preview;
 
   @override
   Widget build(BuildContext context) {
@@ -96,12 +156,13 @@ class CertQueueCard extends StatelessWidget {
       AppSpace.gapMd,
       supFactGrid([
         SupFact(label: 'a2k_cert_progress'.tr, value: '${item.progress.round()}%', ltr: true),
+        SupFact(label: 'v9_cert_grade'.tr, value: certGradeText(item.finalGrade), ltr: true),
         SupFact(label: 'a2k_cert_asked'.tr, value: admAgeText(item.requestedAt, now)),
         if (pending)
           SupFact(label: 'v8c_reminded'.tr, value: item.remindedAt == null ? 'v8c_not_reminded'.tr : admAgeText(item.remindedAt, now))
         else
           SupFact(label: 'v8c_decided'.tr, value: admAgeText(item.reviewedAt, now)),
-      ], perRow: 3),
+      ], perRow: 4),
       if ((item.note ?? '').trim().isNotEmpty) ...[
         AppSpace.gapSm,
         Text('“${item.note!.trim()}”', maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textDark)),
@@ -150,6 +211,7 @@ class CertQueueCard extends StatelessWidget {
         }),
       ],
     ]);
+    final cert = preview ?? CertificatePreview(student: item.studentName, course: item.courseName, title: item.certificateTitle);
     return AppCard(
       child: LayoutBuilder(builder: (context, box) {
         if (box.maxWidth < AppWidth.control * 1.6) {
@@ -160,7 +222,7 @@ class CertQueueCard extends StatelessWidget {
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: AppWidth.control),
-                child: CertificatePreview(student: item.studentName, course: item.courseName, title: item.certificateTitle),
+                child: cert,
               ),
             ),
           ]);
@@ -170,7 +232,7 @@ class CertQueueCard extends StatelessWidget {
           AppSpace.gapMd,
           SizedBox(
             width: AppWidth.chip * 1.6,
-            child: CertificatePreview(student: item.studentName, course: item.courseName, title: item.certificateTitle),
+            child: cert,
           ),
         ]);
       }),
@@ -280,6 +342,12 @@ class _AdminCertificateQueuePageState extends State<AdminCertificateQueuePage> {
             onIssue: () => _act(p.items[i], 'issue'),
             onRemind: () => _act(p.items[i], 'remind'),
             onReject: () => _act(p.items[i], 'reject'),
+            preview: CertQueuePreviewImage(
+              key: ValueKey('cert_queue.preview.${p.items[i].requestId}'),
+              requestId: p.items[i].requestId,
+              api: _api,
+              fallback: CertificatePreview(student: p.items[i].studentName, course: p.items[i].courseName, title: p.items[i].certificateTitle),
+            ),
           ),
         ],
     ];

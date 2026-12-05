@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredCourseForm;
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -29,6 +30,8 @@ typedef QuranCardDraft = ({
   List<String> goals,
   List<String> sessionTypes,
   String? countryCode,
+  String riwaya,
+  int? yearsExperience,
   bool publish,
 });
 
@@ -108,6 +111,8 @@ class _QuranTeacherHubPageState extends State<QuranTeacherHubPage> {
         goals: d.goals,
         sessionTypes: d.sessionTypes,
         countryCode: d.countryCode,
+        riwaya: d.riwaya,
+        yearsExperience: d.yearsExperience,
         publish: d.publish,
       );
       if (!mounted) return null;
@@ -341,6 +346,8 @@ class _QuranCardFormState extends State<QuranCardForm> {
   late String? _gender = widget.initial.gender;
   late final _bio = TextEditingController(text: widget.initial.bio);
   late final _ijazah = TextEditingController(text: widget.initial.ijazah ?? '');
+  late final _riwaya = TextEditingController(text: widget.initial.riwaya ?? '');
+  late final _years = TextEditingController(text: widget.initial.yearsExperience == null ? '' : '${widget.initial.yearsExperience}');
   late Set<String> _goals = {...widget.initial.goals};
   late Set<String> _sessions = {...widget.initial.sessionTypes};
   late String? _country = widget.initial.countryCode;
@@ -350,6 +357,8 @@ class _QuranCardFormState extends State<QuranCardForm> {
   void dispose() {
     _bio.dispose();
     _ijazah.dispose();
+    _riwaya.dispose();
+    _years.dispose();
     super.dispose();
   }
 
@@ -371,6 +380,8 @@ class _QuranCardFormState extends State<QuranCardForm> {
       goals: [for (final g in quranGoals) if (_goals.contains(g)) g],
       sessionTypes: [for (final s in quranSessionTypes) if (_sessions.contains(s)) s],
       countryCode: _country,
+      riwaya: _riwaya.text.trim(),
+      yearsExperience: int.tryParse(_years.text.trim()),
       publish: publish,
     ));
     if (mounted && r != null) setState(() => _error = r);
@@ -453,6 +464,25 @@ class _QuranCardFormState extends State<QuranCardForm> {
           label: t('الإجازة (اختياري)', 'Ijazah (optional)'),
           hint: t('مثال: إجازة برواية حفص عن عاصم', 'e.g. an ijazah in the Hafs narration'),
           maxLength: 300,
+          enabled: !widget.locked,
+        ),
+        const SizedBox(height: AppSpace.sm),
+        // v9: shown on the card ("حفص عن عاصم، 11 سنة تدريس"); both optional
+        AppField(
+          key: const ValueKey('quran.card.riwaya'),
+          controller: _riwaya,
+          label: 'v9_q_riwaya'.tr,
+          hint: 'v9_q_riwaya_hint'.tr,
+          maxLength: 80,
+          enabled: !widget.locked,
+        ),
+        const SizedBox(height: AppSpace.sm),
+        AppNumberField(
+          key: const ValueKey('quran.card.years'),
+          controller: _years,
+          label: 'v9_q_years'.tr,
+          min: 0,
+          max: 70,
           enabled: !widget.locked,
         ),
         const SizedBox(height: AppSpace.sm),

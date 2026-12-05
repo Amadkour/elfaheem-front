@@ -12,8 +12,10 @@
 // The hero says how many parents are linked to how many students; one card holds the search, the status pill and
 // the parents (the initial, the name and phone, the children as chips, how they were linked, the status, the last
 // sign-in). On a wide window the chosen parent opens in a side panel beside the list, on a phone it is pushed as its
-// own page. Not drawn because the server does not store it: an "import" link method (an imported link shows as
-// "Direct"), a "changed the phone number" history line, Excel import and "link a child" from the admin side.
+// own page. v9: the headline counts the LINKED parents (with at least one child), the history carries the phone /
+// e-mail changes (`kind: contact`, logged from the server's migration 0204 on) and the detail lists the messages with
+// each teacher (`messages_by_teacher`, ParentTeacherMessages). Not drawn because the server does not store it: an
+// "import" link method (an imported link shows as "Direct").
 //
 //   Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminParentsPage()));
 library;
@@ -173,7 +175,9 @@ class _PageState extends State<_Page> {
   Widget build(BuildContext context) {
     final p = context.watch<AdminParentsProvider>();
     final s = p.stats;
-    final parents = _int(s?['total']), students = _int(s?['linked_students']), pending = _int(s?['pending_requests']);
+    // the reference's headline: the parents LINKED to a child (an older server without the figure: every parent)
+    final parents = s?['linked_parents'] is num ? _int(s?['linked_parents']) : _int(s?['total']);
+    final students = _int(s?['linked_students']), pending = _int(s?['pending_requests']);
     final avg = (s?['avg_children'] as num?)?.toDouble() ?? 0;
     final headline = s == null
         ? 'a2l_par_title'.tr
@@ -596,6 +600,7 @@ class _ParentDetailViewState extends State<ParentDetailView> {
 
   String _historyLine(Map<String, dynamic> h) {
     final kind = '${h['kind'] ?? ''}';
+    if (kind == 'contact') return parentContactLine('${h['field'] ?? ''}', '${h['change'] ?? ''}');
     final method = _methodLabel('${h['method'] ?? 'direct'}');
     return 'a2l_par_h_$kind'.tr.replaceAll('{child}', '${h['student_name'] ?? ''}').replaceAll('{method}', method);
   }
@@ -604,6 +609,7 @@ class _ParentDetailViewState extends State<ParentDetailView> {
     final c = context.colors;
     final kids = _maps(d['children']);
     final history = _maps(d['history']);
+    final byTeacher = _maps(d['messages_by_teacher']);
     final active = d['is_active'] != false;
     final joined = parseUtc(d['created_at']);
     final login = parseUtc(d['last_login']);
@@ -637,8 +643,27 @@ class _ParentDetailViewState extends State<ParentDetailView> {
         _Fact(label: 'a2k_email'.tr, value: '${d['email'] ?? ''}', ltr: true),
         _Fact(label: 'a2l_par_joined'.tr, value: joined == null ? '' : AppTime.date(joined)),
         _Fact(label: 'a2l_par_col_login'.tr, value: login == null ? 'a2l_par_status_never'.tr : mdAgo(login)),
-        _Fact(label: 'a2l_par_messages'.tr, value: '${_int(d['messages_sent'])}'),
+        // the reference's "messages with teachers" when the server counts them per teacher (v9), else the sent ones
+        if (d['messages_by_teacher'] is List)
+          _Fact(label: 'v9_par_msgs_teachers'.tr, value: '${byTeacher.fold<int>(0, (n, m) => n + _int(m['total']))}')
+        else
+          _Fact(label: 'a2l_par_messages'.tr, value: '${_int(d['messages_sent'])}'),
       ]),
+      if (byTeacher.isNotEmpty) ...[
+        AppSpace.gapLg,
+        SupCardHead('v9_par_msgs_teachers'.tr),
+        ParentTeacherMessages(items: [
+          for (final m in byTeacher)
+            (
+              id: _int(m['teacher_id']),
+              name: '${m['name'] ?? ''}',
+              url: m['image_url'] as String?,
+              total: _int(m['total']),
+              sent: _int(m['sent']),
+              lastAt: parseUtc(m['last_at']),
+            ),
+        ]),
+      ],
       if (history.isNotEmpty) ...[
         AppSpace.gapLg,
         SupCardHead('a2l_par_history'.tr),
@@ -646,7 +671,9 @@ class _ParentDetailViewState extends State<ParentDetailView> {
           _HistoryLine(
             text: _historyLine(history[i]),
             at: parseUtc(history[i]['at']),
+            icon: '${history[i]['kind']}' == 'contact' ? Icons.contact_phone_outlined : Icons.link_rounded,
             tone: switch ('${history[i]['kind']}') {
+              'contact' => AppTone.info,
               'rejected' => AppTone.danger,
               'requested' => AppTone.warning,
               _ => AppTone.success,
@@ -743,12 +770,13 @@ class ChildLinkTile extends StatelessWidget {
 
 /// One line of the link history: a tinted link glyph, the sentence, the date; a dashed rule between lines.
 class _HistoryLine extends StatelessWidget {
-  const _HistoryLine({required this.text, required this.at, required this.tone, required this.first});
+  const _HistoryLine({required this.text, required this.at, required this.tone, required this.first, this.icon = Icons.link_rounded});
 
   final String text;
   final DateTime? at;
   final AppTone tone;
   final bool first;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -764,7 +792,7 @@ class _HistoryLine extends StatelessWidget {
           width: AppTouch.min - AppSpace.xxs,
           height: AppTouch.min - AppSpace.xxs,
           decoration: BoxDecoration(color: t.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
-          child: Icon(Icons.link_rounded, size: AppIconSize.md, color: t.color),
+          child: Icon(icon, size: AppIconSize.md, color: t.color),
         ),
         AppSpace.gapSm,
         Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w500))),
@@ -772,6 +800,53 @@ class _HistoryLine extends StatelessWidget {
         Text(at == null ? '' : AppTime.date(at!, pattern: 'd MMM'), style: AppType.meta(context)),
       ]),
     );
+  }
+}
+
+/// A phone / e-mail change in the history (v9): "Changed the phone number", "Added an e-mail", …
+String parentContactLine(String field, String change) {
+  final f = field == 'email' ? 'email' : 'phone';
+  final c = const {'added', 'removed'}.contains(change) ? change : 'changed';
+  return 'v9_par_h_${f}_$c'.tr;
+}
+
+/// One teacher the parent talks to (v9 `messages_by_teacher`).
+typedef ParentTeacherMessage = ({int id, String name, String? url, int total, int sent, DateTime? lastAt});
+
+/// The parent's messages per teacher: the teacher, when they last wrote, and how many messages (both ways).
+class ParentTeacherMessages extends StatelessWidget {
+  const ParentTeacherMessages({super.key, required this.items});
+
+  final List<ParentTeacherMessage> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < items.length; i++)
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+          decoration: BoxDecoration(
+            border: i == 0 ? null : Border(top: BorderSide(color: c.divider, width: AppBorder.hairline)),
+          ),
+          child: Row(children: [
+            Expanded(
+              child: AdmPersonCell(
+                name: items[i].name,
+                url: items[i].url,
+                seed: items[i].id,
+                line: items[i].lastAt == null ? null : '${'v9_par_last_msg'.tr} ${mdAgo(items[i].lastAt!)}',
+              ),
+            ),
+            AppSpace.gapSm,
+            Text(
+              countText(items[i].total,
+                  ar1: 'رسالة واحدة', ar2: 'رسالتين', arFew: '{n} رسائل', arMany: '{n} رسالة', en1: '1 message', en: '{n} messages'),
+              style: AppType.meta(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600),
+            ),
+          ]),
+        ),
+    ]);
   }
 }
 

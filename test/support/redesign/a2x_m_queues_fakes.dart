@@ -68,7 +68,7 @@ Map<String, FakeHandler> a2mPublishRoutes({bool empty = false, bool on = true}) 
     };
 
 Map<String, dynamic> _cert(int id, String student, String course, String teacher, String at, int days,
-        {bool late = false, String? reminded}) =>
+        {bool late = false, String? reminded, double? grade}) =>
     {
       'request_id': id,
       'certificate_id': 10 + id,
@@ -87,6 +87,7 @@ Map<String, dynamic> _cert(int id, String student, String course, String teacher
       'can_remind': reminded == null,
       'waiting_days': days,
       'late': late,
+      'final_grade': grade,
     };
 
 /// GET /api/v1/admin/certificates/queue: one late request, two waiting on the teacher; [empty] = nothing waiting.
@@ -96,9 +97,9 @@ Map<String, FakeHandler> a2mCertRoutes({bool empty = false}) => {
             'items': empty || o.queryParameters['status'] != 'pending'
                 ? const []
                 : [
-                    _cert(1, 'نوف العتيبي', 'Python للمبتدئين', 'أ. خالد الغامدي', '2026-11-30T08:00:00Z', 4, late: true),
+                    _cert(1, 'نوف العتيبي', 'Python للمبتدئين', 'أ. خالد الغامدي', '2026-11-30T08:00:00Z', 4, late: true, grade: 94),
                     _cert(2, 'جود الزهراني', 'الإنجليزي من الصفر', 'أ. سارة المالكي', '2026-12-03T08:00:00Z', 1,
-                        reminded: '2026-12-04T06:00:00Z'),
+                        reminded: '2026-12-04T06:00:00Z', grade: 88.4),
                   ],
             'total': empty ? 0 : 2,
             'page': 1,
