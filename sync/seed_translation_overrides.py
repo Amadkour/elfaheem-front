@@ -36,7 +36,7 @@ def main() -> int:
     seeded, warned = [], []
     for k, v in new.items():
         o = old.get(k)
-        if not o or o.get('ar') == v.get('ar'):
+        if not isinstance(v, dict) or not isinstance(o, dict) or o.get('ar') == v.get('ar'):  # skips __comment_* lines
             continue
         if any(n in (o.get('ar') or '') for n in ('NextBrain', 'نكست برين')):
             continue  # a name key: the identity step renames it
