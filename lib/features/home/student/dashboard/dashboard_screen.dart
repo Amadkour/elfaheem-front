@@ -126,7 +126,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const HomeScreen(),
         // badges (GET /me/attention): Home = my to-dos, Profile = complaint replies — a guest has no account
         attentionKeys: GuestState.active ? const [] : const [AttentionTabs.home],
-        area: AppArea.home,
+        area: AppArea.home, glyph: 'home',
       ),
       DashboardItem(
         CupertinoIcons.book,
@@ -138,7 +138,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           messageKey: 'guest_locked_my_courses',
           child: MyCoursesScreen(courses: context.read<HomeProvider>().myCourses),
         ),
-        area: AppArea.learn,
+        area: AppArea.learn, glyph: 'courses',
       ),
       DashboardItem(
         Icons.calendar_month_outlined,
@@ -150,7 +150,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           messageKey: 'guest_locked_schedule',
           child: SchedulePage(asTab: true),
         ),
-        area: AppArea.sched,
+        area: AppArea.sched, glyph: 'schedule',
       ),
       // the digital store (D-1333): browsing works for a guest, buying asks them to sign in
       DashboardItem(
@@ -172,7 +172,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         deferredGamesTab(),
         mobileGroup: _learn,
         hint: 'learn_hint_games',
-        area: AppArea.games,
+        area: AppArea.games, glyph: 'play',
       ),
       // Quran memorization (D-1347, kill switch student_tab_quran): teachers browse for a guest, progress needs sign-in
       DashboardItem(
@@ -224,7 +224,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         mobileGroup: _learn,
         hint: 'learn_hint_analysis',
-        area: AppArea.exam,
+        area: AppArea.exam, glyph: 'chart',
       ),
       DashboardItem(
         CupertinoIcons.person,
@@ -237,7 +237,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: ProfileScreen(),
         ),
         attentionKeys: GuestState.active ? const [] : const [AttentionTabs.profile],
-        area: AppArea.me,
+        area: AppArea.me, glyph: 'profile',
       ),
     ]);
     _applyDisableList();

@@ -1,4 +1,5 @@
 // The video image of a lesson video (D-1960): parsing, helpers, and every widget that draws it at every size.
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -37,6 +38,7 @@ Map<String, dynamic> _material({Object? thumb = _url, Object? custom = true}) =>
     };
 
 void main() {
+  AppDigits.configure('latin'); // these expectations read Latin digits (the product default is Arabic-Indic, D-2020)
   setUp(() {
     AppConfig.lang = 'ar';
     debugVideoThumbProvider = (_) => MemoryImage(_png);

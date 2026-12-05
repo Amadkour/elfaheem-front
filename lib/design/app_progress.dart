@@ -34,7 +34,13 @@ class AppProgressRing extends StatelessWidget {
     this.showPercent = true,
     this.semanticLabel,
     this.labelStyle,
+    this.radiusFactor,
+    this.mirror = true,
   });
+
+  /// See [AppInkRing.radiusFactor] / [AppInkRing.mirror] (the student home's tiles: r 18 of 44, clockwise in RTL too).
+  final double? radiusFactor;
+  final bool mirror;
 
   /// 0..1 (clamped).
   final double value;
@@ -67,7 +73,8 @@ class AppProgressRing extends StatelessWidget {
         : showPercent
             ? FittedBox(
                 fit: BoxFit.scaleDown,
-                child: AppCountUp(percent, style: style, textDirection: TextDirection.ltr),
+                // the sign sits on the left in Arabic-Indic digits (the design); Latin digits keep "38%"
+                child: AppCountUp(percent, style: style, textDirection: _percentDirection(context)),
               )
             : null;
     return Semantics(
@@ -81,12 +88,21 @@ class AppProgressRing extends StatelessWidget {
         track: t.tint,
         size: size,
         stroke: stroke,
+        radiusFactor: radiusFactor,
+        mirror: mirror,
         center: center == null
             ? null
             : Padding(padding: EdgeInsets.all(stroke + AppBorder.focus), child: center),
       ),
     );
   }
+}
+
+/// The percent's reading order: the ambient one while the digits are Arabic-Indic (the sign then leads, as in the
+/// design), otherwise left to right.
+TextDirection _percentDirection(BuildContext context) {
+  final arabic = appDigits('1') != '1';
+  return arabic ? Directionality.of(context) : TextDirection.ltr;
 }
 
 /// A countdown to [until] (a UTC instant).

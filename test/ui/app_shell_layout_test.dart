@@ -3,6 +3,7 @@
 // the leaf (the feed's tick repaints the badge without rebuilding the shell); tabs are built on their first visit
 // and kept afterwards (LazyTabStack, D-077), and an unbuilt tab still shows its count. D-1340: the phone bar draws
 // at most five slots (groups, then "More"), a group slot opens its sheet and a row switches the tab.
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -24,6 +25,7 @@ import 'layout_harness.dart';
 const longAr = 'إدارة شؤون الطلاب والدراسات العليا';
 
 void main() {
+  AppDigits.configure('latin'); // these expectations read Latin digits (the product default is Arabic-Indic, D-2020)
   late StorageService storage;
   final feed = ValueNotifier<int>(3);
   var shellBuilds = 0;

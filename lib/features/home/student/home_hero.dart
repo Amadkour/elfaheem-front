@@ -30,6 +30,7 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
 import 'package:flutter_education_app/features/calendar/calendar_models.dart' show CalEvent;
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon, courseSubjectKeyOf, courseToneKeyOf;
 
 /// The hero's line and its one squiggled word.
@@ -94,9 +95,10 @@ class StudentHomeTopBar extends StatelessWidget {
                 ),
               ),
             ),
+            // the tools take what they need, up to 60 % of the row; the title keeps the rest
             ChromeBar(
-              child: Flexible(
-                flex: 3,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .6),
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   reverse: true,
@@ -162,21 +164,21 @@ class StudentHomeHero extends StatelessWidget {
       stats.addAll([
         if (_on('my_courses'))
           _HeroStatTile(
-              icon: Icons.menu_book_rounded,
+              icon: Icons.menu_book_rounded, glyph: 'book',
               ink: kit.heroInk('courses'),
               value: '${cp.length}',
               label: 'sa_stat_courses'.tr,
               onTap: onTab == null ? null : () => onTab!('my_courses')),
         if (_on('my_schedule'))
           _HeroStatTile(
-              icon: Icons.sensors_rounded,
+              icon: Icons.sensors_rounded, glyph: 'live',
               ink: kit.heroInk('today'),
-              value: '${h.today.where((e) => !e.declined).length}',
+              value: '${h.today.where((e) => !e.declined && e.source != 'exam').length}', // classes only: an exam has its own row
               label: 'sa_stat_today'.tr,
               onTap: onTab == null ? null : () => onTab!('my_schedule')),
         if (_on('analysis'))
           _HeroStatTile(
-              icon: Icons.bar_chart_rounded,
+              icon: Icons.bar_chart_rounded, glyph: 'chart',
               ink: kit.heroInk('progress'),
               value: '$avg%',
               label: 'sa_stat_progress'.tr,
@@ -184,7 +186,7 @@ class StudentHomeHero extends StatelessWidget {
         // days in a row when the payload has them (the design's flame), else the courses I finished
         if (streak != null)
           _HeroStatTile(
-              icon: Icons.local_fire_department_rounded,
+              icon: Icons.local_fire_department_rounded, glyph: 'flame',
               ink: kit.heroInk('streak'),
               value: '$streak',
               label: 'sa_stat_streak'.tr)
@@ -254,9 +256,10 @@ String? studentHeroSubline(MeHome? home, DateTime nowUtc, {bool live = false}) {
 /// One figure on the wide hero (StuHome .sh-stat): a glass tile, the icon in its own glass box at the start, the
 /// value over its label.
 class _HeroStatTile extends StatelessWidget {
-  const _HeroStatTile({required this.icon, required this.ink, required this.value, required this.label, this.onTap});
+  const _HeroStatTile({required this.icon, this.glyph, required this.ink, required this.value, required this.label, this.onTap});
 
   final IconData icon;
+  final String? glyph;
   final Color ink;
   final String value, label;
   final VoidCallback? onTap;
@@ -279,7 +282,9 @@ class _HeroStatTile extends StatelessWidget {
             height: StuHome.statIconBox,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(StuHome.statIconRadius)),
-            child: Icon(icon, size: StuHome.statIcon, color: ink),
+            child: glyph != null
+                ? KitLineIcon(glyph!, size: StuHome.statIcon, color: ink)
+                : Icon(icon, size: StuHome.statIcon, color: ink),
           ),
         ),
         const SizedBox(width: StuHome.statInnerGap),
@@ -289,7 +294,7 @@ class _HeroStatTile extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
               child: AppOdometer(value,
-                  memoryKey: 'herostat:$label', style: StuHomeType.statFigure(context).copyWith(color: c.onHero, height: StuHome.statFigureLine)),
+                  memoryKey: 'herostat:$label', style: StuHomeType.statFigure(context).copyWith(color: c.onHero)),
             ),
             Text(label,
                 maxLines: 1,
@@ -346,11 +351,18 @@ class StudentContinueCard extends StatelessWidget {
         ? null
         : TextButton(
             onPressed: onShowAll,
-            style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), foregroundColor: ink),
+            style: TextButton.styleFrom(
+                minimumSize: const Size(AppTouch.min, AppTouch.min),
+                padding: EdgeInsets.zero,
+                alignment: AlignmentDirectional.centerEnd,
+                foregroundColor: ink),
             child: Text('sa_home_all_courses'.tr,
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.link(context).copyWith(color: ink)),
           );
+    // the link keeps its 48 target, the card gives the slack back (the design's head is 25 high)
+    final padBase = MediaQuery.sizeOf(context).width >= 700 ? StuHome.cardPadWide : StuHome.cardPadPhone;
     return AppCard(
+      padding: EdgeInsets.fromLTRB(padBase, padBase - StuHome.headSlack, padBase, padBase),
       child: LayoutBuilder(builder: (context, box) {
         final grid = box.maxWidth >= gridMin;
         final tiles = [
@@ -374,7 +386,7 @@ class StudentContinueCard extends StatelessWidget {
               Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, child: link)),
             ],
           ]),
-          const SizedBox(height: StuHome.cardInnerGap),
+          const SizedBox(height: StuHome.cardInnerGap - StuHome.headSlack),
           if (grid)
             IntrinsicHeight(
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -459,7 +471,9 @@ class _CourseTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(StuHome.ccGlyphRadius),
           boxShadow: [BoxShadow(color: t.color.withValues(alpha: .5), blurRadius: 16, offset: const Offset(0, 8), spreadRadius: -8)],
         ),
-        child: Icon(courseSubjectIcon(key), size: StuHome.ccGlyphIcon, color: s.fg),
+        child: kitLineGlyphForSubject(key) != null
+            ? KitLineIcon(kitLineGlyphForSubject(key)!, size: StuHome.ccGlyphIcon, color: s.fg)
+            : Icon(courseSubjectIcon(key), size: StuHome.ccGlyphIcon, color: s.fg),
       ),
     );
     final ringSize = column ? StuHome.ringWide : StuHome.ringPhone;
@@ -469,13 +483,19 @@ class _CourseTile extends StatelessWidget {
       size: ringSize,
       stroke: StuHome.ringStroke * ringSize / StuHome.ringViewBox,
       labelStyle: StuHomeType.ringLabel(context).copyWith(color: t.ink),
+      radiusFactor: StuHome.ringRadius / StuHome.ringViewBox,
+      mirror: false,
     );
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.tileTitle(context)),
+      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.tileTitle(context).copyWith(color: c.textDark)),
       if (line.isNotEmpty) ...[
         const SizedBox(height: StuHome.ccTextGap),
         Row(children: [
-          Icon(Icons.play_arrow_rounded, size: StuHome.ccNextIcon, color: t.ink),
+          // the kit's play triangle, pointing to the end (left in RTL), sharp
+          Transform.flip(
+            flipX: Directionality.of(context) == TextDirection.rtl,
+            child: CustomPaint(size: const Size.square(StuHome.ccNextIcon), painter: _PlayPainter(t.ink)),
+          ),
           const SizedBox(width: StuHome.ccNextGap),
           Flexible(
             child: Text(line,
@@ -486,7 +506,6 @@ class _CourseTile extends StatelessWidget {
         ]),
       ],
     ]);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     final body = column
         ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Row(children: [glyph, const Spacer(), ring]),
@@ -513,8 +532,9 @@ class _CourseTile extends StatelessWidget {
                       begin: const Alignment(-.26, -1), end: const Alignment(.26, 1), colors: [t.tint, c.cardBg], stops: const [0, .62])
                   // 110 deg: the card to 40 %, then the tint at the end side
                   : LinearGradient(
-                      begin: Alignment(rtl ? 1 : -1, -.36),
-                      end: Alignment(rtl ? -1 : 1, .36),
+                      // CSS angles are physical: the tint stays on the glyph side in both directions
+                      begin: const Alignment(-1, -.36),
+                      end: const Alignment(1, .36),
                       colors: [c.cardBg, t.tint],
                       stops: const [.4, 1]),
             ),
@@ -525,6 +545,27 @@ class _CourseTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The kit's play triangle (`M8 5v14l11-7z` in a 24 box), pointing right; the caller flips it under RTL.
+class _PlayPainter extends CustomPainter {
+  _PlayPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 24;
+    final path = Path()
+      ..moveTo(8 * k, 5 * k)
+      ..lineTo(8 * k, 19 * k)
+      ..lineTo(19 * k, 12 * k)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_PlayPainter old) => old.color != color;
 }
 
 /// The guest's "Sign in" on the phone's top band: a glass pill.

@@ -2,6 +2,7 @@
 // step and state, the client's wording (RULES §1), the privacy rule (a seat level, never a count), the flow over
 // FakeApi from the first step to "تم", and Reduce motion.
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -22,6 +23,7 @@ import 'layout_harness.dart';
 Widget _page(BkFlowController c) => BookFlowPage(controller: c, autoload: false);
 
 void main() {
+  AppDigits.configure('latin'); // these expectations read Latin digits (the product default is Arabic-Indic, D-2020)
   setUpAll(() => translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>);
   setUp(() {
     SharedPreferences.setMockInitialValues({});

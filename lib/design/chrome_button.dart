@@ -24,7 +24,9 @@ library;
 import 'package:flutter/material.dart';
 
 import '../config/theme/theme_config_provider.dart';
+import '../core/app_digits.dart';
 import 'app_tokens.dart';
+import 'kit_line_icons.dart';
 
 /// Marks its subtree as the shell's top bar (the hero-coloured band): [ChromeIconButton]s inside it draw as glass.
 class ChromeBar extends InheritedWidget {
@@ -100,7 +102,7 @@ class ChromeCard extends StatelessWidget {
 }
 
 /// "9+" style count for the small badges.
-String chromeBadgeText(int n) => n > 99 ? '99+' : '$n';
+String chromeBadgeText(int n) => appDigits(n > 99 ? '99+' : '$n');
 
 /// The chip itself: a round plate centred in a 48 × 48 target — the `.k-ib` circle on the shell's top bar
 /// ([ChromeGhost]), glass on a hero ([onHero], or inside a [ChromeBar]), a ghost on the bare canvas — with the press
@@ -212,7 +214,11 @@ class _ChromePlateState extends State<ChromePlate> {
               ),
             ),
             if (overlay != null)
-              PositionedDirectional(top: -ChromePlate.overlayOut, end: -ChromePlate.overlayOut, child: overlay),
+              // the design's dot hangs 3 px off the plate's physical top-left, in both directions
+              if (c.kit.gradient)
+                Positioned(top: -ChromePlate.overlayOut, left: -ChromePlate.overlayOut, child: overlay)
+              else
+                PositionedDirectional(top: -ChromePlate.overlayOut, end: -ChromePlate.overlayOut, child: overlay),
           ]),
         ),
       ),
@@ -240,6 +246,15 @@ class ChromeIconButton extends StatelessWidget {
   /// Shows a small spinner instead of the icon (and ignores taps).
   final bool busy;
 
+  /// The kit line glyph the design draws for a top-bar icon (gradient kit only); null keeps the Material icon.
+  static String? _glyphOf(ThemeConfigProvider c, IconData icon) {
+    if (!c.kit.gradient) return null;
+    if (icon == Icons.forum_rounded) return 'chat';
+    if (icon == Icons.notifications_rounded) return 'bell';
+    if (icon == Icons.auto_awesome_rounded) return 'ai';
+    return null;
+  }
+
   /// The count's smallest size.
   static const double _badgeMin = AppIconSize.sm + AppBorder.focus;
 
@@ -260,11 +275,12 @@ class ChromeIconButton extends StatelessWidget {
           onTap: busy ? null : onTap,
           overlay: badge > 0
               ? Container(
-                  constraints: const BoxConstraints(minWidth: _badgeMin, minHeight: _badgeMin),
+                  constraints: BoxConstraints(
+                      minWidth: c.kit.gradient ? 18 : _badgeMin, minHeight: c.kit.gradient ? 18 : _badgeMin),
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: c.kit.liveFill,
+                    color: c.kit.gradient ? c.kit.live.color : c.kit.liveFill,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                     // ringed with what is under it, so it parts from the plate
                     border: Border.all(color: ChromePlate.badgeRing(context, onHero: onBar), width: AppBorder.focus),
@@ -273,8 +289,12 @@ class ChromeIconButton extends StatelessWidget {
                     child: Text(
                       chromeBadgeText(badge),
                       maxLines: 1,
-                      style: AppType.overline(context)
-                          .copyWith(color: c.onHero, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600),
+                      style: AppType.overline(context).copyWith(
+                          color: c.onHero,
+                          fontSize: c.kit.gradient ? 10.5 : null,
+                          height: c.kit.gradient ? 1.1 : 1.2,
+                          letterSpacing: 0,
+                          fontWeight: c.kit.gradient ? FontWeight.w700 : FontWeight.w600),
                     ),
                   ),
                 )
@@ -284,7 +304,13 @@ class ChromeIconButton extends StatelessWidget {
                   dimension: AppIconSize.sm,
                   child: CircularProgressIndicator(strokeWidth: AppBorder.focus, color: k.ink),
                 )
-              : Icon(icon),
+              : _glyphOf(c, icon) == null
+                  ? Icon(icon)
+                  // the design draws these three as line icons (kit I map)
+                  : Builder(builder: (context) {
+                      final t = IconTheme.of(context);
+                      return KitLineIcon(_glyphOf(c, icon)!, size: t.size ?? AppIconSize.md, color: t.color ?? k.ink);
+                    }),
         ),
       ),
     );

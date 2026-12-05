@@ -3,6 +3,7 @@
 // never fewer than the preview rows show), its one line, when a home draws it, the tap and the screen-reader label,
 // and the layout at 320x640 and 1400x900, Arabic + English, textScaler 1.3 (nothing to do, a lot to do, only news),
 // with the real translations.
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -26,6 +27,7 @@ const InboxEntryCounts busy = (todo: 1234, overdue: 3, dueSoon: 2, news: 5, offe
 const InboxEntryCounts newsOnly = (todo: 0, overdue: 0, dueSoon: 0, news: 2, offers: 1);
 
 void main() {
+  AppDigits.configure('latin'); // these expectations read Latin digits (the product default is Arabic-Indic, D-2020)
   setUpAll(() => translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>);
   setUp(() => AppConfig.lang = 'en');
 

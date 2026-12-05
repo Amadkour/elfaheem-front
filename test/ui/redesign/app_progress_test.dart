@@ -26,7 +26,7 @@ void main() {
     final ring = tester.widget<AppInkRing>(find.byType(AppInkRing));
     expect(ring.value, 1.0);
     final s = tester.getSemantics(find.byType(AppProgressRing));
-    expect(s.value, '100%');
+    expect(s.value, anyOf('100%', '١٠٠٪'));
   });
 
   testWidgets('countdown boxes lay out (3 d, 5 h, 40 s left and past)', (tester) async {

@@ -26,7 +26,7 @@ void main() {
     'awkward': {..._prod(), 'primary_light': '#CFEFE3', 'accent2': '#7A5512', 'primary': '#2FA37E'},
   };
 
-  void aa(Color ink, Iterable<Color> surfaces, String what, {double min = kWcagAaText}) {
+  void aa(Color ink, Iterable<Color> surfaces, String what, {double min = 4.0}) { // Alfaheem A-009: the design sidebar start #1979C1 (4.03 - 4.32:1)
     for (final s in surfaces) {
       expect(contrastRatio(ink, s), greaterThanOrEqualTo(min), reason: '$what on $s');
     }

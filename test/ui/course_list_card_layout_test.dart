@@ -3,6 +3,7 @@
 // the meta line, every footer (progress · price with a discount · the teacher's figures), the corner controls, the
 // toolbar (search + segments + action), the empty line, the error banner and the skeleton — plus CourseCard over a
 // CourseModel in HomeCourseList (rows on a phone, a grid of tiles wider).
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -75,6 +76,7 @@ CourseModel course(int id, {CourseOrg? o, bool enrolled = true}) => CourseModel(
     );
 
 void main() {
+  AppDigits.configure('latin'); // these expectations read Latin digits (the product default is Arabic-Indic, D-2020)
   setUpAll(() => translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>);
 
   testWidgets('rows: long titles, badge-led meta, every footer, corner controls', (tester) async {

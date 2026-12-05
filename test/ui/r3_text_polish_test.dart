@@ -4,6 +4,7 @@
 //     direction (AutoDirText / autoDirOf) or, spliced into a translated sentence, a first-strong isolate (bidiIsolate);
 //   - Arabic plurals: "0 محاولة" on the attempts chip, "4 طالب" on the Go-live course card (countText, with a 0 form);
 //   - the donut legend said "%100" in Arabic: the percent is an LTR isolate, as everywhere else.
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -36,6 +37,7 @@ ReviewItem _item({required String prompt, required String answer, String criteri
     );
 
 void main() {
+  AppDigits.configure('latin'); // these expectations read Latin digits (the product default is Arabic-Indic, D-2020)
   setUp(() => AppConfig.lang = 'ar');
   tearDown(() => AppConfig.lang = 'en');
 

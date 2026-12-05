@@ -49,6 +49,7 @@ import 'app_motion_kit.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -2131,10 +2132,10 @@ String homeDaySummary({required int sessions, int live = 0, int todo = 0, String
   final parts = <String>[
     sessions == 0
         ? 'home_sum_free'.tr
-        : (sessions == 1 ? 'home_sum_sessions_one'.tr : 'home_sum_sessions'.tr.replaceAll('{n}', '$sessions')),
-    if (live > 0) 'home_sum_live'.tr.replaceAll('{n}', '$live'),
+        : (sessions == 1 ? 'home_sum_sessions_one'.tr : 'home_sum_sessions'.tr.replaceAll('{n}', appDigits('$sessions'))),
+    if (live > 0) 'home_sum_live'.tr.replaceAll('{n}', appDigits('$live')),
     if (live == 0 && nextAt != null && nextAt.isNotEmpty) 'home_sum_next'.tr.replaceAll('{t}', nextAt),
-    if (todo > 0) 'home_sum_todo'.tr.replaceAll('{n}', '$todo') else if (!othersWaiting) 'home_sum_clear'.tr,
+    if (todo > 0) 'home_sum_todo'.tr.replaceAll('{n}', appDigits('$todo')) else if (!othersWaiting) 'home_sum_clear'.tr,
   ];
   return parts.join(' · ');
 }

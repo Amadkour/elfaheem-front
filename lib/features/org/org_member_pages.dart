@@ -78,7 +78,7 @@ class OrgHomeEntry extends StatelessWidget {
                   ),
                   Text(
                     first == null
-                        ? (pending > 0 ? t('طلبك قيد المراجعة', 'Your request is being reviewed') : t('اطّلع على كورسات مؤسستك واشترك بها', "See your institution's courses and subscribe"))
+                        ? (pending > 0 ? t('طلبك قيد المراجعة', 'Your request is being reviewed') : t('اطّلع على دورات مؤسستك واشترك بها', "See your institution's courses and subscribe"))
                         : t('${active.length} مؤسسة · الكورسات والجدول', '${active.length} organization(s) · courses & timetable'),
                     style: AppType.meta(context).copyWith(color: c.onHeroMuted),
                   ),
@@ -271,7 +271,7 @@ class _CoursesBody extends StatelessWidget {
       child: ListView(padding: const EdgeInsets.only(bottom: AppSpace.xxl), children: [
         OrgHero(
           org: org,
-          subtitle: t('كورسات مؤسستك', 'Your institution’s courses'),
+          subtitle: t('دورات مؤسستك', 'Your institution’s courses'),
           trailing: IconButton(
             tooltip: t('جدولي', 'My timetable'),
             icon: Icon(Icons.calendar_month_rounded, color: c.onHero),
