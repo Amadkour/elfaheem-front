@@ -1,6 +1,6 @@
 """Compare a student-home golden with the design's reference PNG (docs/v11-home/PLAN.md, task F2).
 
-  py -3.12 tool/redesign/ref_diff.py <golden.png> <ref.png> [--scale 2] [--colors] [--out file.png] [--window 10]
+  py -3.12 tool/redesign/ref_diff.py <golden.png> <ref.png> [--scale 2] [--colors] [--out file.png] [--window 30]
 
   golden  test/visual/redesign/sa/goldens/stu_home_full_{1360,390}_ar.png
   ref     D:/platform/redesign-ref/ref/student/001_StuHome_screen-home.{web,phone}.png
@@ -26,7 +26,10 @@ WEB_PROBES = [("hero", 600, 200, "083B7A"), ("sidebar top", 1300, 30, "0F579B"),
               ("live", 600, 400, "E94857"), ("page", 700, 452, "F3F8FD")]
 WEB_BOXES = [("countdown", (28, 149, 218, 210)), ("stat first", (825, 230, 1072, 310)), ("stat last", (28, 230, 276, 310)),
              ("live", (28, 340, 1072, 442)), ("continue card", (386, 461, 1072, 683)), ("needs card", (28, 461, 368, 722))]
-WEB_HLINES = [("top bar bottom", 68, 300, 800), ("hero bottom", 406, 4, 24), ("library top", 701, 420, 1040), ("today top", 740, 60, 340)]
+WEB_HLINES = [("top bar bottom", 68, 300, 800), ("hero bottom", 406, 4, 24), ("library top", 701, 420, 1040), ("today top", 740, 60, 340),
+              ("sidebar active top", 78, 1130, 1320), ("sidebar active bottom", 122, 1130, 1320),
+              ("user card top", 826, 1130, 1320), ("user card bottom", 880, 1130, 1320),
+              ("countdown top", 149, 40, 200), ("countdown bottom", 210, 40, 200)]
 PHONE_BOXES = [("live", (12, 152, 378, 314))]
 PHONE_HLINES = [("top bar bottom", 58, 100, 300), ("hero bottom", 206, 3, 9), ("continue top", 329, 60, 330),
                 ("continue bottom", 678, 60, 330), ("needs top", 696, 60, 330)]
@@ -84,7 +87,7 @@ def main():
     ap.add_argument("--scale", type=float)
     ap.add_argument("--colors", action="store_true", help="fail on colour probes too (Alfaheem only)")
     ap.add_argument("--out")
-    ap.add_argument("--window", type=int, default=10)
+    ap.add_argument("--window", type=int, default=30)
     ap.add_argument("--tol", type=float, default=2, help="edge tolerance in px")
     a = ap.parse_args()
 
@@ -118,6 +121,8 @@ def main():
         else:
             d = g - r
             note = f"DIFF {d:+g}" if abs(d) > a.tol else "ok"
+            if abs(g - e) >= a.window or abs(r - e) >= a.window:
+                note += "  (at window limit)"
             fails += abs(d) > a.tol
             if abs(r - e) > a.tol:
                 note += f"  (ref is {r - e:+g} off the plan)"

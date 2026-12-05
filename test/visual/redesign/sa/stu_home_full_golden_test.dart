@@ -35,7 +35,14 @@ String _iso(DateTime d) => d.toUtc().toIso8601String().replaceFirst(RegExp(r'\.\
 bool get _ar => AppConfig.lang == 'ar';
 String _t(String ar, String en) => _ar ? ar : en;
 
-/// The CAST student home, relative to [now] (the widgets read the real clock).
+/// The pinned clock: 19:42:20 in Riyadh (UTC+3), the design's 7:42 pm. Physics 16:00, maths 19:30 (live since
+/// 12 min), the quiz closes 21:00 (countdown 01:17:40). Every time of the page derives from these.
+final _fixedNow = DateTime.utc(2026, 11, 25, 16, 42, 20);
+final _physicsAt = DateTime.utc(2026, 11, 25, 13, 0);
+final _mathsAt = DateTime.utc(2026, 11, 25, 16, 30);
+final _examAt = DateTime.utc(2026, 11, 25, 18, 0);
+
+/// The CAST student home, relative to [now] (the pinned clock, `AppTime.nowOverride`).
 /// The design's nine books: the percent each shelf spine shows.
 const _libraryPercents = [38, 64, 81, 65, 20, 100, 12, 47, 0];
 
@@ -59,20 +66,20 @@ Map<String, dynamic> stuHomePayload(DateTime now) {
     'role': 'student',
     'orgs_enabled': true,
     'today': [
-      ev('p', const Duration(hours: -3, minutes: -42), 50, _t('الفيزياء', 'Physics'), _t('أ. فهد المطيري', 'Mr. Fahad Al-Mutairi'),
+      ev('p', _physicsAt.difference(now), 50, _t('الفيزياء', 'Physics'), _t('أ. فهد المطيري', 'Mr. Fahad Al-Mutairi'),
           course: 2, source: 'timetable'),
-      ev('m', const Duration(minutes: -12), 50, _t('الرياضيات', 'Mathematics'), _t('أ. ماجد الشهري', 'Mr. Majed Al-Shehri'),
+      ev('m', _mathsAt.difference(now), 50, _t('الرياضيات', 'Mathematics'), _t('أ. ماجد الشهري', 'Mr. Majed Al-Shehri'),
           source: 'timetable'),
-      ev('q', const Duration(hours: 1, minutes: 17, seconds: 40), 60, _t('اختبار الدوال', 'Functions quiz'),
+      ev('q', _examAt.difference(now), 60, _t('اختبار الدوال', 'Functions quiz'),
           _t('الرياضيات، ٢٠ سؤال', 'Maths, 20 questions'), source: 'exam', mode: null),
     ],
     'upcoming': const [],
     'attention': {
-      'counts': {'home': 3},
-      'total': 3,
+      'counts': {'home': 3, 'chat': 2},
+      'total': 5,
       'items': [
         {'key': 'inbox:exam:5', 'kind': 'exam', 'tab': 'home', 'count': 1, 'title': 'اختبار الدوال', 'title_en': 'Functions quiz',
-          'subtitle': _t('يقفل الليلة ٩ المساء', 'Closes tonight at 9 pm'), 'action': {'type': 'exam'}},
+          'subtitle': _t('يُغلق الليلة ٩ مساءً', 'Closes tonight at 9 pm'), 'action': {'type': 'exam'}},
         {'key': 'inbox:form:8', 'kind': 'form', 'tab': 'home', 'count': 1, 'title': 'واجب الفيزياء', 'title_en': 'Physics homework',
           'subtitle': _t('سلّمه قبل الخميس', 'Hand it in before Thursday'), 'action': {'type': 'form', 'id': 8}},
         {'key': 'chat:unread', 'kind': 'chat', 'tab': 'home', 'count': 1, 'title': 'رسالة من أ. ماجد', 'title_en': 'A message from Mr. Majed',
@@ -86,7 +93,7 @@ Map<String, dynamic> stuHomePayload(DateTime now) {
         'segment': 'todo',
         'title': _t('اختبار الدوال', 'Functions quiz'),
         'subtitle': _t('الرياضيات', 'Maths'),
-        'due_at': _iso(now.add(const Duration(hours: 1, minutes: 17, seconds: 40))),
+        'due_at': _iso(_examAt),
         'created_at': _iso(now.subtract(const Duration(days: 1))),
         'action': {'type': 'exam'},
       },
@@ -120,7 +127,7 @@ Map<String, dynamic> stuHomePayload(DateTime now) {
         'title': _t('الرياضيات: الدوال الأسية', 'Maths: exponential functions'),
         'course_id': 1,
         'host': {'id': 9, 'name': _t('أ. ماجد الشهري', 'Mr. Majed Al-Shehri')},
-        'live_started_at': _iso(now.subtract(const Duration(minutes: 12))),
+        'live_started_at': _iso(_mathsAt),
       },
     ],
     'courses_progress': [
@@ -216,7 +223,7 @@ Map<String, dynamic> stuCalendar(DateTime nowUtc) {
         'my_status': ?myStatus,
         'kind': ?kind,
       };
-  final live = nowUtc.subtract(const Duration(minutes: 12)).toLocal();
+  final live = _mathsAt.toLocal();
   return {
     'items': [
       ev('session:5', 'course_session', _t('الفيزياء: مراجعة الفصل', 'Physics: chapter review'), at(0, 16).isBefore(live) ? at(0, 16) : live.subtract(const Duration(hours: 2)), 50,
@@ -246,7 +253,7 @@ Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, {S
   AppDigits.mode = 'arabic_indic';
   _pinClock();
   await _storage.saveUser({'id': 7, 'name': _t('فيصل العنزي', 'Faisal Al-Anazi'), 'gmail': 'faisal@example.com', 'role': 'student', 'study_grade': {'name_ar': 'الصف الثاني الثانوي', 'name_en': '2nd secondary'}});
-  final now = DateTime.now().toUtc();
+  final now = _fixedNow;
   final api = FakeApi({
     ...homeRoutes(),
     'GET /api/v1/me/home': (_) => stuHomePayload(now),
@@ -259,7 +266,7 @@ Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, {S
           'champions': {
             'scope': 'platform',
             'period': 'weekly',
-            'period_end': _iso(DateTime.now().toUtc().add(const Duration(hours: 5))),
+            'period_end': _iso(_fixedNow.add(const Duration(hours: 5))),
             'top': [
               {'rank': 1, 'name': _t('نجم سهيل', 'Suhail Star'), 'points': 420},
               {'rank': 2, 'name': _t('صقر الأرقام', 'Number Falcon'), 'points': 395},
@@ -340,6 +347,7 @@ void main() {
   });
   tearDown(() {
     AppDigits.mode = 'latin';
+    AppTime.nowOverride = null;
     AppConfig.orgsEnabled = true;
     debugDisableShadows = true;
   });
@@ -391,12 +399,10 @@ void main() {
   }
 }
 
-/// The widgets read the real clock (`DateTime.now()`), so the render cannot freeze it. What it can fix is the hour the
-/// greeting shows: the platform zone is the whole-hour `Etc/GMT` zone in which the real clock reads 07:xx, so the
-/// greeting is "صباح الخير" at any time of day. The minutes, the "12 minutes ago" and the countdown follow the real
-/// clock, so the countdown reads 01:17:4x. (Digits: `AppDigits.mode`, reset in `tearDown`.)
+/// The page reads the clock through `AppTime.now()`, so the render pins it (and the platform zone to UTC+3): every
+/// golden shows the same 7:42:20 pm in both apps. The greeting follows the hour ("مساء الخير"; the design's own
+/// "صباح الخير" contradicts its 7:42 pm). Reset in `tearDown`.
 void _pinClock() {
-  final utcHour = DateTime.now().toUtc().hour;
-  final offset = ((7 - utcHour + 12) % 24) - 12; // -12 .. 11 hours east of UTC
-  AppTime.configurePlatform(zone: offset == 0 ? 'Etc/UTC' : 'Etc/GMT${offset > 0 ? '-' : '+'}${offset.abs()}');
+  AppTime.configurePlatform(zone: 'Etc/GMT-3');
+  AppTime.nowOverride = () => _fixedNow;
 }
