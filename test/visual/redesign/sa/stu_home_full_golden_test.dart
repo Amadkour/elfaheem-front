@@ -240,11 +240,12 @@ late StorageService _storage;
 String _pubCache() =>
     Platform.environment['PUB_CACHE'] ?? '${Platform.environment['LOCALAPPDATA'] ?? ''}/Pub/Cache'.replaceAll(r'\\', '/');
 
-Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, {String? tab}) async {
+Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, {String? tab, bool tall = false}) async {
+  AppConfig.orgsEnabled = false; // the design's student has no organization: the bar keeps chat and the bell only
   AppConfig.lang = lang;
   AppDigits.mode = 'arabic_indic';
   _pinClock();
-  await _storage.saveUser({'id': 7, 'name': _t('فيصل العنزي', 'Faisal Al-Anazi'), 'gmail': 'faisal@example.com', 'role': 'student', 'grade': 'الصف الثاني الثانوي'});
+  await _storage.saveUser({'id': 7, 'name': _t('فيصل العنزي', 'Faisal Al-Anazi'), 'gmail': 'faisal@example.com', 'role': 'student', 'study_grade': {'name_ar': 'الصف الثاني الثانوي', 'name_en': '2nd secondary'}});
   final now = DateTime.now().toUtc();
   final api = FakeApi({
     ...homeRoutes(),
@@ -292,6 +293,8 @@ Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, {S
       ),
     ),
   ));
+  // the phone bar's logo mark decodes off the fake clock: warm it
+  await tester.runAsync(() => precacheImage(const AssetImage('assets/images/logo_mark_on_dark.png'), tester.element(find.byType(MaterialApp))));
   for (var i = 0; i < 40; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
@@ -301,7 +304,7 @@ Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, {S
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
-  if (const bool.fromEnvironment('FULL')) {
+  if (tall || const bool.fromEnvironment('FULL')) {
     for (var i = 0; i < 4; i++) {
       var extra = 0.0;
       for (final e in find.byType(Scrollable).evaluate()) {
@@ -337,6 +340,7 @@ void main() {
   });
   tearDown(() {
     AppDigits.mode = 'latin';
+    AppConfig.orgsEnabled = true;
     debugDisableShadows = true;
   });
 
@@ -354,6 +358,21 @@ void main() {
         }
       });
     }
+  }
+
+  // the whole scroll height (the library bookcase and the day card are below the first screen): stu_home_tall_*
+  for (final w in [390.0, 1360.0]) {
+    testWidgets('student home tall ${w.toInt()}', (tester) async {
+      if (only.isNotEmpty) return;
+      debugDisableShadows = false;
+      try {
+        await _shoot(tester, 'stu_home_tall_${w.toInt()}_ar', Size(w, 900), 'ar', tall: true);
+      } finally {
+        debugDisableShadows = true;
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      }
+    });
   }
 
   // another tab of the dashboard: --dart-define=PAGE=my_courses

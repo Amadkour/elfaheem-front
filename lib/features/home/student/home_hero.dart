@@ -423,9 +423,8 @@ class _KTag extends StatelessWidget {
     return Container(
       height: StuHome.tagH,
       padding: const EdgeInsets.symmetric(horizontal: StuHome.tagPadH),
-      alignment: Alignment.center,
       decoration: BoxDecoration(color: t.tint, borderRadius: BorderRadius.circular(StuHome.tagRadius)),
-      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.tag(context).copyWith(color: ink)),
+      child: Center(widthFactor: 1, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.tag(context).copyWith(color: ink))),
     );
   }
 }

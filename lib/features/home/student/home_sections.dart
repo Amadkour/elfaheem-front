@@ -444,11 +444,13 @@ class _Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         height: StuHome.tagH,
-        alignment: Alignment.center,
+        constraints: const BoxConstraints(minWidth: StuHome.tagH),
         padding: const EdgeInsets.symmetric(horizontal: StuHome.tagPadH),
         decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(StuHome.tagRadius)),
-        child: Text(label,
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.tag(context).copyWith(color: tone.ink)),
+        child: Center(
+            widthFactor: 1,
+            child: Text(label,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.tag(context).copyWith(color: tone.ink))),
       );
 }
 
