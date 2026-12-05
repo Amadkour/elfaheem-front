@@ -187,6 +187,7 @@ class _ParentMorePageState extends State<ParentMorePage> {
     final c = context.colors;
     final p = context.watch<ProfileProvider>();
     return AppSettingsPage(
+      searchHint: 'v8_more_search_parent'.tr,
       columns: true,
       header: _header(context, p),
       groups: [

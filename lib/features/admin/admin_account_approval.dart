@@ -101,6 +101,9 @@ class _AdminPendingAccountsPageState extends State<AdminPendingAccountsPage> {
   String _role = '';
   List<Map<String, dynamic>>? _items;
   int _total = 0;
+
+  /// The whole queue by role, counted by the server (null on an older server: the loaded page is counted instead).
+  Map<String, int>? _byRole;
   String? _error;
   final _busy = <int>{};
   StreamSubscription<LiveEvent>? _sub;
@@ -136,6 +139,8 @@ class _AdminPendingAccountsPageState extends State<AdminPendingAccountsPage> {
       if (r.ok) {
         _items = asMapList(r.map['items']);
         _total = (r.map['total'] as num?)?.toInt() ?? _items!.length;
+        final br = r.map['by_role'];
+        _byRole = br is Map ? {for (final e in br.entries) '${e.key}': (e.value as num?)?.toInt() ?? 0} : null;
         _error = null;
       } else if (_items == null) {
         _error = r.error?.message;
@@ -163,17 +168,17 @@ class _AdminPendingAccountsPageState extends State<AdminPendingAccountsPage> {
       // redesign A1 (AdmApprovals accounts): how many wait, as the hero's headline
       headline: _items == null
           ? t('حسابات تنتظر الموافقة', 'Accounts waiting for approval')
-          : countText(_total,
+          : countText(_queueTotal,
               ar0: 'ما فيه حسابات تنتظرك', ar1: 'حساب جديد واحد ينتظرك', ar2: 'حسابين جديدين ينتظرونك', arFew: '{n} حسابات جديدة تنتظرك', arMany: '{n} حساب جديد ينتظرك',
               en0: 'No account waits for you', en1: 'One new account waits for you', en: '{n} new accounts wait for you'),
       subtitle: t('معلمين وأولياء أمور سجّلوا وينتظرون موافقة الإدارة قبل ما يبدون.',
           'Teachers and parents who signed up and wait for the admins before they start.'),
       onRefresh: () => _load(keep: _items != null),
-      // the hero's figures, counted on the loaded queue (one request, no extra counts)
+      // the hero's figures: the server's counts of the whole queue (by_role), the loaded page on an older server
       stats: _items == null
           ? const []
           : [
-              AppHeroStat(value: '$_total', label: statuses[_status]!),
+              AppHeroStat(value: '$_queueTotal', label: statuses[_status]!),
               AppHeroStat(value: '${_count('teacher')}', label: t('معلمين', 'Teachers')),
               AppHeroStat(value: '${_count('parent')}', label: t('أولياء أمور', 'Parents')),
               AppHeroStat(value: '${_count('student')}', label: t('طلاب', 'Students')),
@@ -193,7 +198,7 @@ class _AdminPendingAccountsPageState extends State<AdminPendingAccountsPage> {
                   hug: true,
                   items: [
                     for (final f in statuses.entries)
-                      AppTabItem(f.value, count: f.key == _status && _items != null && _total > 0 ? _total : null),
+                      AppTabItem(f.value, count: f.key == _status && _items != null && _queueTotal > 0 ? _queueTotal : null),
                   ],
                   index: statuses.keys.toList().indexOf(_status),
                   onChanged: (i) {
@@ -260,7 +265,11 @@ class _AdminPendingAccountsPageState extends State<AdminPendingAccountsPage> {
     );
   }
 
-  int _count(String role) => (_items ?? const []).where((u) => '${u['role']}' == role).length;
+  int _count(String role) =>
+      _byRole?[role] ?? (_items ?? const []).where((u) => '${u['role']}' == role).length;
+
+  /// The queue's size for the hero: the server's count over every role, not the filtered list's.
+  int get _queueTotal => _byRole == null ? _total : _byRole!.values.fold(0, (a, b) => a + b);
 
   Widget _card(Map<String, dynamic> u) {
     final id = (u['id'] as num).toInt();

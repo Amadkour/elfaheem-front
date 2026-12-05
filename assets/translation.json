@@ -29245,5 +29245,8 @@
   "a2k_cert_waiting": {"en": "Waiting", "ar": "مستني"},
   "a2k_cert_reject_line": {"en": "The student gets a notice, with the reason if you write one.", "ar": "الطالب هيوصله إشعار، ومعاه السبب لو كتبته."},
   "a2k_cat_stat_used": {"en": "have courses", "ar": "فيها دورات"},
-  "a2k_cat_stat_courses": {"en": "courses", "ar": "دورة"}
+  "a2k_cat_stat_courses": {"en": "courses", "ar": "دورة"},
+  "v8_more_search_admin": {"en": "Search services, e.g. transfer, complaint, Quran", "ar": "ابحث في الخدمات، مثل: تحويل، شكوى، قرآن"},
+  "v8_more_search_super": {"en": "Search services, e.g. \"fees\" or \"release\"", "ar": "ابحث في الخدمات... مثل «رسوم» أو «إصدار»"},
+  "v8_more_search_parent": {"en": "Search settings", "ar": "ابحث في الإعدادات"}
 }
