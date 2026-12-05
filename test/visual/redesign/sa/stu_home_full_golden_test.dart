@@ -15,7 +15,9 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
+import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/providers.dart';
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart';
 import 'package:flutter_education_app/main.dart' show navigatorKey;
@@ -34,6 +36,9 @@ bool get _ar => AppConfig.lang == 'ar';
 String _t(String ar, String en) => _ar ? ar : en;
 
 /// The CAST student home, relative to [now] (the widgets read the real clock).
+/// The design's nine books: the percent each shelf spine shows.
+const _libraryPercents = [38, 64, 81, 65, 20, 100, 12, 47, 0];
+
 Map<String, dynamic> stuHomePayload(DateTime now) {
   Map<String, dynamic> ev(String id, Duration from, int minutes, String title, String sub,
           {String source = 'session', int course = 1, String? mode = 'online'}) =>
@@ -58,7 +63,7 @@ Map<String, dynamic> stuHomePayload(DateTime now) {
           course: 2, source: 'timetable'),
       ev('m', const Duration(minutes: -12), 50, _t('الرياضيات', 'Mathematics'), _t('أ. ماجد الشهري', 'Mr. Majed Al-Shehri'),
           source: 'timetable'),
-      ev('q', const Duration(hours: 1, minutes: 18), 60, _t('اختبار الدوال', 'Functions quiz'),
+      ev('q', const Duration(hours: 1, minutes: 17, seconds: 40), 60, _t('اختبار الدوال', 'Functions quiz'),
           _t('الرياضيات، ٢٠ سؤال', 'Maths, 20 questions'), source: 'exam', mode: null),
     ],
     'upcoming': const [],
@@ -81,7 +86,7 @@ Map<String, dynamic> stuHomePayload(DateTime now) {
         'segment': 'todo',
         'title': _t('اختبار الدوال', 'Functions quiz'),
         'subtitle': _t('الرياضيات', 'Maths'),
-        'due_at': _iso(now.add(const Duration(hours: 1, minutes: 18))),
+        'due_at': _iso(now.add(const Duration(hours: 1, minutes: 17, seconds: 40))),
         'created_at': _iso(now.subtract(const Duration(days: 1))),
         'action': {'type': 'exam'},
       },
@@ -155,7 +160,7 @@ Map<String, dynamic> stuHomePayload(DateTime now) {
         (8, 'لغتي', 'Arabic'),
         (9, 'الأحياء', 'Biology'),
       ])
-        {'id': i, 'kind': 'book', 'title_ar': ar, 'title_en': en, 'cover_url': '', 'pages': 120},
+        {'id': i, 'kind': 'book', 'title_ar': ar, 'title_en': en, 'cover_url': '', 'pages': 120, 'progress': _libraryPercents[i - 1]},
     ],
   };
 }
@@ -237,7 +242,9 @@ String _pubCache() =>
 
 Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, {String? tab}) async {
   AppConfig.lang = lang;
-  await _storage.saveUser({'id': 7, 'name': _t('فيصل العنزي', 'Faisal Al-Anazi'), 'gmail': 'faisal@example.com', 'role': 'student'});
+  AppDigits.mode = 'arabic_indic';
+  _pinClock();
+  await _storage.saveUser({'id': 7, 'name': _t('فيصل العنزي', 'Faisal Al-Anazi'), 'gmail': 'faisal@example.com', 'role': 'student', 'grade': 'الصف الثاني الثانوي'});
   final now = DateTime.now().toUtc();
   final api = FakeApi({
     ...homeRoutes(),
@@ -329,6 +336,7 @@ void main() {
     mockRequestPlugins();
   });
   tearDown(() {
+    AppDigits.mode = 'latin';
     debugDisableShadows = true;
   });
 
@@ -362,4 +370,14 @@ void main() {
       }
     });
   }
+}
+
+/// The widgets read the real clock (`DateTime.now()`), so the render cannot freeze it. What it can fix is the hour the
+/// greeting shows: the platform zone is the whole-hour `Etc/GMT` zone in which the real clock reads 07:xx, so the
+/// greeting is "صباح الخير" at any time of day. The minutes, the "12 minutes ago" and the countdown follow the real
+/// clock, so the countdown reads 01:17:4x. (Digits: `AppDigits.mode`, reset in `tearDown`.)
+void _pinClock() {
+  final utcHour = DateTime.now().toUtc().hour;
+  final offset = ((7 - utcHour + 12) % 24) - 12; // -12 .. 11 hours east of UTC
+  AppTime.configurePlatform(zone: offset == 0 ? 'Etc/UTC' : 'Etc/GMT${offset > 0 ? '-' : '+'}${offset.abs()}');
 }
