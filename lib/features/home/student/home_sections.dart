@@ -16,8 +16,10 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/home/me_home.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/features/calendar/calendar_models.dart' show CalEvent;
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf, courseToneKeyOf;
 
@@ -57,6 +59,9 @@ List<StudentTodo> studentTodoRows(MeHome home) {
   return out;
 }
 
+/// The count tag's tilt (-3 deg, at rest).
+const double _tilt = -0.05235987755982989;
+
 /// The card's head: the title, then a link or a count at the end.
 class _Head extends StatelessWidget {
   const _Head({required this.title, this.trailing});
@@ -69,7 +74,7 @@ class _Head extends StatelessWidget {
         Expanded(
           child: Semantics(
             header: true,
-            child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+            child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.cardTitle(context).copyWith(color: context.colors.textDark)),
           ),
         ),
         if (trailing != null) ...[const SizedBox(width: AppSpace.xs), Flexible(child: trailing!)],
@@ -90,7 +95,7 @@ class _Link extends StatelessWidget {
       onPressed: onTap,
       style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), foregroundColor: ink),
       child: Text(label,
-          maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: ink)),
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.link(context).copyWith(color: ink)),
     );
   }
 }
@@ -159,10 +164,10 @@ class StudentNeedsCard extends StatelessWidget {
               ? null
               : Align(
                   alignment: AlignmentDirectional.centerEnd,
-                  child: AppStatusBadge(label: '$count', accent: AppAccent.sun),
+                  child: Transform.rotate(angle: _tilt, child: _Tag(label: '$count', tone: context.colors.kit.warmTone)),
                 ),
         ),
-        const SizedBox(height: AppSpace.xs),
+        const SizedBox(height: StuHome.cardInnerGap),
         if (count <= 0 && shown.isEmpty)
           ?empty
         else ...[
@@ -200,35 +205,85 @@ class _TodoRow extends StatelessWidget {
     final kit = context.colors.kit;
     final (IconData icon, KitTone tone, String key) = switch (item.kind) {
       'exam' => (Icons.check_box_outlined, kit.accent(AppAccent.grape), 'sa_home_todo_start'),
-      'task' => (Icons.format_list_bulleted_rounded, kit.accent(AppAccent.sun), 'sa_home_todo_hand_in'),
+      'task' => (Icons.format_list_bulleted_rounded, kit.warmTone, 'sa_home_todo_hand_in'),
       'chat' => (Icons.chat_bubble_outline_rounded, kit.accent(AppAccent.pink), 'sa_home_todo_read'),
       _ => (Icons.task_alt_rounded, kit.accent(AppAccent.sky), 'sa_home_todo_open'),
     };
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+      padding: const EdgeInsets.symmetric(vertical: StuHome.rowPadV),
       child: Row(children: [
         ExcludeSemantics(
           child: Container(
-            width: AppIconSize.hero,
-            height: AppIconSize.hero,
+            width: StuHome.todoGlyph,
+            height: StuHome.todoGlyph,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.control)),
-            child: Icon(icon, size: AppIconSize.md, color: tone.ink),
+            decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(StuHome.todoGlyphRadius)),
+            child: Icon(icon, size: StuHome.todoGlyphIcon, color: tone.ink),
           ),
         ),
-        const SizedBox(width: AppSpace.sm),
+        const SizedBox(width: StuHome.rowGap),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+            Text(item.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: StuHomeType.todoTitle(context).copyWith(color: context.colors.textDark)),
             if (item.subtitle != null)
-              Text(item.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              Text(item.subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: StuHomeType.meta(context).copyWith(color: context.colors.textMedium)),
           ]),
         ),
         if (onTap != null) ...[
           const SizedBox(width: AppSpace.xs),
-          AppButton.secondary(label: verb ?? key.tr, size: AppButtonSize.sm, onPressed: onTap),
+          _VerbButton(label: verb ?? key.tr, onTap: onTap!),
         ],
       ]),
+    );
+  }
+}
+
+/// The row's one outlined verb (StuHome .k-verb): h 38, white, 1.5 line border, the area ink.
+class _VerbButton extends StatelessWidget {
+  const _VerbButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(StuHome.verbRadius),
+      side: BorderSide(color: c.kit.line, width: StuHome.ccBorder),
+    );
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: c.cardBg,
+        shape: shape,
+        child: InkWell(
+          customBorder: shape,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: StuHome.verbH, minWidth: StuHome.verbMinW),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: StuHome.verbPadH),
+              child: Center(
+                widthFactor: 1,
+                child: ExcludeSemantics(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: StuHomeType.verb(context).copyWith(color: AppAreaScope.of(context).ink)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -266,7 +321,7 @@ class StudentTodayCard extends StatelessWidget {
               ? null
               : Align(alignment: AlignmentDirectional.centerEnd, child: _Link(label: 'my_schedule'.tr, onTap: onSchedule!)),
         ),
-        const SizedBox(height: AppSpace.xs),
+        const SizedBox(height: StuHome.cardInnerGap),
         if (day.isEmpty)
           Text(freeLine ?? 'home_no_classes_today'.tr, style: AppType.meta(context))
         else
@@ -315,6 +370,11 @@ class _AgendaRow extends StatelessWidget {
       if (where.isNotEmpty) where,
     ].join(sep);
     final minutes = e.end.difference(e.start).inMinutes;
+    final second = !exam && minutes > 0
+        ? 'sa_home_minutes'.tr.replaceAll('{n}', appDigits('$minutes'))
+        : AppTime.toZone(e.start).hour >= 12
+            ? 'time_part_pm'.tr
+            : 'time_part_am'.tr;
     final subject = c.kit.subject(courseSubjectKeyOf(course ?? e.title)).tone;
     final Widget? tag = running && !exam
         ? _Tag(label: 'sa_home_tag_live'.tr, tone: c.kit.live)
@@ -324,40 +384,44 @@ class _AgendaRow extends StatelessWidget {
                 ? _Tag(label: 'sa_home_tag_done'.tr, tone: c.kit.accent(AppAccent.sky))
                 : null;
     final row = Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+      padding: const EdgeInsets.symmetric(vertical: StuHome.rowPadV),
       child: IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // the time over the length (a class) — an exam keeps the time alone
-          // a loose share: the time keeps its natural width, never more than a third of the row (320 px, 1.3)
-          Flexible(
-            flex: 2,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: AppSpace.xxl),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(AppTime.time(e.start),
+          // the time over its length (a class) or the day-part word (an exam closing)
+          SizedBox(
+            width: StuHome.agendaTimeW,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(AppTime.clockOf(e.start),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: StuHomeType.agendaTime(context).copyWith(color: c.textDark)),
+              if (second.isNotEmpty)
+                Text(second,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppType.bodyStrong(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
-                if (!exam && minutes > 0)
-                  Text('sa_home_minutes'.tr.replaceAll('{n}', '$minutes'),
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w700)),
-              ]),
-            ),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Container(
-            width: AppSpace.xxs,
-            decoration: BoxDecoration(color: subject.color, borderRadius: BorderRadius.circular(AppRadius.chip)),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            flex: 5,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
-              if (line.isNotEmpty) Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                    style: StuHomeType.agendaLen(context).copyWith(color: c.textMedium)),
             ]),
           ),
-          if (tag != null) ...[const SizedBox(width: AppSpace.xs), Flexible(flex: 2, child: Center(child: tag))],
+          const SizedBox(width: StuHome.rowGap),
+          Container(
+            width: StuHome.agendaBarW,
+            decoration: BoxDecoration(color: subject.color, borderRadius: BorderRadius.circular(StuHome.agendaBarRadius)),
+          ),
+          const SizedBox(width: StuHome.rowGap),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: StuHomeType.agendaTitle(context).copyWith(color: c.textDark)),
+              if (line.isNotEmpty)
+                Text(line,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: StuHomeType.agendaSub(context).copyWith(color: c.textMedium)),
+            ]),
+          ),
+          if (tag != null) ...[const SizedBox(width: AppSpace.xs), Center(child: tag)],
         ]),
       ),
     );
@@ -378,20 +442,23 @@ class _Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs + AppBorder.focus, vertical: AppSpace.xxs),
-        decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+        height: StuHome.tagH,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: StuHome.tagPadH),
+        decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(StuHome.tagRadius)),
         child: Text(label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppType.overline(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700, letterSpacing: 0)),
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.tag(context).copyWith(color: tone.ink)),
       );
 }
 
 /// One book on the student home's shelf (plain values).
 class StudentShelfBook {
-  const StudentShelfBook({required this.title, required this.onOpen});
+  const StudentShelfBook({required this.title, required this.onOpen, this.percent = 0});
 
   final String title;
+
+  /// Progress 0..100 (0 when unknown): the bar on the spine.
+  final int percent;
   final VoidCallback onOpen;
 }
 
@@ -405,15 +472,10 @@ class StudentShelfCard extends StatelessWidget {
   /// "All my library" (kept for the keyboard and the screen reader: the store link is the design's head).
   final VoidCallback? onAll;
 
-  /// The design's spine heights against the shelf, book after book.
-  static const List<double> _rhythm = [.84, .74, .89, .7, .8, .86, .76, .67, .79];
-
-  static const double _shelfWide = 140, _shelfPhone = 116;
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final warm = c.kit.warmTone;
+    final wood = c.kit.wood;
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         _Head(
@@ -422,22 +484,31 @@ class StudentShelfCard extends StatelessWidget {
               ? null
               : Align(alignment: AlignmentDirectional.centerEnd, child: _Link(label: 'sa_home_store'.tr, onTap: onStore!)),
         ),
-        const SizedBox(height: AppSpace.sm),
+        const SizedBox(height: StuHome.cardInnerGap),
         LayoutBuilder(builder: (context, box) {
           final phone = box.maxWidth < StudentContinueGrid.min;
-          final h = phone ? _shelfPhone : _shelfWide;
-          final spine = phone ? AppSpace.xl - AppSpace.xxs : AppDashSize.ringSm;
-          final gap = phone ? AppSpace.xxs : AppSpace.xs + AppSpace.xxs / 2;
-          final fit = books.isEmpty ? 0 : ((box.maxWidth - AppSpace.md * 2 + gap) / (spine + gap)).floor().clamp(1, books.length);
+          final h = phone ? StuHome.shelfHPhone : StuHome.shelfHWide;
+          final pad = phone ? StuHome.shelfPadPhone : StuHome.shelfPadWide;
+          final spine = phone ? StuHome.spineWPhone : StuHome.spineW;
+          final gap = phone ? StuHome.shelfGapPhone : StuHome.shelfGapWide;
+          final fit = books.isEmpty ? 0 : ((box.maxWidth - pad * 2 + gap) / (spine + gap)).floor().clamp(1, books.length);
           return Container(
-            height: h + AppSpace.sm,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+            height: h,
+            padding: EdgeInsets.symmetric(horizontal: pad),
             decoration: BoxDecoration(
-              borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(AppRadius.control), bottom: Radius.circular(AppSpace.xxs)),
+              borderRadius: StuHome.shelfRadius,
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [wood.a, wood.b]),
+              border: Border(bottom: BorderSide(color: wood.edge, width: StuHome.shelfEdge)),
+            ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: StuHome.shelfRadius,
+              // the inner top shadow (inset 0 12 18 rgba(90,55,20,.12))
               gradient: LinearGradient(
-                  begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.cardBg, warm.tint]),
-              border: Border(bottom: BorderSide(color: warm.color, width: AppSpace.sm)),
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0, StuHome.shelfEdge * 1.5 / h],
+                colors: [const Color(0x1F5A3714), const Color(0x005A3714)],
+              ),
             ),
             // no book yet: the empty shelf says so and leads to the store (StuHome always shows the shelf)
             child: books.isEmpty
@@ -467,7 +538,8 @@ class StudentShelfCard extends StatelessWidget {
                 : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               for (var i = 0; i < fit; i++) ...[
                 if (i > 0) SizedBox(width: gap),
-                _Spine(book: books[i], width: spine, height: h * _rhythm[i % _rhythm.length], small: phone),
+                _Spine(
+                    book: books[i], width: spine, height: phone ? StuHome.spineHeightPhone(i) : StuHome.spineHeights[i % StuHome.spineHeights.length], small: phone),
               ],
             ]),
           );
@@ -492,36 +564,83 @@ class _Spine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.colors.kit.subject(courseToneKeyOf(courseSubjectKeyOf(book.title), seed: book.title));
-    final radius = const BorderRadius.vertical(top: Radius.circular(AppSpace.xxs), bottom: Radius.circular(AppBorder.focus));
+    final fill = s.tone.color;
+    final radius = StuHome.spineRadius;
     return Semantics(
       button: true,
       label: book.title,
-      child: Material(
-        color: s.tone.color,
-        borderRadius: radius,
-        elevation: AppBorder.focus,
-        child: InkWell(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
           borderRadius: radius,
-          onTap: book.onOpen,
-          child: SizedBox(
-            width: width,
-            height: height,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-              child: ExcludeSemantics(
-                child: RotatedBox(
-                  quarterTurns: 1,
-                  child: Text(book.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.fade,
-                      softWrap: false,
-                      textAlign: TextAlign.center,
-                      style: (small ? AppType.overline(context) : AppType.label(context))
-                          .copyWith(color: s.fg, fontWeight: FontWeight.w700, letterSpacing: 0)),
+          boxShadow: const [BoxShadow(color: Color(0x2E28190A), offset: Offset(0, 3), blurRadius: 6)],
+        ),
+        child: Material(
+          color: fill,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: book.onOpen,
+            child: SizedBox(
+              width: width,
+              height: height,
+              child: Stack(children: [
+                // the 3 px strip on the end edge
+                PositionedDirectional(
+                  top: 0,
+                  bottom: 0,
+                  end: 0,
+                  width: StuHome.spineStrip,
+                  child: const ColoredBox(color: Color(0x1F000000)),
                 ),
-              ),
+                Padding(
+                  padding: StuHome.spinePad,
+                  child: ExcludeSemantics(
+                    child: Column(children: [
+                      Expanded(
+                        child: RotatedBox(
+                          quarterTurns: 1,
+                          child: Text(book.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.fade,
+                              softWrap: false,
+                              textAlign: TextAlign.center,
+                              style: (small ? StuHomeType.spinePhone(context) : StuHomeType.spine(context)).copyWith(color: s.fg)),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: StuHome.spineBarSide),
+                        child: _SpineBar(percent: book.percent, color: s.fg),
+                      ),
+                    ]),
+                  ),
+                ),
+              ]),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The spine's progress: a 4 px track in the ink at 40 %, filled to [percent] in the ink.
+class _SpineBar extends StatelessWidget {
+  const _SpineBar({required this.percent, required this.color});
+
+  final int percent;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = BorderRadius.circular(StuHome.spineBarRadius);
+    return Container(
+      height: StuHome.spineBarH,
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.4), borderRadius: r),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FractionallySizedBox(
+          widthFactor: percent.clamp(0, 100) / 100,
+          child: DecoratedBox(decoration: BoxDecoration(color: color, borderRadius: r), child: const SizedBox.expand()),
         ),
       ),
     );
