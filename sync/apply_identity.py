@@ -10,6 +10,7 @@ Idempotent: running it twice changes nothing. Ordered:
   5. one-off blocks: certificate pins, App Links fingerprints, Firebase web worker + firebase.json (Alfaheem's
      project, read from the kept lib/firebase_options.dart), the iOS Firebase URL schemes and the web-push VAPID key
      (FIREBASE_* in sync/identity.env, A-006), splash and launcher settings, CLAUDE.md note;
+  5b. string overrides: sync/translation_alfaheem.json over assets/translation.json (Saudi wording, S2);
   6. the redesign kit palette (A-008): Alfaheem's values from sync/kit_palette_alfaheem.py into
      tool/redesign/kit_palette.json, lib/config/theme/kit_palette_defaults.dart and lib/config/theme/app_theme.dart.
 
@@ -250,6 +251,59 @@ def transform(rel: str, text: str) -> str:
     text = rename_domain(text)
     text = platform_names(rel, text)
     return rename_names(text)
+
+
+def translation_overrides() -> None:
+    """Alfaheem's own wording (sync/translation_alfaheem.json, plan v11-home A6): the design's Saudi strings over
+    NextBrain's polished Arabic in assets/translation.json. One entry per line is edited in place (the layout stays).
+    An entry may carry `base_ar`, the NextBrain wording it replaced: when upstream is neither the override nor
+    that base, NextBrain rewrote the line, so a warning asks for a review (the override still wins)."""
+    src = ROOT / 'sync' / 'translation_alfaheem.json'
+    if not src.exists():
+        return
+    ovr = json.loads(src.read_text(encoding='utf-8'))
+    p = ROOT / 'assets' / 'translation.json'
+    old = p.read_bytes().decode('utf-8')
+    nl = chr(13) + chr(10) if chr(13) in old else chr(10)
+    lines = old.split(nl)
+    index = {}
+    block = {}
+    for i, line in enumerate(lines):
+        m = re.match(r'^  "([^"]+)": (\{.*\}),?$', line)
+        if m:
+            index[m.group(1)] = (i, m.group(2), line.endswith(','))
+            continue
+        m = re.match(r'^  "([^"]+)": \{$', line)  # a multi-line entry: up to its closing "  }"
+        if m:
+            end = next(j for j in range(i + 1, len(lines)) if lines[j].startswith('  }'))
+            block[m.group(1)] = (i, end)
+    for key, o in ovr.items():
+        if key in block:
+            i, end = block[key]
+            for j in range(i + 1, end):
+                m = re.match(r'^(\s*"ar": )"(?:[^"\\]|\\.)*"(,?)$', lines[j])
+                if m and 'ar' in o:
+                    cur = json.loads(lines[j].strip().rstrip(',').split(': ', 1)[1])
+                    base = o.get('base_ar')
+                    if base and cur not in (o['ar'], base):
+                        print(f'WARN translation override {key}.ar: NextBrain changed its wording to {cur!r}; review sync/translation_alfaheem.json')
+                    lines[j] = m.group(1) + json.dumps(o['ar'], ensure_ascii=False) + m.group(2)
+            continue
+        if key not in index:
+            print(f'WARN translation override {key}: no such key upstream; skipped')
+            continue
+        i, body, comma = index[key]
+        entry = json.loads(body)
+        for lang in ('ar', 'en'):
+            if lang not in o:
+                continue
+            base = o.get('base_' + lang)
+            if base and entry.get(lang) not in (o[lang], base):
+                print(f'WARN translation override {key}.{lang}: NextBrain changed its wording to {entry.get(lang)!r}; '
+                      f'review sync/translation_alfaheem.json (the Saudi override still wins)')
+            entry[lang] = o[lang]
+        lines[i] = f'  "{key}": ' + json.dumps(entry, ensure_ascii=False) + (',' if comma else '')
+    write(p, nl.join(lines), old)
 
 
 def move_kotlin() -> None:
@@ -608,6 +662,7 @@ def gitignore(text: str) -> str:
 
 def main() -> int:
     generic_pass()
+    translation_overrides()
     move_kotlin()
     edit('lib/core/cert_pin.dart', cert_pins)
     edit('test/auth/cert_pin_test.dart', cert_pin_test)

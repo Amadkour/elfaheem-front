@@ -146,6 +146,20 @@ def _leaves(node) -> list[str]:
     return [node] if isinstance(node, str) and node.startswith('#') else []
 
 
+def translation_override_keys(bad: list[str]) -> None:
+    """A string override whose key no longer exists upstream is dead weight (or a typo)."""
+    src = ROOT / 'sync' / 'translation_alfaheem.json'
+    if not src.exists():
+        return
+    import json
+    have = json.loads((ROOT / 'assets' / 'translation.json').read_text(encoding='utf-8'))
+    for key, o in json.loads(src.read_text(encoding='utf-8')).items():
+        if key not in have:
+            bad.append(f'sync/translation_alfaheem.json: {key}: no such key in assets/translation.json')
+        elif o.get('ar') and have[key].get('ar') != o['ar']:
+            bad.append(f'assets/translation.json: {key}: the Saudi override is not applied (run sync/apply_identity.py)')
+
+
 def main() -> int:
     rules = allow_rules()
     used = [0] * len(rules)
@@ -177,6 +191,7 @@ def main() -> int:
 
     firebase_files(bad)
     kit_leftovers(bad)
+    translation_override_keys(bad)
     bad.extend(missing_hooks(_read_lf))
     bad.extend(landing_leftovers(_read_lf, all_files))
     keep, brand = listed('keep_paths.txt'), listed('brand_assets.txt')

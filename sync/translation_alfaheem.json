@@ -1,0 +1,226 @@
+{
+  "sa_greet_morning": {
+    "ar": "صباح الخير يا {name}",
+    "base_ar": "صباح الخير يا {name}"
+  },
+  "sa_greet_evening": {
+    "ar": "مساء الخير يا {name}",
+    "base_ar": "مساء الخير يا {name}"
+  },
+  "sa_greet_guest": {
+    "ar": "هلا والله يا ضيف",
+    "base_ar": "هلا والله يا ضيف"
+  },
+  "sa_home_live_title": {
+    "ar": "حصة {subject} شغّالة الحين",
+    "base_ar": "حصة {subject} شغّالة الحين"
+  },
+  "sa_home_live_squiggle_now": {
+    "ar": "شغّالة الحين",
+    "base_ar": "شغّالة دلوقتي"
+  },
+  "sa_home_sub_then": {
+    "ar": "بعدها {title}، {time}",
+    "base_ar": "بعدها {title}، {time}"
+  },
+  "sa_home_sub_then_exam": {
+    "ar": "بعدها {title}، يقفل {time}",
+    "base_ar": "بعدها {title}، يقفل {time}"
+  },
+  "sa_home_sub_next": {
+    "ar": "التالي: {title}، {time}",
+    "base_ar": "التالي: {title}، {time}"
+  },
+  "sa_home_sub_next_exam": {
+    "ar": "التالي: {title}، يقفل {time}",
+    "base_ar": "التالي: {title}، يقفل {time}"
+  },
+  "sa_home_exam_closes_in": {
+    "ar": "الاختبار يقفل بعد",
+    "base_ar": "الاختبار يقفل بعد"
+  },
+  "sa_home_next_in": {
+    "ar": "حصتك الجاية بعد",
+    "base_ar": "حصتك الجاية بعد"
+  },
+  "sa_home_featured_title": {
+    "ar": "جاهز تكمّل {course}؟",
+    "base_ar": "جاهز تكمّل {course}؟"
+  },
+  "sa_home_featured_squiggle": {
+    "ar": "تكمّل",
+    "base_ar": "تكمّل"
+  },
+  "sa_home_free_title": {
+    "ar": "وش تبي تتعلّم اليوم؟",
+    "base_ar": "وش تبي تتعلّم اليوم؟"
+  },
+  "sa_home_free_squiggle": {
+    "ar": "اليوم",
+    "base_ar": "اليوم"
+  },
+  "sa_home_guest_title": {
+    "ar": "وش ودّك تتعلّم اليوم؟",
+    "base_ar": "وش ودّك تتعلّم اليوم؟"
+  },
+  "sa_home_guest_squiggle": {
+    "ar": "تتعلّم",
+    "base_ar": "تتعلّم"
+  },
+  "sa_stat_courses": {
+    "ar": "دوراتي",
+    "base_ar": "دوراتي"
+  },
+  "sa_stat_today": {
+    "ar": "حصص اليوم",
+    "base_ar": "حصص اليوم"
+  },
+  "sa_stat_progress": {
+    "ar": "تقدّمك",
+    "base_ar": "تقدّمك"
+  },
+  "sa_stat_streak": {
+    "ar": "أيام ورا بعض",
+    "base_ar": "أيام ورا بعض"
+  },
+  "sa_stat_done": {
+    "ar": "دورات خلّصتها",
+    "base_ar": "دورات خلّصتها"
+  },
+  "sa_live_since": {
+    "ar": "مباشر، من {t}",
+    "base_ar": "مباشر، من {t}"
+  },
+  "sa_live_join_class": {
+    "ar": "ادخل الحصة",
+    "base_ar": "ادخل الحصة"
+  },
+  "sa_live_join_meeting": {
+    "ar": "ادخل الاجتماع",
+    "base_ar": "ادخل الاجتماع"
+  },
+  "home_live_with": {
+    "ar": "مع {name}",
+    "base_ar": "مع {name}"
+  },
+  "sa_home_cont_card": {
+    "ar": "كمّل من وين وقفت",
+    "base_ar": "كمّل من وين وقفت"
+  },
+  "sa_home_all_courses": {
+    "ar": "كل دوراتي",
+    "base_ar": "كل دوراتي"
+  },
+  "sa_home_chip_progress": {
+    "ar": "{n}٪ تقدّمك",
+    "base_ar": "٪{n} تقدّمك"
+  },
+  "sa_home_chip_streak": {
+    "ar": "{n} أيام ورا بعض",
+    "base_ar": "{n} أيام ورا بعض"
+  },
+  "sa_home_chip_done": {
+    "ar": "خلّصت {n}",
+    "base_ar": "خلّصت {n}"
+  },
+  "home_needs_you": {
+    "ar": "يحتاج انتباهك",
+    "base_ar": "يحتاج انتباهك"
+  },
+  "sa_home_todo_start": {
+    "ar": "ابدأ",
+    "base_ar": "ابدأ"
+  },
+  "sa_home_todo_hand_in": {
+    "ar": "سلّم",
+    "base_ar": "سلّم"
+  },
+  "sa_home_todo_read": {
+    "ar": "اقرأ",
+    "base_ar": "اقرأ"
+  },
+  "sa_home_todo_open": {
+    "ar": "افتح",
+    "base_ar": "افتح"
+  },
+  "sa_home_todo_more": {
+    "ar": "و{n} غيرها تنتظرك",
+    "base_ar": "و{n} غيرها مستنياك"
+  },
+  "home_today": {
+    "ar": "اليوم",
+    "base_ar": "اليوم"
+  },
+  "my_schedule": {
+    "ar": "جدولي",
+    "base_ar": "جدولي"
+  },
+  "sd_h_library": {
+    "ar": "مكتبتي",
+    "base_ar": "مكتبتي"
+  },
+  "sa_home_store": {
+    "ar": "المتجر",
+    "base_ar": "المتجر"
+  },
+  "sa_home_tag_done": {
+    "ar": "خلصت",
+    "base_ar": "خلصت"
+  },
+  "sa_home_tag_live": {
+    "ar": "مباشر",
+    "base_ar": "مباشر"
+  },
+  "sa_home_tag_exam": {
+    "ar": "اختبار",
+    "base_ar": "اختبار"
+  },
+  "sa_home_mode_online": {
+    "ar": "عن بعد",
+    "base_ar": "عن بعد"
+  },
+  "sa_home_mode_in_person": {
+    "ar": "حضوري",
+    "base_ar": "حضوري"
+  },
+  "sa_home_minutes": {
+    "ar": "{n} د",
+    "base_ar": "{n} د"
+  },
+  "sa_home_shelf_empty": {
+    "ar": "مكتبتك للحين فاضية",
+    "base_ar": "مكتبتك لسه فاضية"
+  },
+  "sa_home_shelf_browse": {
+    "ar": "تصفّح المتجر",
+    "base_ar": "تصفّح المتجر"
+  },
+  "sa_guest_signin": {
+    "ar": "دخول",
+    "base_ar": "دخول"
+  },
+  "home": {
+    "ar": "الرئيسية",
+    "base_ar": "الرئيسية"
+  },
+  "my_courses": {
+    "ar": "دوراتي",
+    "base_ar": "دوراتي"
+  },
+  "my_profile": {
+    "ar": "حسابي",
+    "base_ar": "حسابي"
+  },
+  "student": {
+    "ar": "طالب",
+    "base_ar": "طالب"
+  },
+  "shell_search_hint_student": {
+    "ar": "ابحث عن دورة أو معلم أو درس",
+    "base_ar": "ابحث عن دورة أو معلم أو درس"
+  },
+  "learn_hub": {
+    "ar": "العب وتعلّم",
+    "base_ar": "العب وتعلّم"
+  }
+}
