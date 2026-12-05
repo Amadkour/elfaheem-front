@@ -150,19 +150,22 @@ class AppInkPath extends StatelessWidget {
 /// The ring's painter. [sweepSign] is +1 (clockwise) in LTR and −1 in RTL.
 class AppInkRingPainter extends CustomPainter {
   AppInkRingPainter({required this.value, required this.color, required this.track, required this.stroke,
-      required this.rtl});
+      required this.rtl, this.radiusFactor});
 
   final double value;
   final Color color, track;
   final double stroke;
   final bool rtl;
 
+  /// The ring's radius as a share of its size (the design's SVG r 18 in a 44 box = 18 / 44); default: filling the box.
+  final double? radiusFactor;
+
   @visibleForTesting
   double get sweepSign => rtl ? -1 : 1;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = (math.min(size.width, size.height) - stroke) / 2;
+    final r = radiusFactor != null ? math.min(size.width, size.height) * radiusFactor! : (math.min(size.width, size.height) - stroke) / 2;
     final rect = Rect.fromCircle(center: size.center(Offset.zero), radius: r);
     final p = Paint()
       ..style = PaintingStyle.stroke
@@ -175,7 +178,7 @@ class AppInkRingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(AppInkRingPainter old) =>
-      old.value != value || old.color != color || old.track != track || old.stroke != stroke || old.rtl != rtl;
+      old.value != value || old.color != color || old.track != track || old.stroke != stroke || old.rtl != rtl || old.radiusFactor != radiusFactor;
 }
 
 /// M2: a progress ring that draws from 12 o'clock (clockwise in LTR, counter-clockwise in RTL) the first time, and
@@ -190,12 +193,20 @@ class AppInkRing extends StatefulWidget {
     this.stroke = 5,
     this.center,
     this.delay = AppMotionSpec.inkDelay,
+    this.radiusFactor,
+    this.mirror = true,
   });
 
   final double value;
   final Color color, track;
   final double size, stroke;
   final Widget? center;
+
+  /// See [AppInkRingPainter.radiusFactor].
+  final double? radiusFactor;
+
+  /// True (default): the arc runs anticlockwise in RTL. False: clockwise in both directions (the student home's tile).
+  final bool mirror;
   final Duration delay;
 
   @override
@@ -257,14 +268,15 @@ class _AppInkRingState extends State<AppInkRing> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
-    final rtl = Directionality.maybeOf(context) == TextDirection.rtl;
+    final rtl = widget.mirror && Directionality.maybeOf(context) == TextDirection.rtl;
     return SizedBox.square(
       dimension: widget.size,
       child: AnimatedBuilder(
         animation: _c,
         builder: (context, child) => CustomPaint(
           painter: AppInkRingPainter(
-              value: _value, color: widget.color, track: widget.track, stroke: widget.stroke, rtl: rtl),
+              value: _value, color: widget.color, track: widget.track, stroke: widget.stroke, rtl: rtl,
+              radiusFactor: widget.radiusFactor),
           child: child,
         ),
         child: widget.center == null ? null : Center(child: widget.center),

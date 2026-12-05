@@ -95,9 +95,10 @@ class StudentHomeTopBar extends StatelessWidget {
                 ),
               ),
             ),
+            // the tools take what they need, up to 60 % of the row; the title keeps the rest
             ChromeBar(
-              child: Flexible(
-                flex: 3,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .6),
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   reverse: true,
@@ -172,7 +173,7 @@ class StudentHomeHero extends StatelessWidget {
           _HeroStatTile(
               icon: Icons.sensors_rounded, glyph: 'live',
               ink: kit.heroInk('today'),
-              value: '${h.today.where((e) => !e.declined).length}',
+              value: '${h.today.where((e) => !e.declined && e.source != 'exam').length}', // classes only: an exam has its own row
               label: 'sa_stat_today'.tr,
               onTap: onTab == null ? null : () => onTab!('my_schedule')),
         if (_on('analysis'))
@@ -293,7 +294,7 @@ class _HeroStatTile extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
               child: AppOdometer(value,
-                  memoryKey: 'herostat:$label', style: StuHomeType.statFigure(context).copyWith(color: c.onHero, height: StuHome.statFigureLine)),
+                  memoryKey: 'herostat:$label', style: StuHomeType.statFigure(context).copyWith(color: c.onHero)),
             ),
             Text(label,
                 maxLines: 1,
@@ -350,11 +351,18 @@ class StudentContinueCard extends StatelessWidget {
         ? null
         : TextButton(
             onPressed: onShowAll,
-            style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), foregroundColor: ink),
+            style: TextButton.styleFrom(
+                minimumSize: const Size(AppTouch.min, AppTouch.min),
+                padding: EdgeInsets.zero,
+                alignment: AlignmentDirectional.centerEnd,
+                foregroundColor: ink),
             child: Text('sa_home_all_courses'.tr,
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.link(context).copyWith(color: ink)),
           );
+    // the link keeps its 48 target, the card gives the slack back (the design's head is 25 high)
+    final padBase = MediaQuery.sizeOf(context).width >= 700 ? StuHome.cardPadWide : StuHome.cardPadPhone;
     return AppCard(
+      padding: EdgeInsets.fromLTRB(padBase, padBase - StuHome.headSlack, padBase, padBase),
       child: LayoutBuilder(builder: (context, box) {
         final grid = box.maxWidth >= gridMin;
         final tiles = [
@@ -378,7 +386,7 @@ class StudentContinueCard extends StatelessWidget {
               Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, child: link)),
             ],
           ]),
-          const SizedBox(height: StuHome.cardInnerGap),
+          const SizedBox(height: StuHome.cardInnerGap - StuHome.headSlack),
           if (grid)
             IntrinsicHeight(
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -475,13 +483,19 @@ class _CourseTile extends StatelessWidget {
       size: ringSize,
       stroke: StuHome.ringStroke * ringSize / StuHome.ringViewBox,
       labelStyle: StuHomeType.ringLabel(context).copyWith(color: t.ink),
+      radiusFactor: StuHome.ringRadius / StuHome.ringViewBox,
+      mirror: false,
     );
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.tileTitle(context)),
+      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.tileTitle(context).copyWith(color: c.textDark)),
       if (line.isNotEmpty) ...[
         const SizedBox(height: StuHome.ccTextGap),
         Row(children: [
-          Icon(Icons.play_arrow_rounded, size: StuHome.ccNextIcon, color: t.ink),
+          // the kit's play triangle, pointing to the end (left in RTL), sharp
+          Transform.flip(
+            flipX: Directionality.of(context) == TextDirection.rtl,
+            child: CustomPaint(size: const Size.square(StuHome.ccNextIcon), painter: _PlayPainter(t.ink)),
+          ),
           const SizedBox(width: StuHome.ccNextGap),
           Flexible(
             child: Text(line,
@@ -492,7 +506,6 @@ class _CourseTile extends StatelessWidget {
         ]),
       ],
     ]);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     final body = column
         ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Row(children: [glyph, const Spacer(), ring]),
@@ -519,8 +532,9 @@ class _CourseTile extends StatelessWidget {
                       begin: const Alignment(-.26, -1), end: const Alignment(.26, 1), colors: [t.tint, c.cardBg], stops: const [0, .62])
                   // 110 deg: the card to 40 %, then the tint at the end side
                   : LinearGradient(
-                      begin: Alignment(rtl ? 1 : -1, -.36),
-                      end: Alignment(rtl ? -1 : 1, .36),
+                      // CSS angles are physical: the tint stays on the glyph side in both directions
+                      begin: const Alignment(-1, -.36),
+                      end: const Alignment(1, .36),
                       colors: [c.cardBg, t.tint],
                       stops: const [.4, 1]),
             ),
@@ -531,6 +545,27 @@ class _CourseTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The kit's play triangle (`M8 5v14l11-7z` in a 24 box), pointing right; the caller flips it under RTL.
+class _PlayPainter extends CustomPainter {
+  _PlayPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 24;
+    final path = Path()
+      ..moveTo(8 * k, 5 * k)
+      ..lineTo(8 * k, 19 * k)
+      ..lineTo(19 * k, 12 * k)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_PlayPainter old) => old.color != color;
 }
 
 /// The guest's "Sign in" on the phone's top band: a glass pill.

@@ -45,7 +45,6 @@ abstract final class StuHome {
   static const countBadgeMin = 22.0, userCardPad = 10.0, userCardRadius = 16.0, userAvatar = 34.0;
 
   // Stats (web hero)
-  static const statFigureLine = 1.2; // the figure's line height: with the label it makes the tile 80 high (design)
   static const statGap = 18.0, statTopGap = 20.0, statTileRadius = 18.0, statTilePad = 14.0;
   static const statIconBox = 40.0, statIconRadius = 12.0, statIcon = 20.0, statInnerGap = 12.0;
 
@@ -67,6 +66,8 @@ abstract final class StuHome {
   static const cardRadiusWide = 24.0, cardRadiusPhone = 20.0;
   static const cardPadWide = 20.0, cardPadPhone = 16.0;
   static const cardInnerGap = 14.0;
+  /// A card head with a link keeps the link's 48 target but not its height: the design's head is 25 high.
+  static const headSlack = 11.5;
   static const tagH = 24.0, tagPadH = 10.0, tagRadius = 12.0;
 
   // Continue tiles ("كمّل من وين وقفت")
@@ -74,7 +75,7 @@ abstract final class StuHome {
   static const ccRadius = 20.0, ccPadWide = 16.0, ccPadPhone = EdgeInsets.symmetric(horizontal: 14, vertical: 12);
   static const ccBorder = 1.5, ccInnerGap = 10.0, ccTextGap = 2.0;
   static const ccGlyph = 42.0, ccGlyphRadius = 13.0, ccGlyphIcon = 20.0;
-  static const ringWide = 52.0, ringPhone = 46.0, ringStroke = 5.0, ringViewBox = 44.0;
+  static const ringWide = 52.0, ringPhone = 46.0, ringStroke = 5.0, ringViewBox = 44.0, ringRadius = 18.0; // the ring's r in its 44 viewBox
   static const ccNextIcon = 14.0, ccNextGap = 6.0, chipGap = 8.0;
 
   // Needs attention and today
@@ -114,36 +115,36 @@ abstract final class StuHomeType {
   static const _b = FontWeight.w700;
 
   static TextStyle cardTitle(BuildContext c) => _t(c, 18, _b, 1.4);
-  static TextStyle link(BuildContext c) => _t(c, 13.5, _b);
-  static TextStyle tag(BuildContext c) => _t(c, 11.5, _b);
+  static TextStyle link(BuildContext c) => _t(c, 13.5, _b, 1.4);
+  static TextStyle tag(BuildContext c) => _t(c, 11.5, _b, 1.1);
   static TextStyle tileTitle(BuildContext c) => _t(c, 16, _b, 1.45);
-  static TextStyle tileNext(BuildContext c) => _t(c, 13, _b);
-  static TextStyle ringLabel(BuildContext c) => _t(c, 13, _b);
-  static TextStyle todoTitle(BuildContext c) => _t(c, 14.5, _b);
+  static TextStyle tileNext(BuildContext c) => _t(c, 13, _b, 1.45);
+  static TextStyle ringLabel(BuildContext c) => _t(c, 13, _b, 1.0);
+  static TextStyle todoTitle(BuildContext c) => _t(c, 14.5, _b, 1.45);
   static TextStyle meta(BuildContext c) => _t(c, 12.5, FontWeight.w400, 1.5);
-  static TextStyle verb(BuildContext c) => _t(c, 13.5, _b);
-  static TextStyle agendaTime(BuildContext c) => _t(c, 15, _b);
+  static TextStyle verb(BuildContext c) => _t(c, 13.5, _b, 1.3);
+  static TextStyle agendaTime(BuildContext c) => _t(c, 15, _b, 1.3);
   static TextStyle agendaLen(BuildContext c) => _t(c, 11.5, _b, 1.3);
-  static TextStyle agendaTitle(BuildContext c) => _t(c, 14, _b);
+  static TextStyle agendaTitle(BuildContext c) => _t(c, 14, _b, 1.45);
   static TextStyle agendaSub(BuildContext c) => _t(c, 12, FontWeight.w400, 1.45);
   static TextStyle statFigure(BuildContext c) => _t(c, 26, _b, 1.3);
-  static TextStyle statLabel(BuildContext c) => _t(c, 12.5, FontWeight.w400);
-  static TextStyle countLabel(BuildContext c) => _t(c, 12.5, _b);
-  static TextStyle countFigure(BuildContext c) => _t(c, 22, _b);
-  static TextStyle countUnit(BuildContext c) => _t(c, 11.5, _b);
+  static TextStyle statLabel(BuildContext c) => _t(c, 12.5, FontWeight.w400, 1.3);
+  static TextStyle countLabel(BuildContext c) => _t(c, 12.5, _b, 1.3);
+  static TextStyle countFigure(BuildContext c) => _t(c, 22, _b, 1.3);
+  static TextStyle countUnit(BuildContext c) => _t(c, 11.5, _b, 1.3);
   static TextStyle heroTitleWide(BuildContext c) => _t(c, 32, _b, 1.4);
   static TextStyle heroTitlePhone(BuildContext c) => _t(c, 22, _b, 1.4);
   static TextStyle heroSub(BuildContext c) => _t(c, 15.5, FontWeight.w400, 1.7);
   static TextStyle liveTitle(BuildContext c) => _t(c, 17, _b, 1.45);
   static TextStyle liveTitlePhone(BuildContext c) => _t(c, 16, _b, 1.45);
-  static TextStyle liveSub(BuildContext c) => _t(c, 13, FontWeight.w400);
+  static TextStyle liveSub(BuildContext c) => _t(c, 13, FontWeight.w400, 1.45);
   static TextStyle liveButton(BuildContext c) => _t(c, 15.5, _b);
-  static TextStyle navRow(BuildContext c) => _t(c, 14.5, FontWeight.w600);
+  static TextStyle navRow(BuildContext c) => _t(c, 14.5, FontWeight.w600, 1.3);
   static TextStyle topTitleWide(BuildContext c) => _t(c, 20, _b, 1.3);
   static TextStyle topTitlePhone(BuildContext c) => _t(c, 17, _b);
   static TextStyle topSmall(BuildContext c) => _t(c, 12, FontWeight.w600);
   static TextStyle search(BuildContext c) => _t(c, 13.5, FontWeight.w400);
-  static TextStyle spine(BuildContext c) => _t(c, 13, _b);
+  static TextStyle spine(BuildContext c) => _t(c, 13, _b, 1.2);
   static TextStyle spinePhone(BuildContext c) => _t(c, 10, _b);
   static TextStyle bottomLabel(BuildContext c) => _t(c, 11, _b);
 }

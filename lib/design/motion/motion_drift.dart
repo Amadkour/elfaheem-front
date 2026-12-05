@@ -60,9 +60,9 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
               builder: (context, _) {
                 final moving = controller.isAnimating;
                 final t = controller.value;
-                final pa = moving ? (1 - math.cos(2 * math.pi * 420 * t)) / 2 : 0.0;
-                final pb = moving ? (1 - math.cos(2 * math.pi * 308 * t)) / 2 : 0.0;
-                final pc = moving ? 2 * math.pi * 165 * t : 0.0;
+                final pa = moving ? (1 - math.cos(2 * math.pi * 420 * t)) / 2 : _restA;
+                final pb = moving ? (1 - math.cos(2 * math.pi * 308 * t)) / 2 : _restB;
+                final pc = moving ? 2 * math.pi * 165 * t : _restC;
                 final so = moving && scroll != null && scroll.hasClients ? scroll.offset : 0.0;
                 final compact = widget.compact;
                 // StuHome .k-hero-shapes (kit.css): the circle and the plus measured from the physical left, the
@@ -96,7 +96,7 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
                     child: Transform(
                       alignment: Alignment.center,
                       transform: Matrix4.identity()
-                        ..translateByDouble(-22 * pb, 18 * pb, 0, 1)
+                        ..translateByDouble(22 * pb, -18 * pb, 0, 1)
                         ..rotateZ(-8 * pb * kDeg),
                       child: DecoratedBox(
                         decoration: BoxDecoration(
@@ -129,6 +129,9 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
     );
   }
 }
+
+// where the shapes rest in time: the design's PNG is the frame at about 3.5 s of the three loops (circle, square, plus)
+const double _restA = .72, _restB = .46, _restC = math.pi / 4;
 
 // where the shapes rest (kit.css .k-hero-shapes, wide / phone): offsets in px, shares of the hero's width
 const double _circleTopWide = -110, _circleTopPhone = -70, _circleEndWide = .06, _circleEndPhone = -20;

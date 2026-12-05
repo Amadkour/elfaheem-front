@@ -83,7 +83,34 @@ class AppBreatheState extends State<AppBreathe> with SingleTickerProviderStateMi
         child: KeyedSubtree(key: _childKey, child: widget.child),
         builder: (context, child) {
           final v = controller.value;
-          if (!controller.isAnimating) return child!;
+          if (!controller.isAnimating) {
+            // at rest the halo is drawn at the design's frame (about 46 % of its run), so the button reads as live
+            if (!_runs) return child!;
+            final k = Curves.easeOut.transform(.46);
+            return Stack(clipBehavior: Clip.none, children: [
+              Positioned(
+                left: -_gap,
+                right: -_gap,
+                top: -_gap,
+                bottom: -_gap,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: (0.55 * (1 - k)).clamp(0.0, 1.0),
+                    child: Transform.scale(
+                      scale: 1 + (StuHome.liveHaloScale - 1) * k,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: radius,
+                          border: Border.all(color: color, width: StuHome.liveHaloStroke),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              child!,
+            ]);
+          }
           final scale = 1 + (StuHome.liveButtonScale - 1) * Curves.easeInOut.transform(v < .5 ? v * 2 : (1 - v) * 2);
           Widget ring(double phase) {
             final k = Curves.easeOut.transform(phase);

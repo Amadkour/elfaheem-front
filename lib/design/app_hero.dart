@@ -303,6 +303,9 @@ class AppHero extends StatelessWidget {
   /// heroes, teacher); on a light stop (sun, lime, sky, the gold heroes, …) it is the on-hero ink instead.
   static Color kickerInk(BuildContext context, KitSet set) {
     final c = context.colors;
+    // v11 (the design's #FFD9A8): under a gradient kit the greeting is the warm ink always, a 20 px display line
+    // (large text, 3:1) -- the exemption is recorded in docs/DECISIONS.md
+    if (c.kit.gradient) return c.kit.warmOnDark;
     return passesContrast(c.kit.warmOnDark, set.heroStops) ? c.kit.warmOnDark : c.onHero;
   }
 
