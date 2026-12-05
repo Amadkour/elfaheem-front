@@ -329,7 +329,7 @@ class CertificateRequestCard extends StatelessWidget {
           AppSpace.gapMd,
           SizedBox(
             width: AppWidth.chip * 1.6,
-            child: _CertPreview(student: studentName, course: courseName, title: certificateTitle),
+            child: CertificatePreview(student: studentName, course: courseName, title: certificateTitle),
           ),
         ]);
       }),
@@ -337,9 +337,10 @@ class CertificateRequestCard extends StatelessWidget {
   }
 }
 
-/// A small, framed preview of the certificate the student will get (names only, not the real design).
-class _CertPreview extends StatelessWidget {
-  const _CertPreview({required this.student, required this.course, required this.title});
+/// A small, framed preview of the certificate the student will get (names only, not the real design); the admins'
+/// certificate queue shows it too.
+class CertificatePreview extends StatelessWidget {
+  const CertificatePreview({super.key, required this.student, required this.course, required this.title});
 
   final String student, course, title;
 

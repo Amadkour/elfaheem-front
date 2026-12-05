@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/admin/governance/admin_roles_page.dart';
 import 'package:flutter_education_app/features/admin/governance/audit_log_page.dart';
+import 'package:flutter_education_app/features/admin/governance/cert_queue_page.dart';
 import 'package:flutter_education_app/features/admin/governance/gov_api.dart';
 import 'package:flutter_education_app/features/admin/governance/publish_queue_page.dart';
+import 'package:flutter_education_app/features/admin/governance/publish_review_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';
@@ -30,6 +32,47 @@ final _rejected = PublishItem.fromJson({
   'review_status': 'rejected',
   'review_reason': 'الصورة غير واضحة والوصف قصير جداً، أضف أهداف الدورة ومحتوى كل وحدة قبل إعادة الإرسال',
   'decided_at': '2026-11-26T08:00:00Z',
+});
+
+// the queue's detailed row (D-2010): description, level, lessons, plans
+final _review = PublishItem.fromJson({
+  'course_id': 9,
+  'name_ar': _long,
+  'name_en': 'Applied mathematics and biostatistics',
+  'description_ar': 'دورة كاملة لمنهج الأحياء للثاني الثانوي: تركيب الخلية، الانقسام، والوراثة المندلية، مع حصص مباشرة لحل المسائل وتمارين أسبوعية',
+  'teacher': {'id': 3, 'name': 'أ. ماجد عبد الرحمن الشهري القحطاني'},
+  'review_status': 'pending_review',
+  'submitted_at': '2026-11-25T08:00:00Z',
+  'level': 'intermediate',
+  'type': 'both',
+  'currency': 'EGP',
+  'prices': {'monthly': 79, 'six_months': 360, 'yearly': 540},
+  'has_intro_video': false,
+  'lessons': {
+    'total': 12,
+    'live': 4,
+    'recorded': 8,
+    'items': [
+      {'id': 1, 'name': 'تركيب الخلية ووظائف العضيات المختلفة داخل الخلية الحية', 'type': 'pre-recorded', 'duration_minutes': 24},
+      {'id': 2, 'name': 'حصة مباشرة: أسئلة الخلية', 'type': 'live', 'scheduled_at': '2026-11-30T17:00:00Z'},
+    ],
+  },
+});
+
+final _cert = CertQueueItem.fromJson({
+  'request_id': 4,
+  'certificate_title': 'شهادة إتمام',
+  'course': {'id': 41, 'name_ar': _long},
+  'teacher': {'id': 3, 'name': 'أ. خالد عبد الله الغامدي'},
+  'student': {'id': 7, 'name': 'نوف عبد العزيز العتيبي الشمري', 'image_url': null},
+  'progress': 100,
+  'status': 'pending',
+  'requested_at': '2026-11-23T08:00:00Z',
+  'teacher_reminded_at': null,
+  'can_remind': true,
+  'waiting_days': 4,
+  'late': true,
+  'note': 'محتاجة الشهادة للتقديم في الجامعة قبل آخر الشهر لو سمحتم',
 });
 
 final _row = AuditRow.fromJson({
@@ -83,6 +126,33 @@ void main() {
     expect(AuditFilter(from: DateTime(2026, 1, 5), to: DateTime(2026, 2, 9)).query(),
         {'date_from': '2026-01-05', 'date_to': '2026-02-09'});
     expect(_catalog.map((g) => g.items.length), [2, 1]);
+    expect(_review.lessonsRecorded, 8);
+    expect(_review.lessons.last.live, isTrue);
+    expect(_review.prices.map((p) => p.plan), ['monthly', 'six_months', 'yearly']);
+    expect(publishChecks(_review).where((c) => !c.ok).length, 2); // cover + intro video
+    expect(_cert.late, isTrue);
+    expect(_cert.courseName, _long);
+    expect(CertQueueStats.fromJson({'late': 1, 'waiting_teacher': 2, 'avg_issue_days': 1.5}).avgIssueDays, 1.5);
+  });
+
+  testWidgets('publish review block (D-2010)', (tester) async {
+    await expectNoLayoutErrors(
+      tester,
+      () => ListView(children: [
+        PublishReviewBlock(item: _review, now: _now, onApprove: () {}, onReject: (_) {}),
+        PublishReviewBlock(item: _pending, now: _now, onApprove: () {}, onReject: (_) {}, busy: true),
+      ]),
+    );
+  });
+
+  testWidgets('certificate queue cards (D-2010)', (tester) async {
+    await expectNoLayoutErrors(
+      tester,
+      () => ListView(children: [
+        CertQueueCard(item: _cert, now: _now, onIssue: () {}, onRemind: () {}, onReject: () {}),
+        CertQueueCard(item: _cert, now: _now, busy: true, onIssue: () {}, onRemind: () {}, onReject: () {}),
+      ]),
+    );
   });
 
   testWidgets('publish queue cards', (tester) async {

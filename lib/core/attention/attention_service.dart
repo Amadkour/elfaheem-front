@@ -90,8 +90,14 @@ class AttentionTabs {
   /// New accounts waiting for a platform admin's approval (D-1121).
   static const adminUsers = 'admin.users';
 
+  /// Courses waiting for publish review + certificate requests late on their teacher (platform admins, D-2010).
+  /// Item keys: [publishQueueItem], [certQueueItem].
+  static const adminApprovals = 'admin.approvals';
+  static const publishQueueItem = 'courses:review';
+  static const certQueueItem = 'certificates:late';
+
   static const all = [home, profile, parentLink, parentAlerts, adminSupport, adminFinance, orgPeople, orgAcademics,
-    orgTimetable, orgServices, orgSettings, orgOnboarding, teacherTodo, chat, adminUsers];
+    orgTimetable, orgServices, orgSettings, orgOnboarding, teacherTodo, chat, adminUsers, adminApprovals];
 }
 
 class AttentionItem {
