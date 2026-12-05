@@ -265,7 +265,8 @@ void main() {
     await tester.pumpWidget(layoutHost(host(WideShell(currentIndex: 1, onTap: (_) {}, dashboardItems: tabs, unreadCount: 0)), scaffold: false));
     await tester.pump();
     final tile = find.ancestor(of: find.text('points'.tr), matching: find.byType(AnimatedContainer)).first;
-    expect(tester.getSize(tile).height, greaterThanOrEqualTo(48), reason: 'a sidebar tab is a 48 px row');
+    // v11: the design's sidebar row is 44 high (StuHome.navRowH)
+    expect(tester.getSize(tile).height, greaterThanOrEqualTo(44), reason: 'a sidebar tab is a 44 px row');
     await tester.pumpWidget(const SizedBox());
   });
 
