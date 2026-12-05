@@ -54,7 +54,9 @@
     "avatar_a": "#FFA45A",
     "wood_a": "#FBF3E8",
     "wood_b": "#F3E4D0",
-    "wood_edge": "#B98A57"
+    "wood_edge": "#B98A57",
+    "wood_light": "#E6CFAA",
+    "wood_dark": "#5A3418"
   },
   "accents": {
     "sun": {

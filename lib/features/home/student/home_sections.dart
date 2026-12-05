@@ -409,6 +409,7 @@ class _AgendaRow extends StatelessWidget {
           ),
           const SizedBox(width: StuHome.rowGap),
           Expanded(
+            flex: 5,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
               Text(title,
                   maxLines: 1,
@@ -421,7 +422,7 @@ class _AgendaRow extends StatelessWidget {
                     style: StuHomeType.agendaSub(context).copyWith(color: c.textMedium)),
             ]),
           ),
-          if (tag != null) ...[const SizedBox(width: AppSpace.xs), Center(child: tag)],
+          if (tag != null) ...[const SizedBox(width: AppSpace.xs), Flexible(flex: 2, child: Center(child: tag))],
         ]),
       ),
     );
@@ -487,66 +488,253 @@ class StudentShelfCard extends StatelessWidget {
         const SizedBox(height: StuHome.cardInnerGap),
         LayoutBuilder(builder: (context, box) {
           final phone = box.maxWidth < StudentContinueGrid.min;
-          final h = phone ? StuHome.shelfHPhone : StuHome.shelfHWide;
-          final pad = phone ? StuHome.shelfPadPhone : StuHome.shelfPadWide;
-          final spine = phone ? StuHome.spineWPhone : StuHome.spineW;
-          final gap = phone ? StuHome.shelfGapPhone : StuHome.shelfGapWide;
-          final fit = books.isEmpty ? 0 : ((box.maxWidth - pad * 2 + gap) / (spine + gap)).floor().clamp(1, books.length);
-          return Container(
-            height: h,
-            padding: EdgeInsets.symmetric(horizontal: pad),
-            decoration: BoxDecoration(
-              borderRadius: StuHome.shelfRadius,
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [wood.a, wood.b]),
-              border: Border(bottom: BorderSide(color: wood.edge, width: StuHome.shelfEdge)),
+          final g = _CaseGeom(phone: phone);
+          final maxFit = ((box.maxWidth - 2 * g.side - 2 * g.innerPad + g.gap) / (g.spine + g.gap)).floor().clamp(1, 99);
+          // a wide card keeps the case at most 8 books wide (centred), so a few books never sit lost on a long shelf
+          final fit = maxFit.clamp(1, 8);
+          final caseW = box.maxWidth.isFinite && fit < maxFit ? 2 * g.side + 2 * g.innerPad + fit * g.spine + (fit - 1) * g.gap : box.maxWidth;
+          // the books split across the two shelves (the top one takes the odd one); what does not fit stays in the store
+          final shown = books.take(fit * 2).toList();
+          final top = (shown.length + 1) ~/ 2;
+          final rows = [shown.take(top).toList(), shown.skip(top).toList()];
+          Widget shelfRow(int r) => SizedBox(
+                height: g.rowH + g.plank,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: g.plank, left: g.innerPad, right: g.innerPad),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    for (var i = 0; i < rows[r].length; i++) ...[
+                      if (i > 0) SizedBox(width: g.gap),
+                      _Spine(
+                        book: rows[r][i],
+                        width: g.spine,
+                        height: (StuHome.spineHeights[(i + r * top) % StuHome.spineHeights.length] / _tallest) * (g.rowH - g.headroom),
+                        small: phone,
+                      ),
+                    ],
+                  ]),
+                ),
+              );
+          return Align(
+              child: SizedBox(
+            width: caseW,
+            child: CustomPaint(
+            painter: _BookcasePainter(g: g, wood: wood),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(g.side, g.top, g.side, g.leg),
+              // no book yet: the empty case says so and leads to the store (StuHome always shows the shelf)
+              child: books.isEmpty
+                  ? SizedBox(
+                      height: 2 * (g.rowH + g.plank),
+                      child: Center(
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: AppSpace.sm,
+                          runSpacing: AppSpace.xs,
+                          children: [
+                            Text('sa_home_shelf_empty'.tr,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppType.body(context).copyWith(color: wood.dark)),
+                            if (onStore != null)
+                              AppButton.secondary(
+                                key: const ValueKey('home.library.browse'),
+                                label: 'sa_home_shelf_browse'.tr,
+                                icon: Icons.storefront_rounded,
+                                size: AppButtonSize.sm,
+                                onPressed: onStore,
+                              ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : Column(mainAxisSize: MainAxisSize.min, children: [shelfRow(0), shelfRow(1)]),
             ),
-            foregroundDecoration: BoxDecoration(
-              borderRadius: StuHome.shelfRadius,
-              // the inner top shadow (inset 0 12 18 rgba(90,55,20,.12))
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: [0, StuHome.shelfEdge * 1.5 / h],
-                colors: [const Color(0x1F5A3714), const Color(0x005A3714)],
-              ),
-            ),
-            // no book yet: the empty shelf says so and leads to the store (StuHome always shows the shelf)
-            child: books.isEmpty
-                ? Center(
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: AppSpace.sm,
-                      runSpacing: AppSpace.xs,
-                      children: [
-                        Text('sa_home_shelf_empty'.tr,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.body(context).copyWith(color: c.textMedium)),
-                        if (onStore != null)
-                          AppButton.secondary(
-                            key: const ValueKey('home.library.browse'),
-                            label: 'sa_home_shelf_browse'.tr,
-                            icon: Icons.storefront_rounded,
-                            size: AppButtonSize.sm,
-                            onPressed: onStore,
-                          ),
-                      ],
-                    ),
-                  )
-                : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              for (var i = 0; i < fit; i++) ...[
-                if (i > 0) SizedBox(width: gap),
-                _Spine(
-                    book: books[i], width: spine, height: phone ? StuHome.spineHeightPhone(i) : StuHome.spineHeights[i % StuHome.spineHeights.length], small: phone),
-              ],
-            ]),
-          );
+          )));
         }),
       ]),
     );
   }
+}
+
+/// The tallest spine of the design's rhythm (the scale of the bookcase rows).
+const double _tallest = 124;
+
+/// The bookcase's measures: the frame, the shelves, the legs and the books on them (logical px).
+class _CaseGeom {
+  _CaseGeom({required this.phone})
+      : side = phone ? 11 : 16,
+        top = phone ? 11 : 16,
+        plank = phone ? 9 : 13,
+        leg = phone ? 16 : 24,
+        rowH = phone ? 88 : 110,
+        headroom = phone ? 6 : 8,
+        innerPad = phone ? 6 : 12,
+        spine = phone ? StuHome.spineWPhone : StuHome.spineW,
+        gap = phone ? StuHome.shelfGapPhone : StuHome.shelfGapWide;
+
+  final bool phone;
+  final double side, top, plank, leg, rowH, headroom, innerPad, spine, gap;
+}
+
+/// The bookcase, painted: a burnt-brown frame (sides, top, bottom), two planks, a warm beige back, legs, and the same
+/// wood grain on every board (curved lines, a little different per board, fixed by the board's index: nothing
+/// random, nothing per frame).
+class _BookcasePainter extends CustomPainter {
+  _BookcasePainter({required this.g, required this.wood});
+
+  final _CaseGeom g;
+  final ({Color a, Color b, Color edge, Color light, Color dark}) wood;
+
+  static double _h(int a, int b) => (((a * 73856093) ^ (b * 19349663)) & 0xffff) / 0xffff;
+
+  /// Grain on [r]: lines along the board's length (vertical boards run top to bottom), curved and varied per board.
+  void _grain(Canvas c, Rect r, int seed, {bool vertical = false}) {
+    c.save();
+    c.clipRect(r);
+    final len = vertical ? r.height : r.width;
+    final across = vertical ? r.width : r.height;
+    final n = (across / 2.4).round().clamp(3, 14);
+    for (var k = 0; k < n; k++) {
+      final v0 = (k + .3 + _h(seed, k) * .5) / n * across;
+      final amp = across * (.05 + .1 * _h(seed + 1, k));
+      final phase = _h(seed + 2, k) * 6.28;
+      final freq = 1.1 + _h(seed + 3, k) * 1.4;
+      final path = Path();
+      const steps = 28;
+      for (var i = 0; i <= steps; i++) {
+        final u = len * i / steps;
+        final v = v0 + amp * _sin(u / len * 6.2832 * freq + phase);
+        final o = vertical ? Offset(r.left + v, r.top + u) : Offset(r.left + u, r.top + v);
+        i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
+      }
+      c.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .7 + .8 * _h(seed + 4, k)
+          ..color = (k.isEven ? wood.dark.withValues(alpha: .22 + .22 * _h(seed + 5, k)) : wood.light.withValues(alpha: .16 + .14 * _h(seed + 6, k))),
+      );
+    }
+    c.restore();
+  }
+
+  static double _sin(double x) {
+    // a small, exact-enough sine (the painter stays free of dart:math state)
+    final t = x % 6.283185307179586;
+    final y = t > 3.141592653589793 ? t - 6.283185307179586 : t;
+    final a = 1.2732395447351628 * y - 0.4052847345693511 * y * y.abs();
+    return .225 * (a * a.abs() - a) + a;
+  }
+
+  void _board(Canvas c, Rect r, int seed, Color base, {bool vertical = false}) {
+    final shade = Color.lerp(base, wood.dark, .1 * _h(seed, 77))!;
+    final grad = vertical
+        ? LinearGradient(colors: [Color.lerp(shade, wood.light, .12)!, shade, Color.lerp(shade, wood.dark, .25)!])
+        : LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color.lerp(shade, wood.light, .3)!, shade, Color.lerp(shade, wood.dark, .3)!]);
+    c.drawRect(r, Paint()..shader = grad.createShader(r));
+    _grain(c, r, seed, vertical: vertical);
+    // a bright arris on the lit edge
+    c.drawRect(
+        vertical ? Rect.fromLTWH(r.left, r.top, 1, r.height) : Rect.fromLTWH(r.left, r.top, r.width, 1),
+        Paint()..color = wood.light.withValues(alpha: .35));
+  }
+
+  @override
+  void paint(Canvas c, Size size) {
+    final w = size.width;
+    final body = size.height - g.leg;
+    final frame = Color.lerp(wood.dark, wood.edge, .22)!;
+    final plankBase = Color.lerp(wood.dark, wood.edge, .5)!;
+    final inner = Rect.fromLTRB(g.side, g.top, w - g.side, body - g.plank);
+
+    // legs (tapered, a little in from the corners), behind the case
+    for (final left in [true, false]) {
+      final lw = g.phone ? 10.0 : 14.0;
+      final x = left ? g.side * .6 : w - g.side * .6 - lw;
+      final leg = Path()
+        ..moveTo(x, body - 2)
+        ..lineTo(x + lw, body - 2)
+        ..lineTo(x + lw * .78, size.height)
+        ..lineTo(x + lw * .22, size.height)
+        ..close();
+      c.drawPath(leg, Paint()..color = Color.lerp(frame, wood.dark, .35)!);
+      c.save();
+      c.clipPath(leg);
+      _grain(c, Rect.fromLTWH(x, body - 2, lw, g.leg + 2), left ? 31 : 32, vertical: true);
+      c.restore();
+    }
+
+    // the back: warm beige, faint vertical boards
+    final back = Rect.fromLTRB(g.side, g.top, w - g.side, body);
+    c.drawRect(
+        back,
+        Paint()
+          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [wood.a, wood.b, wood.light])
+              .createShader(back));
+    final boards = (back.width / 46).round().clamp(2, 40);
+    for (var i = 1; i < boards; i++) {
+      final x = back.left + back.width * i / boards;
+      c.drawLine(Offset(x, back.top), Offset(x, back.bottom), Paint()..color = wood.edge.withValues(alpha: .16));
+    }
+    // soft shadow under the top board
+    c.drawRect(
+        Rect.fromLTWH(back.left, back.top, back.width, 16),
+        Paint()
+          ..shader = LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [wood.dark.withValues(alpha: .28), wood.dark.withValues(alpha: 0)])
+              .createShader(Rect.fromLTWH(back.left, back.top, back.width, 16)));
+
+    // the planks: each with the books' soft contact shadow just above it
+    final rowTop = g.top;
+    for (var r = 0; r < 2; r++) {
+      final y = rowTop + (r + 1) * (g.rowH + g.plank) - g.plank;
+      final plank = Rect.fromLTWH(g.side, y, inner.width, g.plank);
+      final shadow = Rect.fromLTWH(g.side, y - 9, inner.width, 9);
+      c.drawRect(
+          shadow,
+          Paint()
+            ..shader = LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [wood.dark.withValues(alpha: 0), wood.dark.withValues(alpha: .22)])
+                .createShader(shadow));
+      _board(c, plank, 11 + r * 7, plankBase);
+      // the plank's drop shadow on the back below it
+      if (r == 0) {
+        final drop = Rect.fromLTWH(g.side, y + g.plank, inner.width, 8);
+        c.drawRect(
+            drop,
+            Paint()
+              ..shader = LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [wood.dark.withValues(alpha: .3), wood.dark.withValues(alpha: 0)])
+                  .createShader(drop));
+      }
+    }
+
+    // the frame: top, bottom, both sides (the sides run over the ends of the boards)
+    _board(c, Rect.fromLTWH(0, 0, w, g.top), 1, frame);
+    _board(c, Rect.fromLTWH(0, body - g.plank, w, g.plank + 2), 2, frame);
+    _board(c, Rect.fromLTWH(0, 0, g.side, body), 3, frame, vertical: true);
+    _board(c, Rect.fromLTWH(w - g.side, 0, g.side, body), 4, frame, vertical: true);
+    // the case's rounded top corners
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = wood.dark.withValues(alpha: .5);
+    c.drawRect(Rect.fromLTWH(.5, .5, w - 1, body - 1), edge);
+  }
+
+  @override
+  bool shouldRepaint(_BookcasePainter old) => old.g.phone != g.phone || old.wood != wood;
 }
 
 /// The width under which the home's cards take their phone shapes (rows, short shelf).
@@ -607,10 +795,11 @@ class _Spine extends StatelessWidget {
                               style: (small ? StuHomeType.spinePhone(context) : StuHomeType.spine(context)).copyWith(color: s.fg)),
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: StuHome.spineBarSide),
-                        child: _SpineBar(percent: book.percent, color: s.fg),
-                      ),
+                      if (book.percent > 0)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: StuHome.spineBarSide),
+                          child: _SpineBar(percent: book.percent, color: s.fg),
+                        ),
                     ]),
                   ),
                 ),

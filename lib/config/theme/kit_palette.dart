@@ -192,6 +192,8 @@ class KitBrand {
     this.woodA,
     this.woodB,
     this.woodEdge,
+    this.woodLight,
+    this.woodDark,
   });
 
   /// A map without the dark stops (an older server, a palette saved before D-1910) keeps its own light stops in dark
@@ -264,6 +266,8 @@ class KitBrand {
         woodA: _optional(j, 'wood_a', fb.woodA),
         woodB: _optional(j, 'wood_b', fb.woodB),
         woodEdge: _optional(j, 'wood_edge', fb.woodEdge),
+        woodLight: _optional(j, 'wood_light', fb.woodLight),
+        woodDark: _optional(j, 'wood_dark', fb.woodDark),
       );
 
   /// An optional leaf (D-1935): its own value; else, when the map sets its own primary, none (the palette predates
@@ -284,6 +288,7 @@ class KitBrand {
         cta: cta, ctaHover: ctaHover, ctaFg: ctaFg,
         fieldA: fieldA, fieldMid: fieldMid, decoA: decoA, decoB: decoB, avatarA: avatarA,
         woodA: woodA, woodB: woodB, woodEdge: woodEdge,
+        woodLight: woodLight, woodDark: woodDark,
       );
 
   final Color ink;
@@ -356,6 +361,10 @@ class KitBrand {
   final Color? woodB;
   final Color? woodEdge;
 
+  /// The bookcase's beige ([woodLight]) and burnt brown ([woodDark]); null = the defaults of [KitColors.wood].
+  final Color? woodLight;
+  final Color? woodDark;
+
   Map<String, dynamic> toJson() => {
         'ink': kitHex(ink),
         'deep': kitHex(deep),
@@ -411,6 +420,8 @@ class KitBrand {
         if (woodA != null) 'wood_a': kitHex(woodA!),
         if (woodB != null) 'wood_b': kitHex(woodB!),
         if (woodEdge != null) 'wood_edge': kitHex(woodEdge!),
+        if (woodLight != null) 'wood_light': kitHex(woodLight!),
+        if (woodDark != null) 'wood_dark': kitHex(woodDark!),
       };
 }
 
@@ -829,8 +840,13 @@ class KitColors {
   }
 
   /// The library shelf: the board's two stops and its bottom edge.
-  ({Color a, Color b, Color edge}) get wood =>
-      (a: _b.woodA ?? const Color(0xFFFBF3E8), b: _b.woodB ?? const Color(0xFFF3E4D0), edge: _b.woodEdge ?? const Color(0xFFB98A57));
+  ({Color a, Color b, Color edge, Color light, Color dark}) get wood => (
+        a: _b.woodA ?? const Color(0xFFFBF3E8),
+        b: _b.woodB ?? const Color(0xFFF3E4D0),
+        edge: _b.woodEdge ?? const Color(0xFFB98A57),
+        light: _b.woodLight ?? const Color(0xFFE6CFAA),
+        dark: _b.woodDark ?? const Color(0xFF5A3418),
+      );
 
   /// The end stop of every hero in this mode.
   Color get heroEnd => dark ? _b.deepDark : _b.deep;

@@ -62,6 +62,7 @@ AVATAR_A = "#FFA45A"
 LIVE_STOPS = ("#9A3A0F", "#C94F14", "#E8641A")
 HERO_INKS = {"courses": "#7CD3F7", "today": "#FF9AA0", "progress": "#FFD66B", "streak": "#B7EB6A"}
 WOOD = ("#FBF3E8", "#F3E4D0", "#B98A57")
+WOOD_LIGHT, WOOD_DARK = "#E6CFAA", "#5A3418"
 QURAN_DEEP = "#0F6E6D"
 # parent: blue (D-1910; its teal #0B8FB8 read as the petrol brand)
 ROLE_SHARED = {"teacher": ("#5F3DC4", "#8B6CF0"), "parent": ("#2F6FD0", "#3DA5FF")}
@@ -208,6 +209,7 @@ def brand():
     b["field_a"], b["field_mid"] = FIELD_A, FIELD_MID
     b["deco_a"], b["deco_b"], b["avatar_a"] = DECO_A, DECO_B, AVATAR_A
     b["wood_a"], b["wood_b"], b["wood_edge"] = WOOD
+    b["wood_light"], b["wood_dark"] = WOOD_LIGHT, WOOD_DARK
     return b
 
 
@@ -397,7 +399,7 @@ def md(k):
                 "warm_tint", "warm_ink", "hot", "hot_tint", "hot_ink", "hot_a", "hot_b", "hot_fg", "page", "text", "muted",
                 "line", "well", "track", "field_edge", "top_bar", "warm_on_dark", "nav_sel", "nav_sel_fg", "nav_hover",
                 "glow_a", "glow_b", "cta", "cta_hover", "cta_fg", "field_a", "field_mid", "deco_a", "deco_b",
-                "avatar_a", "wood_a", "wood_b", "wood_edge"):
+                "avatar_a", "wood_a", "wood_b", "wood_edge", "wood_light", "wood_dark"):
         out.append(f"| `{key}` | `{br[key]}` |" + (f" `{ref['brand'].get(key, '')}` |" if ref else ""))
     out.append("\n#### Brand roles, dark mode\n")
     out.append("| Key | Value |\n|---|---|")

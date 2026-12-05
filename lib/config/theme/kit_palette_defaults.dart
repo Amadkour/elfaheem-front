@@ -62,6 +62,8 @@ const KitPalette kKitPaletteDefaults = KitPalette(
     woodA: Color(0xFFFBF3E8),
     woodB: Color(0xFFF3E4D0),
     woodEdge: Color(0xFFB98A57),
+    woodLight: Color(0xFFE6CFAA),
+    woodDark: Color(0xFF5A3418),
   ),
   accents: {
     'sun': KitTriple(
