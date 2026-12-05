@@ -184,6 +184,16 @@ class KitBrand {
     this.cta,
     this.ctaHover,
     this.ctaFg,
+    this.fieldA,
+    this.fieldMid,
+    this.decoA,
+    this.decoB,
+    this.avatarA,
+    this.woodA,
+    this.woodB,
+    this.woodEdge,
+    this.woodLight,
+    this.woodDark,
   });
 
   /// A map without the dark stops (an older server, a palette saved before D-1910) keeps its own light stops in dark
@@ -247,6 +257,17 @@ class KitBrand {
         cta: _optional(j, 'cta', fb.cta),
         ctaHover: _optional(j, 'cta_hover', fb.ctaHover),
         ctaFg: _optional(j, 'cta_fg', fb.ctaFg),
+        // v11: the design's gradient kit; optional, a palette that sets its own primary without them stays flat
+        fieldA: _optional(j, 'field_a', fb.fieldA),
+        fieldMid: _optional(j, 'field_mid', fb.fieldMid),
+        decoA: _optional(j, 'deco_a', fb.decoA),
+        decoB: _optional(j, 'deco_b', fb.decoB),
+        avatarA: _optional(j, 'avatar_a', fb.avatarA),
+        woodA: _optional(j, 'wood_a', fb.woodA),
+        woodB: _optional(j, 'wood_b', fb.woodB),
+        woodEdge: _optional(j, 'wood_edge', fb.woodEdge),
+        woodLight: _optional(j, 'wood_light', fb.woodLight),
+        woodDark: _optional(j, 'wood_dark', fb.woodDark),
       );
 
   /// An optional leaf (D-1935): its own value; else, when the map sets its own primary, none (the palette predates
@@ -265,6 +286,9 @@ class KitBrand {
         hotB: hotB, hotFg: hotFg, heroDarkA: heroDarkA, heroDarkMid: heroDarkMid, deepDark: deepDark,
         navSel: navSel, navSelFg: navSelFg, navHover: navHover, glowA: glowA, glowB: glowB,
         cta: cta, ctaHover: ctaHover, ctaFg: ctaFg,
+        fieldA: fieldA, fieldMid: fieldMid, decoA: decoA, decoB: decoB, avatarA: avatarA,
+        woodA: woodA, woodB: woodB, woodEdge: woodEdge,
+        woodLight: woodLight, woodDark: woodDark,
       );
 
   final Color ink;
@@ -324,6 +348,23 @@ class KitBrand {
   final Color? ctaHover;
   final Color? ctaFg;
 
+  /// v11 (optional): the design's gradient kit. [fieldA] + [fieldMid] both set = the field, the sidebar and every
+  /// hero are real gradients (fieldA -> fieldMid -> deep). [decoA] the light accent (circle, glow, edge bar, active
+  /// nav icon), [decoB] the squiggle / outline accent, [avatarA] the avatar's start, [woodA] / [woodB] / [woodEdge]
+  /// the library shelf.
+  final Color? fieldA;
+  final Color? fieldMid;
+  final Color? decoA;
+  final Color? decoB;
+  final Color? avatarA;
+  final Color? woodA;
+  final Color? woodB;
+  final Color? woodEdge;
+
+  /// The bookcase's beige ([woodLight]) and burnt brown ([woodDark]); null = the defaults of [KitColors.wood].
+  final Color? woodLight;
+  final Color? woodDark;
+
   Map<String, dynamic> toJson() => {
         'ink': kitHex(ink),
         'deep': kitHex(deep),
@@ -371,6 +412,16 @@ class KitBrand {
         if (cta != null) 'cta': kitHex(cta!),
         if (ctaHover != null) 'cta_hover': kitHex(ctaHover!),
         if (ctaFg != null) 'cta_fg': kitHex(ctaFg!),
+        if (fieldA != null) 'field_a': kitHex(fieldA!),
+        if (fieldMid != null) 'field_mid': kitHex(fieldMid!),
+        if (decoA != null) 'deco_a': kitHex(decoA!),
+        if (decoB != null) 'deco_b': kitHex(decoB!),
+        if (avatarA != null) 'avatar_a': kitHex(avatarA!),
+        if (woodA != null) 'wood_a': kitHex(woodA!),
+        if (woodB != null) 'wood_b': kitHex(woodB!),
+        if (woodEdge != null) 'wood_edge': kitHex(woodEdge!),
+        if (woodLight != null) 'wood_light': kitHex(woodLight!),
+        if (woodDark != null) 'wood_dark': kitHex(woodDark!),
       };
 }
 
@@ -403,6 +454,9 @@ class KitStatus {
     required this.errorTint,
     required this.errorTintDark,
     required this.errorInkDark,
+    this.liveA,
+    this.liveB,
+    this.liveC,
   });
 
   factory KitStatus.fromJson(Map<String, dynamic> j, KitStatus fb) => KitStatus(
@@ -431,6 +485,9 @@ class KitStatus {
         errorTint: _leaf(j, 'error_tint', fb.errorTint),
         errorTintDark: _leaf(j, 'error_tint_dark', fb.errorTintDark),
         errorInkDark: _leaf(j, 'error_ink_dark', fb.errorInkDark),
+        liveA: kitParse(j['live_a']) ?? fb.liveA,
+        liveB: kitParse(j['live_b']) ?? fb.liveB,
+        liveC: kitParse(j['live_c']) ?? fb.liveC,
       );
 
   final Color live;
@@ -459,6 +516,11 @@ class KitStatus {
   final Color errorTintDark;
   final Color errorInkDark;
 
+  /// v11 (optional): the live banner's three gradient stops (120 deg), and [liveB] the shadow / button colour.
+  final Color? liveA;
+  final Color? liveB;
+  final Color? liveC;
+
   Map<String, dynamic> toJson() => {
         'live': kitHex(live),
         'live_fill': kitHex(liveFill),
@@ -485,6 +547,9 @@ class KitStatus {
         'error_tint': kitHex(errorTint),
         'error_tint_dark': kitHex(errorTintDark),
         'error_ink_dark': kitHex(errorInkDark),
+        if (liveA != null) 'live_a': kitHex(liveA!),
+        if (liveB != null) 'live_b': kitHex(liveB!),
+        if (liveC != null) 'live_c': kitHex(liveC!),
       };
 }
 /// The whole `colors.kit` map.
@@ -498,6 +563,7 @@ class KitPalette {
     required this.areas,
     required this.roles,
     required this.subjects,
+    this.heroInks = const {},
   });
 
   /// Every leaf missing or malformed in [j] comes from [fallback], key by key. Unknown keys are ignored.
@@ -515,6 +581,10 @@ class KitPalette {
       areas: group('areas', fallback.areas, KitAccentSet.fromJson),
       roles: group('roles', fallback.roles, KitAccentSet.fromJson),
       subjects: group('subjects', fallback.subjects, KitSubject.fromJson),
+      heroInks: () {
+        final g = _sub(j, 'hero_inks');
+        return {for (final e in fallback.heroInks.entries) e.key: _leaf(g, e.key, e.value)};
+      }(),
     );
   }
 
@@ -534,6 +604,9 @@ class KitPalette {
   /// math physics chem bio english arabic qudurat code quran islamic other
   final Map<String, KitSubject> subjects;
 
+  /// v11 (optional): the stat icons on a hero, keys courses today progress streak.
+  final Map<String, Color> heroInks;
+
   /// "#AARRGGBB" leaves, the same shape as the server's.
   Map<String, dynamic> toJson() => {
         'v': v,
@@ -543,6 +616,7 @@ class KitPalette {
         'areas': {for (final e in areas.entries) e.key: e.value.toJson()},
         'roles': {for (final e in roles.entries) e.key: e.value.toJson()},
         'subjects': {for (final e in subjects.entries) e.key: e.value.toJson()},
+        if (heroInks.isNotEmpty) 'hero_inks': {for (final e in heroInks.entries) e.key: kitHex(e.value)},
       };
 
   @override
@@ -602,6 +676,7 @@ class KitSet {
     required this.btnB,
     required this.btnFg,
     Color? mark,
+    this.gradient = false,
   }) : mark = mark ?? a;
 
   final Color a, b, heroA, heroMid, heroEnd, tint, ink, btnA, btnB, btnFg;
@@ -609,10 +684,13 @@ class KitSet {
   /// [a] as a mark on the card (a ring, a bar): in dark mode a lighter shade where [a] would not read.
   final Color mark;
 
+  /// The kit is a gradient kit ([KitColors.gradient]): the hero stops are three distinct colours.
+  final bool gradient;
+
   KitTone get tone => KitTone(mark, tint, ink);
 
   /// RadialGradient stops 0 · 0.45 · 1.
-  List<Color> get heroStops => [heroA, heroMid, heroA];
+  List<Color> get heroStops => gradient ? [heroA, heroMid, heroEnd] : [heroA, heroMid, heroA];
 
   /// 120°: btnA -> btnB.
   LinearGradient get button => LinearGradient(begin: _from120, end: _to120, colors: [btnA, btnA]);
@@ -621,10 +699,10 @@ class KitSet {
   bool operator ==(Object other) =>
       other is KitSet && other.a == a && other.b == b && other.heroA == heroA && other.heroMid == heroMid &&
       other.heroEnd == heroEnd && other.tint == tint && other.ink == ink && other.btnA == btnA &&
-      other.btnB == btnB && other.btnFg == btnFg && other.mark == mark;
+      other.btnB == btnB && other.btnFg == btnFg && other.mark == mark && other.gradient == gradient;
 
   @override
-  int get hashCode => Object.hash(a, b, heroA, heroMid, heroEnd, tint, ink, btnA, btnB, btnFg, mark);
+  int get hashCode => Object.hash(a, b, heroA, heroMid, heroEnd, tint, ink, btnA, btnB, btnFg, mark, gradient);
 }
 
 // 120° in CSS terms (0° = up, clockwise): from the bottom-left towards the top-right, a little flatter than 45°.
@@ -670,8 +748,8 @@ class KitColors {
   /// The alpha the hover wash of [navHover] is drawn at (the palette script checks the on-hero ink over it).
   static const double navHoverAlpha = 0.14;
 
-  /// The selected tab's fill on the side panel / phone bar, null = the glass tile.
-  Color? get navSel => _b.navSel == null || _b.navSelFg == null ? null : _b.navSel;
+  /// The selected tab's fill on the side panel / phone bar, null = the glass tile (always, under a [gradient] kit).
+  Color? get navSel => gradient || _b.navSel == null || _b.navSelFg == null ? null : _b.navSel;
 
   /// The selected tab's text and icon on [navSel].
   Color? get navSelFg => navSel == null ? null : _b.navSelFg;
@@ -717,9 +795,58 @@ class KitColors {
   /// [KitBrand.heroFlat] in light mode and the palette's dark start in dark mode. Three equal stops so every
   /// radial / linear caller keeps working.
   List<Color> get field {
+    if (gradient) return dark ? [_b.heroDarkA, _b.heroDarkMid, _b.deepDark] : [_b.fieldA!, _b.fieldMid!, _b.deep];
     final f = dark ? _b.heroDarkA : _b.heroFlat;
     return [f, f, f];
   }
+
+  /// v11: the design's gradient kit (both field keys set): [field] is a real gradient, heroes and the sidebar draw it,
+  /// with a straight bottom edge (no carve). False = the flat kit of D-1920, drawn exactly as before.
+  bool get gradient => _b.fieldA != null && _b.fieldMid != null;
+
+  /// The light accent: circle, glow, edge bar, the active nav icon. Falls back to the partner.
+  Color get decoA => _b.decoA ?? _b.partner;
+
+  /// The squiggle / outline accent. Falls back to the sun accent.
+  Color get decoB => _b.decoB ?? palette.accents['sun']!.c;
+
+  /// The active nav row's icon colour under the glass tile.
+  Color get navIconOn => decoA;
+
+  /// The avatar's gradient, 150 deg: [KitBrand.avatarA] (else hotA) -> hotB.
+  LinearGradient get avatar => LinearGradient(
+        begin: const Alignment(-0.5, -0.87),
+        end: const Alignment(0.5, 0.87),
+        colors: [_b.avatarA ?? _b.hotA, _b.hotB],
+      );
+
+  /// The live banner, 120 deg over three stops; null without the three live keys.
+  LinearGradient? get liveBanner => _s.liveA == null || _s.liveB == null || _s.liveC == null
+      ? null
+      : LinearGradient(begin: _from120, end: _to120, colors: [_s.liveA!, _s.liveB!, _s.liveC!], stops: const [0, .7, 1]);
+
+  /// The live banner's shadow / halo colour.
+  Color get liveShadow => (_s.liveB ?? _s.live).withValues(alpha: .7);
+
+  /// A stat icon on a hero: key courses / today / progress / streak.
+  Color heroInk(String key) {
+    final fb = switch (key) {
+      'courses' => 'sky',
+      'today' => 'pink',
+      'progress' => 'sun',
+      _ => 'lime',
+    };
+    return palette.heroInks[key] ?? palette.accents[fb]!.c;
+  }
+
+  /// The library shelf: the board's two stops and its bottom edge.
+  ({Color a, Color b, Color edge, Color light, Color dark}) get wood => (
+        a: _b.woodA ?? const Color(0xFFFBF3E8),
+        b: _b.woodB ?? const Color(0xFFF3E4D0),
+        edge: _b.woodEdge ?? const Color(0xFFB98A57),
+        light: _b.woodLight ?? const Color(0xFFE6CFAA),
+        dark: _b.woodDark ?? const Color(0xFF5A3418),
+      );
 
   /// The end stop of every hero in this mode.
   Color get heroEnd => dark ? _b.deepDark : _b.deep;
@@ -768,13 +895,18 @@ class KitColors {
   /// flat on its own start colour, darkened only until white reads on it at 6:1 (D-1920: no hero gradient; the old
   /// middle stop leaned toward the petrol ink and turned the orange / yellow heroes brown).
   KitSet _set(KitAccentSet s) {
-    final flat = s.heroA == _b.primary ? field.first : ensureContrast(s.heroA, const [Color(0xFFFFFFFF)], min: 6.0);
+    final brandHero = s.heroA == _b.primary;
+    final flat = brandHero ? field.first : ensureContrast(s.heroA, const [Color(0xFFFFFFFF)], min: 6.0);
+    // a gradient kit keeps the set's own middle stop (a brand hero in dark mode takes the dark field's)
+    final heroA = gradient ? (brandHero ? field.first : s.heroA) : flat;
+    final heroMid = gradient ? (brandHero && dark ? field[1] : s.heroMid) : flat;
     return KitSet(
       a: s.a,
       b: s.b,
-      heroA: flat,
-      heroMid: flat,
+      heroA: heroA,
+      heroMid: heroMid,
       heroEnd: heroEnd,
+      gradient: gradient,
       tint: dark ? s.tintDark : s.tint,
       ink: dark ? s.inkDark : s.ink,
       btnA: s.btnA,

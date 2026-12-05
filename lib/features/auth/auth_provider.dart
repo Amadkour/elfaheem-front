@@ -73,6 +73,17 @@ class UserModel {
   /// personal courses ([PersonalAccess]). An older server (or an older cache) sends no key → true.
   final bool personalEnabled;
 
+  /// The student's grade as the server names it (GET /auth/me `study_grade`), per language; null for other roles,
+  /// a student without a grade, or an older server.
+  final String? gradeAr, gradeEn;
+
+  /// The grade in the current language, falling back to the other one; null when there is none.
+  String? get grade {
+    final a = (gradeAr ?? '').trim(), e = (gradeEn ?? '').trim();
+    final first = AppConfig.lang == 'ar' ? a : e, second = AppConfig.lang == 'ar' ? e : a;
+    return first.isNotEmpty ? first : (second.isNotEmpty ? second : null);
+  }
+
   const UserModel({
     required this.id,
     required this.name,
@@ -89,6 +100,8 @@ class UserModel {
     this.usernameConfirmed = true,
     this.usernameChangeAvailableAt,
     this.personalEnabled = true,
+    this.gradeAr,
+    this.gradeEn,
   });
 
   /// The same user with [personalEnabled] changed (PUT /me/personal answered).
@@ -124,6 +137,8 @@ class UserModel {
     usernameConfirmed: j['username_confirmed'] is bool ? j['username_confirmed'] as bool : true,
     usernameChangeAvailableAt: usernameParseUtc(j['username_change_available_at']),
     personalEnabled: j['personal_enabled'] is bool ? j['personal_enabled'] as bool : true,
+    gradeAr: j['study_grade'] is Map ? (j['study_grade'] as Map)['name_ar'] as String? : null,
+    gradeEn: j['study_grade'] is Map ? (j['study_grade'] as Map)['name_en'] as String? : null,
   );
 
   /// Convert back to JSON for caching in SharedPreferences.
@@ -143,6 +158,7 @@ class UserModel {
     'username_confirmed': usernameConfirmed,
     'username_change_available_at': usernameChangeAvailableAt?.toUtc().toIso8601String(),
     'personal_enabled': personalEnabled,
+    'study_grade': gradeAr == null && gradeEn == null ? null : {'name_ar': gradeAr, 'name_en': gradeEn},
   };
 }
 

@@ -11,13 +11,17 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/theme/app_theme.dart' show AppTheme;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart';
 
 import 'app_area.dart';
+import 'app_contrast.dart';
 import 'app_motion_kit.dart';
 import 'app_tokens.dart';
+import 'stu_home_tokens.dart';
 
 class AppProgressRing extends StatelessWidget {
   const AppProgressRing({
@@ -29,6 +33,7 @@ class AppProgressRing extends StatelessWidget {
     this.label,
     this.showPercent = true,
     this.semanticLabel,
+    this.labelStyle,
   });
 
   /// 0..1 (clamped).
@@ -44,13 +49,19 @@ class AppProgressRing extends StatelessWidget {
   final bool showPercent;
   final String? semanticLabel;
 
+  /// The centre text's style (colour included); default: the overline in the tone's ink.
+  final TextStyle? labelStyle;
+
   @override
   Widget build(BuildContext context) {
     final set = AppAreaScope.of(context);
     final t = tone ?? context.colors.kit.sparkFor(set) ?? set.tone;
     final v = value.isNaN ? 0.0 : value.clamp(0.0, 1.0);
     final percent = '${(v * 100).round()}%';
-    final style = AppType.overline(context).copyWith(color: t.ink, letterSpacing: 0);
+    final cc = context.colors;
+    // the tone's ink pushed to AA (4.5) on the card and the page: a pale tone's ink read 4.3
+    final style = labelStyle ??
+        AppType.overline(context).copyWith(color: ensureContrast(t.ink, [cc.cardBg, cc.background, if (!cc.isDark) AppTheme.background]), letterSpacing: 0);
     final Widget? center = label != null
         ? Text(label!, maxLines: 1, overflow: TextOverflow.ellipsis, style: style, textAlign: TextAlign.center)
         : showPercent
@@ -65,7 +76,8 @@ class AppProgressRing extends StatelessWidget {
       excludeSemantics: true,
       child: AppInkRing(
         value: v,
-        color: t.color,
+        // the arc is part of the label's pixels (one node): AA against the page keeps "42%" readable over it
+        color: labelStyle == null ? ensureContrast(t.color, [cc.cardBg, cc.background, if (!cc.isDark) AppTheme.background]) : t.color,
         track: t.tint,
         size: size,
         stroke: stroke,
@@ -88,7 +100,7 @@ class AppCountdown extends StatefulWidget {
   final VoidCallback? onDone;
 
   /// A box's minimum width.
-  static const double boxMin = 58;
+  static const double boxMin = StuHome.countBoxMin;
 
   @override
   State<AppCountdown> createState() => _AppCountdownState();
@@ -99,7 +111,7 @@ class _AppCountdownState extends State<AppCountdown> {
   bool _done = false;
 
   Duration get _left {
-    final d = widget.until.toUtc().difference(DateTime.now().toUtc());
+    final d = widget.until.toUtc().difference(AppTime.now());
     return d.isNegative ? Duration.zero : d;
   }
 
@@ -151,27 +163,29 @@ class _AppCountdownState extends State<AppCountdown> {
     }
     final fill = widget.onHero ? c.heroGlass : set.tint;
     final ink = widget.onHero ? c.onHero : set.ink;
-    final figure = AppType.figure(context).copyWith(color: ink, fontFeatures: const [FontFeature.tabularFigures()]);
-    final label = AppType.meta(context).copyWith(color: widget.onHero ? c.onHeroMuted : ink);
+    final figure = (widget.onHero ? StuHomeType.countFigure(context) : AppType.figure(context))
+        .copyWith(color: ink, fontFeatures: const [FontFeature.tabularFigures()]);
+    final label = (widget.onHero ? StuHomeType.countUnit(context) : AppType.meta(context))
+        .copyWith(color: widget.onHero ? c.onHero.withValues(alpha: .8) : ink);
     return Semantics(
       liveRegion: false,
       label: [for (final p in parts.skip(first)) '${appDigits('${p.$1}')} ${p.$2}'].join(', '),
       excludeSemantics: true,
       child: Wrap(
-        spacing: AppSpace.xs,
-        runSpacing: AppSpace.xs,
+        spacing: widget.onHero ? StuHome.countGap : AppSpace.xs,
+        runSpacing: widget.onHero ? StuHome.countGap : AppSpace.xs,
         children: [
           for (final (i, p) in parts.skip(first).indexed)
             Container(
               constraints: const BoxConstraints(minWidth: AppCountdown.boxMin),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xs),
+              padding: widget.onHero ? StuHome.countPad : const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xs),
               decoration: BoxDecoration(
                 color: fill,
-                borderRadius: BorderRadius.circular(AppRadius.control),
+                borderRadius: BorderRadius.circular(widget.onHero ? StuHome.countBoxRadius : AppRadius.control),
                 border: widget.onHero ? Border.all(color: c.heroGlassBorder, width: AppBorder.hairline) : null,
               ),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                AppOdometer(p.$1.toString().padLeft(i == 0 && first == 0 ? 1 : 2, '0'),
+                AppOdometer(p.$1.toString().padLeft(widget.onHero || !(i == 0 && first == 0) ? 2 : 1, '0'),
                     style: figure, textDirection: TextDirection.ltr),
                 Text(p.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: label),
               ]),

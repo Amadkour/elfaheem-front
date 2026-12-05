@@ -82,8 +82,6 @@ final _guidelines = <(String, AccessibilityGuideline)>[
 /// Known failures that live in files other work has open (uncommitted) — see the header. Case name · the
 /// guideline (substring of its name) · which labels · why.
 final _blocked = <(String, String, bool Function(String label), String)>[
-  // Alfaheem A-008: HomeFactChip's appInk(success) sits on its oklab threshold with this palette's derived canvas
-  ('teacher', 'text contrast', (l) => l.contains('3'), 'Alfaheem A-008: HomeFactChip success ink 4.39:1, shared widget'),
   // Alfaheem A-008: a primary-filled bar under the subhead's rect in dark mode (the guideline samples it)
   ('adv director aggregate', 'text contrast', (l) => l == 'Most loaded', 'Alfaheem A-008: sampled bar, shared widget'),
   // none open: the last ones (the theme's text / outlined buttons, AppPill / AppChoiceChip, the live queue's

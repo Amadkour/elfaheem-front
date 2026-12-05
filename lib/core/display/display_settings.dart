@@ -192,6 +192,7 @@ class DisplaySettings extends ChangeNotifier {
   ];
 
   static const _atKey = 'display_prefs_at_v1';
+  static const _migKey = 'display_font_migration';
 
   DisplayPrefs _prefs = const DisplayPrefs();
   DisplayPrefs get prefs => _prefs;
@@ -214,8 +215,17 @@ class DisplaySettings extends ChangeNotifier {
       final sp = await SharedPreferences.getInstance();
       final raw = sp.getString(_key);
       if (raw != null && raw.isNotEmpty) _prefs = DisplayPrefs.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      // One-time font migration (F3): everyone who never left the old Arabic default moves to the design's
+      // Noto Naskh. The version flag is recorded even when nothing moves, so a later Plex pick is kept.
+      if ((sp.getInt(_migKey) ?? 0) < 1) {
+        if (_prefs.arabicFont == 'plex_arabic') {
+          _prefs = _prefs.copyWith(arabicFont: AppFonts.arabicDefault);
+          await sp.setString(_key, jsonEncode(_prefs.toJson()));
+        }
+        await sp.setInt(_migKey, 1);
+      }
       _updatedAt = DateTime.tryParse(sp.getString(_atKey) ?? '')?.toUtc();
-      lang = sp.getString('lang') ?? lang;
+      lang =sp.getString('lang') ?? lang;
     } catch (e) {
       debugPrint('[DisplaySettings] load failed: $e');
     }

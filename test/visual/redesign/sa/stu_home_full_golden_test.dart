@@ -15,7 +15,9 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
+import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/providers.dart';
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart';
 import 'package:flutter_education_app/main.dart' show navigatorKey;
@@ -34,6 +36,9 @@ bool get _ar => AppConfig.lang == 'ar';
 String _t(String ar, String en) => _ar ? ar : en;
 
 /// The CAST student home, relative to [now] (the widgets read the real clock).
+/// The design's nine books: the percent each shelf spine shows.
+const _libraryPercents = [38, 64, 81, 65, 20, 100, 12, 47, 0];
+
 Map<String, dynamic> stuHomePayload(DateTime now) {
   Map<String, dynamic> ev(String id, Duration from, int minutes, String title, String sub,
           {String source = 'session', int course = 1, String? mode = 'online'}) =>
@@ -58,7 +63,7 @@ Map<String, dynamic> stuHomePayload(DateTime now) {
           course: 2, source: 'timetable'),
       ev('m', const Duration(minutes: -12), 50, _t('الرياضيات', 'Mathematics'), _t('أ. ماجد الشهري', 'Mr. Majed Al-Shehri'),
           source: 'timetable'),
-      ev('q', const Duration(hours: 1, minutes: 18), 60, _t('اختبار الدوال', 'Functions quiz'),
+      ev('q', const Duration(hours: 1, minutes: 17, seconds: 40), 60, _t('اختبار الدوال', 'Functions quiz'),
           _t('الرياضيات، ٢٠ سؤال', 'Maths, 20 questions'), source: 'exam', mode: null),
     ],
     'upcoming': const [],
@@ -81,7 +86,7 @@ Map<String, dynamic> stuHomePayload(DateTime now) {
         'segment': 'todo',
         'title': _t('اختبار الدوال', 'Functions quiz'),
         'subtitle': _t('الرياضيات', 'Maths'),
-        'due_at': _iso(now.add(const Duration(hours: 1, minutes: 18))),
+        'due_at': _iso(now.add(const Duration(hours: 1, minutes: 17, seconds: 40))),
         'created_at': _iso(now.subtract(const Duration(days: 1))),
         'action': {'type': 'exam'},
       },
@@ -155,7 +160,7 @@ Map<String, dynamic> stuHomePayload(DateTime now) {
         (8, 'لغتي', 'Arabic'),
         (9, 'الأحياء', 'Biology'),
       ])
-        {'id': i, 'kind': 'book', 'title_ar': ar, 'title_en': en, 'cover_url': '', 'pages': 120},
+        {'id': i, 'kind': 'book', 'title_ar': ar, 'title_en': en, 'cover_url': '', 'pages': 120, 'progress': _libraryPercents[i - 1]},
     ],
   };
 }
@@ -235,9 +240,12 @@ late StorageService _storage;
 String _pubCache() =>
     Platform.environment['PUB_CACHE'] ?? '${Platform.environment['LOCALAPPDATA'] ?? ''}/Pub/Cache'.replaceAll(r'\\', '/');
 
-Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, {String? tab}) async {
+Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, {String? tab, bool tall = false}) async {
+  AppConfig.orgsEnabled = false; // the design's student has no organization: the bar keeps chat and the bell only
   AppConfig.lang = lang;
-  await _storage.saveUser({'id': 7, 'name': _t('فيصل العنزي', 'Faisal Al-Anazi'), 'gmail': 'faisal@example.com', 'role': 'student'});
+  AppDigits.mode = 'arabic_indic';
+  _pinClock();
+  await _storage.saveUser({'id': 7, 'name': _t('فيصل العنزي', 'Faisal Al-Anazi'), 'gmail': 'faisal@example.com', 'role': 'student', 'study_grade': {'name_ar': 'الصف الثاني الثانوي', 'name_en': '2nd secondary'}});
   final now = DateTime.now().toUtc();
   final api = FakeApi({
     ...homeRoutes(),
@@ -285,6 +293,8 @@ Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, {S
       ),
     ),
   ));
+  // the phone bar's logo mark decodes off the fake clock: warm it
+  await tester.runAsync(() => precacheImage(const AssetImage('assets/images/logo_mark_on_dark.png'), tester.element(find.byType(MaterialApp))));
   for (var i = 0; i < 40; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
@@ -294,7 +304,7 @@ Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, {S
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
-  if (const bool.fromEnvironment('FULL')) {
+  if (tall || const bool.fromEnvironment('FULL')) {
     for (var i = 0; i < 4; i++) {
       var extra = 0.0;
       for (final e in find.byType(Scrollable).evaluate()) {
@@ -329,6 +339,8 @@ void main() {
     mockRequestPlugins();
   });
   tearDown(() {
+    AppDigits.mode = 'latin';
+    AppConfig.orgsEnabled = true;
     debugDisableShadows = true;
   });
 
@@ -348,6 +360,21 @@ void main() {
     }
   }
 
+  // the whole scroll height (the library bookcase and the day card are below the first screen): stu_home_tall_*
+  for (final w in [390.0, 1360.0]) {
+    testWidgets('student home tall ${w.toInt()}', (tester) async {
+      if (only.isNotEmpty) return;
+      debugDisableShadows = false;
+      try {
+        await _shoot(tester, 'stu_home_tall_${w.toInt()}_ar', Size(w, 900), 'ar', tall: true);
+      } finally {
+        debugDisableShadows = true;
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      }
+    });
+  }
+
   // another tab of the dashboard: --dart-define=PAGE=my_courses
   for (final (w, h) in [(390.0, 844.0), (1360.0, 900.0)]) {
     testWidgets('student tab $only ${w.toInt()}', (tester) async {
@@ -362,4 +389,14 @@ void main() {
       }
     });
   }
+}
+
+/// The widgets read the real clock (`DateTime.now()`), so the render cannot freeze it. What it can fix is the hour the
+/// greeting shows: the platform zone is the whole-hour `Etc/GMT` zone in which the real clock reads 07:xx, so the
+/// greeting is "صباح الخير" at any time of day. The minutes, the "12 minutes ago" and the countdown follow the real
+/// clock, so the countdown reads 01:17:4x. (Digits: `AppDigits.mode`, reset in `tearDown`.)
+void _pinClock() {
+  final utcHour = DateTime.now().toUtc().hour;
+  final offset = ((7 - utcHour + 12) % 24) - 12; // -12 .. 11 hours east of UTC
+  AppTime.configurePlatform(zone: offset == 0 ? 'Etc/UTC' : 'Etc/GMT${offset > 0 ? '-' : '+'}${offset.abs()}');
 }

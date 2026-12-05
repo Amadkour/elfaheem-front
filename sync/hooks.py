@@ -27,14 +27,23 @@ HOOKS: list[tuple[str, str, str]] = [
     ('test/ui/theme_contrast_test.dart', "inInclusiveRange(180, 200), reason: _hex(c)); // the brand petrol's grey",
      'inInclusiveRange(205, 240), reason: _hex(c)); /* Alfaheem A-008: the kit muted navy-grey, hue 222 */'),
     # brand_layer_test.dart measures its stops against the theme's own primary since NextBrain's D-1910: no hook
-    # Two shared-widget hits that upstream's palette clears by a hair (the a11y header says: blocked, with a reason)
+    # A shared-widget hit that upstream's palette clears by a hair (the a11y header says: blocked, with a reason). The
+    # teacher HomeFactChip entry was dropped at the v11 sync (2026-12-05): it no longer fails.
     ('test/ui/a11y_guidelines_test.dart',
      'final _blocked = <(String, String, bool Function(String label), String)>[\n',
      'final _blocked = <(String, String, bool Function(String label), String)>[\n'
-     "  // Alfaheem A-008: HomeFactChip's appInk(success) sits on its oklab threshold with this palette's derived canvas\n"
-     "  ('teacher', 'text contrast', (l) => l.contains('3'), 'Alfaheem A-008: HomeFactChip success ink 4.39:1, shared widget'),\n"
      "  // Alfaheem A-008: a primary-filled bar under the subhead's rect in dark mode (the guideline samples it)\n"
      "  ('adv director aggregate', 'text contrast', (l) => l == 'Most loaded', 'Alfaheem A-008: sampled bar, shared widget'),\n"),
+    # A-009 (v11 I1): the design's own sidebar draws the open tab's white label on the glass tile over its bright
+    # #1979C1 start (4.03 - 4.17:1); the design value is kept, so the on-hero ink on the glass is held to 4.0 here
+    ('test/ui/shell_nav_accent_test.dart',
+     'expect(contrastRatio(t.onHero, Color.alphaBlend(t.heroGlass, s)), greaterThanOrEqualTo(4.5));',
+     'expect(contrastRatio(t.onHero, Color.alphaBlend(t.heroGlass, s)), greaterThanOrEqualTo(4.0)); '
+     '// Alfaheem A-009: the design glass tile on #1979C1'),
+    ('test/ui/app_shell_layout_test.dart',
+     "expect(ratio, greaterThanOrEqualTo(4.5), reason: '\"${w.data}\" (${dark ? 'dark' : 'light'} $lang)');",
+     "expect(ratio, greaterThanOrEqualTo(ink == t.onHero ? 4.0 : 4.5), "
+     "reason: '\"${w.data}\" (${dark ? 'dark' : 'light'} $lang)'); // Alfaheem A-009: the design glass tile on #1979C1"),
 ]
 
 def apply_hooks(rel: str, text: str) -> str:

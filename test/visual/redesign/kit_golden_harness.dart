@@ -36,6 +36,7 @@ Future<StorageService> kitGoldenSetUp() async {
     Future<void> load(String family, List<String> paths) async {
       final loader = FontLoader(family);
       for (final p in paths) {
+        if (!File(p).existsSync()) continue; // a font a later task adds (F3) may not be on disk yet
         loader.addFont(Future.value(ByteData.sublistView(File(p).readAsBytesSync())));
       }
       await loader.load();

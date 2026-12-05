@@ -69,15 +69,21 @@ Map<int, String> _w(String id, String stem, List<int> weights) =>
     {for (final w in weights) w: 'assets/fonts/ui/$id/$stem-$w.ttf'};
 
 abstract final class AppFonts {
-  static const arabicDefault = 'plex_arabic';
+  static const arabicDefault = 'noto_naskh';
   static const latinDefault = 'inter';
 
   static final List<AppFontOption> catalog = [
     // ── Arabic (each also draws Latin) ──
     AppFontOption(
+      id: 'noto_naskh', family: 'uiNotoNaskh', arabic: true, bundled: true,
+      nameAr: 'نوتو نسخ', nameEn: 'Noto Naskh Arabic',
+      noteAr: 'نسخ هادئ للقراءة — الافتراضي', noteEn: 'A calm naskh for reading — the default',
+      weights: _w('noto_naskh', 'NotoNaskhArabic', [400, 500, 600, 700]),
+    ),
+    AppFontOption(
       id: 'plex_arabic', family: 'uiPlexArabic', arabic: true, bundled: true,
       nameAr: 'آي بي إم بلكس عربي', nameEn: 'IBM Plex Sans Arabic',
-      noteAr: 'واضح واحترافي — الافتراضي', noteEn: 'Crisp and professional — the default',
+      noteAr: 'واضح واحترافي', noteEn: 'Crisp and professional',
       weights: _w('plex_arabic', 'IBMPlexSansArabic', [400, 500, 600, 700]),
     ),
     AppFontOption(
@@ -179,10 +185,16 @@ abstract final class AppFonts {
   static String get display => _displayReady.contains(current.id) ? current.displayFamily : current.family;
   static List<String> get fallback => [current.family, other.family];
 
-  /// The editorial display faces (D-611, D-631): Amiri Bold, a high-contrast naskh, draws Arabic headings and
-  /// Playfair Display (600 / 700) draws Latin ones (pubspec, assets/fonts/editorial/). Each falls back to the other,
-  /// so a Latin word inside an Arabic heading (and the reverse) still draws in a heading face.
-  static const editorialArabicFamily = 'uiEditorial';
+  /// The editorial display faces (D-611, D-631, v11 F3): Noto Naskh Arabic (w700) draws Arabic headings and
+  /// Playfair Display (600 / 700) draws Latin ones (pubspec, assets/fonts/ui/noto_naskh + editorial/). Each falls
+  /// back to the other, so a Latin word inside an Arabic heading (and the reverse) still draws in a heading face.
+  static const editorialArabicFamily = 'uiNotoNaskh';
+
+  /// The greeting / kicker face of the Arabic UI (v11 F3): Aref Ruqaa (OFL, the certificate studio's files,
+  /// assets/fonts/cert/). Lazy on the web: draw after [ensureRuqaa] (AppFonts.start('ar') does it). Style:
+  /// `AppType.kicker`, never a TextStyle of your own.
+  static const ruqaaFamily = 'uiRuqaa';
+  static Future<void> ensureRuqaa() => LazyFonts.ensure(ruqaaFamily);
   static const editorialLatinFamily = 'uiEditorialLatin';
 
   /// The Quran text face (Games v4 decision 6, gate G2): Amiri Quran Regular (OFL, assets/fonts/quran/), the face
@@ -208,15 +220,13 @@ abstract final class AppFonts {
   static String get editorial => editorialHeadings ? editorialFamily : family;
 
   /// What a heading falls back to for a glyph its face lacks: the other heading face, then the person's text fonts.
-  static List<String> get editorialFallback => [
-        AppConfig.lang == 'ar' ? editorialLatinFamily : editorialArabicFamily,
-        ...fallback,
-      ];
+  static List<String> get editorialFallback => AppConfig.lang == 'ar'
+      ? [editorialArabicFamily, editorialLatinFamily, other.family]
+      : [editorialArabicFamily, ...fallback];
 
   /// How much larger the editorial face is drawn than a heading's optical size (system.md §3), per language:
-  /// Amiri's letters are small on their body (the alef about 0.5 em against Plex's 0.74), so an Arabic 24 "reads as"
-  /// 24 only at about 1.3 ×; Playfair's cap height (0.71 em) is close to Inter's (0.73), so Latin needs 1.05 ×.
-  static double editorialScale([String? lang]) => (lang ?? AppConfig.lang) == 'ar' ? 1.3 : 1.05;
+  /// Arabic is drawn at the design's CSS sizes (Noto Naskh, scale 1.0); Playfair's cap height (0.71 em) is close to Inter's (0.73), so Latin needs 1.05 ×.
+  static double editorialScale([String? lang]) => (lang ?? AppConfig.lang) == 'ar' ? 1.0 : 1.05;
 
   // the ids whose files are registered; a bundled family joins after LazyFonts.ensure (instant when not lazy)
   static final Set<String> _loaded = {};
@@ -263,6 +273,7 @@ abstract final class AppFonts {
   /// background, so the first frame never waits for a family it does not draw with.
   static Future<void> start(String lang) async {
     final first = lang == 'ar' ? _ar : _en;
+    if (lang == 'ar') unawaited(ensureRuqaa());
     final second = lang == 'ar' ? _en : _ar;
     await ensureLoaded(first);
     unawaited(ensureLoaded(second));
@@ -270,7 +281,10 @@ abstract final class AppFonts {
   }
 
   /// Before the app switches to [lang]: its font choice must be registered first (no fallback-font flash).
-  static Future<void> ensureLanguage(String lang) => ensureLoaded(lang == 'ar' ? _ar : _en);
+  static Future<void> ensureLanguage(String lang) {
+    if (lang == 'ar') unawaited(ensureRuqaa());
+    return ensureLoaded(lang == 'ar' ? _ar : _en);
+  }
 
   /// Loads the chosen families, then switches. A family that fails to load keeps the previous choice.
   static Future<void> select({String? arabic, String? latin}) async {

@@ -52,6 +52,17 @@ SUBJECT_GIVEN = {"math": ("#FFEAE4", "#A8381C"), "physics": ("#EAE3FD", "#4A28B8
 # live: this product's orange live card (D-1910; the shared coral was #F2545B)
 LIVE, ERROR, LOCK = "#C94F14", "#C2410C", "#C9D6E6"
 LIVE_GIVEN = None
+# v11 (the student home to the design): the gradient kit. field_a -> field_mid -> deep is the sidebar, the field and the
+# brand heroes (real gradients, straight bottom edge); deco_a the light accent (circle, glow, edge bar, active nav icon),
+# deco_b the squiggle / outline accent; the live banner is three stops at 120 deg; the shelf is wood; hero_inks the stat
+# icons on a hero. All optional in the app: a palette without them draws the flat kit of D-1920.
+FIELD_A, FIELD_MID = "#13707E", "#0A4652"
+DECO_A, DECO_B = "#5FB3C0", "#FF8A2B"
+AVATAR_A = "#FFA45A"
+LIVE_STOPS = ("#9A3A0F", "#C94F14", "#E8641A")
+HERO_INKS = {"courses": "#7CD3F7", "today": "#FF9AA0", "progress": "#FFD66B", "streak": "#B7EB6A"}
+WOOD = ("#FBF3E8", "#F3E4D0", "#B98A57")
+WOOD_LIGHT, WOOD_DARK = "#E6CFAA", "#5A3418"
 QURAN_DEEP = "#0F6E6D"
 # parent: blue (D-1910; its teal #0B8FB8 read as the petrol brand)
 ROLE_SHARED = {"teacher": ("#5F3DC4", "#8B6CF0"), "parent": ("#2F6FD0", "#3DA5FF")}
@@ -194,6 +205,11 @@ def brand():
     b["glow_a"], b["glow_b"] = GREEN, GOLD
     # D-1940: orange primary buttons (optional keys): fill, hover, deep petrol ink
     b["cta"], b["cta_hover"], b["cta_fg"] = GOLD, b["nav_sel"], deep
+    # v11: the gradient kit (optional keys)
+    b["field_a"], b["field_mid"] = FIELD_A, FIELD_MID
+    b["deco_a"], b["deco_b"], b["avatar_a"] = DECO_A, DECO_B, AVATAR_A
+    b["wood_a"], b["wood_b"], b["wood_edge"] = WOOD
+    b["wood_light"], b["wood_dark"] = WOOD_LIGHT, WOOD_DARK
     return b
 
 
@@ -292,9 +308,10 @@ def build():
         "lock_dark": "#3A4046", "lock_ink_dark": "#A9B4C2",
         "error": ERROR, "error_ink": err["ink"], "error_tint": err["tint"], "error_tint_dark": err["tint_dark"],
         "error_ink_dark": err["ink_dark"],
+        "live_a": LIVE_STOPS[0], "live_b": LIVE_STOPS[1], "live_c": LIVE_STOPS[2],
     }
     return {"v": 1, "brand": br, "accents": accents, "status": status, "areas": areas, "roles": roles,
-            "subjects": subjects}
+            "subjects": subjects, "hero_inks": dict(HERO_INKS)}
 
 
 def load_ref():
@@ -316,6 +333,11 @@ def checks(k):
             ("white on primary", WHITE, br["primary"], AA), ("white on ink", WHITE, br["ink"], AA),
             ("white on deep", WHITE, br["deep"], AA), ("white on hot", WHITE, br["hot"], AA),
             ("white on hero_flat", WHITE, br["hero_flat"], AA),
+            ("white on field_a (gradient hero start)", WHITE, br["field_a"], AA),
+            ("white on field_mid", WHITE, br["field_mid"], AA),
+            ("white on live_a (banner start)", WHITE, st["live_a"], AA),
+            ("white on live_b (banner middle)", WHITE, st["live_b"], 3.0),
+            ("white on live_c (banner end, large text)", WHITE, st["live_c"], 3.0),
             ("hot_fg on hot_a", br["hot_fg"], br["hot_a"], AA), ("hot_fg on hot_b", br["hot_fg"], br["hot_b"], AA),
             ("warm_on_dark on ink (kicker on a hero)", br["warm_on_dark"], br["ink"], AA),
             ("warm_on_dark on primary", br["warm_on_dark"], br["primary"], AA),
@@ -376,7 +398,8 @@ def md(k):
     for key in ("ink", "deep", "primary", "primary_tint", "primary_ink", "partner", "partner_tint", "partner_ink", "warm",
                 "warm_tint", "warm_ink", "hot", "hot_tint", "hot_ink", "hot_a", "hot_b", "hot_fg", "page", "text", "muted",
                 "line", "well", "track", "field_edge", "top_bar", "warm_on_dark", "nav_sel", "nav_sel_fg", "nav_hover",
-                "glow_a", "glow_b", "cta", "cta_hover", "cta_fg"):
+                "glow_a", "glow_b", "cta", "cta_hover", "cta_fg", "field_a", "field_mid", "deco_a", "deco_b",
+                "avatar_a", "wood_a", "wood_b", "wood_edge", "wood_light", "wood_dark"):
         out.append(f"| `{key}` | `{br[key]}` |" + (f" `{ref['brand'].get(key, '')}` |" if ref else ""))
     out.append("\n#### Brand roles, dark mode\n")
     out.append("| Key | Value |\n|---|---|")

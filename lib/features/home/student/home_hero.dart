@@ -27,6 +27,7 @@ import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoin
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppOdometer;
 import 'package:flutter_education_app/design/app_tokens.dart';
+import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
 import 'package:flutter_education_app/features/calendar/calendar_models.dart' show CalEvent;
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon, courseSubjectKeyOf, courseToneKeyOf;
@@ -57,7 +58,7 @@ StudentHeroLine studentHeroLine(
 
 /// "Good morning, Faisal" / "Good evening, Faisal" by the viewer's wall clock.
 String studentGreetingKicker(String name, [DateTime? nowUtc]) {
-  final h = AppTime.toZone(nowUtc ?? DateTime.now().toUtc()).hour;
+  final h = AppTime.toZone(nowUtc ?? AppTime.now()).hour;
   final key = h >= 4 && h < 12 ? 'sa_greet_morning' : 'sa_greet_evening';
   return key.tr.replaceAll('{name}', name);
 }
@@ -74,14 +75,14 @@ class StudentHomeTopBar extends StatelessWidget {
     final c = context.colors;
     return AppFieldPaint(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppDashSize.topBarPhone),
+        constraints: const BoxConstraints(minHeight: StuHome.topBarPhone),
         child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.xxs, AppSpace.xs, AppSpace.xxs),
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: StuHome.topBarPadPhone),
           child: Row(children: [
             ExcludeSemantics(
-              child: Image.asset('assets/images/logo_mark_on_dark.png', width: AppIconSize.xl, height: AppIconSize.xl),
+              child: Image.asset('assets/images/logo_mark_on_dark.png', width: StuHome.phoneLogoW),
             ),
-            const SizedBox(width: AppSpace.sm),
+            const SizedBox(width: StuHome.topBarGapPhone),
             Expanded(
               child: Semantics(
                 header: true,
@@ -89,7 +90,7 @@ class StudentHomeTopBar extends StatelessWidget {
                   title ?? 'sa_home_top_title'.tr,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppType.section(context).copyWith(color: c.onHero),
+                  style: StuHomeType.topTitlePhone(context).copyWith(color: c.onHero),
                 ),
               ),
             ),
@@ -149,7 +150,7 @@ class StudentHomeHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nowUtc = now ?? DateTime.now().toUtc();
+    final nowUtc = now ?? AppTime.now();
     final h = home;
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
     final kit = context.colors.kit;
@@ -162,21 +163,21 @@ class StudentHomeHero extends StatelessWidget {
         if (_on('my_courses'))
           _HeroStatTile(
               icon: Icons.menu_book_rounded,
-              ink: kit.accent(AppAccent.sky).color,
+              ink: kit.heroInk('courses'),
               value: '${cp.length}',
               label: 'sa_stat_courses'.tr,
               onTap: onTab == null ? null : () => onTab!('my_courses')),
         if (_on('my_schedule'))
           _HeroStatTile(
               icon: Icons.sensors_rounded,
-              ink: kit.accent(AppAccent.pink).color,
+              ink: kit.heroInk('today'),
               value: '${h.today.where((e) => !e.declined).length}',
               label: 'sa_stat_today'.tr,
               onTap: onTab == null ? null : () => onTab!('my_schedule')),
         if (_on('analysis'))
           _HeroStatTile(
               icon: Icons.bar_chart_rounded,
-              ink: kit.accent(AppAccent.sun).color,
+              ink: kit.heroInk('progress'),
               value: '$avg%',
               label: 'sa_stat_progress'.tr,
               onTap: onTab == null ? null : () => onTab!('analysis')),
@@ -184,13 +185,13 @@ class StudentHomeHero extends StatelessWidget {
         if (streak != null)
           _HeroStatTile(
               icon: Icons.local_fire_department_rounded,
-              ink: kit.accent(AppAccent.lime).color,
+              ink: kit.heroInk('streak'),
               value: '$streak',
               label: 'sa_stat_streak'.tr)
         else if (_on('my_courses'))
           _HeroStatTile(
               icon: Icons.emoji_events_rounded,
-              ink: kit.accent(AppAccent.lime).color,
+              ink: kit.heroInk('streak'),
               value: '${cp.where((x) => x.progress >= 100).length}',
               label: 'sa_stat_done'.tr),
       ]);
@@ -209,7 +210,7 @@ class StudentHomeHero extends StatelessWidget {
           ? null
           : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               for (var i = 0; i < stats.length; i++) ...[
-                if (i > 0) const SizedBox(width: AppSpace.ml),
+                if (i > 0) const SizedBox(width: StuHome.statGap),
                 Expanded(child: stats[i]),
               ],
             ]),
@@ -219,8 +220,8 @@ class StudentHomeHero extends StatelessWidget {
               Text((exam ? 'sa_home_exam_closes_in' : 'sa_home_next_in').tr,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppType.meta(context).copyWith(color: context.colors.onHeroMuted, fontWeight: FontWeight.w700)),
-              const SizedBox(height: AppSpace.xs),
+                  style: StuHomeType.countLabel(context).copyWith(color: context.colors.onHero.withValues(alpha: .8))),
+              const SizedBox(height: StuHome.countLabelGap),
               AppCountdown(until: next.start, onHero: true),
             ]),
     );
@@ -247,7 +248,7 @@ String? studentHeroSubline(MeHome? home, DateTime nowUtc, {bool live = false}) {
   final key = e.source == 'exam'
       ? (live ? 'sa_home_sub_then_exam' : 'sa_home_sub_next_exam')
       : (live ? 'sa_home_sub_then' : 'sa_home_sub_next');
-  return key.tr.replaceAll('{title}', e.title.trim()).replaceAll('{time}', AppTime.time(e.start));
+  return key.tr.replaceAll('{title}', e.title.trim()).replaceAll('{time}', AppTime.friendly(e.start));
 }
 
 /// One figure on the wide hero (StuHome .sh-stat): a glass tile, the icon in its own glass box at the start, the
@@ -263,9 +264,9 @@ class _HeroStatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final radius = BorderRadius.circular(AppRadius.tile);
+    final radius = BorderRadius.circular(StuHome.statTileRadius);
     final tile = Container(
-      padding: const EdgeInsets.all(AppSpace.sm),
+      padding: const EdgeInsets.all(StuHome.statTilePad),
       decoration: BoxDecoration(
         color: c.heroGlass,
         borderRadius: radius,
@@ -274,23 +275,26 @@ class _HeroStatTile extends StatelessWidget {
       child: Row(children: [
         ExcludeSemantics(
           child: Container(
-            width: AppIconSize.hero,
-            height: AppIconSize.hero,
+            width: StuHome.statIconBox,
+            height: StuHome.statIconBox,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.control)),
-            child: Icon(icon, size: AppIconSize.md, color: ink),
+            decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(StuHome.statIconRadius)),
+            child: Icon(icon, size: StuHome.statIcon, color: ink),
           ),
         ),
-        const SizedBox(width: AppSpace.sm),
+        const SizedBox(width: StuHome.statInnerGap),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
               child: AppOdometer(value,
-                  memoryKey: 'herostat:$label', style: AppType.statFigure(context, wide: true).copyWith(color: c.onHero)),
+                  memoryKey: 'herostat:$label', style: StuHomeType.statFigure(context).copyWith(color: c.onHero, height: StuHome.statFigureLine)),
             ),
-            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: StuHomeType.statLabel(context).copyWith(color: c.onHero.withValues(alpha: .75))),
           ]),
         ),
       ]),
@@ -344,7 +348,7 @@ class StudentContinueCard extends StatelessWidget {
             onPressed: onShowAll,
             style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), foregroundColor: ink),
             child: Text('sa_home_all_courses'.tr,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: ink)),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.link(context).copyWith(color: ink)),
           );
     return AppCard(
       child: LayoutBuilder(builder: (context, box) {
@@ -363,42 +367,64 @@ class StudentContinueCard extends StatelessWidget {
           // the head: the title and "All my courses" (the link gives way first on a narrow card)
           Row(children: [
             Expanded(
-              child: Text('sa_home_cont_card'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+              child: Text('sa_home_cont_card'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.cardTitle(context)),
             ),
             if (link != null) ...[
               const SizedBox(width: AppSpace.xs),
               Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, child: link)),
             ],
           ]),
-          const SizedBox(height: AppSpace.sm),
+          const SizedBox(height: StuHome.cardInnerGap),
           if (grid)
             IntrinsicHeight(
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 for (var i = 0; i < 3; i++) ...[
-                  if (i > 0) const SizedBox(width: AppSpace.sm),
+                  if (i > 0) const SizedBox(width: StuHome.ccGapWide),
                   Expanded(child: i < tiles.length ? tiles[i] : const SizedBox.shrink()),
                 ],
               ]),
             )
           else
-            for (var i = 0; i < tiles.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.sm), tiles[i]],
+            for (var i = 0; i < tiles.length; i++) ...[if (i > 0) const SizedBox(height: StuHome.ccGapPhone), tiles[i]],
           if (!grid) ...[
-            const SizedBox(height: AppSpace.md),
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              AppStatusBadge(
+            const SizedBox(height: StuHome.cardInnerGap),
+            Wrap(spacing: StuHome.chipGap, runSpacing: StuHome.chipGap, children: [
+              _KTag(
                 label: countText(courses.length,
                     ar1: 'دورة واحدة', ar2: 'دورتان', arFew: '{n} دورات', arMany: '{n} دورة', en1: '1 course', en: '{n} courses'),
                 tone: AppTone.info,
               ),
-              AppStatusBadge(label: 'sa_home_chip_progress'.tr.replaceAll('{n}', '$avg'), accent: AppAccent.sun),
+              _KTag(label: 'sa_home_chip_progress'.tr.replaceAll('{n}', appDigits('$avg')), accent: AppAccent.sun),
               if (streakDays != null && streakDays! > 0)
-                AppStatusBadge(label: 'sa_home_chip_streak'.tr.replaceAll('{n}', '$streakDays'), tone: AppTone.success)
+                _KTag(label: 'sa_home_chip_streak'.tr.replaceAll('{n}', appDigits('$streakDays')), tone: AppTone.success)
               else if (done > 0)
-                AppStatusBadge(label: 'sa_home_chip_done'.tr.replaceAll('{n}', '$done'), tone: AppTone.success),
+                _KTag(label: 'sa_home_chip_done'.tr.replaceAll('{n}', appDigits('$done')), tone: AppTone.success),
             ]),
           ],
         ]);
       }),
+    );
+  }
+}
+
+/// The design's `.k-tag`: 24 high, 10 padding, radius 12, 11.5 / 700, on a tone's or an accent's tint.
+class _KTag extends StatelessWidget {
+  const _KTag({required this.label, this.tone = AppTone.neutral, this.accent});
+
+  final String label;
+  final AppTone tone;
+  final AppAccent? accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = context.colors.kit;
+    final KitTone t = accent != null ? kit.accent(accent!) : appKitTone(context, tone);
+    final ink = appInkOn(context, t.ink, t.tint);
+    return Container(
+      height: StuHome.tagH,
+      padding: const EdgeInsets.symmetric(horizontal: StuHome.tagPadH),
+      decoration: BoxDecoration(color: t.tint, borderRadius: BorderRadius.circular(StuHome.tagRadius)),
+      child: Center(widthFactor: 1, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.tag(context).copyWith(color: ink))),
     );
   }
 }
@@ -422,32 +448,40 @@ class _CourseTile extends StatelessWidget {
     // a course no subject is found for still gets its own colour of the set (the same one every time)
     final s = c.kit.subject(courseToneKeyOf(key, seed: title));
     final t = s.tone;
-    final radius = BorderRadius.circular(AppRadius.tile);
+    final radius = BorderRadius.circular(StuHome.ccRadius);
     final glyph = ExcludeSemantics(
       child: Container(
-        width: AppDashSize.glyph,
-        height: AppDashSize.glyph,
+        width: StuHome.ccGlyph,
+        height: StuHome.ccGlyph,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: t.color,
-          borderRadius: BorderRadius.circular(AppRadius.glyph),
-          boxShadow: AppShadow.button(context, t.color),
+          borderRadius: BorderRadius.circular(StuHome.ccGlyphRadius),
+          boxShadow: [BoxShadow(color: t.color.withValues(alpha: .5), blurRadius: 16, offset: const Offset(0, 8), spreadRadius: -8)],
         ),
-        child: Icon(courseSubjectIcon(key), size: AppIconSize.md, color: s.fg),
+        child: Icon(courseSubjectIcon(key), size: StuHome.ccGlyphIcon, color: s.fg),
       ),
     );
-    final ring = AppProgressRing(value: course.progress / 100, tone: t);
+    final ringSize = column ? StuHome.ringWide : StuHome.ringPhone;
+    final ring = AppProgressRing(
+      value: course.progress / 100,
+      tone: t,
+      size: ringSize,
+      stroke: StuHome.ringStroke * ringSize / StuHome.ringViewBox,
+      labelStyle: StuHomeType.ringLabel(context).copyWith(color: t.ink),
+    );
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.tileTitle(context)),
       if (line.isNotEmpty) ...[
-        const SizedBox(height: AppSpace.xxs / 2),
+        const SizedBox(height: StuHome.ccTextGap),
         Row(children: [
-          Icon(Icons.arrow_right_rounded, size: AppIconSize.md, color: t.ink),
+          Icon(Icons.play_arrow_rounded, size: StuHome.ccNextIcon, color: t.ink),
+          const SizedBox(width: StuHome.ccNextGap),
           Flexible(
             child: Text(line,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppType.meta(context).copyWith(color: t.ink, fontWeight: FontWeight.w700)),
+                style: StuHomeType.tileNext(context).copyWith(color: t.ink)),
           ),
         ]),
       ],
@@ -456,10 +490,10 @@ class _CourseTile extends StatelessWidget {
     final body = column
         ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Row(children: [glyph, const Spacer(), ring]),
-            const SizedBox(height: AppSpace.sm),
+            const SizedBox(height: StuHome.ccInnerGap),
             text,
           ])
-        : Row(children: [glyph, const SizedBox(width: AppSpace.sm), Expanded(child: text), const SizedBox(width: AppSpace.xs), ring]);
+        : Row(children: [glyph, const SizedBox(width: StuHome.ccInnerGap), Expanded(child: text), const SizedBox(width: StuHome.ccInnerGap), ring]);
     return Semantics(
       button: onTap != null,
       label: '$title, ${appDigits('${course.progress.round()}%')}',
@@ -471,16 +505,20 @@ class _CourseTile extends StatelessWidget {
           child: Ink(
             decoration: BoxDecoration(
               borderRadius: radius,
-              border: Border.all(color: t.tint, width: AppBorder.strong),
+              border: Border.all(color: t.tint, width: StuHome.ccBorder),
               // the subject's tint fading into the card (StuHome: 165° on a tile, from the end side on a row)
-              gradient: LinearGradient(
-                begin: column ? Alignment.topCenter : (rtl ? Alignment.centerLeft : Alignment.centerRight),
-                end: column ? Alignment.bottomCenter : (rtl ? Alignment.centerRight : Alignment.centerLeft),
-                colors: [t.tint, c.cardBg],
-                stops: const [0, .62],
-              ),
+              gradient: column
+                  // 165 deg: the tint at the top fading into the card by 62 %
+                  ? LinearGradient(
+                      begin: const Alignment(-.26, -1), end: const Alignment(.26, 1), colors: [t.tint, c.cardBg], stops: const [0, .62])
+                  // 110 deg: the card to 40 %, then the tint at the end side
+                  : LinearGradient(
+                      begin: Alignment(rtl ? 1 : -1, -.36),
+                      end: Alignment(rtl ? -1 : 1, .36),
+                      colors: [c.cardBg, t.tint],
+                      stops: const [.4, 1]),
             ),
-            padding: column ? const EdgeInsets.all(AppSpace.md) : const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+            padding: column ? const EdgeInsets.all(StuHome.ccPadWide) : StuHome.ccPadPhone,
             child: ExcludeSemantics(child: body),
           ),
         ),

@@ -165,6 +165,24 @@ flutter:
           weight: 900
     # the default UI fonts (premium, OFL): available from the first frame; the other choices are the asset
     # folders above. AppFonts.family picks per language; never write the family name in a TextStyle.
+    # Noto Naskh Arabic (OFL, assets/fonts/ui/noto_naskh/OFL.txt): the default Arabic text AND heading face (v11 F3);
+    # static instances of Google's variable font, subset to Arabic + Latin. AppFonts.family / editorialFamily.
+    - family: uiNotoNaskh
+      fonts:
+        - asset: assets/fonts/ui/noto_naskh/NotoNaskhArabic-400.ttf
+        - asset: assets/fonts/ui/noto_naskh/NotoNaskhArabic-500.ttf
+          weight: 500
+        - asset: assets/fonts/ui/noto_naskh/NotoNaskhArabic-600.ttf
+          weight: 600
+        - asset: assets/fonts/ui/noto_naskh/NotoNaskhArabic-700.ttf
+          weight: 700
+    # the greeting face (v11 F3): Aref Ruqaa (OFL), the certificate studio's files. Lazy on the web
+    # (prune_font_manifest.dart; AppFonts.ensureRuqaa). Used only by AppType.kicker.
+    - family: uiRuqaa
+      fonts:
+        - asset: assets/fonts/cert/ArefRuqaa-Regular.ttf
+        - asset: assets/fonts/cert/ArefRuqaa-Bold.ttf
+          weight: 700
     - family: uiPlexArabic
       fonts:
         - asset: assets/fonts/ui/plex_arabic/IBMPlexSansArabic-400.ttf
@@ -185,14 +203,10 @@ flutter:
           weight: 700
         - asset: assets/fonts/ui/inter/Inter-800.ttf
           weight: 800
-    # the editorial heading faces (D-611, D-631): Amiri Bold, a high-contrast naskh, for Arabic headings and Playfair
-    # Display 600 / 700 for Latin headings (OFL, assets/fonts/editorial/OFL.txt; subset to their scripts). Pubspec
-    # fonts so headings draw from the first frame; the web prune step keeps them in FontManifest.json. Never named in
-    # a TextStyle: AppFonts.editorial / AppFonts.editorialFamily pick one by language.
-    - family: uiEditorial
-      fonts:
-        - asset: assets/fonts/editorial/Amiri-Bold.ttf
-          weight: 700
+    # the Latin editorial heading face (D-611, D-631): Playfair Display 600 / 700 (OFL, assets/fonts/editorial/OFL.txt;
+    # subset). Pubspec font so headings draw from the first frame; the web prune step keeps it in FontManifest.json.
+    # Never named in a TextStyle: AppFonts.editorial / AppFonts.editorialFamily pick one by language (Arabic headings
+    # are uiNotoNaskh, F3; the old Amiri Bold uiEditorial family was removed as unreferenced).
     - family: uiEditorialLatin
       fonts:
         - asset: assets/fonts/editorial/PlayfairDisplay-600.ttf

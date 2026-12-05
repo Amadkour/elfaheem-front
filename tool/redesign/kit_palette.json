@@ -11,15 +11,15 @@
     "primary_ink": "#135F9A",
     "primary_tint_dark": "#10283A",
     "primary_ink_dark": "#6194BB",
-    "partner_tint": "#DFF5FC",
+    "partner_tint": "#DDF6FE",
     "partner_ink": "#06678A",
     "partner_tint_dark": "#0E3B49",
     "partner_ink_dark": "#07B8EE",
-    "warm_tint": "#FCE8D9",
+    "warm_tint": "#FFE8D6",
     "warm_ink": "#A3480A",
     "warm_tint_dark": "#483121",
     "warm_ink_dark": "#FF9F5A",
-    "hot_tint": "#FDE5E2",
+    "hot_tint": "#FFE3E0",
     "hot_ink": "#B23A2E",
     "hot_tint_dark": "#431F21",
     "hot_ink_dark": "#F36268",
@@ -32,11 +32,11 @@
     "field_edge": "#D5E3F2",
     "top_bar": "#001A4E",
     "hero_flat": "#135F9A",
-    "warm_on_dark": "#FFC79F",
+    "warm_on_dark": "#FFD9A8",
     "hot_a": "#FF9F5A",
     "hot_b": "#F2545B",
     "hot_fg": "#001440",
-    "hero_dark_a": "#135E98",
+    "hero_dark_a": "#135F9A",
     "hero_dark_mid": "#00205E",
     "deep_dark": "#001440",
     "nav_sel": null,
@@ -46,7 +46,17 @@
     "glow_b": null,
     "cta": null,
     "cta_hover": null,
-    "cta_fg": null
+    "cta_fg": null,
+    "field_a": "#1979C1",
+    "field_mid": "#00205E",
+    "deco_a": "#07B8EE",
+    "deco_b": "#FFC53D",
+    "avatar_a": "#FFB37A",
+    "wood_a": "#FBF3E8",
+    "wood_b": "#F3E4D0",
+    "wood_edge": "#B98A57",
+    "wood_light": "#E6CFAA",
+    "wood_dark": "#5A3418"
   },
   "accents": {
     "sun": {
@@ -93,12 +103,12 @@
     }
   },
   "status": {
-    "live": "#C94F14",
-    "live_fill": "#C74E14",
-    "live_tint": "#F7E6DE",
-    "live_ink": "#B14612",
-    "live_tint_dark": "#37241B",
-    "live_ink_dark": "#D6794C",
+    "live": "#F2545B",
+    "live_fill": "#CB474C",
+    "live_tint": "#FFE3E0",
+    "live_ink": "#B23A2E",
+    "live_tint_dark": "#431F21",
+    "live_ink_dark": "#F36268",
     "ok": "#19C29B",
     "ok_tint": "#D9F7EE",
     "ok_ink": "#0C6B55",
@@ -117,13 +127,16 @@
     "error_ink": "#B73D0B",
     "error_tint": "#F6E4DD",
     "error_tint_dark": "#362119",
-    "error_ink_dark": "#D37650"
+    "error_ink_dark": "#D37650",
+    "live_a": "#C81E4A",
+    "live_b": "#F2545B",
+    "live_c": "#FF7A59"
   },
   "areas": {
     "home": {
       "a": "#1979C1",
       "b": "#07B8EE",
-      "hero_a": "#135E97",
+      "hero_a": "#1979C1",
       "hero_mid": "#093F81",
       "tint": "#E2EFFA",
       "ink": "#135F9A",
@@ -253,7 +266,7 @@
     "me": {
       "a": "#1979C1",
       "b": "#7A4DF0",
-      "hero_a": "#3D52B3",
+      "hero_a": "#435AC4",
       "hero_mid": "#2E2A8C",
       "tint": "#E2EFFA",
       "ink": "#135F9A",
@@ -294,7 +307,7 @@
     "admin": {
       "a": "#1979C1",
       "b": "#E89B00",
-      "hero_a": "#135E97",
+      "hero_a": "#1566A3",
       "hero_mid": "#0F518E",
       "tint": "#DFECF6",
       "ink": "#166CAD",
@@ -325,7 +338,7 @@
       "ink": "#A8381C",
       "tint_dark": "#482820",
       "ink_dark": "#FF7A59",
-      "fg": "#001440"
+      "fg": "#FFFFFF"
     },
     "physics": {
       "c": "#7A4DF0",
@@ -341,7 +354,7 @@
       "ink": "#0C6B55",
       "tint_dark": "#113E34",
       "ink_dark": "#19C29B",
-      "fg": "#001440"
+      "fg": "#FFFFFF"
     },
     "bio": {
       "c": "#2FB5A8",
@@ -349,7 +362,7 @@
       "ink": "#126B63",
       "tint_dark": "#153D39",
       "ink_dark": "#2FB5A8",
-      "fg": "#001440"
+      "fg": "#FFFFFF"
     },
     "english": {
       "c": "#07B8EE",
@@ -357,7 +370,7 @@
       "ink": "#06678A",
       "tint_dark": "#0E3B49",
       "ink_dark": "#07B8EE",
-      "fg": "#001440"
+      "fg": "#FFFFFF"
     },
     "arabic": {
       "c": "#0F6E6D",
@@ -373,7 +386,7 @@
       "ink": "#7A5200",
       "tint_dark": "#41351E",
       "ink_dark": "#FFB020",
-      "fg": "#001440"
+      "fg": "#3D2700"
     },
     "code": {
       "c": "#1979C1",
@@ -407,5 +420,11 @@
       "ink_dark": "#8591A3",
       "fg": "#FFFFFF"
     }
+  },
+  "hero_inks": {
+    "courses": "#7CD3F7",
+    "today": "#FF9AA0",
+    "progress": "#FFD66B",
+    "streak": "#B7EB6A"
   }
 }

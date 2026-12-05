@@ -404,7 +404,7 @@ abstract final class AppBorder {
 /// Headings are EDITORIAL (D-611, D-631): display · headline · pageTitle · section draw in Amiri (Arabic) or Playfair
 /// Display (Latin) ([AppFonts.editorial]) at the system.md sizes 32 · 24 · 22 · 18, which are OPTICAL sizes — what the
 /// heading reads like next to the UI sans. Amiri's letters are small on their body (the alef about 0.5 em against
-/// Plex's 0.74), so the face is drawn at [editorialScale] × that size (Arabic 1.3, Latin 1.05), negative tracking on Latin only (spaced Arabic loses its joins). With "Headings: Same as text" they fall
+/// Plex's 0.74), so the face is drawn at [editorialScale] × that size (Arabic 1.0, Latin 1.05), negative tracking on Latin only (spaced Arabic loses its joins). With "Headings: Same as text" they fall
 /// back to the text font at the sans scale 28 · 22 · 20 · 16.
 ///   body 14 · row 14 w500 · label 13 · meta 12 · overline 11 · figure 17 w600 · figureLarge 28 w600 (tabular digits)
 abstract final class AppType {
@@ -430,9 +430,9 @@ abstract final class AppType {
       fontFamily: AppFonts.editorialFamily,
       fontFamilyFallback: AppFonts.editorialFallback,
       fontSize: size,
-      fontWeight: FontWeight.w600,
-      // a tight line for the display faces; Arabic marks want a little more air
-      height: ReadingSpacing.current.height(ar ? 1.3 : 1.15),
+      fontWeight: ar ? FontWeight.w700 : FontWeight.w600,
+      // a tight line for the display faces; Arabic marks want a little more air (v11: Naskh w700, 1.4)
+      height: ReadingSpacing.current.height(ar ? 1.4 : 1.15),
       letterSpacing: ar ? null : -size * 0.01,
       color: c.textDark,
     );
@@ -445,7 +445,7 @@ abstract final class AppType {
   static TextStyle headline(BuildContext context) => heading(context, optical: 24, sans: 22, height: 1.3);
 
   /// The page header's title.
-  static TextStyle pageTitle(BuildContext context) => heading(context, optical: 22, sans: 20);
+  static TextStyle pageTitle(BuildContext context) => heading(context, optical: AppConfig.lang == 'ar' ? 20 : 22, sans: 20);
 
   /// A section heading, a card's title.
   static TextStyle section(BuildContext context) => heading(context, optical: 18, sans: 16);
@@ -475,6 +475,16 @@ abstract final class AppType {
   /// (`kit.warmOnDark` on a hero). 20 from 700 px, 18 below.
   static TextStyle kicker(BuildContext context) {
     final wide = (MediaQuery.maybeSizeOf(context)?.width ?? Breakpoints.mobile) >= Breakpoints.mobile;
+    if (AppConfig.lang == 'ar' && AppFonts.editorialHeadings) {
+      return TextStyle(
+        fontFamily: AppFonts.ruqaaFamily,
+        fontFamilyFallback: AppFonts.editorialFallback,
+        fontSize: wide ? 20 : 17,
+        fontWeight: FontWeight.w400,
+        height: ReadingSpacing.current.height(1.3),
+        color: context.colors.textDark,
+      );
+    }
     return heading(context, optical: wide ? 20 : 18, sans: wide ? 18 : 16, height: 1.3);
   }
 

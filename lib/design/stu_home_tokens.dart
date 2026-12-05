@@ -1,0 +1,149 @@
+// The student home's measures, taken from the design (StuHome.dc.html + kit.css, docs/v11-home/PLAN.md section 1).
+// Every number of that screen lives here, so no widget writes a raw one (D-103). All values are logical px; "Wide" is
+// the web / tablet layout, "Phone" the 390 px one. Colours are never set here: the caller picks them from
+// `context.colors`.
+import 'package:flutter/widgets.dart';
+
+import 'app_tokens.dart';
+
+abstract final class StuHome {
+  // Hero
+  static const heroPadWide = EdgeInsets.fromLTRB(28, 28, 28, 96);
+  static const heroPadPhone = EdgeInsets.fromLTRB(16, 14, 16, 72);
+  static const overlapWide = 66.0;
+  static const overlapPhone = 54.0;
+  static const heroGreetGap = 4.0;
+  static const heroSubGap = 4.0;
+  static const heroCircleWide = 240.0, heroCirclePhone = 150.0;
+  static const heroSquareWide = 120.0, heroSquarePhone = 72.0;
+  static const heroSquareRadiusWide = 38.0, heroSquareRadiusPhone = 24.0, heroSquareBorder = 3.0;
+  static const heroPlusWide = 64.0, heroPlusPhone = 40.0;
+  static const heroPlusBarWide = 18.0, heroPlusBarPhone = 11.0, heroPlusRadius = 6.0;
+  static const squiggleW = 120.0, squiggleH = 10.0, squiggleStroke = 4.0, squiggleGap = 6.0;
+
+  // Body
+  static const bodyInsetWide = 28.0, bodyInsetPhone = 12.0;
+  static const bodyBottomWide = 40.0, bodyBottomPhone = 24.0;
+  static const gapWide = 18.0, gapPhone = 14.0;
+  static const sideColumn = 340.0;
+
+  // Top bar
+  static const topBarWide = 68.0, topBarPhone = 58.0;
+  static const topBarPadWide = 28.0, topBarPadPhone = 14.0;
+  static const topBarGapWide = 14.0, topBarGapPhone = 10.0;
+  static const searchW = 300.0, searchH = 42.0, searchPad = 14.0, searchGap = 8.0, searchIcon = 16.0;
+  static const toolButton = 42.0, toolButtonPhone = 38.0, toolIcon = 19.0, toolIconPhone = 18.0;
+  static const toolBorder = 1.5, dotMin = 18.0, dotRing = 2.0, avatarWide = 42.0;
+  static const phoneLogoW = 28.0;
+
+  // Sidebar
+  static const sidebarW = 260.0;
+  static const sidebarPadV = 20.0, sidebarPadH = 14.0, sidebarRowGap = 6.0;
+  static const sidebarLogoW = 34.0, sidebarHeadGap = 10.0;
+  static const roleChipH = 24.0, navRowH = 44.0, navRowRadius = 14.0, navRowPadH = 12.0, navRowGap = 12.0, navIcon = 20.0;
+  static const edgeBarW = 4.0, edgeBarInset = 10.0;
+  static const countBadgeMin = 22.0, userCardPad = 10.0, userCardRadius = 16.0, userAvatar = 34.0;
+
+  // Stats (web hero)
+  static const statFigureLine = 1.2; // the figure's line height: with the label it makes the tile 80 high (design)
+  static const statGap = 18.0, statTopGap = 20.0, statTileRadius = 18.0, statTilePad = 14.0;
+  static const statIconBox = 40.0, statIconRadius = 12.0, statIcon = 20.0, statInnerGap = 12.0;
+
+  // Countdown (web hero)
+  static const countBoxMin = 58.0, countBoxRadius = 14.0, countGap = 8.0, countFromText = 24.0, countLabelGap = 6.0;
+  static const countPad = EdgeInsets.symmetric(horizontal: 6, vertical: 8);
+
+  // Live banner
+  static const livePadWide = EdgeInsets.symmetric(horizontal: 16, vertical: 14);
+  static const livePadPhone = EdgeInsets.all(14);
+  static const liveRadius = 22.0;
+  static const liveGapWide = 14.0, liveGapPhone = 12.0;
+  static const liveHost = 42.0, liveHostBorder = 2.0;
+  static const liveTagH = 24.0, liveTagDot = 7.0, liveTagGap = 6.0;
+  static const liveButtonH = 50.0, liveButtonPadH = 24.0, liveButtonRadius = 25.0, liveButtonIcon = 16.0, liveButtonGap = 8.0;
+  static const liveHaloOutset = 4.0, liveHaloStroke = 2.0, liveHaloScale = 1.35, liveButtonScale = 1.03;
+
+  // Cards
+  static const cardRadiusWide = 24.0, cardRadiusPhone = 20.0;
+  static const cardPadWide = 20.0, cardPadPhone = 16.0;
+  static const cardInnerGap = 14.0;
+  static const tagH = 24.0, tagPadH = 10.0, tagRadius = 12.0;
+
+  // Continue tiles ("كمّل من وين وقفت")
+  static const ccGapWide = 14.0, ccGapPhone = 10.0;
+  static const ccRadius = 20.0, ccPadWide = 16.0, ccPadPhone = EdgeInsets.symmetric(horizontal: 14, vertical: 12);
+  static const ccBorder = 1.5, ccInnerGap = 10.0, ccTextGap = 2.0;
+  static const ccGlyph = 42.0, ccGlyphRadius = 13.0, ccGlyphIcon = 20.0;
+  static const ringWide = 52.0, ringPhone = 46.0, ringStroke = 5.0, ringViewBox = 44.0;
+  static const ccNextIcon = 14.0, ccNextGap = 6.0, chipGap = 8.0;
+
+  // Needs attention and today
+  static const rowPadV = 10.0, rowGap = 12.0, ruleDash = 1.0;
+  static const todoGlyph = 40.0, todoGlyphRadius = 12.0, todoGlyphIcon = 18.0;
+  static const verbH = 38.0, verbPadH = 16.0, verbRadius = 19.0, verbMinW = 64.0;
+  static const agendaTimeW = 48.0, agendaBarW = 4.0, agendaBarRadius = 2.0;
+
+  // Library shelf
+  static const shelfHWide = 140.0, shelfHPhone = 116.0;
+  static const shelfPadWide = 16.0, shelfPadPhone = 10.0, shelfGapWide = 10.0, shelfGapPhone = 5.0;
+  static const shelfEdge = 12.0;
+  static const shelfRadius = BorderRadius.only(
+      topLeft: Radius.circular(14), topRight: Radius.circular(14), bottomLeft: Radius.circular(4), bottomRight: Radius.circular(4));
+  static const spineW = 44.0, spineWPhone = 28.0;
+  static const spineRadius = BorderRadius.only(
+      topLeft: Radius.circular(4), topRight: Radius.circular(4), bottomLeft: Radius.circular(2), bottomRight: Radius.circular(2));
+  static const spinePad = EdgeInsets.fromLTRB(0, 8, 0, 6);
+  static const spineStrip = 3.0;
+  static const spineHeights = <double>[118, 104, 124, 98, 112, 120, 106, 94, 110];
+
+  /// A spine's height on the phone: the wide height scaled 116 / 140.
+  static double spineHeightPhone(int i) => spineHeights[i % spineHeights.length] * shelfHPhone / shelfHWide;
+  static const spineBarH = 4.0, spineBarRadius = 2.0, spineBarSide = 5.0, spineBarBottom = 6.0;
+
+  // Phone bottom bar
+  static const bottomBarH = 70.0, bottomBarPad = EdgeInsets.fromLTRB(8, 8, 8, 12), bottomBarGap = 4.0;
+  static const bottomIcon = 22.0, bottomLabelGap = 3.0, bottomBlobRadius = 16.0;
+  static const bottomCountMin = 18.0;
+}
+
+/// Text roles of the student home. Colours are set by the caller (`copyWith(color: ...)`).
+abstract final class StuHomeType {
+  static TextStyle _t(BuildContext c, double size, FontWeight w, [double? height]) =>
+      AppType.body(c).copyWith(fontSize: size, fontWeight: w, height: height);
+
+  static const _b = FontWeight.w700;
+
+  static TextStyle cardTitle(BuildContext c) => _t(c, 18, _b, 1.4);
+  static TextStyle link(BuildContext c) => _t(c, 13.5, _b);
+  static TextStyle tag(BuildContext c) => _t(c, 11.5, _b);
+  static TextStyle tileTitle(BuildContext c) => _t(c, 16, _b, 1.45);
+  static TextStyle tileNext(BuildContext c) => _t(c, 13, _b);
+  static TextStyle ringLabel(BuildContext c) => _t(c, 13, _b);
+  static TextStyle todoTitle(BuildContext c) => _t(c, 14.5, _b);
+  static TextStyle meta(BuildContext c) => _t(c, 12.5, FontWeight.w400, 1.5);
+  static TextStyle verb(BuildContext c) => _t(c, 13.5, _b);
+  static TextStyle agendaTime(BuildContext c) => _t(c, 15, _b);
+  static TextStyle agendaLen(BuildContext c) => _t(c, 11.5, _b, 1.3);
+  static TextStyle agendaTitle(BuildContext c) => _t(c, 14, _b);
+  static TextStyle agendaSub(BuildContext c) => _t(c, 12, FontWeight.w400, 1.45);
+  static TextStyle statFigure(BuildContext c) => _t(c, 26, _b, 1.3);
+  static TextStyle statLabel(BuildContext c) => _t(c, 12.5, FontWeight.w400);
+  static TextStyle countLabel(BuildContext c) => _t(c, 12.5, _b);
+  static TextStyle countFigure(BuildContext c) => _t(c, 22, _b);
+  static TextStyle countUnit(BuildContext c) => _t(c, 11.5, _b);
+  static TextStyle heroTitleWide(BuildContext c) => _t(c, 32, _b, 1.4);
+  static TextStyle heroTitlePhone(BuildContext c) => _t(c, 22, _b, 1.4);
+  static TextStyle heroSub(BuildContext c) => _t(c, 15.5, FontWeight.w400, 1.7);
+  static TextStyle liveTitle(BuildContext c) => _t(c, 17, _b, 1.45);
+  static TextStyle liveTitlePhone(BuildContext c) => _t(c, 16, _b, 1.45);
+  static TextStyle liveSub(BuildContext c) => _t(c, 13, FontWeight.w400);
+  static TextStyle liveButton(BuildContext c) => _t(c, 15.5, _b);
+  static TextStyle navRow(BuildContext c) => _t(c, 14.5, FontWeight.w600);
+  static TextStyle topTitleWide(BuildContext c) => _t(c, 20, _b, 1.3);
+  static TextStyle topTitlePhone(BuildContext c) => _t(c, 17, _b);
+  static TextStyle topSmall(BuildContext c) => _t(c, 12, FontWeight.w600);
+  static TextStyle search(BuildContext c) => _t(c, 13.5, FontWeight.w400);
+  static TextStyle spine(BuildContext c) => _t(c, 13, _b);
+  static TextStyle spinePhone(BuildContext c) => _t(c, 10, _b);
+  static TextStyle bottomLabel(BuildContext c) => _t(c, 11, _b);
+}

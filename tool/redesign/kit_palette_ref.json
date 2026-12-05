@@ -25,7 +25,31 @@
     "hot_a": "#FF9F5A",
     "hot_b": "#F2545B",
     "hot_fg": "#FFFFFF",
-    "warm_on_dark": "#FF9F5A"
+    "warm_on_dark": "#FFD9A8",
+    "field_a": "#1979C1",
+    "field_mid": "#00205E",
+    "deco_a": "#07B8EE",
+    "deco_b": "#FFC53D",
+    "avatar_a": "#FFB37A",
+    "wood_a": "#FBF3E8",
+    "wood_b": "#F3E4D0",
+    "wood_edge": "#B98A57",
+    "wood_light": "#E6CFAA",
+    "wood_dark": "#5A3418"
+  },
+  "status": {
+    "live": "#F2545B",
+    "live_tint": "#FFE3E0",
+    "live_ink": "#B23A2E",
+    "live_a": "#C81E4A",
+    "live_b": "#F2545B",
+    "live_c": "#FF7A59"
+  },
+  "hero_inks": {
+    "courses": "#7CD3F7",
+    "today": "#FF9AA0",
+    "progress": "#FFD66B",
+    "streak": "#B7EB6A"
   },
   "areas": {
     "home": {

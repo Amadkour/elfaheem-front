@@ -23,6 +23,7 @@ import 'package:intl/intl.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../config/app_config.dart';
+import 'app_digits.dart';
 import 'tz_database_io.dart' if (dart.library.js_interop) 'tz_database_web.dart';
 
 /// A selectable timezone. [region] orders the picker: Egypt, Saudi Arabia, UAE, other Arab countries, the world.
@@ -215,9 +216,41 @@ class AppTime {
   static String clockMinutes(int minutes, {bool? h24}) {
     final m = ((minutes % 1440) + 1440) % 1440;
     final h = m ~/ 60, mm = (m % 60).toString().padLeft(2, '0');
-    if (h24 ?? use24h) return '${h.toString().padLeft(2, '0')}:$mm';
+    if (h24 ?? use24h) return appDigits('${h.toString().padLeft(2, '0')}:$mm');
     final h12 = h % 12 == 0 ? 12 : h % 12;
-    return '$h12:$mm ${h < 12 ? _am : _pm}';
+    return appDigits('$h12:$mm ${h < 12 ? _am : _pm}');
+  }
+
+  /// Test override of the current instant (golden tests freeze the time with it); null = the real clock.
+  @visibleForTesting
+  static DateTime Function()? nowOverride;
+
+  /// The current instant in UTC; screens call this instead of `DateTime.now()` so a test can freeze it.
+  static DateTime now() => (nowOverride?.call() ?? DateTime.now()).toUtc();
+
+  /// A UTC instant as a bare clock: "٤:٠٠" (no AM/PM in 12h mode); 24h mode = [time]. Named `clockOf` because
+  /// [clock] already takes an "HH:MM" string.
+  static String clockOf(DateTime utc) {
+    final w = toZone(utc);
+    if (use24h) return clockMinutes(w.hour * 60 + w.minute);
+    final h12 = w.hour % 12 == 0 ? 12 : w.hour % 12;
+    return appDigits('$h12:${w.minute.toString().padLeft(2, '0')}');
+  }
+
+  /// "٩ المساء" / "9 PM": minutes only when not :00; the Arabic day-part words come from the keys `time_part_am` /
+  /// `time_part_pm` (fallback الصباح / المساء). 24h mode = [time].
+  static String friendly(DateTime utc) {
+    if (use24h) return time(utc);
+    final w = toZone(utc);
+    final h12 = w.hour % 12 == 0 ? 12 : w.hour % 12;
+    final n = w.minute == 0 ? '$h12' : '$h12:${w.minute.toString().padLeft(2, '0')}';
+    final pm = w.hour >= 12;
+    if (AppConfig.lang != 'ar') return '$n ${pm ? 'PM' : 'AM'}';
+    String word(String key, String fallback) {
+      final t = translate(key);
+      return t == key ? fallback : t;
+    }
+    return appDigits('$n ${pm ? word('time_part_pm', 'المساء') : word('time_part_am', 'الصباح')}');
   }
 
   /// "HH:MM" (or "HH:MM:SS") wall-clock string → display. Unparseable input is returned as is.
@@ -251,9 +284,9 @@ class AppTime {
   static String date(DateTime utc, {String pattern = 'd MMM y'}) {
     final w = toZone(utc); // also loads the timezone + date-symbol data
     try {
-      return (DateFormat(pattern, AppConfig.lang)..useNativeDigits = false).format(w);
+      return appDigits((DateFormat(pattern, AppConfig.lang)..useNativeDigits = false).format(w));
     } catch (_) {
-      return DateFormat(pattern).format(w);
+      return appDigits(DateFormat(pattern).format(w));
     }
   }
 
@@ -262,9 +295,9 @@ class AppTime {
   static String wall(DateTime d, {String pattern = 'd MMM y'}) {
     toZone(DateTime.utc(2000)); // also loads the date-symbol data (Arabic month names)
     try {
-      return (DateFormat(pattern, AppConfig.lang)..useNativeDigits = false).format(d);
+      return appDigits((DateFormat(pattern, AppConfig.lang)..useNativeDigits = false).format(d));
     } catch (_) {
-      return DateFormat(pattern).format(d);
+      return appDigits(DateFormat(pattern).format(d));
     }
   }
 

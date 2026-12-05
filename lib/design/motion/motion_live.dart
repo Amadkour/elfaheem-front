@@ -11,6 +11,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import '../app_area.dart';
 import '../app_display.dart' show syncMotionLoop;
 import '../app_tokens.dart';
+import '../stu_home_tokens.dart';
 import 'motion_budget.dart';
 import 'motion_spec.dart';
 
@@ -35,7 +36,7 @@ class AppBreatheState extends State<AppBreathe> with SingleTickerProviderStateMi
   bool _claimed = false;
 
   /// Ring gap outside the child.
-  static const double _gap = 4;
+  static const double _gap = StuHome.liveHaloOutset;
 
   @override
   void didChangeDependencies() {
@@ -83,7 +84,7 @@ class AppBreatheState extends State<AppBreathe> with SingleTickerProviderStateMi
         builder: (context, child) {
           final v = controller.value;
           if (!controller.isAnimating) return child!;
-          final scale = 1 + 0.03 * Curves.easeInOut.transform(v < .5 ? v * 2 : (1 - v) * 2);
+          final scale = 1 + (StuHome.liveButtonScale - 1) * Curves.easeInOut.transform(v < .5 ? v * 2 : (1 - v) * 2);
           Widget ring(double phase) {
             final k = Curves.easeOut.transform(phase);
             return Positioned(
@@ -95,11 +96,11 @@ class AppBreatheState extends State<AppBreathe> with SingleTickerProviderStateMi
                 child: Opacity(
                   opacity: (0.55 * (1 - k)).clamp(0.0, 1.0),
                   child: Transform.scale(
-                    scale: 1 + 0.35 * k,
+                    scale: 1 + (StuHome.liveHaloScale - 1) * k,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         borderRadius: radius,
-                        border: Border.all(color: color, width: AppBorder.focus),
+                        border: Border.all(color: color, width: StuHome.liveHaloStroke),
                       ),
                     ),
                   ),

@@ -9,6 +9,7 @@
 // "0 محاولة" reads as a figure, not a sentence; without them 0 takes arMany / en like any other number.
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 
 /// The Arabic plural form for [n]: 'one', 'two', 'few' or 'many'.
 String arabicPluralForm(int n) {
@@ -47,7 +48,7 @@ String countText(
   } else {
     form = n.abs() == 1 ? en1 : en;
   }
-  return form.replaceAll('{n}', '$n');
+  return appDigits(form.replaceAll('{n}', '$n'));
 }
 
 /// "n days" in the current language.

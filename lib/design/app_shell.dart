@@ -59,6 +59,7 @@
 library;
 
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -78,15 +79,16 @@ import '../utils/widget/app_navigator.dart' show AppNavigator;
 import '../utils/widget/app_network_image.dart';
 import '../utils/widget/base_page.dart';
 import 'app_focus_mode.dart' show AppFocusMode, AppFocusToggle;
-import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint;
+import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppEllipseTransform;
 import 'app_area.dart';
-import 'app_contrast.dart' show ensureContrast;
+import 'app_contrast.dart' show ensureContrast, contrastRatio;
 import 'app_gradients.dart' show AppBrandLayer, BrandInk;
 import '../utils/widget/view_as_state.dart' show ViewAsState;
 import 'app_keyboard.dart' show AppCommandPaletteScope;
 import 'app_motion_kit.dart';
 import 'listenable_selector.dart';
 import 'app_tokens.dart';
+import 'stu_home_tokens.dart';
 import 'app_responsive.dart';
 import 'app_shell_nav.dart';
 import 'shell_pins.dart';
@@ -312,9 +314,6 @@ abstract final class _ShellMetrics {
   /// A count: on a sidebar row, on the phone bar and the rail.
   static const double countSide = 22, countNav = 18;
 
-  /// The role chip at the sidebar's head.
-  static const double roleChip = 24;
-
   /// A tab's glyph box on the sidebar (its colour box when the person gave it one).
   static const double tileGlyph = AppIconSize.xl - AppSpace.xxs;
 }
@@ -334,24 +333,27 @@ class _CountPill extends StatelessWidget {
     final c = context.colors;
     final k = c.kit;
     final (Color fill, Color ink) = switch (tone) {
-      ShellBadgeTone.attention => (k.liveFill, c.onHero),
+      ShellBadgeTone.attention => (k.gradient ? k.live.color : k.liveFill, c.onHero),
       ShellBadgeTone.reward => (k.warmTone.tint, k.warmTone.ink),
     };
-    return Container(
+    final pill = Container(
       constraints: BoxConstraints(minWidth: size, minHeight: size),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+      padding: EdgeInsets.symmetric(horizontal: k.gradient ? 6 : AppSpace.xxs),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: fill,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
+        borderRadius: BorderRadius.circular(k.gradient ? size / 2 : AppRadius.pill),
         border: ring == null ? null : Border.all(color: ring!, width: AppBorder.focus),
       ),
       child: Text(
         _badgeText(n),
         maxLines: 1,
-        style: AppType.overline(context).copyWith(color: ink, height: 1.1, letterSpacing: 0, fontWeight: FontWeight.w600),
+        style: (k.gradient ? StuHomeType.tag(context) : AppType.overline(context))
+            .copyWith(color: ink, height: 1.1, letterSpacing: 0, fontWeight: k.gradient ? FontWeight.w700 : FontWeight.w600),
       ),
     );
+    // the design's count rests tilted -3 degrees
+    return k.gradient ? Transform.rotate(angle: -3 * math.pi / 180, child: pill) : pill;
   }
 }
 
@@ -944,7 +946,7 @@ class _SidePanel extends StatelessWidget {
     return SizedBox(
       width: width,
       // D-1900: the sidebar is its piece of the window's green field (one gradient with the head and the phone bar)
-      child: AppFieldPaint(
+      child: _SideFill(
         key: const ValueKey('app.shell.side'),
         child: DecoratedBox(
         decoration: BoxDecoration(
@@ -973,6 +975,34 @@ class _SidePanel extends StatelessWidget {
   }
 }
 
+/// The sidebar's own fill. The gradient kit (the design's StuHome): `radial-gradient(140% 70% at 100% 0%, field_a 0,
+/// field_mid 45%, deep 100%)` over the panel itself, not the window's shared field; the flat kit keeps the window's
+/// piece of the field ([AppFieldPaint], D-1900).
+class _SideFill extends StatelessWidget {
+  const _SideFill({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = context.colors.kit;
+    if (!k.gradient) return AppFieldPaint(child: child);
+    final center = AlignmentDirectional.topStart.resolve(Directionality.of(context));
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          center: center,
+          radius: 1,
+          colors: k.field,
+          stops: const [0, 0.45, 1],
+          transform: AppEllipseTransform(center, 1.4, 0.7),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
 /// The sidebar's soft light: a 260 px disc in the shell set's second colour at 18 %, fading out, hanging past the
 /// bottom-end corner. Still: it used to drift out and back for 18 s after every shell mount, a repaint on every frame
 /// that kept taps waiting (D-1936); this is where it rested.
@@ -981,7 +1011,8 @@ class _SideGlow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final b = AppAreaScope.of(context).b;
+    final k = context.colors.kit;
+    final b = k.gradient ? k.decoA : AppAreaScope.of(context).b;
     return IgnorePointer(
       child: RepaintBoundary(
         child: Stack(clipBehavior: Clip.none, children: [
@@ -1132,7 +1163,7 @@ class _Sidebar extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.ml + top, AppSpace.sm, AppSpace.sm),
+            padding: EdgeInsetsDirectional.fromSTEB(StuHome.sidebarPadH + AppSpace.xs, StuHome.sidebarPadV + top, StuHome.sidebarPadH + AppSpace.xs, StuHome.sidebarPadH),
             child: _SideHead(role: user?.role),
           ),
           Expanded(
@@ -1141,7 +1172,7 @@ class _Sidebar extends StatelessWidget {
               explicitChildNodes: true,
               label: 'shell_navigation'.tr,
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                padding: const EdgeInsets.symmetric(horizontal: StuHome.sidebarPadH),
                 children: [
                   for (final (n, e) in entries.indexed)
                     switch (e) {
@@ -1170,7 +1201,7 @@ class _Sidebar extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.xs, AppSpace.sm, AppSpace.ml),
+            padding: const EdgeInsets.fromLTRB(StuHome.sidebarPadH, AppSpace.xs, StuHome.sidebarPadH, StuHome.sidebarPadV),
             child: user != null
                 ? _SidebarUser(user: user!, onCustomize: onCustomize)
                 : const Align(alignment: AlignmentDirectional.centerEnd, child: _FoldButton()),
@@ -1267,16 +1298,16 @@ class _SideHead extends StatelessWidget {
     final r = role;
     return Row(children: [
       const _AppMark(),
-      const SizedBox(width: AppSpace.xs),
+      const SizedBox(width: StuHome.sidebarHeadGap),
       Expanded(
-        // the admin-set name can be long: it shrinks to fit the panel rather than lose its end
+        // the admin-set name can be long ("مركز NEXTBRAIN"): it shrinks to fit the panel rather than lose its end
         child: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: AlignmentDirectional.centerStart,
           child: Text(
             AppIdentity.instance.name.isNotEmpty ? AppIdentity.instance.name : 'Alfaheem',
             maxLines: 1,
-            style: AppType.section(context).copyWith(color: c.onHero),
+            style: AppType.section(context).copyWith(color: c.onHero, fontSize: 19, fontWeight: FontWeight.w700),
           ),
         ),
       ),
@@ -1287,16 +1318,17 @@ class _SideHead extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: Breakpoints.sidebarW / 2),
           child: Container(
           key: const ValueKey('app.shell.role'),
-          height: _ShellMetrics.roleChip,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-          decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          height: StuHome.roleChipH,
+          padding: const EdgeInsets.symmetric(horizontal: StuHome.tagPadH),
+          decoration: BoxDecoration(
+              color: c.onHero.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(StuHome.tagRadius)),
           child: Center(
             widthFactor: 1,
             child: Text(
               appRoleLabel(r),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppType.overline(context).copyWith(color: c.onHero, letterSpacing: 0, height: 1.1),
+              style: StuHomeType.tag(context).copyWith(color: c.onHero, letterSpacing: 0, height: 1.1),
             ),
           ),
           ),
@@ -1363,18 +1395,24 @@ class _ShellAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         // 150°: from the top start-ish corner down to the bottom end
-        gradient: LinearGradient(
-          begin: const Alignment(-0.5, -1),
-          end: const Alignment(0.5, 1),
-          colors: [k.hotA, k.live.color],
-        ),
+        gradient: k.gradient
+            ? k.avatar
+            : LinearGradient(
+                begin: const Alignment(-0.5, -1),
+                end: const Alignment(0.5, 1),
+                colors: [k.hotA, k.live.color],
+              ),
       ),
       child: image != null && image.isNotEmpty
           ? AppNetworkImage(url: image, enableFullscreen: false, heroTag: 'user_logo-shell-$size')
           // a name is in whichever language the person typed it: the other language's font draws it too
           : Text(name.isNotEmpty ? name.characters.first : '؟',
               style: AppType.row(context)
-                  .copyWith(color: k.hotFg, fontWeight: FontWeight.w600, fontFamilyFallback: AppFonts.fallback)),
+                  .copyWith(
+                      color: k.hotFg,
+                      fontSize: k.gradient ? 13 : null,
+                      fontWeight: k.gradient ? FontWeight.w700 : FontWeight.w600,
+                      fontFamilyFallback: AppFonts.fallback)),
     );
   }
 }
@@ -1447,8 +1485,8 @@ class _SidebarUser extends StatelessWidget {
       button: true,
       label: user.name,
       child: Material(
-        color: c.heroGlass.withValues(alpha: c.heroGlass.a / 2),
-        borderRadius: radius,
+        color: c.kit.gradient ? c.onHero.withValues(alpha: 0.08) : c.heroGlass.withValues(alpha: c.heroGlass.a / 2),
+        borderRadius: c.kit.gradient ? BorderRadius.circular(StuHome.userCardRadius) : radius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: const ValueKey('app.shell.user'),
@@ -1458,10 +1496,10 @@ class _SidebarUser extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: AppTouch.min),
             child: Padding(
-              padding: const EdgeInsets.all(AppSpace.xs),
+              padding: EdgeInsets.all(c.kit.gradient ? StuHome.userCardPad : AppSpace.xs),
               child: Row(children: [
                 _ShellAvatar(user: user, size: _ShellMetrics.logo),
-                const SizedBox(width: AppSpace.xs),
+                SizedBox(width: c.kit.gradient ? StuHome.userCardPad : AppSpace.xs),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -1471,11 +1509,17 @@ class _SidebarUser extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppType.row(context).copyWith(
-                              color: c.onHero, fontWeight: FontWeight.w600, fontFamilyFallback: AppFonts.fallback)),
-                      Text(appRoleLabel(user.role),
+                              color: c.onHero,
+                              fontSize: c.kit.gradient ? 14 : null,
+                              fontWeight: c.kit.gradient ? FontWeight.w700 : FontWeight.w600,
+                              fontFamilyFallback: AppFonts.fallback)),
+                      // a student's grade (design: "الصف الثاني الثانوي"); everyone else, and a student with none, the role
+                      Text(user.grade ?? appRoleLabel(user.role),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+                          style: AppType.meta(context).copyWith(
+                              color: c.kit.gradient ? c.onHero.withValues(alpha: 0.7) : c.onHeroMuted,
+                              fontSize: c.kit.gradient ? 11.5 : null)),
                     ],
                   ),
                 ),
@@ -1653,8 +1697,22 @@ Color _activeGlyph(BuildContext context) {
   // D-1935: on the orange tile the glyph is the tile's deep ink
   final fg = c.navSelFg;
   if (fg != null) return fg;
+  // the design's gradient kit: the open tab's icon is the light accent (orange in Alfaheem)
+  if (c.kit.gradient) return c.kit.navIconOn;
   return ensureContrast(
       c.kit.partner, [for (final s in shellSideSurfaces(context)) Color.alphaBlend(c.heroGlass, s)], min: 3);
+}
+
+/// An idle row's ink in the gradient kit: the design's on-hero ink at 78 %, raised only as far as it needs to keep
+/// 4.5:1 on every stop of the fill, also under the hover wash (the petrol fill is lighter than the design's navy).
+Color _idleInk(BuildContext context) {
+  final c = context.colors;
+  final under = [for (final s in shellSideSurfaces(context)) ...[s, Color.alphaBlend(c.navHover, s)]];
+  for (var a = 0.78; a < 1; a += 0.02) {
+    final ink = c.onHero.withValues(alpha: a);
+    if ([for (final s in under) contrastRatio(Color.alphaBlend(ink, s), s)].every((r) => r >= 4.5)) return ink;
+  }
+  return c.onHero;
 }
 
 /// The open tab's bar on the window edge (start side, inset top and bottom): the partner colour down to the warm.
@@ -1668,7 +1726,7 @@ class _EdgeBar extends StatelessWidget {
       child: DecoratedBox(
         key: const ValueKey('app.shell.edge'),
         decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [k.partner, k.warm]),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [k.gradient ? k.decoA : k.partner, k.warm]),
           borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(_ShellMetrics.edgeBarRadius)),
         ),
       ),
@@ -1718,11 +1776,11 @@ class _NavHoverState extends State<_NavHover> {
 
 /// The hover hint on a side-panel tab's start edge (D-1935): a short bar in the orange, at the selected tab's edge
 /// bar place (it mirrors in Arabic). Nothing without the kit key `nav_hover`.
-Widget _hoverEdge(BuildContext context, bool show) {
+Widget _hoverEdge(BuildContext context, bool show, {double outset = AppSpace.sm}) {
   final edge = context.colors.kit.navHoverEdge;
   if (edge == null) return const SizedBox.shrink();
   return PositionedDirectional(
-    start: -AppSpace.sm,
+    start: -outset,
     top: _ShellMetrics.edgeBarInset * 1.6,
     bottom: _ShellMetrics.edgeBarInset * 1.6,
     width: _ShellMetrics.edgeBar,
@@ -1775,13 +1833,15 @@ class _SidebarTile extends StatelessWidget {
     final c = context.colors;
     // D-1935: the open tab is an orange tile with the deep ink when the palette has one; else the glass tile
     final fill = c.navSel;
-    final ink = selected ? (c.navSelFg ?? c.onHero) : c.onHeroMuted;
-    final radius = AppRadius.controlAll;
+    final g = c.kit.gradient;
+    // the design's rows: idle ink white 78 %, the open row full on-hero ink
+    final ink = selected ? (c.navSelFg ?? c.onHero) : (g ? _idleInk(context) : c.onHeroMuted);
+    final radius = g ? BorderRadius.circular(StuHome.navRowRadius) : AppRadius.controlAll;
     // a real button for screen readers and the keyboard (H12): focusable, Enter / Space, selected state read out
     final open = expanded;
-    final edge = dense ? -(AppSpace.xs + AppBorder.hairline) : -AppSpace.sm;
+    final edge = dense ? -(AppSpace.xs + AppBorder.hairline) : -(g ? StuHome.sidebarPadH : AppSpace.sm);
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+      padding: EdgeInsets.only(bottom: g ? StuHome.sidebarRowGap : AppSpace.xxs),
       child: Semantics(
         button: true,
         selected: selected,
@@ -1804,8 +1864,8 @@ class _SidebarTile extends StatelessWidget {
                   key: const ValueKey('app.shell.tile'),
                   duration: AppMotion.of(context).fast,
                   curve: AppMotion.curve,
-                  constraints: const BoxConstraints(minHeight: AppTouch.min),
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                  constraints: BoxConstraints(minHeight: g ? StuHome.navRowH : AppTouch.min),
+                  padding: EdgeInsets.symmetric(horizontal: g ? StuHome.navRowPadH : AppSpace.sm),
                   decoration: _navTileDecoration(c, selected, radius, fill),
                   child: Row(
                     children: [
@@ -1813,18 +1873,20 @@ class _SidebarTile extends StatelessWidget {
                       _ColorOr(
                         item: item,
                         selected: selected,
-                        box: _ShellMetrics.tileGlyph,
+                        box: g ? StuHome.navIcon : _ShellMetrics.tileGlyph,
                         fallback: Icon(selected ? item.selectedIcon : item.icon,
-                            size: dense ? AppIconSize.sm : AppIconSize.md,
-                            color: selected ? _activeGlyph(context) : c.onHeroMuted),
+                            size: dense ? AppIconSize.sm : (g ? StuHome.navIcon : AppIconSize.md),
+                            color: selected
+                                ? _activeGlyph(context)
+                                : (g ? c.onHero.withValues(alpha: 0.85) : c.onHeroMuted)),
                       ),
-                      const SizedBox(width: AppSpace.sm),
+                      SizedBox(width: g ? StuHome.navRowGap : AppSpace.sm),
                       Expanded(
                         child: Text(
                           item.label.tr,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: (dense ? AppType.label(context) : AppType.row(context))
+                          style: (dense ? AppType.label(context) : (g ? StuHomeType.navRow(context) : AppType.row(context)))
                               .copyWith(color: ink, fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -1839,7 +1901,8 @@ class _SidebarTile extends StatelessWidget {
                                   child: _CountPill(n, tone: item.badgeTone),
                                 ),
                         ),
-                      if (open != null)
+                      // the design draws no chevron on a closed group; an open one shows it (the way back)
+                      if (open != null && !(g && !open))
                         Padding(
                           padding: const EdgeInsetsDirectional.only(start: AppSpace.xs),
                           child: Icon(open ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
@@ -1857,7 +1920,7 @@ class _SidebarTile extends StatelessWidget {
                     child: const _EdgeBar(),
                   )
                 else
-                  _hoverEdge(context, hovered),
+                  _hoverEdge(context, hovered, outset: g ? StuHome.sidebarPadH : AppSpace.sm),
               ],
             ),
           ),
@@ -2052,14 +2115,16 @@ class _TopBar extends StatelessWidget {
         Text(kicker!,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
+            style: (c.kit.gradient ? StuHomeType.topSmall(context) : AppType.meta(context))
+                .copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
       Semantics(
         header: true,
         child: Text(
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppType.pageTitle(context).copyWith(color: c.textDark, height: 1.3),
+          style: (c.kit.gradient ? StuHomeType.topTitleWide(context) : AppType.pageTitle(context))
+              .copyWith(color: c.textDark, height: 1.3),
         ),
       ),
     ]);
@@ -2068,13 +2133,19 @@ class _TopBar extends StatelessWidget {
       explicitChildNodes: true,
       label: 'shell_top_bar'.tr,
       child: ChromeGhost(
-        child: Container(
+        child: _BarBlur(
+          enabled: c.kit.gradient,
+          child: Container(
           key: const ValueKey('app.shell.top'),
           // 68 high; a large text scale grows it rather than clipping the title
           constraints: BoxConstraints(minHeight: AppDashSize.topBarWide + top),
-          padding: EdgeInsetsDirectional.only(start: AppSpace.lg, end: AppSpace.lg, top: top),
+          padding: EdgeInsetsDirectional.only(
+              start: c.kit.gradient ? StuHome.topBarPadWide : AppSpace.lg,
+              end: c.kit.gradient ? StuHome.topBarPadWide : AppSpace.lg,
+              top: top),
           decoration: BoxDecoration(
-            color: c.background,
+            // the design's bar: the page colour at 88 % over a 12 px blur
+            color: c.kit.gradient ? c.background.withValues(alpha: 0.88) : c.background,
             border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
           ),
           child: LayoutBuilder(builder: (context, box) {
@@ -2119,6 +2190,7 @@ class _TopBar extends StatelessWidget {
             ]);
           }),
         ),
+        ),
       ),
     );
   }
@@ -2135,6 +2207,20 @@ class _TopBar extends StatelessWidget {
         _ShellTool.viewAs => ChromeIconButton(
             icon: Icons.visibility_outlined, label: 'view_as_user'.tr, onTap: ShellAdminTools.openViewAs),
       };
+}
+
+/// The top bar's frosted backing (the design's `backdrop-filter: blur(12px)`): clips the blur to the bar. [enabled]
+/// false = no blur (the flat kit, whose bar is opaque).
+class _BarBlur extends StatelessWidget {
+  const _BarBlur({required this.enabled, required this.child});
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => enabled
+      ? ClipRect(child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12), child: child))
+      : child;
 }
 
 /// The admin's requests & approvals button: the queues' count (users + money + courses / late certificates) on its
@@ -2288,7 +2374,9 @@ class ShellPhoneTools extends StatelessWidget {
               icon: Icons.visibility_outlined, label: 'view_as_user'.tr, onTap: ShellAdminTools.openViewAs),
         },
       if (guest && helpPageId != null) HelpInfoButton(pageId: helpPageId!),
-      if (!guest && user != null)
+      // the design's student bar holds chat and the bell only: the account is the "My account" tab; kept while the
+      // person can switch context (that entry lives only in this menu)
+      if (!guest && user != null && !(role == 'student' && !contextSwitchVisible(AppModeController.instance)))
         _ShellMenu(
           key: const ValueKey('app.shell.phone_menu'),
           user: user,
@@ -2369,6 +2457,7 @@ class _TopSearch extends StatelessWidget {
     final c = context.colors;
     final k = c.kit;
     final hint = hintFor(role);
+    final d = k.gradient && !glass; // the design's search: icon 16, 13.5 text, padding 14, gap 8
     return Semantics(
       button: true,
       label: hint,
@@ -2388,15 +2477,15 @@ class _TopSearch extends StatelessWidget {
               child: SizedBox(
                 height: _ShellMetrics.control,
                 child: Padding(
-                  padding: const EdgeInsetsDirectional.only(start: AppSpace.sm, end: AppSpace.xs),
+                  padding: EdgeInsetsDirectional.only(start: d ? StuHome.searchPad : AppSpace.sm, end: d ? StuHome.searchPad : AppSpace.xs),
                   child: Row(children: [
-                    Icon(Icons.search_rounded, size: AppIconSize.md, color: glass ? c.onHeroMuted : c.textMedium),
-                    const SizedBox(width: AppSpace.xs),
+                    Icon(Icons.search_rounded, size: d ? StuHome.searchIcon : AppIconSize.md, color: glass ? c.onHeroMuted : c.textMedium),
+                    SizedBox(width: d ? StuHome.searchGap : AppSpace.xs),
                     Expanded(
                       child: Text(hint,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppType.label(context).copyWith(color: glass ? c.onHeroMuted : c.textMedium)),
+                          style: (d ? StuHomeType.search(context) : AppType.label(context)).copyWith(color: glass ? c.onHeroMuted : c.textMedium)),
                     ),
                     const SizedBox(width: AppSpace.xs),
                     Container(
@@ -3017,9 +3106,11 @@ class _BottomNav extends StatelessWidget {
         ),
       ),
     );
-    return Material(
+    final g = c.kit.gradient;
+    final bar = Material(
       key: const ValueKey('app.shell.bottom'),
-      color: c.cardBg,
+      // the design's flat bar: white 96 % over a 12 px blur, a hairline on top
+      color: g ? c.cardBg.withValues(alpha: 0.96) : c.cardBg,
       child: DecoratedBox(
         decoration: BoxDecoration(border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
         child: Padding(
@@ -3028,6 +3119,7 @@ class _BottomNav extends StatelessWidget {
         ),
       ),
     );
+    return _BarBlur(enabled: g, child: bar);
   }
 }
 
@@ -3293,9 +3385,9 @@ class _BottomTab extends StatelessWidget {
                     _ColorOr(
                       item: item,
                       selected: active,
-                      box: AppIconSize.lg,
+                      box: c.kit.gradient ? StuHome.bottomIcon : AppIconSize.lg,
                       fallback: Icon(active ? item.selectedIcon : item.icon,
-                          size: AppIconSize.lg, color: active ? ink : c.textMedium),
+                          size: c.kit.gradient ? StuHome.bottomIcon : AppIconSize.lg, color: active ? ink : c.textMedium),
                     ),
                   if (n > 0)
                     PositionedDirectional(
@@ -3305,12 +3397,15 @@ class _BottomTab extends StatelessWidget {
                     ),
                 ]),
               ),
-              const SizedBox(height: AppSpace.xxs),
+              SizedBox(height: c.kit.gradient ? StuHome.bottomLabelGap : AppSpace.xxs),
               Text(
                 item.label.tr,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: BottomNavMetrics.labelStyle(context, active: active).copyWith(
+                style: (c.kit.gradient && !onField
+                        ? StuHomeType.bottomLabel(context).copyWith(color: active ? c.textDark : c.textMedium)
+                        : BottomNavMetrics.labelStyle(context, active: active))
+                    .copyWith(
                     color: onField ? (active ? c.onHero : c.onHeroMuted) : null,
                     fontWeight: onField && active ? FontWeight.w700 : null),
               ),

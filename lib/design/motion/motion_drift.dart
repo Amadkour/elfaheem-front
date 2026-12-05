@@ -1,7 +1,7 @@
 // lib/design/motion/motion_drift.dart
 //
-// M16 AppDriftShapes (KIT_SPEC §4.2, §4.5): three soft shapes drift behind a hero: a circle (11 s), a squircle
-// outline (15 s, the other way) and a plus that turns once in 28 s. ONE repeating controller of 4620 s (the common
+// M16 AppDriftShapes (KIT_SPEC §4.2, §4.5; v11: StuHome's places, sizes and inks): three soft shapes behind a hero, a
+// circle in the kit's light accent, a squircle outline in its squiggle accent and an on-hero plus. ONE repeating controller of 4620 s (the common
 // period, so nothing jumps at the wrap). A LOOP: parked at the home positions under Reduce motion, outside a
 // student area, or past the screen's loop budget. With [scroll], the shapes also shift for a parallax.
 library;
@@ -13,6 +13,7 @@ import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitSet
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import '../app_area.dart';
+import '../stu_home_tokens.dart' show StuHome;
 import 'motion_gate.dart' show kDeg;
 import 'motion_spec.dart';
 
@@ -64,13 +65,17 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
                 final pc = moving ? 2 * math.pi * 165 * t : 0.0;
                 final so = moving && scroll != null && scroll.hasClients ? scroll.offset : 0.0;
                 final compact = widget.compact;
-                final s1 = compact ? 150.0 : 240.0;
-                final s2 = compact ? 72.0 : 120.0;
-                final s3 = compact ? 40.0 : 64.0;
+                // StuHome .k-hero-shapes (kit.css): the circle and the plus measured from the physical left, the
+                // square from the right; in RTL the left is the reading end, mirrored in LTR
+                // the area's second accent (kit.css --k-acc2); the brand's home hero takes the kit's light accent
+                final circle = widget.set.heroA == c.kit.field.first ? c.kit.decoA : widget.set.b;
+                final s1 = compact ? StuHome.heroCirclePhone : StuHome.heroCircleWide;
+                final s2 = compact ? StuHome.heroSquarePhone : StuHome.heroSquareWide;
+                final s3 = compact ? StuHome.heroPlusPhone : StuHome.heroPlusWide;
                 return Stack(clipBehavior: Clip.hardEdge, children: [
                   PositionedDirectional(
-                    top: (compact ? -70.0 : -110.0) + so * .10,
-                    end: compact ? -20.0 : w * .06,
+                    top: (compact ? _circleTopPhone : _circleTopWide) + so * .10,
+                    end: compact ? _circleEndPhone : w * _circleEndWide,
                     width: s1,
                     height: s1,
                     child: Transform(
@@ -79,16 +84,13 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
                         ..translateByDouble(22 * pa, -18 * pa, 0, 1)
                         ..rotateZ(8 * pa * kDeg),
                       child: DecoratedBox(
-                        decoration:
-                            BoxDecoration(shape: BoxShape.circle, color: widget.set.b.withValues(alpha: .20)),
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: circle.withValues(alpha: .20)),
                       ),
                     ),
                   ),
-                  // D-1910 QA: a title is never crossed. A phone keeps only the circle in its corner; on a wide hero the
-                  // squircle and the plus sit in the end-side band (the circle's side), away from the start-aligned text.
-                  if (!compact) PositionedDirectional(
-                    top: -54.0 + so * .18,
-                    end: w * .22,
+                  PositionedDirectional(
+                    top: _squareTop + so * .18,
+                    start: w * _squareStart,
                     width: s2,
                     height: s2,
                     child: Transform(
@@ -98,21 +100,24 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
                         ..rotateZ(-8 * pb * kDeg),
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.all(Radius.circular(compact ? _sq2c : _sq2)),
-                          // the on-hero ink like the plus (D-1910): the yellow sun at 40 % over petrol read as olive
-                          border: Border.all(color: c.onHero.withValues(alpha: .16), width: 3),
+                          borderRadius: BorderRadius.all(Radius.circular(
+                              compact ? StuHome.heroSquareRadiusPhone : StuHome.heroSquareRadiusWide)),
+                          border: Border.all(color: c.kit.decoB.withValues(alpha: .40), width: StuHome.heroSquareBorder),
                         ),
                       ),
                     ),
                   ),
-                  if (!compact) PositionedDirectional(
-                    top: 22.0 + so * .26,
-                    end: w * .34,
+                  PositionedDirectional(
+                    top: (compact ? _plusTopPhone : _plusTopWide) + so * .26,
+                    end: w * (compact ? _plusEndPhone : _plusEndWide),
                     width: s3,
                     height: s3,
                     child: Transform.rotate(
                       angle: pc,
-                      child: CustomPaint(painter: _PlusPainter(c.onHero.withValues(alpha: .14), compact ? 11 : 18)),
+                      child: CustomPaint(
+                        painter: _PlusPainter(
+                            c.onHero.withValues(alpha: .14), compact ? StuHome.heroPlusBarPhone : StuHome.heroPlusBarWide),
+                      ),
                     ),
                   ),
                 ]);
@@ -125,9 +130,10 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
   }
 }
 
-const double _sq2 = 38;
-const double _sq2c = 24;
-const double _plusR = 6;
+// where the shapes rest (kit.css .k-hero-shapes, wide / phone): offsets in px, shares of the hero's width
+const double _circleTopWide = -110, _circleTopPhone = -70, _circleEndWide = .06, _circleEndPhone = -20;
+const double _squareTop = -54, _squareStart = .44;
+const double _plusTopWide = 22, _plusTopPhone = 14, _plusEndWide = .52, _plusEndPhone = .44;
 
 class _PlusPainter extends CustomPainter {
   _PlusPainter(this.color, this.bar);
@@ -137,7 +143,7 @@ class _PlusPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const r = Radius.circular(_plusR);
+    const r = Radius.circular(StuHome.heroPlusRadius);
     final o = size.center(Offset.zero);
     final plus = Path.combine(
       PathOperation.union,

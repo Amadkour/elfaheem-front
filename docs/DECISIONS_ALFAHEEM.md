@@ -157,3 +157,7 @@ one step deeper). `apply_identity.py` writes it into `tool/redesign/kit_palette.
 and `app_theme.dart`; the backend takes the same map (`../back/sync/kit_identity.py`), and its `alfaheem_seed.py`
 stores the market defaults (SA, Asia/Riyadh, SAR, Moyasar, `platform.digits` = `arabic_indic`) where unset. The
 backend's theme response sends `platform_settings.digits` through a one-line hook (upstream does not send it yet).
+
+## A-009 The v11 student home in the design's exact colours (2026-12-05)
+
+NextBrain's v11 gradient kit (field, deco, avatar, live banner, wood shelf, hero inks) arrives through the sync; Alfaheem fills every new key with the StuHome / kit.css value and keeps the design value where a contrast fix would move it (fidelity exemptions, listed by `sync/kit_palette_alfaheem.py --check` with their ratios and in `docs/redesign/KIT_PALETTE_DOWNSTREAM.md`). The live colour is the design's coral, never NextBrain's orange. String overrides: the Saudi wording of the home and shell lives in `sync/translation_alfaheem.json` (S2); the top bar's greeting is "صباح الخير" / "مساء الخير" in both products, so no override for `home_greet_afternoon`. Two shared shell tests hold the open tab's white label on the glass tile to 4.0:1 instead of 4.5 (`sync/hooks.py`): the design's sidebar starts on `#1979C1`, where it measures 4.03 - 4.17:1, and the design value is kept.

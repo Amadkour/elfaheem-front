@@ -252,7 +252,7 @@ List<MeCourseProgress> homeCourseFocus(List<MeCourseProgress> all, {List<CalEven
 
 /// Each course's first event that has not ended (declined / cancelled ones left out). Pure.
 Map<int, CalEvent> homeCourseNextEvents(List<CalEvent> events, [DateTime? nowUtc]) {
-  final now = nowUtc ?? DateTime.now().toUtc();
+  final now = nowUtc ?? AppTime.now();
   final out = <int, CalEvent>{};
   for (final e in [...events]..sort((a, b) => a.start.compareTo(b.start))) {
     final id = e.courseId;
@@ -265,7 +265,7 @@ Map<int, CalEvent> homeCourseNextEvents(List<CalEvent> events, [DateTime? nowUtc
 /// Each course's latest event that already ended (declined / cancelled ones left out): the home's rows hold today's
 /// past classes too. Pure.
 Map<int, CalEvent> homeCourseLastEvents(List<CalEvent> events, [DateTime? nowUtc]) {
-  final now = nowUtc ?? DateTime.now().toUtc();
+  final now = nowUtc ?? AppTime.now();
   final out = <int, CalEvent>{};
   for (final e in [...events]..sort((a, b) => b.end.compareTo(a.end))) {
     final id = e.courseId;
@@ -283,7 +283,7 @@ String homeNextLectureLine(MeCourseProgress x, {CalEvent? event, CalEvent? last,
   final n = x.nextLecture;
   final lectureAt = n?.scheduledAt;
   if (event != null && (n == null || lectureAt == null || event.start.isBefore(lectureAt))) {
-    final now = nowUtc ?? DateTime.now().toUtc();
+    final now = nowUtc ?? AppTime.now();
     if (!event.start.isAfter(now)) return 'home_course_live_now'.tr.replaceAll('{n}', event.title);
     return 'home_next_lecture'.tr.replaceAll('{n}', event.title) + ' · ${AppTime.dateTime(event.start)}';
   }

@@ -19,7 +19,7 @@
 library;
 
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' show ImageFilter, lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -46,22 +46,24 @@ Gradient appFieldGradient(BuildContext context, Size size) {
     radius: 1,
     colors: k.field,
     stops: const [0, .45, 1],
-    transform: _FieldEllipse(center),
+    transform: AppEllipseTransform(center, 1.1, 0.95),
   );
 }
 
-/// Stretches the field's circle into an ellipse that reaches across the window and down most of its height.
-class _FieldEllipse extends GradientTransform {
-  const _FieldEllipse(this.center);
+/// Stretches a radial gradient's circle (radius 1 = the box's shortest side) into an ellipse [fx] times the box's
+/// width across and [fy] times its height down, about [center]: CSS `radial-gradient(fx*100% fy*100% at …)`.
+class AppEllipseTransform extends GradientTransform {
+  const AppEllipseTransform(this.center, this.fx, this.fy);
 
   final Alignment center;
+  final double fx, fy;
 
   @override
   Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
     final s = bounds.shortestSide;
     if (s <= 0) return null;
     final c = center.withinRect(bounds);
-    final sx = 1.1 * bounds.width / s, sy = 0.95 * bounds.height / s;
+    final sx = fx * bounds.width / s, sy = fy * bounds.height / s;
     return Matrix4.identity()
       ..translateByDouble(c.dx, c.dy, 0, 1)
       ..scaleByDouble(sx, sy, 1, 1)
@@ -169,7 +171,10 @@ class AppFieldEars extends StatelessWidget {
   final double radius;
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
+  Widget build(BuildContext context) => context.colors.kit.gradient
+      // v11: a gradient kit has no field around the canvas, so no corners to round into it
+      ? const SizedBox.shrink()
+      : IgnorePointer(
         child: SizedBox(
           height: radius,
           child: ClipPath(clipper: _EarsClipper(radius), child: const AppFieldPaint(child: SizedBox.expand())),
@@ -400,6 +405,9 @@ double appWaveAt(double f, double n, [double phase = 0]) {
   return 0.5 - 0.5 * math.cos(2 * math.pi * n * g);
 }
 
+/// The gradient kit's phone bar blurs what scrolls under it (StuHome .k-mtop, backdrop-filter: blur(12px)).
+const double _barBlur = 12;
+
 /// One point every few px along a wave.
 const double _waveStep = 4;
 
@@ -601,10 +609,75 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
 
   double get _off => _scroll.hasClients ? math.max(0.0, _scroll.offset) : 0.0;
 
+  /// v11, a gradient kit: no field and no carve. The bar is the brand's top bar colour at 94 % with a blur, pinned
+  /// over the page; the hero under it paints its own gradient with a straight bottom edge, and the body rides up over
+  /// it. [fold] still runs 0 → 1 as the first card reaches the bar.
+  Widget _gradientHead(BuildContext context, KitSet s) {
+    final c = context.colors;
+    final top = MediaQuery.paddingOf(context).top;
+    final barH = top + (AppFoldHead.wideOf(context) ? AppDashSize.topBarWide : AppDashSize.topBarPhone);
+    final overlap = AppHeroOverlap.defaultOverlap(context);
+    Widget capped(Widget child) => Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(constraints: BoxConstraints(maxWidth: widget.maxWidth), child: child),
+        );
+    final reach = math.max(1.0, _headH - overlap - barH);
+
+    final hero = Padding(
+      padding: EdgeInsets.only(top: barH),
+      child: _SizeReport(onHeight: (h) => _measured(h + barH), child: AppHeroSurface(set: s, child: capped(widget.hero))),
+    );
+    Widget scroll = CustomScrollView(
+      controller: _scroll,
+      physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      slivers: [
+        SliverToBoxAdapter(child: AppHeroOverlap(overlap: overlap, hero: hero, body: capped(widget.body))),
+        // + the bottom padding: the phone shell's floating bar overlays the page, so the last card scrolls clear of it
+        SliverToBoxAdapter(child: SizedBox(height: widget.bottomGap + MediaQuery.paddingOf(context).bottom)),
+      ],
+    );
+    if (widget.onRefresh != null) scroll = AppRefresh(onRefresh: widget.onRefresh!, edgeOffset: barH, child: scroll);
+
+    final bar = ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: _barBlur, sigmaY: _barBlur),
+        child: ColoredBox(
+          color: c.kit.topBar.withValues(alpha: .94),
+          child: Padding(
+            padding: EdgeInsets.only(top: top),
+            child: SizedBox(
+              height: barH - top,
+              child: ChromeBar(
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(color: c.onHero),
+                  child: IconTheme.merge(
+                    data: IconThemeData(color: c.onHero),
+                    child: AnimatedBuilder(
+                      animation: _scroll,
+                      builder: (context, _) => widget.toolbar(
+                        context,
+                        _headH == 0 ? 0.0 : Curves.easeInOut.transform((_off / reach).clamp(0.0, 1.0)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return Stack(children: [
+      Positioned.fill(child: scroll),
+      Positioned(top: 0, left: 0, right: 0, child: bar),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final s = widget.set ?? AppAreaScope.of(context);
+    if (c.kit.gradient) return _gradientHead(context, s);
     final wide = AppFoldHead.wideOf(context);
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final top = MediaQuery.paddingOf(context).top;

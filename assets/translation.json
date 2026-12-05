@@ -16897,7 +16897,7 @@
   },
   "home_greet_afternoon": {
     "en": "Good afternoon",
-    "ar": "طاب يومك"
+    "ar": "مساء الخير"
   },
   "home_greet_evening": {
     "en": "Good evening",
@@ -25863,6 +25863,8 @@
   "sa_home_top_title": {"en": "Home", "ar": "الرئيسية"},
   "sa_greet_morning": {"en": "Good morning, {name}", "ar": "صباح الخير يا {name}"},
   "sa_greet_evening": {"en": "Good evening, {name}", "ar": "مساء الخير يا {name}"},
+  "time_part_am": {"en": "AM", "ar": "الصباح"},
+  "time_part_pm": {"en": "PM", "ar": "المساء"},
   "sa_home_class": {"en": "your class", "ar": "الحصة"},
   "sa_home_live_title": {"en": "Your {subject} class is live now", "ar": "حصة {subject} شغّالة الحين"},
   "sa_home_live_squiggle": {"en": "now", "ar": "الحين"},

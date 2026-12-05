@@ -31,7 +31,11 @@ The kit is built upstream as role-based tokens (upstream `docs/redesign/KIT_SPEC
 | `hot_a` | `#FF9F5A` |
 | `hot_b` | `#F2545B` |
 | `hot_fg` | `#FFFFFF` |
-| `warm_on_dark` | `#FF9F5A` |
+| `warm_on_dark` | `#FFD9A8` (v11: the StuHome greeting; kept, 3.46:1 on the `#1979C1` hero start, listed) |
+| `field_a` / `field_mid` (v11) | `#1979C1` / `#00205E` (sidebar and hero gradient, end stop `deep`) |
+| `deco_a` / `deco_b` (v11) | `#07B8EE` / `#FFC53D` |
+| `avatar_a` (v11) | `#FFB37A` (to `hot_b` `#F2545B`) |
+| `wood_a` / `wood_b` / `wood_edge` / `wood_light` / `wood_dark` (v11) | `#FBF3E8` / `#F3E4D0` / `#B98A57` / `#E6CFAA` / `#5A3418` |
 
 Dark-mode tints and inks (`*_tint_dark`, `*_ink_dark`) are derived by the upstream rule: tint = the colour at 18 % over the dark card, ink = the colour lightened to 4.6:1 on it.
 
@@ -168,3 +172,7 @@ Notes:
 - The other buttons keep white text on stops darkened to 4.6 (upstream P10). `partner` stays a gradient partner and focus ring only, never under text.
 - `text_light` / `second_text` (`app_theme.dart` `secondText` / `textLight`, the `kit_default` preset) are `#5C6986`: the lightest shade of `muted` that still reads at 4.5 on every light surface and block, so it stays quieter than `text_medium` (= `muted`).
 - The backend gets the same map through `../back/sync/kit_palette_alfaheem.json` (`py -3.12 sync/kit_palette_alfaheem.py --write-back ../back/sync/kit_palette_alfaheem.json` after a change here), and its `sync/alfaheem_seed.py` stores the market defaults (SA, Asia/Riyadh, SAR, Moyasar, `platform.digits` = `arabic_indic`) where unset.
+
+## v11 fidelity (I1, 2026-12-05)
+
+`sync/kit_palette_alfaheem.py` keeps these design values where a contrast fix would move them (`FIDELITY`, `EXEMPT`; `--check` lists each with its ratio): `areas.home.hero_a` `#1979C1`, `brand.warm_on_dark` `#FFD9A8`, the tints `warm_tint` `#FFE8D6` / `hot_tint` `#FFE3E0` / `partner_tint` `#DDF6FE` (no saturation clamp). Status live is the design coral `#F2545B` (tint `#FFE3E0`, ink `#B23A2E`), the live banner `#C81E4A` / `#F2545B` / `#FF7A59` (white on `#FF7A59` 2.57:1, the text sits on the deeper start), `hero_inks` `#7CD3F7` / `#FF9AA0` / `#FFD66B` / `#B7EB6A`. Subject text on the solid colour is kit.css `--sub-fg` (white; `#3D2700` on qudurat): white on math / chem / bio / english is 2.3 - 2.6:1 in the design itself, kept.

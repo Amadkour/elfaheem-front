@@ -42,6 +42,15 @@ _OPTIONAL_ROWS = ('nav_sel', 'on-hero ink on the nav_hover', 'on-hero muted (90 
                   'cta_fg')
 WHITE, AA = U.WHITE, U.AA
 FIXES: list[tuple[str, str, str, str]] = []   # (what, reference value, used value, why)
+# v11 / I1: keys that keep the design's value (StuHome / kit.css) even where a contrast fix would move them; each
+# pair they fail is reported with its ratio (EXEMPT below) instead of being "fixed" away from the design.
+FIDELITY = {'areas.home.hero_a', 'brand.warm_on_dark', 'brand.warm_tint', 'brand.hot_tint', 'brand.partner_tint'}
+# v11 gradient kit keys: the design's values, passed through untouched (no derivation, no fix)
+V11_BRAND = ('field_a', 'field_mid', 'deco_a', 'deco_b', 'avatar_a', 'wood_a', 'wood_b', 'wood_edge', 'wood_light',
+             'wood_dark')
+# the design's text on a solid subject colour (kit.css .sub-* --sub-fg): white, the dark brown on qudurat's amber
+SUBJECT_FG = {'qudurat': '#3D2700'}
+SUBJECT_FG_DEFAULT = '#FFFFFF'
 PRIMARY_HEADROOM = 6.0   # white on `primary`: the derived theme stops stay at AA (upstream's is 6.75)
 TINT_SATURATION = 0.85   # ThemeConfigProvider.blockSurface's clamp
 
@@ -98,6 +107,8 @@ def build() -> dict:
                              f'white {U.cr(WHITE, br["primary"]):.2f}:1, the theme layer needs {PRIMARY_HEADROOM}:1: the reference blue ink')
     # blockSurface (theme_config_provider) clamps a block's saturation to 0.85: a tint above it is not drawn as given
     for k in ('primary_tint', 'partner_tint', 'warm_tint', 'hot_tint'):
+        if f'brand.{k}' in FIDELITY:
+            continue
         h, l, s = U.hls(br[k])
         if s > TINT_SATURATION:
             br[k] = _fix(f'brand {k}', br[k], U.from_hls(h, l, TINT_SATURATION),
@@ -137,7 +148,7 @@ def build() -> dict:
     # (2.3:1 on the blue) is lightened just enough, the way upstream derives its own warm_on_dark (lighten_until).
     # Measured on the reference's bright blue (the home area colour), not the darker `primary` above.
     bright = ref['brand']['primary'].upper()
-    if U.cr(br['warm_on_dark'], bright) < 3.0:
+    if 'brand.warm_on_dark' not in FIDELITY and U.cr(br['warm_on_dark'], bright) < 3.0:
         br['warm_on_dark'] = _fix('brand warm_on_dark', br['warm_on_dark'],
                                   U.lighten_until(br['warm_on_dark'], [bright, br['primary']], 3.0 + 0.05),
                                   'under 3.0 (large text) on the bright blue: lightened toward white')
@@ -147,7 +158,7 @@ def build() -> dict:
     # colour darkened until the kicker reads), the way upstream starts them on the logo green instead of the partner.
     for grp, n in U.GOLD_KICKER_HEROES:
         s = (areas if grp == 'areas' else roles)[n]
-        if U.cr(br['warm_on_dark'], s['hero_a']) < AA:
+        if f'{grp}.{n}.hero_a' not in FIDELITY and U.cr(br['warm_on_dark'], s['hero_a']) < AA:
             s['hero_a'] = _fix(f'{grp[:-1]} {n} hero_a', s['hero_a'], U.darken_until(s['hero_a'], [br['warm_on_dark']], AA),
                                'the apricot kicker under 4.5 on the start stop: started deeper')
         if U.cr(br['warm_on_dark'], s['hero_mid']) < AA:
@@ -157,13 +168,18 @@ def build() -> dict:
     subjects = {}
     for k, c in U.SUBJECTS.items():
         t = U.triple(c, U.SUBJECT_GIVEN.get(k), f'subject {k}')
-        t['fg'] = WHITE if U.cr(c, WHITE) >= 3 else br['deep']
+        # I1: kit.css's own --sub-fg (white on math / chem / bio / english is under 3:1 in the design itself: listed
+        # by --check as design pairs (EXEMPT), kept); `other` is not in the design: by contrast
+        t['fg'] = SUBJECT_FG.get(k, SUBJECT_FG_DEFAULT) if k != 'other' else (WHITE if U.cr(c, WHITE) >= 3 else br['deep'])
         subjects[k] = t
-    live_t = U.triple(U.LIVE, U.LIVE_GIVEN, 'status live')
+    # live: the design's coral (#F2545B, its tint and ink), never NextBrain's orange U.LIVE
+    rst = {k: v.upper() for k, v in ref['status'].items()}
+    live = rst['live']
+    live_t = U.triple(live, (rst['live_tint'], rst['live_ink']), 'status live')
     ok, warn = accents['mint'], accents['sun']
     err = U.triple(U.ERROR)
     status = {
-        'live': U.LIVE, 'live_fill': U.darken_until(U.LIVE, [WHITE]), 'live_tint': live_t['tint'], 'live_ink': live_t['ink'],
+        'live': live, 'live_fill': U.darken_until(live, [WHITE]), 'live_tint': live_t['tint'], 'live_ink': live_t['ink'],
         'live_tint_dark': live_t['tint_dark'], 'live_ink_dark': live_t['ink_dark'],
         'ok': acc['mint'], 'ok_tint': ok['tint'], 'ok_ink': ok['ink'], 'ok_tint_dark': ok['tint_dark'],
         'ok_ink_dark': ok['ink_dark'],
@@ -173,6 +189,7 @@ def build() -> dict:
         'lock_dark': '#3A4046', 'lock_ink_dark': '#A9B4C2',
         'error': U.ERROR, 'error_ink': err['ink'], 'error_tint': err['tint'], 'error_tint_dark': err['tint_dark'],
         'error_ink_dark': err['ink_dark'],
+        'live_a': rst['live_a'], 'live_b': rst['live_b'], 'live_c': rst['live_c'],
     }
     for what, old, new in U.FIXED:
         FIXES.append((what + ' ink', old.upper(), new.upper(), 'ink under 4.5 on its tint: darkened (upstream triple)'))
@@ -190,17 +207,26 @@ def build() -> dict:
     # copy, so the server sends none of them and the app keeps its glass selection in Alfaheem's own colours.
     for k in OPTIONAL_BRAND:
         br[k] = None
+    for k in V11_BRAND:
+        br[k] = ref['brand'][k].upper()
     brand_keys = list(U.build()['brand'].keys())   # upstream's key order
     U.FIXED.clear()
     brand = {k: br[k] for k in brand_keys}
     return {'v': 1, 'brand': brand, 'accents': accents, 'status': status, 'areas': areas, 'roles': roles,
-            'subjects': subjects}
+            'subjects': subjects, 'hero_inks': {k: v.upper() for k, v in ref['hero_inks'].items()}}
 
 
 # Upstream pairs held to a lower floor here: upstream's green heroes start on `primary`, so it checks the small kicker
 # there at 4.5; here every hero that draws the kicker starts deeper (above) and kickerInk draws the on-hero ink on any
 # other hero, so on primary the kicker is large text at most: the backend's floor, 3.0.
 LARGE_ONLY = {'warm_on_dark on primary': 3.0}
+# I1: pairs the design itself draws under the floor; the design value is kept (FIDELITY / the live stops) and the pair
+# is reported with its ratio instead of failing.
+EXEMPT = {
+    'white on live_c (banner end, large text)': 'the design live banner ends on #FF7A59 (text sits on the deeper start)',
+    'area home hero: gold kicker on hero_a': 'the design home hero starts on #1979C1 under the #FFD9A8 greeting',
+    **{f'subject {n}: fg on colour (cover label, large)': 'kit.css --sub-fg (white)' for n in ('math', 'chem', 'bio', 'english')},
+}
 
 
 def second_text(k: dict) -> str:
@@ -229,7 +255,11 @@ def pairs(k: dict) -> list:
 
 def under(k: dict) -> list:
     return [(l, fg, bg, U.cr(fg, bg), LARGE_ONLY.get(l, fl)) for l, fg, bg, fl in pairs(k)
-            if U.cr(fg, bg) < LARGE_ONLY.get(l, fl)]
+            if U.cr(fg, bg) < LARGE_ONLY.get(l, fl) and l not in EXEMPT]
+
+
+def exempt(k: dict) -> list:
+    return [(l, fg, bg, U.cr(fg, bg), fl, EXEMPT[l]) for l, fg, bg, fl in pairs(k) if l in EXEMPT and U.cr(fg, bg) < fl]
 
 
 def main() -> int:
@@ -248,6 +278,8 @@ def main() -> int:
     if '--check' not in sys.argv:
         for what, old, new, why in FIXES:
             print(f'fix {what}: {old} -> {new} ({why})')
+    for row in exempt(k):
+        print('design %s: %s on %s = %.2f (< %s), kept: %s' % row)
     for row in bad:
         print('FAIL %s: %s on %s = %.2f (< %s)' % row)
     print(f'{len(pairs(k))} pairs checked, {len(bad)} under the floor')

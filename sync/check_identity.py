@@ -128,7 +128,10 @@ def kit_leftovers(bad: list[str]) -> None:
     from kit_palette_alfaheem import U, build, under  # noqa: PLC0415
     ours = build()
     shared = {v for grp in ('accents', 'subjects', 'status') for v in _leaves(ours[grp])}
-    theirs = {v.lstrip('#').upper() for v in U.build()['brand'].values()} - {v.lstrip('#').upper() for v in shared}
+    up = U.build()['brand']
+    # a brand role both products give the same design value (v11: the wood shelf) is shared, not a leftover
+    shared |= {v for k, v in ours['brand'].items() if v and (up.get(k) or '').upper() == v.upper()}
+    theirs = {v.lstrip('#').upper() for v in up.values() if v} - {v.lstrip('#').upper() for v in shared}
     theirs -= {'FFFFFF'}
     for rel in KIT_FILES:
         text = _read_lf(rel) or ''

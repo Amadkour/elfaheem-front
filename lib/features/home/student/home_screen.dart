@@ -50,6 +50,7 @@ import 'package:flutter_education_app/design/boot_splash.dart' show SplashState;
 import 'package:flutter_education_app/design/calendar_entry.dart' show ChatEntryIcon;
 import 'package:flutter_education_app/design/context_switcher.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
+import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/design/home_a2.dart';
 import 'package:flutter_education_app/design/sync_status_chip.dart' show SyncStatusChip;
 import 'package:flutter_education_app/core/offline/sync/sync_status.dart' show SyncStatus;
@@ -85,6 +86,7 @@ import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart' show ThemeConfigX;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry;
@@ -213,7 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
               // room above the greeting (as the other homes' HomeA2Layout): at the scroll view's top edge a phone
               // clipped the title's tall Arabic glyphs
               return Padding(
-                padding: const EdgeInsets.fromLTRB(kStudentHomeInset, AppSpace.sm, kStudentHomeInset, 0),
+                padding: const EdgeInsets.fromLTRB(AppSpace.ml, AppSpace.sm, AppSpace.ml, 0),
                 child: StudentGreeting(
                   name: guest ? 'guest_name'.tr : _firstOr(user?.name, 'sir'.tr),
                   subline: guest
@@ -281,7 +283,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   line: studentHeroLine(
                       live: svc.liveNow, featured: featured, guest: guest, courses: home?.coursesProgress ?? const []),
                   // what comes after the live class / next today ("Then the functions quiz, it closes at 9 PM")
-                  daySummary: guest ? null : studentHeroSubline(home, DateTime.now().toUtc(), live: svc.liveNow.isNotEmpty),
+                  daySummary: guest ? null : studentHeroSubline(home, AppTime.now(), live: svc.liveNow.isNotEmpty),
                   onTab: _tab,
                 ),
               );
@@ -334,12 +336,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     const SizedBox(height: AppSpace.md),
                     // a wide window has the search in the shell's top bar (Ctrl K): the body's box would repeat it
-                    if (phone) search(padding: const EdgeInsets.symmetric(horizontal: kStudentHomeInset)),
+                    if (phone)
+                      Builder(builder: (context) => search(padding: EdgeInsets.symmetric(horizontal: _homeInset(context)))),
                     // a guest's subjects (Stu1Public?screen=guesthome): the same tiles as Explore, from the catalogue
                     if (guest)
                       Consumer<CategoriesProvider>(
                         builder: (context, cats, _) => Padding(
-                          padding: const EdgeInsets.fromLTRB(kStudentHomeInset, AppSpace.md, kStudentHomeInset, 0),
+                          padding: EdgeInsets.fromLTRB(_homeInset(context), AppSpace.md, _homeInset(context), 0),
                           child: SubjectsCard(
                             categories: cats.categories,
                             max: 6,
@@ -363,6 +366,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     slivers: [
                       SliverToBoxAdapter(
                         child: AppHeroOverlap(
+                          overlap: StuHome.overlapWide,
                           hero: hero,
                           body: Align(
                             alignment: Alignment.topCenter,
@@ -421,6 +425,8 @@ class _HomeScreenState extends State<HomeScreen> {
       // the personal home runs edge to edge: its green head meets both sides of the page (the owner, D-1900 v7);
       // its body keeps the home's width inside. Organization mode keeps the card.
       useWebCard: AppModeController.instance.isOrg,
+      // a gradient kit: the personal home sits on the flat page colour (no lattice, StuHome); org mode keeps the canvas
+      background: !AppModeController.instance.isOrg && context.colors.kit.gradient ? context.colors.background : null,
       maxWith: homeCardWidth(area.maxWidth),
       child: ListenableBuilder(
         listenable: Listenable.merge([homeTabs, AppModeController.instance]),
@@ -521,7 +527,7 @@ String? orgModeDaySummary(MeHome? home, AppModeController ctl, int liveRooms, [D
 /// Pure part of [orgModeDaySummary]: the overview [entry], the organization's [today] and its inbox preview rows.
 String orgDaySummaryOf(Map<String, dynamic> entry, List<CalEvent> today, List<Map<String, dynamic>> inbox, int liveRooms,
     [DateTime? nowUtc]) {
-  final now = nowUtc ?? DateTime.now().toUtc();
+  final now = nowUtc ?? AppTime.now();
   final todo = meHomeMap(entry['todo']);
   final ap = meHomeMap(entry['approvals']);
   final manages = entry['manage'] != null;
@@ -543,7 +549,7 @@ String orgDaySummaryOf(Map<String, dynamic> entry, List<CalEvent> today, List<Ma
 /// Null while nothing is loaded.
 String? studentDaySummary(MeHome? home, int liveRooms, [DateTime? nowUtc, int orgWaiting = 0]) {
   if (home == null) return null;
-  final now = nowUtc ?? DateTime.now().toUtc();
+  final now = nowUtc ?? AppTime.now();
   final today = home.today.where((e) => !e.declined).toList();
   final running = today.where((e) => !e.start.isAfter(now) && e.end.isAfter(now)).length;
   final next = today.where((e) => e.start.isAfter(now)).firstOrNull;
@@ -623,14 +629,19 @@ class StudentHomeBody extends StatelessWidget {
   final Widget? feeds;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => _HomeInset(inset: studentHomeInset(box.maxWidth), child: _content(context)),
+      );
+
+  Widget _content(BuildContext context) {
+    final inset = _homeInset(context);
     if (data.guest) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const HomeEntrance(
+        HomeEntrance(
           index: 1,
           child: ParentComponent(
-            key: ValueKey('student_home.upcoming_banner'),
-            child: Padding(padding: EdgeInsets.symmetric(horizontal: kStudentHomeInset), child: GuestPromoCard()),
+            key: const ValueKey('student_home.upcoming_banner'),
+            child: Padding(padding: EdgeInsets.symmetric(horizontal: inset), child: const GuestPromoCard()),
           ),
         ),
         AppSpace.gapMd,
@@ -643,7 +654,7 @@ class StudentHomeBody extends StatelessWidget {
         if (data.error != null && !data.loading)
           ErrorRetry(message: data.error!, onRetry: onRetry ?? () {})
         else
-          const AppListSkeleton(items: 6, padding: EdgeInsets.symmetric(horizontal: kStudentHomeInset)),
+          AppListSkeleton(items: 6, padding: EdgeInsets.symmetric(horizontal: inset)),
         AppSpace.gapMd,
         ?feeds,
       ]);
@@ -654,6 +665,17 @@ class StudentHomeBody extends StatelessWidget {
     );
   }
 }
+
+/// The body's side inset for this subtree (28 wide, 12 on a phone), set by [StudentHomeBody] from its own width.
+class _HomeInset extends InheritedWidget {
+  const _HomeInset({required this.inset, required super.child});
+  final double inset;
+
+  @override
+  bool updateShouldNotify(_HomeInset old) => old.inset != inset;
+}
+
+double _homeInset(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_HomeInset>()?.inset ?? kStudentHomeInset;
 
 /// Rebuilds every 30 s so the countdown and the "done" states stay true; a fixed clock never ticks (tests).
 class _HomeClock extends StatefulWidget {
@@ -681,7 +703,7 @@ class _HomeClockState extends State<_HomeClock> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, widget.fixed ?? DateTime.now().toUtc());
+  Widget build(BuildContext context) => widget.builder(context, widget.fixed ?? AppTime.now());
 }
 
 class _Sections extends StatelessWidget {
@@ -795,7 +817,10 @@ class _Sections extends StatelessWidget {
         ? null
         : StudentShelfCard(
             key: const ValueKey('home.library'),
-            books: [for (final b in books) StudentShelfBook(title: b.title, onOpen: () => openStoreShelfBook(context, b))],
+            books: [
+              for (final b in books)
+                StudentShelfBook(title: b.title, percent: _libraryPercent(home.library, b.id), onOpen: () => openStoreShelfBook(context, b)),
+            ],
             onStore: _studentTabOn('store')
                 ? () => body.onTab('store')
                 : () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -835,14 +860,18 @@ class _Sections extends StatelessWidget {
     ];
     final side = <Widget>[HomeEntrance(index: 1, child: queue), HomeEntrance(index: 2, child: today), ?inbox, ?champion];
 
+    // StuHome: the gap between blocks is 18 (phone 14); the web grid is `1fr | 340`
+    final gap = wide ? StuHome.gapWide : StuHome.gapPhone;
     List<Widget> spaced(List<Widget> xs) => [
-          for (var i = 0; i < xs.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.md), xs[i]],
+          for (var i = 0; i < xs.length; i++) ...[if (i > 0) SizedBox(height: gap), xs[i]],
         ];
     final Widget work = wide
         ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(flex: 2, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced(main))),
-            const SizedBox(width: AppSpace.ml),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced(side))),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced(main))),
+            SizedBox(width: gap),
+            SizedBox(
+                width: StuHome.sideColumn,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced(side))),
           ])
         // a phone: live, continue, needs you, today, library, then the rest
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced([
@@ -854,11 +883,11 @@ class _Sections extends StatelessWidget {
           ]));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: kStudentHomeInset),
+        padding: EdgeInsets.symmetric(horizontal: _homeInset(context)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (final b in banners) ...[b, const SizedBox(height: AppSpace.md)],
+          for (final b in banners) ...[b, SizedBox(height: gap)],
           work,
-          const SizedBox(height: AppSpace.lg),
+          SizedBox(height: wide ? StuHome.bodyBottomWide : StuHome.bodyBottomPhone),
         ]),
       ),
       ?body.feeds,
@@ -931,6 +960,18 @@ List<Widget> studentHomeStatCards(MeHome home, ValueChanged<String> onTab) {
     ];
 }
 
+/// A shelf book's reading progress 0..100 from /me/home's `library` entry [id] (`percent` / `progress` / `read_percent`);
+/// 0 when the payload carries none (today's server does not send it yet).
+int _libraryPercent(List<Map<String, dynamic>> library, int id) {
+  for (final m in library) {
+    if (meHomeInt(m['id'], -1) != id) continue;
+    for (final k in const ['percent', 'progress', 'read_percent']) {
+      if (m[k] != null) return meHomeInt(m[k]).clamp(0, 100);
+    }
+  }
+  return 0;
+}
+
 /// Whether the student dashboard shows the tab [label]: the shell removes `student_tab_<label>` (dashboard_screen).
 bool _studentTabOn(String label) => !AppConfig.disableList.contains('student_tab_$label');
 
@@ -947,9 +988,12 @@ class _Feeds extends StatelessWidget {
     final guest = GuestState.active;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // ── Featured (ads) — after personal content, never above the greeting
-      const HomeAdsSlider(padding: EdgeInsets.fromLTRB(kStudentHomeInset, AppSpace.xxs, kStudentHomeInset, AppSpace.md)), // the sections' inset
+      HomeAdsSlider(padding: EdgeInsets.fromLTRB(_homeInset(context), AppSpace.xxs, _homeInset(context), AppSpace.md)), // the sections' inset
       // ── Organizations (join a university / faculty)
-      if (!guest) const ParentComponent(key: ValueKey('student_home.org'), child: Padding(padding: EdgeInsets.symmetric(horizontal: kStudentHomeInset), child: HomeOrgMix())),
+      if (!guest)
+        ParentComponent(
+            key: const ValueKey('student_home.org'),
+            child: Padding(padding: EdgeInsets.symmetric(horizontal: _homeInset(context)), child: const HomeOrgMix())),
       // ── the marketing call (GET /teacher/student-dashboard): other courses · categories · best teachers
       Consumer<HomeProvider>(builder: (context, provider, _) => _MarketingFeeds(provider: provider, guest: guest)),
     ]);
@@ -964,8 +1008,8 @@ class _MarketingFeeds extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (provider.isLoading && !provider.hasData) {
-      return const Padding(
-          padding: EdgeInsets.only(top: AppSpace.sm), child: AppListSkeleton(items: 2, padding: EdgeInsets.symmetric(horizontal: kStudentHomeInset)));
+      return Padding(
+          padding: const EdgeInsets.only(top: AppSpace.sm), child: AppListSkeleton(items: 2, padding: EdgeInsets.symmetric(horizontal: _homeInset(context))));
     }
     final categories = context.read<CategoriesProvider>().categories;
     // every feed uses the home's section title; an empty feed draws nothing (no empty box below the fold)
@@ -1020,16 +1064,16 @@ class _MarketingFeeds extends StatelessWidget {
               ),
               const SizedBox(height: AppSpace.sm),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: kStudentHomeInset),
+                padding: EdgeInsets.symmetric(horizontal: _homeInset(context)),
                 // the count is the server's total for these filters (the strip shows the first few)
                 child: bar(resultCount: filters.isEmpty || provider.filtering ? null : provider.otherCoursesTotal),
               ),
               const SizedBox(height: AppSpace.sm),
               if (provider.filtering && shown.isEmpty)
-                const AppListSkeleton(items: 1, padding: EdgeInsets.symmetric(horizontal: kStudentHomeInset))
+                AppListSkeleton(items: 1, padding: EdgeInsets.symmetric(horizontal: _homeInset(context)))
               else if (shown.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: kStudentHomeInset, vertical: AppSpace.sm),
+                  padding: EdgeInsets.symmetric(horizontal: _homeInset(context), vertical: AppSpace.sm),
                   child: CourseFilterEmpty(filters: filters, onChanged: provider.applyHomeFilters, compact: true),
                 )
               else
