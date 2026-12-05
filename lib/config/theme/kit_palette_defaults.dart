@@ -54,6 +54,14 @@ const KitPalette kKitPaletteDefaults = KitPalette(
     cta: Color(0xFFFF8A2B),
     ctaHover: Color(0xFFFFAC68),
     ctaFg: Color(0xFF052A33),
+    fieldA: Color(0xFF13707E),
+    fieldMid: Color(0xFF0A4652),
+    decoA: Color(0xFF5FB3C0),
+    decoB: Color(0xFFFF8A2B),
+    avatarA: Color(0xFFFFA45A),
+    woodA: Color(0xFFFBF3E8),
+    woodB: Color(0xFFF3E4D0),
+    woodEdge: Color(0xFFB98A57),
   ),
   accents: {
     'sun': KitTriple(
@@ -125,6 +133,9 @@ const KitPalette kKitPaletteDefaults = KitPalette(
     errorTint: Color(0xFFF6E4DD),
     errorTintDark: Color(0xFF362119),
     errorInkDark: Color(0xFFD37650),
+    liveA: Color(0xFF9A3A0F),
+    liveB: Color(0xFFC94F14),
+    liveC: Color(0xFFE8641A),
   ),
   areas: {
     'home': KitAccentSet(
@@ -414,5 +425,11 @@ const KitPalette kKitPaletteDefaults = KitPalette(
       inkDark: Color(0xFF8591A3),
       fg: Color(0xFFFFFFFF),
     ),
+  },
+  heroInks: {
+    'courses': Color(0xFF7CD3F7),
+    'today': Color(0xFFFF9AA0),
+    'progress': Color(0xFFFFD66B),
+    'streak': Color(0xFFB7EB6A),
   },
 );

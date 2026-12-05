@@ -46,7 +46,15 @@
     "glow_b": "#FF8A2B",
     "cta": "#FF8A2B",
     "cta_hover": "#FFAC68",
-    "cta_fg": "#052A33"
+    "cta_fg": "#052A33",
+    "field_a": "#13707E",
+    "field_mid": "#0A4652",
+    "deco_a": "#5FB3C0",
+    "deco_b": "#FF8A2B",
+    "avatar_a": "#FFA45A",
+    "wood_a": "#FBF3E8",
+    "wood_b": "#F3E4D0",
+    "wood_edge": "#B98A57"
   },
   "accents": {
     "sun": {
@@ -117,7 +125,10 @@
     "error_ink": "#B73D0B",
     "error_tint": "#F6E4DD",
     "error_tint_dark": "#362119",
-    "error_ink_dark": "#D37650"
+    "error_ink_dark": "#D37650",
+    "live_a": "#9A3A0F",
+    "live_b": "#C94F14",
+    "live_c": "#E8641A"
   },
   "areas": {
     "home": {
@@ -407,5 +418,11 @@
       "ink_dark": "#8591A3",
       "fg": "#FFFFFF"
     }
+  },
+  "hero_inks": {
+    "courses": "#7CD3F7",
+    "today": "#FF9AA0",
+    "progress": "#FFD66B",
+    "streak": "#B7EB6A"
   }
 }

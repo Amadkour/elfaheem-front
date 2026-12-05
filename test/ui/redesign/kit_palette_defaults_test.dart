@@ -70,4 +70,25 @@ void main() {
     final again = KitPalette.fromJson(kKitPaletteDefaults.toJson(), fallback: kKitPaletteDefaults);
     expect(again.toJson(), kKitPaletteDefaults.toJson());
   });
+
+  test('the gradient kit: both field keys set; a palette with its own primary and none of them stays flat', () {
+    const k = KitColors(kKitPaletteDefaults, dark: false);
+    expect(k.gradient, isTrue);
+    expect(k.field, [kKitPaletteDefaults.brand.fieldA, kKitPaletteDefaults.brand.fieldMid, kKitPaletteDefaults.brand.deep]);
+    expect(k.navSel, isNull);
+    expect(k.navSelFg, isNull);
+    expect(k.navIconOn, kKitPaletteDefaults.brand.decoA);
+    expect(k.area(AppArea.home).heroStops.toSet().length, 3);
+    expect(k.liveBanner, isNotNull);
+    expect(k.heroInk('courses'), kKitPaletteDefaults.heroInks['courses']);
+    expect(k.avatar.colors, [kKitPaletteDefaults.brand.avatarA, kKitPaletteDefaults.brand.hotB]);
+
+    final flat = KitColors(
+        KitPalette.fromJson({'brand': {'primary': '#112233'}}, fallback: kKitPaletteDefaults),
+        dark: false);
+    expect(flat.gradient, isFalse);
+    expect(flat.field.toSet().length, 1);
+    expect(flat.decoA, flat.partner);
+    expect(flat.wood.edge, const Color(0xFFB98A57));
+  });
 }
