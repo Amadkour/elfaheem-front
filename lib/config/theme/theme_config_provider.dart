@@ -73,6 +73,9 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   /// The app's provider (the last one made), for [accountChanged] from code that has no context.
   static ThemeConfigProvider? _live;
 
+  /// Whether the app is in dark mode now, for painters that have no context (false before the provider exists).
+  static bool get liveDark => _live?.isDark ?? false;
+
   /// The account the last theme request was made for ('guest' when signed out / guest mode), null before the first.
   String? _fetchedFor;
 

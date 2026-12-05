@@ -12,7 +12,8 @@
 // (app_logo_loader.dart) and the boot splash (boot_splash.dart) draw it unchanged. One ink ([primary] == [accent],
 // e.g. on a hero) paints the logo in that ink, in tones: the dark graduates and stars solid, the lighter book fainter,
 // so the figures still read on the book. [disc] adds the white disc the splash art puts behind the
-// logo (sync/gen_brand_assets.py splash_art()), so the boot splash's first frame equals the native splash.
+// logo (sync/gen_brand_assets.py splash_art()), so the boot splash's first frame equals the native splash. In dark
+// mode the in-app loader (two colours, no [disc]) sits on a light disc of its own: the navy logo is lost on a dark page.
 //
 // The picture is decoded once (assets/images/loader_mark.png, written by sync/gen_brand_assets.py); a painter made
 // before it is ready repaints itself when it arrives. [AppLogoPainter.precache] waits for it (tests, early start-up).
@@ -25,6 +26,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/material.dart' show Colors;
 import 'package:flutter/widgets.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 /// The decoded logo, shared by every painter.
 abstract final class _LogoImage {
@@ -58,7 +60,8 @@ class AppLogoPainter extends CustomPainter {
     this.ghost = 0,
     this.disc = false,
     Listenable? repaint,
-  }) : super(repaint: repaint == null ? _LogoImage.image : Listenable.merge([repaint, _LogoImage.image])) {
+  })  : night = ThemeConfigProvider.liveDark,
+        super(repaint: repaint == null ? _LogoImage.image : Listenable.merge([repaint, _LogoImage.image])) {
     if (_LogoImage.image.value == null) unawaited(_LogoImage.load());
   }
 
@@ -67,6 +70,9 @@ class AppLogoPainter extends CustomPainter {
 
   /// The white disc of the splash art behind the logo (the box is then the disc's square).
   final bool disc;
+
+  /// The app was dark when this painter was made (the loader makes one per frame, so a switch shows at once).
+  final bool night;
 
   /// Waits until the logo picture is decoded.
   static Future<void> precache() => _LogoImage.load();
@@ -82,6 +88,13 @@ class AppLogoPainter extends CustomPainter {
       canvas.drawCircle(d.center, side / 2, Paint()..color = Colors.white); // the splash art's disc (artwork, not UI)
       logo = Rect.fromLTWH(d.left + _logoInDisc.left * side, d.top + _logoInDisc.top * side,
           _logoInDisc.width * side, _logoInDisc.height * side);
+    } else if (night && primary != accent) {
+      // dark mode: a light disc of the box's side, the logo 72 % of it high (its empty corners may touch the rim)
+      final side = math.min(size.width, size.height);
+      canvas.drawCircle(box.center, side / 2, Paint()..color = const Color(0xFFF7F4EC)); // warm white (artwork)
+      const aspect = 237 / 270;
+      final tall = side * 0.72;
+      logo = Rect.fromCenter(center: box.center, width: tall * aspect, height: tall);
     } else {
       const aspect = 237 / 270;
       final w = math.min(size.width, size.height * aspect);
@@ -146,5 +159,6 @@ class AppLogoPainter extends CustomPainter {
       old.head != head ||
       old.tail != tail ||
       old.ghost != ghost ||
-      old.disc != disc;
+      old.disc != disc ||
+      old.night != night;
 }
