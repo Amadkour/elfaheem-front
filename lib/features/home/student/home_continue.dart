@@ -18,14 +18,18 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/home/me_home.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/home_kit.dart' show homeIsWide;
+import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/calendar/calendar_models.dart' show CalEvent;
 import 'package:flutter_education_app/features/home/student/home_event_rows.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
-/// The home kit's side inset (its sections, header and cards sit 20 px from the page edge): the student's own blocks
-/// line up with them.
-const double kStudentHomeInset = AppSpace.md + AppSpace.xxs;
+/// The student home body's side inset on a phone (StuHome: 12). A wide window uses [studentHomeInset].
+const double kStudentHomeInset = StuHome.bodyInsetPhone;
+
+/// The body's side inset for a body [width]: 28 on a wide window, 12 on a phone (StuHome `bodyInset*`).
+double studentHomeInset(double width) => homeIsWide(width) ? StuHome.bodyInsetWide : StuHome.bodyInsetPhone;
 
 /// The course the "Continue learning" block offers: the first course of [homeCourseFocus] that is not finished, or
 /// null (no course, or every course done). Pure.

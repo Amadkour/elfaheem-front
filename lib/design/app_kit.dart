@@ -77,6 +77,7 @@ import 'app_side_sheet.dart' show appScrimColor, AppSheetMode;
 import 'app_chips.dart';
 import 'app_tiles.dart';
 import 'app_tokens.dart';
+import 'stu_home_tokens.dart';
 import '../core/app_digits.dart';
 import '../features/admin/admin_common.dart' as admin;
 import '../features/org/org_ui.dart' as org;
@@ -396,7 +397,7 @@ class AppCard extends StatelessWidget {
           // Flexible: a long action shrinks on a 320 px phone instead of overflowing; a short one keeps its size.
           if (action != null) ...[AppSpace.gapSm, action is Flexible ? action! : Flexible(child: action!)],
         ]),
-        const SizedBox(height: AppSpace.sm + AppSpace.xxs / 2),
+        const SizedBox(height: StuHome.cardInnerGap),
         child,
       ]);
     }
@@ -406,7 +407,11 @@ class AppCard extends StatelessWidget {
         child: IconTheme.merge(data: IconThemeData(color: c.onHero), child: content),
       );
     }
-    final pad = padding ?? (width < Breakpoints.mobile ? AppSpace.card : AppSpace.cardWide);
+    // the design's card (StuHome): padding 20 (phone 16), inner gap 14, no border in light mode under a gradient kit
+    final pad = padding ??
+        (width < Breakpoints.mobile
+            ? const EdgeInsets.all(StuHome.cardPadPhone)
+            : const EdgeInsets.all(StuHome.cardPadWide));
     Widget body = Padding(padding: pad, child: content);
     if (busy) {
       // D-1937: a thin ring in the top-end corner; the content keeps its place
@@ -427,8 +432,11 @@ class AppCard extends StatelessWidget {
       case AppCardVariant.raised:
         deco = BoxDecoration(color: c.cardBg, borderRadius: radius);
       case AppCardVariant.flat:
+        final borderless = kit.gradient && AppAreaScope.playful(context) && Theme.of(context).brightness == Brightness.light;
         deco = BoxDecoration(
-            color: c.cardBg, borderRadius: radius, border: Border.all(color: kit.line, width: AppBorder.strong));
+            color: c.cardBg,
+            borderRadius: radius,
+            border: borderless ? null : Border.all(color: kit.line, width: AppBorder.strong));
       case AppCardVariant.tint:
         deco = BoxDecoration(
           gradient: LinearGradient(

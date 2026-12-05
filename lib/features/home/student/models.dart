@@ -11,6 +11,7 @@ import 'package:flutter_education_app/features/courses/category/model.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/features/courses/course_scope.dart' show CourseOrg;
 import 'package:flutter_education_app/features/courses/course_setup.dart';
+import 'package:flutter_education_app/core/app_time.dart' show AppTime;
 
 export 'package:flutter_education_app/features/courses/discount_info.dart';
 
@@ -141,7 +142,7 @@ class SessionModel {
   String get scheduledLabel {
     if (scheduledAt == null) return '';
     try {
-      final dt = scheduledAt ?? DateTime.now();
+      final dt = scheduledAt ?? AppTime.now();
       return '${dt.day}/${dt.month}  ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
     } catch (_) {
       return scheduledAt!.timeZoneName;
@@ -166,7 +167,7 @@ class SessionModel {
     scheduledAt: sessionInstantUtc(j['scheduled_at']),
     createdAt: j['created_at'] != null
         ? (j['created_at'] as String).toLocalSaTime
-        : DateTime.now(),
+        : AppTime.now().toLocal(),
     recordingUrl: j['recording_url'] as String? ?? '',
     recordingStatus: j['recording_status'] as String? ?? '',
     totalMaterial: j['total_materials'] as int? ?? 0,
@@ -317,7 +318,7 @@ class TeacherSessionItem {
       scheduledAt: sessionInstantUtc(j['scheduled_at']),
       createdAt: j['created_at'] != null
           ? (j['created_at'] as String).toLocalSaTime
-          : DateTime.now(),
+          : AppTime.now().toLocal(),
       durationMinutes: j['duration_minutes'] as int? ?? 0,
       order: j['order'] as int? ?? 0,
       isLiveActive: j['is_live_active'] as bool? ?? false,
