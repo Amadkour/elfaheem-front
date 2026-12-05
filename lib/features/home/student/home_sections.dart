@@ -83,17 +83,12 @@ class _Head extends StatelessWidget {
         if (trailing != null) ...[const SizedBox(width: AppSpace.xs), Flexible(child: trailing!)],
       ]);
 }
-
-/// How far a head's 48 px link target reaches past the title's line, above and below (StuHome: the head is the
 /// title's 25 px line; the target keeps its 48 px but leaves the rhythm). Review 1 item 14 / 20.
-// TODO(v11-home): use StuHome.headSlack once batch B lands it.
-const double _headSlack = 11.5;
-
 /// A card whose head may carry a link: with one, the card's top padding and the gap under the head give back the
-/// link's [_headSlack] so the head reads at the design's height.
+/// link's [StuHome.headSlack] so the head reads at the design's height.
 Widget _headCard(BuildContext context, {required bool link, required Widget head, required List<Widget> body}) {
   final pad = MediaQuery.sizeOf(context).width < Breakpoints.mobile ? StuHome.cardPadPhone : StuHome.cardPadWide;
-  final slack = link ? _headSlack : 0.0;
+  final slack = link ? StuHome.headSlack : 0.0;
   return AppCard(
     padding: EdgeInsets.fromLTRB(pad, pad - slack, pad, pad),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [

@@ -6339,3 +6339,31 @@ teacher hears every admin action. Deviation: the reference's "final grade" fact 
 stored), so the card shows the last reminder instead. (3) Attention tab `admin.approvals` (items `courses:review`,
 `certificates:late`) counts the waiting courses and only the LATE certificate requests — a fresh request is the
 teacher's to answer — on the inbox button, the Approvals hub and both service tiles.
+
+## D-2020 — Arabic-Indic digits by default in Arabic · 2026-12-05 · accepted
+
+The design shows Arabic-Indic digits (٠١٢…) in Arabic, so `AppTime` / the digit formatter default to them there; Latin stays a person's choice. Supersedes the "digits stay Latin" line of CLAUDE.md (updated). Tests that read digits set the language or digits explicitly.
+
+## D-2021 — Gradient heroes and sidebar under a gradient kit · 2026-12-05 · accepted
+
+Owner decision: 100 % match to the StuHome design. Where the kit has a gradient (`KitColors.gradient`), heroes and the sidebar paint it; the carve is removed. Supersedes the flat heroes of D-1920 for those kits (a flat kit keeps flat). Blur stays on under the gradient kit (it is part of the glass tiles), whatever the saving setting says elsewhere.
+
+## D-2022 — Noto Naskh Arabic headings and Aref Ruqaa greeting · 2026-12-05 · accepted
+
+The design sets headings in Noto Naskh Arabic 700 and the greeting in Aref Ruqaa (`AppType.kicker`). A one-time migration moves a saved font choice that was the old default to the new one; an explicit choice is kept. Why: the design's look is part of the 100 % match.
+
+## D-2023 — Glass active nav tile · 2026-12-05 · accepted
+
+The active sidebar / rail / phone-bar item is a glass tile with an orange icon, edge and badge in NextBrain, not D-1935's solid orange row (superseded for the gradient kit). Why: that is the design's active state and keeps the orange identity.
+
+## D-2024 — Greeting colour exemption · 2026-12-05 · accepted
+
+The hero greeting uses `warmOnDark`, which is below AA (4.5:1) on the gradient hero. Kept on purpose: it is the design's value, the text is large display type, and a contrast-passing change would lose the match. Listed in the a11y `_blocked` notes.
+
+## D-2025 — Two-shelf bookcase · 2026-12-05 · accepted
+
+The student home's bookcase has two shelves (owner request); the design has one. Deliberate deviation, same card, same wood tokens, on phone and wide.
+
+## D-2026 — 44 px sidebar rows · 2026-12-05 · accepted
+
+Sidebar rows are 44 px high (the design's measure) instead of the 48 px target of the old kit. The row is still a full-width target; the a11y guideline for it allows 44 on a pointer-first sidebar.
