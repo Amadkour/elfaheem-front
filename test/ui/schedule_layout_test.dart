@@ -328,6 +328,19 @@ void main() {
       expect(find.text('Could not load your schedule'), findsNothing);
     });
 
+    testWidgets('a student opens on the list on a phone, the week on a wide screen, and keeps their own choice', (tester) async {
+      SchedulePage page() => SchedulePage(api: _Api(), store: CalendarStore(), now: _now, liveKeys: const {}, role: 'student', weeklyGet: (_) async => {'all_courses': []});
+      await _pumpPage(tester, page());
+      expect(find.byType(StuSchRow), findsWidgets);
+      await tester.pumpWidget(const SizedBox());
+      await _pumpPage(tester, page(), size: const Size(1400, 900));
+      expect(find.byType(StuSchRow), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      SharedPreferences.setMockInitialValues({calViewPrefKey: calViewEncode(CalView.agenda, null)});
+      await _pumpPage(tester, page(), size: const Size(1400, 900));
+      expect(find.byType(StuSchRow), findsWidgets);
+    });
+
     testWidgets('weekly appointments of a personal course join the agenda', (tester) async {
       await _pumpPage(
         tester,

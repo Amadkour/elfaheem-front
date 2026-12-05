@@ -196,7 +196,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       if (!mounted) return;
       if (widget.initialView == null) await _restoreView();
       if (!mounted) return;
-      _view ??= MediaQuery.sizeOf(context).width >= calWideBreakpoint && !_s2 ? CalView.week : CalView.agenda;
+      _view ??= MediaQuery.sizeOf(context).width >= calWideBreakpoint ? CalView.week : CalView.agenda;
       await _load();
       if (widget.openMeetingId != null && mounted) unawaited(_openMeeting(widget.openMeetingId!));
     });
@@ -916,7 +916,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
   Widget _page(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= calWideBreakpoint;
-      final view = _view ?? (wide && !_s2 ? CalView.week : CalView.agenda);
+      final view = _view ?? (wide ? CalView.week : CalView.agenda);
       final all = _all;
       final shown = _filters.apply(all);
       final main = _main(context, view, all, shown, wide: wide, width: box.maxWidth);
