@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../config/app_config.dart';
 import '../../config/theme/theme_config_provider.dart';
 import '../../design/app_language_switch.dart';
+import '../../design/app_logo_loader.dart';
 import '../auth/auth_provider.dart';
 import 'explore_launcher.dart';
 import 'start_route.dart';
@@ -48,5 +49,5 @@ class _ExploreEntryPageState extends State<ExploreEntryPage> {
 
   @override
   Widget build(BuildContext context) =>
-      Scaffold(backgroundColor: context.colors.background, body: const Center(child: CircularProgressIndicator()));
+      Scaffold(backgroundColor: context.colors.background, body: const Center(child: AppLogoLoader()));
 }

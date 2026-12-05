@@ -162,10 +162,10 @@ Future<void> _bootstrap() async {
   if (SplashState.instance.steps > 0) SplashState.instance.reset(); // retry after a fatal start
   SplashState.instance.expected = kIsWeb ? 7 : 10;
   AppTime.useLatinDigits(); // ONE digit system (0-9) in Arabic too, before any date is formatted (M24)
-  // Decode the splash artwork first (bounded): the native splash stays up meanwhile, so Flutter's first
-  // frame already shows the logo exactly where the native one was — no blank flash.
-  unawaited(SplashTheme.load()); // the user's dark-mode choice, usually read before the first frame
-  await SplashArt.preload().timeout(const Duration(milliseconds: 800), onTimeout: () {});
+  // The splash draws its mark as vector strokes (nothing to decode), so Flutter's first frame already shows the
+  // logo exactly where the native one was. Only the user's dark-mode choice is read first (bounded): the native
+  // splash stays up meanwhile.
+  await SplashTheme.load().timeout(const Duration(milliseconds: 400), onTimeout: () {});
   runApp(const _BootApp());
 
   try {
