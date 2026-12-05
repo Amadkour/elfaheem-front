@@ -69,6 +69,11 @@ class CategoryModel {
 
 // ── CategoriesProvider ────────────────────────────────────────────────────────
 
+
+/// The course list of the categories page: one page of [pageSize] at a time, more on demand ([loadMore]). Every
+/// path ends: [isLoadingCourse] / [loadingMore] always flip back, a reload drops any answer that was still on its
+/// way (a newer chip, search or filter won), and [hasMore] is the server's own `has_more` (else `total`, else a
+/// full page) so the list's end never shows a loader that waits for nothing.
 class CategoriesProvider extends BaseProvider {
   final ApiClient _api;
   Timer? _debounce;
@@ -76,6 +81,9 @@ class CategoriesProvider extends BaseProvider {
   CategoriesProvider({ApiClient? api}) : _api = api ?? ApiClient() {
     fetchCategories();
   }
+
+  /// Courses asked per page.
+  static const int pageSize = 20;
 
   // ── State ────────────────────────────────────────────────────────────────
 
@@ -86,6 +94,26 @@ class CategoriesProvider extends BaseProvider {
 
   bool isLoadingCategory = false;
   bool isLoadingCourse = false;
+
+  /// Bumped by every course reload: an answer of an older generation is dropped.
+  int _gen = 0;
+
+  bool _hasMore = false;
+  bool _loadingMore = false;
+  bool _moreFailed = false;
+  bool _coursesFailed = false;
+
+  /// The server has courses past the ones loaded.
+  bool get hasMore => _hasMore;
+
+  /// The next page is on its way.
+  bool get loadingMore => _loadingMore;
+
+  /// The last next-page request failed (it is asked again only when the person scrolls or taps Retry).
+  bool get loadMoreFailed => _moreFailed;
+
+  /// The first page of the current list failed: the page shows the error with Retry, not an empty state.
+  bool get coursesFailed => _coursesFailed;
 
   // ── Getters ──────────────────────────────────────────────────────────────
 
@@ -130,13 +158,7 @@ class CategoriesProvider extends BaseProvider {
     _filterQuery = {...query};
     _exploreFilters = const {};
     if (!fetch) return;
-    if (isSearching) {
-      await _runSearch();
-    } else if (_selectedId != null) {
-      await _fetchCoursesFor(_selectedId!);
-    } else {
-      await _fetchAllCourses();
-    }
+    await _reload();
   }
 
   CategoryModel? get selectedCategory {
@@ -155,7 +177,8 @@ class CategoriesProvider extends BaseProvider {
     final result = await run(() => _api.get('/api/v1/categories', auth: true));
     if (result is List) {
       _categories = result
-          .map((e) => CategoryModel.fromJson(e as Map<String, dynamic>))
+          .whereType<Map>()
+          .map((e) => CategoryModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
     isLoadingCategory = false;
@@ -178,60 +201,24 @@ class CategoriesProvider extends BaseProvider {
     notifyListeners(); // filteredCategories updates immediately
 
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 350), _runSearch);
+    _debounce = Timer(const Duration(milliseconds: 350), _reload);
   }
 
   void clearSearch() {
     _debounce?.cancel();
     _query = '';
     notifyListeners();
-    if (_selectedId != null) {
-      _fetchCoursesFor(_selectedId!);
-    } else {
-      _courses = [];
-      notifyListeners();
-    }
+    _reload();
   }
 
-  Future<void> _runSearch() async {
-    final q = _query.trim();
-
-    if (q.isEmpty) {
-      if (_selectedId != null) {
-        await _fetchCoursesFor(_selectedId!);
-      } else {
-        _courses = [];
-        notifyListeners();
-      }
-      return;
-    }
-
-    isLoadingCourse = true;
-    notifyListeners();
-
-    final params = <String, dynamic>{'search': q, 'limit': 30, 'skip': 0, ..._side, ..._explore, ..._filterQuery};
-    if (_selectedId != null) params['category_id'] = _selectedId;
-
-    final result = await run(
-      () => _api.get('/api/v1/courses', queryParams: params, auth: _sideNeedsAuth),
-    );
-
-    _applyCoursesResult(result);
-    isLoadingCourse = false;
-    notifyListeners();
-  }
-
-  /// Pull-to-refresh: the categories again, then whatever course list is on screen (same calls as before).
+  /// Pull-to-refresh: the categories again, then whatever course list is on screen (its first page).
   Future<void> refresh() async {
     await fetchCategories();
-    if (isSearching) {
-      await _runSearch();
-    } else if (_selectedId != null) {
-      await _fetchCoursesFor(_selectedId!);
-    } else if (_courses.isNotEmpty) {
-      await _fetchAllCourses();
-    }
+    await _reload();
   }
+
+  /// The error's Retry: the course list on screen, asked again.
+  Future<void> retryCourses() => _reload();
 
   // ── selectCategory ──────────────────────────────────────────────────────
 
@@ -241,28 +228,12 @@ class CategoriesProvider extends BaseProvider {
       return;
     }
     _selectedId = id;
-    isLoadingCourse = true;
-    notifyListeners();
-
-    if (isSearching) {
-      await _runSearch();
-    } else {
-      await _fetchCoursesFor(id);
-    }
-
-    isLoadingCourse = false;
-    notifyListeners();
+    await _reload();
   }
 
   Future<void> clearSelection() async {
     _selectedId = null;
-    if (isSearching) {
-      _runSearch();
-    } else {
-      _courses = [];
-      await _fetchAllCourses();
-      notifyListeners();
-    }
+    await _reload();
   }
 
   // ── Private ──────────────────────────────────────────────────────────────
@@ -291,47 +262,87 @@ class CategoriesProvider extends BaseProvider {
   Map<String, dynamic> get _side => _exploreMode != null ? const {} : modeCourseScopeQuery();
   bool get _sideNeedsAuth => _side['scope'] == 'org';
 
-  Future<void> _fetchCoursesFor(String categoryId) async {
-    isLoadingCourse = true;
-    notifyListeners();
-    final result = await run(
-      () => _api.get(
-        '/api/v1/courses',
-        queryParams: {'category_id': categoryId, 'limit': 20, 'skip': 0, ..._side, ..._explore, ..._filterQuery},
-        auth: _sideNeedsAuth,
-      ),
-    );
-    _applyCoursesResult(result);
-    isLoadingCourse = false;
-    notifyListeners();
+  /// GET /courses for what is on screen: the search (within the chosen category), the chosen category, or every
+  /// course; from [skip].
+  Map<String, dynamic> _courseQuery(int skip) {
+    final q = _query.trim();
+    return {
+      if (q.isNotEmpty) 'search': q,
+      if (_selectedId != null) 'category_id': _selectedId,
+      'limit': pageSize,
+      'skip': skip,
+      ..._side,
+      ..._explore,
+      ..._filterQuery,
+    };
   }
 
-  Future<void> _fetchAllCourses() async {
-    isLoadingCourse = true;
-    notifyListeners();
-    final result = await run(
-      () => _api.get(
-        '/api/v1/courses',
-        queryParams: {'limit': 20, 'skip': 0, ..._side, ..._explore, ..._filterQuery},
-        auth: _sideNeedsAuth,
-      ),
-    );
-    _applyCoursesResult(result);
-    isLoadingCourse = false;
-    notifyListeners();
-  }
+  Future<dynamic> _page(int skip) =>
+      run(() => _api.get('/api/v1/courses', queryParams: _courseQuery(skip), auth: _sideNeedsAuth));
 
-  void _applyCoursesResult(dynamic result) {
+  /// The first page of the list on screen; anything still on its way (a page or a next page) is dropped.
+  Future<void> _reload() async {
+    final gen = ++_gen;
+    isLoadingCourse = true;
+    _loadingMore = false;
+    _moreFailed = false;
+    _coursesFailed = false;
+    notifyListeners();
+    final result = await _page(0);
+    if (gen != _gen) return; // a newer reload owns the list (and its loading flag)
     if (result is Map && result['items'] is List) {
-      _courses = (result['items'] as List)
-          .map((e) => CategoryCourseModel.fromJson(e as Map))
-          .toList();
-      final t = result['total'];
-      _total = t is num ? t.toInt() : _courses.length;
+      _courses = _parse(result['items'] as List);
+      _readPaging(result, _courses.length);
     } else {
       _courses = [];
       _total = null;
+      _hasMore = false;
+      _coursesFailed = result == null;
     }
+    isLoadingCourse = false;
+    notifyListeners();
+  }
+
+  /// The next page, appended (a course already listed is not drawn twice). One at a time; nothing while the first
+  /// page loads or once the server said there is no more.
+  Future<void> loadMore() async {
+    if (!_hasMore || _loadingMore || isLoadingCourse) return;
+    final gen = _gen;
+    _loadingMore = true;
+    _moreFailed = false;
+    notifyListeners();
+    final result = await _page(_courses.length);
+    if (gen != _gen) return;
+    if (result is Map && result['items'] is List) {
+      final seen = {for (final c in _courses) c.id};
+      final next = _parse(result['items'] as List).where((c) => seen.add(c.id)).toList();
+      _courses = [..._courses, ...next];
+      _readPaging(result, _courses.length);
+      // a page that added nothing new cannot be followed by a useful one (no request loop)
+      if (next.isEmpty) _hasMore = false;
+    } else {
+      _moreFailed = true;
+    }
+    _loadingMore = false;
+    notifyListeners();
+  }
+
+  static List<CategoryCourseModel> _parse(List items) =>
+      items.whereType<Map>().map(CategoryCourseModel.fromJson).toList();
+
+  /// `total` and `has_more` of an answer; an older server without them: a full page means maybe more.
+  void _readPaging(Map result, int loaded) {
+    final t = result['total'];
+    _total = t is num ? t.toInt() : null;
+    final more = result['has_more'];
+    if (more is bool) {
+      _hasMore = more;
+    } else if (_total != null) {
+      _hasMore = loaded < _total!;
+    } else {
+      _hasMore = (result['items'] as List).length >= pageSize;
+    }
+    _total ??= _hasMore ? null : loaded;
   }
 
   @override
