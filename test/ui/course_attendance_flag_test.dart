@@ -1,6 +1,7 @@
 // Attendance on/off (D-1110): the course switch's sheet body lays out everywhere, its confirm states what will happen
 // (sessions turned off, sessions kept because they already have attendance), and the page block / session payloads
 // parse the switches (an older server without them reads as on).
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_attendance_flag.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'layout_harness.dart';
 
 void main() {
+  AppDigits.configure('latin'); // these expectations read Latin digits (the product default is Arabic-Indic, D-2020)
   setUp(() => AppConfig.lang = 'en');
 
   const busy = CourseAttendanceFlag(sessions: 42, on: 42, taken: 5, wouldTurnOff: 37, wouldKeepTaken: 5);

@@ -1,5 +1,6 @@
 // AttentionBadge (lib/design/attention_badge.dart): the count pill over its child at 320x640 / 1400x900, Arabic +
 // English, text x1.3; nothing is drawn at zero; the pill is a labelled button whose hit area is wider than itself.
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/attention/attention_service.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'layout_harness.dart';
 
 void main() {
+  AppDigits.configure('latin'); // these expectations read Latin digits (the product default is Arabic-Indic, D-2020)
   setUp(() => AppConfig.lang = 'ar');
 
   testWidgets('a count over an icon, a long count, and none at zero', (tester) async {

@@ -1,5 +1,6 @@
 // QA sweep fixes in the profile · auth · notifications · org-member area (screenshots/ISSUES.md M2, M10, M23, L2,
 // L9, L10): the pure helpers, and the shared primary button's disabled look at every size.
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/plural.dart';
@@ -22,6 +23,7 @@ Map<String, dynamic> _entry(int id, String name, String status) => {
     };
 
 void main() {
+  AppDigits.configure('latin'); // these expectations read Latin digits (the product default is Arabic-Indic, D-2020)
   setUp(() => AppConfig.lang = 'ar');
 
   test('L2: Arabic and English plural forms', () {

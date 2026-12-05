@@ -1,3 +1,4 @@
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/onboarding/guest_search_screen.dart';
 import 'package:flutter_education_app/features/onboarding/landing_api.dart';
@@ -21,6 +22,7 @@ Future<List<LandingSubject>> _options() async => _subjects;
 Future<LandingCount?> _match({int? subject, int? level, required String mode}) async => const LandingCount(courses: 12, teachers: 7);
 
 void main() {
+  AppDigits.configure('latin'); // these expectations read Latin digits (the product default is Arabic-Indic, D-2020)
   setUp(() => OnboardingStore.resetForTest());
 
   testWidgets('OnboardingScreen has no layout errors', (tester) async {

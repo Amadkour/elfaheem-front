@@ -1,5 +1,6 @@
 // Repeating meetings (Learning Hub v2 §4, D-1570..D-1579): the rule's wire round trip, the summary sentence in both
 // languages, and the Repeat section / scope sheet at 320x640 and 1400x900, Arabic + English, textScaler 1.3.
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_picker.dart';
@@ -24,6 +25,7 @@ RecurrenceRule daily({List<int> skip = const [], DateTime? end, List<DateTime> s
     );
 
 void main() {
+  AppDigits.configure('latin'); // these expectations read Latin digits (the product default is Arabic-Indic, D-2020)
   setUp(() => AppConfig.lang = 'en');
 
   group('start date and the rule zone', () {

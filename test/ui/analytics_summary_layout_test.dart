@@ -2,6 +2,7 @@
 // Analytics tab over a fake data source, at 320x640 and 1400x900, Arabic + English, textScaler 1.3: no overflow, no
 // layout exception — with long course names, a lone ring (no Data Lab), the skeleton, the segmented switch and the
 // "Show all" that unfolds in place.
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/analytics/analytics_summary.dart';
@@ -117,6 +118,7 @@ Widget _screen({bool profile = true}) => ChangeNotifierProvider<StudentAnalytics
     );
 
 void main() {
+  AppDigits.configure('latin'); // these expectations read Latin digits (the product default is Arabic-Indic, D-2020)
   setUp(() => AppConfig.disableList = []);
 
   testWidgets('summary widgets fit with long texts', (tester) async {
