@@ -2165,15 +2165,15 @@ class _TopBar extends StatelessWidget {
                 Expanded(child: heading)
               else ...[
                 Flexible(child: heading),
-                const SizedBox(width: AppSpace.md),
+                const Flexible(child: SizedBox(width: AppSpace.md)),
                 Expanded(flex: 3, child: Align(alignment: AlignmentDirectional.centerStart, child: accessory)),
               ],
               if (palette != null) ...[
-                const SizedBox(width: AppSpace.md),
+                const Flexible(child: SizedBox(width: AppSpace.md)),
                 SizedBox(width: search, child: _TopSearch(onTap: palette, role: _shellRole(user))),
               ],
               // design: 14 between the search and the first tool (the tool's plate sits 3 inside its 48 target)
-              SizedBox(width: c.kit.gradient ? 11 : AppSpace.xxs),
+              Flexible(child: SizedBox(width: c.kit.gradient ? 11 : AppSpace.xxs)),
               // the buttons keep their size: the title and the search give way first; only a row too narrow for them
               // at all (a squeezed window) scales them down
               ConstrainedBox(

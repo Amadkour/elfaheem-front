@@ -162,7 +162,7 @@ class AppLiveBanner extends StatelessWidget {
     ]);
 
     // the button's shadow `0 10 22 -8`: the live colour mixed 60 % toward black at 50 %
-    final btnShadow = Color.lerp(kit.liveBanner?.colors.first ?? kit.live.color, const Color(0xFF000000), .6)!.withValues(alpha: .5);
+    final btnShadow = Color.lerp(kit.liveBanner?.colors.first ?? kit.live.color, Colors.black, .6)!.withValues(alpha: .5);
     final action = AppBreathe(
       color: c.onHero,
       child: DecoratedBox(
