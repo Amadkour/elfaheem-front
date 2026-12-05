@@ -32,7 +32,7 @@ const kShareLinksKey = 'share.links';
 
 /// The name and icon of a link's kind, for the sheet's header.
 (String, IconData) appLinkKindLabel(AppLinkKind kind) => switch (kind) {
-      AppLinkKind.course => (t('كورس', 'Course'), Icons.school_rounded),
+      AppLinkKind.course => (t('دورة', 'Course'), Icons.school_rounded),
       AppLinkKind.teacher => (t('معلم', 'Teacher'), Icons.person_rounded),
       AppLinkKind.material => (t('درس', 'Lesson'), Icons.play_lesson_rounded),
       AppLinkKind.session => (t('حصة مباشرة', 'Live session'), Icons.live_tv_rounded),

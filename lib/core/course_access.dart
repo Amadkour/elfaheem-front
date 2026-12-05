@@ -92,23 +92,23 @@ String accessReasonTextFor(String reason, {DateTime? expiresAt}) {
           : _t('انتهت خطتك في ${AppTime.date(expiresAt)} — جدّد اشتراكك لتواصل المشاهدة',
               'Your plan ended on ${AppTime.date(expiresAt)} — renew to keep watching');
     case 'payment_pending':
-      return _t('دفعتك قيد المراجعة — سيُفتح الكورس فور تأكيدها', 'Your payment is being reviewed — the course opens as soon as it is confirmed');
+      return _t('دفعتك قيد المراجعة — ستُفتح الدورة فور تأكيدها', 'Your payment is being reviewed — the course opens as soon as it is confirmed');
     case 'payment_failed':
       return _t('لم تكتمل عملية الدفع — حاول مرة أخرى أو تواصل مع الدعم', 'The payment did not go through — try again or contact support');
     case 'cancelled':
-      return _t('تم إيقاف وصولك إلى هذا الكورس — تواصل مع الدعم', 'Your access to this course was stopped — contact support');
+      return _t('تم إيقاف وصولك إلى هذه الدورة — تواصل مع الدعم', 'Your access to this course was stopped — contact support');
     case 'refunded':
-      return _t('تم استرداد ثمن هذا الكورس فلم يعد متاحاً لك — تواصل مع الدعم إن كان ذلك بالخطأ',
+      return _t('تم استرداد ثمن هذه الدورة فلم تعد متاحة لك — تواصل مع الدعم إن كان ذلك بالخطأ',
           'This course was refunded, so it is no longer open to you — contact support if that is a mistake');
     case 'course_deleted':
-      return _t('تم حذف هذا الكورس ولم يعد متاحاً', 'This course was deleted and is no longer available');
+      return _t('تم حذف هذه الدورة ولم تعد متاحة', 'This course was deleted and is no longer available');
     case 'org_subscription_required':
       return _t('مؤسستك تطلب اشتراكاً في حسابك لتفتح دوراتها — اشترك من صفحة الاشتراك أو تواصل مع إدارة المؤسسة',
           'Your organization asks for an account subscription to open its courses — subscribe from the subscription page or contact the organization');
     case 'not_enrolled':
-      return _t('اشترك في الكورس لتفتح هذا المحتوى', 'Subscribe to the course to open this content');
+      return _t('اشترك في الدورة لتفتح هذا المحتوى', 'Subscribe to the course to open this content');
     default:
-      return _t('لا تملك صلاحية الوصول إلى هذا الكورس حالياً', 'You do not have access to this course right now');
+      return _t('لا تملك صلاحية الوصول إلى هذه الدورة حالياً', 'You do not have access to this course right now');
   }
 }
 

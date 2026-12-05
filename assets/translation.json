@@ -216,15 +216,15 @@
   },
   "course_scope_personal_title": {
     "en": "My personal courses",
-    "ar": "كورساتي الشخصية"
+    "ar": "دوراتي الشخصية"
   },
   "course_scope_personal_sub": {
     "en": "Only the courses of your own account — none from your organizations",
-    "ar": "كورسات حسابك الشخصي فقط — بدون كورسات المؤسسات"
+    "ar": "دورات حسابك الشخصي فقط — بدون دورات المؤسسات"
   },
   "course_scope_org_sub": {
     "en": "Only this organization's courses",
-    "ar": "كورسات هذه المؤسسة فقط"
+    "ar": "دورات هذه المؤسسة فقط"
   },
   "course_scope_elsewhere_orgs": {
     "en": "+{n} in your organizations",
@@ -248,11 +248,11 @@
   },
   "course_scope_org_empty_student": {
     "en": "You have no courses in this organization yet",
-    "ar": "لا كورسات لك في هذه المؤسسة بعد"
+    "ar": "لا دورات لك في هذه المؤسسة بعد"
   },
   "course_scope_browse_org": {
     "en": "Browse its courses",
-    "ar": "تصفّح كورساتها"
+    "ar": "تصفّح دوراتها"
   },
   "my_calendar": {
     "en": "My calendar",
@@ -320,7 +320,7 @@
   },
   "inbox_empty_offers_msg": {
     "en": "Courses and offers picked for you will appear here.",
-    "ar": "ستظهر هنا العروض والكورسات المختارة لك."
+    "ar": "ستظهر هنا العروض والدورات المختارة لك."
   },
   "inbox_empty_done_title": {
     "en": "Nothing sent yet",
@@ -1756,7 +1756,7 @@
   },
   "no_bio_hint": {
     "en": "This teacher hasn't added a bio yet. Check their courses to learn more about their teaching style and expertise.",
-    "ar": "لم يُضف هذا المعلم نبذة عنه بعد. تفقد كورساته لتعرف المزيد عن أسلوبه في التدريس."
+    "ar": "لم يُضف هذا المعلم نبذة عنه بعد. تفقد دوراته لتعرف المزيد عن أسلوبه في التدريس."
   },
   "learning_platform": {
     "en": "Learning Platform",
@@ -1772,7 +1772,7 @@
   },
   "feature_live_sessions": {
     "en": "Live sessions & on-demand courses",
-    "ar": "حصص مباشرة وكورسات مسجلة"
+    "ar": "حصص مباشرة ودورات مسجلة"
   },
   "feature_expert_teachers": {
     "en": "Expert teachers across all specializations",
@@ -3342,7 +3342,7 @@
   },
   "save_card_step1": {
     "en": "Go to any paid course and tap \"Subscribe Now\"",
-    "ar": "اذهب إلى أي كورس مدفوع واضغط \"اشترك الآن\""
+    "ar": "اذهب إلى أي دورة مدفوعة واضغط \"اشترك الآن\""
   },
   "save_card_step2": {
     "en": "Choose a payment method (Mada / Visa / Mastercard)",
@@ -4550,7 +4550,7 @@
   },
   "next_course_label": {
     "en": "Next course",
-    "ar": "الكورس التالي"
+    "ar": "الدورة التالية"
   },
   "choose_next_course": {
     "en": "Choose the next course",
@@ -4566,7 +4566,7 @@
   },
   "recommended_courses_label": {
     "en": "Recommended courses",
-    "ar": "الكورسات الموصى بها"
+    "ar": "الدورات الموصى بها"
   },
   "choose_recommended_courses": {
     "en": "Choose recommended courses",
@@ -4598,7 +4598,7 @@
   },
   "next_course_section_title": {
     "en": "Next Course",
-    "ar": "الكورس التالي"
+    "ar": "الدورة التالية"
   },
   "continue_with_label": {
     "en": "Continue with",
@@ -4678,7 +4678,7 @@
   },
   "similar_courses_section_title": {
     "en": "Suggested For This Course",
-    "ar": "مقترحات لهذا الكورس"
+    "ar": "مقترحات لهذه الدورة"
   },
   "suggested_hint": {
     "en": "auto-suggested",
@@ -5018,7 +5018,7 @@
   },
   "course_price": {
     "en": "Course Price",
-    "ar": "سعر الكورس"
+    "ar": "سعر الدورة"
   },
   "day_short": {
     "en": "d",
@@ -5038,7 +5038,7 @@
   },
   "payment_success_message": {
     "en": "Your payment is confirmed and the course is active. You can start now!",
-    "ar": "تم تأكيد دفعتك وتفعيل الكورس. يمكنك البدء الآن!"
+    "ar": "تم تأكيد دفعتك وتفعيل الدورة. يمكنك البدء الآن!"
   },
   "payment_pending_title": {
     "en": "Payment processing ⏳",
@@ -5046,7 +5046,7 @@
   },
   "payment_pending_message": {
     "en": "We received your request. Your course will activate automatically within minutes.",
-    "ar": "تم استلام طلبك. سيُفعَّل كورسك تلقائياً خلال دقائق."
+    "ar": "تم استلام طلبك. ستُفعَّل دورتك تلقائياً خلال دقائق."
   },
   "payment_failed_title": {
     "en": "Payment failed",
@@ -5070,7 +5070,7 @@
   },
   "payment_pending_review_message": {
     "en": "You have a payment request (bank transfer / InstaPay) currently under review. The teacher will review it and the course will be activated or you'll be notified as soon as there's a response.",
-    "ar": "لديك طلب دفع (تحويل بنكي / إنستاباي) قيد المراجعة حالياً. سيقوم المعلم بمراجعته وسيتم تفعيل الكورس أو إشعارك فور الرد."
+    "ar": "لديك طلب دفع (تحويل بنكي / إنستاباي) قيد المراجعة حالياً. سيقوم المعلم بمراجعته وسيتم تفعيل الدورة أو إشعارك فور الرد."
   },
   "payment_error_session_expired": {
     "en": "Your session expired. Please try again.",
@@ -5106,7 +5106,7 @@
   },
   "enroll_course_title": {
     "en": "Enroll in course",
-    "ar": "تسجيل في الكورس"
+    "ar": "تسجيل في الدورة"
   },
   "complete_payment_title": {
     "en": "Complete payment",
@@ -5114,7 +5114,7 @@
   },
   "free_course_banner_title": {
     "en": "This course is free! 🎉",
-    "ar": "هذا الكورس مجاني! 🎉"
+    "ar": "هذه الدورة مجانية! 🎉"
   },
   "free_banner_subtitle": {
     "en": "Tap \"Enroll for free now\" for instant access.",
@@ -5186,7 +5186,7 @@
   },
   "enroll_success_message": {
     "en": "The course is now active. You can start now!",
-    "ar": "تم تفعيل الكورس. يمكنك البدء الآن!"
+    "ar": "تم تفعيل الدورة. يمكنك البدء الآن!"
   },
   "roadmap_enroll_all": {
     "en": "Enroll Roadmap",
@@ -5490,7 +5490,7 @@
   },
   "roadmap_pending_message": {
     "en": "We received your request. The roadmap's courses will activate automatically within minutes.",
-    "ar": "تم استلام طلبك. سيتم تفعيل كورسات المسار تلقائياً خلال دقائق."
+    "ar": "تم استلام طلبك. سيتم تفعيل دورات المسار تلقائياً خلال دقائق."
   },
   "roadmap_success_title": {
     "en": "You're enrolled in the roadmap! 🎉",
@@ -5498,7 +5498,7 @@
   },
   "roadmap_courses_activated_suffix": {
     "en": "courses activated. You can start now!",
-    "ar": "كورسات تم تفعيلها. يمكنك البدء الآن!"
+    "ar": "دورات تم تفعيلها. يمكنك البدء الآن!"
   },
   "roadmap_load_failed": {
     "en": "Couldn't load the roadmap",
@@ -5518,7 +5518,7 @@
   },
   "roadmap_all_enrolled": {
     "en": "You're enrolled in every course on the roadmap",
-    "ar": "أنت مسجّل في كل كورسات المسار"
+    "ar": "أنت مسجّل في كل دورات المسار"
   },
   "roadmap_enroll_free_prefix": {
     "en": "Enroll for free in",
@@ -5526,7 +5526,7 @@
   },
   "roadmap_course_unit": {
     "en": "courses",
-    "ar": "كورس"
+    "ar": "دورة"
   },
   "roadmap_enroll_and_pay": {
     "en": "Enroll & pay",
@@ -5554,11 +5554,11 @@
   },
   "roadmap_courses_word": {
     "en": "courses",
-    "ar": "كورسات"
+    "ar": "دورات"
   },
   "roadmap_current_course": {
     "en": "Current course",
-    "ar": "الكورس الحالي"
+    "ar": "الدورة الحالية"
   },
   "exam_cancel": {
     "en": "Cancel",
@@ -8238,19 +8238,19 @@
   },
   "an_subtitle": {
     "en": "Choose a course to view your attendance and results",
-    "ar": "اختر كورساً لعرض سجل حضورك ونتائجك"
+    "ar": "اختر دورة لعرض سجل حضورك ونتائجك"
   },
   "an_go_enroll": {
     "en": "Go to \"My courses\" to enroll",
-    "ar": "اذهب إلى \"كورساتي\" للتسجيل"
+    "ar": "اذهب إلى \"دوراتي\" للتسجيل"
   },
   "an_search_hint": {
     "en": "Search for a course...",
-    "ar": "ابحث عن كورس..."
+    "ar": "ابحث عن دورة..."
   },
   "an_no_courses": {
     "en": "You haven't enrolled in any course yet",
-    "ar": "لم تسجّل في أي كورس بعد"
+    "ar": "لم تسجّل في أي دورة بعد"
   },
   "an_no_results": {
     "en": "No search results",
@@ -8326,7 +8326,7 @@
   },
   "cas_private_course": {
     "en": "Private course",
-    "ar": "كورس خاص"
+    "ar": "دورة خاصة"
   },
   "cas_enter_code": {
     "en": "Enter the code your teacher gave you to open \"{name}\"",
@@ -8334,7 +8334,7 @@
   },
   "courses_list": {
     "en": "Courses",
-    "ar": "الكورسات"
+    "ar": "الدورات"
   },
   "dev_request_sent": {
     "en": "The request was sent to the teacher. You will be notified once it is approved.",
@@ -8378,7 +8378,7 @@
   },
   "pc_public_course": {
     "en": "Public course",
-    "ar": "كورس عام"
+    "ar": "دورة عامة"
   },
   "pc_private_hint": {
     "en": "Opens only with the code; hidden from the public catalogue",
@@ -9358,7 +9358,7 @@
   },
   "course": {
     "en": "Course",
-    "ar": "الكورس"
+    "ar": "الدورة"
   },
   "transfer_previous_rejected_fallback": {
     "en": "Your previous payment request was rejected. You can submit a new request.",
@@ -9390,7 +9390,7 @@
   },
   "roadmap_card_unavailable": {
     "en": "Card payments are currently unavailable, so the paid courses in this roadmap can't be purchased right now.",
-    "ar": "الدفع بالبطاقة غير متاح حالياً، لذلك لا يمكن شراء الكورسات المدفوعة في هذا المسار الآن."
+    "ar": "الدفع بالبطاقة غير متاح حالياً، لذلك لا يمكن شراء الدورات المدفوعة في هذا المسار الآن."
   },
   "brand_mada": {
     "en": "Mada",
@@ -10722,7 +10722,7 @@
   },
   "pl_courses_progress": {
     "en": "Course progress",
-    "ar": "تقدم الكورسات"
+    "ar": "تقدم الدورات"
   },
   "pl_exams_list": {
     "en": "Exams",
@@ -11050,7 +11050,7 @@
   },
   "att_reason_not_enrolled": {
     "en": "You are not enrolled in this course",
-    "ar": "أنت غير مسجّل في هذا الكورس"
+    "ar": "أنت غير مسجّل في هذه الدورة"
   },
   "att_pending_title": {
     "en": "Request saved, waiting for confirmation",
@@ -11106,7 +11106,7 @@
   },
   "att_err_relay_not_allowed": {
     "en": "That classmate is not enrolled in this course. Try another one.",
-    "ar": "الزميل الوسيط غير مسجّل في هذا الكورس. جرّب زميلاً آخر."
+    "ar": "الزميل الوسيط غير مسجّل في هذه الدورة. جرّب زميلاً آخر."
   },
   "att_relay_title": {
     "en": "Help classmates",
@@ -11414,11 +11414,11 @@
   },
   "pl_sec_courses": {
     "en": "Courses",
-    "ar": "الكورسات"
+    "ar": "الدورات"
   },
   "pl_sec_courses_hint": {
     "en": "The ring is the course completion. Icons: sessions attended · study time · exam average · missed sessions.",
-    "ar": "الدائرة هي نسبة إتمام الكورس. الأيقونات: الحصص المحضورة · وقت المذاكرة · متوسط الاختبارات · الحصص الفائتة."
+    "ar": "الدائرة هي نسبة إتمام الدورة. الأيقونات: الحصص المحضورة · وقت المذاكرة · متوسط الاختبارات · الحصص الفائتة."
   },
   "pl_k_study": {
     "en": "Study time",
@@ -11722,7 +11722,7 @@
   },
   "pl_alert_title_course_expiring": {
     "en": "Course access ending",
-    "ar": "اشتراك كورس على وشك الانتهاء"
+    "ar": "اشتراك دورة على وشك الانتهاء"
   },
   "pl_alert_title_weak_backlog": {
     "en": "Questions piling up for revision",
@@ -11870,11 +11870,11 @@
   },
   "att_courses_title": {
     "en": "Your courses for attendance",
-    "ar": "كورساتك للحضور"
+    "ar": "دوراتك للحضور"
   },
   "att_courses_empty": {
     "en": "No saved courses yet. Open the app once while online and they will appear here.",
-    "ar": "لا توجد كورسات محفوظة. افتح التطبيق مرة واحدة وأنت متصل لتظهر هنا."
+    "ar": "لا توجد دورات محفوظة. افتح التطبيق مرة واحدة وأنت متصل لتظهر هنا."
   },
   "att_course_tap": {
     "en": "Tap to enter the attendance code",
@@ -14082,7 +14082,7 @@
   },
   "dl_gate_sub": {
     "en": "Your teacher needs one detail for",
-    "ar": "يحتاج معلمك معلومة واحدة لكورس"
+    "ar": "يحتاج معلمك معلومة واحدة لدورة"
   },
   "dl_gate_your_answer": {
     "en": "Your answer",
@@ -14234,7 +14234,7 @@
   },
   "dl_my_profile_sub": {
     "en": "See how you're doing in your courses",
-    "ar": "اطلع على أدائك في كورساتك"
+    "ar": "اطلع على أدائك في دوراتك"
   },
   "dl_admin_title": {
     "en": "Data Lab control",
@@ -16402,7 +16402,7 @@
   },
   "complaint_about_course": {
     "en": "About a course",
-    "ar": "بخصوص كورس"
+    "ar": "بخصوص دورة"
   },
   "complaint_hero_sub": {
     "en": "Tell us what happened — we read every message and reply as soon as we can",
@@ -16614,7 +16614,7 @@
   },
   "complaint_about_course_t": {
     "en": "A course",
-    "ar": "كورس"
+    "ar": "دورة"
   },
   "complaint_about_teacher": {
     "en": "A teacher",
@@ -16826,7 +16826,7 @@
   },
   "ctx_personal_hint": {
     "en": "Your own courses and sessions",
-    "ar": "كورساتك وجلساتك الخاصة"
+    "ar": "دوراتك وجلساتك الخاصة"
   },
   "ctx_organizations": {
     "en": "Your organizations",
@@ -16978,7 +16978,7 @@
   },
   "home_s_start_learning_hint": {
     "en": "Pick your first course",
-    "ar": "اختر كورسك الأول"
+    "ar": "اختر دورتك الأولى"
   },
   "home_s_continue": {
     "en": "Continue learning",
@@ -17022,15 +17022,15 @@
   },
   "home_s_no_courses": {
     "en": "No courses yet",
-    "ar": "لا كورسات بعد"
+    "ar": "لا دورات بعد"
   },
   "home_s_no_courses_hint": {
     "en": "Enroll in a course and it shows up here",
-    "ar": "اشترك في كورس وسيظهر هنا"
+    "ar": "اشترك في دورة وستظهر هنا"
   },
   "home_s_browse": {
     "en": "Browse courses",
-    "ar": "تصفح الكورسات"
+    "ar": "تصفح الدورات"
   },
   "home_s_avg_progress": {
     "en": "Average progress",
@@ -17038,7 +17038,7 @@
   },
   "home_s_done_courses": {
     "en": "Courses finished",
-    "ar": "كورسات أنهيتها"
+    "ar": "دورات أنهيتها"
   },
   "home_s_today_items": {
     "en": "On today",
@@ -18038,7 +18038,7 @@
   },
   "home_courses_all": {
     "en": "All courses ({n})",
-    "ar": "كل الكورسات ({n})"
+    "ar": "كل الدورات ({n})"
   },
   "home_t_published": {
     "en": "Published",
@@ -18962,7 +18962,7 @@
   },
   "chub_where_app_sub": {
     "en": "Your account, payments, courses and anything in the app",
-    "ar": "حسابك والدفع والكورسات وأي شيء في التطبيق"
+    "ar": "حسابك والدفع والدورات وأي شيء في التطبيق"
   },
   "chub_where_org_sub": {
     "en": "A department of your organization",
@@ -19198,7 +19198,7 @@
   },
   "course_list_browse": {
     "en": "Browse courses",
-    "ar": "تصفّح الكورسات"
+    "ar": "تصفّح الدورات"
   },
   "course_list_clear_search": {
     "en": "Clear search",
@@ -19206,11 +19206,11 @@
   },
   "course_list_empty": {
     "en": "No courses here yet",
-    "ar": "لا توجد كورسات هنا بعد"
+    "ar": "لا توجد دورات هنا بعد"
   },
   "course_list_not_found": {
     "en": "No courses match your search",
-    "ar": "لا توجد كورسات مطابقة"
+    "ar": "لا توجد دورات مطابقة"
   },
   "course_list_progress_sem": {
     "en": "{n}% complete",
@@ -22794,11 +22794,11 @@
   },
   "instructor_courses_more": {
     "en": "Show more courses",
-    "ar": "عرض المزيد من الكورسات"
+    "ar": "عرض المزيد من الدورات"
   },
   "instructor_courses_empty": {
     "en": "No public courses yet",
-    "ar": "لا توجد كورسات عامة بعد"
+    "ar": "لا توجد دورات عامة بعد"
   },
   "certd_aspect_lock": {
     "en": "Keep proportions",
@@ -23386,7 +23386,7 @@
   },
   "course_pay_review_hint": {
     "en": "The course opens as soon as the payment is confirmed",
-    "ar": "سنفتح الكورس فور تأكيد الدفع"
+    "ar": "سنفتح الدورة فور تأكيد الدفع"
   },
   "course_access_support_btn": {
     "en": "Contact support",
@@ -23414,7 +23414,7 @@
   },
   "session_locked_subscribe": {
     "en": "This session is locked — subscribe to the course to open it",
-    "ar": "هذه الجلسة مقفلة — اشترك في الكورس لفتحها"
+    "ar": "هذه الجلسة مقفلة — اشترك في الدورة لفتحها"
   },
   "dl_access_ended": {
     "en": "Access ended",
@@ -23422,7 +23422,7 @@
   },
   "dl_access_ended_title": {
     "en": "Your access to this course ended",
-    "ar": "انتهى وصولك إلى هذا الكورس"
+    "ar": "انتهى وصولك إلى هذه الدورة"
   },
   "dl_access_remove": {
     "en": "Remove download",
@@ -24152,10 +24152,10 @@
   "md_p7_deadline_exam": {"en": "Exam", "ar": "اختبار"},
   "md_p7_deadline_assignment": {"en": "Assignment", "ar": "واجب"},
   "md_p7_deadline_session": {"en": "Session", "ar": "محاضرة"},
-  "md_p7_deadline_access_end": {"en": "Your access ends", "ar": "ينتهي وصولك للكورس"},
+  "md_p7_deadline_access_end": {"en": "Your access ends", "ar": "ينتهي وصولك للدورة"},
   "md_p7_continue": {"en": "Continue learning", "ar": "تابع التعلم"},
   "md_p7_review_course": {"en": "Review the course", "ar": "راجع الكورس"},
-  "md_p7_open_course": {"en": "Open course", "ar": "فتح الكورس"},
+  "md_p7_open_course": {"en": "Open course", "ar": "فتح الدورة"},
   "md_p7_message": {"en": "Message", "ar": "مراسلة"},
   "md_p7_message_to": {"en": "Message to {name}", "ar": "رسالة إلى {name}"},
   "md_p7_message_hint": {"en": "Write a short note", "ar": "اكتب ملاحظة قصيرة"},
@@ -24167,20 +24167,20 @@
   "md_p7_mine_early": {"en": "Good start, keep the rhythm", "ar": "بداية جيدة، حافظ على وتيرتك"},
   "md_p7_mine_middle": {"en": "You are well on your way", "ar": "أنت تتقدم بثبات"},
   "md_p7_mine_close": {"en": "Almost there, finish strong", "ar": "اقتربت من النهاية، واصل"},
-  "md_p7_mine_completed": {"en": "You finished this course. Well done!", "ar": "أنهيت هذا الكورس، أحسنت!"},
-  "md_p7_mine_withdrawn": {"en": "You left this course", "ar": "انسحبت من هذا الكورس"},
-  "md_p7_mine_expired": {"en": "Your access to this course ended", "ar": "انتهى وصولك إلى هذا الكورس"},
+  "md_p7_mine_completed": {"en": "You finished this course. Well done!", "ar": "أنهيت هذه الدورة، أحسنت!"},
+  "md_p7_mine_withdrawn": {"en": "You left this course", "ar": "انسحبت من هذه الدورة"},
+  "md_p7_mine_expired": {"en": "Your access to this course ended", "ar": "انتهى وصولك إلى هذه الدورة"},
   "md_p7_mine_pending": {"en": "Your enrollment is being confirmed", "ar": "جارٍ تأكيد التحاقك"},
   "md_p7_child_start": {"en": "Has not started yet", "ar": "لم يبدأ بعد"},
   "md_p7_child_early": {"en": "Just getting started", "ar": "في البداية"},
   "md_p7_child_middle": {"en": "Making steady progress", "ar": "يتقدم بثبات"},
   "md_p7_child_close": {"en": "Almost finished", "ar": "اقترب من النهاية"},
-  "md_p7_child_completed": {"en": "Finished this course", "ar": "أنهى هذا الكورس"},
-  "md_p7_child_withdrawn": {"en": "Left this course", "ar": "انسحب من هذا الكورس"},
-  "md_p7_child_expired": {"en": "Access to this course ended", "ar": "انتهى الوصول إلى هذا الكورس"},
+  "md_p7_child_completed": {"en": "Finished this course", "ar": "أنهى هذه الدورة"},
+  "md_p7_child_withdrawn": {"en": "Left this course", "ar": "انسحب من هذه الدورة"},
+  "md_p7_child_expired": {"en": "Access to this course ended", "ar": "انتهى الوصول إلى هذه الدورة"},
   "md_p7_child_pending": {"en": "Enrollment is being confirmed", "ar": "جارٍ تأكيد الالتحاق"},
   "md_p7_left": {"en": "Left", "ar": "انسحبت منها"},
-  "md_p7_empty_left": {"en": "You have not left any course", "ar": "لم تنسحب من أي كورس"},
+  "md_p7_empty_left": {"en": "You have not left any course", "ar": "لم تنسحب من أي دورة"},
   "md_p7_reason": {"en": "Reason", "ar": "السبب"},
   "md_p7_grades_certificates": {"en": "Grades and certificates", "ar": "الدرجات والشهادات"},
   "md_p7_payments_subscriptions": {"en": "Payments and subscriptions", "ar": "المدفوعات والاشتراكات"},
@@ -25442,7 +25442,7 @@
   "guest_locked_teachers": {"en": "Sign in to browse teachers and join their packages", "ar": "سجّل الدخول لتتصفح المعلمين وتنضم لباقاتهم"},
   "learn_hint_analysis": {"en": "Your grades, attendance and progress", "ar": "درجاتك وحضورك وتقدّمك"},
   "enroll_refused_title": {"en": "Booking is not available", "ar": "الحجز غير متاح"},
-  "enroll_refused_back": {"en": "Back to the course", "ar": "العودة إلى الكورس"},
+  "enroll_refused_back": {"en": "Back to the course", "ar": "العودة إلى الدورة"},
   "sync_status_offline": {"en": "You are offline", "ar": "أنت غير متصل"},
   "sync_status_syncing": {"en": "Sending what you did offline…", "ar": "جارٍ إرسال ما سجّلته دون اتصال…"},
   "sync_status_done": {"en": "Everything is saved", "ar": "كل شيء محفوظ"},
@@ -26382,7 +26382,7 @@
   "sd_h_library_d": {"en": "Everything you bought; it opens from your account only.", "ar": "كل اللي اشتريته، يفتح من حسابك بس."},
   "store_shelf_all": {"en": "All my library", "ar": "كل مكتبتي"},
   "store_shelf_owned": {"en": "In your library", "ar": "في مكتبتك"},
-  "store_course_shelf": {"en": "The teacher's books for this course", "ar": "كتب المعلم لهذا الكورس"},
+  "store_course_shelf": {"en": "The teacher's books for this course", "ar": "كتب المعلم لهذه الدورة"},
   "store_course_shelf_d": {"en": "Summaries and notes from the store", "ar": "ملخصات ومذكرات من المتجر"},
   "sd_h_my_teachers": {"en": "My teachers", "ar": "معلميّ"},
   "sd_h_my_teachers_d": {"en": "The teachers you study with now", "ar": "اللي تدرس معهم الحين"},
@@ -26832,7 +26832,7 @@
   "pa_link_where_ends": {"en": "Ends in 09:42", "ar": "ينتهي خلال ٠٩:٤٢"},
   "pa_link_where_copy": {"en": "Copy", "ar": "نسخ"},
   "pa_link_where_share": {"en": "Share", "ar": "مشاركة"},
-  "pa_link_where_body": {"en": "Your child opens the app on their own account, goes to Profile › Parent and taps \"Make a code\". A new code cancels the one before it.", "ar": "يفتح ابنك التطبيق من حسابه، ويروح «الملف الشخصي › ولي الأمر» ويضغط «إنشاء كود». الكود الجديد يلغي اللي قبله."},
+  "pa_link_where_body": {"en": "Your child opens the app on their own account, goes to Profile › Parent and taps \"Make a code\". A new code cancels the one before it.", "ar": "ابنك يفتح التطبيق من حسابه، ويدخل على «الملف الشخصي › ولي الأمر» ويضغط «إنشاء كود». الكود الجديد بيلغي اللي قبله."},
   "pa_link_sent_on": {"en": "Sent {date}", "ar": "متقدم، {date}"},
   "pa_msgs_kicker": {"en": "Messages", "ar": "الرسائل"},
   "pa_msgs_title": {"en": "Your chats with your children's teachers", "ar": "محادثاتك مع معلمي أبنائك"},
@@ -27043,15 +27043,15 @@
   "t1_hm_step3": {"en": "Add your first session and publish", "ar": "أضف أول حصة وانشر"},
   "t1_hm_step3_sub": {"en": "and start receiving enrollments", "ar": "وابدأ تستقبل الاشتراكات"},
   "t1_hm_h_first_plain": {"en": "Welcome, let's get your first course ready", "ar": "أهلًا فيك، خلّنا نجهّز أول دورة لك"},
-  "t1_hm_no_classes_today": {"en": "No classes today", "ar": "ما عندك حصص اليوم"},
+  "t1_hm_no_classes_today": {"en": "No classes today", "ar": "معندكش حصص النهارده"},
   "t1_hm_first_course": {"en": "Create your first course", "ar": "أنشئ دورتك الأولى"},
-  "t1_hm_first_course_sub": {"en": "Your courses and students show here. Start from a draft and publish it when it's ready; students only see it once you publish.", "ar": "هنا بتشوف دوراتك وطلابها. تقدر تبدأ بمسودة وتنشرها لما تجهز، والطلاب ما يشوفونها لين تنشرها."},
+  "t1_hm_first_course_sub": {"en": "Your courses and students show here. Start from a draft and publish it when it's ready; students only see it once you publish.", "ar": "هنا بتشوف دوراتك وطلابها. تقدر تبدأ بمسودة وتنشرها لما تجهز، والطلاب مش هيشوفوها لحد ما تنشرها."},
   "t1_hm_open_course": {"en": "Open the course", "ar": "افتح الدورة"},
   "t1_hm_urgent_n": {"en": "{n} urgent", "ar": "{n} عاجلة"},
   "t1_hm_all_n": {"en": "{n} in all", "ar": "{n} كلها"},
-  "t1_hm_tasks_note": {"en": "Built for you from grading, attendance, recordings and requests; a task leaves as soon as you finish it.", "ar": "تنبني تلقائيًا من التصحيح والحضور والتسجيلات والطلبات، وتختفي المهمة أول ما تخلّصها."},
+  "t1_hm_tasks_note": {"en": "Built for you from grading, attendance, recordings and requests; a task leaves as soon as you finish it.", "ar": "بتتبني تلقائيًا من التصحيح والحضور والتسجيلات والطلبات، وبتختفي المهمة أول ما تخلّصها."},
   "t1_hm_today": {"en": "Today's classes", "ar": "حصص اليوم"},
-  "t1_hm_live_short": {"en": "Live now", "ar": "مباشر الحين"},
+  "t1_hm_live_short": {"en": "Live now", "ar": "مباشر دلوقتي"},
   "t1_hm_money": {"en": "Your money", "ar": "فلوسك"},
   "t1_hm_earnings_link": {"en": "Earnings & payouts", "ar": "الأرباح والسحب"},
   "t1_hm_my_courses": {"en": "My courses", "ar": "دوراتي"},
@@ -27349,7 +27349,7 @@
   "pa_pay_fig_paid": {"en": "Paid", "ar": "مدفوع"},
   "pa_pay_fig_invoices": {"en": "Invoices", "ar": "فواتير"},
   "pa_pay_invoices": {"en": "Invoices", "ar": "الفواتير"},
-  "pa_pay_none_filter": {"en": "No invoices with this filter", "ar": "ما فيه فواتير بهذا الفلتر"},
+  "pa_pay_none_filter": {"en": "No invoices with this filter", "ar": "مفيش فواتير بالفلتر ده"},
   "pa_pay_col_invoice": {"en": "Invoice", "ar": "الفاتورة"},
   "pa_pay_col_item": {"en": "Item", "ar": "البند"},
   "pa_pay_col_status": {"en": "Status", "ar": "الحالة"},
@@ -27815,7 +27815,7 @@
   "pa_yesterday": {"en": "Yesterday", "ar": "أمس"},
   "pa_ago": {"en": "{when} ago", "ar": "قبل {when}"},
   "pa_week_ago": {"en": "A week ago", "ar": "قبل أسبوع"},
-  "pa_how_is": {"en": "How is {name}?", "ar": "كيف حال {name}؟"},
+  "pa_how_is": {"en": "How is {name}?", "ar": "{name} عامل إيه؟"},
   "pa_sum_att_full": {"en": "Every class attended", "ar": "حضور كامل لكل الحصص"},
   "pa_sum_att_missed": {"en": "{sessions} missed of {scheduled}", "ar": "فاتت {sessions} من {scheduled}"},
   "pa_sum_avg": {"en": "the average is {avg}", "ar": "المتوسط {avg}"},
@@ -27824,16 +27824,16 @@
   "pa_sum_join": {"en": "{a}, and {b}.", "ar": "{a}، و{b}."},
   "pa_sum_hw": {"en": "{homework} still to hand in.", "ar": "باقي {homework}."},
   "pa_note_sessions_missed": {"en": "{sessions} missed", "ar": "فاتت {sessions}"},
-  "pa_note_hw_missing": {"en": "{homework} not handed in", "ar": "{homework} ما تسلّم"},
-  "pa_note_nothing_missed": {"en": "Nothing missed", "ar": "ما فات شي"},
+  "pa_note_hw_missing": {"en": "{homework} not handed in", "ar": "{homework} لسه ماتسلّمش"},
+  "pa_note_nothing_missed": {"en": "Nothing missed", "ar": "مفيش حاجة فاتت"},
   "pa_note_att_full": {"en": "Not one class missed", "ar": "ولا حصة فائتة"},
   "pa_note_grade_up": {"en": "{n} up on the month before", "ar": "{n} عن الشهر اللي قبل"},
   "pa_note_grade_down": {"en": "{n} down on the month before", "ar": "{n} أقل من الشهر اللي قبل"},
   "pa_class_avg": {"en": "Class average", "ar": "متوسط الفصل"},
   "pa_subj_missed": {"en": "missed: {n}", "ar": "فائتة: {n}"},
-  "pa_live_now": {"en": "Live now", "ar": "مباشر الحين"},
-  "pa_no_account_title": {"en": "Your child has no account?", "ar": "ابنك ما عنده حساب؟"},
-  "pa_no_account_text": {"en": "Register them from their phone or from here; then they get you the link code from \"Profile › Parent\".", "ar": "سجّله من جواله أو من هنا، وبعدها يطلّع لك كود الربط من «الملف الشخصي ‹ ولي الأمر»."},
+  "pa_live_now": {"en": "Live now", "ar": "مباشر دلوقتي"},
+  "pa_no_account_title": {"en": "Your child has no account?", "ar": "ابنك معندوش حساب؟"},
+  "pa_no_account_text": {"en": "Register them from their phone or from here; then they get you the link code from \"Profile › Parent\".", "ar": "سجّله من موبايله أو من هنا، وبعدها يطلّعلك كود الربط من «الملف الشخصي ‹ ولي الأمر»."},
   "pa_follow_more": {"en": "Follow more", "ar": "تابع أكثر"},
   "pa_follow_games_sub": {"en": "Stars, badges and rounds", "ar": "النجوم والأوسمة والجولات"},
   "pa_follow_quran_sub": {"en": "Memorization by surah and juz", "ar": "الحفظ حسب السورة والجزء"},
@@ -27848,7 +27848,7 @@
     "en": "Play",
     "ar": "شغّل"
   },
-  "a2h_needs": {"en": "What waits for your decision now", "ar": "ما ينتظر قرارك الحين"},
+  "a2h_needs": {"en": "What waits for your decision now", "ar": "مفيش حاجة مستنية قرارك دلوقتي"},
   "a2h_all_users": {"en": "All users", "ar": "كل المستخدمين"},
   "a2h_new_signups": {"en": "{n} new sign-ups", "ar": "{n} تسجيل جديد"},
   "a2h_teachers": {"en": "Teachers", "ar": "معلم"},
@@ -27858,20 +27858,20 @@
   "a2h_events_line": {"en": "{n} live events in 24 hours", "ar": "{n} حدث مباشر خلال 24 ساعة"},
   "a2h_payouts": {"en": "Teacher withdrawal requests", "ar": "طلبات سحب للمعلمين"},
   "a2h_transfers": {"en": "Bank transfers waiting for review", "ar": "تحويلات بنكية تنتظر المراجعة"},
-  "a2h_otp_title": {"en": "Phone verification codes are off.", "ar": "رموز التحقق بالجوال متوقفة."},
-  "a2h_otp_text": {"en": "The text message provider is not connected yet, so phone sign-up falls back to email.", "ar": "مزوّد الرسائل النصية ما انربط بعد، فالتسجيل بالجوال يرجع للبريد."},
+  "a2h_otp_title": {"en": "Phone verification codes are off.", "ar": "أكواد التأكيد بالموبايل متوقفة."},
+  "a2h_otp_text": {"en": "The text message provider is not connected yet, so phone sign-up falls back to email.", "ar": "مزوّد الرسائل النصية لسه ماتربطش، فالتسجيل بالموبايل بيرجع للإيميل."},
   "a2h_income": {"en": "Income", "ar": "الدخل"},
   "a2h_full_ledger": {"en": "Full ledger", "ar": "الدفتر الكامل"},
   "a2h_revenue_caption": {"en": "Daily, the last 15 days", "ar": "يوميًا، آخر 15 يوم"},
   "a2h_sub_income": {"en": "Subscription income", "ar": "دخل الاشتراكات"},
   "a2h_sub_caption": {"en": "{n} active subscriptions", "ar": "{n} اشتراك نشط"},
-  "a2h_income_note": {"en": "Each currency is counted on its own; fees, VAT and refunds are in the breakdown.", "ar": "كل عملة تنحسب بشكل منفصل، والرسوم والضريبة والمسترد في التفصيل."},
+  "a2h_income_note": {"en": "Each currency is counted on its own; fees, VAT and refunds are in the breakdown.", "ar": "كل عملة بتتحسب لوحدها، والرسوم والضريبة والمسترد في التفصيل."},
   "a2h_new_signups_l": {"en": "New sign-ups", "ar": "تسجيلات جديدة"},
   "a2h_course_enrolls_l": {"en": "Course enrollments", "ar": "التحاق بدورات"},
   "a2h_health": {"en": "System health", "ar": "صحة النظام"},
   "a2h_all_ok": {"en": "All services running", "ar": "كل الخدمات تعمل"},
   "a2h_jobs_failing": {"en": "Some jobs failed", "ar": "فيه مهام فشلت"},
-  "a2h_ai_now": {"en": "The assistant now", "ar": "المساعد الذكي الحين"},
+  "a2h_ai_now": {"en": "The assistant now", "ar": "المساعد الذكي دلوقتي"},
   "a2h_ai_today": {"en": "Questions to the assistant today", "ar": "أسئلة للمساعد الذكي اليوم"},
   "a2h_ai_answered": {"en": "{n}% of them found an answer", "ar": "{n}% منها لقت إجابة"},
   "a2h_ai_window": {"en": "Questions, {n} days", "ar": "الأسئلة، {n} أيام"},
@@ -27905,7 +27905,7 @@
   "a1h_all_requests": {"en": "All requests", "ar": "كل الطلبات"},
   "a1h_vs_before": {"en": "Against the period before: {p}", "ar": "مقارنة بالفترة اللي قبلها: {p}"},
   "a1h_last_days": {"en": "Last {n} days", "ar": "آخر {n} أيام"},
-  "a1h_on_device": {"en": "On this device", "ar": "على هالجهاز"},
+  "a1h_on_device": {"en": "On this device", "ar": "على الجهاز ده"},
   "a1h_ai_q": {"en": "Questions", "ar": "سؤال"},
   "a1h_ai_none": {"en": "No answer", "ar": "بلا إجابة"},
   "a1h_ai_p50": {"en": "Median reply", "ar": "وسيط الرد"},
@@ -27919,7 +27919,7 @@
   "a2a_of_signed_up": {"en": "{p} of sign-ups", "ar": "{p} من المسجلين"},
   "a2a_of_prev": {"en": "{p}", "ar": "{p}"},
   "a2a_new_per_day": {"en": "New sign-ups per day", "ar": "المسجلين الجدد يوميًا"},
-  "a2a_platform_now": {"en": "The platform now", "ar": "المنصة الحين"},
+  "a2a_platform_now": {"en": "The platform now", "ar": "المنصة دلوقتي"},
   "a2a_of_courses": {"en": "of {n} courses", "ar": "من {n} دورة"},
   "a2a_active_enrollments": {"en": "Active enrollments", "ar": "التحاقات نشطة"},
   "a2a_top_courses": {"en": "Top courses", "ar": "أعلى الدورات"},
@@ -27936,7 +27936,7 @@
   "a2a_m_manual": {"en": "Manual", "ar": "يدوي"},
   "a2a_m_other": {"en": "Other", "ar": "أخرى"},
   "a2a_complaints": {"en": "Complaints", "ar": "الشكاوى"},
-  "a2a_what_used": {"en": "What people use", "ar": "وش يستخدم الناس"},
+  "a2a_what_used": {"en": "What people use", "ar": "الناس بتستخدم إيه"},
   "a2a_system_health": {"en": "System health", "ar": "صحة النظام"},
   "a2a_live_per_day": {"en": "Live classes and complaints per day", "ar": "الحصص المباشرة والشكاوى يوميًا"},
   "a2a_recs_engine": {"en": "Recommendation engine", "ar": "محرك التوصيات"},
@@ -27946,7 +27946,7 @@
   "a2a_recs_enrolled": {"en": "Enrolled after it", "ar": "التحقوا بعدها"},
   "a2a_recs_conversion": {"en": "Conversion rate", "ar": "نسبة التحويل"},
   "a2a_w_title": {"en": "Recommendation engine weights", "ar": "أوزان محرك التوصيات"},
-  "a2a_w_sub": {"en": "What the engine puts first for a student", "ar": "وش يقدّم المحرك للطالب أول"},
+  "a2a_w_sub": {"en": "What the engine puts first for a student", "ar": "إيه اللي يقدّمه المحرك للطالب الأول"},
   "a2a_w_similar_students": {"en": "Students like them", "ar": "طلاب يشبهونه"},
   "a2a_w_similar_students_d": {"en": "Who took the same courses", "ar": "اللي درسوا نفس دوراته"},
   "a2a_w_content": {"en": "Field and level", "ar": "المجال والمستوى"},
@@ -27954,20 +27954,20 @@
   "a2a_w_same_teacher": {"en": "Same teacher", "ar": "نفس المعلّم"},
   "a2a_w_same_teacher_d": {"en": "Other courses by their teacher", "ar": "دورات ثانية لمعلّمه"},
   "a2a_w_popularity": {"en": "Most wanted", "ar": "الأكثر طلبًا"},
-  "a2a_w_popularity_d": {"en": "Trending this week", "ar": "الرائج هالأسبوع"},
-  "a2a_w_note": {"en": "The total is always 100%. The weights are saved scaled to their share.", "ar": "المجموع دائمًا ١٠٠٪. الأوزان تنحفظ بنسبة كل واحد منها."},
+  "a2a_w_popularity_d": {"en": "Trending this week", "ar": "الرائج الأسبوع ده"},
+  "a2a_w_note": {"en": "The total is always 100%. The weights are saved scaled to their share.", "ar": "المجموع دايمًا ١٠٠٪. الأوزان بتتحفظ بنسبة كل واحد منها."},
   "a2a_w_reset": {"en": "Back to the default weights", "ar": "الرجوع للأوزان الافتراضية"},
   "a2a_led_all_dates": {"en": "All dates", "ar": "كل التواريخ"},
   "a2a_led_by_teacher": {"en": "By teacher", "ar": "حسب المعلّم"},
   "a2a_led_by_month": {"en": "By month", "ar": "حسب الشهر"},
   "a2a_led_by_org": {"en": "By organization", "ar": "حسب المؤسسة"},
   "a2a_led_csv": {"en": "Export CSV", "ar": "تصدير CSV"},
-  "a2a_led_where": {"en": "Where the income went", "ar": "وين راح الدخل"},
+  "a2a_led_where": {"en": "Where the income went", "ar": "الدخل راح فين"},
   "a2a_led_links": {"en": "Quick links", "ar": "روابط سريعة"},
   "a2a_led_fees": {"en": "Fees and their policy", "ar": "الرسوم وسياستها"},
   "a2a_led_payouts": {"en": "Teacher payouts", "ar": "مدفوعات المعلمين"},
   "a2a_led_payments": {"en": "Transfers and payments", "ar": "التحويلات والمدفوعات"},
-  "a2a_led_refund_note": {"en": "Manual and forced refunds are yours alone.", "ar": "الاسترداد اليدوي والإجباري لك أنت فقط."},
+  "a2a_led_refund_note": {"en": "Manual and forced refunds are yours alone.", "ar": "الاسترداد اليدوي والإجباري ليك إنت بس."},
   "a2a_po_all": {"en": "All", "ar": "الكل"},
   "a2a_po_request_of": {"en": "Request of", "ar": "طلب"},
   "a2a_po_amount": {"en": "Amount requested", "ar": "المبلغ المطلوب"},
@@ -27988,37 +27988,37 @@
   "a2d_tab_dev": {"en": "Devices", "ar": "الأجهزة"},
   "a2d_tab_parents": {"en": "Parent linking", "ar": "ربط أولياء الأمور"},
   "a2d_tab_study": {"en": "Study profile", "ar": "ملف الدراسة"},
-  "a2d_mode_free": {"en": "No approval", "ar": "بدون موافقة"},
+  "a2d_mode_free": {"en": "No approval", "ar": "من غير موافقة"},
   "a2d_fee_tag": {"en": "Fee {fee}", "ar": "رسوم {fee}"},
   "a2d_fee_title": {"en": "Account opening fee", "ar": "رسوم فتح الحساب"},
   "a2d_fee_title_teacher": {"en": "Teacher account fee", "ar": "رسوم فتح حساب المعلّم"},
   "a2d_fee_title_parent": {"en": "Parent account fee", "ar": "رسوم فتح حساب ولي الأمر"},
   "a2d_fee_title_student": {"en": "Student account fee", "ar": "رسوم فتح حساب الطالب"},
-  "a2d_fee_none": {"en": "No role pays a fee now. Pick “Pay a fee” for a role to set its amount.", "ar": "ما فيه دور يدفع رسوم الحين. اختر «دفع رسوم» لدور عشان تحدد المبلغ."},
+  "a2d_fee_none": {"en": "No role pays a fee now. Pick “Pay a fee” for a role to set its amount.", "ar": "مفيش دور بيدفع رسوم دلوقتي. اختار «دفع رسوم» لدور عشان تحدد المبلغ."},
   "a2d_amount": {"en": "Amount", "ar": "المبلغ"},
   "a2d_pick_methods": {"en": "Pick the payment methods", "ar": "اختر طرق الدفع"},
-  "a2d_receipts_none": {"en": "No receipts are waiting", "ar": "ما فيه إيصالات تنتظر"},
-  "a2d_receipts_note": {"en": "Once a receipt is approved, the account moves to the admins' account approval list.", "ar": "بعد اعتماد الإيصال يروح ملف صاحبه لقائمة موافقة الحسابات عند المشرفين."},
+  "a2d_receipts_none": {"en": "No receipts are waiting", "ar": "مفيش إيصالات مستنية"},
+  "a2d_receipts_note": {"en": "Once a receipt is approved, the account moves to the admins' account approval list.", "ar": "بعد اعتماد الإيصال، ملف صاحبه بيروح لقائمة موافقة الحسابات عند المشرفين."},
   "a2d_save_acc_title": {"en": "Save the account opening rules?", "ar": "تحفظ قواعد فتح الحسابات؟"},
-  "a2d_save_acc_msg": {"en": "From now on, every new account follows the new rules.", "ar": "من الحين، أي حساب جديد يمشي على القواعد الجديدة."},
-  "a2d_existing_kept": {"en": "Existing accounts are not affected", "ar": "الحسابات الموجودة ما تتأثر"},
-  "a2d_mid_signup_pay": {"en": "{who} in the middle of signing up will be asked to pay", "ar": "{who} اللي في منتصف التسجيل بيُطلب منهم الدفع"},
-  "a2d_waiting_let_in": {"en": "{who} waiting for approval get in right away", "ar": "{who} اللي ينتظرون الموافقة بيدخلون مباشرة"},
-  "a2d_new_free": {"en": "A new {who} starts right away, no approval", "ar": "{who} الجديد يبدأ فورًا بدون موافقة"},
-  "a2d_new_paid": {"en": "A new {who} pays {fee}, then starts", "ar": "{who} الجديد يدفع {fee} ثم يبدأ"},
-  "a2d_new_approval": {"en": "A new {who} waits for the admins' approval", "ar": "{who} الجديد ينتظر موافقة الإدارة"},
-  "a2d_new_paid_approval": {"en": "A new {who} pays {fee}, then waits for approval", "ar": "{who} الجديد يدفع {fee} ثم ينتظر موافقة"},
+  "a2d_save_acc_msg": {"en": "From now on, every new account follows the new rules.", "ar": "من دلوقتي، أي حساب جديد هيمشي على القواعد الجديدة."},
+  "a2d_existing_kept": {"en": "Existing accounts are not affected", "ar": "الحسابات الموجودة مش هتتأثر"},
+  "a2d_mid_signup_pay": {"en": "{who} in the middle of signing up will be asked to pay", "ar": "{who} اللي في نص التسجيل هيتطلب منهم الدفع"},
+  "a2d_waiting_let_in": {"en": "{who} waiting for approval get in right away", "ar": "{who} اللي مستنيين الموافقة هيدخلوا على طول"},
+  "a2d_new_free": {"en": "A new {who} starts right away, no approval", "ar": "{who} الجديد بيبدأ فورًا من غير موافقة"},
+  "a2d_new_paid": {"en": "A new {who} pays {fee}, then starts", "ar": "{who} الجديد بيدفع {fee} وبعدين يبدأ"},
+  "a2d_new_approval": {"en": "A new {who} waits for the admins' approval", "ar": "{who} الجديد بيستنى موافقة الإدارة"},
+  "a2d_new_paid_approval": {"en": "A new {who} pays {fee}, then waits for approval", "ar": "{who} الجديد بيدفع {fee} وبعدين بيستنى الموافقة"},
   "a2d_who_teacher": {"en": "teacher", "ar": "المعلّم"},
   "a2d_who_parent": {"en": "parent", "ar": "ولي الأمر"},
   "a2d_who_student": {"en": "student", "ar": "الطالب"},
   "a2d_whos_teacher": {"en": "Teachers", "ar": "المعلمين"},
   "a2d_whos_parent": {"en": "Parents", "ar": "أولياء الأمور"},
   "a2d_whos_student": {"en": "Students", "ar": "الطلاب"},
-  "a2d_zone_help": {"en": "Every time, report and timetable is shown in this zone", "ar": "كل المواعيد والتقارير والجداول تنعرض بهالتوقيت"},
+  "a2d_zone_help": {"en": "Every time, report and timetable is shown in this zone", "ar": "كل المواعيد والتقارير والجداول بتتعرض بالتوقيت ده"},
   "a2d_clock_shape": {"en": "Clock format", "ar": "شكل الساعة"},
   "a2d_clock_12": {"en": "12-hour ({t})", "ar": "١٢ ساعة ({t})"},
   "a2d_clock_24": {"en": "24-hour ({t})", "ar": "٢٤ ساعة ({t})"},
-  "a2d_now_on_platform": {"en": "The time on the platform now", "ar": "الوقت الحين في المنصة"},
+  "a2d_now_on_platform": {"en": "The time on the platform now", "ar": "الوقت دلوقتي في المنصة"},
   "a2d_dev_card": {"en": "Devices and viewing", "ar": "الأجهزة والمشاهدة"},
   "a2d_dev_per_student": {"en": "Devices per student", "ar": "أجهزة لكل طالب"},
   "a2d_dev_switch_days": {"en": "Days between device changes", "ar": "الأيام بين تغيير الأجهزة"},
@@ -28026,22 +28026,22 @@
   "a2d_unit_device": {"en": "devices", "ar": "جهاز"},
   "a2d_unit_day": {"en": "days", "ar": "يوم"},
   "a2d_unit_view": {"en": "views", "ar": "مشاهدة"},
-  "a2d_range": {"en": "From {a} to {b}", "ar": "من {a} لين {b}"},
+  "a2d_range": {"en": "From {a} to {b}", "ar": "من {a} لحد {b}"},
   "a2d_study_card": {"en": "The student's study profile", "ar": "ملف الدراسة للطالب"},
-  "a2d_study_step_d": {"en": "The student picks their stage and grade before they start", "ar": "يختار الطالب مرحلته وصفه قبل ما يبدأ"},
+  "a2d_study_step_d": {"en": "The student picks their stage and grade before they start", "ar": "الطالب بيختار مرحلته وصفه قبل ما يبدأ"},
   "a2d_study_prompt": {"en": "The “Complete your study profile” card on the home", "ar": "بطاقة «كمّل ملفك الدراسي» في الرئيسية"},
   "a2d_study_prompt_d": {"en": "They can hide it for 30 days", "ar": "يقدر يخفيها ٣٠ يوم"},
   "a2d_always": {"en": "{f}, always", "ar": "{f}، دائمًا"},
   "a2d_pl_how": {"en": "How a parent is linked to a student", "ar": "طريقة ربط ولي الأمر بالطالب"},
   "a2d_pl_mode_easy": {"en": "Easy: a code from the student", "ar": "سهل: كود من الطالب"},
-  "a2d_pl_mode_easy_d": {"en": "The student shares a code and the parent enters it", "ar": "الطالب يشارك كود، وولي الأمر يدخله"},
+  "a2d_pl_mode_easy_d": {"en": "The student shares a code and the parent enters it", "ar": "الطالب بيشارك كود، وولي الأمر بيدخله"},
   "a2d_pl_mode_advanced": {"en": "Advanced: details and documents", "ar": "متقدم: بيانات ومستندات"},
-  "a2d_pl_mode_advanced_d": {"en": "The parent fills in fields and uploads documents, and the admins review", "ar": "ولي الأمر يعبّي حقول ويرفع مستندات، والإدارة تراجع"},
+  "a2d_pl_mode_advanced_d": {"en": "The parent fills in fields and uploads documents, and the admins review", "ar": "ولي الأمر بيعبّي حقول وبيرفع مستندات، والإدارة بتراجع"},
   "a2d_pl_mode_external": {"en": "An outside verification service", "ar": "خدمة تحقق خارجية"},
-  "a2d_pl_mode_external_d": {"en": "We verify the link with an official body", "ar": "نتحقق من الربط عبر جهة رسمية"},
+  "a2d_pl_mode_external_d": {"en": "We verify the link with an official body", "ar": "بنتحقق من الربط عن طريق جهة رسمية"},
   "a2d_pl_external": {"en": "The outside service", "ar": "الخدمة الخارجية"},
   "a2d_pl_advanced": {"en": "Advanced: what the parent provides", "ar": "متقدم: اللي يقدمه ولي الأمر"},
-  "a2d_pl_banner": {"en": "Changing the mode applies to new requests only. Open requests finish the old way.", "ar": "تغيير الطريقة يطبّق على الطلبات الجديدة فقط. الطلبات المفتوحة تكمل بطريقتها القديمة."},
+  "a2d_pl_banner": {"en": "Changing the mode applies to new requests only. Open requests finish the old way.", "ar": "تغيير الطريقة بيتطبّق على الطلبات الجديدة بس. الطلبات المفتوحة هتكمّل بطريقتها القديمة."},
   "a2d_all_platforms": {"en": "All platforms", "ar": "كل المنصات"},
   "a2d_st_hidden": {"en": "Hidden", "ar": "مخفية"},
   "a2d_st_partial": {"en": "Partly shown", "ar": "ظاهرة جزئيًا"},
@@ -28051,9 +28051,9 @@
   "a2d_col_group": {"en": "Group", "ar": "المجموعة"},
   "a2d_col_places": {"en": "Shown on", "ar": "تظهر في"},
   "a2d_col_status": {"en": "Status", "ar": "الحالة"},
-  "a2d_feat_sheet_sub": {"en": "Hiding a feature removes it completely, it is not greyed out", "ar": "إخفاء الميزة يشيلها تمامًا، ما تظهر رمادية"},
+  "a2d_feat_sheet_sub": {"en": "Hiding a feature removes it completely, it is not greyed out", "ar": "إخفاء الميزة بيشيلها خالص، ومش بتظهر رمادي"},
   "a2d_feat_who": {"en": "Who controls it", "ar": "مين يتحكم فيها"},
-  "a2d_feat_who_super": {"en": "Platform admins only", "ar": "مشرفو المنصة فقط"},
+  "a2d_feat_who_super": {"en": "Platform admins only", "ar": "مشرفو المنصة بس"},
   "a2d_feat_who_all": {"en": "Every admin", "ar": "كل المشرفين"},
   "a2d_feat_guide": {"en": "Open the feature's guide for the assistant", "ar": "افتح دليل الميزة للمساعد الذكي"},
   "a2d_mod_guide": {"en": "Features guide", "ar": "دليل الميزات"},
@@ -28065,28 +28065,28 @@
   "a2d_mod_tab_features": {"en": "Features", "ar": "الميزات"},
   "a2d_mod_tab_kill": {"en": "Emergency stop", "ar": "إيقاف طارئ"},
   "a2d_mod_tab_ai": {"en": "AI", "ar": "الذكاء الاصطناعي"},
-  "a2d_kill_banner": {"en": "For emergencies only. A stop applies at once to every user, and the feature disappears from every app until you bring it back.", "ar": "للطوارئ فقط. الإيقاف يطبّق فورًا على كل المستخدمين، وتختفي الميزة من كل التطبيقات لين ترجّعها."},
-  "a2d_kill_none": {"en": "None of the emergency switches is in the feature list", "ar": "ولا مفتاح طوارئ موجود في قائمة الميزات"},
+  "a2d_kill_banner": {"en": "For emergencies only. A stop applies at once to every user, and the feature disappears from every app until you bring it back.", "ar": "للطوارئ بس. الإيقاف بيتطبّق فورًا على كل المستخدمين، والميزة بتختفي من كل التطبيقات لحد ما ترجّعها."},
+  "a2d_kill_none": {"en": "None of the emergency switches is in the feature list", "ar": "مفيش ولا مفتاح طوارئ في قائمة الميزات"},
   "a2d_kill_register": {"en": "New sign-ups", "ar": "التسجيل الجديد"},
-  "a2d_kill_register_d": {"en": "Hides creating a new account", "ar": "يخفي إنشاء أي حساب جديد"},
+  "a2d_kill_register_d": {"en": "Hides creating a new account", "ar": "بيخفي إنشاء أي حساب جديد"},
   "a2d_kill_payments": {"en": "Payments on the platform", "ar": "الدفع في المنصة"},
-  "a2d_kill_payments_d": {"en": "Hides every payment and subscription method", "ar": "يخفي كل طرق الدفع والاشتراك"},
+  "a2d_kill_payments_d": {"en": "Hides every payment and subscription method", "ar": "بيخفي كل طرق الدفع والاشتراك"},
   "a2d_kill_live": {"en": "Live sessions", "ar": "الحصص المباشرة"},
-  "a2d_kill_live_d": {"en": "Hides live sessions, so no new session starts", "ar": "يخفي الحصص المباشرة فما تبدأ حصة جديدة"},
+  "a2d_kill_live_d": {"en": "Hides live sessions, so no new session starts", "ar": "بيخفي الحصص المباشرة فمفيش حصة جديدة بتبدأ"},
   "a2d_kill_chat": {"en": "Chat and messages", "ar": "الشات والرسائل"},
-  "a2d_kill_chat_d": {"en": "Hides chat and messages for everyone", "ar": "يخفي الشات والرسائل عن الجميع"},
+  "a2d_kill_chat_d": {"en": "Hides chat and messages for everyone", "ar": "بيخفي الشات والرسائل عن الجميع"},
   "a2d_kill_running": {"en": "Running", "ar": "شغالة"},
   "a2d_kill_stopped": {"en": "Stopped", "ar": "متوقفة"},
   "a2d_kill_stop": {"en": "Stop", "ar": "إيقاف"},
   "a2d_kill_back": {"en": "Bring it back", "ar": "رجّعها"},
-  "a2d_kill_q": {"en": "Stop {x} on the whole platform?", "ar": "توقف {x} في المنصة كلها؟"},
+  "a2d_kill_q": {"en": "Stop {x} on the whole platform?", "ar": "توقّف {x} في المنصة كلها؟"},
   "a2d_kill_word": {"en": "STOP", "ar": "إيقاف"},
-  "a2d_kill_now": {"en": "Stop it now", "ar": "أوقفها الحين"},
+  "a2d_kill_now": {"en": "Stop it now", "ar": "أوقفها دلوقتي"},
   "a2d_kill_c1": {"en": "It disappears from every app at once, for every user", "ar": "تختفي من كل التطبيقات فورًا، لكل المستخدمين"},
-  "a2d_kill_c2": {"en": "Organization admins cannot bring it back", "ar": "مديرو المؤسسات ما يقدرون يرجّعونها"},
-  "a2d_kill_c3": {"en": "You bring it back from this tab in one tap", "ar": "ترجّعها من هذا التبويب بضغطة"},
+  "a2d_kill_c2": {"en": "Organization admins cannot bring it back", "ar": "مديرو المؤسسات مش هيقدروا يرجّعوها"},
+  "a2d_kill_c3": {"en": "You bring it back from this tab in one tap", "ar": "ترجّعها من التبويب ده بضغطة"},
   "a2d_kill_back_q": {"en": "Bring {x} back?", "ar": "ترجّع {x}؟"},
-  "a2d_kill_back_c": {"en": "It shows again in every app", "ar": "ترجع تظهر في كل التطبيقات"},
+  "a2d_kill_back_c": {"en": "It shows again in every app", "ar": "هترجع تظهر في كل التطبيقات"},
   "a2d_kill_done": {"en": "{x} stopped", "ar": "توقفت {x}"},
   "a2d_kill_back_done": {"en": "{x} is back", "ar": "رجعت {x}"},
   "a2d_close": {"en": "Close", "ar": "إغلاق"},
@@ -28098,17 +28098,17 @@
   "a2d_auth_stat_ways": {"en": "verification ways on", "ar": "طرق تحقق مفعّلة"},
   "a2d_auth_stat_login": {"en": "sign-in methods on", "ar": "طرق دخول مفعّلة"},
   "a2d_auth_stat_setup": {"en": "need setting up", "ar": "تحتاج ربط"},
-  "a2d_auth_setup_banner": {"en": "{n} channel(s) are not set up on the server, so people are not offered them yet.", "ar": "قنوات غير مربوطة على الخادم: {n}، وما تظهر للمستخدمين لين تنربط."},
+  "a2d_auth_setup_banner": {"en": "{n} channel(s) are not set up on the server, so people are not offered them yet.", "ar": "قنوات مش مربوطة على الخادم: {n}، ومش هتظهر للمستخدمين لحد ما تتربط."},
   "a2d_auth_login_note": {"en": "Changing the sign-in methods applies at once to everyone on the sign-in page.", "ar": "تغيير طرق الدخول يطبّق فورًا على كل من يفتح صفحة الدخول."},
   "a2d_auth_login_q": {"en": "Change the sign-in methods?", "ar": "تغيّر طرق تسجيل الدخول؟"},
-  "a2d_auth_login_c1": {"en": "Whoever signs in with a method you turn off can no longer use it", "ar": "اللي يدخل بطريقة توقفها ما يقدر يستخدمها بعدين"},
+  "a2d_auth_login_c1": {"en": "Whoever signs in with a method you turn off can no longer use it", "ar": "اللي بيدخل بطريقة توقّفها مش هيقدر يستخدمها بعدين"},
   "a2d_auth_login_c2": {"en": "Their accounts and data stay as they are", "ar": "حساباتهم وبياناتهم تبقى زي ما هي"},
   "a2d_auth_check_title": {"en": "Check {x}", "ar": "فحص {x}"},
-  "a2d_auth_preview": {"en": "The message people get", "ar": "الرسالة اللي توصل للمستخدم"},
-  "a2d_auth_preview_code": {"en": "Your verification code is 482913. Do not share it with anyone.", "ar": "رمز التحقق حقك 482913. لا تشاركه مع أحد."},
-  "a2d_auth_preview_link": {"en": "Tap the link to confirm your account: https://nextbrain.site/v/…", "ar": "اضغط الرابط لتأكيد حسابك: https://nextbrain.site/v/…"},
-  "a2d_auth_check_ok": {"en": "The server can send through this channel.", "ar": "الخادم يقدر يرسل عبر هذي القناة."},
-  "a2d_auth_check_bad": {"en": "The server cannot send through this channel yet: it is hidden from people until it is set up.", "ar": "الخادم ما يقدر يرسل عبر هذي القناة للحين، ومخفية عن المستخدمين لين تنربط."},
+  "a2d_auth_preview": {"en": "The message people get", "ar": "الرسالة اللي بتوصل للمستخدم"},
+  "a2d_auth_preview_code": {"en": "Your verification code is 482913. Do not share it with anyone.", "ar": "الكود بتاعك 482913. ماتشاركوش مع حد."},
+  "a2d_auth_preview_link": {"en": "Tap the link to confirm your account: https://nextbrain.site/v/…", "ar": "اضغط على الرابط عشان تأكّد حسابك: https://nextbrain.site/v/…"},
+  "a2d_auth_check_ok": {"en": "The server can send through this channel.", "ar": "الخادم يقدر يبعت عن طريق القناة دي."},
+  "a2d_auth_check_bad": {"en": "The server cannot send through this channel yet: it is hidden from people until it is set up.", "ar": "الخادم لسه مش قادر يبعت عن طريق القناة دي، وهي مخفية عن المستخدمين لحد ما تتربط."},
   "a2d_levels_kicker": {"en": "Education levels", "ar": "المراحل الدراسية"},
   "a2d_lv_stat_stages": {"en": "stages", "ar": "مراحل"},
   "a2d_lv_stat_grades": {"en": "grades", "ar": "صف"},
@@ -28118,13 +28118,13 @@
   "a2e_password_needed": {"en": "Type your password first", "ar": "اكتب كلمة مرورك أول"},
   "a2e_rel_kicker": {"en": "App versions", "ar": "إصدارات التطبيق"},
   "a2e_rel_head": {"en": "Who is on which version, and who must update", "ar": "مين على أي إصدار، ومين لازم يحدّث"},
-  "a2e_rel_line": {"en": "Below the minimum = blocked until they update. Between the minimum and the latest = a prompt they can put off for 3 days.", "ar": "أقل من «الأدنى» = محجوب لين يحدّث. بين الأدنى والأحدث = رسالة يقدر يأجلها ٣ أيام."},
+  "a2e_rel_line": {"en": "Below the minimum = blocked until they update. Between the minimum and the latest = a prompt they can put off for 3 days.", "ar": "أقل من «الأدنى» = محجوب لحد ما يحدّث. بين الأدنى والأحدث = رسالة يقدر يأجلها ٣ أيام."},
   "a2e_prompt_kicker": {"en": "Update prompt", "ar": "رسالة التحديث"},
-  "a2e_prompt_head": {"en": "What users see when their version is old", "ar": "وش يشوف المستخدم لما يكون إصداره قديم"},
-  "a2e_prompt_line": {"en": "Per platform: the latest version, the minimum allowed and the message. The preview is the very prompt the app shows.", "ar": "تعدّل لكل منصة: أحدث إصدار، وأقل إصدار مسموح، ونص الرسالة. المعاينة هي نفس الرسالة اللي تطلع في التطبيق."},
+  "a2e_prompt_head": {"en": "What users see when their version is old", "ar": "إيه اللي بيشوفه المستخدم لما يبقى إصداره قديم"},
+  "a2e_prompt_line": {"en": "Per platform: the latest version, the minimum allowed and the message. The preview is the very prompt the app shows.", "ar": "بتعدّل لكل منصة: أحدث إصدار، وأقل إصدار مسموح، ونص الرسالة. المعاينة هي نفس الرسالة اللي بتظهر في التطبيق."},
   "a2e_ads_kicker": {"en": "Ads", "ar": "الإعلانات"},
   "a2e_ads_head": {"en": "Platform and teacher ads, with your approval", "ar": "إعلانات المنصة والمعلمين، بموافقتك"},
-  "a2e_ads_line": {"en": "A teacher's ad shows to the students of their courses only. It goes live only after you check the payment.", "ar": "إعلان المعلّم يظهر لطلاب دوراته فقط. ما ينشر إلا بعد ما تتأكد من الدفع."},
+  "a2e_ads_line": {"en": "A teacher's ad shows to the students of their courses only. It goes live only after you check the payment.", "ar": "إعلان المعلّم بيظهر لطلاب دوراته بس. مش بيتنشر إلا بعد ما تتأكد من الدفع."},
   "a2e_ads_tset": {"en": "Teacher ads settings", "ar": "إعدادات إعلانات المعلمين"},
   "a2e_ads_tset_title": {"en": "Teacher ads settings", "ar": "إعدادات إعلانات المعلمين"},
   "a2e_ads_s_live": {"en": "Live ads", "ar": "إعلانات نشطة"},
@@ -28146,7 +28146,7 @@
   "a2e_ads_kind_video": {"en": "Video", "ar": "فيديو"},
   "a2e_ads_kind_link": {"en": "Link and text", "ar": "رابط ونص"},
   "a2e_ads_platform": {"en": "The platform", "ar": "المنصة"},
-  "a2e_ads_no_cost": {"en": "No cost", "ar": "بدون تكلفة"},
+  "a2e_ads_no_cost": {"en": "No cost", "ar": "من غير تكلفة"},
   "a2e_ads_paid": {"en": "paid", "ar": "مدفوع"},
   "a2e_ads_comma": {"en": ", ", "ar": "، "},
   "a2e_ads_views_unit": {"en": "views", "ar": "مشاهدة"},
@@ -28157,24 +28157,24 @@
   "a2e_ads_delete": {"en": "Delete the ad", "ar": "حذف الإعلان"},
   "a2e_ads_approve_publish": {"en": "Approve and publish", "ar": "موافقة ونشر"},
   "a2e_ads_publish": {"en": "Publish", "ar": "نشر"},
-  "a2e_ads_publish_q": {"en": "Publish this ad?", "ar": "تنشر هذا الإعلان؟"},
-  "a2e_ads_cost_q": {"en": "The ad costs {cost}. Has the teacher paid?", "ar": "تكلفة الإعلان {cost}. هل دفع المعلّم؟"},
+  "a2e_ads_publish_q": {"en": "Publish this ad?", "ar": "تنشر الإعلان ده؟"},
+  "a2e_ads_cost_q": {"en": "The ad costs {cost}. Has the teacher paid?", "ar": "تكلفة الإعلان {cost}. المعلّم دفع؟"},
   "a2e_ads_paid_yes": {"en": "Yes, paid", "ar": "إيه، دفع"},
-  "a2e_ads_paid_yes_m": {"en": "Goes live now and {cost} is recorded as ad income", "ar": "ينشر الحين ويُسجّل {cost} كدخل إعلانات"},
+  "a2e_ads_paid_yes_m": {"en": "Goes live now and {cost} is recorded as ad income", "ar": "بيتنشر دلوقتي ويتسجّل {cost} كدخل إعلانات"},
   "a2e_ads_paid_no": {"en": "No, not paid", "ar": "لا، ما دفع"},
-  "a2e_ads_paid_no_m": {"en": "Goes live marked “Not paid” in the list", "ar": "ينشر ويبقى «غير مدفوع» في القائمة"},
-  "a2e_ads_must_pick": {"en": "You have to choose. There is no default here", "ar": "لازم تختار. ما فيه اختيار افتراضي هنا"},
+  "a2e_ads_paid_no_m": {"en": "Goes live marked “Not paid” in the list", "ar": "بيتنشر ويفضل «غير مدفوع» في القائمة"},
+  "a2e_ads_must_pick": {"en": "You have to choose. There is no default here", "ar": "لازم تختار. مفيش اختيار افتراضي هنا"},
   "a2e_ads_allow": {"en": "Let teachers advertise", "ar": "السماح للمعلمين بالإعلان"},
-  "a2e_ads_allow_m": {"en": "To the students of their courses only", "ar": "لطلاب دوراتهم فقط"},
+  "a2e_ads_allow_m": {"en": "To the students of their courses only", "ar": "لطلاب دوراتهم بس"},
   "a2e_ads_review": {"en": "Review every ad before it goes live", "ar": "مراجعة كل إعلان قبل نشره"},
   "a2e_ads_review_m": {"en": "Recommended", "ar": "مستحسن"},
   "a2e_ads_price_day": {"en": "Price per day", "ar": "السعر لكل يوم"},
-  "a2e_ads_price_help": {"en": "Zero = no cost", "ar": "صفر = بدون تكلفة"},
+  "a2e_ads_price_help": {"en": "Zero = no cost", "ar": "صفر = من غير تكلفة"},
   "a2e_ads_max_days": {"en": "Longest run (days)", "ar": "أقصى مدة (أيام)"},
-  "a2e_ads_days_help": {"en": "From 1 to 365", "ar": "من ١ لين ٣٦٥"},
-  "a2e_ads_teacher_sees": {"en": "The teacher sees before sending:", "ar": "المعلّم يشوف قبل ما يرسل:"},
+  "a2e_ads_days_help": {"en": "From 1 to 365", "ar": "من ١ لحد ٣٦٥"},
+  "a2e_ads_teacher_sees": {"en": "The teacher sees before sending:", "ar": "المعلّم بيشوف قبل ما يبعت:"},
   "a2e_ads_ed_title": {"en": "Ad editor", "ar": "محرر الإعلان"},
-  "a2e_ads_ed_new_line": {"en": "A platform ad goes live as soon as you publish it.", "ar": "إعلان المنصة ينشر أول ما تنشره."},
+  "a2e_ads_ed_new_line": {"en": "A platform ad goes live as soon as you publish it.", "ar": "إعلان المنصة بيتنشر أول ما تنشره."},
   "a2e_ads_ed_reach": {"en": "Your edit reaches them before it goes live.", "ar": "تعديلك يوصله قبل النشر."},
   "a2e_ads_ed_content": {"en": "Content", "ar": "المحتوى"},
   "a2e_ads_ed_type": {"en": "Type", "ar": "النوع"},
@@ -28186,16 +28186,16 @@
   "a2e_ads_ed_change": {"en": "Tap to change", "ar": "اضغط للتغيير"},
   "a2e_ads_ed_uploading": {"en": "Uploading…", "ar": "جاري الرفع…"},
   "a2e_ads_ed_showing": {"en": "Showing", "ar": "الظهور"},
-  "a2e_ads_ed_on_tap": {"en": "A tap opens", "ar": "عند الضغط يودّي إلى"},
+  "a2e_ads_ed_on_tap": {"en": "A tap opens", "ar": "لما يضغط عليه يفتح"},
   "a2e_ads_ed_course_page": {"en": "A course page", "ar": "صفحة دورة"},
   "a2e_ads_ed_course": {"en": "The course", "ar": "الدورة"},
   "a2e_ads_ed_shown_to": {"en": "Shown to", "ar": "يظهر لـ"},
   "a2e_ads_ed_teacher_students": {"en": "Students of {name}'s courses", "ar": "طلاب دورات {name}"},
-  "a2e_ads_ed_everyone": {"en": "Nothing chosen: everyone sees it", "ar": "ما اخترت أحد: يشوفه الكل"},
+  "a2e_ads_ed_everyone": {"en": "Nothing chosen: everyone sees it", "ar": "مختارتش حد: هيشوفه الكل"},
   "a2e_ads_ed_starts": {"en": "Starts", "ar": "يبدأ"},
   "a2e_ads_ed_ends": {"en": "Ends", "ar": "ينتهي"},
-  "a2e_ads_ed_now": {"en": "Now", "ar": "الحين"},
-  "a2e_ads_ed_open": {"en": "No end", "ar": "بدون نهاية"},
+  "a2e_ads_ed_now": {"en": "Now", "ar": "دلوقتي"},
+  "a2e_ads_ed_open": {"en": "No end", "ar": "من غير نهاية"},
   "a2e_ads_ed_active": {"en": "On", "ar": "مفعّل"},
   "a2e_ads_ed_active_m": {"en": "Shown in the home slider", "ar": "يظهر في الشريط الرئيسي"},
   "a2e_ads_ed_preview": {"en": "Preview in the app", "ar": "معاينة في التطبيق"},
@@ -28203,28 +28203,28 @@
   "a2e_ads_save_only": {"en": "Save the edit", "ar": "حفظ التعديل"},
   "a2e_ads_untitled": {"en": "The ad's title", "ar": "عنوان الإعلان"},
   "a2e_ads_bc_kicker": {"en": "A message to everyone", "ar": "رسالة لكل المستخدمين"},
-  "a2e_ads_bc_head": {"en": "Reach everyone with one message", "ar": "توصل للكل برسالة وحدة"},
-  "a2e_ads_bc_line": {"en": "Before sending you see how many people it reaches.", "ar": "تشوف قبل الإرسال كم شخص بتوصله."},
-  "a2e_ads_bc_s_reach": {"en": "It reaches now", "ar": "بتوصل لهم الآن"},
-  "a2e_ads_bc_s_sent": {"en": "Messages sent", "ar": "رسالة أرسلتها"},
+  "a2e_ads_bc_head": {"en": "Reach everyone with one message", "ar": "وصّل للكل برسالة واحدة"},
+  "a2e_ads_bc_line": {"en": "Before sending you see how many people it reaches.", "ar": "هتشوف قبل الإرسال كام شخص هتوصلهم."},
+  "a2e_ads_bc_s_reach": {"en": "It reaches now", "ar": "هتوصل لهم دلوقتي"},
+  "a2e_ads_bc_s_sent": {"en": "Messages sent", "ar": "رسالة بعتّها"},
   "a2e_ads_bc_s_last_got": {"en": "Got the last one", "ar": "وصلتهم آخر رسالة"},
   "a2e_ads_bc_s_last": {"en": "Last message", "ar": "آخر رسالة"},
   "a2e_ads_bc_people": {"en": "people", "ar": "شخص"},
   "a2e_ads_bc_pick": {"en": "You choose", "ar": "تختار"},
-  "a2e_ads_bc_reaches": {"en": "It will reach", "ar": "بتوصل إلى"},
-  "a2e_ads_bc_reach_unknown": {"en": "Choose who first, then you see how many it reaches", "ar": "اختر لمين أول، وتشوف كم بتوصل"},
+  "a2e_ads_bc_reaches": {"en": "It will reach", "ar": "هتوصل لـ"},
+  "a2e_ads_bc_reach_unknown": {"en": "Choose who first, then you see how many it reaches", "ar": "اختار لمين الأول، وهتشوف هتوصل لكام"},
   "a2e_ads_bc_last": {"en": "Last messages", "ar": "آخر الرسائل"},
-  "a2e_ads_bc_none_yet": {"en": "No message sent yet", "ar": "ما أرسلت أي رسالة للحين"},
+  "a2e_ads_bc_none_yet": {"en": "No message sent yet", "ar": "لسه ما بعتّش أي رسالة"},
   "a2e_ads_bc_got": {"en": "{n} got it", "ar": "{n} وصلتهم"},
-  "a2e_ads_bc_send_q": {"en": "Send the message to {n} people now?", "ar": "ترسل الرسالة لـ {n} شخص الحين؟"},
-  "a2e_ads_bc_send_q0": {"en": "Send the message now?", "ar": "ترسل الرسالة الحين؟"},
+  "a2e_ads_bc_send_q": {"en": "Send the message to {n} people now?", "ar": "تبعت الرسالة لـ {n} شخص دلوقتي؟"},
+  "a2e_ads_bc_send_q0": {"en": "Send the message now?", "ar": "تبعت الرسالة دلوقتي؟"},
   "a2e_ads_bc_send_n": {"en": "Send to {n}", "ar": "إرسال لـ {n}"},
-  "a2e_ads_bc_c_final": {"en": "A notification or an e-mail cannot be taken back once sent", "ar": "ما تقدر تسحب الإشعار والبريد بعد الإرسال"},
-  "a2e_ads_bc_c_dialog": {"en": "The dialog shows once, the next time each person opens the app", "ar": "النافذة تطلع مرة وحدة، أول ما يفتح كل شخص التطبيق"},
-  "a2e_ads_bc_c_background": {"en": "Sending runs in the background; a big audience takes a few minutes", "ar": "الإرسال يشتغل في الخلفية، والجمهور الكبير ياخذ كم دقيقة"},
+  "a2e_ads_bc_c_final": {"en": "A notification or an e-mail cannot be taken back once sent", "ar": "مش هتقدر تسحب الإشعار والإيميل بعد الإرسال"},
+  "a2e_ads_bc_c_dialog": {"en": "The dialog shows once, the next time each person opens the app", "ar": "النافذة بتظهر مرة واحدة، أول ما كل شخص يفتح التطبيق"},
+  "a2e_ads_bc_c_background": {"en": "Sending runs in the background; a big audience takes a few minutes", "ar": "الإرسال بيشتغل في الخلفية، والجمهور الكبير بياخد كام دقيقة"},
   "a2e_sys_live_kicker": {"en": "Live performance", "ar": "أداء البث المباشر"},
   "a2e_sys_live_head": {"en": "Live class quality, in clear numbers", "ar": "جودة الحصص المباشرة، بأرقام واضحة"},
-  "a2e_sys_live_line": {"en": "Every change applies to classes that start after you save. Classes running now are not touched.", "ar": "كل تعديل يطبّق على الحصص اللي تبدأ بعد الحفظ. الحصص الشغالة الحين ما تتأثر."},
+  "a2e_sys_live_line": {"en": "Every change applies to classes that start after you save. Classes running now are not touched.", "ar": "كل تعديل بيتطبّق على الحصص اللي بتبدأ بعد الحفظ. الحصص الشغّالة دلوقتي مش هتتأثر."},
   "a2e_sys_live_reset": {"en": "Back to recommended", "ar": "الرجوع للمستحسن"},
   "a2e_sys_live_s_viewer": {"en": "Download per student", "ar": "تحميل لكل طالب"},
   "a2e_sys_live_s_cam": {"en": "Teacher camera, top", "ar": "أعلى جودة لكاميرا المعلّم"},
@@ -28232,29 +28232,29 @@
   "a2e_sys_live_s_away": {"en": "Changes from recommended", "ar": "اختلاف عن المستحسن"},
   "a2e_sys_ex_kicker": {"en": "Exam settings", "ar": "إعدادات الاختبارات"},
   "a2e_sys_ex_head": {"en": "One exam system with clear rules", "ar": "نظام اختبارات واحد بقواعد واضحة"},
-  "a2e_sys_ex_line": {"en": "Teachers see the defaults when they create an exam, and can't go past the limits. Zero means no limit.", "ar": "القيم الافتراضية تظهر للمعلّم وقت إنشاء الاختبار، والحدود ما يقدر يتجاوزها. صفر يعني بلا حد."},
+  "a2e_sys_ex_line": {"en": "Teachers see the defaults when they create an exam, and can't go past the limits. Zero means no limit.", "ar": "القيم الافتراضية بتظهر للمعلّم وقت إنشاء الاختبار، والحدود مش هيقدر يتخطّاها. صفر يعني من غير حد."},
   "a2e_sys_ex_hub": {"en": "Open the exams hub", "ar": "افتح مركز الاختبارات"},
   "a2e_sys_ex_tab_def": {"en": "Defaults", "ar": "الافتراضيات"},
   "a2e_sys_ex_tab_lim": {"en": "Limits", "ar": "الحدود"},
   "a2e_sys_ex_tab_meth": {"en": "Methods", "ar": "الطرق"},
   "a2e_sys_ex_tab_more": {"en": "Parents, sheets and data", "ar": "الأهل والأوراق والبيانات"},
   "a2e_sys_ai_kicker": {"en": "AI models", "ar": "نماذج الذكاء الاصطناعي"},
-  "a2e_sys_ai_head": {"en": "What runs the assistant and the grading, and the fallback", "ar": "وش يشغّل المساعد والتصحيح، ومين الاحتياطي"},
-  "a2e_sys_ai_line": {"en": "Each task has an active model and a fallback that takes over by itself if the first fails. Switching never stops the service.", "ar": "لكل مهمة نموذج مُفعّل واحتياطي يشتغل تلقائيًا إذا تعطّل الأول. التبديل ما يوقف الخدمة."},
+  "a2e_sys_ai_head": {"en": "What runs the assistant and the grading, and the fallback", "ar": "إيه اللي بيشغّل المساعد والتصحيح، ومين الاحتياطي"},
+  "a2e_sys_ai_line": {"en": "Each task has an active model and a fallback that takes over by itself if the first fails. Switching never stops the service.", "ar": "لكل مهمة نموذج مُفعّل وواحد احتياطي بيشتغل تلقائيًا لو الأول وقع. التبديل مش بيوقّف الخدمة."},
   "a2e_sys_ai_add": {"en": "Add a model by name", "ar": "إضافة نموذج بالاسم"},
   "a2e_sys_ai_bench": {"en": "Measure performance", "ar": "قياس الأداء"},
-  "a2e_site_landing_line": {"en": "Visitors see a change only after you publish it. The page's text and design live in the site's build.", "ar": "ما ينشر للزوار إلا بعد ما تضغط نشر. نصوص الصفحة وتصميمها في بناء الموقع."},
+  "a2e_site_landing_line": {"en": "Visitors see a change only after you publish it. The page's text and design live in the site's build.", "ar": "مش بيتنشر للزوار إلا بعد ما تضغط نشر. نصوص الصفحة وتصميمها في بناء الموقع."},
   "a2e_site_full_preview": {"en": "Full preview", "ar": "معاينة كاملة"},
   "a2e_site_publish": {"en": "Publish changes", "ar": "نشر التغييرات"},
   "a2e_site_publish_title": {"en": "Publish the changes to visitors?", "ar": "تنشر التغييرات للزوار؟"},
   "a2e_site_publish_line": {"en": "The home page updates for every visitor within a minute.", "ar": "الصفحة الرئيسية بتتحدث خلال دقيقة لكل الزوار."},
-  "a2e_site_publish_now": {"en": "Publish now", "ar": "نشر الحين"},
-  "a2e_site_nothing_to_publish": {"en": "No changes to publish", "ar": "ما فيه تغييرات للنشر"},
+  "a2e_site_publish_now": {"en": "Publish now", "ar": "انشر دلوقتي"},
+  "a2e_site_nothing_to_publish": {"en": "No changes to publish", "ar": "مفيش تغييرات للنشر"},
   "a2e_site_pub_rate_on": {"en": "Request limit: {n} a minute per visitor", "ar": "حد الطلبات: {n} في الدقيقة لكل زائر"},
   "a2e_site_pub_rate_off": {"en": "Turn the request limit off", "ar": "إيقاف حد الطلبات"},
   "a2e_site_pub_reviews": {"en": "Student reviews: {n} chosen, in the new order", "ar": "آراء الطلاب: {n} مختارة بالترتيب الجديد"},
-  "a2e_site_pub_reviews_none": {"en": "Hide the student reviews section (none chosen)", "ar": "إخفاء قسم آراء الطلاب (ما فيه تقييمات مختارة)"},
-  "a2e_site_pub_minute": {"en": "Visitors see it within a minute", "ar": "يشوفها الزوار خلال دقيقة"},
+  "a2e_site_pub_reviews_none": {"en": "Hide the student reviews section (none chosen)", "ar": "إخفاء قسم آراء الطلاب (مفيش تقييمات مختارة)"},
+  "a2e_site_pub_minute": {"en": "Visitors see it within a minute", "ar": "الزوار بيشوفوها خلال دقيقة"},
   "a2e_site_of": {"en": "of", "ar": "من"},
   "a2e_site_off": {"en": "Off", "ar": "متوقف"},
   "a2e_site_draft": {"en": "Draft", "ar": "مسودة"},
@@ -28282,19 +28282,19 @@
   "a2e_site_sec_numbers": {"en": "Platform numbers", "ar": "أرقام المنصة"},
   "a2e_site_sec_numbers_m": {"en": "Live numbers, under the request limit", "ar": "أرقام حية، يحميها حد الطلبات"},
   "a2e_site_sec_features": {"en": "Features", "ar": "المميزات"},
-  "a2e_site_sec_features_m": {"en": "What the platform offers", "ar": "وش تقدّم المنصة"},
+  "a2e_site_sec_features_m": {"en": "What the platform offers", "ar": "إيه اللي بتقدّمه المنصة"},
   "a2e_site_sec_orgs": {"en": "Institutions", "ar": "المؤسسات"},
   "a2e_site_sec_orgs_m": {"en": "Schools and centres", "ar": "المدارس والمراكز"},
-  "a2e_site_sec_how": {"en": "How it works", "ar": "كيف تشتغل"},
+  "a2e_site_sec_how": {"en": "How it works", "ar": "بتشتغل إزاي"},
   "a2e_site_sec_how_m": {"en": "The steps to start", "ar": "خطوات البداية"},
   "a2e_site_sec_subjects": {"en": "Subjects", "ar": "المواد"},
   "a2e_site_sec_subjects_m": {"en": "From the study stages", "ar": "من المراحل الدراسية"},
   "a2e_site_sec_reviews": {"en": "Student reviews", "ar": "آراء الطلاب"},
-  "a2e_site_sec_reviews_m": {"en": "The reviews you choose", "ar": "التقييمات اللي تختارها"},
+  "a2e_site_sec_reviews_m": {"en": "The reviews you choose", "ar": "التقييمات اللي بتختارها"},
   "a2e_site_sec_faq": {"en": "FAQ", "ar": "الأسئلة الشائعة"},
   "a2e_site_sec_faq_m": {"en": "Questions and answers", "ar": "أسئلة وأجوبة"},
   "a2e_site_preview": {"en": "Live preview", "ar": "معاينة حيّة"},
-  "a2e_site_preview_start": {"en": "Start now", "ar": "ابدأ الحين"},
+  "a2e_site_preview_start": {"en": "Start now", "ar": "ابدأ دلوقتي"},
   "a2e_site_preview_line": {"en": "Live and recorded courses for every stage", "ar": "دورات مباشرة ومسجّلة لكل المراحل"},
   "a2e_site_preview_cta": {"en": "Start your journey", "ar": "ابدأ رحلتك"},
   "a2e_site_open_site": {"en": "Open the site", "ar": "افتح الموقع"},
@@ -28304,7 +28304,7 @@
   "a2e_site_prot_switch": {"en": "Limit the requests of each visitor", "ar": "تحديد عدد الطلبات لكل زائر"},
   "a2e_site_prot_switch_m": {"en": "Keeps bots from scraping the live numbers", "ar": "يحمي الأرقام الحية من السحب الآلي"},
   "a2e_site_prot_per_min": {"en": "Requests a minute per visitor", "ar": "طلب في الدقيقة لكل زائر"},
-  "a2e_site_prot_note": {"en": "A visitor over the limit still gets the site: the page just stops refreshing its numbers until the minute ends.", "ar": "الزائر اللي يتجاوز الحد ما ينقطع عنه الموقع، بس الأرقام ما تتحدث عنده لين تخلص الدقيقة."},
+  "a2e_site_prot_note": {"en": "A visitor over the limit still gets the site: the page just stops refreshing its numbers until the minute ends.", "ar": "الزائر اللي بيتخطّى الحد الموقع مش بيتقطع عنه، بس الأرقام مش بتتحدّث عنده لحد ما الدقيقة تخلص."},
   "a2e_site_theme_builtin": {"en": "Built-in colours", "ar": "ألوان جاهزة"},
   "a2e_site_preview_about": {"en": "Preview the About page", "ar": "معاينة صفحة من نحن"},
   "a2e_site_stat_docs": {"en": "Documents in force", "ar": "وثائق سارية"},
@@ -28312,7 +28312,7 @@
   "a2e_site_stat_contacts": {"en": "Contact channels", "ar": "قنوات تواصل"},
   "a2e_site_stat_old": {"en": "Sections for older apps", "ar": "أقسام للإصدارات القديمة"},
   "a2e_site_tab_old": {"en": "Older versions", "ar": "الإصدارات القديمة"},
-  "a2e_site_old_title": {"en": "The terms older app versions read", "ar": "الشروط اللي تقرأها الإصدارات القديمة"},
+  "a2e_site_old_title": {"en": "The terms older app versions read", "ar": "الشروط اللي بتقراها الإصدارات القديمة"},
   "a2e_site_mission": {"en": "Our mission", "ar": "رسالتنا"},
   "a2e_site_splash_line": {"en": "Start screen line", "ar": "سطر شاشة البداية"},
   "a2e_site_add": {"en": "Add", "ar": "إضافة"},
@@ -28329,14 +28329,14 @@
   "a2f_dc_kicker": {"en": "Data center", "ar": "مركز البيانات"},
   "a2f_dc_head": {"en": "All your data in one place: search and export", "ar": "كل البيانات في مكان واحد، ابحث وصدّر"},
   "a2f_dc_head_set": {"en": "{set}: {n} records", "ar": "{set}: {n} سجل"},
-  "a2f_dc_line": {"en": "Pick a dataset, filter it, and export Excel, PDF or Word in your report design. Every export is kept in the log.", "ar": "اختر مجموعة البيانات، وفلتر، وصدّر Excel أو PDF أو Word بتصميم تقاريرك. كل تصدير ينحفظ في السجل."},
-  "a2f_dc_line_adm": {"en": "Every dataset in one place. Pick one, search every column, and export it in the design you want.", "ar": "كل البيانات في مكان واحد. اختر المجموعة، ابحث في كل الأعمدة، وصدّرها بالتصميم اللي تبيه."},
+  "a2f_dc_line": {"en": "Pick a dataset, filter it, and export Excel, PDF or Word in your report design. Every export is kept in the log.", "ar": "اختار مجموعة البيانات، وفلتر، وصدّر Excel أو PDF أو Word بتصميم تقاريرك. كل تصدير بيتحفظ في السجل."},
+  "a2f_dc_line_adm": {"en": "Every dataset in one place. Pick one, search every column, and export it in the design you want.", "ar": "كل البيانات في مكان واحد. اختار المجموعة، وابحث في كل الأعمدة، وصدّرها بالتصميم اللي عايزه."},
   "a2f_export": {"en": "Export", "ar": "تصدير"},
   "a2f_dc_total": {"en": "Total", "ar": "الإجمالي"},
   "a2f_dc_30d": {"en": "Last 30 days", "ar": "آخر ٣٠ يوم"},
   "a2f_dc_sets": {"en": "Datasets", "ar": "مجموعة بيانات"},
-  "a2f_dc_month_exports": {"en": "Exports this month", "ar": "تصدير هالشهر"},
-  "a2f_dc_pick": {"en": "Choose the data", "ar": "اختر البيانات"},
+  "a2f_dc_month_exports": {"en": "Exports this month", "ar": "تصدير الشهر ده"},
+  "a2f_dc_pick": {"en": "Choose the data", "ar": "اختار البيانات"},
   "a2f_dc_pick_sub": {"en": "All your data in one place: search and export", "ar": "كل البيانات في مكان واحد، ابحث وصدّر"},
   "a2f_dc_by_status": {"en": "By status", "ar": "التوزيع حسب الحالة"},
   "a2f_dc_by_role": {"en": "By role", "ar": "التوزيع حسب الدور"},
@@ -28354,7 +28354,7 @@
   "a2f_load_more": {"en": "Load more", "ar": "تحميل المزيد"},
   "a2f_dc_empty": {"en": "No records", "ar": "لا سجلات"},
   "a2f_design_title": {"en": "Export design", "ar": "تصميم التصدير"},
-  "a2f_design_sub": {"en": "Applies to every export of this dataset", "ar": "يتطبق على كل تصدير من هالمجموعة"},
+  "a2f_design_sub": {"en": "Applies to every export of this dataset", "ar": "بيتطبّق على كل تصدير من المجموعة دي"},
   "a2f_design_save": {"en": "Save the design", "ar": "حفظ التصميم"},
   "a2f_export_rows": {"en": "Export {n} rows", "ar": "تصدير {n} صف"},
   "a2f_design_t": {"en": "Title", "ar": "العنوان"},
@@ -28366,19 +28366,19 @@
   "a2f_imp_linked": {"en": "Children linked", "ar": "ابن ارتبط"},
   "a2f_imp_errors": {"en": "Rows with errors", "ar": "صفوف فيها أخطاء"},
   "a2f_imp_row": {"en": "Row", "ar": "الصف"},
-  "a2f_imp_more_errors": {"en": "and {n} more rows", "ar": "و{n} صف ثاني"},
+  "a2f_imp_more_errors": {"en": "and {n} more rows", "ar": "و{n} صف تاني"},
   "a2f_imp_passwords": {"en": "Passwords", "ar": "كلمات المرور"},
-  "a2f_imp_once": {"en": "Shown only once", "ar": "تظهر مرة وحدة بس"},
-  "a2f_imp_more": {"en": "and {n} more accounts in the file…", "ar": "و{n} حساب ثاني في الملف…"},
+  "a2f_imp_once": {"en": "Shown only once", "ar": "بتظهر مرة واحدة بس"},
+  "a2f_imp_more": {"en": "and {n} more accounts in the file…", "ar": "و{n} حساب تاني في الملف…"},
   "a2f_sch_mail": {"en": "E-mail", "ar": "بريد"},
   "a2f_sch_list": {"en": "The files list", "ar": "قائمة الملفات"},
   "a2f_sch_stopped": {"en": "Stopped", "ar": "متوقف"},
   "a2f_sch_next": {"en": "Next: {t}", "ar": "الجاي: {t}"},
   "a2f_sch_off": {"en": "Stopped", "ar": "متوقف"},
   "a2f_sch_on": {"en": "Running", "ar": "شغال"},
-  "a2f_sch_run": {"en": "Run now", "ar": "شغّل الحين"},
+  "a2f_sch_run": {"en": "Run now", "ar": "شغّل دلوقتي"},
   "a2f_more": {"en": "More", "ar": "المزيد"},
-  "a2f_links_note": {"en": "A link is shown once, when it is made. It lasts at most {d}.", "ar": "الرابط يظهر مرة وحدة وقت الإنشاء. أقصى صلاحية {d}."},
+  "a2f_links_note": {"en": "A link is shown once, when it is made. It lasts at most {d}.", "ar": "الرابط بيظهر مرة واحدة وقت الإنشاء. أقصى صلاحية {d}."},
   "a2f_link_cancelled": {"en": "Cancelled", "ar": "ملغى"},
   "a2f_link_ended": {"en": "Ended", "ar": "انتهى"},
   "a2f_filters": {"en": "Filters", "ar": "فلاتر"},
@@ -28388,9 +28388,9 @@
   "a2f_tab_log": {"en": "Log", "ar": "السجل"},
   "a2f_tab_sch": {"en": "Scheduled", "ar": "المجدولة"},
   "a2f_tab_links": {"en": "Shared links", "ar": "روابط المشاركة"},
-  "a2f_exs_head": {"en": "Who exported what and when, and reports that reach you on their own", "ar": "مين صدّر وش ومتى، وتقارير توصلك لحالها"},
-  "a2f_exs_line": {"en": "The log keeps every export from anywhere: from the app, through a shared link or on a schedule.", "ar": "السجل يحفظ كل تصدير من أي مكان: من التطبيق أو برابط مشاركة أو مجدول."},
-  "a2f_exs_line_user": {"en": "Schedule reports that reach you by e-mail, and share a file with a link that expires.", "ar": "جدول تقارير توصلك بالبريد، وشارك ملف برابط ينتهي."},
+  "a2f_exs_head": {"en": "Who exported what and when, and reports that reach you on their own", "ar": "مين صدّر إيه ومتى، وتقارير بتوصلك لوحدها"},
+  "a2f_exs_line": {"en": "The log keeps every export from anywhere: from the app, through a shared link or on a schedule.", "ar": "السجل بيحفظ كل تصدير من أي مكان: من التطبيق أو برابط مشاركة أو مجدول."},
+  "a2f_exs_line_user": {"en": "Schedule reports that reach you by e-mail, and share a file with a link that expires.", "ar": "جدول تقارير توصلك بالإيميل، وشارك ملف برابط بينتهي."},
   "a2f_exs_schedule": {"en": "Schedule a report", "ar": "جدولة تقرير"},
   "a2f_exs_link": {"en": "Share link", "ar": "رابط مشاركة"},
   "a2f_exs_scheduled": {"en": "Scheduled reports", "ar": "تقارير مجدولة"},
@@ -28401,21 +28401,21 @@
   "a2f_trash_payments": {"en": "Linked payments", "ar": "دفعة مرتبطة"},
   "a2f_trash_gone": {"en": "Deleted for good", "ar": "محذوفة نهائيًا"},
   "a2f_trash_search": {"en": "Course name or number", "ar": "اسم الدورة أو رقمها"},
-  "a2f_sup_line": {"en": "Reply to students, teachers and parents, hand a ticket to the right person, and close it once it is solved.", "ar": "رد على الطلاب والمعلمين وأولياء الأمور، حوّل التذكرة للشخص المناسب، وسكّرها لما تنحل."},
+  "a2f_sup_line": {"en": "Reply to students, teachers and parents, hand a ticket to the right person, and close it once it is solved.", "ar": "ردّ على الطلاب والمعلمين وأولياء الأمور، وحوّل التذكرة للشخص المناسب، وقفلها لما تتحل."},
   "a2f_sup_open": {"en": "Open", "ar": "مفتوحة"},
   "a2f_sup_working": {"en": "In progress", "ar": "قيد المعالجة"},
   "a2f_sup_urgent": {"en": "Urgent", "ar": "عاجلة"},
   "a2f_sup_resolved": {"en": "Resolved", "ar": "اتحلّت"},
   "a2f_sup_kicker": {"en": "Complaints and support", "ar": "الشكاوى والدعم"},
-  "a2f_al_head": {"en": "Who did what, and when", "ar": "مين سوّى إيش ومتى"},
-  "a2f_al_line": {"en": "Every change, approval or export is recorded here with its details.", "ar": "كل تعديل أو موافقة أو تصدير يتسجّل هنا بتفاصيله."},
+  "a2f_al_head": {"en": "Who did what, and when", "ar": "مين عمل إيه ومتى"},
+  "a2f_al_line": {"en": "Every change, approval or export is recorded here with its details.", "ar": "كل تعديل أو موافقة أو تصدير بيتسجّل هنا بتفاصيله."},
   "a2f_al_search": {"en": "Search by person, action or item", "ar": "ابحث بالشخص أو العملية أو العنصر"},
   "a2f_al_done": {"en": "Succeeded", "ar": "نجحت"},
   "a2f_al_refused": {"en": "Refused", "ar": "مرفوضة"},
-  "a2f_al_week": {"en": "Actions this week", "ar": "عملية هالأسبوع"},
+  "a2f_al_week": {"en": "Actions this week", "ar": "عملية الأسبوع ده"},
   "a2f_al_people": {"en": "People in the log", "ar": "شخص في السجل"},
   "a2f_al_kinds": {"en": "Kinds of action", "ar": "نوع عملية"},
-  "a2g_search_people": {"en": "Search by name, email or phone", "ar": "ابحث بالاسم أو البريد أو الجوال"},
+  "a2g_search_people": {"en": "Search by name, email or phone", "ar": "ابحث بالاسم أو البريد أو الموبايل"},
   "a2g_col_student": {"en": "Student", "ar": "الطالب"},
   "a2g_col_teacher": {"en": "Teacher", "ar": "المعلم"},
   "a2g_col_grade": {"en": "Grade", "ar": "الصف"},
@@ -28424,10 +28424,10 @@
   "a2g_col_last_login": {"en": "Last sign-in", "ar": "آخر دخول"},
   "a2g_teachers_line": {"en": "Open any teacher to see their profile, courses and documents, or approve them right here.", "ar": "افتح أي معلم عشان تشوف ملفه ودوراته ومستنداته، أو اعتمده مباشرة."},
   "a2g_review_files": {"en": "Review files", "ar": "مراجعة الملفات"},
-  "a2g_students_head": {"en": "{total}, {n} of them subscribed now", "ar": "{total}، {n} منهم مشتركين الحين"},
+  "a2g_students_head": {"en": "{total}, {n} of them subscribed now", "ar": "{total}، {n} منهم مشتركين دلوقتي"},
   "a2g_teachers_head": {"en": "{total}, {n} waiting for your decision", "ar": "{total}، {n} ينتظرون قرارك"},
   "a2g_stat_active": {"en": "Active", "ar": "نشط"},
-  "a2g_stat_joined_month": {"en": "Joined this month", "ar": "سجّلوا هالشهر"},
+  "a2g_stat_joined_month": {"en": "Joined this month", "ar": "سجّلوا الشهر ده"},
   "a2g_stat_pending_subs": {"en": "Subscriptions pending", "ar": "اشتراك قيد الانتظار"},
   "a2g_stat_pending_deletion": {"en": "Pending deletion", "ar": "في انتظار الحذف"},
   "a2g_stat_waiting_approval": {"en": "Waiting for approval", "ar": "ينتظرون الموافقة"},
@@ -28437,7 +28437,7 @@
   "a2g_review_them": {"en": "Review them", "ar": "راجعهم"},
   "a2g_results": {"en": "{n} results", "ar": "{n} نتيجة"},
   "a2g_sub_pending": {"en": "Pending", "ar": "قيد الانتظار"},
-  "a2g_sub_none": {"en": "None", "ar": "لا يوجد"},
+  "a2g_sub_none": {"en": "None", "ar": "مفيش"},
   "a2g_verified": {"en": "Verified", "ar": "موثّق"},
   "a2g_bulk_activate": {"en": "Activate", "ar": "تفعيل"},
   "a2g_bulk_deactivate": {"en": "Deactivate", "ar": "تعطيل"},
@@ -28449,20 +28449,20 @@
   "a2g_filter_teachers": {"en": "Filter teachers", "ar": "فلتر المعلمين"},
   "a2g_full_name": {"en": "Full name *", "ar": "الاسم الكامل *"},
   "a2g_email": {"en": "Email", "ar": "البريد الإلكتروني"},
-  "a2g_phone": {"en": "Mobile number", "ar": "رقم الجوال"},
-  "a2g_gen_password": {"en": "Generate a strong password", "ar": "ولّد كلمة قوية"},
+  "a2g_phone": {"en": "Mobile number", "ar": "رقم الموبايل"},
+  "a2g_gen_password": {"en": "Generate a strong password", "ar": "اعمل كلمة قوية"},
   "a2g_account_fee": {"en": "Account opening fee", "ar": "رسوم فتح الحساب"},
   "a2g_fee_paid": {"en": "Paid", "ar": "مدفوعة"},
   "a2g_fee_paid_line": {"en": "Record the fee as paid", "ar": "سجّل الرسوم كأنها مدفوعة"},
   "a2g_fee_waived": {"en": "Waived", "ar": "إعفاء"},
-  "a2g_fee_waived_line": {"en": "No fee for this account", "ar": "بدون رسوم لهذا الحساب"},
-  "a2g_fee_later": {"en": "Pays at first sign-in", "ar": "يدفع عند أول دخول"},
-  "a2g_fee_later_line": {"en": "The payment page shows as soon as they sign in", "ar": "تظهر له صفحة الدفع أول ما يدخل"},
+  "a2g_fee_waived_line": {"en": "No fee for this account", "ar": "من غير رسوم للحساب ده"},
+  "a2g_fee_later": {"en": "Pays at first sign-in", "ar": "بيدفع عند أول دخول"},
+  "a2g_fee_later_line": {"en": "The payment page shows as soon as they sign in", "ar": "بتظهرله صفحة الدفع أول ما يدخل"},
   "a2g_sub_pay": {"en": "Subscription & payments", "ar": "الاشتراك والمدفوعات"},
   "a2g_sub_title": {"en": "Subscription", "ar": "الاشتراك"},
   "a2g_plan": {"en": "Plan", "ar": "الباقة"},
   "a2g_from": {"en": "From", "ar": "من"},
-  "a2g_until": {"en": "Until", "ar": "حتى"},
+  "a2g_until": {"en": "Until", "ar": "لحد"},
   "a2g_amount": {"en": "Amount", "ar": "المبلغ"},
   "a2g_method": {"en": "Method", "ar": "الطريقة"},
   "a2g_left": {"en": "Left", "ar": "باقي"},
@@ -28474,30 +28474,30 @@
   "a2g_birth": {"en": "Date of birth", "ar": "تاريخ الميلاد"},
   "a2g_logins": {"en": "Sign-ins", "ar": "مرات الدخول"},
   "a2g_email_fact": {"en": "Email", "ar": "البريد"},
-  "a2g_phone_fact": {"en": "Mobile", "ar": "الجوال"},
-  "a2g_not_verified": {"en": "Not verified", "ar": "غير موثّق"},
+  "a2g_phone_fact": {"en": "Mobile", "ar": "الموبايل"},
+  "a2g_not_verified": {"en": "Not verified", "ar": "مش موثّق"},
   "a2g_devices": {"en": "Devices", "ar": "الأجهزة"},
   "a2g_last_switch": {"en": "Last device change {d}", "ar": "آخر تغيير جهاز {d}"},
   "a2g_last_used": {"en": "last used {d}", "ar": "آخر استخدام {d}"},
   "a2g_reset_devices": {"en": "Reset all devices", "ar": "إعادة تعيين كل الأجهزة"},
   "a2g_controls": {"en": "Controls", "ar": "التحكم"},
   "a2g_danger": {"en": "Danger zone", "ar": "منطقة الخطر"},
-  "a2g_danger_line": {"en": "Deactivating stops their sign-in at once; deleting cannot be undone.", "ar": "التعطيل يوقف دخوله فورًا، والحذف ما يتراجع عنه."},
+  "a2g_danger_line": {"en": "Deactivating stops their sign-in at once; deleting cannot be undone.", "ar": "التعطيل بيوقّف دخوله فورًا، والحذف مالوش رجوع."},
   "a2g_grant_title": {"en": "Grant {name} a subscription", "ar": "منح اشتراك لـ{name}"},
-  "a2g_grant_line": {"en": "A granted subscription needs no payment and shows in the history as “Granted by the admin”.", "ar": "الاشتراك الممنوح ما يحتاج دفع، ويظهر في السجل بوسم «منحة من الإدارة»."},
+  "a2g_grant_line": {"en": "A granted subscription needs no payment and shows in the history as “Granted by the admin”.", "ar": "الاشتراك الممنوح مش محتاج دفع، وبيظهر في السجل بوسم «منحة من الإدارة»."},
   "a2g_monthly": {"en": "Monthly", "ar": "شهري"},
   "a2g_yearly": {"en": "Yearly", "ar": "سنوي"},
   "a2g_custom": {"en": "Custom number of days", "ar": "عدد أيام مخصص"},
-  "a2g_custom_line": {"en": "You set the number of days", "ar": "تحدد عدد الأيام بنفسك"},
+  "a2g_custom_line": {"en": "You set the number of days", "ar": "حدد عدد الأيام بنفسك"},
   "a2g_grant_ends": {"en": "{n}, ends {d}", "ar": "{n}، ينتهي {d}"},
-  "a2g_grant_extends": {"en": "{n}, extends the current one to {d}", "ar": "{n}، يمدّ الاشتراك الحالي لين {d}"},
+  "a2g_grant_extends": {"en": "{n}, extends the current one to {d}", "ar": "{n}، بيمدّ الاشتراك الحالي لحد {d}"},
   "a2g_reason": {"en": "Reason", "ar": "السبب"},
   "a2g_reason_hint": {"en": "e.g. making up for missed live classes", "ar": "مثلًا: تعويض عن حصص مباشرة فاتت"},
   "a2g_grant_cta": {"en": "Grant the subscription", "ar": "امنح الاشتراك"},
   "a2g_enroll_title": {"en": "Enrol {name} in a course", "ar": "سجّل {name} في دورة"},
   "a2g_enroll_search": {"en": "Search by course or teacher", "ar": "ابحث باسم الدورة أو المعلم"},
-  "a2g_enroll_note": {"en": "Enrolling from here opens the course for {name} without payment.", "ar": "التسجيل من هنا يفتح الدورة لـ{name} بدون دفع."},
-  "a2g_enroll_pick": {"en": "Pick a course", "ar": "اختر دورة"},
+  "a2g_enroll_note": {"en": "Enrolling from here opens the course for {name} without payment.", "ar": "التسجيل من هنا بيفتح الدورة لـ{name} من غير دفع."},
+  "a2g_enroll_pick": {"en": "Pick a course", "ar": "اختار دورة"},
   "a2g_enroll_cta": {"en": "Enrol in {course}", "ar": "سجّل في {course}"},
   "a2g_doc_required": {"en": "Required", "ar": "إلزامي"},
   "a2g_doc_optional": {"en": "Optional", "ar": "اختياري"},
@@ -28505,7 +28505,7 @@
   "a2g_doc_off": {"en": "Off", "ar": "معطّل"},
   "a2g_doc_uploads": {"en": "{n} uploaded", "ar": "{n} رفعوه"},
   "a2g_docs_head": {"en": "{n}, {m} of them required", "ar": "{n}، {m} منها إلزامية"},
-  "a2g_docs_line": {"en": "Choose what a new teacher uploads before you review their profile.", "ar": "حدد وش يرفع المعلم الجديد قبل ما تراجع ملفه."},
+  "a2g_docs_line": {"en": "Choose what a new teacher uploads before you review their profile.", "ar": "حدد إيه اللي المعلم الجديد يرفعه قبل ما تراجع ملفه."},
   "a2g_docs_stat_all": {"en": "Documents", "ar": "مستند"},
   "a2g_docs_stat_uploads": {"en": "Uploads", "ar": "مرفوعات"},
   "a2g_docs_card": {"en": "Documents asked of teachers", "ar": "المستندات المطلوبة من المعلمين"},
@@ -28515,7 +28515,7 @@
   "a2g_submitted": {"en": "submitted {d}", "ar": "قدّم {d}"},
   "a2g_avg_wait": {"en": "Average wait", "ar": "متوسط الانتظار"},
   "a2g_waiting_since": {"en": "Waiting for approval, signed up {d}", "ar": "ينتظر الموافقة، سجّل {d}"},
-  "a2g_fee_not_paid": {"en": "Fee not paid yet", "ar": "لم يدفع الرسوم بعد"},
+  "a2g_fee_not_paid": {"en": "Fee not paid yet", "ar": "لسه مادفعش الرسوم"},
   "a2h2_private": {"en": "Private", "ar": "خاصة"},
   "a2h2_pending_payments": {"en": "Pending payments", "ar": "مدفوعات معلّقة"},
   "a2h2_completed": {"en": "Finished", "ar": "مكتملة"},
@@ -28525,7 +28525,7 @@
   "a2h2_draft": {"en": "Draft", "ar": "مسودة"},
   "a2h2_filters": {"en": "Filters", "ar": "الفلاتر"},
   "a2h2_of_them_published": {"en": "{n} of them published to students", "ar": "{n} منها منشورة للطلاب"},
-  "a2h2_courses_line": {"en": "Check each course's state, publish or pause it, and edit its prices and access code in one place.", "ar": "راجع حالة كل دورة، انشرها أو أوقفها، وعدّل أسعارها ورمز الوصول من مكان واحد."},
+  "a2h2_courses_line": {"en": "Check each course's state, publish or pause it, and edit its prices and access code in one place.", "ar": "راجع حالة كل دورة، وانشرها أو أوقفها، وعدّل أسعارها وكود الوصول من مكان واحد."},
   "a2h2_waiting_publish": {"en": "Waiting to publish", "ar": "بانتظار النشر"},
   "a2h2_add_course": {"en": "Add a course", "ar": "إضافة دورة"},
   "a2h2_income_after_discounts": {"en": "Income after discounts:", "ar": "الدخل بعد الخصومات:"},
@@ -28544,8 +28544,8 @@
   "a2h2_default_plan": {"en": "Default plan", "ar": "الباقة الافتراضية"},
   "a2h2_access": {"en": "Access", "ar": "الوصول"},
   "a2h2_private_course": {"en": "Private course", "ar": "دورة خاصة"},
-  "a2h2_private_course_d": {"en": "Hidden from search; students join with a code", "ar": "ما تظهر في البحث، والطالب يدخل برمز"},
-  "a2h2_access_code": {"en": "Access code (6 digits)", "ar": "رمز الوصول (٦ أرقام)"},
+  "a2h2_private_course_d": {"en": "Hidden from search; students join with a code", "ar": "مش بتظهر في البحث، والطالب بيدخل بكود"},
+  "a2h2_access_code": {"en": "Access code (6 digits)", "ar": "كود الوصول (٦ أرقام)"},
   "a2h2_save": {"en": "Save", "ar": "احفظ"},
   "a2h2_save_publish": {"en": "Save and publish", "ar": "احفظ وانشر"},
   "a2h2_save_draft": {"en": "Save as draft", "ar": "احفظ كمسودة"},
@@ -28554,12 +28554,12 @@
   "t1_wz_cover_change": {"en": "Change the cover", "ar": "غيّر الغلاف"},
   "t1_wz_cover_remove": {"en": "Remove", "ar": "شيل"},
   "t1_wz_untitled": {"en": "Your course title", "ar": "عنوان دورتك"},
-  "t1_wz_preview": {"en": "How a student sees it", "ar": "كذا يشوفها الطالب"},
+  "t1_wz_preview": {"en": "How a student sees it", "ar": "كده بيشوفها الطالب"},
   "t1_wz_private_tag": {"en": "Private", "ar": "خاصة"},
   "t1_wz_price_next": {"en": "Price in the next step", "ar": "السعر في الخطوة الجاية"},
   "t1_wz_get_ready": {"en": "Get your course ready", "ar": "جهّز دورتك"},
   "t1_wz_done": {"en": "done", "ar": "تم"},
-  "t1_wz_ready_note": {"en": "Students don't see the course until you publish it. You can save it as a draft and come back any time.", "ar": "الطلاب ما يشوفون الدورة لين تنشرها. تقدر تحفظها مسودة وترجع لها أي وقت."},
+  "t1_wz_ready_note": {"en": "Students don't see the course until you publish it. You can save it as a draft and come back any time.", "ar": "الطلاب مش هيشوفوا الدورة لحد ما تنشرها. تقدر تحفظها مسودة وترجع لها أي وقت."},
   "t1_wz_rd_cover": {"en": "Cover picture", "ar": "صورة الغلاف"},
   "t1_wz_rd_desc": {"en": "Course description", "ar": "وصف الدورة"},
   "t1_wz_rd_weekly": {"en": "Weekly schedule", "ar": "الجدول الأسبوعي"},
@@ -28585,33 +28585,33 @@
   "t1_wz_type_rec_sub": {"en": "Recorded lessons only", "ar": "دروس مسجّلة بس"},
   "t1_wz_type_both": {"en": "Both", "ar": "الاثنين"},
   "t1_wz_type_both_sub": {"en": "Live classes + recorded lessons", "ar": "حصص مباشرة + دروس مسجّلة"},
-  "t1_wz_plans_note": {"en": "Leave a plan empty if you don't offer it. The discount applies to every plan, and the default plan is the one a student sees first.", "ar": "اترك الخطة فاضية إذا ما تقدّمها. الخصم يسري على كل الخطط، والخطة الافتراضية هي اللي تطلع للطالب أول."},
+  "t1_wz_plans_note": {"en": "Leave a plan empty if you don't offer it. The discount applies to every plan, and the default plan is the one a student sees first.", "ar": "سيب الخطة فاضية لو مش بتقدّمها. الخصم بيسري على كل الخطط، والخطة الافتراضية هي اللي بتظهر للطالب الأول."},
   "t1_wz_discount": {"en": "Discount", "ar": "خصم"},
   "t1_wz_discount_pct": {"en": "Discount percent", "ar": "نسبة الخصم"},
-  "t1_wz_discount_pct_hint": {"en": "From 1 to 100", "ar": "من ١ إلى ١٠٠"},
+  "t1_wz_discount_pct_hint": {"en": "From 1 to 100", "ar": "من ١ لـ ١٠٠"},
   "t1_wz_discount_days": {"en": "For", "ar": "لمدة"},
-  "t1_wz_discount_days_hint": {"en": "With no length it runs until you stop it", "ar": "بدون مدة يستمر لين توقفه"},
+  "t1_wz_discount_days_hint": {"en": "With no length it runs until you stop it", "ar": "من غير مدة بيفضل لحد ما توقّفه"},
   "t1_wz_days_unit": {"en": "days", "ar": "أيام"},
-  "t1_wz_price_seen": {"en": "How a student sees the price", "ar": "كذا يشوف الطالب السعر"},
-  "t1_wz_no_price": {"en": "No price yet", "ar": "ما فيه سعر للحين"},
+  "t1_wz_price_seen": {"en": "How a student sees the price", "ar": "كده بيشوف الطالب السعر"},
+  "t1_wz_no_price": {"en": "No price yet", "ar": "مفيش سعر لسه"},
   "t1_wz_plan_year_adv": {"en": "Yearly", "ar": "سنويًا"},
   "t1_wz_plan_six_adv": {"en": "Every 6 months", "ar": "كل ٦ شهور"},
   "t1_wz_plan_month_adv": {"en": "Monthly", "ar": "شهريًا"},
   "t1_wz_disc_ends": {"en": "the discount ends in", "ar": "ينتهي الخصم بعد"},
   "t1_wz_or": {"en": "or", "ar": "أو"},
   "t1_wz_for_price": {"en": "for", "ar": "بـ"},
-  "t1_wz_where_q": {"en": "Where do you teach?", "ar": "وين تدرّس؟"},
+  "t1_wz_where_q": {"en": "Where do you teach?", "ar": "بتدرّس فين؟"},
   "t1_wz_public_title": {"en": "Public course", "ar": "دورة عامة"},
   "t1_wz_private_title": {"en": "Private course", "ar": "دورة خاصة"},
   "t1_wz_pub_on": {"en": "Publishing: shown to students", "ar": "حالة النشر: تُنشر للطلاب"},
-  "t1_wz_pub_on_sub": {"en": "Turn it off and it is kept as a draft; students don't see it until you publish it.", "ar": "لو قفلتها تنحفظ مسودة، والطلاب ما يشوفونها لين تنشرها."},
+  "t1_wz_pub_on_sub": {"en": "Turn it off and it is kept as a draft; students don't see it until you publish it.", "ar": "لو قفلتها بتتحفظ مسودة، والطلاب مش هيشوفوها لحد ما تنشرها."},
   "t1_wz_pub_off": {"en": "Publishing: a draft", "ar": "حالة النشر: مسودة"},
-  "t1_wz_pub_off_sub": {"en": "Only you see it. Turn it on to show it to students.", "ar": "ما يشوفها غيرك. شغّلها عشان تطلع للطلاب."},
+  "t1_wz_pub_off_sub": {"en": "Only you see it. Turn it on to show it to students.", "ar": "محدش بيشوفها غيرك. شغّلها عشان تظهر للطلاب."},
   "t1_wz_level_words": {"en": "Level and keywords", "ar": "المستوى والكلمات المفتاحية"},
   "t1_wz_add_word": {"en": "Add a word", "ar": "أضف كلمة"},
   "t1_wz_words_hint": {"en": "They help us suggest your course to the right students.", "ar": "تساعدنا نقترح دورتك للطلاب المناسبين."},
   "t1_wz_path": {"en": "Path", "ar": "المسار"},
-  "t1_wz_path_note": {"en": "The courses after this one and the prerequisites are set in the Path tab of the course page.", "ar": "الدورات اللي بعدها والمتطلبات تتحدد من تبويب «المسار» في صفحة الدورة."},
+  "t1_wz_path_note": {"en": "The courses after this one and the prerequisites are set in the Path tab of the course page.", "ar": "الدورات اللي بعدها والمتطلبات بتتحدد من تبويب «المسار» في صفحة الدورة."},
   "t1_wz_path_edit": {"en": "Edit the path", "ar": "تعديل المسار"},
   "t1_wz_cert_default": {"en": "Certificate of completion", "ar": "شهادة إتمام الدورة"},
   "t1_wz_cert_done": {"en": "Completed the course", "ar": "أتمّ دورة"},
@@ -28619,7 +28619,7 @@
   "t1_wz_add_tool": {"en": "Add a tool", "ar": "أضف أداة"},
   "t1_wz_add_prereq": {"en": "Add a prerequisite", "ar": "أضف متطلب"},
   "t1_wz_prereqs": {"en": "Prerequisites", "ar": "المتطلبات"},
-  "t1_wz_reel_hint": {"en": "MP4, MOV or WEBM up to 100 MB. It plays as the background of the course page.", "ar": "MP4 أو MOV أو WEBM لين ١٠٠ م.ب. يشتغل كخلفية لصفحة الدورة."},
+  "t1_wz_reel_hint": {"en": "MP4, MOV or WEBM up to 100 MB. It plays as the background of the course page.", "ar": "MP4 أو MOV أو WEBM لحد ١٠٠ م.ب. بيشتغل كخلفية لصفحة الدورة."},
   "t1_st_students": {"en": "Students", "ar": "طالب"},
   "t1_st_active": {"en": "Active", "ar": "نشطين"},
   "t1_st_progress": {"en": "Progress", "ar": "التقدّم"},
@@ -28631,13 +28631,13 @@
   "sa_home_sub_then_exam": {"en": "Then {title}, it closes at {time}", "ar": "بعدها {title}، يقفل {time}"},
   "sa_home_sub_next": {"en": "Next: {title} at {time}", "ar": "التالي: {title}، {time}"},
   "sa_home_sub_next_exam": {"en": "Next: {title}, it closes at {time}", "ar": "التالي: {title}، يقفل {time}"},
-  "sa_home_live_squiggle_now": {"en": "live now", "ar": "شغّالة الحين"},
+  "sa_home_live_squiggle_now": {"en": "live now", "ar": "شغّالة دلوقتي"},
   "sa_live_since": {"en": "Live, for {t}", "ar": "مباشر، من {t}"},
   "sa_home_todo_start": {"en": "Start", "ar": "ابدأ"},
   "sa_home_todo_hand_in": {"en": "Hand in", "ar": "سلّم"},
   "sa_home_todo_read": {"en": "Read", "ar": "اقرأ"},
   "sa_home_todo_open": {"en": "Open", "ar": "افتح"},
-  "sa_home_todo_more": {"en": "{n} more waiting", "ar": "و{n} غيرها تنتظرك"},
+  "sa_home_todo_more": {"en": "{n} more waiting", "ar": "و{n} غيرها مستنياك"},
   "sa_home_mode_online": {"en": "remote", "ar": "عن بعد"},
   "sa_home_mode_in_person": {"en": "in person", "ar": "حضوري"},
   "sa_home_minutes": {"en": "{n} min", "ar": "{n} د"},
@@ -28671,7 +28671,7 @@
   "sc2_closes": {"en": "Closes", "ar": "يقفل"},
   "sc2_tag_class": {"en": "Class", "ar": "حصة"},
   "sc2_tag_meeting": {"en": "Meeting", "ar": "اجتماع"},
-  "sc2_not_answered": {"en": "not answered", "ar": "ما رديت"},
+  "sc2_not_answered": {"en": "not answered", "ar": "لسه مارديتش"},
   "sc2_you_organise": {"en": "You're the organiser", "ar": "أنت المنظّم"},
   "sc2_more_weeks": {"en": "Show two more weeks", "ar": "اعرض أسبوعين زيادة"},
   "sc2_past": {"en": "Past", "ar": "اللي فاتت"},
@@ -28679,7 +28679,7 @@
   "sc2_invite_open": {"en": "See the invitation", "ar": "شوف الدعوة"},
   "sc2_chat_kicker": {"en": "Messages", "ar": "الرسائل"},
   "sc2_chat_title": {"en": "Talk to your teachers", "ar": "كلّم معلمينك"},
-  "sc2_chat_calm": {"en": "No new messages", "ar": "ما عندك رسائل جديدة"},
+  "sc2_chat_calm": {"en": "No new messages", "ar": "معندكش رسائل جديدة"},
   "sc2_chat_new": {"en": "New message", "ar": "رسالة جديدة"},
   "stu_learn_games": {"en": "Games", "ar": "الألعاب"},
   "stu_learn_quran": {"en": "Quran", "ar": "القرآن"},
@@ -28688,12 +28688,12 @@
   "s7d_explore_title": {"en": "Explore", "ar": "استكشف"},
   "s7d_explore_courses": {"en": "New courses for you", "ar": "دورات جديدة لك"},
   "s7d_explore_all_courses": {"en": "All courses", "ar": "كل الدورات"},
-  "s7d_explore_cta_title": {"en": "Not sure where to start?", "ar": "ما تدري من وين تبدأ؟"},
-  "s7d_explore_cta_sub": {"en": "Tell us what interests you and we will lay out the way", "ar": "قل لنا وش يهمك، ونرتّب لك الطريق"},
+  "s7d_explore_cta_title": {"en": "Not sure where to start?", "ar": "مش عارف تبدأ منين؟"},
+  "s7d_explore_cta_sub": {"en": "Tell us what interests you and we will lay out the way", "ar": "قولّنا إيه اللي يهمّك، ونرتّب لك الطريق"},
   "s7d_explore_cta_btn": {"en": "Build my path", "ar": "ابنِ مساري"},
   "s7d_teachers_sub": {"en": "Teachers for students, remote and in person", "ar": "معلمين للطلاب، عن بعد وحضوري"},
   "stu_games_dress": {"en": "Dress up your player", "ar": "زيّن شخصيتك"},
-  "stu_games_pick_up": {"en": "Carry on where you stopped", "ar": "كمّل من وين وقفت"},
+  "stu_games_pick_up": {"en": "Carry on where you stopped", "ar": "كمّل من اللي وقفت عنده"},
   "s7q_quran_kicker": {"en": "The best of you learn the Quran and teach it", "ar": "خيركم من تعلّم القرآن وعلّمه"},
   "s7q_memo": {"en": "My memorization", "ar": "تقدّمي في الحفظ"},
   "s7q_daily_title": {"en": "Your daily lessons", "ar": "دروسك اليومية"},
@@ -28712,27 +28712,27 @@
   "s7q_stat_due": {"en": "To review", "ar": "للمراجعة"},
   "s7q_stat_streak": {"en": "In a row", "ar": "ورا بعض"},
   "s7q_of": {"en": "{n} of {t}", "ar": "{n} من {t}"},
-  "s7q_now": {"en": "Now", "ar": "الحين"},
+  "s7q_now": {"en": "Now", "ar": "دلوقتي"},
   "s7q_new": {"en": "New", "ar": "جديد"},
   "s7q_nahw_guest_title": {"en": "Sign in and start grammar", "ar": "سجّل دخولك وابدأ النحو"},
   "s7q_nahw_guest_sub": {"en": "Short lessons, and exercises marked right away.", "ar": "دروس قصيرة وتمارين تتصحّح على طول."},
   "s7q_nahw_guest_card": {"en": "Short lessons are waiting for you", "ar": "دروس قصيرة بانتظارك"},
-  "s7q_nahw_guest_msg": {"en": "We keep your progress and bring back what you need to review.", "ar": "نحفظ تقدّمك ونرجّع لك اللي تحتاج تراجعه."},
+  "s7q_nahw_guest_msg": {"en": "We keep your progress and bring back what you need to review.", "ar": "بنحفظ تقدّمك وبنرجّعلك اللي محتاج تراجعه."},
   "s7q_sign_in": {"en": "Sign in", "ar": "سجّل دخولك"},
-  "s7q_no_account": {"en": "No account? Create one", "ar": "ما عندك حساب؟ أنشئ حساب"},
+  "s7q_no_account": {"en": "No account? Create one", "ar": "معندكش حساب؟ اعمل حساب"},
   "s7q_res_high": {"en": "Excellent!", "ar": "ممتاز!"},
-  "s7q_res_high_msg": {"en": "You have this rule now.", "ar": "صار الدرس سهل عليك."},
+  "s7q_res_high_msg": {"en": "You have this rule now.", "ar": "الدرس بقى سهل عليك."},
   "s7q_res_mid": {"en": "A good start", "ar": "بداية حلوة"},
-  "s7q_res_mid_msg": {"en": "A little practice and you have it.", "ar": "شوي تدريب وتمسكها."},
-  "s7q_res_low": {"en": "Try again", "ar": "جرّب مرة ثانية"},
-  "s7q_res_low_msg": {"en": "Never mind, the exercises change every time.", "ar": "ولا يهمك، التمارين تتغيّر كل مرة."},
+  "s7q_res_mid_msg": {"en": "A little practice and you have it.", "ar": "شوية تدريب وهتمسكها."},
+  "s7q_res_low": {"en": "Try again", "ar": "جرّب مرة تانية"},
+  "s7q_res_low_msg": {"en": "Never mind, the exercises change every time.", "ar": "ولا يهمك، التمارين بتتغيّر كل مرة."},
   "s7q_res_right": {"en": "{n} of {t} right.", "ar": "{n} من {t} صحيحة."},
-  "s7q_res_again_mid": {"en": "Practise again", "ar": "تدرّب مرة ثانية"},
+  "s7q_res_again_mid": {"en": "Practise again", "ar": "تدرّب مرة تانية"},
   "s7q_res_back": {"en": "Back to the lessons", "ar": "رجوع للدروس"},
   "s7m_store_owned": {"en": "Owned", "ar": "عندك"},
-  "s7m_store_empty_hero": {"en": "Nothing for your grade yet", "ar": "ما لقينا شي لصفّك"},
-  "s7m_store_empty_title": {"en": "Nothing for this choice", "ar": "ما لقينا شي لهالاختيار"},
-  "s7m_store_empty_msg": {"en": "Try another subject or see every grade.", "ar": "جرّب مادة ثانية أو شوف كل الصفوف."},
+  "s7m_store_empty_hero": {"en": "Nothing for your grade yet", "ar": "ملقيناش حاجة لصفّك"},
+  "s7m_store_empty_title": {"en": "Nothing for this choice", "ar": "ملقيناش حاجة للاختيار ده"},
+  "s7m_store_empty_msg": {"en": "Try another subject or see every grade.", "ar": "جرّب مادة تانية أو شوف كل الصفوف."},
   "s7m_store_library": {"en": "My Library", "ar": "مكتبتي"},
   "s7m_store_cart": {"en": "Cart", "ar": "السلة"},
   "s7m_store_all_grades": {"en": "All grades", "ar": "كل الصفوف"},
@@ -28753,37 +28753,37 @@
   "s7m_led_reward": {"en": "A reward", "ar": "مكافأة"},
   "s7m_led_grant": {"en": "A grant for you", "ar": "منحة لك"},
   "s7m_led_refund": {"en": "Back to you", "ar": "رجعت لك"},
-  "s7m_item_about_summary": {"en": "About this summary", "ar": "عن هذا الملخص"},
-  "s7m_item_about_notes": {"en": "About these notes", "ar": "عن هذه المذكرة"},
-  "s7m_item_about_ebook": {"en": "About this book", "ar": "عن هذا الكتاب"},
-  "s7m_item_about_other": {"en": "About this file", "ar": "عن هذا الملف"},
-  "s7m_item_off": {"en": "Buying is paused right now. Come back to it later.", "ar": "الشراء موقف الحين، ارجع له بعدين."},
-  "s7m_pay_ok": {"en": "It's yours!", "ar": "صار لك!"},
-  "s7m_pay_ok_msg": {"en": "It is in your library now.", "ar": "الحين في مكتبتك."},
+  "s7m_item_about_summary": {"en": "About this summary", "ar": "عن الملخص ده"},
+  "s7m_item_about_notes": {"en": "About these notes", "ar": "عن المذكرة دي"},
+  "s7m_item_about_ebook": {"en": "About this book", "ar": "عن الكتاب ده"},
+  "s7m_item_about_other": {"en": "About this file", "ar": "عن الملف ده"},
+  "s7m_item_off": {"en": "Buying is paused right now. Come back to it later.", "ar": "الشراء موقوف دلوقتي، ارجع له بعدين."},
+  "s7m_pay_ok": {"en": "It's yours!", "ar": "بقى ملكك!"},
+  "s7m_pay_ok_msg": {"en": "It is in your library now.", "ar": "بقى في مكتبتك دلوقتي."},
   "s7m_pay_paid": {"en": "You paid", "ar": "دفعت"},
-  "s7m_pay_fail": {"en": "The payment did not go through", "ar": "ما اكتمل الدفع"},
-  "s7m_pay_fail_msg": {"en": "Nothing was charged. Try again or pick another method.", "ar": "ما انخصم شي. جرّب مرة ثانية أو غيّر الطريقة."},
-  "s7m_pay_retry": {"en": "Try again", "ar": "جرّب مرة ثانية"},
+  "s7m_pay_fail": {"en": "The payment did not go through", "ar": "الدفع ماكملش"},
+  "s7m_pay_fail_msg": {"en": "Nothing was charged. Try again or pick another method.", "ar": "ماتخصمش حاجة. جرّب تاني أو غيّر الطريقة."},
+  "s7m_pay_retry": {"en": "Try again", "ar": "جرّب تاني"},
   "s7m_pay_cancel": {"en": "Cancel", "ar": "إلغاء"},
   "s7m_pay_wait": {"en": "Checking the payment…", "ar": "نتأكد من الدفع…"},
-  "s7m_pay_wait_msg": {"en": "Keep this page open, it takes a few seconds.", "ar": "لا تقفل الصفحة، ياخذ ثواني."},
-  "s7m_pay_late": {"en": "No confirmation yet", "ar": "ما وصل التأكيد للحين"},
-  "s7m_pay_late_msg": {"en": "If you were charged, it is added to your library within minutes.", "ar": "إذا انخصم المبلغ، تنضاف لمكتبتك خلال دقايق."},
-  "s7m_pay_check": {"en": "Check again", "ar": "تحقّق مرة ثانية"},
+  "s7m_pay_wait_msg": {"en": "Keep this page open, it takes a few seconds.", "ar": "ماتقفلش الصفحة، بياخد ثواني."},
+  "s7m_pay_late": {"en": "No confirmation yet", "ar": "التأكيد لسه ماوصلش"},
+  "s7m_pay_late_msg": {"en": "If you were charged, it is added to your library within minutes.", "ar": "لو المبلغ اتخصم، هتتضاف لمكتبتك خلال دقايق."},
+  "s7m_pay_check": {"en": "Check again", "ar": "اتأكد تاني"},
   "s7m_pay_later": {"en": "Later", "ar": "لاحقًا"},
   "s7m_pay_card_sub": {"en": "On the payment provider's secure page", "ar": "على صفحة الدفع الآمنة"},
   "s7m_pay_points_sub": {"en": "You need {n} points", "ar": "تحتاج {n} نقطة"},
-  "s7a_gs_kicker": {"en": "Welcome", "ar": "هلا فيك"},
-  "s7a_gs_hero": {"en": "Try first, sign up when you're sure", "ar": "جرّب أول، وسجّل لما تقتنع"},
+  "s7a_gs_kicker": {"en": "Welcome", "ar": "أهلاً بيك"},
+  "s7a_gs_hero": {"en": "Try first, sign up when you're sure", "ar": "جرّب الأول، وسجّل لما تقتنع"},
   "s7a_gs_squiggle": {"en": "sure", "ar": "تقتنع"},
   "s7e_flag_save": {"en": "Save for review", "ar": "احفظه للمراجعة"},
   "s7e_flag_saved": {"en": "Saved for review", "ar": "محفوظ للمراجعة"},
-  "s7e_match_hint": {"en": "Tap an item, then its match", "ar": "اضغط عنصر، وبعدها اللي يقابله"},
+  "s7e_match_hint": {"en": "Tap an item, then its match", "ar": "اضغط على عنصر، وبعدين اللي يقابله"},
   "s7e_upload_title": {"en": "Take a photo of your answer or upload it", "ar": "صوّر حلّك أو ارفعه"},
   "s7e_upload_pick": {"en": "Choose a photo or a file", "ar": "اختر صورة أو ملف"},
-  "s7e_upload_done": {"en": "Uploaded ✓", "ar": "ارتفع ✓"},
+  "s7e_upload_done": {"en": "Uploaded ✓", "ar": "اترفع ✓"},
   "s7e_upload_change": {"en": "Change it", "ar": "غيّره"},
-  "s7e_paper_note": {"en": "You answer this question on paper in class. Nothing to do here.", "ar": "هذا السؤال تحلّه على الورق في الفصل. ما تحتاج تسوي شي هنا."},
+  "s7e_paper_note": {"en": "You answer this question on paper in class. Nothing to do here.", "ar": "السؤال ده بتحلّه على الورق في الفصل. مش محتاج تعمل حاجة هنا."},
   "s7e_words_saved": {"en": "{w}, saved", "ar": "{w}، محفوظة"},
   "s7e_grid_title": {"en": "Questions", "ar": "الأسئلة"},
   "s7e_grid_count": {"en": "Answered {n} of {m}", "ar": "جاوبت {n} من {m}"},
@@ -28796,21 +28796,21 @@
   "s7f_dl_title": {"en": "Downloads", "ar": "التحميلات"},
   "s7f_dl_tab_lessons": {"en": "Lessons", "ar": "الدروس"},
   "s7f_dl_space": {"en": "Storage", "ar": "المساحة"},
-  "s7f_dl_soon": {"en": "Ending soon", "ar": "تنتهي قريب"},
-  "s7f_dl_offline": {"en": "No internet right now, you can watch your downloads", "ar": "ما فيه نت الحين، تقدر تشوف تحميلاتك"},
+  "s7f_dl_soon": {"en": "Ending soon", "ar": "هتنتهي قريب"},
+  "s7f_dl_offline": {"en": "No internet right now, you can watch your downloads", "ar": "مفيش نت دلوقتي، تقدر تشوف تحميلاتك"},
   "s7f_dl_ended": {"en": "Your plan ended", "ar": "انتهى اشتراكك"},
   "s7f_dl_open_courses": {"en": "Open my courses", "ar": "افتح دوراتي"},
   "s7f_unit_mb": {"en": "MB", "ar": "م.ب"},
   "s7f_unit_gb": {"en": "GB", "ar": "جيجا"},
   "s7f_edit_h": {"en": "Edit your account", "ar": "عدّل حسابك"},
-  "s7f_edit_sub": {"en": "If you change your phone we send you a code", "ar": "إذا غيّرت جوالك نرسل لك رمز"},
+  "s7f_edit_sub": {"en": "If you change your phone we send you a code", "ar": "لو غيّرت موبايلك هنبعتلك كود"},
   "s7f_edit_name": {"en": "Full name", "ar": "الاسم الكامل"},
   "s7f_edit_username": {"en": "Username", "ar": "اسم المستخدم"},
-  "s7f_edit_phone": {"en": "Phone", "ar": "الجوال"},
+  "s7f_edit_phone": {"en": "Phone", "ar": "الموبايل"},
   "s7f_edit_email": {"en": "Email", "ar": "الإيميل"},
   "s7f_edit_dob": {"en": "Date of birth", "ar": "تاريخ الميلاد"},
   "s7f_edit_bio": {"en": "About you", "ar": "نبذة عنك"},
-  "s7f_edit_note": {"en": "Changed your phone? We'll send you a code", "ar": "غيّرت جوالك؟ نرسل لك رمز"},
+  "s7f_edit_note": {"en": "Changed your phone? We'll send you a code", "ar": "غيّرت موبايلك؟ هنبعتلك كود"},
   "s7f_edit_save": {"en": "Save", "ar": "احفظ"},
   "s7f_edit_photo": {"en": "Your account picture", "ar": "صورة حسابك"},
   "s7f_edit_photo_sub": {"en": "A picture or the first letter of your name", "ar": "صورة أو أول حرف من اسمك"},
@@ -28819,14 +28819,14 @@
   "s7f_sec_pw_h": {"en": "Change your password", "ar": "غيّر كلمة المرور"},
   "s7f_sec_current": {"en": "Current", "ar": "الحالية"},
   "s7f_sec_new": {"en": "New", "ar": "الجديدة"},
-  "s7f_sec_confirm": {"en": "Type the new one again", "ar": "اكتب الجديدة مرة ثانية"},
+  "s7f_sec_confirm": {"en": "Type the new one again", "ar": "اكتب الجديدة تاني"},
   "s7f_sec_change": {"en": "Change it", "ar": "غيّرها"},
   "s7f_sec_rules_h": {"en": "A strong password", "ar": "كلمة مرور قوية"},
-  "s7f_del_title": {"en": "Delete your account?", "ar": "تبي تحذف حسابك؟"},
-  "s7f_del_grades": {"en": "Your grades and certificates are deleted", "ar": "تنحذف درجاتك وشهاداتك"},
-  "s7f_del_plans": {"en": "Your plans are cancelled", "ar": "تنلغي اشتراكاتك"},
-  "s7f_del_parent": {"en": "Your parent no longer sees your reports", "ar": "ولي أمرك ما يشوف تقاريرك"},
-  "s7f_del_undo": {"en": "You can change your mind within 14 days by signing in.", "ar": "تقدر تتراجع خلال ١٤ يوم إذا دخلت حسابك."},
+  "s7f_del_title": {"en": "Delete your account?", "ar": "عايز تحذف حسابك؟"},
+  "s7f_del_grades": {"en": "Your grades and certificates are deleted", "ar": "درجاتك وشهاداتك هتتحذف"},
+  "s7f_del_plans": {"en": "Your plans are cancelled", "ar": "اشتراكاتك هتتلغي"},
+  "s7f_del_parent": {"en": "Your parent no longer sees your reports", "ar": "ولي أمرك مش هيشوف تقاريرك"},
+  "s7f_del_undo": {"en": "You can change your mind within 14 days by signing in.", "ar": "تقدر تتراجع خلال ١٤ يوم لو دخلت حسابك."},
   "s7f_del_export": {"en": "Download a copy of your data first", "ar": "نزّل نسخة من بياناتك قبل"},
   "s7f_del_type": {"en": "Type DELETE to confirm", "ar": "اكتب «احذف» للتأكيد"},
   "s7f_del_word": {"en": "DELETE", "ar": "احذف"},
@@ -28854,29 +28854,29 @@
   "sc_inbox_do_read": {"en": "Read", "ar": "اقرأ"},
   "sc_inbox_do_review": {"en": "Review", "ar": "راجع"},
   "sc_inbox_do_open": {"en": "Open", "ar": "افتحه"},
-  "sc_inbox_nearest_first": {"en": "Nearest due first", "ar": "الأقرب موعد أول"},
+  "sc_inbox_nearest_first": {"en": "Nearest due first", "ar": "الأقرب موعد الأول"},
   "sc_inbox_done_lately": {"en": "Done lately", "ar": "خلّصتها مؤخرًا"},
   "sc_inbox_all": {"en": "All", "ar": "الكل"},
   "sc_notif_mark_all": {"en": "Mark all read", "ar": "علّمها كلها مقروءة"},
-  "sc_chub_hero": {"en": "We listen, and reply fast", "ar": "نسمعك، ونرد عليك بسرعة"},
+  "sc_chub_hero": {"en": "We listen, and reply fast", "ar": "بنسمعك، وبنرد عليك بسرعة"},
   "sc_chub_yours": {"en": "Your complaints", "ar": "شكاويك"},
   "sc_chub_new_reply": {"en": "New reply", "ar": "رد جديد"},
-  "sc_nc_kicker": {"en": "We listen", "ar": "نحن نسمعك"},
+  "sc_nc_kicker": {"en": "We listen", "ar": "بنسمعك"},
   "sc_nc_about": {"en": "The complaint is about", "ar": "الشكوى عن"},
-  "sc_nc_kind": {"en": "What kind is it?", "ar": "وش نوعها؟"},
-  "sc_nc_urgency": {"en": "How urgent is it?", "ar": "كم هي مستعجلة؟"},
+  "sc_nc_kind": {"en": "What kind is it?", "ar": "نوعها إيه؟"},
+  "sc_nc_urgency": {"en": "How urgent is it?", "ar": "مستعجلة قد إيه؟"},
   "sc_nc_title": {"en": "Title", "ar": "العنوان"},
-  "sc_nc_what": {"en": "What happened?", "ar": "وش صار؟"},
-  "sc_nc_suggest": {"en": "What would you suggest? (optional)", "ar": "وش الحل اللي تقترحه؟ (اختياري)"},
+  "sc_nc_what": {"en": "What happened?", "ar": "إيه اللي حصل؟"},
+  "sc_nc_suggest": {"en": "What would you suggest? (optional)", "ar": "إيه الحل اللي تقترحه؟ (اختياري)"},
   "sc_nc_p_low": {"en": "Normal", "ar": "عادية"},
   "sc_nc_p_medium": {"en": "Medium", "ar": "متوسطة"},
   "sc_nc_p_high": {"en": "High", "ar": "عالية"},
   "sc_nc_p_urgent": {"en": "Urgent", "ar": "عاجلة"},
-  "sc_ai_fresh_title": {"en": "What do you want to know today?", "ar": "وش تبي تعرف اليوم؟"},
+  "sc_ai_fresh_title": {"en": "What do you want to know today?", "ar": "عايز تعرف إيه النهارده؟"},
   "sc_ai_fresh_sub": {"en": "I know your courses, your schedule and your exams", "ar": "أعرف دوراتك وجدولك واختباراتك"},
-  "sc_ai_hi": {"en": "Hi", "ar": "هلا"},
-  "sc_ai_hi_name": {"en": "Hi {name}", "ar": "هلا {name}"},
-  "sc_lib_sub": {"en": "Everything you bought opens from your account only.", "ar": "كل اللي اشتريته، يفتح من حسابك بس."},
+  "sc_ai_hi": {"en": "Hi", "ar": "أهلاً"},
+  "sc_ai_hi_name": {"en": "Hi {name}", "ar": "أهلاً {name}"},
+  "sc_lib_sub": {"en": "Everything you bought opens from your account only.", "ar": "كل اللي اشتريته بيفتح من حسابك بس."},
   "sc_enroll_with": {"en": "with {name}", "ar": "مع {name}"},
   "sc_enroll_k_ok": {"en": "You enrolled in", "ar": "اشتركت في"},
   "sc_enroll_k_pending": {"en": "Enrolling in", "ar": "الاشتراك في"},
@@ -29027,11 +29027,11 @@
   "a2_acc_mfa": {"en": "Two-step verification", "ar": "التحقق بخطوتين"},
   "a2_acc_on": {"en": "On", "ar": "شغّال"},
   "a2_acc_off": {"en": "Off", "ar": "مقفول"},
-  "a2_acc_mfa_on_d": {"en": "Turned on {date} with an authenticator app. {n} of 10 recovery codes left.", "ar": "اتفعّل يوم {date} بتطبيق المصادقة. فاضل لك {n} من 10 رموز استرداد."},
-  "a2_acc_mfa_on_d2": {"en": "On with an authenticator app. {n} of 10 recovery codes left.", "ar": "شغّال بتطبيق المصادقة. فاضل لك {n} من 10 رموز استرداد."},
-  "a2_acc_mfa_off_d": {"en": "A code from your phone after the password keeps the account safe even if the password leaks.", "ar": "رمز من موبايلك بعد كلمة المرور بيحمي حسابك حتى لو كلمة المرور اتعرفت."},
+  "a2_acc_mfa_on_d": {"en": "Turned on {date} with an authenticator app. {n} of 10 recovery codes left.", "ar": "اتفعّل يوم {date} بتطبيق المصادقة. فاضل لك {n} من 10 أكواد استرداد."},
+  "a2_acc_mfa_on_d2": {"en": "On with an authenticator app. {n} of 10 recovery codes left.", "ar": "شغّال بتطبيق المصادقة. فاضل لك {n} من 10 أكواد استرداد."},
+  "a2_acc_mfa_off_d": {"en": "A code from your phone after the password keeps the account safe even if the password leaks.", "ar": "كود من موبايلك بعد كلمة المرور بيحمي حسابك حتى لو كلمة المرور اتعرفت."},
   "a2_acc_mfa_unknown": {"en": "We couldn't check two-step verification right now.", "ar": "مقدرناش نعرف حالة التحقق بخطوتين دلوقتي."},
-  "a2_acc_mfa_manage": {"en": "Recovery codes and settings", "ar": "رموز الاسترداد والإعدادات"},
+  "a2_acc_mfa_manage": {"en": "Recovery codes and settings", "ar": "أكواد الاسترداد والإعدادات"},
   "a2_acc_mfa_turn_on": {"en": "Turn it on", "ar": "شغّله"},
   "a2_acc_devices": {"en": "Where you're signed in", "ar": "إنت داخل منين"},
   "a2_acc_this_device": {"en": "This device", "ar": "الجهاز ده"},
@@ -29046,7 +29046,7 @@
   "a2_acc_no_changes": {"en": "No changes yet", "ar": "مفيش تغييرات لسه"},
   "a2_acc_unsaved": {"en": "You have unsaved changes", "ar": "عندك تغييرات لسه متحفظتش"},
   "a2_acc_st_devices": {"en": "Signed-in devices", "ar": "أجهزة داخلة"},
-  "a2_acc_st_codes": {"en": "Recovery codes left", "ar": "رموز استرداد فاضلة"},
+  "a2_acc_st_codes": {"en": "Recovery codes left", "ar": "أكواد استرداد فاضلة"},
   "a2_acc_st_since": {"en": "Admin since", "ar": "مشرف من"},
   "a2_acc_st_logins": {"en": "Sign-ins", "ar": "مرات الدخول"},
   "a2j_cd_overview": {"en": "Overview", "ar": "نظرة عامة"},
@@ -29067,9 +29067,9 @@
   "a2j_cd_no_students": {"en": "No students here yet", "ar": "مفيش طلاب هنا لسه"},
   "a2j_cd_students_failed": {"en": "We couldn't load the students.", "ar": "مقدرناش نجيب الطلاب."},
   "a2j_cd_joined": {"en": "Joined {d}", "ar": "اشترك {d}"},
-  "a2j_cd_code": {"en": "Access code", "ar": "رمز الوصول"},
+  "a2j_cd_code": {"en": "Access code", "ar": "كود الوصول"},
   "a2j_cd_code_d": {"en": "For private courses", "ar": "للدورات الخاصة"},
-  "a2j_cd_new_code": {"en": "New code", "ar": "ولّد رمز جديد"},
+  "a2j_cd_new_code": {"en": "New code", "ar": "اعمل كود جديد"},
   "a2j_cd_methods": {"en": "Allowed payment methods", "ar": "طرق الدفع المسموحة"},
   "a2j_cd_methods_d": {"en": "At least one", "ar": "لازم واحدة على الأقل"},
   "a2j_cd_cards": {"en": "Cards", "ar": "بطاقات"},
