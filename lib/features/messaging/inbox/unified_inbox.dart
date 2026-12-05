@@ -998,10 +998,10 @@ bool inboxEntryShown(InboxEntryCounts c, {int unread = 0}) =>
 String inboxEntrySummary(InboxEntryCounts c, {int unread = 0}) {
   if (c.todo > 0 || unread > 0) {
     return [
-      if (c.todo > 0) 'inbox_preview_todo'.tr.replaceAll('{n}', '${c.todo}'),
-      if (unread > 0) 'inbox_preview_unread'.tr.replaceAll('{n}', '$unread'),
-      if (c.overdue > 0) 'inbox_preview_overdue'.tr.replaceAll('{n}', '${c.overdue}'),
-      if (c.dueSoon > 0) 'inbox_preview_soon'.tr.replaceAll('{n}', '${c.dueSoon}'),
+      if (c.todo > 0) 'inbox_preview_todo'.tr.replaceAll('{n}', appDigits('${c.todo}')),
+      if (unread > 0) 'inbox_preview_unread'.tr.replaceAll('{n}', appDigits('$unread')),
+      if (c.overdue > 0) 'inbox_preview_overdue'.tr.replaceAll('{n}', appDigits('${c.overdue}')),
+      if (c.dueSoon > 0) 'inbox_preview_soon'.tr.replaceAll('{n}', appDigits('${c.dueSoon}')),
     ].join(' · ');
   }
   return [
