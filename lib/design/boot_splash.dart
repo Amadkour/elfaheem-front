@@ -5,14 +5,15 @@
 // so re-mounting between those three never restarts or jumps the animation:
 // every value is derived from one shared clock.
 //
-// Frame 1 is pixel-identical to the native splash (same artwork, 260×250 logical
-// px, centred, mist #F4F8F8 / night #071417), so the hand-over from the OS
-// splash is invisible. Then, in order:
-//   0.35 s  the mark comes alive: it floats (a slow bob), tilts in 3D on a
-//           Lissajous path with a shadow that follows it, breathes, a light
-//           sweeps across it and a soft ring ripples out of it once per breath;
-//           an ambient field of drifting warm light (emerald, gold, peach — one
-//           family, no blue; D-622) and a few gold sparks fades in behind;
+// Frame 1 equals the native splash (the same mark, drawn as vector strokes on
+// the spot the 260×250 artwork puts it, mist #F4F8F8 / night #071417), so the
+// hand-over from the OS splash is invisible. Then, in order:
+//   0.35 s  the mark comes alive as the logo loader (app_logo_loader.dart):
+//           the pen wipes it and writes it again over a faint print, while it
+//           floats (a slow bob) over a shadow, breathes, and a soft ring
+//           ripples out of it once per breath; an ambient field of drifting
+//           warm light (emerald, gold, peach — one family, no blue; D-622) and
+//           a few gold sparks fades in behind;
 //   0.9 s   the wordmark (the app's name as the super admin set it, cached by
 //           AppIdentity; D-622: the editorial face, Markazi Text, drawn as the
 //           display role — the splash has no theme scope for AppType) and the
@@ -24,10 +25,10 @@
 //           right now ("Connecting securely…", "Preparing your offline
 //           lessons…", "You're offline — opening your downloads"), with a
 //           progress bar paced by this device's usual boot time ([SplashPacing]);
-//   exit    the mark zooms gently and everything dissolves into the first app
-//           frame.
-// Reduced motion (MediaQuery.disableAnimations): no float, tilt, breathing,
-// shimmer, ripple, drift or zoom — only fades.
+//   exit    the whole mark comes back, zooms gently and everything dissolves
+//           into the first app frame.
+// Reduced motion (MediaQuery.disableAnimations): no pen, float, breathing,
+// ripple, drift or zoom — the whole mark stands still, only fades.
 //
 // Everything the splash shows is a plain value on [SplashState.instance]
 // (main.dart's bootstrap sets them; a test sets them directly), so the layout
@@ -39,13 +40,15 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart' show StorageService;
+import 'package:flutter_education_app/config/theme/app_theme.dart' show AppTheme;
 import 'package:flutter_education_app/core/app_identity.dart' show AppIdentity;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import '../core/display/display_settings.dart';
+import 'app_logo_loader.dart';
+import 'app_logo_mark.dart';
 import 'app_motion_kit.dart' show appAnimationsOffForAll;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -295,23 +298,20 @@ abstract final class SplashTexts {
 // Artwork
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// The native splash artwork, decoded BEFORE the first Flutter frame so that
-/// frame already shows the logo (no blank flash between the native splash and
-/// Flutter's).
+/// The native splash artwork (assets/images/splash.png, what `flutter_native_splash` shows) and where the mark
+/// sits in it. Flutter draws the SAME mark as vector strokes (`AppLogoPainter`, the shape of app_logo_mark.dart) on
+/// exactly that spot, so its first frame equals the native splash with nothing to decode, and the mark can then
+/// write itself as the logo loader does.
 abstract final class SplashArt {
-  static const asset = 'assets/images/splash.png';
-
-  /// The dark splash's artwork: the white + orange mark (the petrol one would sink into the night canvas).
-  static const assetDark = 'assets/images/splash_dark.png';
-
   /// flutter_native_splash treats the source image as 4x (Android xxxhdpi,
   /// iOS @3x = ¾, web light-4x): assets/images/splash.png is 1040×1000 px →
   /// 260×250 logical px, centred on the whole window on every platform
   /// (android_gravity / ios_content_mode: center, fullscreen, web `.center`).
   static const Size size = Size(260, 250);
 
-  static ui.Image? image;
-  static ui.Image? imageDark;
+  /// The mark's ink inside the artwork: 412×370 px of the 4x image, centred. Regenerating the splash images with
+  /// another logo or scale means measuring this again (test/visual/loader renders the first frame to compare).
+  static const Size mark = Size(103, 92.5);
 
   /// Reduced motion from the platform: the hand-off overlay sits ABOVE
   /// MaterialApp, where there is no MediaQuery.
@@ -319,45 +319,6 @@ abstract final class SplashArt {
       WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations ||
       DisplaySettings.instance.prefs.reduceMotion || // the app's own "Reduce motion" (loaded right after storage)
       appAnimationsOffForAll; // the Super Admin's switch for every account (cached disable list)
-
-  static Future<void> preload() async {
-    if (image != null) return; // retry after a fatal start: keep the decoded art (no second, leaked copy)
-    try {
-      final views = WidgetsBinding.instance.platformDispatcher.views;
-      final dpr = views.isEmpty ? 3.0 : views.first.devicePixelRatio;
-      Future<ui.Image> decode(String a) async {
-        final data = await rootBundle.load(a);
-        final codec = await ui.instantiateImageCodec(
-          data.buffer.asUint8List(),
-          targetWidth: (size.width * dpr).round().clamp(1, 1040),
-        );
-        return (await codec.getNextFrame()).image;
-      }
-
-      image = await decode(asset);
-      imageDark = await decode(assetDark);
-    } catch (e) {
-      debugPrint('[splash] preload: $e');
-    }
-  }
-
-  static Widget widget(Size s, {bool dark = false}) {
-    final img = dark ? imageDark : image;
-    if (img != null) {
-      return RawImage(image: img, width: s.width, height: s.height, fit: BoxFit.fill, filterQuality: FilterQuality.medium);
-    }
-    return Image.asset(dark ? assetDark : asset, width: s.width, height: s.height, fit: BoxFit.fill, gaplessPlayback: true);
-  }
-
-  /// Frees the decoded artwork once the hand-off finished (nothing paints it
-  /// any more; a later splash — e.g. a theme reload — falls back to Image.asset).
-  static void release() {
-    final img = image, imgDark = imageDark;
-    image = null;
-    imageDark = null;
-    img?.dispose();
-    imgDark?.dispose();
-  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -371,6 +332,9 @@ const splashNight = Color(0xFF071417);
 
 /// The logo's petrol: the light splash's accent (ripple, progress, the mark's shadow).
 const splashEmerald = Color(0xFF0E5E6B);
+
+/// The mark's first ink on the night canvas (assets/images/splash_dark.png: white + orange).
+const splashMarkOnNight = Colors.white;
 
 /// The warm lights of the ambient field (D-622: one warm family — gold for the sparks, a peach light, a pale
 /// emerald — never a blue or a mint that turns the canvas cold).
@@ -469,7 +433,7 @@ class _BootSplashState extends State<BootSplash> with SingleTickerProviderStateM
                 .min(1.0, math.min((w - 32) / SplashArt.size.width, (h - 32) / SplashArt.size.height))
                 .clamp(0.2, 1.0);
             final art = SplashArt.size * fit;
-            final logo = RepaintBoundary(child: SplashArt.widget(art, dark: dark));
+            final mark = SplashArt.mark * fit;
             // The visible mark spans ~32–68 % of the artwork's height: the words sit just below it.
             final belowTop = (h / 2 + art.height * 0.18 + 28).clamp(0.0, math.max(0.0, h - 48)).toDouble();
             final contentW = math.min(360.0, math.max(0.0, w - 32));
@@ -495,16 +459,17 @@ class _BootSplashState extends State<BootSplash> with SingleTickerProviderStateM
                 final ambient = (reduce ? (t > _still ? 1.0 : 0.0) : ((t - _still) / 1.4).clamp(0.0, 1.0)) * (1 - xOut);
                 final breath = 0.5 - 0.5 * math.cos(2 * math.pi * math.max(0.0, t - _still) / 2.8);
                 final scale = 1 + 0.028 * ramp * breath + (reduce ? 0.0 : 0.12 * Curves.easeOutCubic.transform(x));
-                final cyc = (t - 0.8) % 3.4;
-                final sweep = (!reduce && t > 0.8 && cyc < 1.2 && x == 0)
-                    ? Curves.easeInOutSine.transform(cyc / 1.2)
-                    : -1.0;
+                // The mark is whole on frame 1 (= the native splash), then the pen wipes and rewrites it: the
+                // logo loader's loop, on the splash's own clock so a re-mount never restarts it.
+                final pen = AppLogoLoader.frameAt(reduce || t <= _still
+                    ? AppLogoLoader.whole
+                    : AppLogoLoader.whole + (t - _still) * 1e6 / AppLogoLoader.period.inMicroseconds);
+                // leaving: the whole mark comes back under the pen before it dissolves
+                final print = AppLogoLoader.print + (1 - AppLogoLoader.print) * (x * 2.5).clamp(0.0, 1.0);
                 final glowA = (dark ? 0.16 : 0.11) * ramp * (0.55 + 0.45 * breath) * (1 - x);
-                // Float + 3D tilt: slow, incommensurable periods so the path never visibly repeats.
+                // Float: a slow bob (the pen is the motion now, so no tilt and no light sweep on top of it).
                 final live = ramp * (1 - xOut);
-                final bob = -6.0 * live * math.sin(2 * math.pi * (t - _still) / 2.8);
-                final tiltX = 0.10 * live * math.sin(2 * math.pi * t / 4.6);
-                final tiltY = 0.14 * live * math.sin(2 * math.pi * t / 3.7 + 1.0);
+                final bob = -4.0 * live * math.sin(2 * math.pi * (t - _still) / 2.8);
                 final ripple = (!reduce && t > 0.9 && x == 0) ? ((t - 0.9) % 2.8) / 2.8 : -1.0;
                 final bgA = 1 - xOut;
                 final logoA = 1 - Curves.easeInCubic.transform(x);
@@ -552,7 +517,7 @@ class _BootSplashState extends State<BootSplash> with SingleTickerProviderStateM
                   Center(
                     child: IgnorePointer(
                       child: Transform.translate(
-                        offset: Offset(-tiltY * 60, art.height * 0.24 - bob * 0.6),
+                        offset: Offset(0, art.height * 0.24 - bob * 0.6),
                         child: Opacity(
                           opacity: (dark ? 0.35 : 0.22) * live,
                           child: Container(
@@ -579,25 +544,19 @@ class _BootSplashState extends State<BootSplash> with SingleTickerProviderStateM
                       child: Transform(
                         alignment: Alignment.center,
                         transform: Matrix4.identity()
-                          ..setEntry(3, 2, 0.0014)
                           ..translateByDouble(0.0, bob, 0.0, 1.0)
-                          ..rotateX(tiltX)
-                          ..rotateY(tiltY)
                           ..scaleByDouble(scale, scale, 1.0, 1.0),
-                        child: ShaderMask(
-                          blendMode: BlendMode.srcATop,
-                          shaderCallback: (r) {
-                            final clear = Colors.white.withValues(alpha: 0);
-                            if (sweep < 0) return LinearGradient(colors: [clear, clear]).createShader(r);
-                            final c = -0.35 + 1.7 * sweep;
-                            return LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [clear, Colors.white.withValues(alpha: dark ? 0.32 : 0.48), clear],
-                              stops: [(c - 0.14).clamp(0.0, 1.0), c.clamp(0.0, 1.0), (c + 0.14).clamp(0.0, 1.0)],
-                            ).createShader(r);
-                          },
-                          child: logo,
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            size: mark,
+                            painter: AppLogoPainter(
+                              primary: dark ? splashMarkOnNight : splashEmerald,
+                              accent: AppTheme.accent2,
+                              head: pen.head,
+                              tail: pen.tail,
+                              ghost: print,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -1015,8 +974,6 @@ class _SplashHandOffState extends State<SplashHandOff> with SingleTickerProvider
       _out.forward().whenComplete(() {
         _done = true;
         if (mounted) setState(() {});
-        // after the frame that removed the overlay, nothing references the decoded artwork any more
-        WidgetsBinding.instance.addPostFrameCallback((_) => SplashArt.release());
         WidgetsBinding.instance.scheduleFrame();
       });
     });

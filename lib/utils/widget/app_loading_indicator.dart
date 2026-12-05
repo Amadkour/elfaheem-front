@@ -1,152 +1,42 @@
 // lib/utils/widget/app_loading_indicator.dart
 //
-// App-branded loading indicator: the NextBrain logo sitting inside a
-// rotating accent ring, with a gentle pulse. Drop-in replacement for
-// CircularProgressIndicator anywhere the app shows a loading state —
-// splash screen, full-page loaders, list loading states, etc.
+// The older name of the page loader, kept for the screens that use it: it now draws the logo loader
+// (lib/design/app_logo_loader.dart, the mark writing itself). New code uses AppLogoLoader directly.
 //
 // Usage:
-//   const AppLoadingIndicator()                    // default size (96)
-//   const AppLoadingIndicator(size: 48)             // smaller, e.g. inline
-//   const AppLoadingIndicator(ringColor: Colors.red) // custom accent color
+//   const AppLoadingIndicator()                    // a page / section loading (the loader's medium size)
+//   const AppLoadingIndicator(size: 48)            // its own slot
+//   const AppLoadingIndicator(showLogo: false)     // the small in-button dots (no logo)
 
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 
 import '../../config/theme/theme_config_provider.dart';
+import '../../design/app_logo_loader.dart';
 
-class AppLoadingIndicator extends StatefulWidget {
-  /// Overall width/height of the widget (logo + ring).
-  final double size;
+class AppLoadingIndicator extends StatelessWidget {
+  /// The side of the widget's box; default the logo loader's medium size.
+  final double? size;
 
-  /// Color of the rotating accent arc. Defaults to the brand accent blue.
+  /// The colour of the in-button dots ([showLogo] false).
   final Color? ringColor;
   final bool showLogo;
 
   const AppLoadingIndicator({
     super.key,
-    this.size = 96,
+    this.size,
     this.ringColor,
     this.showLogo = true,
   });
 
   @override
-  State<AppLoadingIndicator> createState() => _AppLoadingIndicatorState();
-}
-
-class _AppLoadingIndicatorState extends State<AppLoadingIndicator>
-    with TickerProviderStateMixin {
-  late final AnimationController _rotateController;
-  late final AnimationController _pulseController;
-
-  @override
-  void initState() {
-    super.initState();
-    _rotateController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat();
-
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1100),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _rotateController.dispose();
-    _pulseController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    if (showLogo) return AppLogoLoader(dimension: size);
+    final side = size ?? AppLogoLoaderSize.medium.dimension;
     return SizedBox(
-      width: widget.size,
-      height: widget.size,
-      child: !widget.showLogo
-          ? LoadingAnimationWidget.newtonCradle(
-              color: widget.ringColor ?? context.colors.background,
-              size: widget.size,
-            )
-          : AnimatedBuilder(
-              animation: Listenable.merge([
-                _rotateController,
-                _pulseController,
-              ]),
-              builder: (context, _) {
-                final pulseScale = 1.0 + (_pulseController.value * 0.08);
-                return Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Rotating accent ring
-                    Transform.rotate(
-                      angle: _rotateController.value * 2 * math.pi,
-                      child: CustomPaint(
-                        size: Size(widget.size, widget.size),
-                        painter: _RingPainter(color: context.colors.primary),
-                      ),
-                    ),
-                    // Pulsing logo
-                    if (widget.showLogo)
-                      Transform.scale(
-                        scale: pulseScale,
-                        child: SizedBox(
-                          width: widget.size * 0.58,
-                          height: widget.size * 0.58,
-                          child: Image.asset(
-                            'assets/images/logo.png',
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) => Icon(
-                              Icons.school_rounded,
-                              size: widget.size * 0.5,
-                              color: context.colors.primary,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
+      width: side,
+      height: side,
+      child: LoadingAnimationWidget.newtonCradle(color: ringColor ?? context.colors.background, size: side),
     );
   }
-}
-
-class _RingPainter extends CustomPainter {
-  final Color color;
-
-  _RingPainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final radius = size.width / 2 - 3;
-
-    final trackPaint = Paint()
-      ..color = color.withValues(alpha: 0.15)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4;
-
-    final arcPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawCircle(center, radius, trackPaint);
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2,
-      math.pi * 0.65,
-      false,
-      arcPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _RingPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
