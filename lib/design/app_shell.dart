@@ -106,6 +106,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/calendar/calendar_meeting.dart' show startQuickMeeting;
 import 'home_kit.dart' show homeGreetingKey, homeNow;
 import 'quick_meeting_entry.dart' show QuickMeetingIcon;
+import 'kit_line_icons.dart';
 import 'context_switcher.dart' show contextSwitchVisible, showContextSwitcherSheet;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -153,6 +154,7 @@ class DashboardItem {
     this.area,
     this.section,
     this.barAccessory,
+    this.glyph,
   });
 
   /// Drawn on the wide top bar after the title while this tab's first page is open (the parent's child chips,
@@ -160,6 +162,9 @@ class DashboardItem {
   WidgetBuilder? barAccessory;
 
   final IconData icon, selectedIcon;
+
+  /// A kit line icon (kit_line_icons.dart) drawn instead of [icon] where the kit is gradient; null = the Material pair.
+  final String? glyph;
 
   final String label;
 
@@ -1874,8 +1879,7 @@ class _SidebarTile extends StatelessWidget {
                         item: item,
                         selected: selected,
                         box: g ? StuHome.navIcon : _ShellMetrics.tileGlyph,
-                        fallback: Icon(selected ? item.selectedIcon : item.icon,
-                            size: dense ? AppIconSize.sm : (g ? StuHome.navIcon : AppIconSize.md),
+                        fallback: shellNavIcon(context, item, selected, size: dense ? AppIconSize.sm : (g ? StuHome.navIcon : AppIconSize.md),
                             color: selected
                                 ? _activeGlyph(context)
                                 : (g ? c.onHero.withValues(alpha: 0.85) : c.onHeroMuted)),
@@ -2781,8 +2785,7 @@ class _RailTile extends StatelessWidget {
                     item: item,
                     selected: selected,
                     box: _ShellMetrics.tileGlyph,
-                    fallback: Icon(selected ? item.selectedIcon : item.icon,
-                        size: AppIconSize.lg, color: selected ? _activeGlyph(context) : c.onHeroMuted),
+                    fallback: shellNavIcon(context, item, selected, size: AppIconSize.lg, color: selected ? _activeGlyph(context) : c.onHeroMuted),
                   ),
                 ),
                 if (selected)
@@ -3271,8 +3274,7 @@ class _GroupRow extends StatelessWidget {
                           borderRadius: BorderRadius.circular(AppRadius.pill),
                         ),
                         alignment: Alignment.center,
-                        child: Icon(selected ? item.selectedIcon : item.icon,
-                            size: AppIconSize.md,
+                        child: shellNavIcon(context, item, selected, size: AppIconSize.md,
                             color: selected && warm != null
                                 ? c.blockAccentInk(warm.ink, c.cardBg)
                                 : c.blockAccentInk(c.primary, selected ? c.cardBg : c.primaryTint)),
@@ -3377,8 +3379,7 @@ class _BottomTab extends StatelessWidget {
                         item: item,
                         selected: active,
                         box: AppIconSize.lg,
-                        fallback: Icon(active ? item.selectedIcon : item.icon,
-                            size: AppIconSize.lg, color: active ? (c.navSelFg ?? c.onHero) : c.onHeroMuted),
+                        fallback: shellNavIcon(context, item, active, size: AppIconSize.lg, color: active ? (c.navSelFg ?? c.onHero) : c.onHeroMuted),
                       ),
                     )
                   else
@@ -3386,8 +3387,7 @@ class _BottomTab extends StatelessWidget {
                       item: item,
                       selected: active,
                       box: c.kit.gradient ? StuHome.bottomIcon : AppIconSize.lg,
-                      fallback: Icon(active ? item.selectedIcon : item.icon,
-                          size: c.kit.gradient ? StuHome.bottomIcon : AppIconSize.lg, color: active ? ink : c.textMedium),
+                      fallback: shellNavIcon(context, item, active, size: c.kit.gradient ? StuHome.bottomIcon : AppIconSize.lg, color: active ? ink : c.textMedium),
                     ),
                   if (n > 0)
                     PositionedDirectional(
@@ -3488,4 +3488,10 @@ class _RailRule extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs, vertical: AppSpace.xs),
         child: Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: context.colors.heroGlassBorder),
       );
+}
+
+/// A tab's glyph: the kit line icon where the kit is gradient and the tab names one, else its Material icon.
+Widget shellNavIcon(BuildContext context, DashboardItem item, bool on, {required double size, required Color color}) {
+  if (item.glyph != null && context.colors.kit.gradient) return KitLineIcon(item.glyph!, size: size, color: color);
+  return Icon(on ? item.selectedIcon : item.icon, size: size, color: color);
 }

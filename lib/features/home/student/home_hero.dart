@@ -30,6 +30,7 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
 import 'package:flutter_education_app/features/calendar/calendar_models.dart' show CalEvent;
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon, courseSubjectKeyOf, courseToneKeyOf;
 
 /// The hero's line and its one squiggled word.
@@ -162,21 +163,21 @@ class StudentHomeHero extends StatelessWidget {
       stats.addAll([
         if (_on('my_courses'))
           _HeroStatTile(
-              icon: Icons.menu_book_rounded,
+              icon: Icons.menu_book_rounded, glyph: 'book',
               ink: kit.heroInk('courses'),
               value: '${cp.length}',
               label: 'sa_stat_courses'.tr,
               onTap: onTab == null ? null : () => onTab!('my_courses')),
         if (_on('my_schedule'))
           _HeroStatTile(
-              icon: Icons.sensors_rounded,
+              icon: Icons.sensors_rounded, glyph: 'live',
               ink: kit.heroInk('today'),
               value: '${h.today.where((e) => !e.declined).length}',
               label: 'sa_stat_today'.tr,
               onTap: onTab == null ? null : () => onTab!('my_schedule')),
         if (_on('analysis'))
           _HeroStatTile(
-              icon: Icons.bar_chart_rounded,
+              icon: Icons.bar_chart_rounded, glyph: 'chart',
               ink: kit.heroInk('progress'),
               value: '$avg%',
               label: 'sa_stat_progress'.tr,
@@ -184,7 +185,7 @@ class StudentHomeHero extends StatelessWidget {
         // days in a row when the payload has them (the design's flame), else the courses I finished
         if (streak != null)
           _HeroStatTile(
-              icon: Icons.local_fire_department_rounded,
+              icon: Icons.local_fire_department_rounded, glyph: 'flame',
               ink: kit.heroInk('streak'),
               value: '$streak',
               label: 'sa_stat_streak'.tr)
@@ -254,9 +255,10 @@ String? studentHeroSubline(MeHome? home, DateTime nowUtc, {bool live = false}) {
 /// One figure on the wide hero (StuHome .sh-stat): a glass tile, the icon in its own glass box at the start, the
 /// value over its label.
 class _HeroStatTile extends StatelessWidget {
-  const _HeroStatTile({required this.icon, required this.ink, required this.value, required this.label, this.onTap});
+  const _HeroStatTile({required this.icon, this.glyph, required this.ink, required this.value, required this.label, this.onTap});
 
   final IconData icon;
+  final String? glyph;
   final Color ink;
   final String value, label;
   final VoidCallback? onTap;
@@ -279,7 +281,9 @@ class _HeroStatTile extends StatelessWidget {
             height: StuHome.statIconBox,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(StuHome.statIconRadius)),
-            child: Icon(icon, size: StuHome.statIcon, color: ink),
+            child: glyph != null
+                ? KitLineIcon(glyph!, size: StuHome.statIcon, color: ink)
+                : Icon(icon, size: StuHome.statIcon, color: ink),
           ),
         ),
         const SizedBox(width: StuHome.statInnerGap),
@@ -459,7 +463,9 @@ class _CourseTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(StuHome.ccGlyphRadius),
           boxShadow: [BoxShadow(color: t.color.withValues(alpha: .5), blurRadius: 16, offset: const Offset(0, 8), spreadRadius: -8)],
         ),
-        child: Icon(courseSubjectIcon(key), size: StuHome.ccGlyphIcon, color: s.fg),
+        child: kitLineGlyphForSubject(key) != null
+            ? KitLineIcon(kitLineGlyphForSubject(key)!, size: StuHome.ccGlyphIcon, color: s.fg)
+            : Icon(courseSubjectIcon(key), size: StuHome.ccGlyphIcon, color: s.fg),
       ),
     );
     final ringSize = column ? StuHome.ringWide : StuHome.ringPhone;

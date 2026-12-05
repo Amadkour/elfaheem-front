@@ -18,6 +18,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/home/me_home.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/features/calendar/calendar_models.dart' show CalEvent;
@@ -203,11 +204,11 @@ class _TodoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final kit = context.colors.kit;
-    final (IconData icon, KitTone tone, String key) = switch (item.kind) {
-      'exam' => (Icons.check_box_outlined, kit.accent(AppAccent.grape), 'sa_home_todo_start'),
-      'task' => (Icons.format_list_bulleted_rounded, kit.warmTone, 'sa_home_todo_hand_in'),
-      'chat' => (Icons.chat_bubble_outline_rounded, kit.accent(AppAccent.pink), 'sa_home_todo_read'),
-      _ => (Icons.task_alt_rounded, kit.accent(AppAccent.sky), 'sa_home_todo_open'),
+    final (String glyph, KitTone tone, String key) = switch (item.kind) {
+      'exam' => ('exam', kit.accent(AppAccent.grape), 'sa_home_todo_start'),
+      'task' => ('task', kit.warmTone, 'sa_home_todo_hand_in'),
+      'chat' => ('chat', kit.accent(AppAccent.pink), 'sa_home_todo_read'),
+      _ => ('exam', kit.accent(AppAccent.sky), 'sa_home_todo_open'),
     };
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: StuHome.rowPadV),
@@ -218,7 +219,7 @@ class _TodoRow extends StatelessWidget {
             height: StuHome.todoGlyph,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(StuHome.todoGlyphRadius)),
-            child: Icon(icon, size: StuHome.todoGlyphIcon, color: tone.ink),
+            child: KitLineIcon(glyph, size: StuHome.todoGlyphIcon, color: tone.ink),
           ),
         ),
         const SizedBox(width: StuHome.rowGap),
