@@ -69,6 +69,10 @@ Map<String, dynamic> a2lParentDetail(int id) => id == 508
         'phone_verified': true,
         'login_times': 41,
         'messages_sent': 14,
+        'messages_by_teacher': [
+          {'teacher_id': 31, 'name': 'أ. خالد الغامدي', 'image_url': null, 'sent': 5, 'received': 4, 'total': 9, 'last_at': '2026-12-04T10:00:00Z'},
+          {'teacher_id': 32, 'name': 'أ. سارة المالكي', 'image_url': null, 'sent': 3, 'received': 2, 'total': 5, 'last_at': '2026-11-28T10:00:00Z'},
+        ],
         'pending_requests': 0,
         'children': [
           {'id': 5010, 'name': 'ريم الحربي', 'image_url': null, 'is_active': true, 'link_id': 1,
@@ -83,6 +87,7 @@ Map<String, dynamic> a2lParentDetail(int id) => id == 508
             'created_at': '2026-07-18T09:00:00Z', 'reviewed_at': '2026-07-19T08:00:00Z', 'decision_note': null},
         ],
         'history': [
+          {'kind': 'contact', 'at': '2026-10-11T09:00:00Z', 'field': 'phone', 'change': 'changed'},
           {'kind': 'linked', 'at': '2026-09-02T09:00:00Z', 'student_name': 'سلطان الحربي', 'method': 'easy'},
           {'kind': 'linked', 'at': '2026-07-19T09:00:00Z', 'student_name': 'ريم الحربي', 'method': 'advanced'},
           {'kind': 'approved', 'at': '2026-07-19T08:00:00Z', 'student_name': 'ريم الحربي', 'method': 'advanced'},

@@ -1,23 +1,32 @@
 // lib/features/admin/admin_parents_page.dart
 // Admin / super admin: the parents directory (redesign AdmPeople, reference rows 027 the list, 028 one parent).
 //
-//   GET    /api/v1/admin/parents?search=&status=active|inactive|never&page=&size=
+//   GET    /api/v1/admin/parents?search=&status=active|inactive|never&linked=&signed_in=7d|30d|90d|older&page=&size=
 //          -> {items, total, page, size, pages, stats (page 1: total, active, inactive, never_signed_in,
 //              linked_students, linked_parents, avg_children, pending_requests)}
 //   GET    /api/v1/admin/parents/{id}   profile basics, children (stage / grade, courses, how linked), requests,
 //                                       the link history, messages sent
+//   POST   /api/v1/admin/parents/{id}/children {student_id}  links a student now (method `admin`, both notified)
 //   DELETE /api/v1/admin/parents/{id}/children/{studentId}   ends one link
+//   POST   /api/v1/admin/users {role: parent, …} · PUT /api/v1/admin/users/{id}   Add parent / Edit (the users form)
 //   PUT    /api/v1/admin/users/{id} {is_active}               the danger zone (switch the account off / on)
+//   GET    /api/v1/admin/users?role=student&search=           the Link a child search
+//   GET    /api/v1/datacenter/parents/template · POST /api/v1/datacenter/parents/import (multipart xlsx)
+//          the Excel template and the import (new accounts + links, recorded as the `import` link method)
 //
-// The hero says how many parents are linked to how many students; one card holds the search, the status pill and
-// the parents (the initial, the name and phone, the children as chips, how they were linked, the status, the last
-// sign-in). On a wide window the chosen parent opens in a side panel beside the list, on a phone it is pushed as its
-// own page. Not drawn because the server does not store it: an "import" link method (an imported link shows as
-// "Direct"), a "changed the phone number" history line, Excel import and "link a child" from the admin side.
+// The hero says how many parents are linked to how many students, with Import Excel and Add parent; one card holds
+// the search, Filters (status, linked or not, last sign-in), the Excel template, Import and the parents (the initial,
+// the name and phone, the children as chips, how they were linked, the status, the last sign-in). On a wide window
+// the chosen parent opens in a side panel beside the list, on a phone it is pushed as its own page; it carries
+// Message, Edit and Link a child. v9: the headline counts the LINKED parents (with at least one child), the history
+// carries the phone / e-mail changes (`kind: contact`, logged from the server's migration 0204 on) and the detail
+// lists the messages with each teacher (`messages_by_teacher`, ParentTeacherMessages).
 //
 //   Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminParentsPage()));
 library;
 
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:provider/provider.dart';
@@ -32,11 +41,17 @@ import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoin
 import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdAgo;
 import 'package:flutter_education_app/features/messaging/chat/chat_page.dart' show openChatWith;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
+import '../org/org_common.dart' show openFileUrl;
 import 'adm_kit.dart' show AdmPage, admRole;
+import 'admin_common.dart' show showAdminSheet;
+import 'admin_datacenter_page.dart' show showDataImportResult;
+import 'admin_models.dart' show AdminUser;
 import 'admin_parent_requests_page.dart' show AdminParentRequestsPage;
+import 'admin_providers.dart' show AdminUsersProvider;
+import 'admin_users_page.dart' show AdminUserFormSheet;
 import 'sup/sup_kit.dart' show SupHeroButton, SupPage;
 import 'sup/sup_parts_e.dart' show SupCardHead;
-import 'sup/sup_parts_g.dart' show AdmAvatar, AdmPersonCell;
+import 'sup/sup_parts_g.dart' show AdmAvatar, AdmPersonCell, AdmSheetHead;
 
 List<Map<String, dynamic>> _maps(Object? v) =>
     v is List ? [for (final e in v) if (e is Map) Map<String, dynamic>.from(e)] : const [];
@@ -54,8 +69,37 @@ AppTone _statusTone(String s) => switch (s) {
 
 String _statusLabel(String s) => 'a2l_par_status_$s'.tr;
 
-/// How a link was made: easy · advanced · external · created · direct.
+/// How a link was made: easy · advanced · external · created · admin · import · direct.
 String _methodLabel(String m) => 'a2l_par_method_$m'.tr;
+
+/// The last sign-in filter, in the sheet's order ('' = any time).
+const parentSignedIn = ['', '7d', '30d', '90d', 'older'];
+
+/// The users form for a parent: Add parent / Edit post through it, and the parents directory reloads itself, so the
+/// users list it would refresh is never asked for.
+class _ParentFormProvider extends AdminUsersProvider {
+  _ParentFormProvider() : super('parent');
+
+  @override
+  Future<void> refresh() async {}
+}
+
+/// Opens the users form for a parent: a new account ([existing] null) or the parent's edit. Resolves when it closes.
+Future<void> openParentForm(BuildContext context, {Map<String, dynamic>? existing}) async {
+  final p = _ParentFormProvider();
+  final user = existing == null
+      ? null
+      : AdminUser({
+          'id': existing['id'],
+          'name': existing['name'],
+          'gmail': existing['email'],
+          'phone': existing['phone'],
+          'username': existing['username'],
+          'role': 'parent',
+        });
+  await showAdminSheet<void>(context, mode: AppSheetMode.side, (ctx) => AdminUserFormSheet(provider: p, existing: user));
+  p.dispose();
+}
 
 // ═════════════════════════════════════════════════════════════════════════════
 /// The directory's state: the page of parents, the filters and the hero's figures.
@@ -69,7 +113,16 @@ class AdminParentsProvider extends BaseProvider {
   Map<String, dynamic>? stats;
   String search = '';
   String status = '';
+
+  /// Linked to a child (true), not linked (false), either (null).
+  bool? linked;
+
+  /// The last sign-in range (`7d` · `30d` · `90d` · `older`, '' = any time).
+  String signedIn = '';
   int page = 1, pages = 1, total = 0;
+
+  /// The filters on (the Filters button's count).
+  int get filterCount => (status.isEmpty ? 0 : 1) + (linked == null ? 0 : 1) + (signedIn.isEmpty ? 0 : 1);
   bool loadingMore = false;
 
   Future<void> load({bool reset = true}) async {
@@ -78,6 +131,8 @@ class AdminParentsProvider extends BaseProvider {
       () => _api.get(base, queryParams: {
         if (search.trim().isNotEmpty) 'search': search.trim(),
         if (status.isNotEmpty) 'status': status,
+        if (linked != null) 'linked': linked,
+        if (signedIn.isNotEmpty) 'signed_in': signedIn,
         'page': page,
         'size': 20,
       }),
@@ -90,7 +145,7 @@ class AdminParentsProvider extends BaseProvider {
     total = _int(r['total']);
     // the figures come with page 1 only, and stay what they were while a filter is on
     final s = r['stats'];
-    if (s is Map && (search.isEmpty && status.isEmpty || stats == null)) stats = Map<String, dynamic>.from(s);
+    if (s is Map && (search.isEmpty && filterCount == 0 || stats == null)) stats = Map<String, dynamic>.from(s);
     notifyListeners();
   }
 
@@ -108,6 +163,47 @@ class AdminParentsProvider extends BaseProvider {
     if (status == s) return;
     status = s;
     load();
+  }
+
+  /// The Filters sheet's answer: every filter at once, one reload.
+  void setFilters({required String status, required bool? linked, required String signedIn}) {
+    if (this.status == status && this.linked == linked && this.signedIn == signedIn) return;
+    this.status = status;
+    this.linked = linked;
+    this.signedIn = signedIn;
+    load();
+  }
+
+  /// Links a student to the parent now; null on success, else the error's text.
+  Future<String?> linkChild(int parentId, int studentId) async {
+    try {
+      await _api.post('$base/$parentId/children', body: {'student_id': studentId});
+      load();
+      return null;
+    } catch (e) {
+      return ApiException.from(e).message;
+    }
+  }
+
+  /// Students for the Link a child search (the admin users list), at most eight.
+  Future<List<Map<String, dynamic>>> searchStudents(String text) async {
+    final r = await _api.get('/api/v1/admin/users', queryParams: {'role': 'student', 'search': text.trim(), 'size': 8});
+    return r is Map ? _maps(r['items']) : const [];
+  }
+
+  /// The Excel template's download link (the data center's parents template).
+  Future<String?> templateUrl() async {
+    final r = await _api.get('/api/v1/datacenter/parents/template');
+    return r is Map && r['url'] != null ? '${r['url']}' : null;
+  }
+
+  /// Uploads a filled template: new parent accounts and their links. The server's answer (created, linked, errors,
+  /// credentials).
+  Future<Map<String, dynamic>?> importFile(PlatformFile f) async {
+    final r = await _api.postMultipart('/api/v1/datacenter/parents/import',
+        fields: const {}, fileField: 'file', fileName: f.name, filePath: kIsWeb ? null : f.path, fileBytes: kIsWeb ? await f.readAsBytes() : null);
+    load();
+    return r is Map ? Map<String, dynamic>.from(r) : null;
   }
 
   Future<Map<String, dynamic>?> detail(int id) async {
@@ -163,6 +259,22 @@ class _Page extends StatefulWidget {
 
 class _PageState extends State<_Page> {
   DateTime? _loadedAt;
+  bool _importing = false;
+
+  Future<void> _add() async {
+    await openParentForm(context);
+    if (mounted) context.read<AdminParentsProvider>().load();
+  }
+
+  Future<void> _import() async {
+    if (_importing) return;
+    setState(() => _importing = true);
+    try {
+      await importParentsExcel(context);
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
 
   Future<void> _reload() async {
     await context.read<AdminParentsProvider>().load();
@@ -173,7 +285,9 @@ class _PageState extends State<_Page> {
   Widget build(BuildContext context) {
     final p = context.watch<AdminParentsProvider>();
     final s = p.stats;
-    final parents = _int(s?['total']), students = _int(s?['linked_students']), pending = _int(s?['pending_requests']);
+    // the reference's headline: the parents LINKED to a child (an older server without the figure: every parent)
+    final parents = s?['linked_parents'] is num ? _int(s?['linked_parents']) : _int(s?['total']);
+    final students = _int(s?['linked_students']), pending = _int(s?['pending_requests']);
     final avg = (s?['avg_children'] as num?)?.toDouble() ?? 0;
     final headline = s == null
         ? 'a2l_par_title'.tr
@@ -193,7 +307,7 @@ class _PageState extends State<_Page> {
       title: 'a2l_par_title'.tr,
       headline: headline,
       subtitle: 'a2l_par_line'.tr,
-      helpPageId: 'admin.users',
+      helpPageId: 'admin.parents',
       onRefresh: p.isLoading ? null : _reload,
       updatedAt: _loadedAt,
       actions: [
@@ -201,6 +315,20 @@ class _PageState extends State<_Page> {
           label: pending > 0 ? '${'a2l_par_requests'.tr} · $pending' : 'a2l_par_requests'.tr,
           icon: Icons.link_rounded,
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminParentRequestsPage())),
+        ),
+        // a phone has room for two hero buttons: Import stays in the card's toolbar there
+        if (MediaQuery.sizeOf(context).width >= Breakpoints.mobile)
+          SupHeroButton(
+            label: 'a2l_par_import_excel'.tr,
+            icon: Icons.upload_rounded,
+            busy: _importing,
+            onTap: _import,
+          ),
+        AppButton.hot(
+          key: const ValueKey('parents_add'),
+          label: 'a2l_par_add'.tr,
+          icon: Icons.add_rounded,
+          onPressed: _add,
         ),
       ],
       stats: s == null
@@ -259,19 +387,37 @@ class _AdminParentsBodyState extends State<AdminParentsBody> {
     // the side panel leaves the list too narrow for the link and last sign-in columns
     final full = table && sel == null;
 
-    final pill = AppTabs(
-      items: [for (final s in parentStatuses) AppTabItem(s.isEmpty ? 'a2k_all'.tr : _statusLabel(s))],
-      index: parentStatuses.indexOf(p.status).clamp(0, parentStatuses.length - 1),
-      onChanged: (i) => p.setStatus(parentStatuses[i]),
-      hug: true,
-    );
+    final n = p.filterCount;
+    final tools = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      AppButton.secondary(
+        key: const ValueKey('parents_filters'),
+        label: n > 0 ? '${'a2l_par_filters'.tr} ($n)' : 'a2l_par_filters'.tr,
+        icon: Icons.filter_alt_outlined,
+        size: AppButtonSize.sm,
+        onPressed: () => showParentFilters(context, p),
+      ),
+      AppButton.secondary(
+        key: const ValueKey('parents_template'),
+        label: 'a2l_par_template'.tr,
+        icon: Icons.description_outlined,
+        size: AppButtonSize.sm,
+        onPressed: () => downloadParentsTemplate(p),
+      ),
+      AppButton.secondary(
+        key: const ValueKey('parents_import'),
+        label: 'a2l_par_import'.tr,
+        icon: Icons.upload_rounded,
+        size: AppButtonSize.sm,
+        onPressed: () => importParentsExcel(context),
+      ),
+    ]);
     final search = AppSearchField(hint: 'a2l_par_search'.tr, onChanged: _runSearch);
     final head = full
-        ? Row(children: [Expanded(child: search), AppSpace.gapSm, Flexible(child: pill)])
+        ? Row(children: [Expanded(child: search), AppSpace.gapSm, tools])
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             search,
             AppSpace.gapSm,
-            Align(alignment: AlignmentDirectional.centerStart, child: pill),
+            Align(alignment: AlignmentDirectional.centerStart, child: tools),
           ]);
 
     Widget list;
@@ -282,7 +428,7 @@ class _AdminParentsBodyState extends State<AdminParentsBody> {
     } else if (rows.isEmpty) {
       list = AppEmpty(
         icon: Icons.family_restroom_rounded,
-        title: p.search.isEmpty && p.status.isEmpty ? 'a2l_par_empty'.tr : 'a2l_par_no_match'.tr,
+        title: p.search.isEmpty && p.filterCount == 0 ? 'a2l_par_empty'.tr : 'a2l_par_no_match'.tr,
       );
     } else {
       final headStyle = AppType.meta(context).copyWith(fontWeight: FontWeight.w700);
@@ -539,6 +685,32 @@ class _ParentDetailViewState extends State<ParentDetailView> {
     if (err == null) _load();
   }
 
+  Future<void> _edit() async {
+    final d = _d;
+    if (d == null) return;
+    await openParentForm(context, existing: {...d, 'id': widget.id});
+    if (!mounted) return;
+    context.read<AdminParentsProvider>().load();
+    _load();
+  }
+
+  Future<void> _linkChild() async {
+    final p = context.read<AdminParentsProvider>();
+    final linkedIds = {for (final k in _maps(_d?['children'])) _int(k['id'])};
+    final kid = await showAdminSheet<Map<String, dynamic>>(
+      context,
+      mode: AppSheetMode.side,
+      (ctx) => ChangeNotifierProvider.value(value: p, child: LinkChildSheet(parentName: '${_d?['name'] ?? ''}', linkedIds: linkedIds)),
+    );
+    if (kid == null || !mounted) return;
+    setState(() => _busy = true);
+    final err = await p.linkChild(widget.id, _int(kid['id']));
+    if (!mounted) return;
+    setState(() => _busy = false);
+    showAppNotice(err ?? 'a2l_par_link_done'.tr.replaceAll('{child}', '${kid['name'] ?? ''}'), error: err != null);
+    if (err == null) _load();
+  }
+
   Widget _head() {
     final c = context.colors;
     final d = _d;
@@ -596,6 +768,7 @@ class _ParentDetailViewState extends State<ParentDetailView> {
 
   String _historyLine(Map<String, dynamic> h) {
     final kind = '${h['kind'] ?? ''}';
+    if (kind == 'contact') return parentContactLine('${h['field'] ?? ''}', '${h['change'] ?? ''}');
     final method = _methodLabel('${h['method'] ?? 'direct'}');
     return 'a2l_par_h_$kind'.tr.replaceAll('{child}', '${h['student_name'] ?? ''}').replaceAll('{method}', method);
   }
@@ -604,6 +777,7 @@ class _ParentDetailViewState extends State<ParentDetailView> {
     final c = context.colors;
     final kids = _maps(d['children']);
     final history = _maps(d['history']);
+    final byTeacher = _maps(d['messages_by_teacher']);
     final active = d['is_active'] != false;
     final joined = parseUtc(d['created_at']);
     final login = parseUtc(d['last_login']);
@@ -613,6 +787,18 @@ class _ParentDetailViewState extends State<ParentDetailView> {
           label: 'a2l_par_message'.tr,
           icon: Icons.send_rounded,
           onPressed: () => openChatWith(context, peerId: widget.id),
+        ),
+        AppButton.secondary(
+          key: const ValueKey('parent_edit'),
+          label: 'a2l_par_edit'.tr,
+          icon: Icons.edit_outlined,
+          onPressed: _busy ? null : _edit,
+        ),
+        AppButton.secondary(
+          key: const ValueKey('parent_link_child'),
+          label: 'a2l_par_link_child'.tr,
+          icon: Icons.add_rounded,
+          onPressed: _busy || d['is_active'] == false ? null : _linkChild,
         ),
       ]),
       AppSpace.gapLg,
@@ -637,8 +823,27 @@ class _ParentDetailViewState extends State<ParentDetailView> {
         _Fact(label: 'a2k_email'.tr, value: '${d['email'] ?? ''}', ltr: true),
         _Fact(label: 'a2l_par_joined'.tr, value: joined == null ? '' : AppTime.date(joined)),
         _Fact(label: 'a2l_par_col_login'.tr, value: login == null ? 'a2l_par_status_never'.tr : mdAgo(login)),
-        _Fact(label: 'a2l_par_messages'.tr, value: '${_int(d['messages_sent'])}'),
+        // the reference's "messages with teachers" when the server counts them per teacher (v9), else the sent ones
+        if (d['messages_by_teacher'] is List)
+          _Fact(label: 'v9_par_msgs_teachers'.tr, value: '${byTeacher.fold<int>(0, (n, m) => n + _int(m['total']))}')
+        else
+          _Fact(label: 'a2l_par_messages'.tr, value: '${_int(d['messages_sent'])}'),
       ]),
+      if (byTeacher.isNotEmpty) ...[
+        AppSpace.gapLg,
+        SupCardHead('v9_par_msgs_teachers'.tr),
+        ParentTeacherMessages(items: [
+          for (final m in byTeacher)
+            (
+              id: _int(m['teacher_id']),
+              name: '${m['name'] ?? ''}',
+              url: m['image_url'] as String?,
+              total: _int(m['total']),
+              sent: _int(m['sent']),
+              lastAt: parseUtc(m['last_at']),
+            ),
+        ]),
+      ],
       if (history.isNotEmpty) ...[
         AppSpace.gapLg,
         SupCardHead('a2l_par_history'.tr),
@@ -646,7 +851,9 @@ class _ParentDetailViewState extends State<ParentDetailView> {
           _HistoryLine(
             text: _historyLine(history[i]),
             at: parseUtc(history[i]['at']),
+            icon: '${history[i]['kind']}' == 'contact' ? Icons.contact_phone_outlined : Icons.link_rounded,
             tone: switch ('${history[i]['kind']}') {
+              'contact' => AppTone.info,
               'rejected' => AppTone.danger,
               'requested' => AppTone.warning,
               _ => AppTone.success,
@@ -743,12 +950,13 @@ class ChildLinkTile extends StatelessWidget {
 
 /// One line of the link history: a tinted link glyph, the sentence, the date; a dashed rule between lines.
 class _HistoryLine extends StatelessWidget {
-  const _HistoryLine({required this.text, required this.at, required this.tone, required this.first});
+  const _HistoryLine({required this.text, required this.at, required this.tone, required this.first, this.icon = Icons.link_rounded});
 
   final String text;
   final DateTime? at;
   final AppTone tone;
   final bool first;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -764,7 +972,7 @@ class _HistoryLine extends StatelessWidget {
           width: AppTouch.min - AppSpace.xxs,
           height: AppTouch.min - AppSpace.xxs,
           decoration: BoxDecoration(color: t.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
-          child: Icon(Icons.link_rounded, size: AppIconSize.md, color: t.color),
+          child: Icon(icon, size: AppIconSize.md, color: t.color),
         ),
         AppSpace.gapSm,
         Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w500))),
@@ -772,6 +980,53 @@ class _HistoryLine extends StatelessWidget {
         Text(at == null ? '' : AppTime.date(at!, pattern: 'd MMM'), style: AppType.meta(context)),
       ]),
     );
+  }
+}
+
+/// A phone / e-mail change in the history (v9): "Changed the phone number", "Added an e-mail", …
+String parentContactLine(String field, String change) {
+  final f = field == 'email' ? 'email' : 'phone';
+  final c = const {'added', 'removed'}.contains(change) ? change : 'changed';
+  return 'v9_par_h_${f}_$c'.tr;
+}
+
+/// One teacher the parent talks to (v9 `messages_by_teacher`).
+typedef ParentTeacherMessage = ({int id, String name, String? url, int total, int sent, DateTime? lastAt});
+
+/// The parent's messages per teacher: the teacher, when they last wrote, and how many messages (both ways).
+class ParentTeacherMessages extends StatelessWidget {
+  const ParentTeacherMessages({super.key, required this.items});
+
+  final List<ParentTeacherMessage> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < items.length; i++)
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+          decoration: BoxDecoration(
+            border: i == 0 ? null : Border(top: BorderSide(color: c.divider, width: AppBorder.hairline)),
+          ),
+          child: Row(children: [
+            Expanded(
+              child: AdmPersonCell(
+                name: items[i].name,
+                url: items[i].url,
+                seed: items[i].id,
+                line: items[i].lastAt == null ? null : '${'v9_par_last_msg'.tr} ${mdAgo(items[i].lastAt!)}',
+              ),
+            ),
+            AppSpace.gapSm,
+            Text(
+              countText(items[i].total,
+                  ar1: 'رسالة واحدة', ar2: 'رسالتين', arFew: '{n} رسائل', arMany: '{n} رسالة', en1: '1 message', en: '{n} messages'),
+              style: AppType.meta(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600),
+            ),
+          ]),
+        ),
+    ]);
   }
 }
 
@@ -818,6 +1073,284 @@ class _Fact extends StatelessWidget {
             textDirection: ltr && value.isNotEmpty ? TextDirection.ltr : null,
             style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
       ]),
+    );
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  Excel: the template and the import (the data center's parents pipeline)
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// Opens the Excel template (one row per parent and child: parent_name, parent_email, parent_phone, student_email).
+Future<void> downloadParentsTemplate(AdminParentsProvider p) async {
+  try {
+    final url = await p.templateUrl();
+    if (url != null) await openFileUrl(url);
+  } catch (e) {
+    showAppNotice(ApiException.from(e).message, error: true);
+  }
+}
+
+/// Picks a filled template, uploads it and shows what was created and linked (with the new accounts' passwords,
+/// once). Reads the [AdminParentsProvider] above [context].
+Future<void> importParentsExcel(BuildContext context) async {
+  final p = context.read<AdminParentsProvider>();
+  final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['xlsx']);
+  if (f == null || !context.mounted) return;
+  try {
+    final r = await p.importFile(f);
+    if (r != null && context.mounted) await showDataImportResult(context, r);
+  } catch (e) {
+    showAppNotice(ApiException.from(e).message, error: true);
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  Filters
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// The Filters sheet: status, linked or not, last sign-in; Apply reloads once.
+Future<void> showParentFilters(BuildContext context, AdminParentsProvider p) => showAdminSheet<void>(
+      context,
+      mode: AppSheetMode.side,
+      (ctx) => ParentFiltersSheet(
+        status: p.status,
+        linked: p.linked,
+        signedIn: p.signedIn,
+        onApply: (status, linked, signedIn) => p.setFilters(status: status, linked: linked, signedIn: signedIn),
+      ),
+    );
+
+/// The sheet's body from plain values (the layout harness pumps it).
+class ParentFiltersSheet extends StatefulWidget {
+  const ParentFiltersSheet({super.key, required this.status, required this.linked, required this.signedIn, required this.onApply});
+
+  final String status, signedIn;
+  final bool? linked;
+  final void Function(String status, bool? linked, String signedIn) onApply;
+
+  @override
+  State<ParentFiltersSheet> createState() => _ParentFiltersSheetState();
+}
+
+class _ParentFiltersSheetState extends State<ParentFiltersSheet> {
+  late String _status = widget.status, _signedIn = widget.signedIn;
+  late bool? _linked = widget.linked;
+
+  Widget _group(String title, List<Widget> chips) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.md),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Text(title, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700)),
+          AppSpace.gapXs,
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: chips),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AdmSheetHead(icon: Icons.filter_alt_outlined, title: 'a2l_par_filters'.tr),
+      Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
+      Flexible(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            _group('a2k_col_status'.tr, [
+              for (final s in parentStatuses)
+                AppChip(
+                  label: s.isEmpty ? 'a2k_all'.tr : _statusLabel(s),
+                  selected: _status == s,
+                  onTap: () => setState(() => _status = s),
+                ),
+            ]),
+            _group('a2l_par_f_link'.tr, [
+              for (final (v, k) in const [(null, 'a2k_all'), (true, 'a2l_par_f_linked'), (false, 'a2l_par_f_unlinked')])
+                AppChip(label: k.tr, selected: _linked == v, onTap: () => setState(() => _linked = v)),
+            ]),
+            _group('a2l_par_col_login'.tr, [
+              for (final s in parentSignedIn)
+                AppChip(
+                  label: 'a2l_par_f_login_${s.isEmpty ? 'any' : s}'.tr,
+                  selected: _signedIn == s,
+                  onTap: () => setState(() => _signedIn = s),
+                ),
+            ]),
+          ]),
+        ),
+      ),
+      DecoratedBox(
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Row(children: [
+            Expanded(
+              child: AppButton.primary(
+                key: const ValueKey('parents_filters_apply'),
+                label: 'a2l_par_f_apply'.tr,
+                expand: true,
+                onPressed: () {
+                  widget.onApply(_status, _linked, _signedIn);
+                  Navigator.of(context).maybePop();
+                },
+              ),
+            ),
+            AppSpace.gapSm,
+            AppButton.secondary(
+              label: 'a2l_par_f_clear'.tr,
+              onPressed: () => setState(() {
+                _status = '';
+                _linked = null;
+                _signedIn = '';
+              }),
+            ),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  Link a child
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// Search a student and pick one: the sheet pops with the student's row after "Link". Reads the
+/// [AdminParentsProvider] above it.
+class LinkChildSheet extends StatefulWidget {
+  const LinkChildSheet({super.key, required this.parentName, this.linkedIds = const {}});
+
+  final String parentName;
+
+  /// Students already linked to this parent (shown, not pickable).
+  final Set<int> linkedIds;
+
+  @override
+  State<LinkChildSheet> createState() => _LinkChildSheetState();
+}
+
+class _LinkChildSheetState extends State<LinkChildSheet> {
+  List<Map<String, dynamic>> _rows = const [];
+  bool _loading = false;
+  String _text = '';
+  String? _error;
+  int _gen = 0;
+
+  Future<void> _search(String v) async {
+    final text = v.trim();
+    final gen = ++_gen;
+    setState(() {
+      _text = text;
+      _error = null;
+      _loading = text.isNotEmpty;
+      if (text.isEmpty) _rows = const [];
+    });
+    if (text.isEmpty) return;
+    try {
+      final rows = await context.read<AdminParentsProvider>().searchStudents(text);
+      if (!mounted || gen != _gen) return;
+      setState(() {
+        _rows = rows;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted || gen != _gen) return;
+      setState(() {
+        _loading = false;
+        _error = ApiException.from(e).message;
+      });
+    }
+  }
+
+  Future<void> _pick(Map<String, dynamic> r) async {
+    final ok = await appConfirm(context,
+        message: 'a2l_par_link_q'.tr.replaceAll('{child}', '${r['name'] ?? ''}').replaceAll('{parent}', widget.parentName),
+        confirmLabel: 'a2l_par_link_child'.tr);
+    if (ok && mounted) Navigator.of(context).pop(r);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget body;
+    if (_text.isEmpty) {
+      body = Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+        child: Text('a2l_par_link_hint'.tr, style: AppType.meta(context)),
+      );
+    } else if (_loading) {
+      body = const AppListSkeleton(items: 3);
+    } else if (_error != null) {
+      body = AppErrorState(message: _error, onRetry: () => _search(_text));
+    } else if (_rows.isEmpty) {
+      body = AppEmpty(icon: Icons.person_search_rounded, title: 'a2l_par_link_none'.tr);
+    } else {
+      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        for (final r in _rows) LinkChildRow(r: r, linked: widget.linkedIds.contains(_int(r['id'])), onTap: () => _pick(r)),
+      ]);
+    }
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AdmSheetHead(icon: Icons.link_rounded, title: 'a2l_par_link_child'.tr),
+      Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
+      Flexible(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Text('a2l_par_link_line'.tr.replaceAll('{parent}', widget.parentName), style: AppType.meta(context)),
+            AppSpace.gapSm,
+            AppSearchField(hint: 'a2l_par_link_search'.tr, autofocus: true, onChanged: _search),
+            AppSpace.gapSm,
+            body,
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// One student in the Link a child search: the initial, the name and e-mail, "Linked" when it already is.
+class LinkChildRow extends StatelessWidget {
+  const LinkChildRow({super.key, required this.r, this.linked = false, this.onTap});
+
+  final Map<String, dynamic> r;
+  final bool linked;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final name = '${r['name'] ?? ''}';
+    final mail = '${r['gmail'] ?? r['email'] ?? ''}';
+    return Container(
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: linked ? null : onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.sm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xs),
+              child: Row(children: [
+                Expanded(
+                  child: AdmPersonCell(
+                    name: name.isEmpty ? '—' : name,
+                    line: mail,
+                    url: r['image_url'] as String?,
+                    seed: _int(r['id']),
+                    lineLtr: true,
+                  ),
+                ),
+                AppSpace.gapXs,
+                if (linked)
+                  AppStatusBadge(label: 'a2l_par_linked'.tr, tone: AppTone.success, dense: true)
+                else
+                  Icon(Icons.add_link_rounded, size: AppIconSize.md, color: c.textMedium),
+              ]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

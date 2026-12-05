@@ -9,16 +9,20 @@ import 'package:flutter_education_app/features/help/help_models.dart';
 
 /// One row of `GET /admin/help/pages`.
 class HelpPageRow {
-  const HelpPageRow({required this.pageId, required this.role, required this.title, this.updatedAt});
+  const HelpPageRow({required this.pageId, required this.role, required this.title, this.updatedAt, this.needsUpdate = false});
   final String pageId, role;
   final HelpText title;
   final String? updatedAt;
+
+  /// Nobody saved this page's help for the server's `stale_days` (v9; false from an older server).
+  final bool needsUpdate;
 
   factory HelpPageRow.fromJson(Map j) => HelpPageRow(
         pageId: '${j['page_id'] ?? ''}',
         role: '${j['role'] ?? ''}',
         title: HelpText.from(j['title']),
         updatedAt: j['updated_at']?.toString(),
+        needsUpdate: j['needs_update'] == true,
       );
 }
 
@@ -87,6 +91,17 @@ class AdminHelpApi {
 
   Future<void> deleteFlow(String role, String key) async {
     await ApiClient().delete('$_base/flows/$role/${Uri.encodeComponent(key)}');
+  }
+
+  /// "Needs an update" after this many days without a save (0 = off): `GET /admin/help/settings`.
+  Future<int> staleDays() async {
+    final r = await ApiClient().get('$_base/settings');
+    return r is Map ? ((r['stale_days'] as num?)?.toInt() ?? 180) : 180;
+  }
+
+  Future<int> setStaleDays(int days) async {
+    final r = await ApiClient().put('$_base/settings', body: {'stale_days': days});
+    return r is Map ? ((r['stale_days'] as num?)?.toInt() ?? days) : days;
   }
 
   Future<List<String>> pageIds() async {

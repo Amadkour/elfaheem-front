@@ -27,6 +27,7 @@
 //   numbers          → AppStatTile in an AppGrid (paper) · the page's ONE key figure → AppKpiCard(highlight: true)
 //   nothing yet      → AppEmpty (a drawn plate, an editorial headline, one action; app_states.dart)
 //   loading          → AppListSkeleton / AppSkeletonBox in an AppShimmer (warm bones, never a spinner)
+//                      a page that is not here yet → AppLogoLoader (the mark writing itself; small / medium / large)
 //   tip / warning    → AppBanner                       quick actions → AppPill
 //   steps / journey  → AppRoadmap(nodes: [AppRoadmapNode(title:, state: done|current|todo|warn, actionLabel:, onAction:)])
 //                      (connected nodes; vertical on phones, a row on wide boxes ≤ 6 nodes; the next one is the
@@ -116,6 +117,7 @@ export 'app_notice.dart' show showAppNotice;
 export 'app_errors.dart';
 export 'app_switch.dart';
 export 'app_refresh.dart';
+export 'app_logo_loader.dart';
 export 'app_shell.dart';
 export 'app_charts.dart';
 export 'app_dashboard_kit.dart';

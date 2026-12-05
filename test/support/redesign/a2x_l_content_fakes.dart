@@ -9,7 +9,7 @@ import '../fake_api.dart';
 import 'a1_fakes.dart' show a1Routes;
 
 Map<String, dynamic> _teacher(int id, String name, String status, String gender, String ijazah, List<String> goals,
-        {bool verified = false, List<String> sessions = const ['individual']}) =>
+        {bool verified = false, List<String> sessions = const ['individual'], String? riwaya, int? years}) =>
     {
       'user_id': id,
       'name': name,
@@ -23,13 +23,17 @@ Map<String, dynamic> _teacher(int id, String name, String status, String gender,
       'verified': verified,
       'courses': const [],
       'status': status,
+      'riwaya': riwaya,
+      'years_experience': years,
     };
 
 /// GET /api/v1/admin/quran/teachers (every card): two waiting, published and draft ones behind the other tabs.
 List<Map<String, dynamic>> a2lQuranTeachers() => [
-      _teacher(1, 'أ. سلطان القرني', 'pending', 'm', 'إجازة بالسند المتصل في رواية حفص', ['memorization', 'tajweed', 'revision'], verified: true),
-      _teacher(2, 'أ. فاطمة الحارثي', 'pending', 'f', 'إجازة في الجزرية ورواية حفص', ['tajweed', 'memorization'], sessions: ['group']),
-      _teacher(3, 'أ. يوسف البلوي', 'pending', 'm', 'إجازة في القراءات العشر الصغرى', ['tajweed', 'revision', 'memorization']),
+      _teacher(1, 'أ. سلطان القرني', 'pending', 'm', 'إجازة بالسند المتصل في رواية حفص', ['memorization', 'tajweed', 'revision'], verified: true,
+          riwaya: 'حفص عن عاصم', years: 11),
+      _teacher(2, 'أ. فاطمة الحارثي', 'pending', 'f', 'إجازة في الجزرية ورواية حفص', ['tajweed', 'memorization'], sessions: ['group'], years: 8),
+      _teacher(3, 'أ. يوسف البلوي', 'pending', 'm', 'إجازة في القراءات العشر الصغرى', ['tajweed', 'revision', 'memorization'],
+          riwaya: 'القراءات العشر', years: 15),
       for (var i = 0; i < 6; i++)
         _teacher(10 + i, 'أ. معلم ${i + 1}', 'published', i.isEven ? 'm' : 'f', 'إجازة في رواية حفص', ['memorization'], verified: i < 5),
       for (var i = 0; i < 2; i++) _teacher(30 + i, 'أ. مسودة ${i + 1}', 'draft', 'm', '', const []),
@@ -45,7 +49,7 @@ Map<String, FakeHandler> a2lQuranRoutes() => {
     };
 
 Map<String, dynamic> _game(int id, String engine, String ar, String en, String category, String difficulty, String theme,
-        {String status = 'published', Map<String, dynamic> config = const {}, int points = 200}) =>
+        {String status = 'published', Map<String, dynamic> config = const {}, int points = 200, int plays = 0, int today = 0, double? done}) =>
     {
       'id': id,
       'key': 'game-$id',
@@ -60,6 +64,9 @@ Map<String, dynamic> _game(int id, String engine, String ar, String en, String c
       'points_reward': points,
       'config': config,
       'progress': null,
+      'plays': plays,
+      'plays_today': today,
+      'completion_pct': done,
     };
 
 const _quiz = {
@@ -72,13 +79,13 @@ const _quiz = {
 
 /// GET /api/v1/admin/games: published, hidden and draft games over the app's categories.
 List<Map<String, dynamic>> a2lGames() => [
-      _game(1, 'quiz', 'تحدي الكسور', 'Fractions challenge', 'general', 'easy', 'sand', config: _quiz),
-      _game(2, 'match', 'سباق المعادلات', 'Equation race', 'general', 'medium', 'sea'),
-      _game(3, 'memory', 'أصوات الحروف', 'Letter sounds', 'nahw', 'easy', 'garden'),
+      _game(1, 'quiz', 'تحدي الكسور', 'Fractions challenge', 'general', 'easy', 'sand', config: _quiz, plays: 2410, today: 96, done: 81),
+      _game(2, 'match', 'سباق المعادلات', 'Equation race', 'general', 'medium', 'sea', plays: 1820, today: 54, done: 74),
+      _game(3, 'memory', 'أصوات الحروف', 'Letter sounds', 'nahw', 'easy', 'garden', plays: 3040, today: 120, done: 88),
       _game(4, 'order', 'ترتيب الآيات', 'Order the verses', 'quran', 'medium', 'night', status: 'hidden'),
-      _game(5, 'fill_blank', 'المرفوع والمنصوب', 'Nominative and accusative', 'nahw', 'hard', 'night'),
+      _game(5, 'fill_blank', 'المرفوع والمنصوب', 'Nominative and accusative', 'nahw', 'hard', 'night', plays: 960, today: 12, done: 61),
       _game(6, 'quiz', 'أحكام التجويد', 'Tajweed rules', 'tajweed', 'medium', 'sea', status: 'draft'),
-      _game(7, 'word_puzzle', 'كلمات الفقه', 'Fiqh words', 'fiqh', 'easy', 'sand'),
+      _game(7, 'word_puzzle', 'كلمات الفقه', 'Fiqh words', 'fiqh', 'easy', 'sand', plays: 410, today: 7, done: 70),
     ];
 
 Map<String, FakeHandler> a2lGamesRoutes() => {
@@ -121,7 +128,8 @@ class A2lHelpApi extends AdminHelpApi {
   @override
   Future<List<HelpPageRow>> pages({String? role}) async => [
         for (final r in _rows)
-          if (role == null || r.$2 == role) HelpPageRow(pageId: r.$1, role: r.$2, title: HelpText(r.$3, r.$4)),
+          if (role == null || r.$2 == role)
+            HelpPageRow(pageId: r.$1, role: r.$2, title: HelpText(r.$3, r.$4), needsUpdate: r.$1 == 'student.wallet' || r.$1 == 'home.student'),
       ];
 
   @override

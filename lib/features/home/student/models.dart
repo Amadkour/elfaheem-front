@@ -659,6 +659,9 @@ class CourseModel with DiscountInfo {
     discountEndsAt: cat.discountEndsAt,
     discountActive: cat.discountActive,
     discountPercentage: cat.discountPercentage,
+    // the card reads the title from these (a payload the full parser refused still shows its name)
+    titleAr: cat.title,
+    titleEn: cat.title,
   );
 
   factory CourseModel.fromJson(Map<String, dynamic> j) => CourseModel(

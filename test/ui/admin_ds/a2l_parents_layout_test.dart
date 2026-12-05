@@ -1,6 +1,6 @@
 // Layout checks (320x640 and 1400x900, ar/en, text scale 1.3) of the admin parents directory (split A2x/l,
 // reference rows 027 / 028): the list, the list with a parent's side panel, a parent's page, and the plain-value
-// pieces (a row, a linked child).
+// pieces (a row, a linked child, the Filters sheet, the Link a child sheet).
 library;
 
 import 'dart:convert';
@@ -64,4 +64,15 @@ void main() {
         for (final r in a2lParentRows()) ParentRow(r: r, table: false),
         const ChildLinkTile(name: 'عبدالرحمن بن عبدالعزيز الشمري', line: 'الثاني الثانوي، 6 دورات، متقدم', seed: 3),
       ]))));
+  testWidgets('filters sheet', (t) => layout(t, const {}, () => Scaffold(
+      body: ParentFiltersSheet(status: 'never', linked: false, signedIn: '90d', onApply: (_, _, _) {}))));
+  testWidgets('link a child sheet and rows', (t) => layout(t, const {}, () => Scaffold(
+      body: ChangeNotifierProvider(
+        create: (_) => AdminParentsProvider(),
+        child: ListView(children: [
+          const LinkChildSheet(parentName: 'عبدالله بن عبدالعزيز الحربي', linkedIds: {1}),
+          LinkChildRow(r: const {'id': 1, 'name': 'ريم عبدالله الحربي', 'gmail': 'reem.abdullah.alharbi@example.com'}, linked: true),
+          LinkChildRow(r: const {'id': 2, 'name': 'سلطان عبدالله بن عبدالعزيز الحربي', 'gmail': 'sultan@example.com'}),
+        ]),
+      ))));
 }

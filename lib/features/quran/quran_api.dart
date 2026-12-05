@@ -137,6 +137,8 @@ class QuranApi {
     required List<String> goals,
     required List<String> sessionTypes,
     String? countryCode,
+    String? riwaya,
+    int? yearsExperience,
     required bool publish,
   }) async =>
       QuranTeacher.fromJson(await _api.put('/api/v1/me/quran/teacher-profile', body: {
@@ -146,6 +148,9 @@ class QuranApi {
         'goals': goals,
         'session_types': sessionTypes,
         'country_code': (countryCode ?? '').isEmpty ? null : countryCode,
+        // v9: sent every time (an empty value clears it); an older app leaves them out and keeps them
+        'riwaya': (riwaya ?? '').trim(),
+        'years_experience': yearsExperience ?? 0,
         'publish': publish,
       }));
 

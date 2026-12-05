@@ -57,3 +57,6 @@ web/splash/ios/apple-splash-2732-2048.png
 web/splash/ios/apple-splash-2752-2064.png
 web/splash/ios/apple-splash-750-1334.png
 web/splash/ios/apple-splash-828-1792.png
+
+# the logo loader picture (Alfaheem only, lib/design/app_logo_mark.dart)
+assets/images/loader_mark.png

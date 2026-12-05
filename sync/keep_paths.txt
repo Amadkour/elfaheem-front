@@ -116,3 +116,7 @@ test/visual/fixtures/theme_alfaheem.json
 # key PersonaPage.astro reads and the Arabic lacks).
 landing/src/styles/brand.css
 landing/src/i18n/personas.ts
+
+# Alfaheem's logo loader (NextBrain draws its own mark as vector strokes there; Alfaheem's logo is a picture,
+# revealed by a mask with the same frames). boot_splash.dart's use of it is rewritten by apply_identity.py.
+lib/design/app_logo_mark.dart

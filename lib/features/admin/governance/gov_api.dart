@@ -6,12 +6,16 @@
 //   GET  /api/v1/admin/publish-queue?status&page&size · POST /{course_id}/approve · /{course_id}/reject {reason}
 //   GET|PUT /api/v1/admin/publish-queue/settings {require_review}
 //   GET  /api/v1/admin/certificates/queue?status&page&size · POST /{request_id}/issue · /remind · /reject {reason}
+//   GET  /api/v1/admin/certificates/queue/{request_id}/preview?lang&width   {png_b64} (v9)
 //   GET  /api/v1/admin/audit-log?actor_id&action&q&date_from&date_to&ok&page&size · GET /audit-log/facets
 //   GET  /api/v1/admin/roles · POST · PUT /{id} · DELETE /{id} · PUT /roles/assignments/{user_id} · GET /roles/me
 //
 // Kill switches: admin.publish_queue, admin.certificate_queue, admin.audit_log, admin.roles. Live events
 // `course_review` {course_id, status} and `certificate_queue` {request_id, status} (D-2010).
 library;
+
+import 'dart:convert' show base64Decode;
+import 'dart:typed_data';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -172,6 +176,7 @@ class CertQueueItem {
     this.canRemind = true,
     this.waitingDays = 0,
     this.late = false,
+    this.finalGrade,
   });
 
   factory CertQueueItem.fromJson(Map<String, dynamic> j) {
@@ -195,6 +200,7 @@ class CertQueueItem {
       canRemind: j['can_remind'] == true,
       waitingDays: _i(j['waiting_days']) ?? 0,
       late: j['late'] == true,
+      finalGrade: _f(j['final_grade']),
     );
   }
 
@@ -204,6 +210,9 @@ class CertQueueItem {
   final double progress;
   final DateTime? requestedAt, reviewedAt, remindedAt;
   final bool canRemind, late;
+
+  /// The student's average over the course's exams (the best try of each), 0–100; null = no graded exam (v9).
+  final double? finalGrade;
 }
 
 /// The certificate queue's figures: late on the teacher, waiting on the teacher, issued this month, average days.
@@ -261,6 +270,13 @@ class GovApi {
     final j = _m(await _api.get('/api/v1/admin/certificates/queue', queryParams: {'status': status, 'page': page, 'size': size}));
     return CertQueuePage([for (final e in _l(j['items'])) CertQueueItem.fromJson(e)], _i(j['total']) ?? 0, j['has_more'] == true,
         stats: CertQueueStats.fromJson(_m(j['stats'])));
+  }
+
+  /// The certificate drawn as it would be issued (the course's design, template or the automatic layout), as PNG
+  /// bytes: `GET /admin/certificates/queue/{id}/preview` (v9).
+  Future<Uint8List> certPreview(int requestId, {String lang = 'ar', int width = 480}) async {
+    final j = _m(await _api.get('/api/v1/admin/certificates/queue/$requestId/preview', queryParams: {'lang': lang, 'width': width}));
+    return base64Decode(_s(j['png_b64']));
   }
 
   Future<void> certIssue(int requestId) => _api.post('/api/v1/admin/certificates/queue/$requestId/issue');

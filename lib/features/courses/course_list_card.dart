@@ -133,15 +133,26 @@ IconData courseSubjectIcon(String key) => switch (key) {
 /// A course cover with no picture in the redesign: the subject's colour fading toward its ink, a large faint glyph
 /// on the start-bottom corner and the glyph again in a glass box. Decorative: never read out.
 class CourseSubjectCover extends StatelessWidget {
-  const CourseSubjectCover({super.key, required this.subjectKey, this.width, this.height});
+  const CourseSubjectCover({super.key, required this.subjectKey, this.width, this.height, this.seed});
 
   final String subjectKey;
   final double? width, height;
 
+  /// A course no subject is found for: its tone is picked from this (the title), always the same one for the same
+  /// course, so an unknown subject gets a colour of the kit's set instead of the plain grey 'other'.
+  final String? seed;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final s = c.kit.subject(kSubjectKeys.contains(subjectKey) ? subjectKey : 'other');
+    var key = kSubjectKeys.contains(subjectKey) ? subjectKey : 'other';
+    final seed = this.seed;
+    if (key == 'other' && seed != null && seed.isNotEmpty) {
+      final tones = kSubjectKeys.where((k) => k != 'other').toList();
+      final h = seed.codeUnits.fold<int>(7, (a, u) => (a * 31 + u) & 0x7fffffff);
+      if (tones.isNotEmpty) key = tones[h % tones.length];
+    }
+    final s = c.kit.subject(key);
     final icon = courseSubjectIcon(subjectKey);
     return ExcludeSemantics(
       child: SizedBox(
@@ -406,7 +417,7 @@ class CourseListCard extends StatelessWidget {
   Widget _picture({double? width, double? height}) => ParentComponent(
         featureKey: 'course_card.thumbnail',
         child: imageUrl.trim().isEmpty
-            ? CourseSubjectCover(subjectKey: courseSubjectKeyOf(title, subject: subject), width: width, height: height)
+            ? CourseSubjectCover(subjectKey: courseSubjectKeyOf(title, subject: subject), width: width, height: height, seed: title)
             : AppNetworkImage(
           url: imageUrl,
           width: width ?? double.infinity,
@@ -414,6 +425,8 @@ class CourseListCard extends StatelessWidget {
           fit: BoxFit.cover,
           borderRadius: BorderRadius.zero,
           heroTag: heroTag,
+          // a picture that does not load gets the subject cover, never a grey box
+          fallback: CourseSubjectCover(subjectKey: courseSubjectKeyOf(title, subject: subject), width: width, height: height, seed: title),
         ),
       );
 
@@ -892,10 +905,14 @@ class CourseStatsFooter extends StatelessWidget {
 
 /// Course cards as a sliver: rows below 600 px, a grid of tiles above. [width] is the list's inner width.
 class CourseCardSliver extends StatelessWidget {
-  const CourseCardSliver({super.key, required this.width, required this.count, required this.itemBuilder});
+  const CourseCardSliver({super.key, required this.width, required this.count, required this.itemBuilder, this.maxColumns});
 
   final double width;
   final int count;
+
+  /// At most this many tiles a row (null: [courseGridColumns] alone). A browsing page whose cards should read as
+  /// big covers (the categories page) caps it at 3.
+  final int? maxColumns;
   final Widget Function(BuildContext context, int index, CourseCardShape shape) itemBuilder;
 
   @override
@@ -910,7 +927,7 @@ class CourseCardSliver extends StatelessWidget {
     }
     // rows sized by their tiles (no fixed cell height: a one-line title left a blank band above the footer), start
     // aligned — a lone course is one tile at the start, never stretched
-    final cols = courseGridColumns(width);
+    final cols = math.min(courseGridColumns(width), maxColumns ?? 99);
     const gap = AppSpace.md;
     final rows = (count + cols - 1) ~/ cols;
     return SliverList.builder(

@@ -473,7 +473,12 @@ def boot_splash(text: str) -> str:
     old = 'final wordmark = s.appName.isNotEmpty ? s.appName : AppIdentity.instance.name;'
     new = (f"final wordmark = s.appName.isNotEmpty ? s.appName : (AppIdentity.instance.name.isNotEmpty "
            f"? AppIdentity.instance.name : (en ? '{NAME_EN}' : '{NAME_AR}'));")
-    return text.replace(old, new)
+    text = text.replace(old, new)
+    # The logo loader (lib/design/app_logo_mark.dart, Alfaheem's copy) draws the splash art's white disc with the
+    # logo in it: the disc is 420 px of the 4x art (gen_brand_assets.py splash_art()) = 105 logical px, centred.
+    text = re.sub(r'static const Size mark = Size\([^)]*\);', 'static const Size mark = Size(105, 105);', text)
+    text = re.sub(r'(\n(\s*)ghost: print,\n)(?!\s*disc: true)', r'\1\2disc: true,\n', text)
+    return text
 
 
 CLAUDE_NOTE = f"""<!-- alfaheem:begin -->

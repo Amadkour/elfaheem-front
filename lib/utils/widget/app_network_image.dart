@@ -25,6 +25,9 @@ class AppNetworkImage extends StatelessWidget {
   /// when multiple images share the same URL — pass a unique value if needed.
   final Object? heroTag;
 
+  /// Drawn instead of the picture when it fails to load (default: the plain image fallback).
+  final Widget? fallback;
+
   const AppNetworkImage({
     super.key,
     required this.url,
@@ -37,6 +40,7 @@ class AppNetworkImage extends StatelessWidget {
     this.enableFullscreen = false,
     this.heroTag,
     this.isDark = false,
+    this.fallback,
   });
 
   @override
@@ -53,7 +57,7 @@ class AppNetworkImage extends StatelessWidget {
             errorBuilder: (_, _, _) => SizedBox(
               width: width,
               height: height,
-              child: ImageFallback(dark: isDark),
+              child: fallback ?? ImageFallback(dark: isDark),
             ),
             // While it loads: the warm input tone where the picture will be (no spinner per picture), then the
             // picture fades in over it.

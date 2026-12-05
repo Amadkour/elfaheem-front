@@ -144,6 +144,7 @@ def main() -> None:
     save(Image.open(IMG / 'adaptive_icon_foreground.png').convert('RGBA'), 'assets/icon/adaptive_icon_foreground.png')
     mark = fit(LOGO, 540, 301)
     save(mark, 'assets/images/logo_mark.png')
+    save(LOGO, 'assets/images/loader_mark.png')   # the logo loader's picture (lib/design/app_logo_mark.dart)
     save(fit(LOGO, 270, 151), 'landing/src/assets/logo_mark.png')
     save(icon_square(180), 'web/icons/Icon-180.png')
     # NextBrain D-1910 images (petrol rebrand): the dark splash, the mark on a dark hero, the adaptive icon's background

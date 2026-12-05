@@ -5,12 +5,22 @@
 // course filter bar's sheet, D-1325), the subject chips, the count line and the course cards (CourseListCard through
 // HomeCourseList). Every category keeps ONE glyph picked from its name (categoryIconFor), never a letter or an emoji.
 //
-//   phone   segment + تصفية · chips (the search behind the first one) · "24 courses for your grade" · card rows
-//   wide    ONE card (search · segment · تصفية) · chips · the count · a grid of cards
+//   phone   the hero card · segment + تصفية · chips (the search behind the first one) · "24 courses for your grade" ·
+//           card rows
+//   wide    the hero card with ONE card riding its edge (search · segment · تصفية) · the chips (wrapped) · the count ·
+//           a grid of at most 3 tiles a row
+//
+// Everything scrolls together (the hero too), and the list always ends: more pages load as the end comes near
+// (AppInfiniteScroll over CategoriesProvider.loadMore), "All loaded" once a paged list is done, nothing under a list
+// that fit in one page, and a failed list is an error with Retry (v9: the old end drew a loader that never stopped).
 library;
 
-import 'package:flutter_education_app/features/guest/sa_hero_page.dart';
-import 'package:flutter_education_app/design/app_area.dart' show AppArea;
+import 'package:flutter_education_app/design/app_area.dart' show AppArea, AppAreaScope;
+import 'package:flutter_education_app/design/app_hero.dart' show AppHero, AppHeroOverlap, AppHeroSurface;
+import 'package:flutter_education_app/design/app_infinite_scroll.dart';
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseCardSliver, CourseCardShape;
+import 'package:flutter_education_app/features/courses/course_row.dart' show CourseCard;
+import 'package:flutter_education_app/utils/widget/paged_progress.dart' show PagedListFooter;
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -19,7 +29,7 @@ import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_inputs.dart' show appFieldDecoration, appFieldTextStyle;
 import 'package:flutter_education_app/design/app_kit.dart' show AppCard, AppChip, AppShimmer, AppSkeletonBox, AppTabItem, AppTabs;
 import 'package:flutter_education_app/design/app_refresh.dart';
-import 'package:flutter_education_app/design/app_states.dart' show AppEmpty;
+import 'package:flutter_education_app/design/app_states.dart' show AppEmpty, AppErrorState;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:provider/provider.dart';
@@ -29,7 +39,6 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
-import 'package:flutter_education_app/features/courses/home_course_list.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/courses/category/categories_provider.dart';
 import 'package:flutter_education_app/features/courses/course_filters.dart';
@@ -129,22 +138,16 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // the bar names the chosen subject (the hero says "قسم الرياضيات" · "دورات الرياضيات" under it)
+    final p = context.watch<CategoriesProvider>();
+    final cat = p.isSearching ? null : p.selectedCategory;
     return BasePage(
       useWebCard: true,
       width: AppWidth.wide,
-      appBar: ScreenAppBar(title: 'categories'.tr),
+      appBar: ScreenAppBar(title: cat == null ? 'categories'.tr : _nameOf(cat)),
       child: SafeArea(
-        child: Consumer<CategoriesProvider>(
-          builder: (context, p, body) {
-            // the chosen subject names the hero ("قسم الرياضيات" · "دورات الرياضيات")
-            final cat = p.isSearching ? null : p.selectedCategory;
-            return SaHeroPage(
-              area: AppArea.learn,
-              kicker: cat == null ? 'sa_cat_kicker'.tr : 'sa_cat_kicker_of'.tr.replaceAll('{name}', _nameOf(cat)),
-              title: cat == null ? 'sa_cat_title'.tr : 'sa_cat_title_of'.tr.replaceAll('{name}', _nameOf(cat)),
-              child: body!,
-            );
-          },
+        child: AppAreaScope(
+          area: AppArea.learn,
           child: LayoutBuilder(
             builder: (context, constraints) => _CategoriesBody(
               wide: constraints.maxWidth >= _kWideBreakpoint,
@@ -307,6 +310,13 @@ class _CategoriesBody extends StatefulWidget {
 
 class _CategoriesBodyState extends State<_CategoriesBody> {
   bool _searchOpen = false;
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   Widget _segment() {
     final i = _kDeliveries.indexOf(widget.filters.delivery);
@@ -337,15 +347,56 @@ class _CategoriesBodyState extends State<_CategoriesBody> {
       _filterButton(),
     ]);
     if (!widget.wide) return ParentComponent(featureKey: kCourseFiltersKey, child: row);
+    // the search takes the room; the segment and "تصفية" keep a compact share of the row
     return AppCard(
+      padding: const EdgeInsets.all(AppSpace.sm),
       child: Row(children: [
         Expanded(
-          flex: 5,
           child: ParentComponent(featureKey: 'categories.search', child: _SearchField(controller: widget.searchCtrl)),
         ),
-        const SizedBox(width: AppSpace.md),
-        Expanded(flex: 6, child: ParentComponent(featureKey: kCourseFiltersKey, child: row)),
+        ParentComponent(
+          featureKey: kCourseFiltersKey,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox(width: AppSpace.sm),
+            SizedBox(width: AppWidth.strip, child: _segment()),
+            const SizedBox(width: AppSpace.sm),
+            _filterButton(),
+          ]),
+        ),
       ]),
+    );
+  }
+
+  /// The page head: a rounded hero card (no drifting shapes or carved edge, which a card inside the page clipped),
+  /// the chosen subject's mark, its name; on a wide page the controls card rides its lower edge.
+  Widget _head(CategoriesProvider p) {
+    final cat = p.isSearching ? null : p.selectedCategory;
+    final hero = AppHeroSurface(
+      shapes: false,
+      borderRadius: BorderRadius.circular(AppRadius.block),
+      child: AppHero(
+        surface: false,
+        wipe: false,
+        overlap: widget.wide,
+        kicker: cat == null ? 'sa_cat_kicker'.tr : 'sa_cat_kicker_of'.tr.replaceAll('{name}', _nameOf(cat)),
+        title: cat == null ? 'sa_cat_title_all'.tr : 'sa_cat_title_of'.tr.replaceAll('{name}', _nameOf(cat)),
+        subtitle: cat == null ? 'sa_cat_sub_all'.tr : null,
+        icon: Icons.category_rounded,
+        leading: cat == null
+            ? null
+            : _CategoryMark(category: cat, size: AppHero.leadingSize(widget.wide), radius: AppRadius.tile),
+      ),
+    );
+    if (!widget.wide) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        hero,
+        const SizedBox(height: AppSpace.md),
+        _controls(),
+      ]);
+    }
+    return AppHeroOverlap(
+      hero: hero,
+      body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg), child: _controls()),
     );
   }
 
@@ -353,14 +404,15 @@ class _CategoriesBodyState extends State<_CategoriesBody> {
   Widget build(BuildContext context) {
     final provider = context.watch<CategoriesProvider>();
     final side = widget.wide ? AppSpace.lg : AppSpace.md;
-    return AppRefresh(
+    final list = AppRefresh(
       onRefresh: provider.refresh,
       child: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
+        controller: _scroll,
+        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         slivers: [
           SliverPadding(
             padding: EdgeInsets.fromLTRB(side, AppSpace.md, side, 0),
-            sliver: SliverToBoxAdapter(child: _controls()),
+            sliver: SliverToBoxAdapter(child: _head(provider)),
           ),
           SliverPadding(
             padding: const EdgeInsets.only(top: AppSpace.sm),
@@ -394,10 +446,22 @@ class _CategoriesBodyState extends State<_CategoriesBody> {
               ),
             ),
           ),
-          _CoursesSliver(crossAxisCount: widget.wide ? 3 : 1),
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: side),
+            sliver: _CoursesSliver(crossAxisCount: widget.wide ? 3 : 1),
+          ),
+          SliverToBoxAdapter(child: _ListEnd(provider: provider)),
           const SliverToBoxAdapter(child: SizedBox(height: AppSpace.lg)),
         ],
       ),
+    );
+    return AppInfiniteScroll(
+      controller: _scroll,
+      hasMore: provider.hasMore,
+      loading: provider.isLoadingCourse || provider.loadingMore,
+      failed: provider.loadMoreFailed,
+      onLoadMore: provider.loadMore,
+      child: list,
     );
   }
 }
@@ -413,6 +477,8 @@ class _CountLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final n = provider.isLoadingCourse ? null : provider.total;
+    // nothing to count yet (loading), or nothing listed (the empty / error state says it): no orphan "best first"
+    if (provider.filteredCourses.isEmpty || provider.isLoadingCourse) return const SizedBox.shrink();
     final rest = provider.isSearching
         ? 'sa_cat_results'.tr
         : (filters.hasLevel ? 'sa_cat_best_grade'.tr : 'sa_cat_best'.tr);
@@ -489,6 +555,13 @@ class _CategoryChipsRow extends StatelessWidget {
           onTap: () => provider.selectCategory(cat.id),
         ),
     ];
+    // wide: every subject in view, wrapped at the start; a phone scrolls one row
+    if (onSearch == null) {
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: side),
+        child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: items),
+      );
+    }
     return SizedBox(
       height: AppTouch.min,
       child: ListView.separated(
@@ -614,28 +687,34 @@ class _CoursesSliver extends StatelessWidget {
   /// A phone row's skeleton: a card row, not a tile.
   static const double _rowAspect = 2.8;
 
+  /// The most tiles a row: big covers read better than four small ones on this page (and six courses fill two rows).
+  static const int _maxColumns = 3;
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CategoriesProvider>();
     final courses = provider.filteredCourses;
     final loading = provider.isLoadingCourse;
-    final side = crossAxisCount > 2 ? AppSpace.lg : AppSpace.md;
 
     if (loading && courses.isEmpty) {
-      return SliverPadding(
-        padding: EdgeInsets.symmetric(horizontal: side),
-        sliver: SliverGrid(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            mainAxisSpacing: AppSpace.md,
-            crossAxisSpacing: AppSpace.md,
-            childAspectRatio: crossAxisCount == 1 ? _rowAspect : _skeletonAspect,
-          ),
-          delegate: SliverChildBuilderDelegate(
-            (_, _) => const AppShimmer(child: AppSkeletonBox(radius: AppRadius.card)),
-            childCount: crossAxisCount * 2,
-          ),
+      return SliverGrid(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: crossAxisCount,
+          mainAxisSpacing: AppSpace.md,
+          crossAxisSpacing: AppSpace.md,
+          childAspectRatio: crossAxisCount == 1 ? _rowAspect : _skeletonAspect,
         ),
+        delegate: SliverChildBuilderDelegate(
+          (_, _) => const AppShimmer(child: AppSkeletonBox(radius: AppRadius.card)),
+          childCount: crossAxisCount * 2,
+        ),
+      );
+    }
+
+    // the list failed: say so, with Retry (never an empty state that hides the failure)
+    if (courses.isEmpty && provider.coursesFailed) {
+      return SliverToBoxAdapter(
+        child: AppErrorState(key: const ValueKey('categories.retry'), onRetry: provider.retryCourses),
       );
     }
 
@@ -651,30 +730,66 @@ class _CoursesSliver extends StatelessWidget {
       return SliverToBoxAdapter(
         child: AppEmpty(
           icon: hasFilter ? Icons.search_off_rounded : Icons.category_rounded,
-          title: hasFilter
-              ? _tx('لا توجد نتائج مطابقة', 'Nothing matches')
-              : _tx('اختر قسمًا لعرض الكورسات', 'Pick a category to see its courses'),
+          title: hasFilter ? 'sa_cat_none_match'.tr : 'sa_cat_none_yet'.tr,
+          message: hasFilter ? 'sa_cat_none_match_hint'.tr : null,
+          actionLabel: provider.isSearching || provider.selectedCategoryId != null ? 'sa_cat_all'.tr : null,
+          actionIcon: Icons.apps_rounded,
+          onAction: () {
+            if (provider.isSearching) {
+              screen?._searchCtrl.clear();
+              provider.clearSearch();
+            } else {
+              provider.clearSelection();
+            }
+          },
         ),
       );
     }
 
-    return SliverToBoxAdapter(
-      child: ParentComponent(
-        featureKey: 'categories.courses',
-        child: HomeCourseList(
-          maxWidth: AppWidth.wide.max,
-          courses: courses.map((e) => e.toCourseModel).cast<CourseModel>().toList(),
-          pageName: 'category-my-courses',
-          isTeacher: false,
-          onTap: (CourseModel c) {
-            Navigator.pushNamed(context, '/course-detail', arguments: c);
-          },
-          hasMore: true,
-        ),
-      ),
+    final models = courses.map((e) => e.toCourseModel).cast<CourseModel>().toList();
+    return SliverLayoutBuilder(
+      builder: (context, box) {
+        return CourseCardSliver(
+          width: box.crossAxisExtent,
+          count: models.length,
+          maxColumns: _maxColumns,
+          itemBuilder: (context, i, CourseCardShape shape) => ParentComponent(
+            featureKey: 'categories.courses',
+            child: CourseCard(
+              key: ValueKey('course-${models[i].id}'),
+              course: models[i],
+              pageName: 'category-my-courses',
+              isTeacher: false,
+              fullScreen: true,
+              shape: shape,
+              onTap: (CourseModel c) => Navigator.pushNamed(context, '/course-detail', arguments: c),
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
-/// Inline bilingual text (this screen used to show Arabic only, also in English).
-String _tx(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
+/// Under the last card: the next page loading, a failed next page with Retry, or "All loaded" once a paged list is
+/// done. A list that fit in one page ends with nothing.
+class _ListEnd extends StatelessWidget {
+  const _ListEnd({required this.provider});
+
+  final CategoriesProvider provider;
+
+  @override
+  Widget build(BuildContext context) {
+    if (provider.filteredCourses.isEmpty || provider.isLoadingCourse) return const SizedBox.shrink();
+    if (provider.loadMoreFailed) {
+      return Padding(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: AppErrorState(compact: true, onRetry: provider.loadMore),
+      );
+    }
+    final paged = provider.filteredCourses.length > CategoriesProvider.pageSize;
+    if (!provider.loadingMore && !paged) return const SizedBox.shrink();
+    return PagedListFooter(loadingMore: provider.loadingMore, hasMore: provider.hasMore);
+  }
+}
+

@@ -53,6 +53,10 @@ class EntityPanelAction {
   final bool primary;
 }
 
+/// The parts of a detail, in their order (a page's own detail draws some of them in its tabs, see
+/// [EntityDetailView.parts]).
+enum EntityDetailPart { header, badges, insight, stats, blocks, sections }
+
 /// The quick actions for [ref] once its summary is known ([summary] null while it loads).
 typedef EntityActionsBuilder = List<EntityPanelAction> Function(EntityRef ref, EntitySummary? summary);
 
@@ -77,9 +81,23 @@ class EntityDetailView extends StatefulWidget {
     this.actions,
     this.scrollController,
     this.padding = const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.lg),
+    this.parts,
+    this.lead = const [],
+    this.tail = const [],
+    this.scrollId = '',
   });
 
   final EntityRef entity;
+
+  /// The parts drawn (null: every part). A page's own detail with tabs (the admin courses panel) draws its own head
+  /// and shows the insight and the blocks in one tab, the sections in another.
+  final Set<EntityDetailPart>? parts;
+
+  /// Widgets before the first drawn part / after the last one (the page's own blocks).
+  final List<Widget> lead, tail;
+
+  /// Tells two views of one entity apart in the panel's scroll memory (one per tab).
+  final String scrollId;
 
   /// The panel's controller: the trail's context (a course opened from a student …) and [EntityPanelController.reload].
   final EntityPanelController? controller;
@@ -272,16 +290,19 @@ class _EntityDetailViewState extends State<EntityDetailView> {
     final ctl = widget.controller;
     final shown = s?.ref.withLabel(label: ref.label, labelEn: ref.labelEn, imageUrl: ref.imageUrl) ?? ref;
     final headerRef = s == null ? ref : s.ref;
+    bool has(EntityDetailPart part) => widget.parts?.contains(part) ?? true;
     final children = <Widget>[
-      EntityHeader(
-        entity: s == null ? shown : headerRef,
-        summary: s,
-        actions: [
-          ...?_manage?.headerActions(context),
-          ...(widget.actions != null ? widget.actions!(ref, s) : entityViewerActions(context, ref, s, controller: ctl)),
-        ],
-        manage: s == null ? null : _manageOf(s),
-      ),
+      ...widget.lead,
+      if (has(EntityDetailPart.header))
+        EntityHeader(
+          entity: s == null ? shown : headerRef,
+          summary: s,
+          actions: [
+            ...?_manage?.headerActions(context),
+            ...(widget.actions != null ? widget.actions!(ref, s) : entityViewerActions(context, ref, s, controller: ctl)),
+          ],
+          manage: s == null ? null : _manageOf(s),
+        ),
     ];
     if (s == null) {
       if (_error != null && !_loading) {
@@ -293,7 +314,7 @@ class _EntityDetailViewState extends State<EntityDetailView> {
         children.add(const _SummarySkeleton());
       }
     } else {
-      if (s.badges.isNotEmpty) {
+      if (has(EntityDetailPart.badges) && s.badges.isNotEmpty) {
         children.add(Padding(
           padding: const EdgeInsets.only(top: AppSpace.sm),
           child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -308,20 +329,22 @@ class _EntityDetailViewState extends State<EntityDetailView> {
             key: ValueKey('md.context.${contextStudent.id}'), student: contextStudent, courseId: s.id));
       }
       final insight = mdCourseInsight(s);
-      if (insight != null) {
+      if (has(EntityDetailPart.insight) && insight != null) {
         children.add(Padding(
           padding: const EdgeInsets.only(top: AppSpace.sm),
           child: Text(insight, key: const ValueKey('md.course.insight'), style: AppType.row(context)),
         ));
       }
       final stats = statSpecsOf(s);
-      if (s.kind == EntityKind.student) {
+      if (!has(EntityDetailPart.stats)) {
+        // the page draws its own figures
+      } else if (s.kind == EntityKind.student) {
         children.add(StudentOverviewCard(summary: s));
       } else if (stats.isNotEmpty) {
         children.add(Padding(padding: const EdgeInsets.only(top: AppSpace.md), child: EntityStatGrid(stats)));
       }
       final focusCourse = ctl?.focusCourseId;
-      children.addAll(_blocks(context, s));
+      if (has(EntityDetailPart.blocks)) children.addAll(_blocks(context, s));
       final contextStudentId = ctl?.contextStudentId;
       String? nameOf(int? id, EntityKind kind) {
         if (ctl == null || id == null) return null;
@@ -329,11 +352,11 @@ class _EntityDetailViewState extends State<EntityDetailView> {
         return hit.isEmpty ? null : hit.last.name;
       }
 
-      if (s.kind == EntityKind.category) {
+      if (s.kind == EntityKind.category && has(EntityDetailPart.sections)) {
         final specs = [for (final section in s.sections) ?sectionSpecOf(s.kind, section)];
         if (specs.isNotEmpty) children.add(EntityConnectedTabs(summary: s, specs: specs));
       }
-      for (final section in s.kind == EntityKind.category ? const <String>[] : s.sections) {
+      for (final section in s.kind == EntityKind.category || !has(EntityDetailPart.sections) ? const <String>[] : s.sections) {
         final spec = sectionSpecOf(s.kind, section);
         if (spec == null) continue; // a student's `timeline` too: each course's history unfolds under its row
         final studentCourses = s.kind == EntityKind.student && section == 'courses';
@@ -386,9 +409,10 @@ class _EntityDetailViewState extends State<EntityDetailView> {
         children.addAll(_manage?.sections(context) ?? const []);
       }
     }
+    children.addAll(widget.tail);
     return SingleChildScrollView(
       // one entry per place in the trail: Back returns to the offset it left, a second visit starts at the top
-      key: PageStorageKey('md.scroll.${ref.toToken()}.${ctl?.index ?? 0}'),
+      key: PageStorageKey('md.scroll.${ref.toToken()}.${ctl?.index ?? 0}${widget.scrollId}'),
       controller: widget.scrollController,
       padding: widget.padding,
       child: KeyedSubtree(

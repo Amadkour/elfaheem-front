@@ -6,7 +6,8 @@
 // how many pages have both languages) and "Export the Word guide", Pages / Flows as its tabs, the role chips and the
 // search over rows (a page's id and whether both languages are written). A wide window edits the tapped row beside
 // the list (AdminHelpEditPane / AdminHelpFlowPane, with the editor's Arabic / English switch); a phone pushes the
-// same pane as its own page.
+// same pane as its own page. v9: a page nobody saved for the server's `stale_days` (default 180, set from the hero's
+// More, 0 = off) wears "Needs an update", and the hero counts them.
 library;
 
 import 'package:flutter/material.dart';
@@ -110,6 +111,36 @@ class _AdminHelpPageState extends State<AdminHelpPage> {
     ];
   }
 
+  /// The hero's More: after how many days without a save a page "needs an update".
+  Future<void> _pickStaleDays() async {
+    int current;
+    try {
+      current = await widget.api.staleDays();
+    } catch (e) {
+      showAppNotice(ApiException.from(e).message, error: true);
+      return;
+    }
+    if (!mounted) return;
+    final options = <int, String>{
+      for (final d in const [90, 180, 365, 730])
+        d: countText(d, ar1: 'يوم', ar2: 'يومين', arFew: '{n} أيام', arMany: '{n} يوم', en1: '1 day', en: '{n} days'),
+      0: 'a2l_h_stale_off'.tr,
+    };
+    if (!options.containsKey(current)) {
+      options[current] =
+          countText(current, ar1: 'يوم', ar2: 'يومين', arFew: '{n} أيام', arMany: '{n} يوم', en1: '1 day', en: '{n} days');
+    }
+    final picked = await showAppPickSheet<int>(context, title: 'a2l_h_stale_title'.tr, options: options, current: current);
+    if (picked == null || picked == current || !mounted) return;
+    try {
+      await widget.api.setStaleDays(picked);
+      showAppNotice('a2l_h_stale_saved'.tr);
+      _load();
+    } catch (e) {
+      showAppNotice(ApiException.from(e).message, error: true);
+    }
+  }
+
   /// A saved or deleted entry: the person's own cached help is stale, the list reloads.
   void _changed() {
     HelpService.instance.reset();
@@ -142,6 +173,7 @@ class _AdminHelpPageState extends State<AdminHelpPage> {
   Widget build(BuildContext context) {
     final pages = _shownPages, flows = _shownFlows;
     final both = _pages.where((p) => helpRowComplete(p.title)).length;
+    final stale = _pages.where((p) => p.needsUpdate).length;
     final loaded = !_loading && _error == null;
     // redesign A1 + A2x/l (AdmContent help): the role's hero, Pages / Flows as its tabs, the Word guide on it
     return SupPage(
@@ -154,12 +186,13 @@ class _AdminHelpPageState extends State<AdminHelpPage> {
       headline: _t('صفحات المساعدة والجولات التعريفية', 'Help pages and the guided tours'),
       line: 'a2l_h_line'.tr,
       onRefresh: _load,
-      // what the two lists count; "needs an update" has no server signal yet, so it is left out
+      // what the two lists count, and the pages nobody saved for the server's `stale_days`
       stats: loaded
           ? [
               AppHeroStat(value: '${_pages.length}', label: 'a2l_h_stat_pages'.tr),
               AppHeroStat(value: '${_flows.length}', label: 'a2l_h_stat_flows'.tr),
               if (_pages.isNotEmpty) AppHeroStat(value: '${(both * 100 / _pages.length).round()}%', label: 'a2l_h_stat_both'.tr),
+              AppHeroStat(value: '$stale', label: 'a2l_h_needs_update'.tr),
             ]
           : const [],
       tabs: [AppTabItem(_t('الصفحات', 'Pages')), AppTabItem(_t('المسارات', 'Flows'))],
@@ -172,6 +205,9 @@ class _AdminHelpPageState extends State<AdminHelpPage> {
           icon: Icons.file_download_outlined,
           onPressed: () => showHelpExportSheet(context, api: widget.api, flows: _flows),
         ),
+        SupMoreButton(items: [
+          SupMenuItem(label: 'a2l_h_stale_title'.tr, icon: Icons.update_rounded, onTap: _pickStaleDays),
+        ]),
       ],
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _flowsTab ? _addFlow : _addPage,
@@ -216,7 +252,7 @@ class _AdminHelpPageState extends State<AdminHelpPage> {
                   title: p.title.of(AppConfig.lang).isEmpty ? p.pageId : p.title.of(AppConfig.lang),
                   id: p.pageId,
                   role: helpRoleLabel(p.role, _ar),
-                  status: helpRowStatus(p.title),
+                  status: helpRowStatus(p.title, needsUpdate: p.needsUpdate),
                   selected: page != null && page.pageId == p.pageId && page.role == p.role,
                   onTap: split ? () => setState(() => _openPage = '${p.pageId}|${p.role}') : () => _openPageScreen(p.pageId, p.role),
                 )
@@ -266,9 +302,10 @@ class _AdminHelpPageState extends State<AdminHelpPage> {
 /// Both languages of a row's title are written.
 bool helpRowComplete(HelpText title) => title.ar.trim().isNotEmpty && title.en.trim().isNotEmpty;
 
-/// A page row's badge: complete, or which language is missing.
-(String, AppTone) helpRowStatus(HelpText title) {
-  if (helpRowComplete(title)) return ('a2l_h_complete'.tr, AppTone.success);
+/// A page row's badge: which language is missing, else "Needs an update" (not saved for the server's `stale_days`),
+/// else complete.
+(String, AppTone) helpRowStatus(HelpText title, {bool needsUpdate = false}) {
+  if (helpRowComplete(title)) return needsUpdate ? ('a2l_h_needs_update'.tr, AppTone.warning) : ('a2l_h_complete'.tr, AppTone.success);
   if (title.en.trim().isEmpty) return ('a2l_h_no_en'.tr, AppTone.warning);
   return ('a2l_h_no_ar'.tr, AppTone.warning);
 }
