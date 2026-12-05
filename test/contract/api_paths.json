@@ -1171,6 +1171,7 @@
   "POST /api/v1/admin/packages/{package_id:int}/reject",
   "POST /api/v1/admin/parent-link/requests/{request_id:int}/approve",
   "POST /api/v1/admin/parent-link/requests/{request_id:int}/reject",
+  "POST /api/v1/admin/parents/{parent_id:int}/children",
   "POST /api/v1/admin/payouts/withdrawals/{withdrawal_id:int}/receipt",
   "POST /api/v1/admin/payouts/withdrawals/{withdrawal_id:int}/resolve",
   "POST /api/v1/admin/payouts/withdrawals/{withdrawal_id:int}/retry",

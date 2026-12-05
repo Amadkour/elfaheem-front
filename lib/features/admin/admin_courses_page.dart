@@ -27,7 +27,8 @@ import 'package:flutter_education_app/design/app_data_table.dart';
 import 'package:flutter_education_app/design/app_pagination.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/master_detail/entity_chip.dart';
-import 'package:flutter_education_app/design/master_detail/entity_detail_view.dart' show EntityPanelAction;
+import 'package:flutter_education_app/design/master_detail/entity_detail_view.dart'
+    show EntityDetailPart, EntityDetailView, EntityPanelAction;
 import 'package:flutter_education_app/design/master_detail/entity_panel_controller.dart';
 import 'package:flutter_education_app/design/master_detail/entity_specs.dart'
     show EntityProgress, EntityThumb, mdCourseStatusLabel, mdPercent, mdStudents;
@@ -350,6 +351,36 @@ class _CoursesViewState extends State<_CoursesView> {
     );
     if (!ok) return;
     if (await p.remove(id, force: true)) _closeIfOpen(id);
+  }
+
+  /// The side panel's course (the Manage sheet's content) closed or changed something.
+  Future<void> _panelExit(int id, _ManageExit exit) async {
+    switch (exit) {
+      case _ManageExit.edit:
+        await _edit(id);
+      case _ManageExit.trashed:
+        _closeIfOpen(id);
+      case _ManageExit.done:
+        _changed(id);
+    }
+  }
+
+  /// Wide screens draw the course's own detail in the side panel / overlay (reference AdmCourses 022 – 024: the head,
+  /// Edit and Publish, then Overview · Students · Management); a course reached from another entity keeps the
+  /// standard detail, and so does the phone's sheet.
+  Widget? _detail(BuildContext context, EntityRef ref, ScrollController? scroll) {
+    if (ref.kind != EntityKind.course || _panel.index != 0) return null;
+    return ChangeNotifierProvider.value(
+      value: _p,
+      child: _CourseDetail(
+        key: ValueKey('md.course.panel.${ref.id}'),
+        id: ref.id,
+        entity: ref,
+        panel: _panel,
+        revision: _panel.revision,
+        onExit: (e) => _panelExit(ref.id, e),
+      ),
+    );
   }
 
   void _closeIfOpen(int id) {
@@ -682,6 +713,7 @@ class _CoursesViewState extends State<_CoursesView> {
       rootLabel: 'courses'.tr,
       deepLinks: widget.embedded,
       actions: _panelActions,
+      detailBuilder: _detail,
     );
   }
 }
@@ -842,9 +874,21 @@ class _CourseCard extends StatelessWidget {
 enum _ManageExit { done, edit, trashed }
 
 class _CourseDetail extends StatefulWidget {
-  const _CourseDetail({required this.id});
+  const _CourseDetail({super.key, required this.id, this.entity, this.panel, this.revision = 0, this.onExit});
 
   final int id;
+
+  /// The side panel's course (with its row's name and picture) and the panel itself: set, the detail is drawn in the
+  /// panel (no close of its own, the tabs fill the panel, the overview and students tabs carry the standard detail's
+  /// insight, trend, reasons and state chips). Null: the Manage sheet.
+  final EntityRef? entity;
+  final EntityPanelController? panel;
+
+  /// The panel's revision: a change elsewhere (publish from a row's menu …) reads the course again.
+  final int revision;
+
+  /// How the panel hears of Edit / a change / Move to trash (the sheet pops with the same answer instead).
+  final ValueChanged<_ManageExit>? onExit;
 
   @override
   State<_CourseDetail> createState() => _CourseDetailState();
@@ -874,9 +918,50 @@ class _CourseDetailState extends State<_CourseDetail> {
     super.dispose();
   }
 
+  bool get _inPanel => widget.panel != null;
+
+  /// The tab survives a student opened from it and Back (the panel's page storage).
+  String get _tabId => 'md.course.tab.${widget.id}';
+  bool _tabRead = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_tabRead || !_inPanel) return;
+    _tabRead = true;
+    final t = PageStorage.maybeOf(context)?.readState(context, identifier: _tabId);
+    if (t is int) _tab = t;
+  }
+
+  @override
+  void didUpdateWidget(covariant _CourseDetail old) {
+    super.didUpdateWidget(old);
+    if (old.revision != widget.revision) _load();
+  }
+
+  /// Closes the sheet with [exit], or tells the panel.
+  void _exit(_ManageExit exit) {
+    final cb = widget.onExit;
+    if (cb != null) {
+      cb(exit);
+    } else {
+      Navigator.pop(context, exit);
+    }
+  }
+
+  /// A change the list should hear of: the panel reloads (and this detail with it); the sheet reads the course again.
+  Future<void> _afterChange() async {
+    if (_inPanel) {
+      _exit(_ManageExit.done);
+    } else {
+      await _load();
+    }
+  }
+
   Future<void> _load() async {
-    final r = await context.read<AdminCoursesProvider>().detail(widget.id);
-    final rawMap = await context.read<AdminCoursesProvider>().detailRaw(widget.id);
+    final p = context.read<AdminCoursesProvider>();
+    final r = await p.detail(widget.id);
+    final rawMap = await p.detailRaw(widget.id);
     if (!mounted) return;
     setState(() {
       course = r;
@@ -1005,7 +1090,48 @@ class _CourseDetailState extends State<_CourseDetail> {
 
   void _openTab(int i) {
     setState(() => _tab = i);
-    if (i == 1 && _students == null) _loadStudents();
+    if (_inPanel) {
+      PageStorage.maybeOf(context)?.writeState(context, i, identifier: _tabId);
+    } else if (i == 1 && _students == null) {
+      _loadStudents();
+    }
+  }
+
+  /// The panel's tab bodies: Overview (the figures, then the standard insight, trend and reasons, then plans and
+  /// payments) and Students (the standard students section: state chips, search, rows that open the student, the
+  /// scroll kept across Back) are the standard detail's parts; Management is the sheet's.
+  Widget _panelBody(AdminCourse co, AdminCoursesProvider p) {
+    const pad = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.lg);
+    final ref = widget.entity ?? EntityRef(EntityKind.course, widget.id);
+    switch (_tab) {
+      case 1:
+        return EntityDetailView(
+          key: ValueKey('md.course.students.${widget.id}'),
+          entity: ref,
+          controller: widget.panel,
+          parts: const {EntityDetailPart.sections},
+          scrollId: '.students',
+          padding: pad,
+        );
+      case 2:
+        return ListView(
+          key: PageStorageKey('md.course.manage.${widget.id}'),
+          padding: pad,
+          children: _manageTab(co, p),
+        );
+      default:
+        final overview = _overviewTab(co);
+        return EntityDetailView(
+          key: ValueKey('md.course.overview.${widget.id}'),
+          entity: ref,
+          controller: widget.panel,
+          parts: const {EntityDetailPart.insight, EntityDetailPart.blocks},
+          lead: overview.take(1).toList(),
+          tail: [const SizedBox(height: AppSpace.md), ...overview.skip(2)],
+          scrollId: '.overview',
+          padding: pad,
+        );
+    }
   }
 
   @override
@@ -1022,6 +1148,12 @@ class _CourseDetailState extends State<_CourseDetail> {
       );
     }
 
+    if (_inPanel) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _head(co, p),
+        Expanded(child: _panelBody(co, p)),
+      ]);
+    }
     final body = switch (_tab) {
       1 => _studentsTab(co),
       2 => _manageTab(co, p),
@@ -1061,11 +1193,13 @@ class _CourseDetailState extends State<_CourseDetail> {
                 Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             ]),
           ),
-          IconButton(
-            tooltip: 'close'.tr,
-            onPressed: () => Navigator.pop(context, _ManageExit.done),
-            icon: Icon(Icons.close_rounded, size: AppIconSize.md, color: c.textMedium),
-          ),
+          // the panel's own bar holds close, previous and next
+          if (!_inPanel)
+            IconButton(
+              tooltip: 'close'.tr,
+              onPressed: () => Navigator.pop(context, _ManageExit.done),
+              icon: Icon(Icons.close_rounded, size: AppIconSize.md, color: c.textMedium),
+            ),
         ]),
         const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
@@ -1078,7 +1212,7 @@ class _CourseDetailState extends State<_CourseDetail> {
             key: const ValueKey('course_manage_edit'),
             label: 'btn_edit'.tr,
             icon: Icons.edit_rounded,
-            onPressed: () => Navigator.pop(context, _ManageExit.edit),
+            onPressed: () => _exit(_ManageExit.edit),
           ),
           AppButton.secondary(
             key: const ValueKey('course_manage_publish'),
@@ -1086,7 +1220,7 @@ class _CourseDetailState extends State<_CourseDetail> {
             icon: co.isPublished ? Icons.lock_outline_rounded : Icons.visibility_rounded,
             onPressed: () async {
               final ok = await p.update(co.id, {'is_published': !co.isPublished});
-              if (ok && mounted) Navigator.pop(context, _ManageExit.done); // back to the list
+              if (ok && mounted) _exit(_ManageExit.done); // the sheet: back to the list; the panel: read again
             },
           ),
         ]),
@@ -1340,11 +1474,12 @@ class _CourseDetailState extends State<_CourseDetail> {
         title: 'a2j_cd_state'.tr,
         child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           AppButton.secondary(
+            key: const ValueKey('course_manage_state'),
             label: co.status == 'completed' ? 'admin_reopen'.tr : 'admin_mark_completed'.tr,
             icon: co.status == 'completed' ? Icons.replay_rounded : Icons.flag_rounded,
             onPressed: () async {
               final next = co.status == 'completed' ? 'in_progress' : 'completed';
-              if (await p.update(co.id, {'status': next})) await _load();
+              if (await p.update(co.id, {'status': next})) await _afterChange();
             },
           ),
           AppButton.danger(
@@ -1354,7 +1489,7 @@ class _CourseDetailState extends State<_CourseDetail> {
               final ok = await confirm(context,
                   message: 'course_trash_confirm'.tr, danger: true, confirmLabel: 'course_move_to_trash'.tr);
               if (!ok) return;
-              if (await p.remove(co.id, force: true) && mounted) Navigator.pop(context, _ManageExit.trashed);
+              if (await p.remove(co.id, force: true) && mounted) _exit(_ManageExit.trashed);
             },
           ),
         ]),

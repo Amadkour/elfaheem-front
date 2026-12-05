@@ -13,8 +13,11 @@
      "image_url": null
     },
     "courses": 1,
+    "course_titles": [
+     "Mechanics ar"
+    ],
     "avg_progress": 40.0,
-    "last_activity_at": "2026-11-04T06:32:50.432271",
+    "last_activity_at": "2026-12-03T09:36:06.187171",
     "attention": false
    },
    {
@@ -25,8 +28,11 @@
      "image_url": null
     },
     "courses": 1,
+    "course_titles": [
+     "Mechanics ar"
+    ],
     "avg_progress": 70.0,
-    "last_activity_at": "2026-10-07T06:32:50.432271",
+    "last_activity_at": "2026-11-05T09:36:06.187171",
     "attention": true
    },
    {
@@ -37,6 +43,9 @@
      "image_url": null
     },
     "courses": 1,
+    "course_titles": [
+     "Mechanics ar"
+    ],
     "avg_progress": 25.0,
     "last_activity_at": null,
     "attention": false
