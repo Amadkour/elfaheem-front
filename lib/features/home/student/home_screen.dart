@@ -23,7 +23,7 @@
 //                 drawn from the same block); no journey yet + the server's `journey_hint` → "Plan your learning
 //                 path" · Pick your interests (HomeJourneyInvite)
 //     my library  the newest books I own (≤ 8, /me/home's `library`) on a shelf (StoreBookShelf, D-1925) · All my
-//                 library → StoreLibraryPage; hidden when empty or with the store switched off
+//                 library → StoreLibraryPage; empty = the bare shelf + Browse the store; hidden with the store off
 //     inbox       ONE slim entry (InboxEntry: "3 to do · 2 unread · 1 overdue", the actionable count = to-dos +
 //                 unread notifications) → the inbox page on To do; beside Today on a wide window
 //     feeds       ads · organizations · other courses · categories · best teachers (HomeProvider's marketing call,
@@ -333,7 +333,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   key: _feedsKey,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     const SizedBox(height: AppSpace.md),
-                    search(padding: const EdgeInsets.symmetric(horizontal: kStudentHomeInset)),
+                    // a wide window has the search in the shell's top bar (Ctrl K): the body's box would repeat it
+                    if (phone) search(padding: const EdgeInsets.symmetric(horizontal: kStudentHomeInset)),
                     // a guest's subjects (Stu1Public?screen=guesthome): the same tiles as Explore, from the catalogue
                     if (guest)
                       Consumer<CategoriesProvider>(
@@ -789,7 +790,8 @@ class _Sections extends StatelessWidget {
     // my library (D-1925): the newest books I own as spines, from /me/home's `library` block (no request of its own);
     // the head's link is the store (StuHome), the library page stays one tap away in the store and the account
     final books = storeOff() ? const <StoreShelfBook>[] : homeLibraryBooks(home.library);
-    final shelf = books.isEmpty
+    // an empty library still shows its (empty) shelf with the way to the store, as StuHome does; no store, no shelf
+    final shelf = books.isEmpty && (storeOff() || !_studentTabOn('store'))
         ? null
         : StudentShelfCard(
             key: const ValueKey('home.library'),
