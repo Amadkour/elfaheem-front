@@ -79,7 +79,7 @@ import '../utils/widget/app_navigator.dart' show AppNavigator;
 import '../utils/widget/app_network_image.dart';
 import '../utils/widget/base_page.dart';
 import 'app_focus_mode.dart' show AppFocusMode, AppFocusToggle;
-import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint;
+import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppEllipseTransform;
 import 'app_area.dart';
 import 'app_contrast.dart' show ensureContrast, contrastRatio;
 import 'app_gradients.dart' show AppBrandLayer, BrandInk;
@@ -987,38 +987,19 @@ class _SideFill extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = context.colors.kit;
     if (!k.gradient) return AppFieldPaint(child: child);
+    final center = AlignmentDirectional.topStart.resolve(Directionality.of(context));
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: RadialGradient(
-          center: AlignmentDirectional.topStart.resolve(Directionality.of(context)),
+          center: center,
           radius: 1,
           colors: k.field,
           stops: const [0, 0.45, 1],
-          transform: const _SideEllipse(1.4, 0.7),
+          transform: AppEllipseTransform(center, 1.4, 0.7),
         ),
       ),
       child: child,
     );
-  }
-}
-
-/// Stretches the unit circle to `fx * width` by `fy * height` about the gradient's centre (the CSS ellipse
-/// `140% 70%`).
-class _SideEllipse extends GradientTransform {
-  const _SideEllipse(this.fx, this.fy);
-
-  final double fx, fy;
-
-  @override
-  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
-    final s = bounds.shortestSide;
-    if (s <= 0) return null;
-    final start = (textDirection ?? TextDirection.ltr) == TextDirection.rtl;
-    final cx = start ? bounds.right : bounds.left, cy = bounds.top;
-    return Matrix4.identity()
-      ..translateByDouble(cx, cy, 0, 1)
-      ..scaleByDouble(fx * bounds.width / s, fy * bounds.height / s, 1, 1)
-      ..translateByDouble(-cx, -cy, 0, 1);
   }
 }
 
@@ -1532,8 +1513,8 @@ class _SidebarUser extends StatelessWidget {
                               fontSize: c.kit.gradient ? 14 : null,
                               fontWeight: c.kit.gradient ? FontWeight.w700 : FontWeight.w600,
                               fontFamilyFallback: AppFonts.fallback)),
-                      // UserModel carries no grade / level (only the role): the second line is the role label
-                      Text(appRoleLabel(user.role),
+                      // a student's grade (design: "الصف الثاني الثانوي"); everyone else, and a student with none, the role
+                      Text(user.grade ?? appRoleLabel(user.role),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppType.meta(context).copyWith(

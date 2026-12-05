@@ -289,7 +289,7 @@ class _HeroStatTile extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
               child: AppOdometer(value,
-                  memoryKey: 'herostat:$label', style: StuHomeType.statFigure(context).copyWith(color: c.onHero)),
+                  memoryKey: 'herostat:$label', style: StuHomeType.statFigure(context).copyWith(color: c.onHero, height: StuHome.statFigureLine)),
             ),
             Text(label,
                 maxLines: 1,

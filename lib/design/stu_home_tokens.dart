@@ -45,6 +45,7 @@ abstract final class StuHome {
   static const countBadgeMin = 22.0, userCardPad = 10.0, userCardRadius = 16.0, userAvatar = 34.0;
 
   // Stats (web hero)
+  static const statFigureLine = 1.2; // the figure's line height: with the label it makes the tile 80 high (design)
   static const statGap = 18.0, statTopGap = 20.0, statTileRadius = 18.0, statTilePad = 14.0;
   static const statIconBox = 40.0, statIconRadius = 12.0, statIcon = 20.0, statInnerGap = 12.0;
 
