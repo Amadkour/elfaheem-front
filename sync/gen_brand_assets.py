@@ -151,8 +151,8 @@ def main() -> None:
     # (an image upstream; Alfaheem's solid ADAPTIVE_ICON_BACKGROUND), and the two vector logos (the PNG mark inside)
     save(art, 'assets/images/splash_dark.png')
     on_dark = Image.new('RGBA', (600, 539), (0, 0, 0, 0))
-    ImageDraw.Draw(on_dark).ellipse((300 - 262, 270 - 262, 300 + 262, 270 + 262), fill=(255, 255, 255, 255))
-    paste_center(on_dark, fit(LOGO, 400, 350), 300, 272)
+    # the design's sidebar / phone bar draw the BARE colour logo (no white disc), the canvas stays 600 x 539
+    paste_center(on_dark, fit(LOGO, 560, 500), 300, 270)
     save(on_dark, 'assets/images/logo_mark_on_dark.png')
     save(Image.new('RGB', (1024, 1024), rgb(E['ADAPTIVE_ICON_BACKGROUND'])), 'assets/icon/adaptive_icon_background.png')
     for rel, img in (('assets/images/logo.svg', fit(LOGO, 296, 258)), ('assets/images/logo_on_dark.svg', on_dark)):
