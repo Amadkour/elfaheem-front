@@ -159,6 +159,23 @@ Map<String, FakeHandler> a1Routes() => {
               'created_at': '2026-11-24T10:00:00Z',
             },
           ],
+      'GET /api/v1/admin/certificates/queue': (_) => {
+            'items': [
+              {
+                'request_id': 3,
+                'certificate_title': 'شهادة إتمام الرياضيات ٣ ث',
+                'student': {'id': 102, 'name': 'ريم العنزي'},
+                'course': {'id': 41, 'name_ar': 'الرياضيات ٣ ث', 'name_en': 'Maths 3'},
+                'teacher': {'name': 'أ. سارة'},
+                'progress': 100,
+                'status': 'pending',
+                'requested_at': '2026-11-24T10:00:00Z',
+              },
+            ],
+            'total': 1,
+            'has_more': false,
+            'stats': {'pending': 1},
+          },
       'GET /api/v1/admin/parent-link/requests': (_) => {
             'items': [
               {
