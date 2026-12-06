@@ -201,10 +201,10 @@ class MyCoursesHead extends StatelessWidget {
     final title = going == 0
         ? 'sa_my_hero_none'.tr
         : countText(going,
-            ar1: 'عندك دورة شغّالة',
-            ar2: 'عندك دورتين شغّالة',
-            arFew: 'عندك {n} دورات شغّالة',
-            arMany: 'عندك {n} دورة شغّالة',
+            ar1: 's7r_my_going_1'.tr,
+            ar2: 's7r_my_going_2'.tr,
+            arFew: 's7r_my_going_few'.tr,
+            arMany: 's7r_my_going_many'.tr,
             en1: 'You have 1 course going',
             en: 'You have {n} courses going');
     // a wide window: the figures under the title and "Browse new courses" at the end (Stu1Discover web)

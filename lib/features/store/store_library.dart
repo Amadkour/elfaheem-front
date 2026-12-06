@@ -67,6 +67,13 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
     super.initState();
     StoreLibraryBus.revision.addListener(_load);
     _load();
+    // the enrolled courses are on the shelf too: the app's own my-courses list. Asked AFTER the first frame: it
+    // notifies its listeners, which is not allowed while this page is still being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final mine = context.read<MyCoursesProvider>();
+      if (mine.allCourses.isEmpty && !mine.isLoading) mine.fetchMyEnrollments().catchError((Object _) {});
+    });
   }
 
   @override
@@ -80,9 +87,6 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
       _loading = true;
       _error = null;
     });
-    // the enrolled courses are on the shelf too: the app's own my-courses list (no request of its own here)
-    final mine = context.read<MyCoursesProvider>();
-    if (mine.allCourses.isEmpty) mine.fetchMyEnrollments().catchError((Object _) {});
     try {
       final r = await Future.wait([
         _api.library(),
