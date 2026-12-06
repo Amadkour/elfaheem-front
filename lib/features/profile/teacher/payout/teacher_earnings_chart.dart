@@ -9,6 +9,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asDouble, asInt, asStr, money, trp;
 
@@ -219,7 +220,7 @@ class _CourseSplit extends StatelessWidget {
             Expanded(
               flex: 2,
               child: Text(
-                money(e.value.$2),
+                appDigits(money(e.value.$2)),
                 maxLines: 1,
                 textAlign: TextAlign.end,
                 overflow: TextOverflow.ellipsis,

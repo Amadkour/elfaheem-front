@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/listenable_selector.dart';
 import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
@@ -33,6 +34,7 @@ class T2bShortcut {
     required this.onTap,
     this.meta,
     this.badge,
+    this.badgeTab,
     this.featureKey,
   });
 
@@ -44,6 +46,9 @@ class T2bShortcut {
 
   /// A small pill on the card's end corner ("3 requests"); null for none.
   final String? badge;
+
+  /// An attention tab whose live count becomes the pill when it is above zero (AttentionService).
+  final String? badgeTab;
   final VoidCallback onTap;
 
   /// The kill switch; a switched-off card leaves no hole.
@@ -84,7 +89,7 @@ class T2bAccountHero extends StatelessWidget {
         ? null
         : AppButton.primary(
             key: const ValueKey('profile.edit'), label: 'update_account'.tr, icon: Icons.edit_outlined, onPressed: onEdit);
-    final share = onShare == null || !wide
+    final share = onShare == null
         ? null
         : T2bHeroButton(key: const ValueKey('profile.share'), label: 'profile_share'.tr, icon: Icons.share_outlined, onTap: onShare);
     final buttons = Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [?edit, ?share]);
@@ -222,7 +227,8 @@ class _HeroChip extends StatelessWidget {
   }
 }
 
-/// A tinted shortcut card: its accent's icon well, the title, one line, and an optional pill on the end corner.
+/// A saturated shortcut card (Tea2Account): the accent's gradient, a soft disc at the bottom corner, a glass icon
+/// well, the title, one line, and an optional white pill on the top-end corner.
 class T2bShortcutCard extends StatelessWidget {
   const T2bShortcutCard({super.key, required this.item});
 
@@ -230,30 +236,71 @@ class T2bShortcutCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = context.colors.kit.accent(item.accent);
-    final badge = item.badge;
+    final c = context.colors;
+    final fill = c.kit.accent(item.accent).color;
+    final ink = appInkOnFill(context, fill);
+    final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
     Widget card = Semantics(
       button: true,
-      label: [item.title, ?item.meta, ?badge].join(', '),
+      label: [item.title, ?item.meta, ?item.badge].join(', '),
       excludeSemantics: true,
-      child: AppCard(
+      child: Material(
         key: ValueKey('profile.shortcut.${item.id}'),
-        variant: AppCardVariant.tint,
-        tone: tone,
-        onTap: item.onTap,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            AppIconBox(icon: item.icon, tone: tone, solid: true),
-            const Spacer(),
-            if (badge != null) Flexible(child: AppStatusBadge(label: appDigits(badge), dense: true)),
-          ]),
-          const SizedBox(height: AppSpace.sm),
-          Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
-          if (item.meta != null) ...[
-            const SizedBox(height: AppSpace.xxs),
-            Text(appDigits(item.meta!), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-          ],
-        ]),
+        color: Colors.transparent,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+              colors: [fill, Color.lerp(fill, c.kit.deep, .25)!],
+            ),
+          ),
+          child: InkWell(
+            onTap: item.onTap,
+            child: Stack(children: [
+              PositionedDirectional(
+                start: -AppSpace.xl,
+                bottom: -AppSpace.xl,
+                child: ExcludeSemantics(
+                  child: Container(
+                    width: AppSpace.xxxl * 2,
+                    height: AppSpace.xxxl * 2,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: ink.withValues(alpha: .1)),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpace.md),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Container(
+                      width: AppTouch.min,
+                      height: AppTouch.min,
+                      decoration: BoxDecoration(color: ink.withValues(alpha: .2), borderRadius: BorderRadius.circular(AppRadius.tile)),
+                      child: Icon(item.icon, size: AppIconSize.md, color: ink),
+                    ),
+                    const Spacer(),
+                    if (item.badge != null || item.badgeTab != null)
+                      Flexible(
+                        child: _TilePill(tab: item.badgeTab, fallback: item.badge),
+                      ),
+                  ]),
+                  const SizedBox(height: AppSpace.sm),
+                  Text(item.title,
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
+                  if (item.meta != null) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    Text(appDigits(item.meta!),
+                        maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: ink.withValues(alpha: .85))),
+                  ],
+                ]),
+              ),
+            ]),
+          ),
+        ),
       ),
     );
     if (item.featureKey != null) card = ParentComponent(featureKey: item.featureKey!, child: card);
@@ -360,6 +407,33 @@ class T2bAccountPage extends StatelessWidget {
         ?exits,
         ?footer,
       ],
+    );
+  }
+}
+
+/// The white pill on a shortcut card: the live attention count of [tab] when above zero, else [fallback].
+class _TilePill extends StatelessWidget {
+  const _TilePill({this.tab, this.fallback});
+
+  final String? tab;
+  final String? fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget pill(String text) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+          decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          child: Text(appDigits(text),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+        );
+    final t = tab;
+    if (t == null) return fallback == null ? const SizedBox.shrink() : pill(fallback!);
+    final svc = AttentionService.instance;
+    return ListenableSelector<int>(
+      listenable: svc,
+      select: () => svc.count(t),
+      builder: (context, n) => n > 0 ? pill(appNumber(n)) : (fallback == null ? const SizedBox.shrink() : pill(fallback!)),
     );
   }
 }

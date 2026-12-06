@@ -14,6 +14,7 @@ library;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/attention/attention_service.dart' show AttentionTabs;
 import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/design/calendar_entry.dart';
 import 'package:flutter_education_app/core/offline/offline_video_service.dart';
@@ -605,6 +606,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
             icon: Icons.fact_check_outlined,
             title: t('الاختبارات', 'Exams'),
             meta: 't2_acc_exams_meta'.tr,
+            badgeTab: AttentionTabs.teacherTodo,
             onTap: () => _push(deferredExamHub()),
           ),
           T2bShortcut(
@@ -617,15 +619,6 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
             onTap: () => _push(deferredCertificateDesigns()),
           ),
           T2bShortcut(
-            id: 'teacher_hub',
-            featureKey: kTeacherOnboardingFeature,
-            accent: AppAccent.sky,
-            icon: Icons.inventory_2_outlined,
-            title: t('ملفي كمعلم وباقاتي', 'My teacher profile and packages'),
-            meta: 't2_acc_hub_meta'.tr,
-            onTap: () => _push(const TeacherHubPage()),
-          ),
-          T2bShortcut(
             id: 'payouts',
             featureKey: 'profile.payout',
             accent: AppAccent.mint,
@@ -633,6 +626,15 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
             title: 'admin_earnings_payouts'.tr,
             meta: 't2_acc_payouts_meta'.tr,
             onTap: () => _push(const TeacherPayoutsScreen()),
+          ),
+          T2bShortcut(
+            id: 'teacher_hub',
+            featureKey: kTeacherOnboardingFeature,
+            accent: AppAccent.sky,
+            icon: Icons.inventory_2_outlined,
+            title: t('ملفي كمعلم وباقاتي', 'My teacher profile and packages'),
+            meta: 't2_acc_hub_meta'.tr,
+            onTap: () => _push(const TeacherHubPage()),
           ),
         ].where((s) => s.featureKey == null || !(off.contains(s.featureKey) || off.contains('profile.account'))).toList(),
         sections: sections,

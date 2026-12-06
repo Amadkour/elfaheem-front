@@ -320,7 +320,21 @@ class ComplaintsHubView extends StatelessWidget {
             ),
       ]),
     );
-    return AppRefresh(onRefresh: onRefresh, child: T2HeroScroll(hero: hero, width: AppWidth.content, children: [list]));
+    // a wide page: the open complaint's thread beside the list, as the student's
+    final split = detail != null && MediaQuery.sizeOf(context).width >= 900;
+    return AppRefresh(
+      onRefresh: onRefresh,
+      child: T2HeroScroll(hero: hero, width: split ? AppWidth.wide : AppWidth.content, children: [
+        if (split)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(flex: 2, child: list),
+            const SizedBox(width: AppSpace.md),
+            Expanded(flex: 3, child: SizedBox(height: 640, child: AppCard(padding: EdgeInsets.zero, child: detail!))),
+          ])
+        else
+          list,
+      ]),
+    );
   }
 
   Widget _studentPage(BuildContext context, HubSegment seg, List<HubRow> rows, List<HubFilter> filters, List<HubRow> shown,
