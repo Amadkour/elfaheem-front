@@ -288,6 +288,61 @@ class CourseCoverArt extends StatelessWidget {
   }
 }
 
+/// A book cover (Stu1Public .p1-bk): the subject's colour fading to its ink, the dark spine band at the start, the
+/// page edges peeking out at the end, the title on the face. Decorative: never read out.
+class CourseBookCover extends StatelessWidget {
+  const CourseBookCover({super.key, required this.toneKey, required this.label, required this.width, required this.height});
+
+  final String toneKey, label;
+  final double width, height;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final s = c.kit.subject(toneKey);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final r = width * .09;
+    final radius = BorderRadiusDirectional.horizontal(start: Radius.circular(r), end: Radius.circular(r * 2.5));
+    final pages = Color.lerp(c.cardBg, c.textMedium, .12)!;
+    final step = width * .035;
+    return ExcludeSemantics(
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(color: pages, offset: Offset((rtl ? -1 : 1) * step, step)),
+            ...AppShadow.button(context, s.tone.color),
+          ],
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [Color.lerp(s.tone.color, s.fg, .18)!, s.tone.color],
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Stack(children: [
+            PositionedDirectional(start: 0, top: 0, bottom: 0, width: width * .12, child: ColoredBox(color: s.tone.ink.withValues(alpha: .2))),
+            Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(width * .2, width * .12, width * .1, width * .1),
+              child: Align(
+                alignment: AlignmentDirectional.topStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.topStart,
+                  child: Text(label, maxLines: 1, style: AppType.section(context).copyWith(color: s.fg, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// One course in a list. [corner] is the heart (student) or the ⋮ menu (teacher); [chip] the type / status chip;
 /// [metaLead] leads the meta line (the organization badge of a mixed list); [footer] is the role's last line.
 
@@ -519,26 +574,7 @@ class CourseListCard extends StatelessWidget {
             ExcludeSemantics(
               child: Transform.rotate(
                 angle: AppConfig.lang == 'ar' ? .06 : -.06,
-                child: Container(
-                  width: _bookSize.width,
-                  height: _bookSize.height,
-                  padding: const EdgeInsets.all(AppSpace.xs),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: AlignmentDirectional.topStart,
-                      end: AlignmentDirectional.bottomEnd,
-                      colors: [Color.lerp(s.tone.color, s.fg, .18)!, s.tone.color],
-                    ),
-                    borderRadius: BorderRadius.circular(AppRadius.tile),
-                    boxShadow: AppShadow.button(context, s.tone.color),
-                  ),
-                  alignment: AlignmentDirectional.topStart,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.topStart,
-                    child: Text(label, maxLines: 1, style: AppType.label(context).copyWith(color: s.fg, fontWeight: FontWeight.w700)),
-                  ),
-                ),
+                child: CourseBookCover(toneKey: bookKey!, label: label, width: _bookSize.width, height: _bookSize.height),
               ),
             ),
             const SizedBox(width: AppSpace.md),

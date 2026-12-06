@@ -11,9 +11,10 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseCardShape, CourseListCard, coursePrimaryInk, courseSubjectKeyOf, courseToneKeyOf;
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseBookCover, CourseCardShape, CourseListCard, coursePrimaryInk, courseSubjectKeyOf, courseToneKeyOf;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/courses/category/subject_tiles.dart' show subjectToneKeys;
+import 'package:flutter_education_app/features/courses/student/student_course_facts.dart' show studentLessonsLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show CourseModel, DiscountInfoX;
 
 /// One hero book: the subject's colour key and the word on its cover.
@@ -33,7 +34,6 @@ class GuestBookTrio extends StatelessWidget {
   Widget build(BuildContext context) {
     final shown = books.take(3).toList();
     if (shown.isEmpty) return const SizedBox.shrink();
-    final c = context.colors;
     return ExcludeSemantics(
       child: SizedBox(
         width: _book.width * 2.4,
@@ -45,7 +45,7 @@ class GuestBookTrio extends StatelessWidget {
               top: i == 1 ? 0 : AppSpace.md,
               child: Transform.rotate(
                 angle: _tilt[i] * (AppConfig.lang == 'ar' ? -1 : 1),
-                child: _bookBox(context, c.kit.subject(shown[i].toneKey), shown[i].label),
+                child: CourseBookCover(toneKey: shown[i].toneKey, label: shown[i].label, width: _book.width, height: _book.height),
               ),
             ),
         ]),
@@ -53,25 +53,6 @@ class GuestBookTrio extends StatelessWidget {
     );
   }
 
-  Widget _bookBox(BuildContext context, ({KitTone tone, Color fg}) s, String label) => Container(
-        width: _book.width,
-        height: _book.height,
-        padding: const EdgeInsets.all(AppSpace.sm),
-        alignment: AlignmentDirectional.topStart,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [Color.lerp(s.tone.color, s.fg, .2)!, s.tone.color],
-          ),
-          borderRadius: BorderRadius.circular(AppRadius.tile),
-          boxShadow: AppShadow.button(context, s.tone.color),
-        ),
-        child: Text(label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppType.label(context).copyWith(color: s.fg, fontWeight: FontWeight.w700, height: 1.2)),
-      );
 }
 
 /// The books of the hero from the catalogue's subject names: each its subject colour (an unknown one cycles the kit's
@@ -188,6 +169,54 @@ class _GuestCoursesCardState extends State<GuestCoursesCard> {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.end,
               style: AppType.bodyStrong(context).copyWith(color: price == 0 ? colors.success : coursePrimaryInk(context))),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The featured course beside the subjects on a wide home (the design's orange block): a tag, the course's name, its
+/// lessons and "View course". Plain values; null [course] draws nothing.
+class GuestFeatureCard extends StatelessWidget {
+  const GuestFeatureCard({super.key, required this.course, required this.onOpen});
+
+  final CourseModel course;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ar = AppConfig.lang == 'ar';
+    final title = ((ar ? course.titleAr ?? course.titleEn : course.titleEn ?? course.titleAr) ?? '').trim();
+    final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      decoration: BoxDecoration(borderRadius: radius, gradient: c.kit.hotButton, boxShadow: AppShadow.button(context, c.kit.hotB)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+        const SizedBox(height: AppSpace.xl),
+        DecoratedBox(
+          decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+            child: Text('sa_guest_feature_tag'.tr, style: AppType.meta(context).copyWith(color: c.kit.hotTone.ink, fontWeight: FontWeight.w700)),
+          ),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Text(title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.pageTitle(context).copyWith(color: c.kit.hotFg)),
+        if (course.sessionsCount > 0) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Text(studentLessonsLabel(course.sessionsCount), style: AppType.body(context).copyWith(color: c.kit.hotFg.withValues(alpha: .9))),
+        ],
+        const SizedBox(height: AppSpace.md),
+        FilledButton(
+          onPressed: onOpen,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(AppTouch.min, AppTouch.min),
+            backgroundColor: c.cardBg,
+            foregroundColor: c.kit.hot,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
+          ),
+          child: Text('sa_guest_feature_cta'.tr, style: AppType.bodyStrong(context).copyWith(color: c.kit.hotTone.ink)),
         ),
       ]),
     );

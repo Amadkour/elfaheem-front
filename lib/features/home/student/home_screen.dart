@@ -96,7 +96,7 @@ import 'package:flutter_education_app/features/courses/category/categories_scree
 import 'package:flutter_education_app/features/courses/course_access.dart';
 import 'package:flutter_education_app/features/courses/course_filters.dart' show CourseFilterEmpty, CourseFilterScope;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
-import 'package:flutter_education_app/features/guest/guest_home_parts.dart' show GuestCoursesCard, guestBooksOf;
+import 'package:flutter_education_app/features/guest/guest_home_parts.dart' show GuestCoursesCard, GuestFeatureCard, guestBooksOf;
 import 'package:flutter_education_app/features/courses/student/list/courses_list_screen.dart';
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart' show CalendarIcon, NotificationIcon, UserChipButton;
 import 'package:flutter_education_app/features/home/student/models.dart';
@@ -356,15 +356,19 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                       ),
                     if (guest)
-                      Consumer<CategoriesProvider>(
-                        builder: (context, cats, _) => Padding(
+                      Consumer2<CategoriesProvider, HomeProvider>(
+                        builder: (context, cats, home, _) => Padding(
                           padding: EdgeInsets.fromLTRB(_homeInset(context), AppSpace.md, _homeInset(context), 0),
-                          child: SubjectsCard(
+                          child: _GuestSubjectsRow(
+                            featured: home.otherCourses.firstOrNull,
+                            onFeatured: (c) => openCourse(context, c, home.api),
+                            subjects: SubjectsCard(
                             categories: cats.categories,
                             max: 6,
                             tinted: true,
                             onOpen: (cat) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoriesScreen(selectedId: cat.id))),
                             onAll: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategoriesScreen())),
+                          ),
                           ),
                         ),
                       ),
@@ -1135,6 +1139,25 @@ class _MarketingFeeds extends StatelessWidget {
       const SizedBox(height: AppSpace.xl),
     ]);
   }
+}
+
+/// The guest's subjects card, with the featured course beside it on a wide home (a phone stacks nothing: the card alone).
+class _GuestSubjectsRow extends StatelessWidget {
+  const _GuestSubjectsRow({required this.subjects, required this.featured, required this.onFeatured});
+  final Widget subjects;
+  final CourseModel? featured;
+  final ValueChanged<CourseModel> onFeatured;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final f = featured;
+        if (f == null || box.maxWidth < 900) return subjects;
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(flex: 5, child: subjects),
+            const SizedBox(width: AppSpace.md),
+            Expanded(flex: 4, child: ConstrainedBox(constraints: BoxConstraints(minHeight: AppDashSize.courseTile * 2), child: GuestFeatureCard(course: f, onOpen: () => onFeatured(f)))),
+        ]);
+      });
 }
 
 /// A guest's hero books: the first three subjects' names in the app language.
