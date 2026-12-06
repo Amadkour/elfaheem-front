@@ -173,9 +173,10 @@ class _MethodStep extends StatelessWidget {
               hero: AppHero(
                 kicker: 'sd_enroll_kicker'.tr,
                 title: (AppConfig.lang == 'ar' ? enroll.course.titleAr : enroll.course.titleEn) ?? '',
+                subtitle: enroll.course.teacher == null ? null : 'sd13_enroll_with'.tr.replaceAll('{teacher}', enroll.course.teacher!.name),
                 icon: Icons.menu_book_outlined,
               ),
-                                children: [
+                children: [
                   if (!enroll.optionsLoaded)
                     const Padding(
                       padding: EdgeInsets.only(top: AppSpace.lg),
@@ -269,7 +270,6 @@ class _RadioDot extends StatelessWidget {
 
 // ── The review card ───────────────────────────────────────────────────────────
 
-String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
 /// Stu2Money `screen=enroll`: "راجع اشتراكك" — the plan pill, the rows of what is bought, the amount with its
 /// "التفاصيل" chip, then the payment card (wide: beside it) and the coupon.
@@ -300,7 +300,7 @@ class _CheckoutCard extends StatelessWidget {
           if (coupon != null) ...[const SizedBox(height: AppSpace.md), coupon],
         ]);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(_t('راجع اشتراكك', 'Review your enrolment'), style: AppType.pageTitle(context)),
+          Text('sd13_review_title'.tr, style: AppType.pageTitle(context)),
           const SizedBox(height: AppSpace.md),
           if (wide)
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -347,7 +347,7 @@ class _ReviewCardState extends State<_ReviewCard> {
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
           decoration: BoxDecoration(border: Border(top: BorderSide(color: kit.line, width: AppBorder.hairline))),
           child: Row(children: [
-            Text(label, style: AppType.meta(context)),
+            Flexible(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
             const SizedBox(width: AppSpace.sm),
             Expanded(child: Text(value, textAlign: TextAlign.end, style: AppType.bodyStrong(context))),
           ]),
@@ -370,16 +370,16 @@ class _ReviewCardState extends State<_ReviewCard> {
             ),
           ),
         if (course.teacher != null) row('teacher'.tr, course.teacher!.name),
-        row(_t('نوع الدورة', 'Course type'), course.type == 'live' ? _t('بث مباشر', 'Live') : _t('مسجّلة', 'Recorded')),
-        if (sel != null) row(_t('مدة الوصول', 'Access'), PlanKeys.accessKey(sel.plan).tr),
+        row('sd13_kv_type'.tr, course.type == 'live' ? 'sd13_type_live'.tr : 'sd13_type_recorded'.tr),
+        if (sel != null) row('sd13_kv_access'.tr, PlanKeys.accessKey(sel.plan).tr),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
           decoration: BoxDecoration(border: Border(top: BorderSide(color: kit.line, width: AppBorder.hairline))),
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_t('المبلغ', 'Amount'), style: AppType.meta(context)),
-                Text(_t('شامل الضريبة', 'VAT included'), style: AppType.meta(context)),
+                Text('sd13_kv_amount'.tr, style: AppType.meta(context)),
+                Text('sd13_vat_included'.tr, style: AppType.meta(context)),
               ]),
             ),
             Flexible(
@@ -392,12 +392,15 @@ class _ReviewCardState extends State<_ReviewCard> {
                     fit: BoxFit.scaleDown,
                     child: Text(_fmtMoney(total, enroll.currencySymbol), style: AppType.figure(context).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
                   ),
-                AppButton.ghost(
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: AppButton.ghost(
                   key: const ValueKey('enroll.details'),
-                  label: _t('التفاصيل', 'Details'),
+                  label: 'sd13_details'.tr,
                   icon: details ? Icons.expand_less_rounded : Icons.expand_more_rounded,
                   size: AppButtonSize.sm,
                   onPressed: () => setState(() => _openDetails = !details),
+                ),
                 ),
               ]),
               ),
@@ -432,7 +435,7 @@ class _PaymentCard extends StatelessWidget {
         Row(children: [
           Icon(Icons.verified_user_outlined, size: AppIconSize.sm, color: c.success),
           const SizedBox(width: AppSpace.xs),
-          Expanded(child: Text(_t('دفع آمن، والإيصال يصلك على جوالك', 'Secure payment, the receipt reaches your phone'), style: AppType.meta(context).copyWith(color: c.success))),
+          Expanded(child: Text('sd13_secure_line'.tr, style: AppType.meta(context).copyWith(color: c.success))),
         ]),
       ]),
     );

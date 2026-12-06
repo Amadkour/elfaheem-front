@@ -20,6 +20,7 @@ import 'package:flutter_education_app/features/payments/points/points_api.dart';
 import 'package:flutter_education_app/features/payments/points/points_wallet_page.dart';
 import 'package:flutter_education_app/features/payments/points/live_plan_sheet.dart';
 import 'package:flutter_education_app/features/payments/subscription/subscription_screen.dart';
+import 'package:flutter_education_app/features/home/student/record/student_record_pages.dart' show StudentMoneyPage;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/rewards/my_rewards_page.dart' show MyRewardsView;
 import 'package:flutter_education_app/features/rewards/rewards_models.dart';
@@ -373,5 +374,35 @@ void main() {
       storage: storage,
       modes: const [false],
     );
+  });
+  testWidgets('history', (tester) async {
+    await storage.saveUser({'id': 7, 'name': 'Faisal', 'gmail': 'f@example.com', 'role': 'student'});
+    Map<String, dynamic> pay(int id, int course, String ar, String en, String status, String method, DateTime at, {num amount = 199}) => {
+          'id': id,
+          'course': {'id': course, 'name_ar': ar, 'name_en': en},
+          'amount': amount,
+          'currency': 'EGP',
+          'status': status,
+          'method': method,
+          'created_at': sdIso(at),
+          if (status == 'completed') 'paid_at': sdIso(at),
+        };
+    final items = [
+      pay(5, 1, 'الرياضيات ٢ ث', 'Maths 2', 'completed', 'card', DateTime.utc(2026, 11, 25)),
+      pay(4, 2, 'الفيزياء ٢ ث', 'Physics 2', 'pending', 'bank_transfer', DateTime.utc(2026, 11, 20)),
+      pay(3, 1, 'الرياضيات ٢ ث', 'Maths 2', 'completed', 'card', DateTime.utc(2026, 10, 25)),
+      pay(2, 3, 'القدرات الكمي', 'Quantitative aptitude', 'refunded', 'card', DateTime.utc(2026, 10, 2)),
+    ];
+    final api = FakeApi({
+      'GET /api/v1/entities/students/7/payments': (_) => {'items': items, 'total': items.length, 'page': 1, 'size': 20, 'pages': 1},
+      'GET /api/v1/entities/students/7/subscriptions': (_) => {'items': <Object>[], 'total': 0, 'page': 1, 'size': 20, 'pages': 1},
+    }, fallback: (_) => const <String, dynamic>{}, latency: Duration.zero);
+    mockRequestPlugins();
+    api.install();
+    addTearDown(api.uninstall);
+    await kitRender(tester, 'sdf_history', () => frame(const StudentMoneyPage()),
+        storage: storage, modes: const [false], langs: const ['ar'], scaffold: false, act: settle);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 1));
   });
 }

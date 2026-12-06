@@ -498,7 +498,7 @@ class _TransferTimeWarningBannerState
     Widget figure(int v, String label) => Padding(
           padding: const EdgeInsetsDirectional.only(start: AppSpace.md),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(v.toString().padLeft(2, '0'), style: AppType.figure(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
+            Text(appDigits(v.toString().padLeft(2, '0')), style: AppType.display(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
             Text(label, style: AppType.meta(context).copyWith(color: ink)),
           ]),
         );
@@ -510,20 +510,37 @@ class _TransferTimeWarningBannerState
       decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
       // the words, and the minutes and seconds at the end (under the words when the row is narrow)
       child: LayoutBuilder(builder: (context, box) {
+        final warning = expired
+            ? 'transfer_time_expired'.tr
+            : 'transfer_time_warning_n'.tr.replaceAll('{time}', '${widget.totalSeconds ~/ 60} ${'minutes'.tr}');
+        // while there is time: the seat is held (title) with the warning under it, no icon (Stu2Money `.mn-hold`)
+        final calm = !urgent && !expired;
         final line = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          icon,
-          const SizedBox(width: AppSpace.sm),
+          if (!calm) ...[icon, const SizedBox(width: AppSpace.sm)],
           Expanded(
-            child: Text(
-              expired
-                  ? 'transfer_time_expired'.tr
-                  : 'transfer_time_warning_n'.tr.replaceAll('{time}', '${widget.totalSeconds ~/ 60} ${'minutes'.tr}'),
-              style: AppType.body(context).copyWith(color: ink, fontWeight: FontWeight.w600),
-            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (calm) Text('sd13_timer_title'.tr, style: AppType.section(context).copyWith(color: ink)),
+              Text(
+                warning,
+                style: calm
+                    ? AppType.meta(context).copyWith(color: ink)
+                    : AppType.body(context).copyWith(color: ink, fontWeight: FontWeight.w600),
+              ),
+            ]),
           ),
         ]);
         if (expired) return line;
         final figures = Row(mainAxisSize: MainAxisSize.min, children: [figure(minutes, 'sd2_minutes'.tr), figure(seconds, 'sd2_seconds'.tr)]);
+        if (calm) {
+          // Stu2Money `.mn-hold`: the title and the figures on one row, the reminder under them
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Text('sd13_timer_title'.tr, style: AppType.section(context).copyWith(color: ink))),
+              figures,
+            ]),
+            Text(warning, style: AppType.meta(context).copyWith(color: ink)),
+          ]);
+        }
         if (box.maxWidth < AppWidth.control) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             line,

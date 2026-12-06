@@ -592,10 +592,10 @@ class InviteCard extends StatelessWidget {
             ),
             const SizedBox(width: AppSpace.xs),
             IconButton(
-              tooltip: t('نسخ الرابط', 'Copy the link'),
+              tooltip: 'sd13_copy_link'.tr,
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: r.link));
-                showAppNotice(t('نُسخ الرابط', 'Link copied'));
+                showAppNotice('sd13_link_copied'.tr);
               },
               icon: Icon(Icons.copy_rounded, size: AppIconSize.md, color: c.onHero),
             ),

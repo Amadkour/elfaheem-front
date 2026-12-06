@@ -11,7 +11,9 @@
   "sd13_secure_line": {"en": "Secure payment, the receipt reaches your phone", "ar": "دفع آمن، ويصلك الإيصال على هاتفك"},
   "sd13_copy_link": {"en": "Copy the link", "ar": "نسخ الرابط"},
   "sd13_link_copied": {"en": "Link copied", "ar": "تم نسخ الرابط"},
-  "__edits__": {
-    "_note": "The strings above are written inline with t(ar, en) in enrollment_screen.dart and my_rewards_page.dart for now; move them to these keys when translation.json is merged."
-  }
+  "sd13_hist_title": {"en": "Payments and subscriptions", "ar": "المدفوعات والاشتراكات"},
+  "sd13_hist_sub": {"en": "Everything you have paid, in one place", "ar": "كل ما دفعته في مكان واحد"},
+  "sd13_timer_title": {"en": "Your seat is held for you", "ar": "مقعدك محجوز لك"}
+  
+  
 }
