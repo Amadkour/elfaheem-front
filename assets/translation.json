@@ -27072,7 +27072,7 @@
   "t1_hm_age_today": {"en": "Today", "ar": "اليوم"},
   "t1_hm_age_yesterday": {"en": "Yesterday", "ar": "أمس"},
   "t1_hm_todo_sub": {"en": "Built automatically from grading, attendance, recordings and requests. Tap a priority to filter by it.", "ar": "تُبنى تلقائيًا من التصحيح والحضور والتسجيلات والطلبات. اضغط أي أولوية للتصفية بها."},
-  "t1_hm_transfers_sub": {"en": "Parents transferred the course fee and uploaded the receipt. Check the amount and the reference; the moment you accept, the course opens for the student.", "ar": "أولياء أمور حوّلوا رسوم الدورة ورفعوا الإيصال. تأكد من المبلغ ورقم المرجع، وفور قبولك يُفتح محتوى الدورة للطالب."},
+  "t1_hm_transfers_sub": {"en": "Parents transferred the course fee and uploaded the receipt. Check the amount and the reference; the moment you accept, the course opens for the student.", "ar": "حوّل أولياء أمور رسوم الدورة ورفعوا الإيصال. تحقّق من المبلغ ورقم المرجع، وفور قبولك يُفتح محتوى الدورة للطالب."},
   "t1_hm_tr_waiting": {"en": "Waiting for your review", "ar": "بانتظار مراجعتك"},
   "t1_hm_tr_total": {"en": "Total of transfers", "ar": "مجموع التحويلات"},
   "t1_hm_links_sub": {"en": "Every room you can open: live first, then upcoming by day, and the last 7 days.", "ar": "كل غرفة يمكنك فتحها: المباشرة أولًا، ثم القادمة حسب اليوم، وآخر ٧ أيام."},
@@ -27080,7 +27080,7 @@
   "t1_hm_links_search": {"en": "Search by meeting or course", "ar": "ابحث باسم الاجتماع أو الدورة"},
   "t1_hm_h_live_last": {"en": "{c} is live now", "ar": "حصة {c} جارية الآن"},
   "t1_hm_h_first": {"en": "Welcome to {app}, let's get your first course ready", "ar": "أهلًا بك في {app}، لنجهّز أول دورة لك"},
-  "t1_hm_h_first_sub": {"en": "Three simple steps and you are ready to welcome your students.", "ar": "ثلاث خطوات بسيطة وتصبح جاهزًا لاستقبال طلابك."},
+  "t1_hm_h_first_sub": {"en": "Three simple steps and you are ready to welcome your students.", "ar": "ثلاث خطوات بسيطة وتصبح مستعدًا لاستقبال طلابك."},
   "t1_hm_h_calm": {"en": "A quiet day, no sessions today", "ar": "يومك هادئ، لا حصص لديك اليوم"},
   "t1_hm_h_calm_sub": {"en": "Nothing is waiting for you. Your next session is {when}.", "ar": "لا شيء ينتظرك. أول حصة قادمة {when}."},
   "t1_hm_h_calm_sub_none": {"en": "Nothing is waiting for you.", "ar": "لا شيء ينتظرك."},
@@ -29443,5 +29443,10 @@
   "v9_par_h_email_added": {"en": "Added an e-mail", "ar": "أُضيف بريد إلكتروني"},
   "v9_par_h_email_removed": {"en": "Removed the e-mail", "ar": "أُزيل البريد الإلكتروني"},
   "sa_home_shelf_empty": {"en": "Your library is empty for now", "ar": "مكتبتك فارغة حتى الآن"},
-  "sa_home_shelf_browse": {"en": "Browse the store", "ar": "تصفّح المتجر"}
+  "sa_home_shelf_browse": {"en": "Browse the store", "ar": "تصفّح المتجر"},
+  "t1_hm_of_ratings": {"en": "of {n} ratings", "ar": "من {n} تقييم"},
+  "t1_hm_vs_last_month": {"en": "on last month", "ar": "عن الشهر الماضي"},
+  "t1_hm_students_hint": {"en": "Counting starts with the first enrollment", "ar": "يبدأ العدّ مع أول اشتراك"},
+  "t1_hm_rating_hint": {"en": "After your students' first rating", "ar": "بعد أول تقييم من طلابك"},
+  "t1_hm_earnings_hint": {"en": "Your courses' earnings show here", "ar": "تظهر هنا أرباح دوراتك"}
 }
