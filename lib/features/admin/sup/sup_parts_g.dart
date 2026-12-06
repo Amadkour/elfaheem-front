@@ -25,6 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly;
 
@@ -266,7 +267,7 @@ class AdmFiltersChip extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: role.ink, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                      child: Text('$count',
+                      child: Text(appNumber(count),
                           style: AppType.overline(context).copyWith(color: c.isDark ? c.textDark : c.onHero, fontWeight: FontWeight.w700)),
                     ),
                   ],
