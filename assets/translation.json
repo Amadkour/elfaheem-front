@@ -29466,5 +29466,8 @@
   "sp_sch_kinds_title": {"en": "What shows in your schedule", "ar": "ما يظهر في جدولك"},
   "sp_mt_your_answer": {"en": "Your answer: {s}", "ar": "ردّك: {s}"},
   "gm_progress_sub": {"en": "Stars and badges", "ar": "النجوم والشارات"},
-  "gm_challenges_sub": {"en": "Challenge your friends", "ar": "تحدَّ أصدقاءك"}
+  "gm_challenges_sub": {"en": "Challenge your friends", "ar": "تحدَّ أصدقاءك"},
+  "sp_gr_stat_grades": {"en": "Grades", "ar": "درجة"},
+  "sp_gr_stat_avg": {"en": "Average", "ar": "المتوسط"},
+  "sp_marks_of": {"en": "{a} of {b}", "ar": "{a} من {b}"}
 }
