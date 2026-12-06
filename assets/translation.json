@@ -25789,7 +25789,7 @@
   "sc_an_tab_marks": {"en": "My marks", "ar": "درجاتي"},
   "sc_an_what_now": {"en": "What to do now", "ar": "ماذا تفعل الآن"},
   "sc_an_where_lessons": {"en": "Where you are in the lessons", "ar": "أين وصلت في الدروس"},
-  "sc_an_latest_results": {"en": "Your latest results", "ar": "آخر نتائجك"},
+  "sc_an_latest_results": {"en": "Latest results", "ar": "آخر نتائجك"},
   "sc_an_all": {"en": "All", "ar": "كلها"},
   "sc_an_attended_n": {"en": "Attended {n}", "ar": "حضرت {n}"},
   "sc_an_late_n": {"en": "Late {n}", "ar": "تأخرت {n}"},
@@ -29534,5 +29534,8 @@
   "s9_right": {"en": "Right", "ar": "صحيح"},
   "s9_not_quite": {"en": "Not quite", "ar": "ليس تماماً"},
   "s9_right_bang": {"en": "Right!", "ar": "أحسنت!"},
-  "s9_try_again_toast": {"en": "Not quite, try again", "ar": "ليس تماماً، حاول مرة أخرى"}
+  "s9_try_again_toast": {"en": "Not quite, try again", "ar": "ليس تماماً، حاول مرة أخرى"},
+  "sc_an_all_results": {"en": "All", "ar": "كلها"},
+  "sc_an_for_review": {"en": "To review", "ar": "للمراجعة"},
+  "sc_an_start_review": {"en": "Start reviewing", "ar": "ابدأ المراجعة"}
 }
