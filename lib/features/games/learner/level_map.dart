@@ -22,6 +22,7 @@ import 'dart:ui' show PointMode;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_display.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -440,7 +441,7 @@ class _NodeViewState extends State<_NodeView> {
         ? Icon(Icons.lock_rounded, color: glyph, size: kids ? AppIconSize.xl : AppIconSize.lg)
         : FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text('${d.data.no}', maxLines: 1, style: AppType.figureLarge(context).copyWith(color: glyph, fontWeight: FontWeight.w800)),
+            child: Text(appNumber(d.data.no), maxLines: 1, style: AppType.figureLarge(context).copyWith(color: glyph, fontWeight: FontWeight.w800)),
           );
     Widget button = SizedBox(
       width: d.size,
