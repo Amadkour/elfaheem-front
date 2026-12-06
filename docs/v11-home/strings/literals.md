@@ -437,11 +437,6 @@ Heuristic (a `}%` / `}K` suffix or a `NumberFormat` on a line with no `appDigits
 | `lib/features/org/students/student_report_page.dart:580` | `total != null && total! > 0 ? '${b.count} · ${(b.count * 100 / total!).round()}%' : '${b.count}',` |
 | `lib/features/parent/parent_children_page.dart:260` | `semanticLabel: '$label ${v == null ? '—' : '${v.round()}%'}',` |
 | `lib/features/parent/parent_org_view.dart:665` | `AppStatusBadge(label: '$pct%', tone: pct >= 85 ? AppTone.success : (pct >= 70 ? AppTone.warning : AppTone.danger)),` |
-| `lib/features/parent/parent_reports_page.dart:636` | `String _pct(dynamic v) => v == null ? '—' : '${(v as num).round()}%';` |
-| `lib/features/parent/parent_reports_page.dart:879` | `trailing: pct == null ? '—' : '${pct.round()}%',` |
-| `lib/features/parent/parent_reports_page.dart:927` | `Text('${rate.round()}%', style: AppType.figureLarge(context).copyWith(color: appInk(context, plPctColor(context, rate)))),` |
-| `lib/features/parent/parent_reports_page.dart:1062` | `if (x['exam_avg'] != null) _tag(context, Icons.quiz_rounded, '${(x['exam_avg'] as num).round()}%'),` |
-| `lib/features/parent/parent_report_widgets.dart:435` | `if (_metric == 'exam_avg') return '${v.round()}%';` |
 | `lib/features/payments/enrollment/enrollment_screen.dart:583` | `: AppStatusBadge(label: '${'plan_save'.tr} $savePercent%', tone: AppTone.success, dense: true),` |
 | `lib/features/profile/course_book_shelf.dart:79` | `StoreShelfBook(id: it.courseId, title: '${it.title} · ${it.percent}%', coverUrl: it.image),` |
 | `lib/features/profile/compalints/complaints_screen.dart:386` | `stats.total == 0 ? '0%' : '${(n * 100 / stats.total).round()}%';` |

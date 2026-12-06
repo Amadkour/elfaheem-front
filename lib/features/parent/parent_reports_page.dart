@@ -633,7 +633,7 @@ class _ChildReportCard extends StatelessWidget {
 
   num _n(Map m, String k) => (m[k] as num?) ?? 0;
 
-  String _pct(dynamic v) => v == null ? '—' : '${(v as num).round()}%';
+  String _pct(dynamic v) => v == null ? '—' : appPercent((v as num).round());
 
 
   @override
@@ -876,7 +876,7 @@ class _ChildReportCard extends StatelessWidget {
       tone: tone,
       title: '${x['exam']}',
       sub: '${plLabel(x, 'course')} · ${plDateTime(x['at'])}',
-      trailing: pct == null ? '—' : '${pct.round()}%',
+      trailing: pct == null ? '—' : appPercent(pct.round()),
       trailingTone: pct == null ? null : tone,
     );
   }
@@ -924,7 +924,7 @@ class _ChildReportCard extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (rate != null) ...[
         Row(children: [
-          Text('${rate.round()}%', style: AppType.figureLarge(context).copyWith(color: appInk(context, plPctColor(context, rate)))),
+          Text(appPercent(rate.round()), style: AppType.figureLarge(context).copyWith(color: appInk(context, plPctColor(context, rate)))),
           const SizedBox(width: AppSpace.sm),
           Expanded(child: AppProgressBar(value: rate.toDouble(), height: AppSpace.xs + AppBorder.focus, color: plPctColor(context, rate))),
         ]),
@@ -1059,7 +1059,7 @@ class _ChildReportCard extends StatelessWidget {
             Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs / 2, children: [
               _tag(context, Icons.videocam_rounded, '${x['sessions']}'),
               _tag(context, Icons.timer_rounded, plMinutes(x['minutes'])),
-              if (x['exam_avg'] != null) _tag(context, Icons.quiz_rounded, '${(x['exam_avg'] as num).round()}%'),
+              if (x['exam_avg'] != null) _tag(context, Icons.quiz_rounded, appPercent((x['exam_avg'] as num).round())),
               if ((x['missed'] as num) > 0) _tag(context, Icons.event_busy_rounded, '${x['missed']}', color: c.danger),
             ]),
           ]),

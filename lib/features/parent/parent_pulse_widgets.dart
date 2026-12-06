@@ -36,7 +36,8 @@ import 'parent_pulse.dart';
 
 String _fmt(String key, Map<String, Object?> params) {
   var t = key.tr;
-  params.forEach((k, v) => t = t.replaceAll('{$k}', '${v ?? ''}'));
+  // a number goes through appNumber (Arabic-Indic in Arabic, R2-G); text is placed as it is
+  params.forEach((k, v) => t = t.replaceAll('{$k}', v is num ? appNumber(v) : '${v ?? ''}'));
   return t;
 }
 
@@ -56,7 +57,7 @@ int _n(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
 
 String _course(Map<String, dynamic> p) => pulseName('${p['course_ar'] ?? ''}', '${p['course_en'] ?? ''}');
 
-String _pct(num v) => appDigits('${v.round()}%');
+String _pct(num v) => appPercent(v.round());
 
 /// One finding as a sentence about [childName].
 String parentInsightText(PulseInsight i, String childName) {
@@ -313,7 +314,8 @@ class ParentPulseHero extends StatelessWidget {
       onPressed: onOpenReport,
     );
     final cta = wide
-        ? Row(mainAxisSize: MainAxisSize.min, children: [if (msg != null) ...[msg, const SizedBox(width: AppSpace.sm)], report])
+        // `.td-cta`: the glass button and the hot one, 10 px apart
+        ? Row(mainAxisSize: MainAxisSize.min, children: [if (msg != null) ...[msg, const SizedBox(width: AppSpace.xs + AppSpace.xxs / 2)], report])
         // side by side on a phone (Pa2), one under the other where the two labels no longer fit (320 px, large text)
         : LayoutBuilder(builder: (context, box) {
             final scale = MediaQuery.textScalerOf(context).scale(1);
