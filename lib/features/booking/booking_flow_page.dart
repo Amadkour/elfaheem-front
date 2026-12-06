@@ -361,19 +361,19 @@ class _BookFlowPageState extends State<BookFlowPage> {
     } else {
       content = switch (c.step) {
         1 => _ModeStep(c: c, details: _details, wide: !phone),
-        2 => _KindStep(c: c),
+        2 => _KindStep(c: c, wide: !phone),
         3 => c.kind == 'group'
             ? _GroupStep(c: c, onNotifyFull: _notifyFull, onNotifyOther: _notifyOther)
             : _SlotsStep(c: c),
         4 => _ReviewStep(c: c, wide: !phone),
-        _ => _DoneStep(c: c),
+        _ => _DoneStep(c: c, wide: !phone, action: _forwardButton(expand: true)),
       };
     }
     return AppCard(
       padding: EdgeInsets.all(phone ? AppSpace.md : AppSpace.lg),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AppWipeSwitcher(switchKey: c.step, child: KeyedSubtree(key: ValueKey(c.step), child: content)),
-        if (!phone && c.options != null) ...[
+        if (!phone && c.options != null && c.step < 5) ...[
           const SizedBox(height: AppSpace.lg),
           _wideActions(context),
         ],
@@ -747,9 +747,10 @@ class _Location extends StatelessWidget {
 // ── 2 · مع مجموعة ولا فردي؟ ──────────────────────────────────────────────────
 
 class _KindStep extends StatelessWidget {
-  const _KindStep({required this.c});
+  const _KindStep({required this.c, required this.wide});
 
   final BkFlowController c;
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
@@ -765,6 +766,7 @@ class _KindStep extends StatelessWidget {
       for (final k in c.kinds)
         BkOptionCard(
           key: ValueKey('bk_kind_${k.key}'),
+          stacked: wide,
           icon: k.key == 'group' ? Icons.groups_outlined : Icons.person_outline_rounded,
           tone: k.key == 'group' ? kit.accent(AppAccent.sky) : kit.accent(AppAccent.grape),
           title: k.key == 'group' ? 'bk_kind_group'.tr : 'bk_kind_individual'.tr,
@@ -790,10 +792,21 @@ class _KindStep extends StatelessWidget {
         ),
         const SizedBox(height: AppSpace.md),
       ],
-      for (final (i, w) in cards.indexed) ...[
-        if (i > 0) const SizedBox(height: AppSpace.md),
-        w,
-      ],
+      // the reference: side by side from a tablet up, one under the other on a phone
+      if (wide && cards.length > 1)
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, w) in cards.indexed) ...[
+              if (i > 0) const SizedBox(width: AppSpace.md),
+              Expanded(child: w),
+            ],
+          ]),
+        )
+      else
+        for (final (i, w) in cards.indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpace.md),
+          w,
+        ],
     ]);
   }
 }
@@ -1009,11 +1022,8 @@ class _Proposal extends StatelessWidget {
 // ── 4 · راجع حجزك ─────────────────────────────────────────────────────────────
 
 String _brandOf(BkPayMethod m) => switch (m.key) {
-      'mada' => 'mada',
-      'apple_pay' => 'Pay',
-      'google_pay' => 'G Pay',
-      'stc_pay' => 'stc pay',
-      'card' => 'VISA',
+      'card' => m.brands.contains('visa') ? 'VISA' : m.label,
+      kBkTransfer => 'IBAN',
       _ => m.label,
     };
 
@@ -1088,7 +1098,6 @@ class _ReviewStep extends StatelessWidget {
                 brand: _brandOf(m),
                 selected: c.method == m.key,
                 tone: switch (m.key) {
-                  'apple_pay' => null,
                   kBkTransfer => kit.warmTone,
                   'card' => kit.accent(AppAccent.sun),
                   _ => kit.primaryTone,
@@ -1129,9 +1138,15 @@ class _ReviewStep extends StatelessWidget {
 // ── 5 · تم، حجزك تأكد ─────────────────────────────────────────────────────────
 
 class _DoneStep extends StatefulWidget {
-  const _DoneStep({required this.c});
+  const _DoneStep({required this.c, required this.wide, required this.action});
 
   final BkFlowController c;
+
+  /// A tablet up: the status and the button beside the ticket and the perks (the reference).
+  final bool wide;
+
+  /// "افتح المادة", drawn under the title from a tablet up (a phone has it in the footer).
+  final Widget action;
 
   @override
   State<_DoneStep> createState() => _DoneStepState();
@@ -1194,7 +1209,7 @@ class _DoneStepState extends State<_DoneStep> {
       day: proposal || first == null ? null : appDigits(AppTime.date(first, pattern: 'd')),
       weekday: proposal || first == null ? null : AppTime.date(first, pattern: 'EEEE'),
     );
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final status = [
       Center(
         child: AppPop(
           child: Container(
@@ -1211,9 +1226,8 @@ class _DoneStepState extends State<_DoneStep> {
       Text(reviewing ? 'ow_transfer_sent_title'.tr : 'bk_done_title'.tr, textAlign: TextAlign.center, style: AppType.headline(context)),
       const SizedBox(height: AppSpace.xs),
       Text(message, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: col.textMedium)),
-      const SizedBox(height: AppSpace.lg),
-      ticket,
-      const SizedBox(height: AppSpace.lg),
+    ];
+    final perks = [
       if (!proposal) ...[
         BkPerk(icon: Icons.receipt_long_outlined, text: 'bk_perk_receipt'.tr),
         const SizedBox(height: AppSpace.sm),
@@ -1224,6 +1238,32 @@ class _DoneStepState extends State<_DoneStep> {
       ),
       const SizedBox(height: AppSpace.sm),
       BkPerk(icon: Icons.notifications_none_rounded, text: 'bk_perk_reminder'.tr),
+    ];
+    if (widget.wide) {
+      return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            ...status,
+            const SizedBox(height: AppSpace.lg),
+            widget.action,
+          ]),
+        ),
+        const SizedBox(width: AppSpace.xl),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            ticket,
+            const SizedBox(height: AppSpace.lg),
+            ...perks,
+          ]),
+        ),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ...status,
+      const SizedBox(height: AppSpace.lg),
+      ticket,
+      const SizedBox(height: AppSpace.lg),
+      ...perks,
     ]);
   }
 }
