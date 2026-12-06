@@ -54,7 +54,7 @@ class AppTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final strip = _TabStrip(items: items, index: index, onChanged: onChanged, expand: expand, underline: false, hug: hug);
+    final strip = _TabStrip(items: items, index: index, onChanged: onChanged, expand: expand, underline: false, hug: hug, coralCount: coralCount);
     if (!narrow) return strip;
     return LayoutBuilder(builder: (context, box) {
       // four tabs or more get a chip's width more, so none hides behind the scroll
@@ -91,6 +91,7 @@ class _TabStrip extends StatefulWidget {
     required this.expand,
     required this.underline,
     this.hug = false,
+    this.coralCount = false,
   });
 
   final List<AppTabItem> items;
@@ -99,6 +100,7 @@ class _TabStrip extends StatefulWidget {
   final bool expand;
   final bool underline;
   final bool hug;
+  final bool coralCount;
 
   @override
   State<_TabStrip> createState() => _TabStripState();
@@ -268,14 +270,14 @@ class _TabStripState extends State<_TabStrip> {
                       // no `alignment`: it would make the bubble fill the tab's whole height
                       padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.xxs + 1, vertical: 2),
                       decoration: BoxDecoration(
-                        color: coralCount ? context.colors.live : (sel && spark != null ? spark.tint : set.tint),
+                        color: widget.coralCount ? context.colors.live : (sel && spark != null ? spark.tint : set.tint),
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                       child: Text(appCountText(it.count!),
                           maxLines: 1,
                           textAlign: TextAlign.center,
                           style: AppType.overline(context)
-                              .copyWith(color: coralCount ? context.colors.onHero : (sel && spark != null ? spark.ink : set.ink), letterSpacing: 0)),
+                              .copyWith(color: widget.coralCount ? context.colors.onHero : (sel && spark != null ? spark.ink : set.ink), letterSpacing: 0)),
                     ),
                   ],
                 ]),
