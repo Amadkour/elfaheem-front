@@ -34,7 +34,10 @@ class AppTabItem {
 
 class AppTabs extends StatelessWidget {
   const AppTabs(
-      {super.key, required this.items, required this.index, required this.onChanged, this.expand = false, this.hug = false, this.narrow = false});
+      {super.key, required this.items, required this.index, required this.onChanged, this.expand = false, this.hug = false, this.narrow = false, this.coralCount = false});
+
+  /// The count bubbles are the coral live badge (Stu1Comm inbox) instead of the area tint.
+  final bool coralCount;
 
   final List<AppTabItem> items;
   final int index;
@@ -265,14 +268,14 @@ class _TabStripState extends State<_TabStrip> {
                       // no `alignment`: it would make the bubble fill the tab's whole height
                       padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.xxs + 1, vertical: 2),
                       decoration: BoxDecoration(
-                        color: sel && spark != null ? spark.tint : set.tint,
+                        color: coralCount ? context.colors.live : (sel && spark != null ? spark.tint : set.tint),
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                       child: Text(appCountText(it.count!),
                           maxLines: 1,
                           textAlign: TextAlign.center,
                           style: AppType.overline(context)
-                              .copyWith(color: sel && spark != null ? spark.ink : set.ink, letterSpacing: 0)),
+                              .copyWith(color: coralCount ? context.colors.onHero : (sel && spark != null ? spark.ink : set.ink), letterSpacing: 0)),
                     ),
                   ],
                 ]),

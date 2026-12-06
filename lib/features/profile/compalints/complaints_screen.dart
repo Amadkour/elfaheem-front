@@ -10,7 +10,7 @@ import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry;
-import 'package:flutter_education_app/design/app_kit.dart' show AppEmpty, AppListSkeleton, AppRefresh, AppTime, AppTone, showAppNotice;
+import 'package:flutter_education_app/design/app_kit.dart' show AppAreaScope, AppEmpty, AppListSkeleton, AppRefresh, AppTime, AppTone, showAppNotice;
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
@@ -1844,13 +1844,13 @@ class _ReplyInput extends StatelessWidget {
                       child: Container(
                         width: tap,
                         height: tap,
-                        decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle),
+                        decoration: BoxDecoration(gradient: AppAreaScope.of(context).button, shape: BoxShape.circle),
                         child: isSending
                             ? const Padding(
                           padding: EdgeInsets.all(AppSpace.sm),
                           child: AppLoadingIndicator(),
                         )
-                            : Icon(Icons.send_rounded, color: c.onHero, size: AppIconSize.md),
+                            : Icon(Icons.send_rounded, color: AppAreaScope.of(context).btnFg, size: AppIconSize.md),
                       ),
                     ),
                   ),

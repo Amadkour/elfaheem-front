@@ -472,6 +472,7 @@ class _InboxPageState extends State<InboxPage> {
                         ? AppTabs(
                             expand: true,
                             narrow: true,
+                            coralCount: true,
                             index: tabs.indexOf(tab),
                             onChanged: (i) => setState(() => _tab = tabs[i]),
                             items: [
