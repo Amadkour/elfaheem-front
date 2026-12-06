@@ -8,6 +8,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/utils/helpers.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/exam_tr.dart';
@@ -188,9 +189,9 @@ class _View extends StatelessWidget {
           stats: p.loading || p.error != null
               ? const []
               : [
-                  AppHeroStat(value: '${p.items.length}', label: 'tflag_btn'.tr),
-                  AppHeroStat(value: '$failed', label: 'tflag_students'.tr),
-                  AppHeroStat(value: '$wrong', label: 'flag_total_wrong'.tr),
+                  AppHeroStat(value: appNumber(p.items.length), label: 'tflag_btn'.tr),
+                  AppHeroStat(value: appNumber(failed), label: 'tflag_students'.tr),
+                  AppHeroStat(value: appNumber(wrong), label: 'flag_total_wrong'.tr),
                 ],
         ),
         children: body,
@@ -243,7 +244,7 @@ class _FlagCard extends StatelessWidget {
           const SizedBox(width: AppSpace.sm),
           Flexible(
             flex: 2,
-            child: Text(tx('flag_score', {'n': item.score.toStringAsFixed(1)}),
+            child: Text(tx('flag_score', {'n': appNumber(item.score, decimals: 1)}),
                 textAlign: TextAlign.end, style: AppType.figure(context).copyWith(color: kit.error.ink)),
           ),
         ]),
@@ -251,12 +252,15 @@ class _FlagCard extends StatelessWidget {
         Text(item.title, textDirection: Helpers.textDirOf(item.title), style: AppType.tileTitle(context)),
         const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          AppStatusBadge(label: tx('tflag_students_failed', {'n': item.studentsFailed}), tone: AppTone.danger, icon: Icons.groups_outlined),
-          AppStatusBadge(label: tx('tflag_max_tries', {'n': item.maxWrongTries}), tone: AppTone.warning, icon: Icons.repeat_rounded),
+          AppStatusBadge(label: tx('tflag_students_failed', {'n': appNumber(item.studentsFailed)}), tone: AppTone.danger, icon: Icons.groups_outlined),
+          AppStatusBadge(label: tx('tflag_max_tries', {'n': appNumber(item.maxWrongTries)}), tone: AppTone.warning, icon: Icons.repeat_rounded),
           AppStatusBadge(
-              label: tx('tflag_avg_tries', {'n': item.avgWrongTries.toStringAsFixed(1)}), tone: AppTone.neutral, icon: Icons.functions_rounded),
+              label: tx('tflag_avg_tries', {'n': appNumber(item.avgWrongTries, decimals: 1)}), tone: AppTone.neutral, icon: Icons.functions_rounded),
         ]),
-        if (item.correctAnswer != null) ...[
+        if (item.options.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.sm),
+          for (var i = 0; i < item.options.length; i++) _FlagOption(index: i, text: item.options[i], correct: item.options[i] == item.correctAnswer),
+        ] else if (item.correctAnswer != null) ...[
           const SizedBox(height: AppSpace.sm),
           Container(
             padding: const EdgeInsets.all(AppSpace.sm),
@@ -309,7 +313,7 @@ class _FlagCard extends StatelessWidget {
                         AppAvatar(name: s.name.isEmpty ? '?' : s.name, size: AppDashSize.ringSm - AppSpace.xs),
                         const SizedBox(width: AppSpace.sm),
                         Expanded(child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
-                        Flexible(child: AppStatusBadge(label: tx('flag_wrong_times', {'n': s.wrongCount}), tone: AppTone.danger, dense: true)),
+                        Flexible(child: AppStatusBadge(label: tx('flag_wrong_times', {'n': appNumber(s.wrongCount)}), tone: AppTone.danger, dense: true)),
                         const SizedBox(width: AppSpace.xxs),
                         Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight),
                       ]),
@@ -319,6 +323,44 @@ class _FlagCard extends StatelessWidget {
             ]),
           ),
         ],
+      ]),
+    );
+  }
+}
+
+/// One option of the hard question: its letter, the text, and a "correct" pill on the right one.
+class _FlagOption extends StatelessWidget {
+  const _FlagOption({required this.index, required this.text, required this.correct});
+  final int index;
+  final String text;
+  final bool correct;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final kit = c.kit;
+    final letters = 't5_opt_letters'.tr.split(',');
+    final tone = correct ? kit.ok : null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.xs),
+      child: Row(children: [
+        Container(
+          width: AppTouch.min - AppSpace.sm,
+          height: AppTouch.min - AppSpace.sm,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: tone?.tint ?? c.divider.withValues(alpha: 0.5)),
+          child: Text(index < letters.length ? letters[index] : appNumber(index + 1),
+              style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: tone?.ink ?? c.textMedium)),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Text(text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textDirection: Helpers.textDirOf(text),
+              style: AppType.row(context).copyWith(fontWeight: correct ? FontWeight.w600 : null)),
+        ),
+        if (correct) ...[const SizedBox(width: AppSpace.xs), Flexible(child: AppStatusBadge(label: 't5_flag_correct'.tr, tone: AppTone.success, dense: true))],
       ]),
     );
   }

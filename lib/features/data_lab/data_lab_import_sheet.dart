@@ -13,6 +13,7 @@
 //  4. done        summary, the logins of the new accounts, lines that need a look.
 library;
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'dart:async';
 
@@ -649,9 +650,9 @@ class _ImportWizardState extends State<_ImportWizard> {
         const AppListSkeleton(items: 3, withAvatar: false)
       else ...[
         Row(children: [
-          Expanded(child: _Count(Icons.check_circle_rounded, c.success, '${pl.matched}', 'dl_plan_matched'.tr)),
+          Expanded(child: _Count(Icons.check_circle_rounded, c.success, appNumber(pl.matched), 'dl_plan_matched'.tr)),
           const SizedBox(width: AppSpace.sm),
-          Expanded(child: _Count(Icons.person_search_rounded, c.warning, '${pl.unmatched}', 'dl_plan_unmatched'.tr)),
+          Expanded(child: _Count(Icons.person_search_rounded, c.warning, appNumber(pl.unmatched), 'dl_plan_unmatched'.tr)),
         ]),
         if (pl.newColumns.isNotEmpty)
           Padding(
@@ -782,9 +783,9 @@ class _ImportWizardState extends State<_ImportWizard> {
       Text('dl_done_title'.tr, textAlign: TextAlign.center, style: AppType.section(context).copyWith(color: c.textDark)),
       const SizedBox(height: AppSpace.md),
       Row(children: [
-        Expanded(child: _Count(Icons.check_circle_rounded, c.success, '${r.matched}', 'dl_plan_matched'.tr)),
+        Expanded(child: _Count(Icons.check_circle_rounded, c.success, appNumber(r.matched), 'dl_plan_matched'.tr)),
         const SizedBox(width: AppSpace.sm),
-        Expanded(child: _Count(Icons.task_alt_rounded, c.primary, '${r.cellsWritten}', _tr('dl_done_values', 'values written'))),
+        Expanded(child: _Count(Icons.task_alt_rounded, c.primary, appNumber(r.cellsWritten), _tr('dl_done_values', 'values written'))),
       ]),
       if (r.result.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),

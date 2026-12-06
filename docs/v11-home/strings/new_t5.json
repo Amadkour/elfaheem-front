@@ -1,0 +1,22 @@
+{
+  "t5_live_now": {
+    "en": "Live now",
+    "ar": "مباشر الآن"
+  },
+  "t5_join": {
+    "en": "Join",
+    "ar": "انضم"
+  },
+  "t5_online": {
+    "en": "Online",
+    "ar": "عن بُعد"
+  },
+  "t5_opt_letters": {
+    "en": "A,B,C,D,E,F",
+    "ar": "أ,ب,ج,د,هـ,و"
+  },
+  "t5_flag_correct": {
+    "en": "Correct",
+    "ar": "الصحيحة"
+  }
+}

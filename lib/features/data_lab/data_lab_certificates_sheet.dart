@@ -7,6 +7,7 @@
 // Students who already hold this certificate are skipped unless "send again" is switched on.
 library;
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -174,7 +175,7 @@ class _CertSheetState extends State<_CertSheet> {
               ]),
               const SizedBox(height: AppSpace.sm),
               Row(children: [
-                Expanded(child: Text('${'dl_cert_pass_mark'.tr}: ${_mark.round()}%', style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark))),
+                Expanded(child: Text('${'dl_cert_pass_mark'.tr}: ${appPercent(_mark.round())}', style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark))),
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   tooltip: AppConfig.lang == 'ar' ? 'إنقاص' : 'Decrease',
@@ -194,7 +195,7 @@ class _CertSheetState extends State<_CertSheet> {
                 max: 100,
                 divisions: 100,
                 activeColor: c.primary,
-                label: '${_mark.round()}%',
+                label: appPercent(_mark.round()),
                 onChanged: (v) => setState(() => _mark = v),
                 onChangeEnd: (_) => _check(),
               ),
@@ -207,7 +208,7 @@ class _CertSheetState extends State<_CertSheet> {
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(color: c.success.withValues(alpha: 0.12), shape: BoxShape.circle),
-                    child: Center(child: Text('$eligible', style: AppType.pageTitle(context).copyWith(color: c.success))),
+                    child: Center(child: Text(appNumber(eligible), style: AppType.pageTitle(context).copyWith(color: c.success))),
                   ),
                   const SizedBox(width: AppSpace.sm),
                   Expanded(
