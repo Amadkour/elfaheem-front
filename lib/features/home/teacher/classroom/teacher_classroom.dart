@@ -19,6 +19,7 @@ import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
 import 'package:flutter_education_app/design/app_data_table.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/master_detail/entity_chip.dart';
 import 'package:flutter_education_app/design/master_detail/entity_detail_view.dart' show entityErrorText;
 import 'package:flutter_education_app/design/master_detail/entity_list_page.dart';
@@ -261,34 +262,86 @@ class TeacherSpaceTabs extends StatelessWidget {
   final ValueChanged<TeacherSpace> onSelect;
 
   @override
-  Widget build(BuildContext context) => Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Container(
-        padding: const EdgeInsets.all(AppSpace.xxs),
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    // Tea1Courses .tc-space: a glass track (5 padding, 4 between), 40-high pills, the chosen one white with navy ink
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.xxs + 1),
         decoration: BoxDecoration(
-          color: context.colors.heroGlass,
+          color: c.heroGlass,
           borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(color: context.colors.heroGlassBorder, width: AppBorder.hairline),
+          border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
         ),
-        // hugs its chips from the start edge; a phone that cannot fit the four scrolls them sideways
+        // hugs its pills from the start edge; a phone that cannot fit the four scrolls them sideways
         child: LayoutBuilder(builder: (context, box) {
-          final chips = [
+          final pills = [
             for (final s in TeacherSpace.values)
-              AppChip(
+              _SpacePill(
                 key: ValueKey('teacher.space.${s.name}'),
                 label: s.labelKey.tr,
                 icon: s.icon,
-                onHero: true,
                 selected: s == selected,
+                wide: wide,
                 onTap: () => onSelect(s),
               ),
           ];
-          // room: the track hugs its chips (they wrap when a large text size needs it)
-          if (box.maxWidth >= 600) return Wrap(children: chips);
-          return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisSize: MainAxisSize.min, children: chips));
+          final row = <Widget>[for (var i = 0; i < pills.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.xxs), pills[i]]];
+          if (box.maxWidth >= 600) return Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: pills);
+          return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisSize: MainAxisSize.min, children: row));
         }),
+      ),
+    );
+  }
+}
+
+/// One pill of [TeacherSpaceTabs]: 40 high, 18 (13 on a phone) on each side, the row type (label on a phone) bold; white ink at .78 on the
+/// glass, the chosen one on white with the navy text, its glyph in the area ink, and a soft shadow.
+class _SpacePill extends StatelessWidget {
+  const _SpacePill({super.key, required this.label, required this.icon, required this.selected, required this.wide, required this.onTap});
+
+  final String label;
+  final IconData icon;
+  final bool selected, wide;
+  final VoidCallback onTap;
+
+  /// .tc-space a: height 40, padding 0 18 (phone 0 13).
+  static const double _height = 40, _padWide = 18, _padPhone = 13;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final area = AppAreaScope.of(context);
+    final ink = selected ? c.textDark : c.onHero.withValues(alpha: .78);
+    final radius = BorderRadius.circular(_height / 2);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? c.onHero : c.onHero.withValues(alpha: 0),
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Container(
+            height: _height,
+            padding: EdgeInsets.symmetric(horizontal: wide ? _padWide : _padPhone),
+            decoration: selected ? BoxDecoration(borderRadius: radius, boxShadow: AppShadow.card(context)) : null,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: AppIconSize.sm, color: selected ? area.ink : ink),
+              const SizedBox(width: AppSpace.xs),
+              Text(label,
+                  maxLines: 1,
+                  style: (wide ? AppType.row(context) : AppType.label(context))
+                      .copyWith(fontWeight: FontWeight.w700, color: ink, height: 1.2)),
+            ]),
+          ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// The hero of the teacher's courses page and of its three lists: title, one line, [stats] (courses only), [action]
@@ -325,7 +378,9 @@ class TeacherSpaceHero extends StatelessWidget {
         title: space.labelKey.tr,
         subtitle: 't1_cs_sub_${space.name}'.tr,
         stats: stats,
-        actions: [?action],
+        // the design's head row on a wide screen (the button at the end of the title); under the figures on a phone
+        headAction: MediaQuery.sizeOf(context).width >= Breakpoints.mobile ? action : null,
+        actions: MediaQuery.sizeOf(context).width >= Breakpoints.mobile ? const [] : [?action],
         overlap: overlap,
         bottom: showTabs ? TeacherSpaceTabs(selected: space, onSelect: onSelect) : null,
       );

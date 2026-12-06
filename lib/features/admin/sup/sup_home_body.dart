@@ -17,11 +17,11 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart' show NumberFormat;
+import 'package:flutter_education_app/core/app_digits.dart' show appCompact, appNumber, appPercent;
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/core/plural.dart' show daysText;
+import 'package:flutter_education_app/core/plural.dart' show countText, daysText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_keyboard.dart' show AppCommandPaletteScope;
 import 'package:flutter_education_app/design/app_responsive.dart';
@@ -35,17 +35,40 @@ import '../admin_recents.dart';
 import '../admin_services_hub.dart' show AdminService, AdminServiceGroup, adminServiceGroups;
 import 'sup_kit.dart' show SupHeroButton;
 
-/// "486,200 SAR": grouped digits.
+/// "486,200 SAR" (en) · "٤٨٦٬٢٠٠ ر.س" (ar): grouped digits through AppDigits, the currency as [supCurrency] reads it.
 String supMoney(num v, [String? currency]) {
-  final s = NumberFormat(v == v.roundToDouble() ? '#,##0' : '#,##0.00', 'en').format(v);
-  return currency == null || currency.isEmpty ? s : '$s $currency';
+  final s = appNumber(v, decimals: v == v.roundToDouble() ? 0 : 2, fixed: true);
+  return currency == null || currency.isEmpty ? s : '$s ${supCurrency(currency)}';
+}
+
+/// A currency code as the reader says it: the symbol in Arabic ("ر.س", "ج.م"), the code in English.
+String supCurrency(String code) {
+  if (AppConfig.lang != 'ar') return code;
+  return switch (code.toUpperCase()) {
+    'SAR' => 'ر.س',
+    'EGP' => 'ج.م',
+    'USD' => r'$',
+    _ => code,
+  };
 }
 
 /// "+12%" / "−4%" (null without a base). The fonts carry no triangle glyph, so the sign says the direction.
 String? supDelta(double? d) {
   if (d == null || d.round() == 0) return null;
-  return '\u2066${d > 0 ? '+' : '−'}${d.abs().round()}%\u2069';
+  return '\u2066${d > 0 ? '+' : '−'}${appPercent(d.abs().round())}\u2069';
 }
+
+/// The super admin's headline: the platform runs well, and how many things wait (polite فصحى; A1's helper keeps the
+/// admin's line).
+String supHomeHeadline(int waiting) => waiting <= 0
+    ? 'a1_home_clear_sup'.tr
+    : countText(waiting,
+        ar1: 'المنصة تعمل بصورة سليمة، وأمر واحد ينتظر قرارك',
+        ar2: 'المنصة تعمل بصورة سليمة، وأمران ينتظران قرارك',
+        arFew: 'المنصة تعمل بصورة سليمة، و{n} أمور تنتظر قرارك',
+        arMany: 'المنصة تعمل بصورة سليمة، و{n} أمرًا ينتظر قرارك',
+        en1: 'The platform is running well, and one thing waits for you',
+        en: 'The platform is running well, and {n} things wait for you');
 
 class SupHomeBody extends StatelessWidget {
   const SupHomeBody({
@@ -198,7 +221,7 @@ class _Hero extends StatelessWidget {
           if (actions.openViewAs != null)
             SupHeroButton(label: 'view_as_user'.tr, icon: Icons.visibility_outlined, onTap: actions.openViewAs),
           if (actions.openIncome != null)
-            AppButton.hot(label: 'a1_income_breakdown'.tr, icon: Icons.bar_chart_rounded, onPressed: actions.openIncome),
+            AppButton.primary(label: 'a1_income_breakdown'.tr, icon: Icons.bar_chart_rounded, onPressed: actions.openIncome),
         ];
         final stats = _stats();
         final search = AppCommandPaletteScope.openerOf(context);
@@ -215,7 +238,7 @@ class _Hero extends StatelessWidget {
             ]);
         return AppHero(
           kicker: HomeHeader.greetingLine(name.trim()),
-          title: adminHomeHeadline(waiting, superAdmin: true),
+          title: supHomeHeadline(waiting),
           subtitle: line,
           wipe: false,
           headAction: wide && buttons.isNotEmpty ? Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: buttons) : null,
@@ -395,7 +418,7 @@ class _QueueTile extends StatelessWidget {
     final radius = BorderRadius.circular(AppRadius.tile);
     return Semantics(
       button: onTap != null,
-      label: [title, if (n != null && n > 0) '$n', ?sub].join('. '),
+      label: [title, if (n != null && n > 0) appNumber(n), ?sub].join('. '),
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
@@ -418,7 +441,11 @@ class _QueueTile extends StatelessWidget {
               ),
               if (n != null && n > 0) ...[
                 AppSpace.gapSm,
-                _fig(Text(appCompactNumber(n), style: AppType.figure(context).copyWith(color: c.textDark))),
+                // a sixth of a phone at most (an Arabic compact figure is a word longer): it scales down instead
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width / 6),
+                  child: _fig(Text(appCompact(n), style: AppType.figure(context).copyWith(color: c.textDark))),
+                ),
               ],
             ]),
           ),
@@ -626,7 +653,7 @@ class _MoneyPanel extends StatelessWidget {
         Row(children: [
           Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
           AppSpace.gapXs,
-          AppStatusBadge(label: currency, tone: AppTone.gold, dense: true, icon: Icons.payments_outlined),
+          AppStatusBadge(label: supCurrency(currency), tone: AppTone.gold, dense: true, icon: Icons.payments_outlined),
           const Spacer(),
           if (delta != null) ...[
             Icon(delta!.contains('−') ? Icons.arrow_drop_down_rounded : Icons.arrow_drop_up_rounded,
@@ -642,7 +669,7 @@ class _MoneyPanel extends StatelessWidget {
           child: Text.rich(
             TextSpan(children: [
               TextSpan(text: value, style: AppType.figureLarge(context).copyWith(color: c.textDark)),
-              TextSpan(text: ' $currency', style: AppType.meta(context)),
+              TextSpan(text: ' ${supCurrency(currency)}', style: AppType.meta(context)),
             ]),
           ),
         ),
@@ -862,7 +889,7 @@ class _HealthCard extends StatelessWidget {
           icon: Icons.warning_amber_rounded,
           tone: kit.live,
           label: 'a1_jobs_failed_24h'.tr,
-          value: '$failed',
+          value: appNumber(failed),
           onTap: failed > 0 ? actions.openJobs : null,
         ),
       if (data.hasSeries) ...[
@@ -937,14 +964,14 @@ class _AssistantCard extends StatelessWidget {
                 ),
               ),
           ]),
-          row('a2h_ai_today'.tr, answered == null ? '' : 'a2h_ai_answered'.tr.replaceAll('{n}', '$answered'), supMoney(today)),
-          row('a2h_ai_window'.tr.replaceAll('{n}', '${h.days}'), '', supMoney(h.questions)),
+          row('a2h_ai_today'.tr, answered == null ? '' : 'a2h_ai_answered'.tr.replaceAll('{n}', appNumber(answered)), supMoney(today)),
+          row('a2h_ai_window'.tr.replaceAll('{n}', appNumber(h.days)), '', supMoney(h.questions)),
           row('admin_home_ai_p50'.tr, '', h.p50Text),
           if (h.questions > 0) ...[
             AppSpace.gapMd,
             _MiniBars(values: h.spark, color: gold, height: AppSpace.xxl, label: 'admin_home_ai_questions'.tr),
             AppSpace.gapXs,
-            Text('a2h_ai_caption'.tr.replaceAll('{n}', '${h.days}'), style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+            Text('a2h_ai_caption'.tr.replaceAll('{n}', appNumber(h.days)), style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
           ],
         ]),
       ),
@@ -993,8 +1020,8 @@ class _SourcesCard extends StatelessWidget {
       center: FittedBox(
         fit: BoxFit.scaleDown,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(appCompactNumber(total), textDirection: TextDirection.ltr, style: AppType.figure(context).copyWith(color: c.textDark)),
-          Text('a2h_all_time'.tr.replaceAll('{c}', cur), style: AppType.overline(context).copyWith(color: c.textMedium)),
+          Text(appCompact(total), style: AppType.figure(context).copyWith(color: c.textDark)),
+          Text('a2h_all_time'.tr.replaceAll('{c}', supCurrency(cur)), style: AppType.overline(context).copyWith(color: c.textMedium)),
         ]),
       ),
     );
@@ -1010,12 +1037,12 @@ class _SourcesCard extends StatelessWidget {
             ),
             AppSpace.gapXs,
             Expanded(child: Text(p.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark))),
-            Text('${(p.value / total * 100).round()}%', style: AppType.meta(context)),
+            Text(appPercent((p.value / total * 100).round()), style: AppType.meta(context)),
           ]),
         ),
     ]);
     return AppSectionCard(
-      title: 'a2h_sources_c'.tr.replaceAll('{c}', cur),
+      title: 'a2h_sources_c'.tr.replaceAll('{c}', supCurrency(cur)),
       child: LayoutBuilder(builder: (context, box) {
         if (box.maxWidth < AppWidth.chip * 1.8) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Center(child: donut), AppSpace.gapSm, legend]);
@@ -1158,7 +1185,7 @@ class _ShortcutsCardState extends State<_ShortcutsCard> {
     final a = widget.actions;
     final recents = _recents();
     final commands = <Widget>[
-      if (a.inviteAdmin != null) AppButton.hot(label: 'a2h_invite_admin'.tr, icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: a.inviteAdmin),
+      if (a.inviteAdmin != null) AppButton.primary(label: 'a2h_invite_admin'.tr, icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: a.inviteAdmin),
       if (a.buildRelease != null)
         AppButton.secondary(label: 'a2h_build_release'.tr, icon: Icons.rocket_launch_outlined, size: AppButtonSize.sm, onPressed: a.buildRelease),
       if (a.sendMessage != null)
@@ -1258,7 +1285,7 @@ class SupJobsSheetView extends StatelessWidget {
           child: Row(children: [
             Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark))),
             AppSpace.gapSm,
-            AppStatusBadge(label: 'a2h_jobs_n_failed'.tr.replaceAll('{n}', '$n'), tone: AppTone.danger, dense: true),
+            AppStatusBadge(label: 'a2h_jobs_n_failed'.tr.replaceAll('{n}', appNumber(n)), tone: AppTone.danger, dense: true),
           ]),
         );
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
