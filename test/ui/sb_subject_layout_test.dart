@@ -33,14 +33,15 @@ void main() {
   Finder bookLabelled(String key) =>
       find.byWidgetPredicate((w) => w is Semantics && w.properties.label == key.tr).first;
 
-  testWidgets('subject page: the book opens in place (every size, no sheet)', (t) async {
+  // from Breakpoints.mobile the book opens in place; a phone's small book (`.pf.cmp`) opens in a sheet
+  testWidgets('subject page: the book opens (every size)', (t) async {
     await expectNoLayoutErrors(
       t,
       () => demoSubjectSpace(bookAuto: false),
       act: (t) async {
         await t.tap(bookLabelled('sb_subj_tap_book_hint'));
         await t.pump(const Duration(milliseconds: 400));
-        expect(find.byType(BottomSheet), findsNothing);
+        await t.pump(const Duration(milliseconds: 400));
         expect(bookLabelled('sb_subj_close_book'), findsOneWidget);
       },
     );
@@ -53,7 +54,9 @@ void main() {
       act: (t) async {
         await t.tap(bookLabelled('sb_subj_tap_book_hint'));
         await t.pump(const Duration(milliseconds: 400));
+        await t.pump(const Duration(milliseconds: 400));
         await t.tap(bookLabelled('sb_subj_close_book'));
+        await t.pump(const Duration(milliseconds: 400));
         await t.pump(const Duration(milliseconds: 400));
         expect(bookLabelled('sb_subj_tap_book_hint'), findsOneWidget);
       },
