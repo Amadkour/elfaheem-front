@@ -134,30 +134,77 @@ Future<bool> showParentConsentDialog(BuildContext context, {String? childName, S
   return r == true;
 }
 
-/// A child card's "consent needed" line with its action.
+/// A child card's "consent needed" notice (Pa2Kids `.pa-consent`): a dashed box in the grape tone, the shield and one
+/// sentence, the action under it at the start.
 class ConsentNeededNotice extends StatelessWidget {
-  const ConsentNeededNotice({super.key, required this.onGive, this.busy = false});
+  const ConsentNeededNotice({super.key, required this.onGive, this.busy = false, this.childName});
 
   final VoidCallback onGive;
   final bool busy;
 
+  /// The child's first name for the sentence; null = the generic sentence.
+  final String? childName;
+
   @override
   Widget build(BuildContext context) {
-    return AppTile(
-      icon: Icons.lock_outline_rounded,
-      tone: context.colors.kit.accent(AppAccent.grape),
-      title: _t('تنتظر موافقتك', 'Waiting for your consent'),
-      subtitle: _t('دون السن النظامية: نعرض الألعاب والحفظ والنحو بعد موافقتك.',
-          'Under the legal age: games, Quran and grammar show after you consent.'),
-      trailing: AppButton.primary(
-        key: const ValueKey('consent.give'),
-        label: _t('أعطِ الموافقة', 'Give consent'),
-        size: AppButtonSize.sm,
-        busy: busy,
-        onPressed: busy ? null : onGive,
+    final tone = context.colors.kit.accent(AppAccent.grape);
+    final first = childName?.trim().split(' ').first ?? '';
+    return CustomPaint(
+      foregroundPainter: _DashedBox(tone.color, AppRadius.tile),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.sm),
+        decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.shield_outlined, size: AppIconSize.md, color: tone.ink),
+            AppSpace.gapXs,
+            Expanded(
+              child: Text(
+                first.isEmpty ? 'pa2_consent_notice_generic'.tr : paFmt('pa2_consent_notice', {'name': first}),
+                style: AppType.meta(context).copyWith(color: tone.ink),
+              ),
+            ),
+          ]),
+          AppSpace.gapXs,
+          AppButton.primary(
+            key: const ValueKey('consent.give'),
+            label: _t('أعطِ الموافقة', 'Give consent'),
+            size: AppButtonSize.sm,
+            busy: busy,
+            onPressed: busy ? null : onGive,
+          ),
+        ]),
       ),
     );
   }
+}
+
+/// The dashed edge of the consent notice.
+class _DashedBox extends CustomPainter {
+  _DashedBox(this.color, this.radius);
+
+  final Color color;
+  final double radius;
+
+  static const double _dash = 6, _gap = 4;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(AppBorder.strong / 2);
+    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.strong;
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += _dash + _gap) {
+        canvas.drawPath(m.extractPath(d, d + _dash), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBox old) => old.color != color || old.radius != radius;
 }
 
 /// True for the 403 `consent_required` a child's games / Quran / grammar route answers (D-1371).
@@ -190,14 +237,10 @@ class ConsentRequiredView extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               AppIconBox(icon: Icons.lock_outline_rounded, size: AppDashSize.disc, tone: c.kit.accent(AppAccent.grape)),
               AppSpace.gapSm,
-              Text(_t('نحتاج موافقتك أول', 'We need your consent first'), textAlign: TextAlign.center, style: AppType.pageTitle(context)),
+              Text('pa2_consent_need_title'.tr, textAlign: TextAlign.center, style: AppType.pageTitle(context)),
               AppSpace.gapXs,
               Text(
-                first.isEmpty
-                    ? _t('هذا الطالب دون السن النظامية، فما نعرض بياناته لولي الأمر إلا بعد موافقته. الموافقة تنسجّل مرة وحدة وتقدر تسحبها متى ما بغيت.',
-                        'This student is under the legal age, so their data is shown to a parent only after the parent consents. You give it once and can withdraw it at any time.')
-                    : _t('$first دون السن النظامية، فما نعرض بياناته لولي الأمر إلا بعد موافقته. الموافقة تنسجّل مرة وحدة وتقدر تسحبها متى ما بغيت.',
-                        '$first is under the legal age, so their data is shown to a parent only after the parent consents. You give it once and can withdraw it at any time.'),
+                first.isEmpty ? 'pa2_consent_need_body_generic'.tr : paFmt('pa2_consent_need_body', {'name': first}),
                 textAlign: TextAlign.center,
                 style: AppType.body(context).copyWith(color: c.textMedium),
               ),
@@ -287,11 +330,10 @@ class ParentRevokeSheet extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         AppIconBox(icon: Icons.warning_amber_rounded, size: AppDashSize.disc, tone: context.colors.kit.error),
         AppSpace.gapMd,
-        Text(_t('تسحب موافقتك على متابعة $first؟', 'Withdraw your consent to follow $first?'), style: AppType.pageTitle(context)),
+        Text(paFmt('pa2_revoke_title', {'name': first}), style: AppType.pageTitle(context)),
         AppSpace.gapXs,
         Text(
-          _t('ما راح تشوف ألعاب $first وحفظه ونحوه لين توافق مرة ثانية. الربط يبقى مثل ما هو، وتقدر تشوف التقارير والتنبيهات عادي.',
-              "You will not see $first's games, Quran and grammar until you consent again. The link stays, and reports and alerts work as before."),
+          paFmt('pa2_revoke_body', {'name': first}),
           style: AppType.body(context).copyWith(color: context.colors.textMedium),
         ),
         AppSpace.gapMd,

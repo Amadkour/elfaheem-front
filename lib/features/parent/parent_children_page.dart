@@ -132,6 +132,7 @@ class _ParentChildrenPageState extends State<ParentChildrenPage> {
                 profile: p.profiles[(ch['id'] as num).toInt()],
                 profileLoaded: p.profiles.containsKey((ch['id'] as num).toInt()),
                 unreadAlerts: unread[(ch['id'] as num).toInt()] ?? 0,
+                selected: sel == (ch['id'] as num).toInt(),
               ),
           ]);
         }),
@@ -152,12 +153,15 @@ class _ParentChildrenPageState extends State<ParentChildrenPage> {
 
 /// One child (Pa2Kids `screen=list`): the card in the child's own colour; it opens the child's page.
 class ParentChildCard extends StatelessWidget {
-  const ParentChildCard({super.key, required this.data, required this.profile, required this.profileLoaded, required this.unreadAlerts});
+  const ParentChildCard({super.key, required this.data, required this.profile, required this.profileLoaded, required this.unreadAlerts, this.selected = false});
 
   final Map<String, dynamic> data;
   final DlProfile? profile;
   final bool profileLoaded;
   final int unreadAlerts;
+
+  /// The child the switcher narrowed the list to: the card wears the child's colour as an outline.
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -177,7 +181,7 @@ class ParentChildCard extends StatelessWidget {
             ar0: 'ما فيه دورات', ar1: 'دورة واحدة', ar2: 'دورتين', arFew: '{n} دورات', arMany: '{n} دورة',
             en0: 'no courses', en1: '1 course', en: '{n} courses');
     // Pa2 `.kid`: the child's colour as a band on top, the child's tint fading into the card
-    return AppCard(
+    final card = AppCard(
       onTap: openPage,
       padding: EdgeInsets.zero,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -217,9 +221,9 @@ class ParentChildCard extends StatelessWidget {
               if (!profileLoaded)
                 const Padding(padding: EdgeInsets.symmetric(vertical: AppSpace.md), child: AppSkeletonBox(height: AppSpace.xxxl))
               else if (pr != null)
-                Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.md), child: PaRings(profile: pr)),
+                Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.md), child: PaRings(profile: pr, progressTone: tone)),
               if (needsConsent) ...[
-                ConsentNeededNotice(onGive: () => paGiveConsent(context, id, name, grade)),
+                ConsentNeededNotice(childName: name, onGive: () => paGiveConsent(context, id, name, grade)),
                 const SizedBox(height: AppSpace.sm),
               ],
               ParentChildActions(id: id, name: name, needsConsent: needsConsent),
@@ -233,29 +237,81 @@ class ParentChildCard extends StatelessWidget {
                     AppStatusBadge(label: paFmt('pa_new_alerts_n', {'n': appDigits('$unreadAlerts')}), tone: AppTone.danger),
                 ]),
               ],
+              // Pa2 `.pa-link`: withdrawing the consent is a plain underlined line at the foot of the card
+              if (!needsConsent && ParentChildActions.canRevoke)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: _RevokeLink(id: id, name: name),
+                ),
             ]),
           ),
         ),
       ]),
+    );
+    if (!selected) return card;
+    // the chosen child: an outline in the child's colour over the card (Pa2 `.kid.on`)
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width)),
+        border: Border.all(color: tone.color, width: AppBorder.focus),
+      ),
+      child: card,
+    );
+  }
+}
+
+/// "Withdraw consent" as a text link (D-1371): the server says first whether there is one to withdraw.
+class _RevokeLink extends StatelessWidget {
+  const _RevokeLink({required this.id, required this.name});
+
+  final int id;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        key: ValueKey('consent.revoke.$id'),
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        onTap: () async {
+          final p = context.read<ParentLinkProvider>();
+          if (await revokeParentConsentFlow(context, id, name)) await p.refreshChildrenAndRequests();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppTouch.min),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 1,
+            child: Text('pa_withdraw_consent'.tr,
+                style: AppType.meta(context).copyWith(color: c.danger, decoration: TextDecoration.underline, decorationColor: c.danger)),
+          ),
+        ),
+      ),
     );
   }
 }
 
 /// Progress · attendance · exams as three rings.
 class PaRings extends StatelessWidget {
-  const PaRings({super.key, required this.profile});
+  const PaRings({super.key, required this.profile, this.progressTone});
   final DlProfile profile;
+
+  /// The progress ring's colour (the child's own, Pa2 `.kid`); null = by the value like the other two.
+  final KitTone? progressTone;
 
   @override
   Widget build(BuildContext context) {
     final kit = context.colors.kit;
     KitTone tone(double? v) => v == null ? KitTone(kit.lock, kit.track, context.colors.textMedium) : (v >= 75 ? kit.ok : (v >= 50 ? kit.warn : kit.live));
-    Widget ring(double? v, String label) => Expanded(
+    Widget ring(double? v, String label, {KitTone? own}) => Expanded(
           child: Column(children: [
             AppProgressRing(
               value: (v ?? 0) / 100,
               size: AppDashSize.ring,
-              tone: tone(v),
+              tone: own != null && v != null ? own : tone(v),
               label: v == null ? '—' : null,
               semanticLabel: '$label ${v == null ? '—' : '${v.round()}%'}',
             ),
@@ -264,7 +320,7 @@ class PaRings extends StatelessWidget {
           ]),
         );
     return Row(children: [
-      ring(profile.progress, 'pa_progress'.tr),
+      ring(profile.progress, 'pa_progress'.tr, own: progressTone),
       ring(profile.attendance, 'pa_attendance'.tr),
       ring(profile.examAvg, 'pa_exams'.tr),
     ]);
@@ -278,6 +334,9 @@ class ParentChildActions extends StatelessWidget {
   final int id;
   final String name;
   final bool needsConsent;
+
+  /// Whether a card offers "withdraw consent" at all (some tab it covers is on).
+  static bool get canRevoke => !(gamesOff() && quranOff() && nahwOff());
 
   @override
   Widget build(BuildContext context) {
@@ -302,7 +361,7 @@ class ParentChildActions extends StatelessWidget {
         AppButton.secondary(
           key: ValueKey('parent.games.$id'),
           label: gamesLabel(),
-          icon: Icons.sports_esports_outlined,
+          icon: needsConsent ? Icons.lock_outline_rounded : Icons.sports_esports_outlined,
           size: AppButtonSize.sm,
           onPressed: () => openTab(MaterialPageRoute<void>(
             settings: RouteSettings(name: '/parent/children/$id/games'),
@@ -314,7 +373,7 @@ class ParentChildActions extends StatelessWidget {
         AppButton.secondary(
           key: ValueKey('parent.quran.$id'),
           label: t('القرآن', 'Quran'),
-          icon: Icons.menu_book_rounded,
+          icon: needsConsent ? Icons.lock_outline_rounded : Icons.menu_book_rounded,
           size: AppButtonSize.sm,
           onPressed: () => openTab(MaterialPageRoute<void>(
             settings: RouteSettings(name: '/parent/children/$id/quran'),
@@ -326,23 +385,12 @@ class ParentChildActions extends StatelessWidget {
         AppButton.secondary(
           key: ValueKey('parent.nahw.$id'),
           label: nahwLabel(),
-          icon: Icons.short_text_rounded,
+          icon: needsConsent ? Icons.lock_outline_rounded : Icons.short_text_rounded,
           size: AppButtonSize.sm,
           onPressed: () => openTab(MaterialPageRoute<void>(
             settings: RouteSettings(name: '/parent/children/$id/nahw'),
             builder: (_) => paRole(ParentChildNahwPage(studentId: id, studentName: name)),
           )),
-        ),
-      // withdraw this parent's consent (D-1371): the server says first whether there is one to withdraw
-      if (!needsConsent && !(gamesOff() && quranOff() && nahwOff()))
-        AppButton.ghost(
-          key: ValueKey('consent.revoke.$id'),
-          label: 'pa_withdraw_consent'.tr,
-          size: AppButtonSize.sm,
-          onPressed: () async {
-            final p = context.read<ParentLinkProvider>();
-            if (await revokeParentConsentFlow(context, id, name)) await p.refreshChildrenAndRequests();
-          },
         ),
     ]);
   }
