@@ -59,6 +59,7 @@ class StudentProfileHero extends StatelessWidget {
       title: name.trim().isEmpty ? 'sd_profile_title'.tr : name,
       subtitle: user,
       leading: _Avatar(initial: initial, onEdit: onEdit),
+      leadingWide: 96, // Stu2Profile `.pf-bigav`
       // Stu2Profile: "عدّل" stands on the hero's end side, level with the name, on a phone too
       // a narrow phone or large text keeps the pencil alone, so the name keeps its room
       headAction: onEdit == null
