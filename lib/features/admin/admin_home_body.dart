@@ -273,17 +273,17 @@ String adminHomeHeadline(int waiting, {required bool superAdmin}) {
   if (waiting <= 0) return superAdmin ? 'a1_home_clear_sup'.tr : 'a1_home_clear'.tr;
   return superAdmin
       ? countText(waiting,
-          ar1: 'المنصة شغالة تمام، وشي واحد ينتظر قرارك',
-          ar2: 'المنصة شغالة تمام، وشيئين ينتظرون قرارك',
-          arFew: 'المنصة شغالة تمام، و{n} أشياء تنتظر قرارك',
-          arMany: 'المنصة شغالة تمام، و{n} شي ينتظر قرارك',
+          ar1: 'المنصة تعمل بكفاءة، وأمر واحد ينتظر قرارك',
+          ar2: 'المنصة تعمل بكفاءة، وأمران ينتظران قرارك',
+          arFew: 'المنصة تعمل بكفاءة، و{n} أمور تنتظر قرارك',
+          arMany: 'المنصة تعمل بكفاءة، و{n} أمرًا ينتظر قرارك',
           en1: 'The platform is running well, and one thing waits for you',
           en: 'The platform is running well, and {n} things wait for you')
       : countText(waiting,
-          ar1: 'عندك طلب واحد ينتظر قرارك',
-          ar2: 'عندك طلبين ينتظرون قرارك',
-          arFew: 'عندك {n} طلبات تنتظر قرارك',
-          arMany: 'عندك {n} طلب ينتظر قرارك',
+          ar1: 'لديك طلب واحد ينتظر قرارك',
+          ar2: 'لديك طلبان ينتظران قرارك',
+          arFew: 'لديك {n} طلبات تنتظر قرارك',
+          arMany: 'لديك {n} طلبًا ينتظر قرارك',
           en1: 'One request waits for your decision',
           en: '{n} requests wait for your decision');
 }

@@ -29,6 +29,7 @@ import 'package:flutter/material.dart';
 
 import '../config/app_config.dart';
 import '../config/theme/theme_config_provider.dart';
+import '../core/app_digits.dart';
 import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'app_badges.dart';
@@ -63,8 +64,10 @@ class AppLegendEntry {
 // Numbers and colour maths
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// 1,284 → 1.3K · 4,200,000 → 4.2M · 12 → 12 · 3.456 → 3.5
-String appCompactNumber(num v) {
+/// 1,284 → 1.3K · 4,200,000 → 4.2M · 12 → 12 · 3.456 → 3.5, in the app's digits (Arabic-Indic in Arabic, D-2020).
+String appCompactNumber(num v) => appDigits(_compactLatin(v));
+
+String _compactLatin(num v) {
   final a = v.abs().toDouble();
   final sign = v < 0 ? '-' : '';
   String f(double x, String s) {
