@@ -136,10 +136,14 @@ void main() {
       }),
       StoreOrder.fromJson({'id': 13, 'status': 'failed', 'method': 'points', 'points_spent': 300, 'failure_code': 'declined'}),
     ];
+    const courses = [
+      StoreLibraryCourse(id: '1', title: 'دورة الفيزياء الشاملة للصف الثالث الثانوي مع حلول كاملة', teacher: 'أ. ماجد الشهري الطويل الاسم', toneKey: 'physics', progress: 40),
+      StoreLibraryCourse(id: '2', title: 'Maths', toneKey: 'math'),
+    ];
     for (final tab in [0, 1]) {
       await expectNoLayoutErrors(
         tester,
-        () => StoreLibraryView(tab: tab, items: lib, orders: orders, kept: const {1}, progress: const {2: 0.4}),
+        () => StoreLibraryView(tab: tab, items: lib, courses: courses, orders: orders, kept: const {1}, progress: const {2: 0.4}),
       );
     }
     await expectNoLayoutErrors(tester, () => const StoreLibraryView(tab: 0, items: [], orders: [], keepsFiles: false));
