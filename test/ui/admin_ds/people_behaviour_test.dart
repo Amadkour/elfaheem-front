@@ -18,6 +18,7 @@ import 'package:flutter_education_app/features/admin/admin_users_page.dart';
 import 'package:flutter_education_app/features/admin/admin_view_as_page.dart';
 import 'package:flutter_education_app/features/profile/profile_provider.dart';
 import 'package:flutter_education_app/core/entities/entities_api.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -120,7 +121,7 @@ void main() {
       final auth = await peopleSetUp(api);
       await tester.pumpWidget(peopleProviders(auth, layoutHost(const AdminUsersPage(role: 'student', embedded: true), scale: 1)));
       await pumpFrames(tester);
-      expect(find.byIcon(Icons.more_vert_rounded), findsWidgets); // the row's menu: Open, View as (redesign)
+      expect(find.byWidgetPredicate((w) => w is KitLineIcon && w.glyph == 'moreh'), findsWidgets); // the row's menu: Open, View as (the kit's boxed line icon, K7)
       await tester.tap(find.text('سارة أحمد 1').first);
       await pumpFrames(tester);
       expect(api.calls.map((c) => c.path), contains('/api/v1/entities/students/100'));
