@@ -168,7 +168,7 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
   }
 
   bool get _splitWanted =>
-      context.read<MyAuthProvider>().currentUser?.role == 'student' && MediaQuery.sizeOf(context).width >= 900;
+      const {'student', 'teacher'}.contains(context.read<MyAuthProvider>().currentUser?.role) && MediaQuery.sizeOf(context).width >= 900;
 
   Future<void> _action(HubRow r, HubAction a) async {
     final to = statusAfter(a);
@@ -284,7 +284,7 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
               teacher: teacher,
               student: student,
               openKey: _open?.key,
-              detail: student && _open != null
+              detail: (student || teacher) && _open != null
                   ? ChangeNotifierProvider<ComplaintProvider>(
                       key: ValueKey('chub.detail.${_open!.id}'),
                       create: (_) => ComplaintProvider(),

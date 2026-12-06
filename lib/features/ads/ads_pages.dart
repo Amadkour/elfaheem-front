@@ -588,6 +588,36 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
   return saved;
 }
 
+/// An ad without a picture in a list row: a gradient of the ad's own accent with its title (Tea2Money ads).
+class _AdThumb extends StatelessWidget {
+  const _AdThumb({required this.ad});
+
+  final Map<String, dynamic> ad;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final accents = AppAccent.values;
+    final fill = c.kit.accent(accents[asInt(ad['id']).abs() % accents.length]).color;
+    final ink = appInkOnFill(context, fill);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.chip),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [fill, Color.lerp(fill, c.kit.deep, .3)!]),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.xs),
+          child: Align(
+            alignment: AlignmentDirectional.bottomStart,
+            child: Text('${ad['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The live preview of a new ad (Tea2Money adnew): the title and the line on the brand field.
 class _AdPreview extends StatelessWidget {
   const _AdPreview({required this.title, required this.body});
@@ -1209,7 +1239,11 @@ class _TeacherAdTile extends StatelessWidget {
     final thumb = InkWell(
       onTap: onEdit,
       borderRadius: BorderRadius.circular(AppRadius.chip),
-      child: SizedBox(width: AppWidth.chip * .8, height: AppWidth.chip * .5, child: AdCard(ad: ad, compact: true)),
+      child: SizedBox(
+        width: AppWidth.chip * .8,
+        height: AppWidth.chip * .5,
+        child: '${ad['media_url'] ?? ''}'.isNotEmpty && ad['media_type'] == 'image' ? AdCard(ad: ad, compact: true) : _AdThumb(ad: ad),
+      ),
     );
     return Container(
       padding: const EdgeInsets.all(AppSpace.sm),

@@ -55,6 +55,56 @@ class StoreItemStatusBadge extends StatelessWidget {
   Widget build(BuildContext context) => AppStatusBadge(label: storeStatusLabel(status), tone: storeStatusTone(status), dense: true);
 }
 
+/// The cover in the editor (Tea2Money store): the image, or a gradient with the title; Change cover under it.
+class StoreCoverPreview extends StatelessWidget {
+  const StoreCoverPreview({super.key, this.url, required this.title, this.busy = false, this.onPick, this.onRemove});
+  final String? url;
+  final String title;
+  final bool busy;
+  final VoidCallback? onPick, onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final has = url != null && url!.isNotEmpty;
+    final face = ClipRRect(
+      borderRadius: AppRadius.chipAll,
+      child: AspectRatio(
+        aspectRatio: 3 / 4,
+        child: has
+            ? Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: c.inputBg))
+            : DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [set.a, c.kit.deep]),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpace.sm),
+                  child: Align(
+                    alignment: AlignmentDirectional.bottomStart,
+                    child: Text(title,
+                        maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ),
+      ),
+    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      face,
+      AppSpace.gapXs,
+      AppButton.secondary(
+        key: const ValueKey('store.cover'),
+        label: has ? t('تغيير الغلاف', 'Change cover') : t('اختر صورة', 'Choose image'),
+        icon: Icons.image_rounded,
+        busy: busy,
+        size: AppButtonSize.sm,
+        onPressed: onPick,
+      ),
+      if (onRemove != null) AppButton.ghost(label: t('إزالة', 'Remove'), size: AppButtonSize.sm, onPressed: onRemove),
+    ]);
+  }
+}
+
 /// The cover thumbnail (a drawn placeholder without one).
 class StoreCoverThumb extends StatelessWidget {
   const StoreCoverThumb({super.key, this.url, this.width = 56});
@@ -367,40 +417,94 @@ class _StoreItemFormState extends State<StoreItemForm> {
       ],
       AppSpace.gapMd,
 
-      // ── what it is ──
-      AppSectionCard(
-        title: t('البيانات', 'Details'),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AppField(controller: _d.titleAr, label: t('العنوان بالعربية', 'Title (Arabic)'), maxLength: 200, onChanged: (_) => _set(() {})),
+      // ── Tea2Money store: the titles beside the cover, the descriptions, then type · price · points ──
+      LayoutBuilder(builder: (context, box) {
+        final wide = box.maxWidth >= 560;
+        Widget cols(List<Widget> kids) => wide
+            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (var i = 0; i < kids.length; i++) ...[if (i > 0) AppSpace.gapSm, Expanded(child: kids[i])],
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = 0; i < kids.length; i++) ...[if (i > 0) AppSpace.gapSm, kids[i]],
+              ]);
+        final titles = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          AppField(controller: _d.titleAr, label: t('العنوان بالعربي', 'Title (Arabic)'), maxLength: 200, onChanged: (_) => _set(() {})),
           AppSpace.gapSm,
-          AppField(controller: _d.titleEn, label: t('العنوان بالإنجليزية', 'Title (English)'), ltr: true, maxLength: 200, onChanged: (_) => _set(() {})),
+          AppField(controller: _d.titleEn, label: t('العنوان بالإنجليزي', 'Title (English)'), ltr: true, maxLength: 200, onChanged: (_) => _set(() {})),
+        ]);
+        final cover = StoreCoverPreview(
+          url: _d.coverUrl,
+          title: _d.titleAr.text.trim().isEmpty ? (it?.title ?? '') : _d.titleAr.text.trim(),
+          busy: _coverBusy,
+          onPick: _coverBusy ? null : _cover,
+          onRemove: _d.coverUrl == null ? null : () => _set(() => _d.coverUrl = null),
+        );
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (wide)
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: titles),
+              AppSpace.gapMd,
+              SizedBox(width: AppWidth.chip * .8, child: cover),
+            ])
+          else ...[titles, AppSpace.gapSm, cover],
           AppSpace.gapSm,
-          AppField(controller: _d.descAr, label: t('الوصف بالعربية', 'Description (Arabic)'), maxLines: 4),
+          cols([
+            AppField(controller: _d.descAr, label: t('الوصف بالعربي', 'Description (Arabic)'), maxLines: 4),
+            AppField(controller: _d.descEn, label: t('الوصف بالإنجليزي', 'Description (English)'), ltr: true, maxLines: 4),
+          ]),
           AppSpace.gapSm,
-          AppField(controller: _d.descEn, label: t('الوصف بالإنجليزية', 'Description (English)'), ltr: true, maxLines: 4),
-          AppSpace.gapSm,
-          AppDropdown<String>(
-            value: _d.kind,
-            decoration: InputDecoration(labelText: t('النوع', 'Type')),
-            items: [for (final k in kStoreKinds) DropdownMenuItem(value: k, child: Text(storeKindLabel(k)))],
-            onChanged: (v) => _set(() => _d.kind = v ?? _d.kind),
-          ),
-          if (widget.categories.isNotEmpty) ...[
-            AppSpace.gapSm,
-            AppDropdown<int?>(
-              value: widget.categories.any((x) => x.id == _d.categoryId) ? _d.categoryId : null,
-              decoration: InputDecoration(labelText: t('التصنيف (اختياري)', 'Category (optional)')),
-              items: [
-                DropdownMenuItem<int?>(value: null, child: Text(t('بدون', 'None'))),
-                for (final x in widget.categories) DropdownMenuItem<int?>(value: x.id, child: Text(x.name, overflow: TextOverflow.ellipsis)),
-              ],
-              onChanged: (v) => _set(() => _d.categoryId = v),
+          cols([
+            AppDropdown<String>(
+              value: _d.kind,
+              decoration: InputDecoration(labelText: t('النوع', 'Type')),
+              items: [for (final k in kStoreKinds) DropdownMenuItem(value: k, child: Text(storeKindLabel(k)))],
+              onChanged: (v) => _set(() => _d.kind = v ?? _d.kind),
             ),
-          ],
+            AppField(
+              controller: _d.price,
+              label: t('السعر${it == null || it.currency.isEmpty ? '' : ' (${currencySymbolFor(it.currency)})'}', 'Price${it == null || it.currency.isEmpty ? '' : ' (${it.currency})'}'),
+              helper: t('0 = مجاني. تُحسب الضريبة حسب إعداد الدولة.', '0 = free. VAT follows the country setting.'),
+              ltr: true,
+              keyboard: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: moneyChars,
+              onChanged: (_) => _set(() {}),
+            ),
+            AppField(
+              controller: _d.points,
+              label: t('السعر بالنقاط (اختياري)', 'Points price (optional)'),
+              ltr: true,
+              keyboard: TextInputType.number,
+              inputFormatters: digits,
+            ),
+          ]),
           AppSpace.gapSm,
-          AppField(controller: _d.pages, label: t('عدد الصفحات (اختياري)', 'Pages (optional)'), ltr: true, keyboard: TextInputType.number, inputFormatters: digits),
-        ]),
-      ),
+          cols([
+            if (widget.categories.isNotEmpty)
+              AppDropdown<int?>(
+                value: widget.categories.any((x) => x.id == _d.categoryId) ? _d.categoryId : null,
+                decoration: InputDecoration(labelText: t('التصنيف (اختياري)', 'Category (optional)')),
+                items: [
+                  DropdownMenuItem<int?>(value: null, child: Text(t('بدون', 'None'))),
+                  for (final x in widget.categories) DropdownMenuItem<int?>(value: x.id, child: Text(x.name, overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) => _set(() => _d.categoryId = v),
+              ),
+            AppField(controller: _d.pages, label: t('عدد الصفحات (اختياري)', 'Pages (optional)'), ltr: true, keyboard: TextInputType.number, inputFormatters: digits),
+          ]),
+          AppSwitchTile(
+            title: t('معفى من ضريبة القيمة المضافة', 'VAT exempt'),
+            subtitle: t('مثل الكتب في بعض الدول.', 'Like books in some countries.'),
+            value: _d.vatExempt,
+            onChanged: (v) => _set(() => _d.vatExempt = v),
+          ),
+          if (it != null && it.price.vatPercent > 0 && !it.vatExempt)
+            Text(
+              t('يدفع الطالب ${money(it.price.gross, it.price.currency)} (منها ضريبة ${money(it.price.vat, it.price.currency)})',
+                  'The student pays ${money(it.price.gross, it.price.currency)} (VAT ${money(it.price.vat, it.price.currency)})'),
+              style: AppType.meta(context),
+            ),
+        ]);
+      }),
       AppSpace.gapMd,
 
       // ── who it is for ──
@@ -443,66 +547,6 @@ class _StoreItemFormState extends State<StoreItemForm> {
               onChanged: (v) => _set(() => _d.subjectId = v),
             ),
           ],
-        ]),
-      ),
-      AppSpace.gapMd,
-
-      // ── price ──
-      AppSectionCard(
-        title: t('السعر', 'Price'),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AppField(
-            controller: _d.price,
-            label: t('السعر${it == null || it.currency.isEmpty ? '' : ' (${it.currency})'}', 'Price${it == null || it.currency.isEmpty ? '' : ' (${it.currency})'}'),
-            helper: t('0 = مجاني. تُحسب الضريبة حسب إعداد الدولة.', '0 = free. VAT follows the country setting.'),
-            ltr: true,
-            keyboard: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: moneyChars,
-            onChanged: (_) => _set(() {}),
-          ),
-          AppSpace.gapSm,
-          AppField(
-            controller: _d.points,
-            label: t('السعر بالنقاط (اختياري)', 'Points price (optional)'),
-            ltr: true,
-            keyboard: TextInputType.number,
-            inputFormatters: digits,
-          ),
-          AppSwitchTile(
-            title: t('معفى من ضريبة القيمة المضافة', 'VAT exempt'),
-            subtitle: t('مثل الكتب في بعض الدول.', 'Like books in some countries.'),
-            value: _d.vatExempt,
-            onChanged: (v) => _set(() => _d.vatExempt = v),
-          ),
-          if (it != null && it.price.vatPercent > 0 && !it.vatExempt)
-            Text(
-              t('يدفع الطالب ${money(it.price.gross, it.price.currency)} (منها ضريبة ${money(it.price.vat, it.price.currency)})',
-                  'The student pays ${money(it.price.gross, it.price.currency)} (VAT ${money(it.price.vat, it.price.currency)})'),
-              style: AppType.meta(context),
-            ),
-        ]),
-      ),
-      AppSpace.gapMd,
-
-      // ── cover ──
-      AppSectionCard(
-        title: t('الغلاف', 'Cover'),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          StoreCoverThumb(url: _d.coverUrl, width: 72),
-          AppSpace.gapMd,
-          Expanded(
-            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              AppButton.secondary(
-                label: _d.coverUrl == null ? t('اختر صورة', 'Choose image') : t('تغيير', 'Change'),
-                icon: Icons.image_rounded,
-                busy: _coverBusy,
-                size: AppButtonSize.sm,
-                onPressed: _coverBusy ? null : _cover,
-              ),
-              if (_d.coverUrl != null)
-                AppButton.ghost(label: t('إزالة', 'Remove'), size: AppButtonSize.sm, onPressed: () => _set(() => _d.coverUrl = null)),
-            ]),
-          ),
         ]),
       ),
       AppSpace.gapMd,

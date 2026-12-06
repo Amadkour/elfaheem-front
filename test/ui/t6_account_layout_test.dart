@@ -1,7 +1,6 @@
 // T6 (teacher account and money): the new plain-value widgets draw without overflow at 320x640 and 1400x900, ar/en,
 // textScaler 1.3.
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppAccent;
 import 'package:flutter_education_app/features/profile/teacher/t2b_account.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2b_edit_side.dart';
 import 'package:flutter_test/flutter_test.dart';

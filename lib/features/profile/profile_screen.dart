@@ -14,6 +14,7 @@ library;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/attention/attention_service.dart' show AttentionTabs;
 import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/design/calendar_entry.dart';
 import 'package:flutter_education_app/core/offline/offline_video_service.dart';
@@ -605,6 +606,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
             icon: Icons.fact_check_outlined,
             title: t('الاختبارات', 'Exams'),
             meta: 't2_acc_exams_meta'.tr,
+            badgeTab: AttentionTabs.teacherTodo,
             onTap: () => _push(deferredExamHub()),
           ),
           T2bShortcut(
