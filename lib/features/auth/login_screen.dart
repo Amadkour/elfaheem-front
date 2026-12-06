@@ -22,6 +22,8 @@ import 'google_auth_flow.dart';
 import 'mfa.dart';
 import 'mfa_verify_screen.dart';
 import 'register_screen.dart';
+import 'kid_code/kid_code_api.dart' show kKidCodeFeature;
+import 'kid_code/kid_code_screen.dart';
 import 'username.dart' show IdentifierIconData;
 import '../../utils/widget/parent_component.dart';
 import '../org/org_application_screen.dart';
@@ -283,6 +285,17 @@ class _LoginScreenState extends State<LoginScreen> {
             const GoogleAuthSection(joining: true, smallIcon: true),
             const SizedBox(height: AppSpace.md),
 
+            // ── A child with the parent's code signs in the first time with it (kid entry, D-1922) ─
+            ParentComponent(
+              featureKey: kKidCodeFeature,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.md),
+                child: KidCodeEntryTile(
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KidCodeScreen())),
+                ),
+              ),
+            ),
+
             // ── New here? Create an account (the child's parent code lives on the join page now, D-1922) ─
             Wrap(
               alignment: WrapAlignment.center,
@@ -293,6 +306,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   label: 'sa_login_create'.tr,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
                 ),
+                if (guestEnabled) _QuietLink(label: 'sa_login_guest'.tr, onTap: () => startGuest(Navigator.of(context))),
               ],
             ),
 
@@ -302,7 +316,6 @@ class _LoginScreenState extends State<LoginScreen> {
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (guestEnabled) _QuietLink(label: 'sa_login_guest'.tr, onTap: () => startGuest(Navigator.of(context))),
                 // the public check (D-420): no account, no authenticated call
                 ParentComponent(
                   featureKey: kCertVerifyFeature,

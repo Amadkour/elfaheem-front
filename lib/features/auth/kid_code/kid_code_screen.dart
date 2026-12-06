@@ -303,7 +303,7 @@ class _KidCodeBoxesState extends State<KidCodeBoxes> {
       const gap = AppSpace.xs;
       const groupGap = AppSpace.md;
       final w = ((box.maxWidth - 4 * gap - groupGap) / 6).clamp(0.0, AppTouch.primary);
-      final h = AppTouch.primary + AppSpace.xs;
+      final h = AppTouch.primary + AppSpace.xxs;
       return ListenableBuilder(
         listenable: widget.controller,
         builder: (context, _) {

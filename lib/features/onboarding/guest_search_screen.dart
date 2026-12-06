@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 import '../../config/app_config.dart';
 import '../../config/theme/theme_config_provider.dart';
 import '../../core/plural.dart';
+import '../../design/app_area.dart' show AppAreaScope;
+import '../../design/app_charts.dart' show appInk;
 import '../../design/app_kit.dart';
 import '../../design/app_language_switch.dart' show switchAppLanguage;
 import '../../design/motion/motion.dart' show AppJelly;
@@ -194,23 +196,28 @@ class _GuestSearchScreenState extends State<GuestSearchScreen> {
             spacing: AppSpace.xxs,
             children: [
               Text('sa_gs_have'.tr, style: AppType.label(context).copyWith(color: c.textMedium)),
-              AppButton.ghost(
-                key: const ValueKey('guest_search.login'),
-                label: 'sa_gs_login'.tr,
-                size: AppButtonSize.sm,
-                onPressed: () => _go('/login', widget.onLogin),
-              ),
+              _textLink(context, const ValueKey('guest_search.login'), 'sa_gs_login'.tr, () => _go('/login', widget.onLogin)),
               ExcludeSemantics(child: Text('•', style: AppType.meta(context).copyWith(color: c.textLight))),
-              AppButton.ghost(
-                key: const ValueKey('guest_search.register'),
-                label: 'sa_gs_create'.tr,
-                size: AppButtonSize.sm,
-                onPressed: () => _go('/register', widget.onRegister),
-              ),
+              _textLink(context, const ValueKey('guest_search.register'), 'sa_gs_create'.tr, () => _go('/register', widget.onRegister)),
             ],
           ),
         ]),
       ),
+    );
+  }
+
+  /// The design's plain link: the area's ink, bold, no outline.
+  Widget _textLink(BuildContext context, Key key, String label, VoidCallback onTap) {
+    final ink = appInk(context, AppAreaScope.of(context).ink);
+    return TextButton(
+      key: key,
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(AppTouch.min, AppTouch.min),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+        foregroundColor: ink,
+      ),
+      child: Text(label, style: AppType.bodyStrong(context).copyWith(color: ink)),
     );
   }
 
