@@ -15,7 +15,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_motion_kit.dart' show AppFlipIn, AppCountUp, AppDrawIn, AppFill;
+import 'package:flutter_education_app/design/app_motion_kit.dart' show AppFlipIn;
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeIconButton;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -34,14 +34,9 @@ import 'package:flutter_education_app/features/exams/legacy/student/student_exam
 
 String _level(double v) => anLevel(v);
 
-Color _scoreColor(BuildContext c, double v) => anScoreColor(c, v);
-
 String _fmt(String key, Map<String, Object?> params) => anFmt(key, params);
 
 bool _isPresent(FullAttendance r) => anIsPresent(r);
-
-/// Tabular figures: a column of numbers keeps its width while it changes.
-const _tabular = [FontFeature.tabularFigures()];
 
 // ══════════════════════════════════════════════════════════════════════════════
 // Entry
@@ -353,7 +348,6 @@ class _OverviewTab extends StatelessWidget {
     if (prov.loadingAtt && prov.loadingExams) {
       return const AppListSkeleton();
     }
-    final c = context.colors;
     final insights = _insights(context);
 
     return AppRefresh(
@@ -414,35 +408,6 @@ class _OverviewTab extends StatelessWidget {
   }
 }
 
-/// One session of the attendance timeline: a small square, emerald with a check or danger with a cross.
-class _AttendanceCell extends StatelessWidget {
-  const _AttendanceCell({required this.record});
-
-  final FullAttendance record;
-
-  static const double _size = AppSpace.lg;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final present = _isPresent(record);
-    final fill = present ? c.success : c.danger;
-    return Tooltip(
-      message: record.sessions.name,
-      child: Container(
-        width: _size,
-        height: _size,
-        decoration: BoxDecoration(color: fill, borderRadius: AppRadius.chipAll),
-        child: Icon(
-          present ? Icons.check_rounded : Icons.close_rounded,
-          size: AppIconSize.xs,
-          color: appInkOnFill(context, fill),
-        ),
-      ),
-    );
-  }
-}
-
 class _Insight extends StatelessWidget {
   final IconData icon;
   final Color color;
@@ -474,90 +439,6 @@ class _Insight extends StatelessWidget {
         ),
       ),
     ]),
-    );
-  }
-}
-
-/// The exams as columns that grow once (AppDrawIn): emerald passed, danger below the mark, the score on top.
-class _ScoresChart extends StatelessWidget {
-  final List<StudentExamSummary> exams;
-  const _ScoresChart({required this.exams});
-
-  /// The tallest column.
-  static const double _maxBar = 112;
-
-  /// The shortest drawn column (a 0 % still shows a stub).
-  static const double _minBar = 6;
-
-  /// The two lines of the exam's name under its column.
-  static const double _nameHeight = 32;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final items = exams
-        .where((e) => e.attempted && e.percentage != null)
-        .take(8)
-        .toList();
-    if (items.isEmpty) return const SizedBox.shrink();
-
-    return AppDrawIn(
-      builder: (context, t) => SizedBox(
-        height: _maxBar + _nameHeight + AppSpace.xl,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            for (final e in items)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-                  child: Builder(builder: (_) {
-                    final pct = e.percentage!.clamp(0, 100).toDouble();
-                    final color = e.passed == false ? c.danger : c.success;
-                    final h = pct / 100 * _maxBar * t;
-                    return Semantics(
-                      label: '${e.examName} ${pct.round()}%',
-                      child: ExcludeSemantics(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Text(
-                              '${pct.round()}',
-                              style: AppType.label(context).copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: appInkOn(context, color, c.cardBg),
-                                fontFeatures: _tabular,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpace.xxs),
-                            Container(
-                              height: h < _minBar ? _minBar : h,
-                              decoration: BoxDecoration(
-                                color: color,
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.chip)),
-                              ),
-                            ),
-                            const SizedBox(height: AppSpace.xs),
-                            SizedBox(
-                              height: _nameHeight,
-                              child: Text(
-                                e.examName,
-                                maxLines: 2,
-                                textAlign: TextAlign.center,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppType.meta(context),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -610,168 +491,6 @@ class _AttendanceTabState extends State<_AttendanceTab> {
       ),
     );
   }
-}
-
-class _AttendanceSummaryCard extends StatelessWidget {
-  final int present, total;
-  final double rate;
-  const _AttendanceSummaryCard(
-      {required this.present, required this.total, required this.rate});
-
-  static const double _ring = 92;
-  static const double _stroke = 9;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final color = _scoreColor(context, rate);
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpace.lg),
-      child: Row(children: [
-        SizedBox(
-          width: _ring,
-          height: _ring,
-          child: Stack(alignment: Alignment.center, children: [
-            AppFill(
-              value: (rate / 100).clamp(0.0, 1.0),
-              duration: const Duration(milliseconds: 800),
-              builder: (_, v) => SizedBox.expand(
-                child: CircularProgressIndicator(
-                  value: v,
-                  strokeWidth: _stroke,
-                  strokeCap: StrokeCap.round,
-                  backgroundColor: appTintOn(context, color),
-                  color: color,
-                ),
-              ),
-            ),
-            AppCountUp(
-              '${rate.toStringAsFixed(0)}%',
-              memoryKey: 'course_report.attendance',
-              style: AppType.figure(context).copyWith(fontFeatures: _tabular),
-            ),
-          ]),
-        ),
-        AppSpace.gapLg,
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('sa_total_attendance'.tr, style: AppType.section(context)),
-            AppSpace.gapSm,
-            _BarRow('attending'.tr, present, total, c.success),
-            AppSpace.gapXs,
-            _BarRow('did_not_attend'.tr, total - present, total, c.danger),
-          ]),
-        ),
-      ]),
-    );
-  }
-}
-
-class _BarRow extends StatelessWidget {
-  final String label;
-  final int value, total;
-  final Color color;
-  const _BarRow(this.label, this.value, this.total, this.color);
-
-  /// The label column's bounds (a short label stays short, a long one ellipsizes).
-  static const double _labelMin = 34, _labelMax = 110;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => Row(children: [
-    ConstrainedBox(
-        // a narrow card (a phone's half-width tile at large text) gives the label at most 40 % of the row
-        constraints: BoxConstraints(minWidth: _labelMin, maxWidth: (box.maxWidth * .4).clamp(_labelMin, _labelMax)),
-        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
-    AppSpace.gapXs,
-    Expanded(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        child: AppFill(
-          value: total == 0 ? 0 : value / total,
-          builder: (_, v) => LinearProgressIndicator(
-            value: v,
-            backgroundColor: appTintOn(context, color),
-            color: color,
-            minHeight: AppSpace.xs,
-          ),
-        ),
-      ),
-    ),
-    AppSpace.gapXs,
-    Text('$value', style: AppType.row(context).copyWith(fontWeight: FontWeight.w600, fontFeatures: _tabular)),
-  ]));
-}
-
-class _AttendanceTile extends StatelessWidget {
-  final FullAttendance record;
-  const _AttendanceTile({required this.record});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final present = _isPresent(record);
-    final color = present ? c.success : c.danger;
-    final tint = appTintOn(context, color);
-    final duration =
-    record.attendance.isNotEmpty ? record.attendance.first.duration : null;
-
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpace.xs),
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.sm),
-      child: Row(children: [
-        Container(
-          width: AppTouch.min - AppSpace.xs,
-          height: AppTouch.min - AppSpace.xs,
-          decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-          child: Icon(
-            present ? Icons.check_circle_rounded : Icons.cancel_rounded,
-            color: appInkOn(context, color, tint),
-            size: AppIconSize.lg,
-          ),
-        ),
-        AppSpace.gapSm,
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(record.sessions.name,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-              if (record.sessions.scheduledAt != null) ...[
-                const SizedBox(height: AppSpace.xxs),
-                AnalyticsFact(icon: Icons.calendar_today_rounded, text: _fmtDate(record.sessions.scheduledAt!)),
-              ],
-            ],
-          ),
-        ),
-        AppSpace.gapXs,
-        Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            AppStatusBadge(label: present ? 'present'.tr : 'absent'.tr, tone: present ? AppTone.success : AppTone.danger),
-            if (duration != null) ...[
-              const SizedBox(height: AppSpace.xxs),
-              Text('$duration ${'minutes'.tr}', style: AppType.meta(context)),
-            ],
-          ],
-        ),
-      ]),
-    );
-  }
-
-  String _fmtDate(DateTime d) =>
-      '${_weekday(d.weekday)}  ${d.day}/${d.month}/${d.year}';
-
-  String _weekday(int w) => [
-    '',
-    'day_monday'.tr,
-    'day_tuesday'.tr,
-    'day_wednesday'.tr,
-    'day_thursday'.tr,
-    'day_friday'.tr,
-    'day_saturday'.tr,
-    'day_sunday'.tr,
-  ][w];
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -849,102 +568,6 @@ class _ExamsTabState extends State<_ExamsTab> {
       ),
     );
   }
-}
-
-class _ExamTile extends StatelessWidget {
-  final StudentExamSummary exam;
-  const _ExamTile({required this.exam});
-
-  AppTone get _tone => exam.passed == true
-      ? AppTone.success
-      : exam.passed == false
-      ? AppTone.danger
-      : AppTone.neutral;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final tone = _tone;
-    final color = appToneColor(context, tone);
-    final tint = appToneTint(context, tone);
-    final hasScore = exam.attempted && exam.percentage != null;
-
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: AppTouch.min - AppSpace.xs,
-            height: AppTouch.min - AppSpace.xs,
-            decoration: BoxDecoration(color: tint, borderRadius: AppRadius.chipAll),
-            child: Icon(Icons.quiz_rounded, color: appToneInk(context, tone), size: AppIconSize.md),
-          ),
-          AppSpace.gapSm,
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(exam.examName, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-              const SizedBox(height: AppSpace.xxs),
-              Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xxs, children: [
-                AnalyticsFact(icon: Icons.timer_outlined, text: '${exam.duration ?? 0} ${'minutes'.tr}'),
-                if (exam.startDate != null)
-                  AnalyticsFact(icon: Icons.calendar_today_outlined, text: _fmtDate(exam.startDate!)),
-              ]),
-            ]),
-          ),
-          AppSpace.gapXs,
-          Flexible(child: AppStatusBadge(label: exam.statusLabel, tone: tone)),
-        ]),
-        if (hasScore) ...[
-          AppSpace.gapMd,
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('exam_grade'.tr, style: AppType.meta(context)),
-                    Text(
-                      '${exam.marksObtained?.toStringAsFixed(0) ?? '-'} / ${exam.totalMarks?.toStringAsFixed(0) ?? '-'}',
-                      textDirection: TextDirection.ltr, // "18 / 20" reads the same in Arabic
-                      style: AppType.figure(context).copyWith(fontFeatures: _tabular),
-                    ),
-                  ],
-                ),
-              ),
-              Text(
-                '${exam.percentage!.toStringAsFixed(1)}%',
-                style: AppType.figureLarge(context).copyWith(color: appInkOn(context, color, c.cardBg)),
-              ),
-            ],
-          ),
-          AppSpace.gapXs,
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            child: AppFill(
-              value: (exam.percentage! / 100).clamp(0.0, 1.0),
-              builder: (_, v) => LinearProgressIndicator(
-                value: v,
-                backgroundColor: tint,
-                color: color,
-                minHeight: AppSpace.xs,
-              ),
-            ),
-          ),
-        ] else if (!exam.attempted) ...[
-          AppSpace.gapSm,
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.sm),
-            decoration: BoxDecoration(color: c.inputBg, borderRadius: AppRadius.controlAll),
-            child: Text('sa_exam_not_taken_yet'.tr, textAlign: TextAlign.center, style: AppType.meta(context)),
-          ),
-        ],
-      ]),
-    );
-  }
-
-  String _fmtDate(DateTime d) => '${d.day}/${d.month}/${d.year}';
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -1083,35 +706,14 @@ class _MarksTab extends StatelessWidget {
 /// A section of the overview: the editorial heading on the canvas (its own 32 / 12 rhythm), the content on paper.
 class _Section extends StatelessWidget {
   final String title;
-  final Widget? trailing;
   final Widget child;
-  const _Section({required this.title, required this.child, this.trailing});
+  const _Section({required this.title, required this.child});
 
   @override
   Widget build(BuildContext context) => AppSection(
     title: title,
-    trailing: trailing,
     child: AppCard(child: child),
   );
-}
-
-/// A chart's key: a dot of each colour and its word.
-class _Legend extends StatelessWidget {
-  const _Legend({required this.items});
-
-  final List<(Color, String)> items;
-
-  static const double _dot = AppSpace.xs;
-
-  @override
-  Widget build(BuildContext context) => Wrap(alignment: WrapAlignment.end, spacing: AppSpace.sm, runSpacing: AppSpace.xxs, children: [
-    for (final (color, label) in items)
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: _dot, height: _dot, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        const SizedBox(width: AppSpace.xxs),
-        Text(label, style: AppType.meta(context)),
-      ]),
-  ]);
 }
 
 /// One session of the attendance grid (Stu2Analysis `.an-att`): its name, the mark and the word, tinted by the status.

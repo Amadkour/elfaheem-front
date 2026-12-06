@@ -399,32 +399,6 @@ class _CourseDetail extends StatelessWidget {
   );
 }
 
-class _ExamRow extends StatelessWidget {
-  const _ExamRow({required this.exam});
-
-  final DlExam exam;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(children: [
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(exam.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: anText(13.5, w: FontWeight.w700, c: c.textDark)),
-          const SizedBox(height: 2),
-          Text(exam.attempts == 0 ? 'dl_not_attempted'.tr : '${exam.attempts} ${'dl_attempts'.tr}', style: anText(11, c: c.textLight)),
-        ]),
-      ),
-      if (exam.passed != null)
-        Padding(
-          padding: const EdgeInsetsDirectional.only(end: 10),
-          child: AnTag(exam.passed! ? 'dl_passed'.tr : 'dl_not_passed'.tr, exam.passed! ? c.success : c.danger),
-        ),
-      Text(exam.best == null ? '–' : '${dlFmt(exam.best)}%', style: anText(15, w: FontWeight.w800, c: anScoreColor(context, exam.best))),
-    ]);
-  }
-}
-
 String _markText(double v, double max) => AppConfig.lang == 'ar' ? '${appDigits(dlFmt(v))} من ${appDigits(dlFmt(max))}' : '${dlFmt(v)} of ${dlFmt(max)}';
 
 /// One line of the profile cards (Stu2Analysis `.an-pr`): the name, a bar, the figure.
