@@ -17,10 +17,10 @@ import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/rag/chat/bot_face.dart';
 import 'package:flutter_education_app/features/rag/rag_chat.dart';
 
-/// The assistant's mark: the sparkle in emerald ink inside a circle of [size] — the emerald tint on the canvas, a
-/// paper disc with a hairline on a tinted block ([onBlock]). Decorative: excluded from semantics.
+/// The assistant's mark: the design's face ([BotFace]) at [size]. Decorative: excluded from semantics.
 class RagAssistantMark extends StatelessWidget {
   const RagAssistantMark({super.key, this.size = AppIconSize.xl, this.onBlock = false});
 
@@ -28,23 +28,7 @@ class RagAssistantMark extends StatelessWidget {
   final bool onBlock;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final well = onBlock ? c.cardBg : Color.alphaBlend(c.primaryTint, c.background);
-    return ExcludeSemantics(
-      child: SizedBox.square(
-        dimension: size,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: well,
-            shape: BoxShape.circle,
-            border: onBlock ? Border.all(color: c.divider, width: AppBorder.hairline) : null,
-          ),
-          child: Icon(Icons.auto_awesome_rounded, size: size / 2, color: appInk(context, c.primary)),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => BotFace(size: size, glow: size >= AppTouch.min);
 }
 
 /// Questions to tap. [card]: on one paper card (the empty chat's starters); else bare rows under an answer (its
@@ -187,7 +171,7 @@ class _RagSourcesState extends State<RagSources> {
             ? const SizedBox(width: double.infinity)
             : Padding(
                 padding: const EdgeInsets.only(top: AppSpace.xxs),
-                child: _QuotePanel(
+                child: RagQuotePanel(
                   key: ValueKey('rag.quote.$_open'),
                   citation: open,
                   onFollow: () {
@@ -284,8 +268,8 @@ class RagSourceChip extends StatelessWidget {
 }
 
 /// The opened source: its title, the quoted passage and, for a curated source with a page, the link to it.
-class _QuotePanel extends StatelessWidget {
-  const _QuotePanel({super.key, required this.citation, required this.onFollow});
+class RagQuotePanel extends StatelessWidget {
+  const RagQuotePanel({super.key, required this.citation, required this.onFollow});
 
   final RagCitation citation;
   final VoidCallback onFollow;

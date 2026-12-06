@@ -331,10 +331,10 @@ Widget demoBotPanel({bool on = true}) => AppAreaScope(
           initialTurns: on
               ? [
                   BkBotTurn(
-                    question: sbT('ليش ٢⁰ = ١؟ ما دخلت مخي', 'Why is 2⁰ = 1? I don\'t get it'),
+                    question: sbT('لماذا ٢⁰ = ١؟ لم أفهم ذلك', 'Why is 2⁰ = 1? I don\'t get it'),
                     answer: sbT(
-                      'سؤال حلو! شف النمط: كل ما ننقص الأس واحد، نقسم على ٢. ٢³ = ٨، ٢² = ٤، ٢¹ = ٢، ٢⁰ = ١. يعني أي عدد غير الصفر، أُسّه صفر، يساوي ١.',
-                      'Good question! Look at the pattern: each time the power drops by one, we divide by 2. 2³ = 8, 2² = 4, 2¹ = 2, 2⁰ = 1. So any number but zero to the power zero is 1.',
+                      '**سؤال جيد!** لاحظ النمط: كلما أنقصنا الأس واحدًا قسمنا على ٢. ٢³ = ٨، ٢² = ٤، ٢¹ = ٢، ٢⁰ = ١. أي أن أي عدد غير الصفر، أُسُّه صفر، يساوي ١.',
+                      '**Good question!** Look at the pattern: each time the power drops by one, we divide by 2. 2³ = 8, 2² = 4, 2¹ = 2, 2⁰ = 1. So any number but zero to the power zero is 1.',
                     ),
                   ),
                 ]

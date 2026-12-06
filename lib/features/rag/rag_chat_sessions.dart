@@ -5,9 +5,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t, trp;
+import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistantPrefs;
+import 'package:flutter_education_app/features/rag/chat/rag_student_chat.dart' show RagGrapeButton;
 import 'package:flutter_education_app/features/rag/rag_chat.dart';
 import 'package:flutter_education_app/features/rag/rag_learning.dart' show RagDownVote, chatReasonLabel, chatReasons;
 
@@ -26,6 +29,8 @@ class RagSessionsPanel extends StatelessWidget {
     this.onClose,
     this.loading = false,
     this.now,
+    this.student = false,
+    this.aside = false,
   });
   final List<RagConversation> items;
   final int? currentId;
@@ -42,10 +47,20 @@ class RagSessionsPanel extends StatelessWidget {
   /// For tests: the instant the relative times count from.
   final DateTime? now;
 
+  /// The student's assistant (Stu1Comm history sheet): a plain title with a round close button, one violet New chat
+  /// button, and rows of a title over its date.
+  final bool student;
+
+  /// With [student], the wide window's side column: New chat on top, the list, and the floating-button tile at the foot
+  /// (it fills the height it is given).
+  final bool aside;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final retention = retentionText(retentionDays, AppConfig.lang);
+    if (student && aside) return _asideBody(context);
+    if (student) return _studentBody(context, retention);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.xxs, AppSpace.xxs),
@@ -90,11 +105,130 @@ class RagSessionsPanel extends StatelessWidget {
         ),
     ]);
   }
+
+  Widget _asideBody(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + AppSpace.xxs, vertical: AppSpace.md + AppSpace.hair),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        RagGrapeButton(label: 'rag_new_chat'.tr, icon: Icons.add_rounded, onTap: onNew),
+        const SizedBox(height: AppSpace.sm),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+          child: Text('rag_chats'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+        ),
+        const SizedBox(height: AppSpace.xxs),
+        Expanded(
+          child: loading
+              ? const AppListSkeleton(items: 3, withAvatar: false, padding: EdgeInsets.zero)
+              : items.isEmpty
+                  ? AppEmpty(icon: Icons.forum_outlined, title: 'rag_chats_empty'.tr)
+                  : ListView.builder(
+                      padding: EdgeInsets.zero,
+                      itemCount: items.length,
+                      itemBuilder: (_, i) => RagSessionRow(
+                          item: items[i],
+                          student: true,
+                          current: items[i].id == currentId,
+                          now: now,
+                          onTap: () => onOpen(items[i]),
+                          onRename: onRename == null ? null : () => onRename!(items[i]),
+                          onDelete: onDelete == null ? null : () => onDelete!(items[i]))),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        const _BubbleTile(),
+      ]),
+    );
+  }
+
+  Widget _studentBody(BuildContext context, String retention) {
+    final c = context.colors;
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpace.ml, AppSpace.md, AppSpace.ml, AppSpace.md),
+        child: Row(children: [
+          Expanded(
+            child: Semantics(header: true, child: Text('rag_chats_title'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.pageTitle(context))),
+          ),
+          if (onClose != null) ...[
+            const SizedBox(width: AppSpace.sm),
+            AppIconButton(tooltip: MaterialLocalizations.of(context).closeButtonLabel, onPressed: onClose, icon: Icons.close_rounded),
+          ],
+        ]),
+      ),
+      Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpace.ml, AppSpace.md, AppSpace.ml, AppSpace.sm),
+        child: RagGrapeButton(label: 'rag_new_chat'.tr, onTap: onNew),
+      ),
+      Flexible(
+        child: loading
+            ? const AppListSkeleton(items: 3, withAvatar: false, padding: EdgeInsets.fromLTRB(AppSpace.ml, AppSpace.xxs, AppSpace.ml, AppSpace.xs))
+            : items.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.md),
+                    child: AppEmpty(icon: Icons.forum_outlined, title: 'rag_chats_empty'.tr))
+                : ListView.builder(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(AppSpace.ml, 0, AppSpace.ml, AppSpace.md),
+                    itemCount: items.length,
+                    itemBuilder: (_, i) => RagSessionRow(
+                        item: items[i],
+                        student: true,
+                        current: items[i].id == currentId,
+                        now: now,
+                        onTap: () => onOpen(items[i]),
+                        onRename: onRename == null ? null : () => onRename!(items[i]),
+                        onDelete: onDelete == null ? null : () => onDelete!(items[i]))),
+      ),
+      if (retention.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.ml, AppSpace.xxs, AppSpace.ml, AppSpace.md),
+          child: Text(retention, style: AppType.meta(context).copyWith(color: c.textLight)),
+        ),
+    ]);
+  }
+}
+
+/// "Floating assistant button" at the foot of the side column: its name, where it shows, and the switch.
+class _BubbleTile extends StatelessWidget {
+  const _BubbleTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ListenableBuilder(
+      listenable: AppAssistantPrefs.instance,
+      builder: (context, _) => DecoratedBox(
+        decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.control), border: Border.all(color: c.kit.line, width: AppBorder.hairline)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + AppSpace.xxs, vertical: AppSpace.sm),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text('assistant_bubble_show'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+                Text('assistant_bubble_show_sub'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+              ]),
+            ),
+            const SizedBox(width: AppSpace.xs),
+            AppSwitch(
+              value: !AppAssistantPrefs.instance.bubbleHidden,
+              onChanged: (v) => AppAssistantPrefs.instance.setBubbleHidden(!v),
+              semanticLabel: 'assistant_bubble_show'.tr,
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 /// One conversation: title, when its last question was, how many turns; the current one is tinted.
 class RagSessionRow extends StatelessWidget {
-  const RagSessionRow({super.key, required this.item, required this.onTap, this.current = false, this.onRename, this.onDelete, this.now});
+  const RagSessionRow({super.key, required this.item, required this.onTap, this.current = false, this.onRename, this.onDelete, this.now, this.student = false});
+
+  /// The student's sheet: a title over its date, the open chat on the violet tint, the menu on a long press only.
+  final bool student;
   final RagConversation item;
   final bool current;
   final VoidCallback onTap;
@@ -110,6 +244,34 @@ class RagSessionRow extends StatelessWidget {
       if (item.turns > 0) trp('rag_turns', {'n': item.turns}),
     ].join(' · ');
     final menu = onRename != null || onDelete != null;
+    if (student) {
+      final grape = c.kit.accent(AppAccent.grape);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+        child: Material(
+          color: current ? grape.tint : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.control + AppSpace.hair),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.control + AppSpace.hair),
+            onTap: onTap,
+            onLongPress: menu ? () => _menuAt(context, null) : null,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppTouch.min),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm + AppSpace.xxs),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(item.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: current ? grape.ink : c.textDark, fontWeight: current ? FontWeight.w600 : FontWeight.w500)),
+                  if (item.lastAt != null) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    Text(appDigits(ragRelativeTime(item.lastAt, now: now)), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),
+                  ],
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     // the open conversation wears the selection tone (the emerald tint), the others sit on the panel
     return Material(
       color: current ? Color.alphaBlend(c.primaryTint, c.cardBg) : Colors.transparent,

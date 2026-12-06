@@ -33,8 +33,10 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/rag/chat/rag_action_open.dart';
 import 'package:flutter_education_app/features/rag/chat/rag_answer_extras.dart';
+import 'package:flutter_education_app/features/rag/chat/bot_face.dart';
 import 'package:flutter_education_app/features/rag/chat/rag_chat_parts.dart';
 import 'package:flutter_education_app/features/rag/chat/rag_payload.dart';
+import 'package:flutter_education_app/features/rag/chat/rag_student_chat.dart';
 import 'package:flutter_education_app/core/api_error_text.dart' show featureDisabledText;
 import 'package:flutter_education_app/features/rag/rag_chat.dart';
 import 'package:flutter_education_app/features/rag/rag_chat_sessions.dart';
@@ -109,7 +111,6 @@ class _RagChatScreenState extends State<RagChatScreen> {
           ? AppHeader(title: title, actions: [
               if (_sessions) AppIconButton(tooltip: 'rag_chats'.tr, icon: Icons.history_rounded, onPressed: () => _chat.currentState?.showSessions()),
               if (_sessions) AppIconButton(tooltip: 'rag_new_chat'.tr, icon: Icons.add_rounded, onPressed: () => _chat.currentState?.newChat()),
-              AppIconButton(tooltip: t('تحديث', 'Refresh'), icon: Icons.refresh_rounded, onPressed: () => _chat.currentState?.refresh()),
             ])
           : ScreenAppBar(helpPageId: 'rag.chat', title: title,
           actions: [
@@ -516,7 +517,10 @@ class RagChatViewState extends State<RagChatView> {
     }
     await _loadConversations();
     if (!mounted) return;
+    final student = _isStudent(context) && !widget.compact;
     await showAppSheet<void>(context, mode: AppSheetMode.side, (ctx) => RagSessionsPanel(
+          student: student,
+          onClose: student ? () => Navigator.of(ctx).pop() : null,
           items: _convs,
           currentId: _current?.id,
           retentionDays: _retentionDays,
@@ -744,6 +748,10 @@ class RagChatViewState extends State<RagChatView> {
     AppNavigator.openModule('support');
   }
 
+  /// The student's assistant is drawn in the design's look (Stu1Comm assistant): dark question bubbles, answers on a
+  /// white card beside the face, the violet question pill. Everyone else keeps the editorial chat.
+  bool _isStudent(BuildContext context) => Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser?.role == 'student';
+
   /// "Hi Faisal" on a student's fresh chat; null for anyone else (the block and list stay).
   String? _studentGreeting(BuildContext context) {
     final user = Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser;
@@ -762,8 +770,10 @@ class RagChatViewState extends State<RagChatView> {
       SizedBox(
         width: 300,
         child: DecoratedBox(
-          decoration: BoxDecoration(border: BorderDirectional(end: BorderSide(color: c.divider))),
+          decoration: BoxDecoration(color: _isStudent(context) ? c.cardBg : null, border: BorderDirectional(end: BorderSide(color: c.divider))),
           child: RagSessionsPanel(
+              student: _isStudent(context),
+              aside: _isStudent(context),
               items: _convs,
               currentId: _current?.id,
               retentionDays: _retentionDays,
@@ -782,21 +792,35 @@ class RagChatViewState extends State<RagChatView> {
   }
 
   // the messages and the question box share one centred column of at most kRagChatMaxWidth (desktop)
-  Widget _chat(BuildContext context) => LayoutBuilder(
-      builder: (context, box) => _chatColumn(context, ragGutter(box.maxWidth, min: widget.compact ? AppSpace.sm : AppSpace.md)));
+  Widget _chat(BuildContext context) {
+    final column = LayoutBuilder(
+        builder: (context, box) => _chatColumn(context, ragGutter(box.maxWidth, min: widget.compact ? AppSpace.sm : AppSpace.md)));
+    if (!_isStudent(context) || widget.compact) return column;
+    // the student's page: a soft violet glow from the top edge (the design's `.c1-main`)
+    final grape = context.colors.kit.accent(AppAccent.grape);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: RadialGradient(center: const Alignment(0, -1.15), radius: 1.1, colors: [grape.tint, grape.tint.withValues(alpha: 0)], stops: const [0, .7]),
+      ),
+      child: column,
+    );
+  }
 
   Widget _chatColumn(BuildContext context, double side) {
     final c = context.colors;
     final hidden = _hiddenBefore.clamp(0, _items.length);
     final visible = hidden == 0 ? _items : _items.sublist(hidden);
     final last = visible.isEmpty ? null : visible.last;
+    final student = _isStudent(context) && !widget.compact;
     // no retention notice on the empty chat: "chats are deleted after N days" on a chat just started read as "this new
     // chat gets deleted"; the Chats list (RagSessionsPanel) keeps it at its foot
     return Column(children: [
       Expanded(
         child: ListView(controller: _scroll, padding: EdgeInsets.fromLTRB(side, AppSpace.sm, side, AppSpace.md), children: [
-          RagScopeNote(text: _scopeText()),
-          const SizedBox(height: AppSpace.md),
+          if (!student) ...[
+            RagScopeNote(text: _scopeText()),
+            const SizedBox(height: AppSpace.md),
+          ],
           if (_loading) const AppListSkeleton(items: 2, padding: EdgeInsets.zero),
           if (hidden > 0)
             Align(
@@ -834,6 +858,18 @@ class RagChatViewState extends State<RagChatView> {
               ),
             ),
           for (final a in visible)
+            if (student)
+              RagStudentAnswer(
+                  answer: a,
+                  onRate: a.smallTalk ? null : (helpful) => _rate(a, helpful),
+                  onFollowUp: identical(a, last) && !_sending ? send : null,
+                  stalled: _stalled.contains(a.id) && !a.done,
+                  onRetry: _sending ? null : () => _retry(a),
+                  onNavigate: widget.onNavigate,
+                  onCitationOpen: (ci) => _learn.signal(a.id, 'chat_citation_open', {'n': ci.n, if (ci.documentId > 0) 'document_id': ci.documentId, 'kind': ci.kind}),
+                  onDeepLink: (ci) => _learn.signal(a.id, 'chat_deeplink', {'link': ci.deepLink ?? ''}),
+                  onSupport: a.smallTalk || a.found != false || AppConfig.disableList.contains('profile.help_center') ? null : () => _support(a))
+            else
             RagAnswerCard(
                 answer: a,
                 onRate: a.smallTalk ? null : (helpful) => _rate(a, helpful),
@@ -850,12 +886,21 @@ class RagChatViewState extends State<RagChatView> {
                 child: AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: c.danger)),
         ]),
       ),
-      RagComposer(
-        controller: _input,
-        sending: _sending,
-        side: side,
-        onSend: () => send(_input.text),
-      ),
+      if (student)
+        RagStudentComposer(
+          controller: _input,
+          sending: _sending,
+          side: side,
+          onChats: _sessions == true ? showSessions : null,
+          onSend: () => send(_input.text),
+        )
+      else
+        RagComposer(
+          controller: _input,
+          sending: _sending,
+          side: side,
+          onSend: () => send(_input.text),
+        ),
     ]);
   }
 
@@ -895,35 +940,38 @@ class RagStarterPrompts extends StatelessWidget {
   final String? greeting;
 
   Widget _student(BuildContext context, List<String> list) {
-    final set = AppAreaScope.of(context);
+    final c = context.colors;
+    final grape = c.kit.accent(AppAccent.grape);
+    const icons = [Icons.calendar_today_outlined, Icons.auto_awesome_outlined, Icons.check_box_outlined, Icons.bar_chart_rounded];
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.xl),
+      padding: EdgeInsets.only(top: AppSpace.xl + MediaQuery.sizeOf(context).height * .1),
       child: Column(children: [
-        if (onNewChat != null || onChats != null)
-          Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            if (onChats != null) AppButton.ghost(label: 'rag_chats'.tr, icon: Icons.history_rounded, size: AppButtonSize.sm, onPressed: onChats),
-            if (onNewChat != null)
-              AppButton.secondary(label: 'rag_new_chat'.tr, icon: Icons.add_comment_outlined, size: AppButtonSize.sm, onPressed: onNewChat),
-          ]),
-        AppReveal(group: 'rag.start', index: 0, child: const RagAssistantMark(size: AppTouch.primary * 2)),
+        AppReveal(group: 'rag.start', index: 0, child: const BotFace(size: AppTouch.primary * 2 - AppSpace.xs)),
         AppSpace.gapMd,
-        Text(greeting!, textAlign: TextAlign.center, style: AppType.section(context).copyWith(color: set.ink)),
+        Text(greeting!, textAlign: TextAlign.center, style: AppType.kicker(context).copyWith(color: grape.ink)),
         AppSpace.gapXs,
         Semantics(
           header: true,
           child: Text('sc_ai_fresh_title'.tr, textAlign: TextAlign.center, style: AppType.headline(context)),
         ),
         AppSpace.gapXs,
-        Text('sc_ai_fresh_sub'.tr, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: context.colors.textMedium)),
+        Text('sc_ai_fresh_sub'.tr, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.textMedium)),
         AppSpace.gapLg,
         AppReveal(
           group: 'rag.start',
           index: 1,
           rise: AppSpace.xs,
           child: Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            for (final q in list.take(4)) AppChip(label: q, icon: Icons.auto_awesome_outlined, onTap: () => onPick(q)),
+            for (final (i, q) in list.take(4).indexed) _StartChip(label: q, icon: icons[i % icons.length], onTap: () => onPick(q)),
           ]),
         ),
+        if (onNewChat != null || onChats != null) ...[
+          AppSpace.gapMd,
+          Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            if (onChats != null) AppButton.ghost(label: 'rag_chats'.tr, icon: Icons.history_rounded, size: AppButtonSize.sm, onPressed: onChats),
+            if (onNewChat != null) AppButton.secondary(label: 'rag_new_chat'.tr, icon: Icons.add_comment_outlined, size: AppButtonSize.sm, onPressed: onNewChat),
+          ]),
+        ],
       ]),
     );
   }
@@ -969,6 +1017,44 @@ class RagStarterPrompts extends StatelessWidget {
       SizedBox(height: compact ? AppSpace.sm : AppSpace.md),
       AppReveal(group: 'rag.start', index: 1, rise: AppSpace.xs, child: RagPromptList(prompts: list, onPick: onPick)),
     ]);
+  }
+}
+
+/// A starter question on the student's fresh chat: a 40 px white pill, a violet edge, a violet line icon and ink text
+/// (the design's `.c1-st`).
+class _StartChip extends StatelessWidget {
+  const _StartChip({required this.label, required this.icon, required this.onTap});
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final grape = c.kit.accent(AppAccent.grape);
+    final edge = Color.lerp(grape.tint, grape.color, .3)!;
+    return Semantics(
+      button: true,
+      child: Material(
+        color: c.cardBg,
+        shape: StadiumBorder(side: BorderSide(color: edge, width: AppBorder.strong)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: AppIconSize.sm, color: grape.ink),
+                const SizedBox(width: AppSpace.xs),
+                Flexible(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: grape.ink, fontWeight: FontWeight.w700))),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
