@@ -92,7 +92,9 @@ void main() {
 
       addTearDown(t.view.reset);
       await open(const Size(1400, 900));
-      expect(find.byKey(const ValueKey('app.dialog_sheet.panel')), findsOneWidget);
+      // the gradient kit opens the reference's drawer (K5), the other palettes the dialog
+      final g = t.element(find.text('body')).colors.kit.gradient;
+      expect(find.byKey(ValueKey(g ? 'app.side_sheet.panel' : 'app.dialog_sheet.panel')), findsOneWidget);
       expect(find.byType(BottomSheet), findsNothing);
       Navigator.of(t.element(find.text('body'))).pop();
       await t.pumpAndSettle();

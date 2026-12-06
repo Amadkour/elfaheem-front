@@ -207,7 +207,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       String label,
       int i,
       Widget page,
+      String glyph,
     ) => DashboardItem(o, a, label, () => _refreshTab(i), page,
+        glyph: glyph, // the kit line icons of AdmHome's nav
         attentionKeys: i == 0 ? const [AttentionTabs.home] : const [],
         // the sidebar's headings (AdmHome): the day-to-day lists, then the hubs, then the account
         section: i == 0 ? null : 'shell_section_daily');
@@ -219,6 +221,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'admin_overview_2',
         0,
         overview,
+        'home',
       ),
       data(
         Icons.school_outlined,
@@ -226,6 +229,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'admin_students',
         1,
         students,
+        'users',
       ),
       data(
         Icons.auto_stories_outlined,
@@ -233,6 +237,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'courses',
         2,
         courses,
+        'courses',
       ),
       data(
         Icons.co_present_outlined,
@@ -240,6 +245,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'teachers',
         3,
         teachers,
+        'teacher',
       ),
     ];
 
@@ -261,6 +267,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           child: AdminMorePage(),
         ),
         attentionKeys: const [AttentionTabs.adminFinance, AttentionTabs.adminSupport, AttentionTabs.adminUsers, AttentionTabs.adminApprovals],
+        glyph: 'grid',
       ),
     ];
 
@@ -277,6 +284,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: AdminServicesHub(groupId: groupId, onRefresh: _refreshBadges),
           ),
           section: 'shell_section_hubs',
+          glyph: switch (groupId) {
+            'people' => 'people',
+            'approvals' => 'exam',
+            'finance' => 'wallet',
+            'learning' => 'layers',
+            'support' => 'shield',
+            _ => 'sliders',
+          },
           attentionKeys: switch (groupId) {
             'finance' => const [AttentionTabs.adminFinance],
             'people' => const [AttentionTabs.adminUsers],
@@ -337,6 +352,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           child: AdminProfilePage(asTab: true),
         ),
         section: 'shell_section_account',
+        glyph: 'profile',
       ),
     ];
 

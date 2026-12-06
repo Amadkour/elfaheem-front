@@ -25,6 +25,7 @@ import 'package:flutter_education_app/core/app_time.dart';
 import 'sup/sup_parts_g.dart' show AdmSheetHead;
 import 'package:flutter_education_app/design/app_buttons.dart' show AppIconButton, AppIconButtonVariant;
 import 'package:flutter_education_app/design/app_search_field.dart';
+import 'package:flutter_education_app/design/app_area.dart' show AppAreaScope;
 import 'package:flutter_education_app/design/app_username.dart' show usernameFrom;
 import 'admin_money_p8.dart' show parseAmountLoose;
 
@@ -353,7 +354,15 @@ class _ActiveChips extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xxs),
         children: [
           ...chips,
-          if (host.hasActiveQuery)
+          if (host.hasActiveQuery && c.kit.gradient)
+            // AdmStudents: a plain "Clear all" after the chips
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: c.textDark, visualDensity: VisualDensity.compact),
+              onPressed: host.clearAll,
+              child: Text('admin_filter_clear_all'.tr,
+                  style: AppType.meta(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+            )
+          else if (host.hasActiveQuery)
             Padding(
               padding: const EdgeInsetsDirectional.only(start: 2),
               child: TextButton.icon(
@@ -382,9 +391,49 @@ class _RemovableChip extends StatelessWidget {
   final VoidCallback onRemove;
   final IconData? icon;
 
+  /// AdmStudents `.ad-fc`: 30 high, radius 15, padding 12 at the start / 6 at the end, the x in an 18 px white disc.
+  static const double _h = 30, _padStart = 12, _padEnd = 6, _x = 18;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    if (c.kit.gradient) {
+      final set = AppAreaScope.of(context);
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
+        child: Center(
+          child: Semantics(
+            button: true,
+            label: '$text, ${MaterialLocalizations.of(context).deleteButtonTooltip}',
+            excludeSemantics: true,
+            child: Material(
+              color: set.tint,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onRemove,
+                child: Container(
+                  height: _h,
+                  padding: const EdgeInsetsDirectional.fromSTEB(_padStart, 0, _padEnd, 0),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (icon != null) ...[Icon(icon, size: AppIconSize.sm, color: set.ink), const SizedBox(width: AppSpace.xxs)],
+                    Text(text, style: AppType.meta(context).copyWith(color: set.ink, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    const SizedBox(width: AppSpace.xs - 2),
+                    Container(
+                      width: _x,
+                      height: _x,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: c.cardBg),
+                      child: Icon(Icons.close_rounded, size: AppIconSize.xs, color: set.ink),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
       child: InputChip(

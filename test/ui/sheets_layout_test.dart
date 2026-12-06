@@ -123,8 +123,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('auto: a wide window opens a content-sized dialog, not the side panel', (tester) async {
+  testWidgets('auto: a wide window opens a content-sized dialog (the drawer on the gradient kit, K5)', (tester) async {
     await open(tester, const Size(1400, 900), (c) => showAppSheet<void>(c, shortSheet));
+    if (tester.element(find.text('open')).colors.kit.gradient) {
+      // the reference's web sheets are all the full-height drawer at the end edge (app_side_sheet.dart header)
+      final box = tester.getRect(find.byKey(const ValueKey('app.side_sheet.panel')));
+      expect(box.height, greaterThan(850));
+      expect(find.byKey(const ValueKey('app.dialog_sheet.panel')), findsNothing);
+      return;
+    }
     final panel = find.byKey(const ValueKey('app.dialog_sheet.panel'));
     expect(panel, findsOneWidget);
     expect(find.byKey(const ValueKey('app.side_sheet.panel')), findsNothing);
@@ -134,8 +141,8 @@ void main() {
     expect(box.width, appSheetDialogWidth);
   });
 
-  testWidgets('auto: a long sheet stops at 85 % of the window and scrolls', (tester) async {
-    await open(tester, const Size(1400, 900), (c) => showAppSheet<void>(c, _longSheet));
+  testWidgets('dialog: a long sheet stops at 85 % of the window and scrolls', (tester) async {
+    await open(tester, const Size(1400, 900), (c) => showAppSheet<void>(c, _longSheet, mode: AppSheetMode.dialog));
     final box = tester.getRect(find.byKey(const ValueKey('app.dialog_sheet.panel')));
     expect(box.height, lessThanOrEqualTo(900 * appSheetDialogMaxHeight + 0.5));
     expect(tester.takeException(), isNull);
@@ -155,10 +162,11 @@ void main() {
     expect(header.top, greaterThan(740 / 2), reason: 'a short bottom sheet sits low, not at 92 %');
   });
 
-  testWidgets('showAppModalSheet opens the dialog on wide windows too', (tester) async {
+  testWidgets('showAppModalSheet opens the auto sheet on wide windows too', (tester) async {
     await open(tester, const Size(1400, 900),
         (c) => showAppModalSheet<void>(context: c, builder: (_) => const Padding(padding: EdgeInsets.all(24), child: Text('menu'))));
-    expect(find.byKey(const ValueKey('app.dialog_sheet.panel')), findsOneWidget);
+    final g = tester.element(find.text('open')).colors.kit.gradient;
+    expect(find.byKey(ValueKey(g ? 'app.side_sheet.panel' : 'app.dialog_sheet.panel')), findsOneWidget);
   });
 
   for (final mode in AppSheetMode.values) {

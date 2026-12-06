@@ -251,6 +251,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
           ),
         ),
         attentionKeys: const [AttentionTabs.home], // badges: GET /me/attention, drawn at the leaf
+        glyph: 'today', // the kit line icons of Pa2Today's nav
       ),
       'children': DashboardItem(
         Icons.family_restroom_outlined,
@@ -267,6 +268,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
             child: ParentChildrenPage(onOpenLinkTab: () => _go('link'), onAddChild: _addChild),
           ),
         ),
+        glyph: 'kids',
       ),
       'reports': DashboardItem(
         Icons.insights_outlined,
@@ -275,6 +277,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
         () => _refresh('reports'),
         _lazy('reports', _ParentTab(titleKey: 'pl_tab_reports', band: true,
             onAdd: _addChild, epoch: _epochs['reports'], child: const ParentReportsPage())),
+        glyph: 'chart',
       ),
       'alerts': DashboardItem(
         Icons.notifications_none_rounded,
@@ -284,6 +287,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
         _lazy('alerts', _ParentTab(titleKey: 'pl_tab_alerts', band: true,
             onAdd: _addChild, epoch: _epochs['alerts'], child: const ParentAlertsPage())),
         attentionKeys: const [AttentionTabs.parentAlerts],
+        glyph: 'bell',
       ),
       'link': DashboardItem(
         Icons.link_outlined,
@@ -293,6 +297,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
         _lazy('link', _ParentTab(titleKey: 'pl_tab_link', epoch: _epochs['link'], width: AppWidth.full, child: const ParentLinkPage())),
         attentionKeys: const [AttentionTabs.parentLink],
         section: 'shell_section_children',
+        glyph: 'link',
       ),
       'more': DashboardItem(
         Icons.grid_view_outlined,
@@ -302,6 +307,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
         _lazy('more', _ParentTab(titleKey: 'pl_tab_more', child: ParentMorePage(onOpenLink: () => _go('link'), onBook: _book, onPayments: _payments))),
         attentionKeys: const [AttentionTabs.profile],
         section: 'shell_section_account',
+        glyph: 'grid',
       ),
     };
     // the wide top bar carries the child chips on the pages about the children (Pa2Today); the page drops its band
