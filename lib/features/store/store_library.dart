@@ -22,13 +22,13 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/store/store_api.dart';
 import 'package:flutter_education_app/features/store/store_checkout.dart';
 import 'package:flutter_education_app/features/store/store_fetch.dart';
 import 'package:flutter_education_app/features/store/store_models.dart';
 import 'package:flutter_education_app/features/store/store_reader.dart';
-import 'package:flutter_education_app/features/store/store_shelf.dart';
 import 'package:flutter_education_app/features/help/help_info_button.dart';
 import 'package:flutter_education_app/features/store/store_vault.dart';
 import 'package:flutter_education_app/features/store/store_widgets.dart';
@@ -140,7 +140,16 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
       appBar: AppHeader(title: t('مكتبتي', 'My Library'), actions: const [HelpInfoButton(pageId: 'store.library')]),
       child: SafeArea(
         child: StoreLibraryView(
-          hero: AppHero(title: t('مكتبتي', 'My Library'), subtitle: 'sc_lib_sub'.tr, wipe: false),
+          hero: Builder(
+              builder: (context) => AppHero(
+                  title: t('مكتبتي', 'My Library'),
+                  subtitle: 'sc_lib_sub'.tr,
+                  wipe: false,
+                  // the figures show on a wide screen only (Stu2Store screen=library)
+                  stats: MediaQuery.sizeOf(context).width >= Breakpoints.mobile
+                      ? storeLibraryStats(_items, _kept, _orders.length)
+                      : const []),
+            ),
           tab: _tab,
           onTab: (i) => setState(() => _tab = i),
           items: _items,
@@ -292,15 +301,16 @@ class StoreLibraryView extends StatelessWidget {
             )
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               // the books standing on the shelf, then one row per file (the newest first, its Read is the hot one)
-              StoreBookShelf(
-                books: [for (final it in items) StoreShelfBook.fromLibrary(it)],
-                onOpen: (b) {
-                  final it = b.library;
-                  if (it != null) onOpen?.call(it);
-                },
-              ),
+              StoreSpineShelf(items: items, onOpen: (it) => onOpen?.call(it)),
               const SizedBox(height: AppSpace.md),
-              for (final (i, it) in items.indexed) _ItemRow(item: it, view: this, first: i == 0),
+              LayoutBuilder(builder: (context, box) {
+                // wide: two rows side by side (Stu2Store screen=library on the web)
+                final two = box.maxWidth >= Breakpoints.mobile;
+                final w = two ? (box.maxWidth - AppSpace.sm) / 2 : box.maxWidth;
+                return Wrap(spacing: AppSpace.sm, children: [
+                  for (final (i, it) in items.indexed) SizedBox(width: w, child: _ItemRow(item: it, view: this, first: i == 0)),
+                ]);
+              }),
             ]);
     } else {
       body = orders.isEmpty
@@ -319,7 +329,8 @@ class StoreLibraryView extends StatelessWidget {
     final card = AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AppTabs(
-          expand: true,
+          expand: MediaQuery.sizeOf(context).width < Breakpoints.mobile,
+          hug: MediaQuery.sizeOf(context).width >= Breakpoints.mobile,
           items: [
             AppTabItem(t('ملفاتي', 'My files'), count: items.isEmpty ? null : items.length),
             AppTabItem(t('المشتريات', 'Purchases'), count: orders.isEmpty ? null : orders.length),
@@ -404,7 +415,7 @@ class _ItemRow extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         LayoutBuilder(builder: (context, box) {
           // a narrow card (a small phone, large text) puts the action under the text instead of beside it
-          final narrow = box.maxWidth < AppWidth.control;
+          final narrow = box.maxWidth < 240;
           final tools = Row(mainAxisSize: MainAxisSize.min, children: [
             action,
             if (more)
@@ -423,7 +434,7 @@ class _ItemRow extends StatelessWidget {
             SizedBox(
               width: AppTouch.primary,
               height: AppTouch.primary * 4 / 3,
-              child: StoreCover(id: item.itemId, title: item.title, url: item.coverUrl),
+              child: StoreBookCover(item: storeItemOfLibrary(item), mini: true),
             ),
             const SizedBox(width: AppSpace.sm),
             Expanded(
@@ -462,6 +473,97 @@ class _ItemRow extends StatelessWidget {
           ),
         ],
       ]),
+    );
+  }
+}
+
+/// The hero's four figures (Stu2Store screen=library): files owned, files kept on this device, their size, purchases.
+List<AppHeroStat> storeLibraryStats(List<StoreLibraryItem> items, Set<int> kept, int orders) => [
+      AppHeroStat(value: appNumber(items.length), label: 's7r_stat_items'.tr),
+      AppHeroStat(value: appNumber(items.where((i) => kept.contains(i.itemId)).length), label: 's7r_stat_device'.tr),
+      AppHeroStat(value: appDigits(storeSizeText(items.fold<int>(0, (a, i) => a + i.fileSize))), label: 's7r_stat_space'.tr),
+      AppHeroStat(value: appNumber(orders), label: 's7r_stat_orders'.tr),
+    ];
+
+/// A library item as a [StoreItem], only to reuse the store's drawn cover and its subject colours.
+StoreItem storeItemOfLibrary(StoreLibraryItem it) => StoreItem.fromJson({
+      'id': it.itemId,
+      'kind': it.kind,
+      'title_ar': it.titleAr,
+      'title_en': it.titleEn,
+      'cover_url': it.coverUrl,
+    });
+
+/// The books standing as spines on a wooden shelf (Stu2Store `.st-shelf` / `.st-sp`): the title runs down each spine,
+/// in the item's subject colour; a tap opens the book. Scrolls sideways when the spines outgrow the plank.
+class StoreSpineShelf extends StatelessWidget {
+  const StoreSpineShelf({super.key, required this.items, this.onOpen});
+
+  final List<StoreLibraryItem> items;
+  final ValueChanged<StoreLibraryItem>? onOpen;
+
+  static const double _plank = 12, _height = 128, _spine = 46;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final wood = c.kit.warmTone;
+    return Container(
+      key: const ValueKey('store.library.shelf'),
+      height: _height + _plank,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
+          wood.tint,
+          Color.alphaBlend(wood.color.withValues(alpha: .18), wood.tint),
+        ]),
+        border: Border(bottom: BorderSide(color: Color.lerp(wood.color, wood.ink, .5)!, width: _plank)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.tile), bottom: Radius.circular(AppSpace.xxs)),
+      ),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpace.xs),
+        itemBuilder: (context, i) {
+          final it = items[i];
+          final colors = storeCoverColors(context, storeItemOfLibrary(it));
+          // the spines differ a little in height, like real books
+          final h = _height - AppSpace.sm - (it.itemId * 7 % 4) * AppSpace.xs;
+          return Align(
+            alignment: Alignment.bottomCenter,
+            child: Semantics(
+              button: true,
+              label: it.title,
+              child: InkWell(
+                onTap: onOpen == null ? null : () => onOpen!(it),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                child: Container(
+                  width: _spine,
+                  height: h,
+                  padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+                  decoration: BoxDecoration(
+                    color: colors.color,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(AppSpace.xxs), bottom: Radius.circular(AppBorder.focus)),
+                    boxShadow: AppElevation.of(context, 1),
+                  ),
+                  child: ExcludeSemantics(
+                    child: RotatedBox(
+                      quarterTurns: 1,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(it.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.meta(context).copyWith(color: colors.fg, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
