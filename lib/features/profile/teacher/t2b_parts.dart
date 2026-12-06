@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly;
 
@@ -114,7 +115,7 @@ class _HeroPill extends StatelessWidget {
                         height: AppSpace.lg,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(color: c.danger, borderRadius: radius),
-                        child: Text('$n',
+                        child: Text(appNumber(n),
                             style: AppType.overline(context).copyWith(color: appInkOnFill(context, c.danger))),
                       ),
                     ],

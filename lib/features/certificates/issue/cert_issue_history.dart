@@ -22,6 +22,7 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_saver_io.dart' if (dart.library.html) 'package:flutter_education_app/features/data_lab/data_lab_saver_web.dart' as saver;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:flutter_education_app/features/certificates/cert_hub.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_actions.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_api.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_logic.dart';
@@ -80,6 +81,7 @@ class _CertIssueHistoryPageState extends State<CertIssueHistoryPage> {
           ..addAll(r.items);
         _total = r.total;
         _page = 1;
+        _openId ??= r.items.firstOrNull?.id; // a wide window opens the newest batch
         _loading = false;
       });
     } catch (e) {
@@ -126,12 +128,7 @@ class _CertIssueHistoryPageState extends State<CertIssueHistoryPage> {
         child: SafeArea(
           // the redesign (Tea2Certs history): the log's band on the teacher's hero, the batches under it
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            AppHero(
-              wipe: false,
-              kicker: 't2_cert_kicker'.tr,
-              title: 'ci_history'.tr,
-              stats: _total > 0 ? [AppHeroStat(value: '$_total', label: 't2_certh_batches'.tr)] : const [],
-            ),
+            CertHubHero(tab: CertHubTab.history, orgId: widget.orgId, title: 'ci_history'.tr, subtitle: 't7_hist_sub'.tr),
             Expanded(child: LayoutBuilder(builder: (context, box) {
             final wide = box.maxWidth >= 960;
             final list = CertBatchList(
@@ -157,14 +154,15 @@ class _CertIssueHistoryPageState extends State<CertIssueHistoryPage> {
             );
             if (!wide) return list;
             final open = _items.where((b) => b.id == _openId).firstOrNull;
+            // the open batch first, the batches on the end side (the reference's side panel)
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(width: 400, child: list),
-              VerticalDivider(width: 1, color: c.divider),
               Expanded(
                 child: open == null
                     ? Center(child: AppEmpty(icon: Icons.touch_app_outlined, title: 'ci_pick_batch'.tr))
                     : CertBatchView(key: ValueKey(open.id), batchId: open.id, initial: open, api: _api, onChanged: _updated),
               ),
+              VerticalDivider(width: 1, color: c.divider),
+              SizedBox(width: AppWidth.control, child: list),
             ]);
           })),
           ]),

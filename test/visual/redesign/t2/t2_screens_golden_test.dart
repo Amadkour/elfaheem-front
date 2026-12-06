@@ -8,8 +8,11 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_education_app/config/app_config.dart' show translation;
 import 'package:flutter_education_app/design/app_kit.dart' show AppButton;
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/features/ads/ads_pages.dart';
@@ -45,11 +48,24 @@ Map<String, FakeHandler> _extra() => {
           },
       'GET /api/v1/quran/meta': (_) => {'surahs': <dynamic>[], 'juz': <dynamic>[], 'total_ayahs': 6236},
       'GET /api/v1/edu/countries': (_) => <dynamic>[],
+      // the certificates hero's issued figures
+      'GET /api/v1/certificate-issuing/batches': (_) => {
+            'items': [
+              {'id': 21, 'status': 'done', 'total': 30, 'done': 30, 'created_at': DateTime.now().toUtc().toIso8601String()},
+              {'id': 22, 'status': 'done', 'total': 18, 'done': 18, 'created_at': '2026-01-05T08:00:00Z'},
+            ],
+            'total': 2,
+            'page': 1,
+          },
     };
 
 void main() {
   late StorageService storage;
-  setUp(() async => storage = await kitGoldenSetUp());
+  setUp(() async {
+    storage = await kitGoldenSetUp();
+    // the strings of T7 (certificates), until the lead folds the sidecar into translation.json
+    translation.addAll(jsonDecode(File('docs/v11-home/strings/new_t7.json').readAsStringSync()) as Map<String, dynamic>);
+  });
 
   Future<void> render(WidgetTester tester, String name, Widget Function() build,
       {bool grow = true, Future<void> Function(WidgetTester tester)? act, Map<String, FakeHandler>? routes}) async {

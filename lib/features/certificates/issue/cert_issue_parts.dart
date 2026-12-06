@@ -9,6 +9,8 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
+import 'package:flutter_education_app/design/app_progress.dart' show AppProgressRing;
 import 'package:flutter_education_app/core/plural.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
@@ -127,14 +129,15 @@ class IssueStepBar extends StatelessWidget {
     return Material(
       color: c.cardBg,
       child: Container(
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider))),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
         padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.xs),
         child: Row(children: [
           if (onBack != null)
-            TextButton.icon(
+            AppButton.secondary(
+              key: const ValueKey('ci.back'),
+              label: 'ci_back'.tr,
+              icon: Icons.arrow_back_rounded,
               onPressed: onBack,
-              icon: const Icon(Icons.arrow_back_rounded, size: AppIconSize.md),
-              label: Text('ci_back'.tr),
             ),
           Expanded(
             flex: 3,
@@ -148,13 +151,12 @@ class IssueStepBar extends StatelessWidget {
           ),
           Flexible(
             flex: 4,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(AppTouch.min * 2, AppTouch.min)),
+            child: AppButton.primary(
+              key: const ValueKey('ci.next'),
+              label: nextLabel,
+              icon: nextIcon,
+              busy: busy,
               onPressed: busy ? null : onNext,
-              icon: busy
-                  ? const SizedBox(width: AppIconSize.sm, height: AppIconSize.sm, child: CircularProgressIndicator(strokeWidth: AppBorder.focus))
-                  : Icon(nextIcon, size: AppIconSize.md),
-              label: Text(nextLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ),
         ]),
@@ -163,7 +165,7 @@ class IssueStepBar extends StatelessWidget {
   }
 }
 
-/// One big choice card (icon · title · one line).
+/// One big choice card (the reference's `.t2-opt`): the icon box and the tick on top, the title and one line under.
 class IssueChoiceCard extends StatelessWidget {
   const IssueChoiceCard({
     super.key,
@@ -172,6 +174,7 @@ class IssueChoiceCard extends StatelessWidget {
     required this.subtitle,
     required this.selected,
     required this.onTap,
+    this.tone,
   });
 
   final IconData icon;
@@ -180,41 +183,52 @@ class IssueChoiceCard extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  /// The icon box's colours (default: the page's primary tone).
+  final KitTone? tone;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final t = tone ?? c.kit.primaryTone;
+    final radius = BorderRadius.circular(AppRadius.card);
     return Semantics(
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? c.primaryWash : c.cardBg,
+        color: selected ? c.kit.primaryTone.tint.withValues(alpha: .5) : c.cardBg,
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.cardAll,
-          side: BorderSide(color: selected ? c.primary : c.divider, width: selected ? 1.6 : 1),
+          borderRadius: radius,
+          side: BorderSide(color: selected ? c.kit.primaryTone.color : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: AppSpace.card,
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.10), borderRadius: AppRadius.chipAll),
-                child: Icon(icon, color: c.primary),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: AppType.section(context)),
-                  const SizedBox(height: AppSpace.xxs),
-                  Text(subtitle, style: AppType.meta(context)),
-                ]),
-              ),
-              const SizedBox(width: AppSpace.xs),
-              Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                  color: selected ? c.primary : c.textLight),
+            padding: const EdgeInsets.all(AppSpace.md),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: AppDashSize.avatarSm - AppSpace.xs,
+                  height: AppDashSize.avatarSm - AppSpace.xs,
+                  decoration: BoxDecoration(color: t.tint, borderRadius: BorderRadius.circular(AppRadius.nav)),
+                  child: Icon(icon, color: t.ink, size: AppIconSize.lg),
+                ),
+                const Spacer(),
+                Container(
+                  width: AppIconSize.lg,
+                  height: AppIconSize.lg,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected ? c.kit.primaryTone.color : null,
+                    border: selected ? null : Border.all(color: c.kit.line, width: AppBorder.strong),
+                  ),
+                  child: selected ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: appInkOnFill(context, c.kit.primaryTone.color)) : null,
+                ),
+              ]),
+              AppSpace.gapSm,
+              Text(title, style: AppType.section(context)),
+              const SizedBox(height: AppSpace.xxs),
+              Text(subtitle, style: AppType.meta(context)),
             ]),
           ),
         ),
@@ -235,26 +249,40 @@ class IssueModeStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final course = IssueChoiceCard(
+      icon: Icons.menu_book_rounded,
+      title: 'ci_mode_course'.tr,
+      subtitle: 'ci_mode_course_sub'.tr,
+      selected: mode == IssueMode.course,
+      onTap: () => onMode(IssueMode.course),
+    );
+    final standalone = IssueChoiceCard(
+      icon: Icons.groups_2_outlined,
+      tone: c.kit.hotTone,
+      title: 'ci_mode_standalone'.tr,
+      subtitle: 'ci_mode_standalone_sub'.tr,
+      selected: mode == IssueMode.standalone,
+      onTap: () => onMode(IssueMode.standalone),
+    );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Text('ci_mode_title'.tr, style: AppType.pageTitle(context)),
       const SizedBox(height: AppSpace.xxs),
       Text('ci_mode_sub'.tr, style: AppType.meta(context)),
       const SizedBox(height: AppSpace.md),
-      IssueChoiceCard(
-        icon: Icons.person_add_alt_1_rounded,
-        title: 'ci_mode_standalone'.tr,
-        subtitle: 'ci_mode_standalone_sub'.tr,
-        selected: mode == IssueMode.standalone,
-        onTap: () => onMode(IssueMode.standalone),
-      ),
-      const SizedBox(height: AppSpace.sm),
-      IssueChoiceCard(
-        icon: Icons.school_rounded,
-        title: 'ci_mode_course'.tr,
-        subtitle: 'ci_mode_course_sub'.tr,
-        selected: mode == IssueMode.course,
-        onTap: () => onMode(IssueMode.course),
-      ),
+      // side by side when there is room (the course choice first), stacked on a phone
+      LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < AppWidth.strip + AppSpace.xxl) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [course, AppSpace.gapSm, standalone]);
+        }
+        return IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: course),
+            AppSpace.gapSm,
+            Expanded(child: standalone),
+          ]),
+        );
+      }),
       if (mode == IssueMode.course && courseArea != null) ...[
         const SizedBox(height: AppSpace.md),
         courseArea!,
@@ -263,7 +291,7 @@ class IssueModeStep extends StatelessWidget {
   }
 }
 
-/// A selectable course row list (course mode).
+/// A selectable course row list (course mode): field-like rows on the kit line, the picked one in the primary tone.
 class IssueCourseList extends StatelessWidget {
   const IssueCourseList({
     super.key,
@@ -291,15 +319,16 @@ class IssueCourseList extends StatelessWidget {
     if (courses.isEmpty) {
       return AppEmpty(icon: Icons.school_outlined, title: 'ci_no_courses'.tr, message: 'ci_no_courses_sub'.tr);
     }
+    final t = c.kit.primaryTone;
     return Column(mainAxisSize: MainAxisSize.min, children: [
       for (final co in courses)
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.xs),
           child: Material(
-            color: co.id == selectedId ? c.primaryWash : c.cardBg,
+            color: co.id == selectedId ? t.tint.withValues(alpha: .5) : c.cardBg,
             shape: RoundedRectangleBorder(
-              borderRadius: AppRadius.chipAll,
-              side: BorderSide(color: co.id == selectedId ? c.primary : c.divider),
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              side: BorderSide(color: co.id == selectedId ? t.color : c.kit.line, width: co.id == selectedId ? AppBorder.focus : AppBorder.strong),
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -307,18 +336,18 @@ class IssueCourseList extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: AppTouch.min),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
                   child: Row(children: [
-                    Icon(co.id == selectedId ? Icons.check_circle_rounded : Icons.menu_book_rounded,
-                        size: AppIconSize.md, color: co.id == selectedId ? c.primary : c.textMedium),
-                    const SizedBox(width: AppSpace.sm),
                     Expanded(
-                      child: Text(co.name, style: AppType.row(context), maxLines: 2, overflow: TextOverflow.ellipsis),
+                      child: Text(
+                        co.students == null ? co.name : '${co.name} (${'ci_students_n'.tr.replaceAll('{n}', appNumber(co.students!))})',
+                        style: AppType.row(context),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                    if (co.students != null) ...[
-                      const SizedBox(width: AppSpace.xs),
-                      Text('ci_students_n'.tr.replaceAll('{n}', '${co.students}'), style: AppType.meta(context)),
-                    ],
+                    AppSpace.gapXs,
+                    Icon(co.id == selectedId ? Icons.check_circle_rounded : Icons.chevron_right_rounded, size: AppIconSize.md, color: co.id == selectedId ? t.ink : c.textLight),
                   ]),
                 ),
               ),
@@ -329,7 +358,6 @@ class IssueCourseList extends StatelessWidget {
   }
 }
 
-/// Values printed the same on every certificate (course mode's extra columns, or a title).
 class IssueConstantsForm extends StatelessWidget {
   const IssueConstantsForm({super.key, required this.columns, required this.controllers, this.title, this.subtitle});
 
@@ -1084,7 +1112,11 @@ class IssueBatchProgressCard extends StatelessWidget {
     this.onViewIssued,
     this.onIssueMore,
     this.downloading,
+    this.centered = false,
   });
+
+  /// The issue page's finish: a big ring (or tick) and the words under it; the history keeps the compact row.
+  final bool centered;
 
   final IssueBatch batch;
   final VoidCallback? onZip;
@@ -1104,25 +1136,41 @@ class IssueBatchProgressCard extends StatelessWidget {
     final title = failed
         ? 'ci_batch_failed'.tr
         : (done ? 'ci_batch_done'.tr : (batch.status == 'queued' ? 'ci_batch_queued'.tr : 'ci_batch_running'.tr));
+    final head = centered
+        ? Column(mainAxisSize: MainAxisSize.min, children: [
+            if (failed || done)
+              Container(
+                width: AppDashSize.ring,
+                height: AppDashSize.ring,
+                decoration: BoxDecoration(color: col.withValues(alpha: 0.12), shape: BoxShape.circle),
+                child: Icon(failed ? Icons.error_outline_rounded : Icons.check_rounded, color: col, size: AppIconSize.hero),
+              )
+            else
+              AppProgressRing(value: batch.progress, size: AppDashSize.ring * 1.8, stroke: AppSpace.sm, tone: c.kit.primaryTone, semanticLabel: title),
+            AppSpace.gapMd,
+            Text(title, textAlign: TextAlign.center, style: AppType.headline(context)),
+            if (batch.title != null) Text(batch.title!, textAlign: TextAlign.center, style: AppType.meta(context), maxLines: 1, overflow: TextOverflow.ellipsis),
+          ])
+        : Row(children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: col.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: Icon(failed ? Icons.error_outline_rounded : (done ? Icons.workspace_premium_rounded : Icons.hourglass_top_rounded), color: col),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: AppType.section(context)),
+                if (batch.title != null) Text(batch.title!, style: AppType.meta(context), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ]),
+            ),
+          ]);
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(color: col.withValues(alpha: 0.12), shape: BoxShape.circle),
-            child: Icon(failed ? Icons.error_outline_rounded : (done ? Icons.workspace_premium_rounded : Icons.hourglass_top_rounded), color: col),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: AppType.section(context)),
-              if (batch.title != null) Text(batch.title!, style: AppType.meta(context), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ]),
-          ),
-        ]),
+        head,
         const SizedBox(height: AppSpace.md),
-        Semantics(
+        if (!centered) Semantics(
           value: '${(batch.progress * 100).round()}%',
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.chip),
@@ -1134,13 +1182,13 @@ class IssueBatchProgressCard extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: AppSpace.xs),
-        Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xxs, children: [
-          Text('ci_progress_n'.tr.replaceAll('{d}', '${batch.done}').replaceAll('{t}', '${batch.total}'), style: AppType.row(context)),
-          if (batch.failed > 0) Text('ci_failed_n'.tr.replaceAll('{n}', '${batch.failed}'), style: AppType.label(context).copyWith(color: c.danger)),
-          if (batch.email && batch.emailed > 0) Text('ci_emailed_n'.tr.replaceAll('{n}', '${batch.emailed}'), style: AppType.meta(context)),
+        if (!centered) const SizedBox(height: AppSpace.xs),
+        Wrap(alignment: centered ? WrapAlignment.center : WrapAlignment.start, spacing: AppSpace.md, runSpacing: AppSpace.xxs, children: [
+          Text('ci_progress_n'.tr.replaceAll('{d}', appNumber(batch.done)).replaceAll('{t}', appNumber(batch.total)), style: AppType.row(context)),
+          if (batch.failed > 0) Text('ci_failed_n'.tr.replaceAll('{n}', appNumber(batch.failed)), style: AppType.label(context).copyWith(color: c.danger)),
+          if (batch.email && batch.emailed > 0) Text('ci_emailed_n'.tr.replaceAll('{n}', appNumber(batch.emailed)), style: AppType.meta(context)),
           if (batch.email && batch.emailFailed > 0)
-            Text('ci_email_failed_n'.tr.replaceAll('{n}', '${batch.emailFailed}'), style: AppType.label(context).copyWith(color: c.warning)),
+            Text('ci_email_failed_n'.tr.replaceAll('{n}', appNumber(batch.emailFailed)), style: AppType.label(context).copyWith(color: c.warning)),
         ]),
         if (failed && batch.error != null) ...[
           const SizedBox(height: AppSpace.xs),
@@ -1148,28 +1196,26 @@ class IssueBatchProgressCard extends StatelessWidget {
         ],
         if (done) ...[
           const SizedBox(height: AppSpace.md),
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          Wrap(alignment: centered ? WrapAlignment.center : WrapAlignment.start, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             if (batch.hasZip)
-              FilledButton.icon(
+              AppButton.primary(
+                busy: downloading == 'zip',
                 onPressed: downloading != null ? null : onZip,
-                icon: downloading == 'zip'
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.folder_zip_outlined, size: AppIconSize.md),
-                label: Text('ci_download_zip'.tr),
+                icon: Icons.folder_zip_outlined,
+                label: 'ci_download_zip'.tr,
               ),
             if (batch.hasPdf)
-              OutlinedButton.icon(
+              AppButton.secondary(
+                busy: downloading == 'pdf',
                 onPressed: downloading != null ? null : onPdf,
-                icon: downloading == 'pdf'
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.picture_as_pdf_outlined, size: AppIconSize.md),
-                label: Text('ci_download_pdf'.tr),
+                icon: Icons.picture_as_pdf_outlined,
+                label: 'ci_download_pdf'.tr,
               ),
             if (onViewIssued != null)
-              OutlinedButton.icon(
+              AppButton.secondary(
                 onPressed: onViewIssued,
-                icon: const Icon(Icons.list_alt_rounded, size: AppIconSize.md),
-                label: Text('ci_view_issued'.tr),
+                icon: Icons.list_alt_rounded,
+                label: 'ci_view_issued'.tr,
               ),
           ]),
         ],
@@ -1236,8 +1282,8 @@ class IssueBatchTile extends StatelessWidget {
                 const SizedBox(height: AppSpace.xxs),
                 Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   AppBadgePill(_statusText(batch), color: col),
-                  Text('ci_progress_n'.tr.replaceAll('{d}', '${batch.done}').replaceAll('{t}', '${batch.total}'), style: AppType.meta(context)),
-                  if (batch.failed > 0) Text('ci_failed_n'.tr.replaceAll('{n}', '${batch.failed}'), style: AppType.meta(context).copyWith(color: c.danger)),
+                  Text('ci_progress_n'.tr.replaceAll('{d}', appNumber(batch.done)).replaceAll('{t}', appNumber(batch.total)), style: AppType.meta(context)),
+                  if (batch.failed > 0) Text('ci_failed_n'.tr.replaceAll('{n}', appNumber(batch.failed)), style: AppType.meta(context).copyWith(color: c.danger)),
                 ]),
               ]),
             ),
