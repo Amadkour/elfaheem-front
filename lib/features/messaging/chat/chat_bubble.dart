@@ -50,8 +50,11 @@ Color chatReadableOn(Color bg, Color wanted, {double min = 4.5}) {
 Color chatThreadBg(ThemeConfigProvider c) => c.background;
 
 class ChatBubbleInk {
-  const ChatBubbleInk({required this.bg, required this.ink, required this.soft, required this.link, required this.read, required this.tint, this.edge});
+  const ChatBubbleInk({required this.bg, required this.ink, required this.soft, required this.link, required this.read, required this.tint, this.edge, this.gradient});
   final Color bg, ink, soft, link, read, tint;
+
+  /// Own messages under the area's button gradient (Stu1Comm: white words on the pink-to-coral block).
+  final Gradient? gradient;
 
   /// The warm hairline around a paper bubble (null: a tinted bubble needs none).
   final Color? edge;
@@ -60,8 +63,12 @@ class ChatBubbleInk {
 /// Own messages are the emerald block tint and the other side paper on a warm hairline (D-610): both carry long
 /// reading text in charcoal ink, so neither is a solid block of colour. The ink is checked against the result because
 /// the palette is server-driven.
-ChatBubbleInk chatBubbleInk(ThemeConfigProvider c, {required bool mine, bool failed = false}) {
+ChatBubbleInk chatBubbleInk(ThemeConfigProvider c, {required bool mine, bool failed = false, KitSet? set}) {
   final surface = c.cardBg;
+  if (mine && !failed && set != null) {
+    final on = set.btnFg;
+    return ChatBubbleInk(bg: set.btnA, ink: on, soft: on.withValues(alpha: 0.78), link: on, read: on, tint: on.withValues(alpha: 0.16), gradient: set.button);
+  }
   final bg = failed
       ? Color.alphaBlend(c.danger.withValues(alpha: c.isDark ? 0.28 : 0.11), surface)
       : mine
@@ -365,12 +372,12 @@ class _ChatBubbleState extends State<ChatBubble> {
     final mine = widget.mine;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final failed = m.sendState == ChatSendState.failed;
-    final colors = chatBubbleInk(c, mine: mine, failed: failed);
+    final colors = chatBubbleInk(c, mine: mine, failed: failed, set: AppAreaScope.of(context));
     final text = m.deleted ? '' : (m.body ?? '').trim();
 
-    const big = Radius.circular(AppRadius.card - 1);
+    const big = Radius.circular(20);
     const tight = Radius.circular(5);
-    const tailCorner = Radius.circular(3);
+    const tailCorner = Radius.circular(6);
     final outerTop = widget.runStart ? big : tight;
     final outerBottom = widget.runEnd ? tailCorner : tight;
     final radius = BorderRadiusDirectional.only(
@@ -379,7 +386,7 @@ class _ChatBubbleState extends State<ChatBubble> {
       topEnd: mine ? outerTop : big,
       bottomEnd: mine ? outerBottom : big,
     ).resolve(Directionality.of(context));
-    final tailRight = widget.runEnd ? mine != rtl : null;
+    const bool? tailRight = null; // Stu1Comm: no drawn tail, one sharp corner (below)
 
     final images = m.deleted ? const <ChatAttachment>[] : m.attachments.where((x) => x.image).toList();
     final files = m.deleted ? const <ChatAttachment>[] : m.attachments.where((x) => !x.image).toList();
@@ -419,7 +426,7 @@ class _ChatBubbleState extends State<ChatBubble> {
       ]);
     }
 
-    final textStyle = appText(14.5, w: FontWeight.w400, c: colors.ink, h: 1.38);
+    final textStyle = appText(14.5, w: FontWeight.w400, c: colors.ink, h: 1.55);
     final dir = contentDirection(text) ?? Directionality.of(context);
     Widget words(Widget? reserve) {
       Widget w = ChatMessageText(text: text, style: textStyle, linkColor: colors.link, direction: dir, onLink: widget.onLink, reserve: reserve);
@@ -495,7 +502,8 @@ class _ChatBubbleState extends State<ChatBubble> {
       constraints: BoxConstraints(maxWidth: maxW),
       child: DecoratedBox(
         decoration: ShapeDecoration(
-          color: colors.bg,
+          color: colors.gradient == null ? colors.bg : null,
+          gradient: colors.gradient,
           shape: ChatBubbleBorder(
             radius: radius,
             tailRight: tailRight,

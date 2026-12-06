@@ -238,6 +238,13 @@ class _ChatBlockSheetState extends State<ChatBlockSheet> {
     if (o == null && _error == null) return const SizedBox(height: 160, child: AppListSkeleton(items: 3, withAvatar: false));
     final levels = o?.levels ?? const ['person'];
     return AppSheetContent(title: '${'chat_block'.tr} $first', children: [
+      // Stu1Comm: who it is, then what blocking does
+      Row(children: [
+        ChatAvatar(name: widget.user.name, url: widget.user.imageUrl, size: 56),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(child: Text(widget.user.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(16, w: FontWeight.w700, c: c.textDark))),
+      ]),
+      const SizedBox(height: AppSpace.sm),
       Text('chat_block_note'.tr, style: appText(12.5, w: FontWeight.w400, c: c.textMedium, h: 1.4)),
       const SizedBox(height: AppSpace.sm),
       for (final lvl in levels)
@@ -264,7 +271,11 @@ class _ChatBlockSheetState extends State<ChatBlockSheet> {
         AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: c.danger),
       ],
       const SizedBox(height: AppSpace.md),
-      AppButton.danger(label: 'chat_block_confirm'.tr, icon: Icons.block_rounded, busy: _busy, onPressed: _busy ? null : _submit),
+      Row(children: [
+        Expanded(child: AppButton.secondary(label: 'cancel'.tr, onPressed: _busy ? null : () => Navigator.of(context).pop())),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(flex: 2, child: AppButton.danger(label: 'chat_block_confirm'.tr, icon: Icons.block_rounded, busy: _busy, onPressed: _busy ? null : _submit)),
+      ]),
     ]);
   }
 }

@@ -82,6 +82,20 @@ class ChatReachPill extends StatelessWidget {
       _ => ('', c.textLight),
     };
     if (label.isEmpty) return const SizedBox.shrink();
+    // Stu1Comm: the way in is an outlined pill in the area's ink ("Message"); the waiting states stay quiet badges
+    if (reach.state == 'direct' || reach.state == 'thread') {
+      final ink = AppAreaScope.of(context).ink;
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 112),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 34),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+          alignment: Alignment.center,
+          decoration: ShapeDecoration(shape: StadiumBorder(side: BorderSide(color: c.divider, width: AppBorder.strong))),
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(13, w: FontWeight.w700, c: ink)),
+        ),
+      );
+    }
     return ConstrainedBox(constraints: const BoxConstraints(maxWidth: 112), child: AppBadgePill(label, color: color));
   }
 }
@@ -192,6 +206,8 @@ class ChatPeopleView extends StatelessWidget {
         (r.relation != 'classmate' && r.user.role != 'student') || (q.isNotEmpty && (r.user.username ?? '').toLowerCase() == q);
     return ChatPeople(
       recent: [for (final r in _people.recent) if (ok(r)) r],
+      // only his own teachers and support among the suggestions (ok() leaves out classmates and students)
+      suggested: [for (final r in _people.suggested) if (ok(r)) r],
       results: [for (final r in _people.results) if (ok(r)) r],
       requestsLeft: _people.requestsLeft,
       requestsPerDay: _people.requestsPerDay,
@@ -258,7 +274,7 @@ class ChatPeopleView extends StatelessWidget {
         ));
       }
       if (people.suggested.isNotEmpty) {
-        children.add(_SectionTitle('chat_nm_suggested'.tr));
+        children.add(_SectionTitle(learner ? 'chat_nm_your_teachers'.tr : 'chat_nm_suggested'.tr));
         children.addAll(people.suggested.map((r) => ChatPersonTile(row: r, onTap: () => onPick(r))));
       }
     }
