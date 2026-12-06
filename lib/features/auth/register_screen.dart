@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 library;
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'world_phone_field.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
@@ -350,7 +351,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             Row(children: [
               const Expanded(child: ProgressBar(currentStep: 0, totalSteps: 3)),
               const SizedBox(width: AppSpace.sm),
-              Text('s7l_step_of'.tr.replaceAll('{n}', '1').replaceAll('{m}', '3'),
+              Text(appDigits('s7l_step_of'.tr.replaceAll('{n}', '1').replaceAll('{m}', '3')),
                   style: AppType.label(context).copyWith(color: c.textMedium)),
             ]),
             const SizedBox(height: AppSpace.lg),

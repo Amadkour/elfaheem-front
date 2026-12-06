@@ -296,34 +296,22 @@ class _LoginScreenState extends State<LoginScreen> {
               ],
             ),
 
-            // ── The quiet extras, one face: guest · verify a certificate · institutions apply ─
-            const SizedBox(height: AppSpace.sm),
-            Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
-            const SizedBox(height: AppSpace.xs),
+            // ── The quiet extras: ONE small line, text only (guest · verify a certificate · institutions apply) ─
+            const SizedBox(height: AppSpace.xxs),
             Wrap(
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (guestEnabled)
-                  _QuietLink(
-                    icon: Icons.explore_outlined,
-                    label: 'sa_login_guest'.tr,
-                    onTap: () => startGuest(Navigator.of(context)),
-                  ),
+                if (guestEnabled) _QuietLink(label: 'sa_login_guest'.tr, onTap: () => startGuest(Navigator.of(context))),
                 // the public check (D-420): no account, no authenticated call
                 ParentComponent(
                   featureKey: kCertVerifyFeature,
-                  child: _QuietLink(
-                    icon: Icons.verified_user_outlined,
-                    label: 'cv_entry_title'.tr,
-                    onTap: () => openCertVerify(context),
-                  ),
+                  child: _QuietLink(label: 'cv_entry_title'.tr, onTap: () => openCertVerify(context)),
                 ),
                 // institutions apply here; the platform team approves them before any dashboard opens
                 ParentComponent(
                   featureKey: 'register.organization',
                   child: _QuietLink(
-                    icon: Icons.domain_add_rounded,
                     label: 'register_organization'.tr,
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrgApplicationScreen())),
                   ),
@@ -359,26 +347,24 @@ class _LoginLink extends StatelessWidget {
   }
 }
 
-/// One of the login card's quiet extras: a small icon and label in the medium ink, 48 dp.
+/// One of the login card's quiet extras: a small text link in the medium ink, 48 dp.
 class _QuietLink extends StatelessWidget {
-  const _QuietLink({required this.icon, required this.label, required this.onTap});
+  const _QuietLink({required this.label, required this.onTap});
 
-  final IconData icon;
   final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return TextButton.icon(
+    return TextButton(
       onPressed: onTap,
-      icon: Icon(icon, size: AppIconSize.sm, color: c.textMedium),
-      label: Text(label, style: AppType.label(context).copyWith(color: c.textMedium)),
       style: TextButton.styleFrom(
         minimumSize: const Size(AppTouch.min, AppTouch.min),
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-        foregroundColor: c.textDark,
+        foregroundColor: c.textMedium,
       ),
+      child: Text(label, style: AppType.meta(context).copyWith(color: c.textMedium)),
     );
   }
 }

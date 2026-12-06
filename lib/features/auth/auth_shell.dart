@@ -23,6 +23,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:provider/provider.dart';
 import '../../config/app_config.dart';
 import '../../config/theme/theme_config_provider.dart';
+import '../../core/app_digits.dart';
 import '../../core/display/app_fonts.dart';
 import '../../design/app_area.dart';
 import '../../design/app_blocks.dart';
@@ -447,7 +448,7 @@ class _FloatCard extends StatelessWidget {
             const SizedBox(width: AppSpace.sm),
             Flexible(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                Text(appDigits(title), maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: AppType.row(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
                 const SizedBox(height: AppSpace.xxs),
                 Row(mainAxisSize: MainAxisSize.min, children: [
@@ -460,7 +461,7 @@ class _FloatCard extends StatelessWidget {
                     const SizedBox(width: AppSpace.xxs),
                   ],
                   Flexible(
-                    child: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    child: Text(appDigits(subtitle), maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: AppType.meta(context).copyWith(
                             color: live ? c.kit.warmOnDark : c.onHeroMuted, fontWeight: FontWeight.w600)),
                   ),

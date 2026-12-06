@@ -10,6 +10,7 @@
 // reuses `EduAreaPicker` with its optional street address.
 library;
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/auth/world_phone_field.dart';
 import 'package:flutter_education_app/features/auth/auth_shell.dart' show AuthLayout, AuthLangButton;
 import 'package:flutter/material.dart';
@@ -262,7 +263,7 @@ class JoinFlowView extends StatelessWidget {
               ),
               AppSpace.gapMd,
               Flexible(
-                child: Text(_t('خطوة ${at + 1} من ${steps.length}', 'Step ${at + 1} of ${steps.length}'),
+                child: Text(appDigits(_t('خطوة ${at + 1} من ${steps.length}', 'Step ${at + 1} of ${steps.length}')),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),

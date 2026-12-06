@@ -20,6 +20,7 @@
 //   ScreenIcon · SectionLabel · StyledDropdown · LangRow · LangDropdown
 // ─────────────────────────────────────────────────────────────────────────────
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
@@ -1381,7 +1382,7 @@ class ProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Semantics(
-      label: AppConfig.lang == 'ar' ? 'الخطوة ${currentStep + 1} من $totalSteps' : 'Step ${currentStep + 1} of $totalSteps',
+      label: appDigits(AppConfig.lang == 'ar' ? 'الخطوة ${currentStep + 1} من $totalSteps' : 'Step ${currentStep + 1} of $totalSteps'),
       child: Row(
         children: List.generate(totalSteps, (i) {
           final done = i <= currentStep;
