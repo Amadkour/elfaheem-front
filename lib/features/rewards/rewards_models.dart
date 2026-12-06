@@ -118,6 +118,10 @@ class Coupon {
     return 'expired';
   }
 
+  /// The ticket stub's big figure ("15 %" / "50 SAR") and its word under it ("off").
+  String get stubValue => kind == 'percent' ? '${rewardsMoney(value)}${t('٪', ' %')}' : rewardsMoney(value, currency);
+  String get stubWord => t('خصم', 'off');
+
   /// "30 % off (up to 300 EGP)" / "50 EGP off".
   String get valueText {
     final cap = maxDiscount == null || kind != 'percent'

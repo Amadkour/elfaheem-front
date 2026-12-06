@@ -407,23 +407,34 @@ class CouponCard extends StatelessWidget {
     };
     final tone = kit.accent(coupon.valueText.contains('%') || coupon.valueText.contains('٪') ? AppAccent.grape : AppAccent.mint);
     final stubColor = active ? tone.color : kit.lock;
+    final stubInk = active ? c.onHero : kit.lockInk;
     final stub = Container(
       width: _stubW,
       padding: const EdgeInsets.all(AppSpace.sm),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
           colors: [stubColor, Color.lerp(stubColor, kit.deep, .18)!],
         ),
       ),
-      child: Text(appDigits(coupon.valueText),
-          textAlign: TextAlign.center,
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-          style: AppType.section(context).copyWith(color: active ? c.onHero : kit.lockInk)),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(appDigits(coupon.stubValue),
+              textDirection: TextDirection.ltr, maxLines: 1, style: AppType.display(context).copyWith(color: stubInk)),
+        ),
+        Text(coupon.stubWord, style: AppType.label(context).copyWith(color: stubInk)),
+      ]),
     );
+    // the two punched half-circles on the stub's start edge (the ticket's tear line)
+    final notch = Container(width: _notch, height: _notch, decoration: BoxDecoration(color: kit.well, shape: BoxShape.circle));
+    final stubWithNotches = Stack(clipBehavior: Clip.none, children: [
+      Positioned.fill(child: stub),
+      PositionedDirectional(start: -_notch / 2, top: -_notch / 2, child: notch),
+      PositionedDirectional(start: -_notch / 2, bottom: -_notch / 2, child: notch),
+    ]);
     final body = Padding(
       padding: const EdgeInsets.all(AppSpace.md),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -489,12 +500,38 @@ class CouponCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [stub, Expanded(child: body)]),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(child: body),
+          SizedBox(width: AppSpace.xs / 2, child: CustomPaint(painter: _TearLine(kit.line))),
+          SizedBox(width: _stubW, child: stubWithNotches),
+        ]),
       ),
     );
   }
 
-  static const double _stubW = AppTouch.primary + AppSpace.md;
+  static const double _stubW = AppTouch.primary + AppSpace.xl;
+  static const double _notch = AppSpace.ml;
+}
+
+/// The dashed tear line between a coupon's body and its stub.
+class _TearLine extends CustomPainter {
+  _TearLine(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = AppBorder.strong;
+    final x = size.width / 2;
+    for (var y = 0.0; y < size.height; y += AppSpace.sm) {
+      canvas.drawLine(Offset(x, y), Offset(x, y + AppSpace.xs), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TearLine old) => old.color != color;
 }
 
 /// The invite card: my link and Share, how many joined and wait, and each tier's progress.

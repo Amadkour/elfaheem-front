@@ -305,10 +305,12 @@ class PointsBalanceCard extends StatelessWidget {
   final VoidCallback? onBuy, onWardrobe, onCoupons, onRanking;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, box) => _card(context, box.maxWidth >= 560));
+
+  Widget _card(BuildContext context, bool wide) {
     final w = wallet;
     final kit = context.colors.kit;
-    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
     final points = _BalanceTile(
       key: const ValueKey('wallet.points'),
       tone: kit.accent(AppAccent.sun),
