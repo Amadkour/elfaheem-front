@@ -15,6 +15,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/attendance/analysis/teacher/attendance_model.dart' show FullAttendance;
 
@@ -183,17 +184,38 @@ class StudentAttendOpenCard extends StatelessWidget {
         : left == null || left < 1
             ? 'sb_att_open'.tr
             : sbAttTr('sb_att_open_closes', {'n': appDigits('$left')});
+    // .l1-att: a radial mint (light at the top start, deep at the far end), a faint 26 px ring over the top end
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
     return Container(
-      padding: const EdgeInsets.all(AppSpace.lg),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.block),
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topEnd,
-          end: AlignmentDirectional.bottomStart,
-          colors: [ok.color, ok.ink],
+        borderRadius: BorderRadius.circular(AppRadius.block - AppBorder.focus),
+        gradient: RadialGradient(
+          center: Alignment(rtl ? 0.8 : -0.8, -1),
+          radius: 1.6,
+          colors: [Color.lerp(ok.color, c.onHero, 0.2)!, ok.color, ok.ink],
+          stops: const [0, 0.5, 1],
         ),
         boxShadow: AppShadow.button(context, ok.ink),
       ),
+      child: Stack(children: [
+        PositionedDirectional(
+          top: -AppDashSize.courseTile / 2 + AppSpace.xs,
+          end: -AppDashSize.ring + AppSpace.xxs,
+          child: IgnorePointer(
+            child: Container(
+              width: AppDashSize.courseTile * 0.9,
+              height: AppDashSize.courseTile * 0.9,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: c.onHero.withValues(alpha: 0.1), width: AppSpace.lg + AppBorder.focus),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+      padding: EdgeInsets.all(phone ? AppSpace.md + AppBorder.focus : AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -217,12 +239,12 @@ class StudentAttendOpenCard extends StatelessWidget {
                 child: Text(now,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppType.label(context).copyWith(color: c.onHeroMuted, fontWeight: FontWeight.w600)),
+                    style: AppType.label(context).copyWith(color: c.onHero.withValues(alpha: 0.9), fontWeight: FontWeight.w700)),
               ),
             ],
           ),
           const SizedBox(height: AppSpace.md),
-          Text(title, style: AppType.headline(context).copyWith(color: c.onHero)),
+          Text(title, style: AppType.headline(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
           if (!checkedIn && onCheckIn != null) ...[
             const SizedBox(height: AppSpace.md),
             AppJelly(
@@ -255,6 +277,8 @@ class StudentAttendOpenCard extends StatelessWidget {
           ],
         ],
       ),
+        ),
+      ]),
     );
   }
 }
@@ -289,9 +313,10 @@ class _RecordCard extends StatelessWidget {
     }
     return AppCard(
       title: 'sb_att_record'.tr,
+      // flex 0: the badge keeps its size at the end of the title row (AppCard gives a plain action half the row)
       action: pct == null
           ? null
-          : AppStatusBadge(label: sbAttTr('sb_att_percent', {'n': appDigits('$pct')}), tone: AppTone.success),
+          : Flexible(flex: 0, child: AppStatusBadge(label: sbAttTr('sb_att_percent', {'n': appDigits('$pct')}), tone: AppTone.success)),
       child: child,
     );
   }
@@ -316,13 +341,21 @@ class _Row extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
         child: Row(
           children: [
+            // .l1-hist: the date in a 110 px column (96 on a phone), bold in the ink; the lesson in the text colour
             if (at != null) ...[
-              Text(AppTime.date(at, pattern: 'EEEE d MMM'), style: AppType.bodyStrong(context)),
-              const SizedBox(width: AppSpace.md),
+              SizedBox(
+                width: MediaQuery.sizeOf(context).width < Breakpoints.mobile
+                    ? AppTouch.primary * 2 - AppSpace.md
+                    : AppTouch.primary * 2 - AppBorder.focus,
+                child: Text(AppTime.date(at, pattern: 'EEEE d MMM'),
+                    maxLines: 2,
+                    style: AppType.label(context).copyWith(color: context.colors.kit.ink, fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(width: AppSpace.sm),
             ],
             Expanded(
               child: Text(row.lesson,
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context)),
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: context.colors.textDark)),
             ),
             const SizedBox(width: AppSpace.sm),
             AppStatusBadge(label: label, tone: tone),

@@ -37,7 +37,8 @@ import 'package:flutter_education_app/features/live/live_room.dart';
 import 'package:flutter_education_app/features/live/live_room_words.dart' show liveTr;
 import 'package:flutter_education_app/features/live/live_config.dart';
 import 'package:flutter_education_app/features/live/live_media_plan.dart';
-import 'package:flutter_education_app/features/live/live_lobby_sheets.dart' show WaitingForHostPage;
+import 'package:flutter_education_app/features/live/live_lobby_sheets.dart'
+    show WaitingForHostPage, WaitingForHostScreen, WaitingState;
 import 'package:flutter_education_app/features/live/live_mini_box.dart' show LiveMiniTile;
 import 'package:flutter_education_app/features/live/live_room_host.dart';
 import 'package:flutter_education_app/features/live/live_controls_api.dart' show liveJoinRefusalText;
@@ -328,6 +329,16 @@ class _PreJoinPageState extends State<PreJoinPage> {
     if (mounted) setState(() {});
   }
 
+  /// Ticks on every rebuild, so the waiting page pushed over this one (the student's pre-join page in its waiting
+  /// state) follows the mic, camera and meter here.
+  final ValueNotifier<int> _tick = ValueNotifier(0);
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _tick.value++;
+  }
+
   @override
   void dispose() {
     SelfViewStore.instance.removeListener(_onSelfViewPrefs);
@@ -339,6 +350,7 @@ class _PreJoinPageState extends State<PreJoinPage> {
       unawaited(_videoTrack?.stop());
     }
     AppAssistant.release();
+    _tick.dispose();
     super.dispose();
   }
 
@@ -531,10 +543,30 @@ class _PreJoinPageState extends State<PreJoinPage> {
     var outcome = res;
     if (outcome.isWaiting) {
       if (!mounted) return null;
+      // A student of a course class waits on his own pre-join page (Stu1Learn wait=1): the same page with the class
+      // card turned into "waiting for the teacher", faded in over this one so nothing seems to move.
+      final student = _studentPage;
+      final page = WaitingForHostPage(
+        waiting: outcome,
+        title: _title,
+        hostName: args.hostName,
+        poll: args.onPoll,
+        builder: !student
+            ? null
+            : (ctx, state, cancel) => state == WaitingState.waiting
+                ? ListenableBuilder(
+                    listenable: _tick,
+                    builder: (_, _) => _studentLayout(waiting: true, onCancelWait: cancel, onBack: cancel),
+                  )
+                : WaitingForHostScreen(state: state, title: _title, hostName: args.hostName, onCancel: cancel),
+      );
       final admitted = await Navigator.of(context).push<JoinOutcome>(
-        MaterialPageRoute(
-          builder: (_) => WaitingForHostPage(waiting: outcome, title: _title, poll: args.onPoll),
-        ),
+        student
+            ? PageRouteBuilder<JoinOutcome>(
+                pageBuilder: (_, _, _) => page,
+                transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+              )
+            : MaterialPageRoute(builder: (_) => page),
       );
       if (admitted == null) return null;
       outcome = admitted;
@@ -654,14 +686,30 @@ class _PreJoinPageState extends State<PreJoinPage> {
   Widget build(BuildContext context) {
     LivePalette.sync(context);   // live classroom colours follow the app theme
     AppShellNav.markFullScreen(context); // no tab bar on the pre-join page, even inside a tab (D-081)
-    final args = widget.args;
     // A student joining his course class (redesign S-B): the student page (the teacher and himself only, no
     // count). The teacher, a meeting and a guest keep PreJoinLayout.
-    if (!args.isTeacher && !args.guest && !args.hostRole && !args.ref.isMeeting) {
+    if (_studentPage) {
       return Scaffold(
         key: const ValueKey('prejoin'),
         backgroundColor: context.colors.kit.deep,
-        body: StudentPreJoinLayout(
+        body: _studentLayout(),
+      );
+    }
+    return _buildOthers(context);
+  }
+
+  /// A student joining his course class (redesign S-B).
+  bool get _studentPage {
+    final args = widget.args;
+    return !args.isTeacher && !args.guest && !args.hostRole && !args.ref.isMeeting;
+  }
+
+  /// The student's pre-join page; [waiting] turns the class card into "waiting for the teacher" with [onCancelWait].
+  Widget _studentLayout({bool waiting = false, VoidCallback? onCancelWait, VoidCallback? onBack}) {
+    final args = widget.args;
+    return StudentPreJoinLayout(
+          waiting: waiting,
+          onCancelWait: onCancelWait,
           lessonTitle: _title,
           teacherName: args.hostName,
           userName: args.userName,
@@ -682,13 +730,15 @@ class _PreJoinPageState extends State<PreJoinPage> {
           onCamChanged: _selectVideo,
           busy: _busy,
           onJoin: _busy ? null : () => _join(context),
-          onBack: _back,
+          onBack: onBack ?? _back,
           issue: _issue,
           onRetry: _retry,
           phoneSlot: _companionHere ? PreJoinPhoneRow(selected: _phoneSources, onTap: _pickPhone) : null,
-        ),
-      );
-    }
+        );
+  }
+
+  Widget _buildOthers(BuildContext context) {
+    final args = widget.args;
     // The teacher of a course class (redesign T1): the dark hero page with the preview and the paper card. A meeting
     // host, a member of a meeting and a guest keep PreJoinLayout.
     if (args.isTeacher && !args.guest && !args.ref.isMeeting) {

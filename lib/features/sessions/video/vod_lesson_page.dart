@@ -22,6 +22,9 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/sessions/material/video_thumbnail.dart' show VideoThumbImage;
 
+/// The list's video image (.l1-th): 72 px wide at 16:10.
+const double kVodLessonThumbWidth = 72;
+
 /// Where a lesson of the list stands.
 enum VodLessonState { done, live, current, locked, open }
 
@@ -75,7 +78,9 @@ class VodLessonHeader extends StatelessWidget {
                 Semantics(
                   header: true,
                   child: Text(title,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.section(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
                 ),
                 if (subtitle != null && subtitle!.isNotEmpty)
                   Text(subtitle!,
@@ -214,19 +219,22 @@ class VodLessonList extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
-        color: c.heroGlass.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(AppRadius.cardWide),
-        border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+        // .l1-lp: one step lighter than the page, a faint 1 px edge, radius 20
+        color: Color.lerp(c.kit.deep, c.onHero, 0.035),
+        borderRadius: BorderRadius.circular(AppRadius.block - AppSpace.xxs),
+        border: Border.all(color: c.onHero.withValues(alpha: 0.08), width: AppBorder.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
             Expanded(
-              child: Text('sb_learn_player_lessons'.tr, style: AppType.section(context).copyWith(color: c.onHero)),
+              child: Text('sb_learn_player_lessons'.tr,
+                  style: AppType.section(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
             ),
             if (position != null && total != null)
-              Flexible(
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AppWidth.chip),
                 child: Text(
                   'sb_learn_player_of'.tr.replaceAll('{n}', appDigits('$position')).replaceAll('{total}', appDigits('$total')),
                   maxLines: 1,
@@ -237,7 +245,7 @@ class VodLessonList extends StatelessWidget {
           ]),
           AppSpace.gapSm,
           for (final (i, e) in entries.indexed) ...[
-            if (i > 0) const SizedBox(height: AppSpace.xxs),
+            if (i > 0) const SizedBox(height: AppSpace.xs),
             AppFlipIn(index: i, group: 'vod.lessons', child: _row(context, e)),
           ],
         ],
@@ -259,9 +267,10 @@ class VodLessonList extends StatelessWidget {
           VodLessonState.locked => 'sb_learn_player_locked'.tr,
           VodLessonState.open => '',
         };
+    // .l1-th: 72 px at 16:10, radius 10, the badge in its bottom corner
     final thumb = SizedBox(
-      width: AppTouch.primary * 2 + AppSpace.xxs * 3,
-      height: AppTouch.primary + AppSpace.sm,
+      width: kVodLessonThumbWidth,
+      height: kVodLessonThumbWidth * 10 / 16,
       child: VideoThumbImage(
         url: e.thumbnailUrl,
         fallback: locked ? c.heroGlass : tone.color,
@@ -269,13 +278,14 @@ class VodLessonList extends StatelessWidget {
         child: e.badge == null
             ? null
             : Padding(
-                padding: const EdgeInsets.all(AppSpace.xs),
+                padding: const EdgeInsets.all(AppSpace.xxs),
                 child: Align(
                   alignment: AlignmentDirectional.bottomEnd,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-                    decoration: BoxDecoration(color: kit.deep.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(AppRadius.pill)),
-                    child: Text(e.badge!,
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs + 1),
+                    decoration: BoxDecoration(color: kit.deep.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(AppSpace.xxs + 2)),
+                    child: Text(appDigits(e.badge!),
+                        maxLines: 1,
                         textDirection: TextDirection.ltr,
                         style: AppType.overline(context).copyWith(color: c.onHero, fontFeatures: const [FontFeature.tabularFigures()])),
                   ),
@@ -283,33 +293,42 @@ class VodLessonList extends StatelessWidget {
               ),
       ),
     );
+    // .l1-li.cur: the area colour washing out toward the end, a 1 px edge in its light stop
     final row = Container(
-      padding: const EdgeInsets.all(AppSpace.sm),
+      padding: const EdgeInsets.all(AppSpace.xs + AppBorder.focus),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.tile),
-        color: current ? Color.lerp(kit.deep, tone.color, 0.22) : null,
-        border: current ? Border.all(color: tone.color.withValues(alpha: 0.7), width: AppBorder.strong) : null,
+        borderRadius: BorderRadius.circular(AppRadius.chip + AppBorder.focus),
+        gradient: current
+            ? LinearGradient(
+                begin: AlignmentDirectional.centerStart,
+                end: AlignmentDirectional.centerEnd,
+                colors: [tone.color.withValues(alpha: 0.28), c.kit.live.color.withValues(alpha: 0.1)],
+              )
+            : null,
+        border: current ? Border.all(color: tone.color.withValues(alpha: 0.5), width: AppBorder.hairline) : null,
       ),
       child: Row(children: [
         thumb,
-        AppSpace.gapMd,
+        AppSpace.gapSm,
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text('${appDigits('${e.number}')}. ${e.title}',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: AppType.tileTitle(context).copyWith(color: locked ? c.onHeroMuted : c.onHero)),
-            if (caption.isNotEmpty)
+                style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+            if (caption.isNotEmpty) ...[
+              const SizedBox(height: AppBorder.focus),
               Text(caption, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+            ],
           ]),
         ),
         AppSpace.gapSm,
         SizedBox(
           width: AppIconSize.lg,
           child: e.state == VodLessonState.done
-              ? Icon(Icons.check_rounded, color: kit.ok.color, size: AppIconSize.lg, semanticLabel: 'completed'.tr)
+              ? Icon(Icons.check_rounded, color: kit.ok.color, size: AppIconSize.sm, semanticLabel: 'completed'.tr)
               : locked
-                  ? Icon(Icons.lock_outline_rounded, color: c.onHeroMuted, size: AppIconSize.md)
+                  ? Icon(Icons.lock_outline_rounded, color: c.onHeroMuted, size: AppIconSize.xs)
                   : null,
         ),
       ]),
@@ -365,11 +384,11 @@ class VodLessonLayout extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   player,
                   AppSpace.gapMd,
-                  Align(alignment: AlignmentDirectional.centerEnd, child: actions),
+                  Align(alignment: AlignmentDirectional.centerStart, child: actions),
                 ]),
               ),
-              AppSpace.gapLg,
-              SizedBox(width: AppDashSize.courseTile + AppSpace.xxxl + AppSpace.xxxl + AppSpace.lg, child: list),
+              const SizedBox(width: AppSpace.ml),
+              SizedBox(width: AppWidth.control, child: list),
             ]),
           )
         : ListView(
@@ -385,7 +404,7 @@ class VodLessonLayout extends StatelessWidget {
           );
     return AppAreaScope(
       area: AppArea.learn,
-      child: ColoredBox(
+      child: Material(
         color: c.kit.deep,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [header, Expanded(child: body)]),
       ),
@@ -409,7 +428,7 @@ class VodLessonLayout extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 player,
                 AppSpace.gapMd,
-                Align(alignment: AlignmentDirectional.centerEnd, child: actions),
+                Align(alignment: AlignmentDirectional.centerStart, child: actions),
               ]),
             ),
           ),

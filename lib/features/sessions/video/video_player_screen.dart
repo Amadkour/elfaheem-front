@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -52,6 +53,7 @@ import 'package:flutter_education_app/core/media_focus.dart';
 import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
 import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistant;
 import 'package:flutter_education_app/design/app_tokens.dart';
+import 'package:flutter_education_app/design/app_area.dart' show AppAreaScope, AppArea;
 import 'package:flutter_education_app/design/app_side_sheet.dart' show appSheetIsSide;
 import 'package:flutter_education_app/design/app_buttons.dart' show AppButton, AppIconButton;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale, AppEase;
@@ -2043,24 +2045,27 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
             ),
           ),
         if (finished && _next != null && !_isLocked)
+          // Stu1Learn mode=end (.l1-upn): the stage dims under the card, which sits in the middle; the dim lets
+          // taps through so the controls under it keep working
           LayoutBuilder(builder: (_, box) {
-            final narrow = box.maxWidth < 500;
-            return Align(
-              alignment: appDir == TextDirection.rtl ? Alignment.bottomLeft : Alignment.bottomRight,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(AppSpace.md, 70, AppSpace.md, box.maxHeight < 420 ? 64 : _controlsHeight),
-                child: Directionality(
-                  textDirection: appDir,
-                  child: VodNextUpCard(
-                    next: _next!,
-                    seconds: _nextIn,
-                    maxWidth: narrow ? box.maxWidth - 32 : (box.maxWidth * 0.38).clamp(220.0, 360.0),
-                    onPlay: _playNext,
-                    onCancel: _stopNextTimer,
+            return Stack(children: [
+              Positioned.fill(child: IgnorePointer(child: ColoredBox(color: VodInk.shade(0.72)))),
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpace.md),
+                  child: Directionality(
+                    textDirection: appDir,
+                    child: VodNextUpCard(
+                      next: _next!,
+                      seconds: _nextIn,
+                      maxWidth: math.min(480.0, box.maxWidth - AppSpace.xl),
+                      onPlay: _playNext,
+                      onCancel: _stopNextTimer,
+                    ),
                   ),
                 ),
               ),
-            );
+            ]);
           }),
         // Thin progress line when controls are hidden
         if (!_controlsShown && !_isLocked)
@@ -2109,61 +2114,18 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     return _buildAudioOnlyBg();
   }
 
-  /// Listening without a picture: the letterbox stays black (no colour wash), the lecture's name in the editorial
-  /// face under a slow breathing ring, the stream as a glass pill.
-  Widget _buildAudioOnlyBg() {
-    final c = context.colors;
-    return ColoredBox(
-      color: VodInk.letterbox,
-      child: Center(
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            ScaleTransition(
-              scale: _pulseAnim,
-              child: Container(
-                width: 136,
-                height: 136,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: VodInk.ink(0.16), width: AppBorder.hairline),
-                ),
-                padding: const EdgeInsets.all(AppSpace.md),
-                child: Container(
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: c.primaryFill),
-                  child: const Icon(Icons.headphones_rounded, size: AppIconSize.hero, color: VodInk.textHigh),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpace.xl),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxl),
-              child: Text(_mat.name,
-                  style: vodText(AppType.headline(context)),
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis),
-            ),
-            if (_mat.description != null) ...[
-              const SizedBox(height: AppSpace.xs),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxl),
-                child: Text(_mat.description!,
-                    style: vodText(AppType.body(context), VodInk.textSoft),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis),
-              ),
-            ],
-            const SizedBox(height: AppSpace.md),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-              child: _GlassPill(label: _activeVariant.fullLabel, icon: Icons.headphones_rounded),
-            ),
-          ]),
+  /// Listening without a picture (Stu1Learn mode=audio): the colour disc breathing with the pulse, the equaliser,
+  /// "sound only", and the stream as a glass pill.
+  Widget _buildAudioOnlyBg() => AppAreaScope(
+        area: AppArea.learn,
+        child: VodAudioStage(
+          scale: _pulseAnim,
+          below: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+            child: _GlassPill(label: _activeVariant.fullLabel, icon: Icons.headphones_rounded),
+          ),
         ),
-      ),
-    );
-  }
+      );
 
   // ── Gesture zones ─────────────────────────────────────────────────────────
 

@@ -179,7 +179,8 @@ class _CourseAccessSheetState extends State<CourseAccessSheet> {
             AppSpace.gapMd,
             Semantics(
               header: true,
-              child: Text('sb_learn_code_title'.tr, textAlign: TextAlign.center, style: AppType.pageTitle(context)),
+              child: Text('sb_learn_code_title'.tr,
+                  textAlign: TextAlign.center, style: AppType.pageTitle(context).copyWith(fontWeight: FontWeight.w700)),
             ),
             AppSpace.gapSm,
             Text(
@@ -221,7 +222,14 @@ class _CourseAccessSheetState extends State<CourseAccessSheet> {
             ),
             if (widget.onContact != null) ...[
               AppSpace.gapXs,
-              AppButton.ghost(label: 'sb_learn_code_contact'.tr, onPressed: widget.onContact),
+              // .k-link: a plain bold link in the ink, no pill around it
+              TextButton(
+                onPressed: widget.onContact,
+                style: TextButton.styleFrom(foregroundColor: context.colors.kit.ink, minimumSize: const Size(AppTouch.min, AppTouch.min)),
+                child: Text('sb_learn_code_contact'.tr,
+                    textAlign: TextAlign.center,
+                    style: AppType.label(context).copyWith(color: context.colors.kit.ink, fontWeight: FontWeight.w700)),
+              ),
             ],
           ],
         ),
@@ -378,7 +386,8 @@ class CourseCodeBoxes extends StatelessWidget {
         border: Border.all(color: edge, width: current ? AppBorder.focus : AppBorder.strong),
         boxShadow: current ? [BoxShadow(color: set.tint, spreadRadius: AppSpace.xxs)] : null,
       ),
-      child: Text(appDigits(d), style: AppType.figureLarge(context).copyWith(color: error ? kit.error.ink : c.textDark)),
+      child: Text(appDigits(d),
+          style: AppType.figureLarge(context).copyWith(color: error ? kit.error.ink : kit.ink, fontWeight: FontWeight.w700)),
     );
   }
 }

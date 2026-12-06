@@ -43,6 +43,8 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/guest/guest_live_api.dart' show guestPinValid;
 import 'package:flutter_education_app/features/live/room/widgets/live_palette.dart';
 import 'package:flutter_education_app/features/live/live_room.dart';
+import 'package:flutter_education_app/features/live/room/prejoin_layout.dart' show kPreJoinWideBreakpoint;
+import 'package:flutter_education_app/features/live/room/prejoin_student.dart' show LiveWaitRings, StudentPreJoinSurface, kStudentPreJoinPanel;
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppBump, AppEase, AppPopIn;
 
@@ -1441,7 +1443,11 @@ enum WaitingState { waiting, rejected, expired }
 ///   `final admitted = await Navigator.push<JoinOutcome>(context, MaterialPageRoute(`
 ///   `    builder: (_) => WaitingForHostPage(waiting: outcome, title: name)));`
 class WaitingForHostPage extends StatefulWidget {
-  const WaitingForHostPage({super.key, required this.waiting, this.title, this.hostName, this.poll});
+  const WaitingForHostPage({super.key, required this.waiting, this.title, this.hostName, this.poll, this.builder});
+
+  /// Draws the page in place of [WaitingForHostScreen] (the student's pre-join page in its waiting state): the
+  /// state and the cancel / back action; the polling stays here.
+  final Widget Function(BuildContext context, WaitingState state, VoidCallback onCancel)? builder;
 
   /// The `waiting` outcome of the join call (request id, secret, poll interval).
   final JoinOutcome waiting;
@@ -1556,13 +1562,14 @@ class _WaitingForHostPageState extends State<WaitingForHostPage> {
           if (!did) _leave();
         },
         child: Scaffold(
-          backgroundColor: context.colors.background,
-          body: WaitingForHostScreen(
-            state: _state,
-            title: widget.title,
-            hostName: widget.hostName,
-            onCancel: _leave,
-          ),
+          backgroundColor: context.colors.kit.deep,
+          body: widget.builder?.call(context, _state, _leave) ??
+              WaitingForHostScreen(
+                state: _state,
+                title: widget.title,
+                hostName: widget.hostName,
+                onCancel: _leave,
+              ),
         ),
       );
 }
@@ -1584,19 +1591,12 @@ class WaitingForHostScreen extends StatefulWidget {
 }
 
 class _WaitingForHostScreenState extends State<WaitingForHostScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
-
-  /// The measure of the page: a short centred column (about 55 characters a line).
-  static const double _maxWidth = 440;
-
-  /// The plate the rings grow from, and the room they grow into.
-  static const double _plate = AppSpace.xxxl + AppSpace.lg;
-  static const double _stage = _plate + AppSpace.xxxl + AppSpace.xs;
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // The rings say "still waiting"; under Reduce motion they rest as two quiet circles.
+    // The rings say "still waiting"; under Reduce motion they rest.
     syncMotionLoop(context, _pulse, rest: 0.5);
   }
 
@@ -1615,145 +1615,115 @@ class _WaitingForHostScreenState extends State<WaitingForHostScreen> with Single
     final title = (widget.title ?? '').trim();
     final host = (widget.hostName ?? '').trim();
     final headline = waiting
-        ? t('بانتظار المضيف…', 'Waiting for the host…')
+        ? (host.isEmpty
+            ? t('ننتظر أن يُدخلك المضيف', 'Waiting for the host to let you in')
+            : t('ننتظر أن يُدخلك $host', 'Waiting for $host to let you in'))
         : rejected
             ? t('لم يُسمح لك بالدخول', 'You were not let in')
             : t('انتهت مهلة الطلب', 'The request expired');
     final body = waiting
-        ? (host.isEmpty
-            ? t('أُبلغ المضيف بطلبك. ستدخل فور الموافقة.', 'The host was told about you. You will be let in as soon as they approve.')
-            : '${t('أُبلغ', 'We told')} $host ${t('بطلبك. ستدخل فور الموافقة.', 'about you. You will be let in as soon as they approve.')}')
+        ? t('ابقَ هنا، وستدخل فور الموافقة', 'Stay here; you join as soon as you are accepted')
         : rejected
             ? t('لم يقبل المضيف طلب الانضمام هذه المرة.', 'The host did not admit you this time.')
             : t('لم يرد المضيف خلال عشر دقائق. يمكنك طلب الانضمام مرة أخرى.', 'The host did not answer within ten minutes. You can ask to join again.');
-    // Waiting is information (the sky block); a refusal speaks in danger, an expiry in warning.
-    final sky = AppBlockColors.of(context, AppBlockTone.sky);
-    final ink = waiting ? sky.accentInk(c.primary) : appInk(context, rejected ? c.danger : c.warning);
-    final plate = waiting ? sky.surface : (rejected ? c.dangerTint : c.warning.withValues(alpha: c.isDark ? 0.16 : 0.1));
-    final ring = waiting ? appInk(context, c.primary) : ink;
-    final icon = waiting ? Icons.meeting_room_rounded : (rejected ? Icons.block_rounded : Icons.timer_off_rounded);
-
-    return SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _maxWidth),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpace.lg),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(
-                height: _stage,
-                child: Center(
-                  child: AnimatedBuilder(
-                    animation: _pulse,
-                    builder: (_, child) => CustomPaint(
-                      painter: _PulsePainter(progress: waiting ? _pulse.value : 0, color: ring, from: _plate / 2),
-                      child: child,
-                    ),
-                    // A change of state (admitted elsewhere, refused, expired) settles in; the rings stop.
-                    child: AnimatedSwitcher(
+    final phone = MediaQuery.sizeOf(context).width < kPreJoinWideBreakpoint;
+    final avatar = phone ? AppDashSize.avatar + AppSpace.xxs : AppDashSize.avatar + AppSpace.lg;
+    final box = phone ? AppDashSize.courseTile * 0.55 : AppDashSize.ring * 2;
+    final tone = rejected ? c.kit.error : c.kit.warn;
+    // Stu1Learn wait=1 (.l1-pjc on .l1-pj): the deep plum page, a glass card, the host inside spreading rings; a
+    // refusal or an expiry settles into a tinted plate with its icon.
+    final mark = waiting
+        ? AnimatedBuilder(
+            animation: _pulse,
+            builder: (_, _) => LiveWaitRings(
+              name: host.isEmpty ? title : host,
+              avatar: avatar,
+              box: box,
+              progress: motion.off ? null : _pulse.value,
+            ),
+          )
+        : SizedBox.square(
+            dimension: box,
+            child: Center(
+              child: Container(
+                width: avatar,
+                height: avatar,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: tone.color.withValues(alpha: 0.22)),
+                child: Icon(rejected ? Icons.block_rounded : Icons.timer_off_rounded, size: AppIconSize.hero, color: tone.color),
+              ),
+            ),
+          );
+    return AppAreaScope(
+      area: AppArea.learn,
+      child: StudentPreJoinSurface(
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: kStudentPreJoinPanel + AppSpace.xl),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpace.md),
+                child: Container(
+                  padding: phone
+                      ? const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.ml)
+                      : const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.xl - AppSpace.xxs),
+                  decoration: BoxDecoration(
+                    color: c.onHero.withValues(alpha: 0.07),
+                    borderRadius: BorderRadius.circular(AppRadius.block + AppBorder.focus),
+                    border: Border.all(color: c.onHero.withValues(alpha: 0.14), width: AppBorder.hairline),
+                  ),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    AnimatedSwitcher(
                       duration: motion.base,
                       switchInCurve: AppEase.out,
                       switchOutCurve: AppEase.out,
-                      transitionBuilder: (child, a) => FadeTransition(
-                        opacity: a,
-                        child: ScaleTransition(scale: Tween(begin: 0.94, end: 1.0).animate(a), child: child),
-                      ),
-                      child: Container(
-                        key: ValueKey('waiting_host.${widget.state.name}'),
-                        width: _plate,
-                        height: _plate,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: plate),
-                        child: Icon(icon, size: AppIconSize.hero, color: ink),
-                      ),
+                      child: KeyedSubtree(key: ValueKey('waiting_host.${widget.state.name}'), child: Center(child: mark)),
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpace.md),
-              Text(headline, textAlign: TextAlign.center, style: AppType.headline(context)),
-              if (title.isNotEmpty) ...[
-                const SizedBox(height: AppSpace.xs),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppType.bodyStrong(context).copyWith(color: c.textMedium),
-                ),
-              ],
-              const SizedBox(height: AppSpace.sm),
-              Text(body, textAlign: TextAlign.center, style: AppType.body(context).copyWith(height: 1.55)),
-              if (waiting) ...[
-                const SizedBox(height: AppSpace.lg),
-                ExcludeSemantics(
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    for (var i = 0; i < 3; i++)
-                      AnimatedBuilder(
-                        animation: _pulse,
-                        builder: (_, _) {
-                          final ph = ((_pulse.value * 3) - i).clamp(0.0, 1.0);
-                          final a = 0.25 + 0.75 * math.sin(ph * math.pi);
-                          return Container(
-                            width: AppSpace.xs,
-                            height: AppSpace.xs,
-                            margin: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-                            decoration: BoxDecoration(shape: BoxShape.circle, color: ring.withValues(alpha: a)),
-                          );
-                        },
+                    const SizedBox(height: AppSpace.sm),
+                    Text(headline,
+                        textAlign: TextAlign.center,
+                        style: AppType.headline(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+                    if (title.isNotEmpty) ...[
+                      const SizedBox(height: AppSpace.xxs),
+                      Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.bodyStrong(context).copyWith(color: c.kit.warmOnDark),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpace.xs),
+                    Text(body, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.onHeroMuted, height: 1.6)),
+                    const SizedBox(height: AppSpace.md),
+                    if (waiting)
+                      OutlinedButton(
+                        key: const ValueKey('waiting_host.leave'),
+                        onPressed: widget.onCancel,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: c.onHero,
+                          minimumSize: const Size(0, AppTouch.primary),
+                          shape: const StadiumBorder(),
+                          side: BorderSide(color: c.onHero.withValues(alpha: 0.3), width: AppBorder.strong),
+                        ),
+                        child: Text(t('إلغاء', 'Cancel'),
+                            style: AppType.section(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+                      )
+                    else
+                      AppButton.hot(
+                        key: const ValueKey('waiting_host.leave'),
+                        label: t('رجوع', 'Back'),
+                        expand: true,
+                        onPressed: widget.onCancel,
                       ),
                   ]),
                 ),
-              ],
-              const SizedBox(height: AppSpace.xl),
-              if (waiting)
-                AppButton.secondary(
-                  key: const ValueKey('waiting_host.leave'),
-                  label: t('إلغاء', 'Cancel'),
-                  icon: Icons.close_rounded,
-                  expand: true,
-                  onPressed: widget.onCancel,
-                )
-              else
-                AppButton.primary(
-                  key: const ValueKey('waiting_host.leave'),
-                  label: t('رجوع', 'Back'),
-                  icon: Icons.arrow_back_rounded,
-                  expand: true,
-                  onPressed: widget.onCancel,
-                ),
-            ]),
+              ),
+            ),
           ),
         ),
       ),
     );
   }
-}
-
-/// Two rings growing out of the plate (radius [from]) while the request waits.
-class _PulsePainter extends CustomPainter {
-  const _PulsePainter({required this.progress, required this.color, required this.from});
-
-  final double progress;
-  final Color color;
-  final double from;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (progress <= 0) return;
-    final center = Offset(size.width / 2, size.height / 2);
-    for (var k = 0; k < 2; k++) {
-      final p = ((progress + k * 0.5) % 1.0);
-      final r = from + p * from;
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = AppBorder.strong
-        ..color = color.withValues(alpha: (1 - p) * 0.4);
-      canvas.drawCircle(center, r, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PulsePainter old) => old.progress != progress || old.color != color || old.from != from;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

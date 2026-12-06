@@ -1,0 +1,9 @@
+{
+  "sb_learn_stuck": {"en": "Stuck on something?", "ar": "هل توقفت عند شيء؟"},
+  "sb_learn_ask_ai": {"en": "Ask the smart assistant", "ar": "اسأل المساعد الذكي"},
+  "sb_learn_ask_teacher": {"en": "Ask {name}", "ar": "اسأل {name}"},
+  "sb_learn_player_audio_line": {"en": "Listening to the lesson, sound only", "ar": "تستمع إلى الدرس بالصوت فقط"},
+  "sb_live_wait_title": {"en": "Waiting for {teacher} to let you in", "ar": "ننتظر أن يُدخلك {teacher}"},
+  "sb_live_wait_title_plain": {"en": "Waiting for the teacher to let you in", "ar": "ننتظر أن يُدخلك المعلم"},
+  "sb_live_wait_line": {"en": "Stay here; you join as soon as you are accepted", "ar": "ابقَ هنا، وستدخل فور الموافقة"}
+}

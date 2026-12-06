@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent, KitTone;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -48,7 +49,6 @@ class RecordsStudentHero extends StatelessWidget {
         kicker: 'sb_learn_rec_kicker'.tr,
         title: 'sb_learn_rec_title'.tr,
         subtitle: 'sb_learn_rec_sub'.tr,
-        icon: Icons.video_library_rounded,
         bottom: bottom,
         overlap: overlap,
         wipe: false,
@@ -67,8 +67,11 @@ class RecordsStudentRow extends StatelessWidget {
     this.onLongPress,
     this.onMore,
     this.showImage = true,
+    this.vertical = false,
   });
 
+  /// .l1-rc on a wide card: the 16:9 image on top, the title row under it (phones keep the row).
+  final bool vertical;
   final RecordItem item;
   final KitTone tone;
   final bool selecting;
@@ -79,7 +82,7 @@ class RecordsStudentRow extends StatelessWidget {
   final VoidCallback? onMore;
   final bool showImage;
 
-  static const double thumbWidth = AppDashSize.courseTile / 2 + AppSpace.lg;
+  static const double thumbWidth = AppDashSize.courseTile / 2 + AppSpace.xs;
   static const double rowHeight = AppTouch.primary + AppSpace.xxl - AppSpace.xxs;
 
   @override
@@ -104,7 +107,7 @@ class RecordsStudentRow extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.tile),
             border: Border.all(color: edge, width: selected || highlighted ? AppBorder.focus : AppBorder.strong),
           ),
-          child: IntrinsicHeight(
+          child: vertical ? _vertical(context) : IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -116,7 +119,10 @@ class RecordsStudentRow extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(r.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                        Text(r.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
                         if (date != null) ...[
                           const SizedBox(height: AppSpace.xxs),
                           Text(date, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
@@ -145,20 +151,77 @@ class RecordsStudentRow extends StatelessWidget {
     return AppJelly(wide: true, child: body);
   }
 
-  Widget _thumb(BuildContext context) {
+  Widget _vertical(BuildContext context) {
+    final r = item;
+    final when = r.meetingAt ?? r.finishedAt ?? r.createdAt;
+    final date = when == null ? null : AppTime.date(when, pattern: 'EEEE d MMMM');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AspectRatio(aspectRatio: 16 / 9, child: _thumb(context, width: null)),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs + AppBorder.focus),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(r.title,
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
+              if (date != null) Text(date, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              if (r.inProgress || r.isFailed)
+                Text(recordStatusLabel(r),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.meta(context).copyWith(color: r.isFailed ? context.colors.kit.error.ink : context.colors.kit.warn.ink)),
+            ]),
+          ),
+          AppSpace.gapXs,
+          _action(context),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _thumb(BuildContext context, {double? width = thumbWidth}) {
     final c = context.colors;
     final url = item.coverUrl;
-    final fill = Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topEnd,
-          end: AlignmentDirectional.bottomStart,
-          colors: [Color.lerp(tone.color, c.cardBg, 0.25)!, tone.color, Color.lerp(tone.color, c.kit.deep, 0.25)!],
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    // .l1-rth: the group colour under a white light at the top end and a deep shade at the bottom, a faint ring
+    // over the top start corner
+    final fill = Stack(fit: StackFit.expand, children: [
+      ColoredBox(color: tone.color),
+      DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(rtl ? 1 : -1, -1),
+            radius: 1.3,
+            colors: [c.onHero.withValues(alpha: 0.3), c.onHero.withValues(alpha: 0)],
+            stops: const [0, 0.55],
+          ),
         ),
       ),
-    );
+      DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [c.kit.deep.withValues(alpha: 0), c.kit.deep.withValues(alpha: 0.3)],
+            stops: const [0.35, 1],
+          ),
+        ),
+      ),
+      PositionedDirectional(
+        top: -AppSpace.xxl - AppBorder.focus,
+        end: -AppSpace.xl + AppBorder.focus,
+        child: Container(
+          width: AppDashSize.courseTile * 0.55,
+          height: AppDashSize.courseTile * 0.55,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: c.onHero.withValues(alpha: 0.12), width: AppSpace.md),
+          ),
+        ),
+      ),
+    ]);
     return SizedBox(
-      width: thumbWidth,
+      width: width,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -169,10 +232,10 @@ class RecordsStudentRow extends StatelessWidget {
           if (!selecting && item.canPlay)
             Center(
               child: Container(
-                width: AppTouch.min,
-                height: AppTouch.min,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: c.cardBg),
-                child: Icon(Icons.play_arrow_rounded, color: c.kit.live.color, size: AppIconSize.lg),
+                width: vertical ? AppTouch.min + AppBorder.focus : AppSpace.xl + AppSpace.xs,
+                height: vertical ? AppTouch.min + AppBorder.focus : AppSpace.xl + AppSpace.xs,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: c.cardBg.withValues(alpha: 0.94)),
+                child: Icon(Icons.play_arrow_rounded, color: c.kit.live.color, size: AppIconSize.md),
               ),
             ),
           if (item.durationSeconds > 0)
@@ -180,10 +243,10 @@ class RecordsStudentRow extends StatelessWidget {
               end: AppSpace.xs,
               bottom: AppSpace.xs,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-                decoration: BoxDecoration(color: c.kit.deep, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1),
+                decoration: BoxDecoration(color: c.kit.deep.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(AppSpace.xs)),
                 child: Text(
-                  mmss(item.durationSeconds),
+                  appDigits(mmss(item.durationSeconds)),
                   textDirection: TextDirection.ltr,
                   style: AppType.overline(context).copyWith(color: c.onHero, fontFeatures: const [FontFeature.tabularFigures()]),
                 ),
@@ -218,12 +281,12 @@ class RecordsStudentRow extends StatelessWidget {
           onTap: onMore,
           radius: AppTouch.min / 2,
           child: Container(
-            width: AppTouch.min,
-            height: AppTouch.min,
+            width: AppSpace.xl + AppSpace.xs,
+            height: AppSpace.xl + AppSpace.xs,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: item.isDone ? c.kit.ok.tint : c.cardBg,
-              border: Border.all(color: item.isDone ? c.kit.ok.tint : c.kit.line, width: AppBorder.strong),
+              border: Border.all(color: item.isDone ? Color.lerp(c.kit.ok.tint, c.kit.ok.color, 0.35)! : c.kit.line, width: AppBorder.strong),
             ),
             child: Icon(Icons.more_horiz_rounded, color: item.isDone ? c.kit.ok.ink : c.kit.warmTone.ink, size: AppIconSize.md),
           ),
@@ -258,7 +321,8 @@ class RecordsStudentGroups extends StatelessWidget {
   Widget build(BuildContext context) {
     final selecting = selected.isNotEmpty;
     return LayoutBuilder(builder: (context, box) {
-      final two = box.maxWidth >= Breakpoints.desktop;
+      // .k-g3 inside each group card from 700 px (3 columns), rows below it; the groups stand one under another
+      final grid = box.maxWidth >= Breakpoints.mobile;
       Widget card(int i, RecordGroup g) {
         final tone = recordGroupTone(context, g.meetingId);
         Widget row(RecordItem r) => RecordsStudentRow(
@@ -271,6 +335,7 @@ class RecordsStudentGroups extends StatelessWidget {
               onTap: onTap == null ? null : () => onTap!(r),
               onLongPress: onLongPress == null ? null : () => onLongPress!(r),
               onMore: onMore == null ? null : () => onMore!(r),
+              vertical: grid,
             );
         return AppFlipIn(
           index: i,
@@ -291,14 +356,27 @@ class RecordsStudentGroups extends StatelessWidget {
                       child: Text(g.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
                     ),
                     const SizedBox(width: AppSpace.xs),
-                    Text(sbRecordsCount(g.items.length), style: AppType.meta(context)),
+                    Text(appDigits(sbRecordsCount(g.items.length)), style: AppType.meta(context)),
                   ],
                 ),
                 AppSpace.gapMd,
-                for (final (k, r) in g.items.indexed) ...[
-                  if (k > 0) AppSpace.gapSm,
-                  row(r),
-                ],
+                if (grid)
+                  for (var k = 0; k < g.items.length; k += 3) ...[
+                    if (k > 0) AppSpace.gapMd,
+                    IntrinsicHeight(
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        for (var j = 0; j < 3; j++) ...[
+                          if (j > 0) AppSpace.gapMd,
+                          Expanded(child: k + j < g.items.length ? row(g.items[k + j]) : const SizedBox.shrink()),
+                        ],
+                      ]),
+                    ),
+                  ]
+                else
+                  for (final (k, r) in g.items.indexed) ...[
+                    if (k > 0) AppSpace.gapSm,
+                    row(r),
+                  ],
               ],
             ),
           ),
@@ -306,20 +384,8 @@ class RecordsStudentGroups extends StatelessWidget {
       }
 
       final cards = [for (final (i, g) in groups.indexed) card(i, g)];
-      if (!two) {
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (final (i, w) in cards.indexed) ...[if (i > 0) AppSpace.gapMd, w],
-        ]);
-      }
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (var k = 0; k < cards.length; k += 2) ...[
-          if (k > 0) AppSpace.gapMd,
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: cards[k]),
-            AppSpace.gapMd,
-            Expanded(child: k + 1 < cards.length ? cards[k + 1] : const SizedBox.shrink()),
-          ]),
-        ],
+        for (final (i, w) in cards.indexed) ...[if (i > 0) AppSpace.gapMd, w],
       ]);
     });
   }

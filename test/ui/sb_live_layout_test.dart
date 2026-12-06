@@ -23,7 +23,9 @@ import '../support/fake_api.dart';
 import '../support/redesign/sb_live_fakes.dart';
 import 'layout_harness.dart';
 
-Widget _prejoin({bool busy = false, PreJoinIssue? issue}) => StudentPreJoinLayout(
+Widget _prejoin({bool busy = false, PreJoinIssue? issue, bool waiting = false}) => StudentPreJoinLayout(
+      waiting: waiting,
+      onCancelWait: () {},
       lessonTitle: 'الدوال الأسية',
       teacherName: 'أ. ماجد الشهري',
       userName: 'فيصل العنزي',
@@ -100,6 +102,7 @@ void main() {
     testWidgets('prejoin: student page, busy, with a device issue', (t) async {
       await expectNoLayoutErrors(t, _prejoin);
       await expectNoLayoutErrors(t, () => _prejoin(busy: true, issue: PreJoinIssue.permissionDenied));
+      await expectNoLayoutErrors(t, () => _prejoin(waiting: true));
     });
 
     testWidgets('private room: normal, mic allowed, full screen', (t) async {

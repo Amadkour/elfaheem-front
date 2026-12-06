@@ -12,7 +12,9 @@ import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/student/details/course_access_sheet.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/records/records_page.dart';
+import 'package:flutter_education_app/features/sessions/material/lesson_material_page.dart' show LessonHelpCard, LessonNextCard;
 import 'package:flutter_education_app/features/sessions/material/components/lesson_material_view.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_player_parts.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
@@ -37,7 +39,28 @@ Widget _material(LessonQuizState q) => Builder(
                   subtitle: _t('فيديو، ملخص، واختبار قصير', 'Video, summary and a short quiz'),
                   wipe: false,
                 ),
-                body: sbLessonView(quiz: q),
+                body: Builder(builder: (context) {
+                  final w = MediaQuery.sizeOf(context).width;
+                  final g = AppSpace.gutter(w);
+                  final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    LessonNextCard(number: 9, title: _t('خصائص اللوغاريتمات', 'Properties of logarithms'), open: false),
+                    AppSpace.gapMd,
+                    LessonHelpCard(teacherName: _t('أ. ماجد', 'Mr Majed'), onAskTeacher: () {}, onAskAssistant: () {}),
+                  ]);
+                  if (w < Breakpoints.desktop) {
+                    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      sbLessonView(quiz: q),
+                      Padding(padding: EdgeInsets.fromLTRB(g, 0, g, g), child: side),
+                    ]);
+                  }
+                  return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: sbLessonView(quiz: q)),
+                    Padding(
+                      padding: EdgeInsetsDirectional.only(top: g, end: g),
+                      child: SizedBox(width: AppDashSize.courseTile + AppSpace.xxxl + AppSpace.xxl + AppSpace.xs, child: side),
+                    ),
+                  ]);
+                }),
               ),
             ]),
           ),
@@ -63,26 +86,27 @@ Widget _sheet(Widget child) => Builder(
     );
 
 Widget _countdownStage() => Builder(
-      builder: (context) => ColoredBox(
-        color: context.colors.kit.deep,
-        child: Center(
-          child: VodNextUpCard(
-            next: sbMaterial(9, _t('٩. خصائص اللوغاريتمات', '9. Properties of logarithms')),
-            seconds: 5,
-            maxWidth: 320,
-            onPlay: () {},
-            onCancel: () {},
+      builder: (context) => Stack(children: [
+        Positioned.fill(child: sbStage()),
+        Positioned.fill(child: ColoredBox(color: VodInk.shade(0.72))),
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.md),
+            child: LayoutBuilder(
+              builder: (context, box) => VodNextUpCard(
+                next: sbMaterial(9, _t('٩. خصائص اللوغاريتمات', '9. Properties of logarithms')),
+                seconds: 5,
+                maxWidth: box.maxWidth < 480 ? box.maxWidth : 480,
+                onPlay: () {},
+                onCancel: () {},
+              ),
+            ),
           ),
         ),
-      ),
+      ]),
     );
 
-Widget _audioStage() => Builder(
-      builder: (context) => ColoredBox(
-        color: context.colors.kit.deep,
-        child: Center(child: Icon(Icons.headphones_rounded, size: AppIconSize.hero * 2, color: context.colors.onHeroMuted)),
-      ),
-    );
+Widget _audioStage() => const VodAudioStage();
 
 void main() {
   late StorageService storage;

@@ -22,7 +22,9 @@ import '../kit_golden_harness.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
-Widget _prejoin() => StudentPreJoinLayout(
+Widget _prejoin({bool waiting = false}) => StudentPreJoinLayout(
+      waiting: waiting,
+      onCancelWait: () {},
       lessonTitle: _t('الدوال الأسية', 'Exponential functions'),
       teacherName: _t('أ. ماجد الشهري', 'Mr Majed Alshehri'),
       userName: _t('فيصل العنزي', 'Faisal Alanazi'),
@@ -156,6 +158,15 @@ Widget _sheet(StudentCheckInPhase phase) => AppAreaScope(
             child: StudentCheckInView(phase: phase, onClose: () {}, doneAt: _t('٧:٣٢ م', '7:32 PM')),
           ),
         );
+        final view = StudentCheckInView(phase: phase, onClose: () {}, doneAt: _t('٧:٣٢ م', '7:32 PM'));
+        if (StudentCheckInView.drawerOn(context)) {
+          // the web drawer (D-2040), as `showAppSheet` opens it
+          return Stack(children: [
+            Positioned.fill(child: _attend()),
+            Positioned.fill(child: ColoredBox(color: appScrimColor(context))),
+            Positioned.fill(child: AppSideSheetFrame(width: 520, builder: (_) => view)),
+          ]);
+        }
         return Stack(children: [
           Positioned.fill(child: _attend()),
           Positioned.fill(child: ColoredBox(color: appScrimColor(context))),
@@ -173,6 +184,11 @@ void main() {
 
   testWidgets('prejoin', (t) async {
     await kitRender(t, 'sb_live_prejoin', _prejoin, storage: storage, modes: const [false], grow: false);
+  });
+
+  testWidgets('prejoin waiting', (t) async {
+    await kitRender(t, 'sb_live_prejoin_wait', () => _prejoin(waiting: true),
+        storage: storage, modes: const [false], langs: const ['ar'], grow: false);
   });
 
   testWidgets('room', (t) async {
