@@ -1,5 +1,5 @@
 // The booking flow's demo data (CAST.md): Faisal books maths, الصف الثاني الثانوي, boys' groups with male teachers,
-// group أ Sunday and Tuesday 7:30 – 8:20 pm Riyadh (16:30 UTC), no class between 5 and 7 pm. The payloads follow
+// group أ Sunday and Tuesday 7:30 – 8:20 pm Cairo (17:30 UTC), no class between 5 and 7 pm. The payloads follow
 // docs/redesign/api/booking.md and payments.md; [bookingRoutes] serves them over FakeApi.
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -19,7 +19,7 @@ import '../fake_api.dart';
 import 'sb_subject_fakes.dart';
 
 /// The cast's zone, so the goldens read the reference's times.
-void bkUseRiyadh() => AppTime.configurePlatform(zone: 'Asia/Riyadh');
+void bkUseCairo() => AppTime.configurePlatform(zone: 'Africa/Cairo');
 
 const int bkSubjectId = 12, bkGradeId = 34;
 
@@ -29,7 +29,7 @@ Map<String, dynamic> bkOptionsJson({String? gender = 'boys', bool inPerson = tru
       'class_minutes': 50,
       'group_size': {'min': 5, 'max': 10},
       'gender': gender,
-      'currency': 'SAR',
+      'currency': 'EGP',
       'price_period': 'month',
       'modes': [
         {'key': 'remote', 'available': true},
@@ -44,33 +44,33 @@ Map<String, dynamic> bkOptionsJson({String? gender = 'boys', bool inPerson = tru
     };
 
 Map<String, dynamic> bkCentresJson() => {
-      'country': 'SA',
+      'country': 'EG',
       'here_city_id': 101,
       'cities': [
         {
           'id': 101,
-          'name_ar': 'الرياض',
-          'name_en': 'Riyadh',
+          'name_ar': 'القاهرة',
+          'name_en': 'Cairo',
           'districts': [
             for (final (i, d) in const [
-              ('النرجس', 'Al Narjis'),
-              ('الملقا', 'Al Malqa'),
-              ('الياسمين', 'Al Yasmin'),
-              ('العليا', 'Al Olaya'),
-              ('الروضة', 'Al Rawdah'),
-              ('قرطبة', 'Qurtubah'),
+              ('المعادي', 'Maadi'),
+              ('مدينة نصر', 'Nasr City'),
+              ('الزمالك', 'Zamalek'),
+              ('المهندسين', 'Mohandessin'),
+              ('الدقي', 'Dokki'),
+              ('مصر الجديدة', 'Heliopolis'),
             ].indexed)
               {
                 'id': 1011 + i,
                 'name_ar': d.$1,
                 'name_en': d.$2,
                 'centres': [
-                  {'id': 3 + i, 'name_ar': 'فرع ${d.$1}', 'name_en': '${d.$2} branch', 'address_ar': 'طريق الأمير سعود', 'address_en': 'Prince Saud Rd'},
+                  {'id': 3 + i, 'name_ar': 'فرع ${d.$1}', 'name_en': '${d.$2} branch', 'address_ar': 'شارع التحرير', 'address_en': 'Tahrir St'},
                 ],
               },
           ],
         },
-        for (final (i, c) in const [('جدة', 'Jeddah'), ('مكة المكرمة', 'Makkah'), ('المدينة المنورة', 'Madinah'), ('الشرقية', 'Eastern Province')].indexed)
+        for (final (i, c) in const [('الجيزة', 'Giza'), ('الإسكندرية', 'Alexandria'), ('المنصورة', 'Mansoura'), ('أسيوط', 'Assiut')].indexed)
           {
             'id': 102 + i,
             'name_ar': c.$1,
@@ -78,8 +78,8 @@ Map<String, dynamic> bkCentresJson() => {
             'districts': [
               {
                 'id': 2000 + i,
-                'name_ar': 'الروضة',
-                'name_en': 'Al Rawdah',
+                'name_ar': 'وسط البلد',
+                'name_en': 'Downtown',
                 'centres': [
                   {'id': 30 + i, 'name_ar': 'فرع ${c.$1}', 'name_en': '${c.$2} branch'},
                 ],
@@ -98,33 +98,33 @@ Map<String, dynamic> bkGroupsJson({bool single = false}) {
       'id': 41, 'label': 'أ', 'gender': 'boys', 'mode': 'remote', 'centre': null,
       'teacher': _teacher(7, 'أ. ماجد الشهري'),
       'weekdays': [6, 1],
-      'times': ['2026-12-06T16:30:00Z', '2026-12-01T16:30:00Z'],
-      'starts_at': '2026-12-01T16:30:00Z', 'ends_on': null,
-      'availability': single ? 'few' : 'open', 'price': 199, 'currency': 'SAR', 'price_period': 'month', 'mine': null,
+      'times': ['2026-12-06T17:30:00Z', '2026-12-01T17:30:00Z'],
+      'starts_at': '2026-12-01T17:30:00Z', 'ends_on': null,
+      'availability': single ? 'few' : 'open', 'price': 199, 'currency': 'EGP', 'price_period': 'month', 'mine': null,
     },
     {
       'id': 42, 'label': 'ب', 'gender': 'boys', 'mode': 'remote', 'centre': null,
       'teacher': _teacher(8, 'أ. سلطان العمري'),
       'weekdays': [0, 2],
-      'times': ['2026-11-30T13:00:00Z', '2026-12-02T13:00:00Z'],
-      'starts_at': '2026-12-02T13:00:00Z', 'ends_on': null,
-      'availability': 'few', 'price': 199, 'currency': 'SAR', 'price_period': 'month', 'mine': null,
+      'times': ['2026-11-30T14:00:00Z', '2026-12-02T14:00:00Z'],
+      'starts_at': '2026-12-02T14:00:00Z', 'ends_on': null,
+      'availability': 'few', 'price': 199, 'currency': 'EGP', 'price_period': 'month', 'mine': null,
     },
     {
       'id': 43, 'label': 'ج', 'gender': 'boys', 'mode': 'remote', 'centre': null,
       'teacher': _teacher(9, 'أ. تركي الشمري'),
       'weekdays': [0, 3],
-      'times': ['2026-11-30T17:30:00Z', '2026-12-03T17:30:00Z'],
-      'starts_at': '2026-12-03T17:30:00Z', 'ends_on': null,
-      'availability': 'open', 'price': 199, 'currency': 'SAR', 'price_period': 'month', 'mine': null,
+      'times': ['2026-11-30T18:30:00Z', '2026-12-03T18:30:00Z'],
+      'starts_at': '2026-12-03T18:30:00Z', 'ends_on': null,
+      'availability': 'open', 'price': 199, 'currency': 'EGP', 'price_period': 'month', 'mine': null,
     },
     {
       'id': 44, 'label': 'د', 'gender': 'boys', 'mode': 'remote', 'centre': null,
       'teacher': _teacher(10, 'أ. نايف الحارثي'),
       'weekdays': [6, 2],
-      'times': ['2026-12-06T18:00:00Z', '2026-12-02T18:00:00Z'],
-      'starts_at': '2026-12-06T18:00:00Z', 'ends_on': null,
-      'availability': 'full', 'price': 199, 'currency': 'SAR', 'price_period': 'month', 'mine': null,
+      'times': ['2026-12-06T19:00:00Z', '2026-12-02T19:00:00Z'],
+      'starts_at': '2026-12-06T19:00:00Z', 'ends_on': null,
+      'availability': 'full', 'price': 199, 'currency': 'EGP', 'price_period': 'month', 'mine': null,
     },
   ];
   return {'class_minutes': 50, 'single': single, 'items': single ? all.take(1).toList() : all};
@@ -136,38 +136,36 @@ Map<String, dynamic> bkSlotsJson() => {
         {
           'teacher': _teacher(7, 'أ. ماجد الشهري'),
           'price': 449,
-          'currency': 'SAR',
+          'currency': 'EGP',
           'price_period': 'month',
           'slots': [
-            // Sunday 4 and 8 pm, Monday 7:30, Tuesday 4 and 7:30, Wednesday 8, Thursday 4 and 9 (Riyadh)
-            {'id': 90, 'starts_at': '2026-11-29T13:00:00Z', 'weekly': true},
-            {'id': 91, 'starts_at': '2026-11-29T17:00:00Z', 'weekly': true},
-            {'id': 92, 'starts_at': '2026-11-30T16:30:00Z', 'weekly': true},
-            {'id': 93, 'starts_at': '2026-12-01T13:00:00Z', 'weekly': true},
-            {'id': 94, 'starts_at': '2026-12-01T16:30:00Z', 'weekly': true},
-            {'id': 95, 'starts_at': '2026-12-02T17:00:00Z', 'weekly': true},
-            {'id': 96, 'starts_at': '2026-11-26T13:00:00Z', 'weekly': true},
-            {'id': 97, 'starts_at': '2026-11-26T18:00:00Z', 'weekly': true},
+            // Sunday 4 and 8 pm, Monday 7:30, Tuesday 4 and 7:30, Wednesday 8, Thursday 4 and 9 (Cairo)
+            {'id': 90, 'starts_at': '2026-11-29T14:00:00Z', 'weekly': true},
+            {'id': 91, 'starts_at': '2026-11-29T18:00:00Z', 'weekly': true},
+            {'id': 92, 'starts_at': '2026-11-30T17:30:00Z', 'weekly': true},
+            {'id': 93, 'starts_at': '2026-12-01T14:00:00Z', 'weekly': true},
+            {'id': 94, 'starts_at': '2026-12-01T17:30:00Z', 'weekly': true},
+            {'id': 95, 'starts_at': '2026-12-02T18:00:00Z', 'weekly': true},
+            {'id': 96, 'starts_at': '2026-11-26T14:00:00Z', 'weekly': true},
+            {'id': 97, 'starts_at': '2026-11-26T19:00:00Z', 'weekly': true},
           ],
         },
       ],
     };
 
 Map<String, dynamic> bkMethodsJson() => {
-      'provider': 'moyasar',
-      'charge_currency': 'SAR',
-      'payer_country': 'SA',
-      'seller_country': 'SA',
+      'provider': 'paymob',
+      'charge_currency': 'EGP',
+      'payer_country': 'EG',
+      'seller_country': 'EG',
       'methods': [
-        {'key': 'mada', 'kind': 'card', 'flow': 'card', 'label': 'مدى', 'brands': ['mada']},
-        {'key': 'apple_pay', 'kind': 'wallet', 'flow': 'wallet', 'label': 'Apple Pay', 'brands': []},
         {'key': 'card', 'kind': 'card', 'flow': 'card', 'label': 'بطاقة ائتمان', 'brands': ['visa', 'mastercard']},
         {'key': 'bank_transfer', 'kind': 'manual', 'flow': 'manual', 'label': 'تحويل بنكي', 'brands': []},
       ],
       'bnpl': [],
       'vat': {'applies': false, 'percent': null, 'included': false, 'label': null},
       'display': null,
-      'charge_note': 'يُخصم المبلغ بالريال السعودي (SAR).',
+      'charge_note': 'يُخصم المبلغ بالجنيه المصري (EGP).',
     };
 
 Map<String, dynamic> bkBookingJson({String status = 'active'}) => {
@@ -180,17 +178,32 @@ Map<String, dynamic> bkBookingJson({String status = 'active'}) => {
       'centre': null,
       'details': null,
       'teacher': _teacher(7, 'أ. ماجد الشهري'),
-      'group': {'id': 41, 'label': 'أ', 'weekdays': [6, 1], 'times': ['2026-12-06T16:30:00Z', '2026-12-01T16:30:00Z'], 'starts_at': '2026-12-01T16:30:00Z'},
+      'group': {'id': 41, 'label': 'أ', 'weekdays': [6, 1], 'times': ['2026-12-06T17:30:00Z', '2026-12-01T17:30:00Z'], 'starts_at': '2026-12-01T17:30:00Z'},
       'slots': [],
       'proposal': null,
-      'next_class_at': status == 'active' ? '2026-12-01T16:30:00Z' : null,
+      'next_class_at': status == 'active' ? '2026-12-01T17:30:00Z' : null,
       'class_minutes': 50,
       'price': 199,
-      'currency': 'SAR',
+      'currency': 'EGP',
       'price_period': 'month',
-      'hold_until': status == 'pending_payment' ? '2026-11-26T09:30:00Z' : null,
+      'hold_until': status == 'pending_payment' ? '2026-11-26T10:30:00Z' : null,
       'checkout': null,
-      'created_at': '2026-11-26T09:00:00Z',
+      'created_at': '2026-11-26T10:00:00Z',
+    };
+
+Map<String, dynamic> bkQuoteJson() => {
+      'kind': 'group',
+      'mode': 'remote',
+      'teacher': _teacher(7, 'أ. ماجد الشهري'),
+      'group': {'id': 41, 'label': 'أ', 'weekdays': [6, 1], 'times': ['2026-12-06T17:30:00Z', '2026-12-01T17:30:00Z'], 'starts_at': '2026-12-01T17:30:00Z'},
+      'class_minutes': 50,
+      'price': 199,
+      'currency': 'EGP',
+      'price_period': 'month',
+      'pay_now': true,
+      'bank_transfer': true,
+      'providers': ['paymob'],
+      'availability': 'open',
     };
 
 /// Every booking route over FakeApi. [confirmStatus]: what confirm answers.
@@ -200,19 +213,7 @@ Map<String, FakeHandler> bookingRoutes({String confirmStatus = 'active', bool si
       'GET /api/v1/booking/groups': (_) => bkGroupsJson(single: single),
       'GET /api/v1/booking/slots': (_) => bkSlotsJson(),
       'GET /api/v1/payments/methods': (_) => bkMethodsJson(),
-      'POST /api/v1/booking/quote': (RequestOptions o) => {
-            'kind': 'group',
-            'mode': 'remote',
-            'teacher': _teacher(7, 'أ. ماجد الشهري'),
-            'group': {'id': 41, 'label': 'أ', 'weekdays': [6, 1], 'times': ['2026-12-06T16:30:00Z', '2026-12-01T16:30:00Z'], 'starts_at': '2026-12-01T16:30:00Z'},
-            'class_minutes': 50,
-            'price': 199,
-            'currency': 'SAR',
-            'price_period': 'month',
-            'pay_now': true,
-            'providers': ['moyasar'],
-            'availability': 'open',
-          },
+      'POST /api/v1/booking/quote': (RequestOptions o) => bkQuoteJson(),
       'POST /api/v1/booking/confirm': (_) => {'booking': bkBookingJson(status: confirmStatus), 'checkout': null},
       'GET /api/v1/booking/me': (_) => {'items': [bkBookingJson()]},
       'POST /api/v1/booking/groups/44/notify': (_) => {'booking': bkBookingJson(status: 'waitlisted')},
@@ -239,7 +240,7 @@ BkFlowController demoBkController({
     c.districtIndex = 0;
     c.centreId = 3;
   }
-  if (step >= 3) c.kind = kind;
+  if (step >= 2) c.kind = kind;
   if (step >= 3 && kind == 'group') {
     c.groups = BkGroups.fromJson(bkGroupsJson(single: single));
     c.groupId = 41;
@@ -257,7 +258,8 @@ BkFlowController demoBkController({
   }
   if (step >= 4) {
     c.payInfo = BkPayInfo.fromJson(bkMethodsJson());
-    c.method = 'mada';
+    c.quote = BkQuote.fromJson(bkQuoteJson());
+    c.method = 'card';
   }
   if (step >= 5) c.booked = BkBooking.fromJson(bkBookingJson());
   return c;
@@ -299,7 +301,7 @@ Widget demoGuestSpace({bool booking = true}) => SubjectGuestSpace(
             play: i == 0,
           ),
       ],
-      price: booking ? sbT('199 ريال', 'SAR 199') : null,
+      price: booking ? sbT('199 جنيه', 'EGP 199') : null,
       priceNote: booking ? sbT('في الشهر', 'a month') : null,
       primaryLabel: sbT('احجز المادة', 'Book the subject'),
       onPrimary: () {},
@@ -350,13 +352,13 @@ Widget demoSchedulePanel() {
     final day = DateTime.utc(2026, 12, d);
     final wd = day.weekday; // Dart: Monday 1 … Sunday 7
     if (wd == DateTime.sunday || wd == DateTime.tuesday) {
-      items.add(BkCalItem(courseId: 9, title: 'الرياضيات', start: day.add(const Duration(hours: 16, minutes: 30)), end: day.add(const Duration(hours: 17, minutes: 20))));
+      items.add(BkCalItem(courseId: 9, title: 'الرياضيات', start: day.add(const Duration(hours: 17, minutes: 30)), end: day.add(const Duration(hours: 18, minutes: 20))));
     }
     if (wd == DateTime.monday || wd == DateTime.wednesday) {
-      items.add(BkCalItem(courseId: 10, title: sbT('الفيزياء', 'Physics'), start: day.add(const Duration(hours: 13)), end: day.add(const Duration(hours: 13, minutes: 50))));
+      items.add(BkCalItem(courseId: 10, title: sbT('الفيزياء', 'Physics'), start: day.add(const Duration(hours: 14)), end: day.add(const Duration(hours: 14, minutes: 50))));
     }
     if (wd == DateTime.thursday) {
-      items.add(BkCalItem(courseId: 11, title: sbT('الإنجليزي', 'English'), start: day.add(const Duration(hours: 13)), end: day.add(const Duration(hours: 13, minutes: 50))));
+      items.add(BkCalItem(courseId: 11, title: sbT('الإنجليزي', 'English'), start: day.add(const Duration(hours: 14)), end: day.add(const Duration(hours: 14, minutes: 50))));
     }
   }
   return AppAreaScope(

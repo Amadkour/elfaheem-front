@@ -236,13 +236,14 @@ class BkOptionCard extends StatelessWidget {
       semantics: title,
       child: stacked
           ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              // the reference: the icon at the start, the mark at the end, the words under the icon
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                BkCheckMark(selected: selected),
-                const Spacer(),
                 box,
+                const Spacer(),
+                BkCheckMark(selected: selected),
               ]),
               const SizedBox(height: AppSpace.sm),
-              Align(alignment: AlignmentDirectional.centerEnd, child: words),
+              Align(alignment: AlignmentDirectional.centerStart, child: words),
             ])
           : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               box,
@@ -800,12 +801,12 @@ class BkReviewTable extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(
-              flex: 2,
+              flex: 3,
               child: Text(r.label, style: AppType.body(context).copyWith(color: c.textMedium)),
             ),
             const SizedBox(width: AppSpace.sm),
             // the reference: the value sits at the row's end, beside its تعديل
-            Expanded(flex: 4, child: Text(r.value, textAlign: TextAlign.end, style: AppType.bodyStrong(context))),
+            Expanded(flex: 5, child: Text(r.value, textAlign: TextAlign.end, style: AppType.bodyStrong(context))),
             if (r.onEdit != null) ...[
               const SizedBox(width: AppSpace.sm),
               Semantics(
