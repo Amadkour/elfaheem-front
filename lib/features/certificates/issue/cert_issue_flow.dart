@@ -32,7 +32,9 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
+import 'package:flutter_education_app/features/certificates/cert_hub.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_actions.dart';
+import 'package:flutter_education_app/features/certificates/issue/cert_issue_side.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_api.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_history.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_lists.dart';
@@ -63,7 +65,7 @@ class CertIssueFlowPage extends StatefulWidget {
 class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
   late final CertIssueApi _api = widget.api ?? CertIssueApi();
 
-  static const _wide = 980.0;
+  static const _wide = 900.0;
 
   int _step = 0;
   IssueMode? _mode;
@@ -783,42 +785,62 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
       body: ParentComponent(
         featureKey: kCertIssueFeature,
         child: SafeArea(
-          child: Column(children: [
-            // the redesign's band (Tea2Certs issue): the page's name on the teacher's hero and the steps on it
-            // D-1900: the field with the carved S bottom, like AppHero
-            AppCarvedHead(
-              child: AppHeroSurface(
-              child: LayoutBuilder(builder: (context, box) {
-                final side = AppSpace.gutter(box.maxWidth);
-                return Padding(
-                  padding: EdgeInsets.fromLTRB(side, AppSpace.sm, side, AppSpace.sm + AppCarvedHead.roomOf(context)),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: AppWidth.reading.inside(box.maxWidth)),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Text('t2_ci_hero'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
-                        const SizedBox(height: AppSpace.xs),
-                        T2Steps(
-                          key: const ValueKey('ci.steps'),
-                          labels: _stepLabels,
-                          index: _stepOrder.indexOf(_step).clamp(0, _stepOrder.length - 1),
-                          onTap: _step == 3 ? null : _goTo,
+          child: LayoutBuilder(builder: (context, box) {
+            // a phone or a short window keeps only the title and the steps on the hero: the step needs the room
+            final compact = box.maxWidth < AppWidth.phoneMax || box.maxHeight < 760;
+            final side = box.maxWidth >= 1200 && _template != null;
+            final body = _body(context);
+            return Column(children: [
+              CertHubHero(
+                tab: CertHubTab.issue,
+                orgId: widget.orgId,
+                title: 't2_ci_hero'.tr,
+                subtitle: 't7_issue_sub'.tr,
+                compact: compact,
+                bottom: T2Steps(
+                  key: const ValueKey('ci.steps'),
+                  labels: _stepLabels,
+                  index: _stepOrder.indexOf(_step).clamp(0, _stepOrder.length - 1),
+                  onTap: _step == 3 ? null : _goTo,
+                ),
+              ),
+              Expanded(
+                child: side
+                    ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(child: body),
+                        SizedBox(
+                          width: AppWidth.control,
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(AppSpace.md),
+                            child: IssueChoicesSide(choices: _choices(), email: _withEmail || _courseEmail),
+                          ),
                         ),
-                      ]),
-                    ),
-                  ),
-                );
-              }),
-            ),
-            ),
-            Expanded(child: _body(context)),
-            // the Photos step's id is above 3: it needs the Next bar too; the button follows the photos as they arrive
-            if (_step != 3) AnimatedBuilder(animation: _photos, builder: (context, _) => _bottomBar(context)),
-          ]),
+                      ])
+                    : body,
+              ),
+              // the Photos step's id is above 3: it needs the Next bar too; the button follows the photos as they arrive
+              if (_step != 3) AnimatedBuilder(animation: _photos, builder: (context, _) => _bottomBar(context)),
+            ]);
+          }),
         ),
       ),
       ),
     );
+  }
+
+  /// What "Your choices" lists: only what the person has already decided.
+  List<IssueChoice> _choices() {
+    final course = _courses.where((co) => co.id == _courseId).firstOrNull;
+    final ready = _draft.summary.ready;
+    return [
+      if (_mode != null)
+        (label: 't7_choice_how'.tr, value: (_mode == IssueMode.course ? 't7_choice_course_mode' : 't7_choice_standalone').tr),
+      if (course != null) (label: 't7_choice_course'.tr, value: course.name(AppConfig.lang)),
+      if (widget.designName != null)
+        (label: 't7_choice_design'.tr, value: widget.designName!),
+      if (_mode == IssueMode.standalone && ready > 0) (label: 't7_choice_who'.tr, value: countText(ready, ar1: 't7_rcp_1'.tr, ar2: 't7_rcp_2'.tr, arFew: 't7_rcp_few'.tr, arMany: 't7_rcp_many'.tr, en1: 't7_rcp_en1'.tr, en: 't7_rcp_en'.tr)),
+      if (_langs.isNotEmpty) (label: 't7_choice_langs'.tr, value: [for (final l in _langList) certLangLabel(l)].join(' · ')),
+    ];
   }
 
   void _goTo(int shown) {
@@ -1106,6 +1128,19 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
       ),
       const SizedBox(height: AppSpace.md),
       AppCard(
+        child: IssuePreviewPanel(
+          langs: langs,
+          lang: langs.contains(_previewLang) ? _previewLang : (langs.isEmpty ? AppConfig.lang : langs.first),
+          onLang: (l) => setState(() => _previewLang = l),
+          images: _images,
+          loading: _previewLoading,
+          error: _previewError,
+          onRetry: _loadPreview,
+          recipientName: first?.name,
+        ),
+      ),
+      const SizedBox(height: AppSpace.md),
+      AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           if ((_template?.langs.length ?? 0) > 1) ...[
             IssueLangPicker(
@@ -1165,19 +1200,6 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
       ],
       const SizedBox(height: AppSpace.md),
       CertExpiryCard(value: _expiryDay, onChanged: (d) => setState(() => _expiryDay = d)),
-      const SizedBox(height: AppSpace.md),
-      AppCard(
-        child: IssuePreviewPanel(
-          langs: langs,
-          lang: langs.contains(_previewLang) ? _previewLang : (langs.isEmpty ? AppConfig.lang : langs.first),
-          onLang: (l) => setState(() => _previewLang = l),
-          images: _images,
-          loading: _previewLoading,
-          error: _previewError,
-          onRetry: _loadPreview,
-          recipientName: first?.name,
-        ),
-      ),
     ]);
   }
 
@@ -1187,6 +1209,7 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
     if (b == null) return const AppListSkeleton(items: 2, withAvatar: false, padding: EdgeInsets.zero);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       IssueBatchProgressCard(
+        centered: true,
         batch: b,
         downloading: _downloading,
         onZip: () => _download('zip'),
