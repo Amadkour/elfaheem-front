@@ -48,8 +48,19 @@ void main() {
   testWidgets('result', (tester) async {
     await kitRender(tester, 'sc_exams_result_pass', () => const ExamResultBody(
           examTitle: 'اختبار الدوال الأسية، الرياضيات', firstName: 'فيصل',
-          result: {'visible': true, 'state': 'graded', 'score': 44, 'max_score': 50, 'percentage': 88, 'passed': true},
+          result: {
+            'visible': true, 'state': 'graded', 'score': 44, 'max_score': 50, 'percentage': 88, 'passed': true,
+            'answers': [
+              {'question_id': 1, 'position': 1, 'type': 'mcq', 'prompt': 'إذا كانت د(س) = ٢^س، فما قيمة د(٣)؟', 'your_answer': '٨', 'score': 2, 'max': 2},
+              {'question_id': 2, 'position': 2, 'type': 'true_false', 'prompt': 'الدالة ص = (٠٫٥)^س تزايدية.', 'your_answer': true, 'score': 0, 'max': 1},
+              {'question_id': 3, 'position': 3, 'type': 'mcq', 'prompt': 'حل المعادلة ٣^س = ٨١', 'your_answer': 'س = ٤', 'score': 2, 'max': 2},
+            ],
+          },
         ), storage: storage, modes: const [false]);
+    await kitRender(tester, 'sc_exams_result_fail', () => const ExamResultBody(
+          examTitle: 'اختبار الدوال الأسية، الرياضيات', firstName: 'فيصل',
+          result: {'visible': true, 'state': 'graded', 'score': 21, 'max_score': 50, 'percentage': 42, 'passed': false},
+        ), storage: storage, modes: const [false], langs: const ['ar']);
     await kitRender(tester, 'sc_exams_result_pending', () => const ExamResultBody(
           examTitle: 'مقال: My weekend', result: {'visible': false, 'state': 'submitted', 'needs_review': true},
         ), storage: storage, modes: const [false], langs: const ['ar']);

@@ -770,7 +770,7 @@ class ReviewPageView extends StatelessWidget {
     final hero = AppHero(
       kicker: t('مراجعة الدرجات', 'Review grades'),
       title: examTitle,
-      subtitle: t('الذكاء اقترح درجة لكل إجابة. بدأنا بالأقل ثقة عشان تراجعها أول.', 'The grader suggested a mark for every answer. The least sure come first, so you check them first.'),
+      subtitle: t('اقترح المصحّح الذكي درجة لكل إجابة. بدأنا بالأقل ثقة لتراجعها أولًا.', 'The grader suggested a mark for every answer. The least sure come first, so you check them first.'),
       statsOnPhone: true,
       stats: q == null
           ? const []
@@ -837,7 +837,7 @@ class ReviewPageView extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _RailHead(t('أوراق التظليل', 'Scanned sheets')),
             AppSpace.gapXs,
-            Text(t('بعض هذه الإجابات قُرئت من أوراق ممسوحة، شوف القص جنب كل إجابة.', 'Some of these answers were read from scanned papers: see the crop next to each answer.'),
+            Text(t('بعض هذه الإجابات قُرئت من أوراق ممسوحة، انظر إلى المقتطف بجانب كل إجابة.', 'Some of these answers were read from scanned papers: see the crop next to each answer.'),
                 style: AppType.meta(context).copyWith(height: 1.5)),
             AppSpace.gapSm,
             Align(
