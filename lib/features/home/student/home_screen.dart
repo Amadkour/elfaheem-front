@@ -834,13 +834,20 @@ class _Sections extends StatelessWidget {
     // the head's link is the store (StuHome), the library page stays one tap away in the store and the account
     final books = storeOff() ? const <StoreShelfBook>[] : homeLibraryBooks(home.library);
     // an empty library still shows its (empty) shelf with the way to the store, as StuHome does; no store, no shelf
-    final shelf = books.isEmpty && (storeOff() || !_studentTabOn('store'))
+    // the courses I am enrolled in stand on the same shelf, one book each (from the same /me/home payload)
+    final courseBooks = home.coursesProgress;
+    final shelf = books.isEmpty && courseBooks.isEmpty && (storeOff() || !_studentTabOn('store'))
         ? null
         : StudentShelfCard(
             key: const ValueKey('home.library'),
             books: [
               for (final b in books)
                 StudentShelfBook(title: b.title, percent: _libraryPercent(home.library, b.id), onOpen: () => openStoreShelfBook(context, b)),
+              for (final x in courseBooks)
+                StudentShelfBook(
+                    title: AppConfig.lang == 'ar' ? x.nameAr : x.nameEn,
+                    percent: x.progress.round(),
+                    onOpen: () => body.onOpenCourse?.call(x.courseId)),
             ],
             onStore: _studentTabOn('store')
                 ? () => body.onTab('store')

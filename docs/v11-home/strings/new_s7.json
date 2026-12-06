@@ -34,5 +34,21 @@
   "s7r_open": {
     "en": "Open",
     "ar": "افتح"
+  },
+  "s7r_my_going_1": {
+    "en": "You have 1 course going",
+    "ar": "لديك دورة جارية"
+  },
+  "s7r_my_going_2": {
+    "en": "You have 2 courses going",
+    "ar": "لديك دورتان جاريتان"
+  },
+  "s7r_my_going_few": {
+    "en": "You have {n} courses going",
+    "ar": "لديك {n} دورات جارية"
+  },
+  "s7r_my_going_many": {
+    "en": "You have {n} courses going",
+    "ar": "لديك {n} دورة جارية"
   }
 }
