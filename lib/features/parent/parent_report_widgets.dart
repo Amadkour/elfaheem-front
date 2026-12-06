@@ -12,6 +12,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp, AppOdometer, AppFill;
@@ -432,7 +433,7 @@ class _PlTrendChartState extends State<PlTrendChart> {
 
   String _fmt(num v) {
     if (_metric == 'minutes') return v >= 60 ? '${(v / 60).toStringAsFixed(v % 60 == 0 ? 0 : 1)}${'pl_h'.tr}' : '${v.round()}';
-    if (_metric == 'exam_avg') return '${v.round()}%';
+    if (_metric == 'exam_avg') return appPercent(v.round());
     return '${v.round()}';
   }
 

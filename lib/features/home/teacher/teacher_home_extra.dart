@@ -3,7 +3,8 @@
 // Pure: parsed from the payload, no widgets, no network. GET /teacher/dashboard stays the main aggregate;
 // this call adds what it lacks — the earnings figures, the pending counters (used when the dashboard carries
 // none), the inbox preview and counts, the unread notifications count — and an optional enrollment series when a server
-// sends one (`enrollments_series`: numbers, oldest first; absent today → no sparkline is drawn).
+// sends one (`enrollments_series`: numbers, oldest first; absent today → no bars are drawn), and last month's
+// earnings when a server sends `earnings.last_month` (absent today → the earnings figure draws no trend).
 // An older server answers a bare 404 / 405: [teacherHomeExtraMissing] tells it apart, the tiles then stay hidden.
 library;
 
@@ -17,6 +18,7 @@ class TeacherHomeExtra {
     this.teachingCourses,
     this.earningsMonth,
     this.pendingPayout,
+    this.earningsLastMonth,
     this.inboxPreview = const [],
     this.inboxCounts = const {},
     this.notificationsUnread,
@@ -38,6 +40,9 @@ class TeacherHomeExtra {
   /// Null when the server sent no `earnings` block (the hero then shows three figures, not four).
   final double? earningsMonth;
   final double? pendingPayout;
+
+  /// Last month's earnings (`earnings.last_month`, optional): the hero's "+18 % on last month"; null = no trend.
+  final double? earningsLastMonth;
 
   /// The unified inbox's most urgent items (raw rows of GET /me/inbox, ≤ 5) — InboxItem(raw) draws them.
   final List<Map<String, dynamic>> inboxPreview;
@@ -66,6 +71,7 @@ class TeacherHomeExtra {
         teachingCourses: teachingCourses,
         earningsMonth: earningsMonth,
         pendingPayout: pendingPayout,
+        earningsLastMonth: earningsLastMonth,
         inboxPreview: inboxPreview,
         inboxCounts: inboxCounts,
         notificationsUnread: notificationsUnread,
@@ -87,6 +93,7 @@ class TeacherHomeExtra {
       teachingCourses: (j['teaching_courses'] as num?)?.toInt(),
       earningsMonth: earnings is Map ? money(earnings['month']) : null,
       pendingPayout: earnings is Map ? money(earnings['pending_payout']) : null,
+      earningsLastMonth: earnings is Map ? money(earnings['last_month']) : null,
       inboxPreview: [
         if (j['inbox_preview'] is List)
           for (final x in j['inbox_preview'] as List)

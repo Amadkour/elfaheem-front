@@ -728,13 +728,15 @@ class PaHeroStat extends StatelessWidget {
     final radius = BorderRadius.circular(AppRadius.tile);
     final n = note;
     final labelText = Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-        style: AppType.label(context).copyWith(color: c.onHeroMuted, fontWeight: FontWeight.w600));
+        // `.k-stat small`: 12.5 px, regular, at 75 %
+        style: AppType.meta(context).copyWith(color: c.onHero.withValues(alpha: .75), fontWeight: FontWeight.w400));
     final tile = Container(
-      padding: EdgeInsets.symmetric(vertical: wide ? AppSpace.sm : AppSpace.xs, horizontal: wide ? AppSpace.md : AppSpace.sm),
+      // `.k-stat`: 14 px padding (10 on a phone, `.td-stats .k-stat`), a 1 px glass edge
+      padding: EdgeInsets.all(wide ? AppSpace.sm + AppSpace.xxs / 2 : AppSpace.xs + AppSpace.xxs / 2),
       decoration: BoxDecoration(
         color: c.heroGlass,
         borderRadius: radius,
-        border: Border.all(color: c.heroGlassBorder, width: AppBorder.strong),
+        border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         if (!valueFirst) ...[labelText, const SizedBox(height: AppSpace.xxs)],

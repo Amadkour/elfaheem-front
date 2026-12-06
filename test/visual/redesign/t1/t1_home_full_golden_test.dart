@@ -60,6 +60,7 @@ Map<String, dynamic> _course(int id, String ar, String en, int students, {bool p
       'students_count': students,
       'sessions_count': 24,
       'is_published': published,
+      'rate': {'total': const {1: 20, 2: 16, 3: 10}[id] ?? 0, 'average': 4.8},
     };
 
 Map<String, dynamic> _todo(String key, String kind, String priority, String titleAr, String titleEn, String whyAr, String whyEn,
@@ -131,7 +132,8 @@ Map<String, FakeHandler> _routes(_Day day) {
     'GET /api/v1/me/home': (_) => {
           'role': 'teacher',
           'teaching_courses': courses.length,
-          if (!first) 'earnings': {'month': 12450.0, 'pending_payout': busy ? 3200 : 0},
+          if (!first) 'earnings': {'month': 12450.0, 'pending_payout': busy ? 3200 : 0, 'last_month': 10550.0},
+          if (!first) 'enrollments_series': [3, 5, 4, 6, 8, 5, 7, 6, 4, 5, 3, 4, 2, 3],
           'pending': busy ? {'attendance_missing': 1, 'grading': 6, 'enrollment_requests': 3} : {},
           'inbox_preview': [],
           'notifications_unread': busy ? 5 : 0,

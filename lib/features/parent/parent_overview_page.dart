@@ -706,7 +706,8 @@ class ParentChildOverviewCard extends StatelessWidget {
           )
         else
           for (final (i, s) in ch.todaySessions.indexed) ...[
-            if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: context.colors.kit.line),
+            // Pa2Today: the classes stack with air between them, no rule
+            if (i > 0) const SizedBox(height: AppSpace.xxs),
             ParentEventLine(event: s),
           ],
         if (ch.latestMarks.isNotEmpty) ...[
