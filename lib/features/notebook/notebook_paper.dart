@@ -210,7 +210,7 @@ class NotebookBlockView extends StatelessWidget {
     final line = _ruled(body.fontSize ?? 14);
     switch (block.kind) {
       case NoteBlockKind.heading:
-        final h = AppType.headline(context).copyWith(color: c.kit.hot);
+        final h = AppType.pageTitle(context).copyWith(color: c.kit.hot);
         return Text(block.text, style: h.copyWith(height: kNotebookLine * 1.25 / (h.fontSize ?? 24)));
       case NoteBlockKind.bullet:
         return Row(
@@ -410,7 +410,7 @@ class NotebookSticky extends StatelessWidget {
       child: Align(
         alignment: AlignmentDirectional.centerEnd,
         child: AppSlap(
-          tilt: 0,
+          tilt: -2,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
             decoration: BoxDecoration(

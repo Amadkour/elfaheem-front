@@ -45,7 +45,7 @@ Widget _shot(NotebookMode mode) => AppAreaScope(
 );
 
 Future<void> _draw(WidgetTester tester) async {
-  final r = tester.getRect(find.byType(AspectRatio).last);
+  final r = tester.getRect(find.byKey(const ValueKey('nb.board')));
   Future<void> stroke(List<Offset> pts) async {
     final g = await tester.startGesture(r.topLeft + pts.first);
     for (final p in pts.skip(1)) {
