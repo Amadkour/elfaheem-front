@@ -70,7 +70,8 @@ class _ParentMorePageState extends State<ParentMorePage> {
     if (mounted) context.read<ProfileProvider>().initData(context.read<MyAuthProvider>().currentUser);
   }
 
-  Widget _header(BuildContext context, ProfileProvider p) {
+  /// The edge-to-edge hero with the three shortcut cards riding up over its bottom (Pa2More `.me` + `.qa`).
+  Widget _bleed(BuildContext context, ProfileProvider p) {
     final c = context.colors;
     ParentLinkProvider? link;
     try {
@@ -79,8 +80,9 @@ class _ParentMorePageState extends State<ParentMorePage> {
       link = null;
     }
     final pending = link?.pendingCount ?? 0;
-    final kids = [for (final ch in link?.children ?? const <Map<String, dynamic>>[]) if (ch['id'] is num) ch];
     final wide = paWide(context);
+    final ride = AppHeroOverlap.defaultOverlap(context);
+    final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
     final name = p.name.trim();
     final contact = [if (p.email.isNotEmpty) p.email, if (p.phone.isNotEmpty) p.phone];
     final edit = PaGlassButton(key: const ValueKey('pa.more.edit'), label: 'update_account'.tr, icon: Icons.edit_outlined, onPressed: _edit);
@@ -88,9 +90,8 @@ class _ParentMorePageState extends State<ParentMorePage> {
     final hero = AppHeroSurface(
       set: AppAreaScope.of(context),
       shapes: false,
-      borderRadius: BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width)),
       child: Padding(
-        padding: EdgeInsets.all(wide ? AppSpace.lg : AppSpace.md),
+        padding: EdgeInsets.fromLTRB(gutter, wide ? AppSpace.lg : AppSpace.md, gutter, AppHeroMetrics.padBottom(ride)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             AppAvatar(name: name, url: p.imageUrl.isEmpty ? null : p.imageUrl, size: AppHero.leadingSize(wide)),
@@ -150,17 +151,36 @@ class _ParentMorePageState extends State<ParentMorePage> {
           onTap: widget.onPayments,
         ),
     ];
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.md),
-      child: PaStack(children: [
-        hero,
-        // Pa2More: link · book · payments as three cards in a row on a wide screen, one under another on a phone
-        LayoutBuilder(builder: (context, box) {
-          final cols = box.maxWidth >= Breakpoints.mobile ? shortcuts.length : 1;
-          return PaGrid(columns: cols, children: shortcuts);
-        }),
-        if (kids.isNotEmpty)
-          AppCard(
+    return AppHeroOverlap(
+      hero: hero,
+      body: Padding(
+        padding: EdgeInsets.symmetric(horizontal: gutter),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: AppWidth.content.max),
+            // Pa2More: link · book · payments as three cards in a row on a wide screen, one under another on a phone
+            child: LayoutBuilder(builder: (context, box) {
+              final cols = box.maxWidth >= Breakpoints.mobile ? shortcuts.length : 1;
+              return PaGrid(columns: cols, children: shortcuts);
+            }),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The linked children with their consent state, under the hero (null = none linked).
+  Widget? _kids(BuildContext context) {
+    ParentLinkProvider? link;
+    try {
+      link = context.watch<ParentLinkProvider>();
+    } on ProviderNotFoundException {
+      link = null;
+    }
+    final kids = [for (final ch in link?.children ?? const <Map<String, dynamic>>[]) if (ch['id'] is num) ch];
+    return kids.isEmpty
+        ? null
+        : AppCard(
             title: 'pa_my_linked_kids'.tr,
             action: AppButton.ghost(label: 'pa_link_child'.tr, size: AppButtonSize.sm, onPressed: widget.onOpenLink),
             child: PaStack(gap: AppSpace.xs, children: [
@@ -177,9 +197,7 @@ class _ParentMorePageState extends State<ParentMorePage> {
                   onTap: () => paPush<void>(context, ParentChildPage(childId: (ch['id'] as num).toInt())),
                 ),
             ]),
-          ),
-      ]),
-    );
+          );
   }
 
   @override
@@ -189,7 +207,8 @@ class _ParentMorePageState extends State<ParentMorePage> {
     return AppSettingsPage(
       searchHint: 'v8_more_search_parent'.tr,
       columns: true,
-      header: _header(context, p),
+      bleedHeader: _bleed(context, p),
+      header: _kids(context),
       groups: [
         AppSettingsGroup(
           title: 'account'.tr,

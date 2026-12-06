@@ -212,6 +212,37 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
     }
   }
 
+  /// A short list of choices reads as chips and takes the whole row (see [_fieldWidget]).
+  static bool _isChips(Map<String, dynamic> f) => f['type'] == 'select' && ((f['options'] as List?)?.length ?? 0) <= 4;
+
+  /// The form's fields: two inputs side by side on a wide screen (Pa2More `.ln-row`), chips on a row of their own.
+  List<Widget> _fieldRows(List<Map<String, dynamic>> fields) {
+    if (!paWide(context)) return [for (final f in fields) _fieldWidget(f)];
+    final out = <Widget>[];
+    final pending = <Map<String, dynamic>>[];
+    void flush() {
+      for (var i = 0; i < pending.length; i += 2) {
+        out.add(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: _fieldWidget(pending[i])),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(child: i + 1 < pending.length ? _fieldWidget(pending[i + 1]) : const SizedBox.shrink()),
+        ]));
+      }
+      pending.clear();
+    }
+
+    for (final f in fields) {
+      if (_isChips(f)) {
+        flush();
+        out.add(_fieldWidget(f));
+      } else {
+        pending.add(f);
+      }
+    }
+    flush();
+    return out;
+  }
+
   // known option values get a translation, anything else is shown as typed
   String _optionLabel(String o) {
     final k = 'pl_opt_$o';
@@ -289,7 +320,7 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
         const SizedBox(height: AppSpace.xxs),
         Text('pa_code_rules'.tr, style: AppType.meta(context)),
         const SizedBox(height: AppSpace.md),
-        for (final f in p.fields) _fieldWidget(f),
+        ..._fieldRows(p.fields),
         if (advanced && p.documents.isNotEmpty) ...[
           Text('pl_documents'.tr, style: AppType.tileTitle(context)),
           const SizedBox(height: AppSpace.xs),

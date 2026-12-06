@@ -101,7 +101,7 @@ bool paWide(BuildContext context) => (MediaQuery.maybeSizeOf(context)?.width ?? 
 
 /// The accent a child wears everywhere (by id, so it never moves when the list changes).
 KitTone paKidTone(BuildContext context, int id) {
-  const order = [AppAccent.sky, AppAccent.pink, AppAccent.grape, AppAccent.mint, AppAccent.sun, AppAccent.lime];
+  const order = [AppAccent.grape, AppAccent.mint, AppAccent.sun, AppAccent.lime, AppAccent.pink, AppAccent.sky];
   return context.colors.kit.accent(order[id.abs() % order.length]);
 }
 
@@ -1017,10 +1017,14 @@ class PaHero extends StatelessWidget {
     this.statsOnPhone = true,
     this.statColumns,
     this.icon,
+    this.plainKicker = false,
   });
 
   /// The wide grid's columns (default: one per figure); more than [stats] leaves the end free (Alerts: 3 of 4).
   final int? statColumns;
+
+  /// The kicker as a small plain line (a child's grade, the child's course) instead of the script one.
+  final bool plainKicker;
 
   final String title;
   final String? kicker, subtitle;
@@ -1058,7 +1062,9 @@ class PaHero extends StatelessWidget {
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       if (k != null && k.isNotEmpty) ...[
         Text(k, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: AppType.kicker(context).copyWith(color: AppHero.kickerInk(context, set))),
+            style: plainKicker
+                ? AppType.meta(context).copyWith(color: c.onHeroMuted)
+                : AppType.kicker(context).copyWith(color: AppHero.kickerInk(context, set))),
         const SizedBox(height: AppSpace.xxs),
       ],
       Semantics(

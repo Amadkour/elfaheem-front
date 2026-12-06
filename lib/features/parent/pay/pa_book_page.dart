@@ -143,6 +143,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
                 _PickCard(
                   key: ValueKey('pa.book.kid.${k['id']}'),
                   selected: (k['id'] as num).toInt() == _child,
+                  tone: paKidTone(context, (k['id'] as num).toInt()),
                   onTap: () => setState(() {
                     _child = (k['id'] as num).toInt();
                     _subject = null;
@@ -184,14 +185,46 @@ class _ParentBookPageState extends State<ParentBookPage> {
                           ),
                       ]),
           );
-    final offer = _subject == null
-        ? null
-        : AppCard(
-            title: 'pa_book_offer'.tr,
-            child: _optionsLoading
-                ? const AppListSkeleton(items: 1, padding: EdgeInsets.zero)
-                : _offer(context, _options),
-          );
+    final subject = _catalog?.subjects.where((x) => x.id == _subject).firstOrNull;
+    final from = _fromPrice(_options);
+    // Pa2Pay `.sum`: the picked child, the subject, "starts from", the offer, then the way on
+    final summary = AppCard(
+      title: 'pa2_book_summary'.tr,
+      child: PaStack(gap: AppSpace.sm, children: [
+        if (row != null)
+          Container(
+            padding: const EdgeInsets.all(AppSpace.xs),
+            decoration: BoxDecoration(color: c.kit.well, borderRadius: BorderRadius.circular(AppRadius.tile)),
+            child: Row(children: [
+              PaKidAvatar(id: _child!, name: '${row['name']}', size: AppDashSize.glyph),
+              const SizedBox(width: AppSpace.xs),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${row['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                  if (grade.isNotEmpty) Text(grade, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                ]),
+              ),
+            ]),
+          ),
+        if (subject == null)
+          Text('pa2_book_pick'.tr, style: AppType.meta(context).copyWith(color: c.textMedium))
+        else ...[
+          _SumRow(label: 'pa2_book_subject'.tr, value: subject.name),
+          if (from != null) _SumRow(label: 'pa2_book_from'.tr, value: from, strong: true),
+          if (_optionsLoading) const AppListSkeleton(items: 1, padding: EdgeInsets.zero) else _offer(context, _options),
+        ],
+        AppButton.primary(
+          key: const ValueKey('pa.book.next'),
+          label: 'pa_book_next'.tr,
+          expand: true,
+          onPressed: row == null || gradeId == null || _subject == null || _options == null
+              ? null
+              : () => _book(childId: _child!, childName: '${row['name'] ?? ''}', gradeId: gradeId, grade: grade),
+        ),
+        Text('ow_pa_book_note'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
+      ]),
+    );
+    final main = PaStack(children: [who, ?which]);
     return BasePage(
       appBar: ScreenAppBar(title: 'pa_book_for_child'.tr, actions: paBarTools(context)),
       child: Column(children: [
@@ -203,24 +236,33 @@ class _ParentBookPageState extends State<ParentBookPage> {
         Expanded(
           child: PaHeroPage(
             hero: hero,
-            body: PaStack(children: [
-              who,
-              ?which,
-              ?offer,
-              AppButton.hot(
-                key: const ValueKey('pa.book.next'),
-                label: 'pa_book_next'.tr,
-                expand: true,
-                onPressed: row == null || gradeId == null || _subject == null || _options == null
-                    ? null
-                    : () => _book(childId: _child!, childName: '${row['name'] ?? ''}', gradeId: gradeId, grade: grade),
-              ),
-              Text('ow_pa_book_note'.tr, textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: c.textMedium)),
-            ]),
+            // a wide screen: the choices at the start, the summary at the end (Pa2Pay `.two`); a phone stacks them
+            body: paWide(context)
+                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: main),
+                    const SizedBox(width: AppSpace.md),
+                    SizedBox(width: AppWidth.form.max * .6, child: summary),
+                  ])
+                : PaStack(children: [main, summary]),
           ),
         ),
       ]),
     );
+  }
+
+  /// The lowest price of the offer ("from ..."), or null when the server sent none.
+  String? _fromPrice(Map<String, dynamic>? o) {
+    if (o == null) return null;
+    final modes = [for (final m in (o['modes'] as List? ?? const [])) if (m is Map && m['available'] == true) '${m['key']}'];
+    final vals = <num>[
+      for (final k in (o['kinds'] as List? ?? const []))
+        if (k is Map && k['available'] == true)
+          for (final m in modes)
+            if ((k['prices'] as Map?)?[m] is num) (k['prices'] as Map)[m] as num,
+    ];
+    if (vals.isEmpty) return null;
+    final min = vals.reduce((a, b) => a < b ? a : b);
+    return paFmt('pa_from_price', {'p': appDigits('${min.round()}'), 'c': '${o['currency'] ?? ''}'});
   }
 
   Widget _offer(BuildContext context, Map<String, dynamic>? o) {
@@ -255,9 +297,12 @@ class _ParentBookPageState extends State<ParentBookPage> {
 
 /// A selectable card (a child, a subject) with the check at its top corner.
 class _PickCard extends StatelessWidget {
-  const _PickCard({super.key, required this.selected, required this.onTap, required this.child});
+  const _PickCard({super.key, required this.selected, required this.onTap, required this.child, this.tone});
 
   final bool selected;
+
+  /// A child's own colour for the outline (null = the page's accent).
+  final KitTone? tone;
   final VoidCallback onTap;
   final Widget child;
 
@@ -267,6 +312,7 @@ class _PickCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final set = AppAreaScope.of(context);
+    final edge = tone?.color ?? set.a;
     return Semantics(
       button: true,
       selected: selected,
@@ -277,22 +323,42 @@ class _PickCard extends StatelessWidget {
           width: _width,
           padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
-            gradient: selected ? LinearGradient(colors: [c.cardBg, set.tint]) : null,
+            gradient: selected ? LinearGradient(colors: [c.cardBg, tone?.tint ?? set.tint]) : null,
             color: selected ? null : c.cardBg,
             borderRadius: BorderRadius.circular(AppRadius.tile),
-            border: Border.all(color: selected ? set.a : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
+            border: Border.all(color: selected ? edge : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
           ),
           child: Stack(children: [
             Center(child: child),
             PositionedDirectional(
               top: 0,
-              start: 0,
+              end: 0,
               child: Icon(selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                  size: AppIconSize.md, color: selected ? set.a : c.kit.line),
+                  size: AppIconSize.md, color: selected ? edge : c.kit.line),
             ),
           ]),
         ),
       ),
     );
+  }
+}
+
+/// One label / value line of the booking summary.
+class _SumRow extends StatelessWidget {
+  const _SumRow({required this.label, required this.value, this.strong = false});
+
+  final String label, value;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(children: [
+      Expanded(child: Text(label, style: AppType.meta(context))),
+      const SizedBox(width: AppSpace.xs),
+      Flexible(
+        child: Text(value,
+            textAlign: TextAlign.end, style: strong ? AppType.tileTitle(context) : AppType.row(context)),
+      ),
+    ]);
   }
 }

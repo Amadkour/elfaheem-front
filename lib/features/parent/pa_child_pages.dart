@@ -144,6 +144,7 @@ class _ParentChildPageState extends State<ParentChildPage> {
     final book = ParentChildPage.onBook;
     final hero = PaHero(
       kicker: grade.isEmpty ? null : grade,
+      plainKicker: true,
       title: name,
       subtitle: linked == null ? null : paFmt('pa_linked_since', {'date': AppTime.date(linked)}),
       leading: PaKidAvatar(id: id, name: name, size: AppHero.leadingSize(wide)),
@@ -513,6 +514,7 @@ class ParentChildCoursePage extends StatelessWidget {
     final canMessage = parentMessageTeacherOn && teachers.any((t) => t.courseId == b.courseId);
     final hero = PaHero(
       kicker: paFmt('pa_course_of', {'name': childName}),
+      plainKicker: true,
       title: b.title,
       subtitle: teacher == null ? null : paFmt('pa_with_teacher', {'name': teacher.name}),
       leading: PaKidAvatar(id: childId, name: childName, size: AppHero.leadingSize(wide)),
