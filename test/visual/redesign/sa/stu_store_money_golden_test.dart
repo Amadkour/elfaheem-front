@@ -161,7 +161,12 @@ void main() {
           () => stuFrame(SdArea(
                 area: AppArea.store,
                 child: StoreLibraryView(
-                  hero: AppHero(title: AppConfig.lang == 'ar' ? 'مكتبتي' : 'My Library', subtitle: 'sc_lib_sub'.tr, wipe: false),
+                  hero: Builder(
+                    builder: (context) => AppHero(
+                        title: AppConfig.lang == 'ar' ? 'مكتبتي' : 'My Library',
+                        subtitle: 'sc_lib_sub'.tr,
+                        wipe: false,
+                        stats: MediaQuery.sizeOf(context).width >= 760 ? storeLibraryStats(libItems(), const {1, 2, 4}, libOrders().length) : const [])),
                   tab: tab,
                   items: libItems(),
                   orders: libOrders(),
