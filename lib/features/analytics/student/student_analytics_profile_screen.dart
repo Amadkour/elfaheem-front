@@ -31,11 +31,11 @@ import 'package:flutter_education_app/features/analytics/student/student_course_
 import 'package:flutter_education_app/design/app_kit.dart';
 
 class StudentAnalyticsProfileScreen extends StatefulWidget {
-  const StudentAnalyticsProfileScreen._({this.studentId, this.studentName, this.courseId, required this.teacherMode});
+  const StudentAnalyticsProfileScreen._({this.studentId, this.studentName, this.courseId, required this.teacherMode, this.api});
 
   /// The signed-in student's own profile. [courseId] opens it on one course.
-  factory StudentAnalyticsProfileScreen.forStudent({int? courseId}) =>
-      StudentAnalyticsProfileScreen._(courseId: courseId, teacherMode: false);
+  factory StudentAnalyticsProfileScreen.forStudent({int? courseId, DataLabApi? api}) =>
+      StudentAnalyticsProfileScreen._(courseId: courseId, teacherMode: false, api: api);
 
   /// A teacher looking at a student of his course.
   factory StudentAnalyticsProfileScreen.forTeacher({required int studentId, required String studentName, int? courseId}) =>
@@ -45,12 +45,15 @@ class StudentAnalyticsProfileScreen extends StatefulWidget {
   final String? studentName;
   final bool teacherMode;
 
+  /// Tests pass a fake; null = the real one.
+  final DataLabApi? api;
+
   @override
   State<StudentAnalyticsProfileScreen> createState() => _State();
 }
 
 class _State extends State<StudentAnalyticsProfileScreen> {
-  final _api = DataLabApi();
+  late final DataLabApi _api = widget.api ?? DataLabApi();
   DlProfile? _profile;
   bool _loading = true;
   String? _error;

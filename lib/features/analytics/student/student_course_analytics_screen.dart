@@ -23,6 +23,7 @@ import 'package:flutter_education_app/features/attendance/analysis/teacher/atten
 import 'package:flutter_education_app/features/data_lab/data_lab_models.dart';
 import 'package:flutter_education_app/features/analytics/student/analytics_editorial.dart';
 import 'package:flutter_education_app/features/attendance/analysis/student/student_attendance_model.dart';
+import 'package:flutter_education_app/features/analytics/student/student_analytics_api.dart' show StudentAnalyticsApi;
 import 'package:flutter_education_app/features/analytics/student/student_analytics_provider.dart';
 import 'package:flutter_education_app/features/analytics/student/student_analytics_profile_screen.dart';
 import 'package:flutter_education_app/features/analytics/student/student_analytics_widgets.dart';
@@ -63,14 +64,18 @@ class StudentCourseAnalyticsScreen extends StatelessWidget {
     this.initialTab = 0,
     this.initialBlock,
     this.progress,
+    this.api,
   });
+
+  /// Tests pass a fake; null = the real one.
+  final StudentAnalyticsApi? api;
 
   /// The enrolment's live progress (the hub has it): the figure the home and the course list show.
   final double? progress;
 
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider(
-    create: (_) => StudentCourseAnalyticsProvider(courseId: courseId, initialBlock: initialBlock, enrolledProgress: progress)..loadAll(),
+    create: (_) => StudentCourseAnalyticsProvider(courseId: courseId, api: api, initialBlock: initialBlock, enrolledProgress: progress)..loadAll(),
     child: _CourseAnalyticsView(courseId: courseId, courseTitle: courseTitle, initialTab: initialTab),
   );
 }
@@ -460,7 +465,7 @@ class _OverviewTab extends StatelessWidget {
           if (prov.exams.any((e) => e.attempted && e.percentage != null))
             _Section(
               title: 'sa_exam_results'.tr,
-              trailing: Flexible(child: _Legend(items: [(c.success, 'sa_passed_label'.tr), (c.danger, 'failed'.tr)])),
+              trailing: _Legend(items: [(c.success, 'sa_passed_label'.tr), (c.danger, 'failed'.tr)]),
               child: _ScoresChart(exams: prov.exams),
             ),
 
@@ -468,7 +473,7 @@ class _OverviewTab extends StatelessWidget {
           if (prov.attendance.isNotEmpty)
             _Section(
               title: 'attendance_record'.tr,
-              trailing: Flexible(child: _Legend(items: [(c.success, 'attending'.tr), (c.danger, 'did_not_attend'.tr)])),
+              trailing: _Legend(items: [(c.success, 'attending'.tr), (c.danger, 'did_not_attend'.tr)]),
               child: Wrap(
                 spacing: AppSpace.xs,
                 runSpacing: AppSpace.xs,

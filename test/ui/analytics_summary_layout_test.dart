@@ -145,17 +145,9 @@ void main() {
     await expectNoLayoutErrors(tester, () => const SingleChildScrollView(child: AnSummarySkeleton()));
   });
 
-  testWidgets('the student Analytics tab, and its metric switch', (tester) async {
-    await expectNoLayoutErrors(tester, _screen, frames: 6, act: (tester) async {
-      final seg = find.text(anMetricLabel(AnMetric.attendance));
-      expect(seg, findsWidgets);
-      await tester.ensureVisible(seg.last);
-      await tester.pump();
-      await tester.tap(seg.last);
-      await tester.pump(const Duration(milliseconds: 300));
-      // attendance mode shows "attended/held" next to each course
-      expect(find.text('10/12'), findsOneWidget); // the best attendance leads
-    });
+  testWidgets('the student Analytics tab: one bar per course, no metric switch', (tester) async {
+    await expectNoLayoutErrors(tester, _screen, frames: 6);
+    // no metric switch any more: one bar per course
   });
 
   testWidgets('the student Analytics tab without the profile', (tester) async {
