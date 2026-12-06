@@ -12,12 +12,16 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/home/me_home.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/stu_home_tokens.dart';
+import 'package:flutter_education_app/features/games/learner/games_kit.dart';
 import 'package:flutter_education_app/design/app_share_sheet.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/content/games_v4_api.dart';
@@ -60,7 +64,7 @@ String _endsText(DateTime? e) => e == null ? '' : t('ينتهي ${AppTime.date(e
 
 String _levelName(V4Level? l) {
   if (l == null) return t('تحدٍّ', 'Challenge');
-  final no = l.levelNo > 0 ? t('المستوى ${l.levelNo}', 'Level ${l.levelNo}') : t('مستوى', 'Level');
+  final no = l.levelNo > 0 ? t('المستوى ${appNumber(l.levelNo)}', 'Level ${l.levelNo}') : t('مستوى', 'Level');
   final topic = l.topic;
   return topic == null || topic.isEmpty ? no : '$no · $topic';
 }
@@ -365,6 +369,8 @@ class _ChallengePageState extends State<ChallengePage> {
 
 // ---------------------------------------------------------------- my challenges + class board
 
+/// "تحدياتي" (Stu2Games `.gm-chal`): a card per challenge, two to a row on a wide card: the level, who made it, open
+/// or closed, the top three of its board (mine tinted), the end of the week and Play.
 class MyChallengesView extends StatelessWidget {
   const MyChallengesView({super.key, required this.items, this.ageBand, this.onOpen, this.onNew});
   final List<V4Challenge> items;
@@ -374,45 +380,279 @@ class MyChallengesView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = AgeTheme.of(context, band: ageBand);
-    return AgeThemeScope(theme: theme, child: Builder(builder: (context) {
-      final c = context.colors;
-      final gold = theme.palette.gold;
-      if (items.isEmpty) {
-        return AppEmpty(
-          key: const ValueKey('games.challenges.empty'),
-          icon: Icons.emoji_events_rounded,
-          title: t('لا تحدّيات بعد', 'No challenges yet'),
-          message: t('اختر مستوى وتحدَّ أصدقاءك', 'Pick a level and challenge your friends'),
-          actionLabel: onNew == null ? null : t('تحدٍّ جديد', 'New challenge'),
-          onAction: onNew,
-        );
-      }
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final ch in items) ...[
-          AppCard(
-            key: ValueKey('games.challenge.${ch.code}'),
-            onTap: onOpen == null ? null : () => onOpen!(ch),
-            child: Row(children: [
-              Icon(Icons.emoji_events_rounded, color: ch.open ? gold : c.textLight, size: AppIconSize.lg),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(_levelName(ch.game), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
-                  const SizedBox(height: AppSpace.xxs),
-                  Text('${ch.owner} · ${ch.open ? _endsText(challengeEnds(ch.raw)) : t('انتهى', 'Closed')}',
+    if (items.isEmpty) {
+      return AppEmpty(
+        key: const ValueKey('games.challenges.empty'),
+        icon: Icons.emoji_events_rounded,
+        title: t('لا تحدّيات بعد', 'No challenges yet'),
+        message: t('اختر مستوى وتحدَّ أصدقاءك', 'Pick a level and challenge your friends'),
+        actionLabel: onNew == null ? null : t('تحدٍّ جديد', 'New challenge'),
+        onAction: onNew,
+      );
+    }
+    final kit = context.colors.kit;
+    final tones = [kit.accent(AppAccent.grape), kit.accent(AppAccent.sky), kit.accent(AppAccent.pink), kit.accent(AppAccent.mint)];
+    return LayoutBuilder(builder: (context, box) {
+      final cols = box.maxWidth >= 560 ? 2 : 1;
+      const gap = AppSpace.sm;
+      final w = (box.maxWidth - gap * (cols - 1)) / cols;
+      return Wrap(spacing: gap, runSpacing: gap, children: [
+        for (final (i, ch) in items.indexed)
+          SizedBox(width: w, child: _ChallengeCard(key: ValueKey('games.challenge.${ch.code}'), challenge: ch, tone: tones[i % tones.length], onOpen: onOpen)),
+      ]);
+    });
+  }
+}
+
+class _ChallengeCard extends StatelessWidget {
+  const _ChallengeCard({super.key, required this.challenge, required this.tone, this.onOpen});
+
+  final V4Challenge challenge;
+  final KitTone tone;
+  final ValueChanged<V4Challenge>? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ch = challenge;
+    final kit = c.kit;
+    final top = ch.board.take(3).toList();
+    final radius = BorderRadius.circular(AppRadius.tile);
+    final tap = onOpen == null ? null : () => onOpen!(ch);
+    return Semantics(
+      button: tap != null,
+      label: '${_levelName(ch.game)}. ${ch.open ? t('مفتوح', 'Open') : t('انتهى', 'Closed')}',
+      child: Material(
+        color: Color.alphaBlend(tone.tint.withValues(alpha: 0.6), c.cardBg),
+        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.divider, width: AppBorder.line)),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: tap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.sm + AppSpace.hair),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(_levelName(ch.game),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w800)),
+                    if (ch.owner.isNotEmpty)
+                      Text(t('من: ${ch.owner}', 'By ${ch.owner}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                  ]),
+                ),
+                const SizedBox(width: AppSpace.xs),
+                GmTag(
+                  text: ch.open ? (ch.joined ? t('انضممت', 'Joined') : t('مفتوح', 'Open')) : t('انتهى', 'Closed'),
+                  icon: ch.joined && ch.open ? Icons.check_rounded : null,
+                  tone: ch.open ? kit.accent(AppAccent.mint) : KitTone(c.textMedium, kit.track, c.textMedium),
+                ),
+              ]),
+              if (top.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.xs),
+                for (final r in top) _TopRow(row: r),
+              ],
+              const SizedBox(height: AppSpace.xs),
+              Row(children: [
+                Expanded(
+                  child: Text(ch.open ? _endsText(challengeEnds(ch.raw)) : t('انتهى التحدّي', 'The challenge has ended'),
                       maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                ]),
-              ),
-              const SizedBox(width: AppSpace.xs),
-              if (ch.joined) _Pill(t('انضممت', 'Joined'), color: c.primary, icon: Icons.check_rounded),
+                ),
+                if (tap != null && ch.open) ...[
+                  const SizedBox(width: AppSpace.xs),
+                  AppButton.ghost(label: t('العب', 'Play'), icon: Icons.play_arrow_rounded, onPressed: tap),
+                ],
+              ]),
             ]),
           ),
-          const SizedBox(height: AppSpace.xs),
-        ],
-      ]);
-    }));
+        ),
+      ),
+    );
   }
+}
+
+/// `.gm-ctop`: one of a challenge's top three (mine tinted grape).
+class _TopRow extends StatelessWidget {
+  const _TopRow({required this.row});
+  final Map<String, dynamic> row;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final grape = c.kit.accent(AppAccent.grape);
+    final me = row['is_me'] == true;
+    final rank = row['rank'] is num ? (row['rank'] as num).toInt() : 0;
+    final score = row['score'];
+    final max = row['max_score'];
+    final name = '${row['name'] ?? ''}';
+    final style = AppType.meta(context).copyWith(color: me ? grape.ink : c.textDark, fontWeight: FontWeight.w700);
+    return Container(
+      margin: const EdgeInsets.only(top: AppSpace.hair),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+      decoration: me ? BoxDecoration(color: grape.tint, borderRadius: BorderRadius.circular(AppRadius.glyph)) : null,
+      child: Row(children: [
+        SizedBox(width: AppSpace.ml, child: Text(appNumber(rank), style: style)),
+        Expanded(child: Text(me ? t('أنت', 'You') : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+        Text(score == null ? '-' : (max == null ? appNumber(score as num) : appDigits('$score/$max')), style: style),
+      ]),
+    );
+  }
+}
+
+/// "تحدَّ أصحابك" (Stu2Games): 1. pick the level (chips of the unlocked levels), 2. send the link: the code in a
+/// dashed box with Copy, and the hot "Share the challenge" that makes it and opens the share sheet.
+class _NewChallengeCard extends StatefulWidget {
+  const _NewChallengeCard({required this.api, this.onMade});
+  final GamesV4Api api;
+  final VoidCallback? onMade;
+
+  @override
+  State<_NewChallengeCard> createState() => _NewChallengeCardState();
+}
+
+class _NewChallengeCardState extends State<_NewChallengeCard> {
+  List<V4Level>? _levels;
+  String? _error;
+  int? _levelId;
+  V4Challenge? _made;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.api.levels().then((l) {
+      if (!mounted) return;
+      setState(() {
+        _levels = [for (final x in l) if (!x.locked) x];
+        _levelId = _levels!.isEmpty ? null : _levels!.last.id;
+      });
+    }).catchError((Object e) {
+      if (mounted) setState(() => _error = gamesErrorText(e));
+    });
+  }
+
+  Future<void> _share() async {
+    final made = _made;
+    if (made != null && made.game?.id == _levelId) return shareChallenge(context, made);
+    final id = _levelId;
+    if (id == null) return;
+    final c = await challengeAFriend(context, id, api: widget.api);
+    if (c == null || !mounted) return;
+    setState(() => _made = c);
+    widget.onMade?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ls = _levels;
+    final made = _made != null && _made!.game?.id == _levelId ? _made : null;
+    Widget step(String n, String text) => Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.xs),
+          child: Text('${appNumber(int.parse(n))}. $text', style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w700)),
+        );
+    return GmCard(
+      key: const ValueKey('games.challenges.create'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        GmCardHead(title: t('تحدَّ أصحابك', 'Challenge your friends')),
+        step('1', t('اختر المستوى', 'Pick the level')),
+        if (ls == null)
+          _error != null ? AppErrorState(message: _error, compact: true) : const AppListSkeleton(items: 1, padding: EdgeInsets.zero)
+        else if (ls.isEmpty)
+          Text(t('افتح مستوى أولاً لتتحدّى به أصحابك.', 'Unlock a level first to challenge your friends on it.'), style: AppType.meta(context))
+        else
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            for (final l in ls.reversed.take(8))
+              AppChip(
+                key: ValueKey('games.challenges.level.${l.id}'),
+                label: l.levelNo > 0 ? t('المستوى ${appNumber(l.levelNo)}', 'Level ${l.levelNo}') : _levelName(l),
+                selected: l.id == _levelId,
+                onTap: () => setState(() => _levelId = l.id),
+              ),
+          ]),
+        const SizedBox(height: AppSpace.md),
+        step('2', t('أرسل الرابط', 'Send the link')),
+        Row(children: [
+          Expanded(child: _CodeBox(code: made?.code)),
+          const SizedBox(width: AppSpace.xs),
+          AppIconButton(
+            key: const ValueKey('games.challenges.copy'),
+            icon: Icons.copy_rounded,
+            tooltip: t('نسخ الرابط', 'Copy the link'),
+            onPressed: made == null
+                ? null
+                : () async {
+                    await Clipboard.setData(ClipboardData(text: made.link ?? '${appLinkOrigin()}/games/c/${made.code}'));
+                    showAppNotice(t('نُسخ الرابط', 'Link copied'));
+                  },
+          ),
+        ]),
+        const SizedBox(height: AppSpace.md),
+        AppButton.hot(
+          key: const ValueKey('games.challenges.new'),
+          label: t('شارك التحدي', 'Share the challenge'),
+          icon: Icons.share_rounded,
+          expand: true,
+          onPressed: _levelId == null ? null : _share,
+        ),
+        const SizedBox(height: AppSpace.xs),
+        Text(t('كل من يفتح الرابط يلعب نفس الأسئلة بنفس الترتيب، والتحدّي مفتوح أسبوعاً.',
+                'Everyone who opens the link plays the same questions in the same order; the challenge stays open for a week.'),
+            style: AppType.meta(context)),
+      ]),
+    );
+  }
+}
+
+/// `.gm-code`: the challenge code in a dashed box (a dash until it is made).
+class _CodeBox extends StatelessWidget {
+  const _CodeBox({this.code});
+  final String? code;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return CustomPaint(
+      painter: _DashedBox(color: c.kit.accent(AppAccent.grape).color.withValues(alpha: 0.5), radius: AppRadius.nav),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: AppTouch.min),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+        alignment: Alignment.center,
+        child: Text(
+          code ?? t('يظهر الرمز بعد المشاركة', 'The code shows once shared'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textDirection: code == null ? null : TextDirection.ltr,
+          style: code == null
+              ? AppType.meta(context)
+              : AppType.section(context).copyWith(color: c.textDark, fontWeight: FontWeight.w800, letterSpacing: AppSpace.hair),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBox extends CustomPainter {
+  _DashedBox({required this.color, required this.radius});
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.strong;
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)));
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 10) {
+        canvas.drawPath(m.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBox o) => o.color != color || o.radius != radius;
 }
 
 class ClassBoardView extends StatelessWidget {
@@ -595,73 +835,104 @@ class _GamesChallengesPageState extends State<GamesChallengesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final Widget body;
-    if (_tab == 0 || !_boardShown) {
-      body = _mine == null
-          ? (_error != null
-              ? AppErrorState(message: _error, onRetry: _loadMine)
-              : const AppListSkeleton(items: 4, padding: EdgeInsets.zero))
-          : MyChallengesView(items: _mine!, ageBand: widget.ageBand, onOpen: _open, onNew: _new);
-    } else if (_courses.isEmpty) {
-      body = AppEmpty(icon: Icons.school_rounded, title: t('لا صفوف بعد', 'No classes yet'), message: t('اشترك في دورة لترى ترتيب صفّك', "Join a course to see your class's ranking"));
+    final phone = gmPhone(context);
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final gap = phone ? StuHome.gapPhone : StuHome.gapWide;
+    final mine = _mine;
+    final open = mine?.where((c) => c.open).length ?? 0;
+    final kit = context.colors.kit;
+    final openText = countText(open,
+        ar1: 'تحدٍّ مفتوح واحد', ar2: 'تحدّيان مفتوحان', arFew: '{n} تحدّيات مفتوحة', arMany: '{n} تحدّياً مفتوحاً', en1: '1 open challenge', en: '{n} open challenges');
+    final hero = AppHero(
+      title: t('التحدّيات', 'Challenges'),
+      subtitle: t('تحدَّ أصحابك على نفس الأسئلة.', 'Challenge your friends on the same questions.'),
+      icon: Icons.bolt_rounded,
+      wipe: false,
+      belowTitle: mine == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(top: AppSpace.xs),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: GmHeroPill(key: const ValueKey('games.challenges.open'), icon: Icons.bolt_rounded, tone: kit.accent(AppAccent.sun), text: openText),
+              ),
+            ),
+    );
+    final tabs = !_boardShown
+        ? null
+        : AppTabs(
+            key: const ValueKey('games.challenges.tabs'),
+            items: [AppTabItem(t('تحدّياتي', 'My challenges')), AppTabItem(t('ترتيب الصفوف', 'Class board'))],
+            index: _tab,
+            expand: true,
+            onChanged: (i) => setState(() => _tab = i),
+          );
+    final List<Widget> body;
+    if (_boardShown && _tab == 1) {
+      final Widget board;
+      if (_courses.isEmpty) {
+        board = AppEmpty(icon: Icons.school_rounded, title: t('لا صفوف بعد', 'No classes yet'), message: t('اشترك في دورة لترى ترتيب صفّك', "Join a course to see your class's ranking"));
+      } else {
+        board = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          GmCardHead(title: t('ترتيب الصفوف', 'Class board')),
+          if (_courses.length > 1) ...[
+            AppTabs(
+              items: [for (final c in _courses) AppTabItem(AppConfig.lang == 'ar' ? c.nameAr : c.nameEn)],
+              index: _courses.indexWhere((c) => c.courseId == _courseId).clamp(0, _courses.length - 1),
+              onChanged: (i) {
+                setState(() {
+                  _courseId = _courses[i].courseId;
+                  _board = null;
+                });
+                _loadBoard();
+              },
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          if (_board != null)
+            ClassBoardView(board: _board!, ageBand: widget.ageBand)
+          else if (_boardError != null)
+            AppErrorState(message: _boardError, onRetry: _loadBoard)
+          else if (!_boardLoading)
+            const AppListSkeleton(items: 4, padding: EdgeInsets.zero)
+          else
+            const AppListSkeleton(items: 4, padding: EdgeInsets.zero),
+        ]);
+      }
+      body = [?tabs, SizedBox(height: gap), GmCard(child: board)];
     } else {
-      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (_courses.length > 1) ...[
-          AppTabs(
-            items: [for (final c in _courses) AppTabItem(AppConfig.lang == 'ar' ? c.nameAr : c.nameEn)],
-            index: _courses.indexWhere((c) => c.courseId == _courseId).clamp(0, _courses.length - 1),
-            onChanged: (i) {
-              setState(() {
-                _courseId = _courses[i].courseId;
-                _board = null;
-              });
-              _loadBoard();
-            },
+      final Widget list = mine == null
+          ? (_error != null ? AppErrorState(message: _error, onRetry: _loadMine) : const AppListSkeleton(items: 4, padding: EdgeInsets.zero))
+          : MyChallengesView(items: mine, ageBand: widget.ageBand, onOpen: _open, onNew: _new);
+      final myCard = GmCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          GmCardHead(
+            title: t('تحدّياتي', 'My challenges'),
+            trailing: open == 0
+                ? null
+                : GmTag(
+                    text: t('${appNumber(open)} مفتوحة', '$open open'),
+                    tone: kit.accent(AppAccent.mint)),
           ),
-          const SizedBox(height: AppSpace.md),
-        ],
-        if (_board != null)
-          ClassBoardView(board: _board!, ageBand: widget.ageBand)
-        else if (_boardError != null)
-          AppErrorState(message: _boardError, onRetry: _loadBoard)
-        else
-          const AppListSkeleton(items: 4, padding: EdgeInsets.zero),
-      ]);
+          list,
+        ]),
+      );
+      final create = _NewChallengeCard(api: _api, onMade: _loadMine);
+      body = [
+        if (tabs != null) ...[tabs, SizedBox(height: gap)],
+        if (wide)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: myCard),
+            SizedBox(width: gap),
+            SizedBox(width: StuHome.sideColumn, child: create),
+          ])
+        else ...[create, SizedBox(height: gap), myCard],
+      ];
     }
     return SdArea(area: AppArea.games, child: BasePage(
-      width: AppWidth.reading,
+      width: AppWidth.wide,
       appBar: ScreenAppBar(title: t('التحدّيات', 'Challenges'), helpPageId: 'games.challenges'),
-      child: SdHeroColumn(title: 'sd_h_challenges'.tr, subtitle: 'sd_h_challenges_d'.tr, icon: Icons.bolt_rounded, child: SafeArea(
-        child: LayoutBuilder(builder: (context, box) {
-          final gutter = AppSpace.gutter(box.maxWidth);
-          return ListView(
-            padding: EdgeInsets.fromLTRB(gutter, AppSpace.md, gutter, AppSpace.xl),
-            children: [
-              if (_boardShown) ...[
-                AppTabs(
-                  key: const ValueKey('games.challenges.tabs'),
-                  items: [AppTabItem(t('تحدّياتي', 'My challenges')), AppTabItem(t('ترتيب الصفوف', 'Class board'))],
-                  index: _tab,
-                  expand: true,
-                  onChanged: (i) => setState(() => _tab = i),
-                ),
-                const SizedBox(height: AppSpace.md),
-              ],
-              if ((_tab == 0 || !_boardShown) && (_mine?.isNotEmpty ?? false)) ...[
-                AppButton.primary(
-                  key: const ValueKey('games.challenges.new'),
-                  label: t('تحدٍّ جديد', 'New challenge'),
-                  icon: Icons.add_rounded,
-                  expand: true,
-                  onPressed: _new,
-                ),
-                const SizedBox(height: AppSpace.md),
-              ],
-              if (_boardLoading && _board == null) const SizedBox.shrink() else body,
-            ],
-          );
-        }),
-      )),
+      child: SafeArea(top: false, child: SdHeroList(hero: hero, width: AppWidth.wide, children: body)),
     ));
   }
 }

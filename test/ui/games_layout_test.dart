@@ -79,6 +79,32 @@ void main() {
     );
   });
 
+  testWidgets('browse embedded in the hub (quick games tiles)', (tester) async {
+    final items = [
+      _game(1, 'quiz', const {}),
+      _game(2, 'match', const {}, progress: const GameProgress(gameId: 2, bestScore: 5, stars: 2, plays: 3)),
+      _game(3, 'order', const {}),
+      _game(4, 'memory', const {}),
+      _game(5, 'quiz', const {}),
+    ];
+    await expectNoLayoutErrors(
+      tester,
+      () => SingleChildScrollView(
+        child: GamesBrowseView(
+          filters: CourseFilters(country: 'EG', stageId: cat.stages.first.id, subjectId: 1),
+          edu: edu,
+          onFilters: (_) {},
+          items: items,
+          rewards: true,
+          onEngine: (_) {},
+          difficulty: 'easy',
+          onDifficulty: (_) {},
+          onCategory: (_) {},
+        ).embed(),
+      ),
+    );
+  });
+
   for (final (engine, config) in [('quiz', _quiz), ('match', _match), ('order', _order)]) {
     testWidgets('play $engine', (tester) async {
       await expectNoLayoutErrors(

@@ -22,6 +22,8 @@ import 'dart:ui' show PointMode;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_display.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -126,6 +128,53 @@ class _Look {
       };
 }
 
+/// Stu2Games `.gm-map`, the teen map in light mode: the card's pastel sky shows through, white clouds, a white road
+/// with a dashed lavender line, the done levels grape, the current one in the hot orange, the locked ones grey, and a
+/// deep "Start" tag. Dark mode keeps the night scene (null).
+class _Pastel {
+  const _Pastel({
+    required this.road,
+    required this.dash,
+    required this.done,
+    required this.doneInk,
+    required this.hot,
+    required this.hotInk,
+    required this.lock,
+    required this.lockInk,
+    required this.ink,
+    required this.chip,
+    required this.tag,
+  });
+
+  final Color road, dash, done, doneInk, hot, hotInk, lock, lockInk, ink, chip, tag;
+
+  static _Pastel? of(BuildContext context, AgeTheme age) {
+    final c = context.colors;
+    if (age.age != GameAge.teen || c.isDark) return null;
+    final kit = c.kit;
+    final grape = kit.accent(AppAccent.grape);
+    return _Pastel(
+      road: c.cardBg,
+      dash: grape.color.withValues(alpha: 0.45),
+      done: grape.color,
+      doneInk: c.onHero,
+      hot: kit.hotA,
+      hotInk: kit.hotFg,
+      lock: kit.track,
+      lockInk: c.textMedium,
+      ink: c.textDark,
+      chip: c.cardBg.withValues(alpha: 0.9),
+      tag: kit.deep,
+    );
+  }
+
+  @override
+  bool operator ==(Object o) => o is _Pastel && o.road == road && o.dash == dash && o.done == done && o.lock == lock;
+
+  @override
+  int get hashCode => Object.hash(road, dash, done, lock);
+}
+
 class _LevelMapState extends State<LevelMap> with SingleTickerProviderStateMixin {
   late final AnimationController _loop = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
   late final Animation<double> _ringScale = Tween<double>(begin: 1, end: 1.38).chain(CurveTween(curve: Curves.easeOut)).animate(_loop);
@@ -203,6 +252,7 @@ class _LevelMapState extends State<LevelMap> with SingleTickerProviderStateMixin
     final age = AgeThemeScope.of(context);
     final p = age.palette;
     final look = _Look.of(age.age);
+    final pastel = _Pastel.of(context, age);
     final scaler = MediaQuery.textScalerOf(context);
     const starRow = AppIconSize.sm;
     final labelH = scaler.scale(13) * 1.4 * 2 + AppSpace.xxs * 2;
@@ -237,7 +287,7 @@ class _LevelMapState extends State<LevelMap> with SingleTickerProviderStateMixin
       final height = y + AppSpace.sm;
       final reached = curIndex >= 0 ? curIndex : (n == 0 || widget.nodes.last.locked ? 0 : n - 1);
 
-      final key = _SceneKey(Size(w, height), age, accent, reached, centers, sizes, look.depth);
+      final key = _SceneKey(Size(w, height), age, accent, reached, centers, sizes, look.depth, pastel);
       if (_scene?.key != key) _scene = _ScenePainter(key);
 
       Widget? character;
@@ -280,6 +330,7 @@ class _LevelMapState extends State<LevelMap> with SingleTickerProviderStateMixin
                 ringFade: _ringFade,
                 accent: accent,
                 age: age,
+                pastel: pastel,
                 onTap: () => widget.nodes[i].locked ? widget.onLocked?.call(widget.nodes[i]) : widget.onOpen?.call(widget.nodes[i]),
               ),
             ),
@@ -292,7 +343,7 @@ class _LevelMapState extends State<LevelMap> with SingleTickerProviderStateMixin
               child: IgnorePointer(
                 child: SlideTransition(
                   position: _bob,
-                  child: Align(alignment: Alignment.bottomCenter, child: _StartBubble(age: age, accent: accent, tail: _tail)),
+                  child: Align(alignment: Alignment.bottomCenter, child: _StartBubble(age: age, accent: accent, tail: _tail, pastel: pastel)),
                 ),
               ),
             ),
@@ -313,18 +364,20 @@ class _Wave extends Curve {
 
 /// "Start", a speech bubble above the current node.
 class _StartBubble extends StatelessWidget {
-  const _StartBubble({required this.age, required this.accent, required this.tail});
+  const _StartBubble({required this.age, required this.accent, required this.tail, this.pastel});
 
   final AgeTheme age;
   final Color accent;
   final double tail;
+  final _Pastel? pastel;
 
   @override
   Widget build(BuildContext context) {
     final p = age.palette;
     final adult = age.age == GameAge.adult;
-    final fill = adult ? accent : p.paper;
-    final ink = adult ? p.paper : accent;
+    final pl = pastel;
+    final fill = pl != null ? pl.tag : (adult ? accent : p.paper);
+    final ink = pl != null ? pl.road : (adult ? p.paper : accent);
     final edge = age.age == GameAge.kids ? Color.lerp(accent, p.ink, 0.15) : null;
     return CustomPaint(
       painter: _BubblePainter(fill: fill, edge: edge, tail: tail),
@@ -388,9 +441,11 @@ class _NodeView extends StatefulWidget {
     required this.ringFade,
     required this.accent,
     required this.age,
+    this.pastel,
     this.onTap,
   });
 
+  final _Pastel? pastel;
   final Key? anchor;
   final LevelNode data;
   final double size, depth;
@@ -423,7 +478,12 @@ class _NodeViewState extends State<_NodeView> {
     final perfect = !locked && d.data.stars >= 3;
     final Color fill;
     final Color glyph;
-    if (locked) {
+    final pl = d.pastel;
+    if (pl != null) {
+      // Stu2Games `.gm-node`: done grape, current hot orange, locked grey; three stars a gold one
+      fill = locked ? pl.lock : (d.current ? pl.hot : (perfect ? p.gold : pl.done));
+      glyph = locked ? pl.lockInk : (d.current ? pl.hotInk : (perfect ? pl.ink : pl.doneInk));
+    } else if (locked) {
       fill = teen ? Color.lerp(p.mid, p.paper, 0.18)! : Color.alphaBlend(p.ink.withValues(alpha: 0.12), p.paper);
       glyph = teen ? p.paper.withValues(alpha: 0.6) : p.ink.withValues(alpha: 0.45);
     } else if (perfect) {
@@ -434,13 +494,13 @@ class _NodeViewState extends State<_NodeView> {
       glyph = p.paper;
     }
     final shade = Color.lerp(fill, p.ink, locked ? 0.22 : 0.32)!;
-    final outline = switch (age.age) { GameAge.kids => AppBorder.line, GameAge.teen => AppBorder.strong, GameAge.adult => 0.0 };
+    final outline = pl != null ? 0.0 : switch (age.age) { GameAge.kids => AppBorder.line, GameAge.teen => AppBorder.strong, GameAge.adult => 0.0 };
     final lift = _down ? d.depth : 0.0;
     final Widget face = locked
         ? Icon(Icons.lock_rounded, color: glyph, size: kids ? AppIconSize.xl : AppIconSize.lg)
         : FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text('${d.data.no}', maxLines: 1, style: AppType.figureLarge(context).copyWith(color: glyph, fontWeight: FontWeight.w800)),
+            child: Text(appNumber(d.data.no), maxLines: 1, style: AppType.figureLarge(context).copyWith(color: glyph, fontWeight: FontWeight.w800)),
           );
     Widget button = SizedBox(
       width: d.size,
@@ -483,10 +543,11 @@ class _NodeViewState extends State<_NodeView> {
         button,
       ]);
     }
+    final night = teen && pl == null;
     final starOn = teen ? p.gold : Color.lerp(p.gold, p.accent2, 0.3)!;
-    final starIdle = teen ? p.paper.withValues(alpha: 0.35) : p.ink.withValues(alpha: 0.22);
-    final chip = teen ? p.ink.withValues(alpha: 0.55) : p.paper.withValues(alpha: adult ? 0.86 : 0.92);
-    final text = teen ? p.paper : p.ink;
+    final starIdle = pl != null ? pl.lock : (night ? p.paper.withValues(alpha: 0.35) : p.ink.withValues(alpha: 0.22));
+    final chip = pl != null ? pl.chip : (night ? p.ink.withValues(alpha: 0.55) : p.paper.withValues(alpha: adult ? 0.86 : 0.92));
+    final text = pl != null ? pl.ink : (night ? p.paper : p.ink);
     return Semantics(
       button: true,
       label: d.data.semantics,
@@ -586,7 +647,9 @@ class _ButtonPainter extends CustomPainter {
 
 /// What the scene is drawn from; the state rebuilds the painter only when this changes.
 class _SceneKey {
-  _SceneKey(this.size, this.age, this.accent, this.reached, this.centers, this.sizes, this.depth);
+  _SceneKey(this.size, this.age, this.accent, this.reached, this.centers, this.sizes, this.depth, [this.pastel]);
+
+  final _Pastel? pastel;
 
   final Size size;
   final AgeTheme age;
@@ -606,6 +669,7 @@ class _SceneKey {
       o.accent == accent &&
       o.reached == reached &&
       o.depth == depth &&
+      o.pastel == pastel &&
       _same(o.centers, centers) &&
       _same(o.sizes, sizes);
 
@@ -655,6 +719,11 @@ class _ScenePainter extends CustomPainter {
     final teen = age.age == GameAge.teen;
     final adult = age.age == GameAge.adult;
     final rect = Offset.zero & size;
+    final pl = key.pastel;
+    if (pl != null) {
+      _buildPastel(pl);
+      return;
+    }
 
     // the ground: a meadow (kids), a night (teen), nothing (adult: the card's own tint)
     if (kids) {
@@ -775,6 +844,44 @@ class _ScenePainter extends CustomPainter {
       _dots.add((_along(todo, 10), _stroke(p.ink.withValues(alpha: 0.22), 3)));
       _trail.add((done, _stroke(key.accent.withValues(alpha: 0.75), 3)));
     }
+  }
+
+  /// Stu2Games `.gm-map`: white clouds on the card's pastel sky, soft shadows under the buttons, a white 14 px road
+  /// and a dashed lavender line on it (solid up to the current level).
+  void _buildPastel(_Pastel pl) {
+    final w = key.size.width;
+    final h = key.size.height;
+    final centers = key.centers;
+    final cloud = _fill(pl.road.withValues(alpha: 0.85));
+    for (var i = 0, y = 40.0; y < h; i++, y += 260) {
+      final left = i.isEven;
+      _back.add((_cloud(Offset(left ? w * 0.12 : w * 0.88, y), (i % 3 == 1 ? 16 : 20).toDouble()), cloud));
+      if (w > 700) _back.add((_cloud(Offset(left ? w * 0.8 : w * 0.2, y + 120), 14), cloud));
+    }
+    final shadow = _fill(pl.ink.withValues(alpha: 0.08));
+    for (var i = 0; i < centers.length; i++) {
+      final c = centers[i];
+      final r = key.sizes[i] / 2;
+      _back.add((Path()..addOval(Rect.fromCenter(center: Offset(c.dx, c.dy + r + key.depth), width: r * 2, height: r * 0.4)), shadow));
+    }
+    if (centers.length < 2) return;
+    final done = Path();
+    final todo = Path();
+    for (var i = 0; i + 1 < centers.length; i++) {
+      final a = centers[i];
+      final b = centers[i + 1];
+      final my = (a.dy + b.dy) / 2;
+      final seg = Path()
+        ..moveTo(a.dx, a.dy)
+        ..cubicTo(a.dx, my, b.dx, my, b.dx, b.dy);
+      (i < key.reached ? done : todo).addPath(seg, Offset.zero);
+    }
+    final whole = Path()
+      ..addPath(done, Offset.zero)
+      ..addPath(todo, Offset.zero);
+    _trail.add((whole, _stroke(pl.road, 14)));
+    _trail.add((done, _stroke(pl.done.withValues(alpha: 0.7), 3)));
+    _dots.add((_along(todo, 12), _stroke(pl.dash, 3)));
   }
 
   /// Points every [step] along [path] (laid out once).

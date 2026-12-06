@@ -235,6 +235,9 @@ class AppHero extends StatelessWidget {
     this.squiggle,
     this.leading,
     this.leadingWide,
+    this.leadingBox,
+    this.aboveTitle,
+    this.belowTitle,
     this.actions = const [],
     this.trailing,
     this.headAction,
@@ -268,6 +271,12 @@ class AppHero extends StatelessWidget {
 
   /// A larger [leading] box on wide screens (the profile's 96 px avatar); null = [leadingSize].
   final double? leadingWide;
+
+  /// The [leading] box when it is not the square [leadingSize] (a mascot: Stu2Games `.gm-owl`).
+  final Size? leadingBox;
+
+  /// In the text column beside [leading]: a block over the title (a speech bubble) and one under it (pills).
+  final Widget? aboveTitle, belowTitle;
 
   /// At most 2 buttons under the text.
   final List<Widget> actions;
@@ -381,6 +390,7 @@ class AppHero extends StatelessWidget {
     }
     final sub = subtitle;
     final textCol = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      if (aboveTitle != null) ...[aboveTitle!, const SizedBox(height: AppSpace.xs)],
       if (kicker != null && kicker!.isNotEmpty) ...[
         if (kickerPill)
           Container(
@@ -409,6 +419,7 @@ class AppHero extends StatelessWidget {
                 ? StuHomeType.heroSub(context).copyWith(color: c.onHero.withValues(alpha: .8))
                 : AppType.body(context).copyWith(color: c.onHeroMuted)),
       ],
+      if (belowTitle != null) ...[const SizedBox(height: AppSpace.xs), belowTitle!],
     ]);
 
     final lead = leading;
@@ -429,7 +440,10 @@ class AppHero extends StatelessWidget {
 
     Widget head = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       if (lead != null) ...[
-        SizedBox.square(dimension: wide ? (leadingWide ?? leadingSize(wide)) : leadingSize(wide), child: lead),
+        if (leadingBox != null)
+          SizedBox.fromSize(size: leadingBox, child: lead)
+        else
+          SizedBox.square(dimension: wide ? (leadingWide ?? leadingSize(wide)) : leadingSize(wide), child: lead),
         SizedBox(width: wide ? AppSpace.md : AppSpace.sm),
       ],
       Expanded(child: textCol),

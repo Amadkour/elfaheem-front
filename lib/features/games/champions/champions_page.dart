@@ -16,11 +16,13 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/stu_home_tokens.dart';
+import 'package:flutter_education_app/features/games/learner/games_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/champions/champions_api.dart';
 import 'package:flutter_education_app/features/games/champions/champions_models.dart';
@@ -202,9 +204,9 @@ class _HallOfChampionsPageState extends State<HallOfChampionsPage> {
     final past = _tab == 2 ? _past[_pastKey] : null;
     return SdArea(area: AppArea.games, child: BasePage(
       key: const ValueKey(kGamesChampionsKey),
-      width: AppWidth.content,
+      width: AppWidth.wide,
       appBar: ScreenAppBar(title: t('لوحة الأبطال', 'Hall of Champions'), helpPageId: 'games.champions'),
-      child: SdHeroColumn(title: 'sd_h_champions'.tr, subtitle: 'sd_h_champions_d'.tr, icon: Icons.emoji_events_outlined, child: SafeArea(
+      child: SafeArea(
         child: HallOfChampionsView(
           scopes: _scopes,
           scope: _scope,
@@ -234,12 +236,16 @@ class _HallOfChampionsPageState extends State<HallOfChampionsPage> {
           onRefresh: _refresh,
           onMore: past != null && past.hasMore && !_loadingMore ? () => _loadPast(more: true) : null,
           now: DateTime.now().toUtc(),
+          onPlay: () => Navigator.maybePop(context),
         ),
-      )),
+      ),
     ));
   }
 }
 
+/// The Hall's body with plain values (Stu2Games "أبطال اليوم"): the hero with the Today / This week / Past winners
+/// segment, the countdown and the scope chips; then the podium card and the standings card on the start side, the
+/// "how to enter" card in the 340 column at the end (a phone stacks them).
 class HallOfChampionsView extends StatelessWidget {
   const HallOfChampionsView({
     super.key,
@@ -259,6 +265,7 @@ class HallOfChampionsView extends StatelessWidget {
     this.onRetry,
     this.onRefresh,
     this.onMore,
+    this.onPlay,
   });
 
   final List<ChampionScope> scopes;
@@ -278,139 +285,321 @@ class HallOfChampionsView extends StatelessWidget {
   final Future<void> Function()? onRefresh;
   final DateTime now;
 
+  /// The empty board's "Play now" (back to the games).
+  final VoidCallback? onPlay;
+
   @override
   Widget build(BuildContext context) {
-    final head = <Widget>[
-      SingleChildScrollView(
-        key: const ValueKey('champions.scopes'),
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          for (final s in scopes) ...[
-            AppChoiceChip(
-              key: ValueKey('champions.scope.${s.id}'),
-              label: s.name,
-              icon: s.scope == 'org' ? Icons.account_balance_rounded : (s.scope == 'platform' ? Icons.public_rounded : null),
-              selected: s == scope,
-              onTap: () => onScope?.call(s),
-            ),
-            const SizedBox(width: AppSpace.xs),
-          ],
-        ]),
-      ),
-      const SizedBox(height: AppSpace.sm),
-      AppTabs(
-        items: [
-          AppTabItem(t('اليوم', 'Today')),
-          AppTabItem(t('هذا الأسبوع', 'This week')),
-          AppTabItem(t('الأبطال السابقون', 'Past winners')),
-        ],
-        index: tab,
-        onChanged: (i) => onTab?.call(i),
-        expand: true,
-      ),
-      const SizedBox(height: AppSpace.md),
-    ];
-    final Widget body;
-    if (loading) {
-      body = const AppListSkeleton(items: 5, padding: EdgeInsets.zero);
-    } else if (error != null) {
-      body = AppErrorState(message: error, onRetry: onRetry);
-    } else if (tab == 2) {
-      body = _PastWinners(history: history, period: pastPeriod, onPeriod: onPastPeriod, onMore: onMore, loadingMore: loadingMore);
-    } else {
-      final s = standings;
-      body = s == null ? const SizedBox.shrink() : ChampionStandingsView(standings: s, now: now);
-    }
-    final list = ListView(
-      padding: const EdgeInsets.all(AppSpace.md),
-      children: [...head, body, const SizedBox(height: AppSpace.lg)],
+    final phone = gmPhone(context);
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final s = tab == 2 ? null : standings;
+    final end = s?.periodEnd;
+    final seg = GmHeroSeg(
+      key: const ValueKey('champions.tabs'),
+      labels: [t('اليوم', 'Today'), t('الأسبوع', 'This week'), t('السابقون', 'Past winners')],
+      keys: const [ValueKey('champions.tab.0'), ValueKey('champions.tab.1'), ValueKey('champions.tab.2')],
+      index: tab,
+      onChanged: onTab,
     );
+    final Widget? countdown = end == null || !end.isAfter(now)
+        ? null
+        : Column(
+            key: const ValueKey('champions.countdown'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(t('تنتهي بعد', 'Ends in'), style: AppType.label(context).copyWith(color: context.colors.onHeroMuted, fontWeight: FontWeight.w700)),
+              const SizedBox(height: AppSpace.xxs),
+              AppCountdown(until: end, onHero: true),
+            ],
+          );
+    final chips = scopes.length < 2
+        ? null
+        : SingleChildScrollView(
+            key: const ValueKey('champions.scopes'),
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final (i, sc) in scopes.indexed) ...[
+                if (i > 0) const SizedBox(width: AppSpace.xs),
+                AppChip(
+                  key: ValueKey('champions.scope.${sc.id}'),
+                  label: sc.name,
+                  icon: sc.scope == 'org' ? Icons.account_balance_rounded : (sc.scope == 'platform' ? Icons.public_rounded : null),
+                  selected: sc == scope,
+                  onHero: true,
+                  onTap: () => onScope?.call(sc),
+                ),
+              ],
+            ]),
+          );
+    final hero = AppHero(
+      kicker: wide ? t('لوحة الأبطال', 'Hall of Champions') : null,
+      title: switch (tab) {
+        0 => t('أبطال اليوم', 'Today\'s champions'),
+        1 => t('أبطال الأسبوع', 'This week\'s champions'),
+        _ => t('الأبطال السابقون', 'Past winners'),
+      },
+      subtitle: wide ? t('اجمع النقاط بلعبك، والثلاثة الأوائل على المنصة.', 'Collect points as you play; the top three stand on the podium.') : null,
+      wipe: false,
+      trailing: wide
+          ? Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+              seg,
+              if (countdown != null) ...[const SizedBox(height: AppSpace.sm), countdown],
+            ])
+          : null,
+      bottom: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        if (!wide) ...[
+          Align(alignment: AlignmentDirectional.centerStart, child: seg),
+          if (countdown != null) ...[const SizedBox(height: AppSpace.sm), countdown],
+          if (chips != null) const SizedBox(height: AppSpace.sm),
+        ],
+        ?chips,
+      ]),
+    );
+    final gap = phone ? StuHome.gapPhone : StuHome.gapWide;
+    final List<Widget> body;
+    if (loading) {
+      body = [const AppListSkeleton(items: 5, padding: EdgeInsets.zero)];
+    } else if (error != null) {
+      body = [GmCard(child: AppErrorState(message: error, onRetry: onRetry))];
+    } else if (tab == 2) {
+      body = [_PastWinners(history: history, period: pastPeriod, onPeriod: onPastPeriod, onMore: onMore, loadingMore: loadingMore)];
+    } else if (s == null) {
+      body = const [];
+    } else {
+      final main = ChampionStandingsView(standings: s, now: now, onPlay: onPlay);
+      final side = _RulesCard(standings: s);
+      body = [
+        if (wide)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: main),
+            SizedBox(width: gap),
+            SizedBox(width: StuHome.sideColumn, child: side),
+          ])
+        else ...[main, SizedBox(height: gap), side],
+      ];
+    }
+    final list = SdHeroList(hero: hero, width: AppWidth.wide, children: body);
     return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
   }
 }
 
-/// The running period: the countdown, the podium, my status, the standings (my row pinned when it is not listed).
+/// The rules of the running board, in plain lines (the side card and the "?" sheet).
+List<String> championsRulesLines(ChampionStandings s) {
+  final weekly = s.period == 'weekly';
+  return [
+    weekly
+        ? t('العب ${championsGamesText(s.minGames)} مختلفة في ${championsDaysText(s.minDays)} على الأقل هذا الأسبوع.',
+            'Play ${championsGamesText(s.minGames)} on at least ${championsDaysText(s.minDays)} this week.')
+        : t('العب ${championsGamesText(s.minGames)} مختلفة اليوم.', 'Play ${championsGamesText(s.minGames)} today.'),
+    t('كل جولة تمنحك نقاطاً بحسب نتيجتك، ومن يجمع أكثر يتصدّر.', 'Every round earns points for your score; whoever collects the most leads.'),
+    if (s.minPlayers > 0)
+      t('تُعلن النتيجة إذا لعب ${appNumber(s.minPlayers)} لاعبين على الأقل.', 'The board counts once at least ${s.minPlayers} players took part.'),
+    t('يظهر اسمك المختصر فقط، ويمكنك إخفاؤه من إعدادات الألعاب.', 'Only your short name shows, and you can hide it in the games settings.'),
+  ];
+}
+
+class _RuleLines extends StatelessWidget {
+  const _RuleLines({required this.standings});
+
+  final ChampionStandings standings;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final sun = c.kit.accent(AppAccent.sun);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      for (final line in championsRulesLines(standings))
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpace.xs),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.hair),
+              child: Icon(Icons.check_circle_rounded, size: AppIconSize.sm, color: sun.ink),
+            ),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(child: Text(line, style: AppType.body(context).copyWith(color: c.textDark))),
+          ]),
+        ),
+    ]);
+  }
+}
+
+/// `.gm-prize`: the sun-washed side card, "how to enter the board".
+class _RulesCard extends StatelessWidget {
+  const _RulesCard({required this.standings});
+
+  final ChampionStandings standings;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final sun = c.kit.accent(AppAccent.sun);
+    return GmCard(
+      key: const ValueKey('champions.rules'),
+      wash: sun.tint,
+      edge: sun.color.withValues(alpha: 0.5),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          Container(
+            width: AppDashSize.glyph,
+            height: AppDashSize.glyph,
+            decoration: BoxDecoration(color: sun.color, borderRadius: BorderRadius.circular(AppRadius.glyph)),
+            child: Icon(Icons.emoji_events_rounded, color: sun.ink, size: AppIconSize.md),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Text(t('كيف تدخل اللوحة؟', 'How to get on the board'),
+                style: AppType.tileTitle(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+          ),
+        ]),
+        const SizedBox(height: AppSpace.xs),
+        _RuleLines(standings: standings),
+      ]),
+    );
+  }
+}
+
+Future<void> _showRules(BuildContext context, ChampionStandings s) => showAppSheet<void>(
+      context,
+      (ctx) => Padding(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Text(t('قواعد لوحة الأبطال', 'The board\'s rules'), style: AppType.section(ctx)),
+          const SizedBox(height: AppSpace.xs),
+          _RuleLines(standings: s),
+          const SizedBox(height: AppSpace.lg),
+          AppButton(label: t('فهمت', 'Got it'), expand: true, onPressed: () => Navigator.pop(ctx)),
+        ]),
+      ),
+    );
+
+/// The running period: the podium card (or the empty board), then the standings card: my row first, the "?" with
+/// the rules, the rest of the board.
 class ChampionStandingsView extends StatelessWidget {
-  const ChampionStandingsView({super.key, required this.standings, required this.now});
+  const ChampionStandingsView({super.key, required this.standings, required this.now, this.onPlay});
 
   final ChampionStandings standings;
   final DateTime now;
+  final VoidCallback? onPlay;
 
   @override
   Widget build(BuildContext context) {
     final s = standings;
     final c = context.colors;
-    final end = s.periodEnd;
     final weekly = s.period == 'weekly';
     final needs = championsNeedsText(s);
     final me = s.me;
     final rest = s.items.skip(3).toList();
-    return Column(key: const ValueKey('champions.standings'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (end != null)
-        Semantics(
-          liveRegion: false,
-          child: Row(children: [
-            Icon(Icons.schedule_rounded, size: AppIconSize.sm, color: c.textMedium),
-            const SizedBox(width: AppSpace.xs),
-            Expanded(
-              child: Text(
-                '${championsCountdownText(end.difference(now))} · ${weekly ? AppTime.dateTime(end) : AppTime.time(end)}',
-                key: const ValueKey('champions.countdown'),
-                style: AppType.meta(context),
-              ),
-            ),
-          ]),
-        ),
-      const SizedBox(height: AppSpace.sm),
+    final tones = gmAvatarTones(context);
+    final gap = gmPhone(context) ? StuHome.gapPhone : StuHome.gapWide;
+    final pink = c.kit.accent(AppAccent.pink);
+    final String? myMeta;
+    if (me != null && s.eligible && me.rank != null) {
+      myMeta = t('ترتيبك ${appNumber(me.rank!)} من ${appNumber(s.total)}', 'You are number ${me.rank} of ${s.total}');
+    } else {
+      myMeta = needs;
+    }
+    return Column(key: const ValueKey('champions.standings'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       if (s.items.isEmpty)
-        AppEmpty(
-          key: const ValueKey('champions.empty'),
-          icon: Icons.emoji_events_rounded,
-          tone: AppBlockTone.gold,
-          title: weekly ? t('لا بطل لهذا الأسبوع بعد', 'No champion this week yet') : t('لا بطل لليوم بعد', 'No champion today yet'),
-          message: weekly
-              ? t('العب ${championsGamesText(s.minGames)} مختلفة في ${championsDaysText(s.minDays)} على الأقل لتدخل اللوحة.',
-                  'Play ${championsGamesText(s.minGames)} on at least ${championsDaysText(s.minDays)} to enter the board.')
-              : t('العب ${championsGamesText(s.minGames)} مختلفة اليوم لتدخل اللوحة.', 'Play ${championsGamesText(s.minGames)} today to enter the board.'),
+        GmCard(
+          child: AppEmpty(
+            key: const ValueKey('champions.empty'),
+            icon: Icons.emoji_events_rounded,
+            tone: AppBlockTone.gold,
+            title: weekly ? t('لا بطل لهذا الأسبوع بعد', 'No champion this week yet') : t('لا بطل لليوم بعد', 'No champion today yet'),
+            message: t('ما اكتمل عدد اللاعبين بعد. العب الآن وكن أول من يدخل اللوحة.', 'Not enough players yet. Play now and be the first on the board.'),
+            actionLabel: onPlay == null ? null : t('العب الآن', 'Play now'),
+            actionIcon: Icons.play_arrow_rounded,
+            onAction: onPlay,
+          ),
         )
       else
-        ChampionsPodium(rows: s.podium),
-      if (needs != null || (me != null && s.eligible) || !s.visible) ...[
-        const SizedBox(height: AppSpace.md),
-        AppCard(
-          key: const ValueKey('champions.me'),
-          child: Row(children: [
-            Icon(s.eligible ? Icons.military_tech_rounded : Icons.flag_rounded,
-                color: s.eligible ? appToneColor(context, AppTone.gold) : c.primary),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (me != null && s.eligible && me.rank != null)
-                  Text(t('ترتيبك الآن: ${me.rank} من ${s.total}', 'You are number ${me.rank} of ${s.total} now'),
-                      style: AppType.bodyStrong(context)),
-                if (needs != null) Text(needs, style: AppType.body(context)),
-                if (!s.visible)
-                  Text(t('اسمك مخفي عن الآخرين، فلا تدخل لوحة الأبطال.', 'Your name is hidden from others, so you are not on the champions\' board.'),
-                      style: AppType.meta(context)),
-              ]),
+        GmCard(wash: pink.tint, child: ChampionsPodium(rows: s.podium)),
+      SizedBox(height: gap),
+      GmCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          if (me != null)
+            KeyedSubtree(
+              key: const ValueKey('champions.me'),
+              child: GmLeaderRow(
+                key: s.meListed ? null : const ValueKey('champions.row.me'),
+                rank: me.rank,
+                name: me.name,
+                initial: me.initial,
+                meta: myMeta,
+                points: me.points,
+                tone: tones.first,
+                me: true,
+              ),
             ),
-          ]),
-        ),
-      ],
-      if (rest.isNotEmpty || (me != null && !s.meListed && s.items.isNotEmpty)) ...[
-        const SizedBox(height: AppSpace.md),
-        Text(t('الترتيب', 'Standings'), style: AppType.section(context)),
-        const SizedBox(height: AppSpace.xs),
-        if (me != null && !s.meListed) ...[
-          ChampionRowTile(key: const ValueKey('champions.row.me'), row: me),
-          const SizedBox(height: AppSpace.xs),
-        ],
-        for (final r in rest) ...[
-          ChampionRowTile(key: ValueKey('champions.row.${r.rank}'), row: r),
-          const SizedBox(height: AppSpace.xxs),
-        ],
-      ],
+          if (!s.visible)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.xs),
+              child: Text(t('اسمك مخفي عن الآخرين، فلا تدخل لوحة الأبطال.', 'Your name is hidden from others, so you are not on the champions\' board.'),
+                  style: AppType.meta(context)),
+            ),
+          if (me != null || !s.visible) const SizedBox(height: AppSpace.sm),
+          GmCardHead(
+            title: t('الترتيب', 'Standings'),
+            trailing: _AskButton(onTap: () => _showRules(context, s)),
+          ),
+          if (rest.isEmpty)
+            Text(
+              s.items.isEmpty
+                  ? t('تظهر هنا قائمة اللاعبين حين تبدأ اللوحة.', 'The players show here once the board starts.')
+                  : t('الأوائل على المنصة أعلاه.', 'The leaders are on the podium above.'),
+              style: AppType.meta(context),
+            )
+          else
+            for (final (i, r) in rest.indexed)
+              GmLeaderRow(
+                key: ValueKey('champions.row.${r.rank}'),
+                rank: r.rank,
+                name: r.name,
+                initial: r.initial,
+                meta: championsGamesText(r.games),
+                points: r.points,
+                tone: tones[(i + 1) % tones.length],
+                me: r.isMe,
+              ),
+        ]),
+      ),
     ]);
+  }
+}
+
+/// `.gm-q`: a 32 px round "?" in the area's tint (in a 48 hit area), opening the rules.
+class _AskButton extends StatelessWidget {
+  const _AskButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final area = AppAreaScope.of(context);
+    return Semantics(
+      button: true,
+      label: t('القواعد', 'Rules'),
+      child: InkResponse(
+        key: const ValueKey('champions.rules.ask'),
+        onTap: onTap,
+        radius: AppTouch.min / 2,
+        child: SizedBox(
+          width: AppTouch.min,
+          height: AppTouch.min,
+          child: Center(
+            child: Container(
+              width: AppSpace.xl,
+              height: AppSpace.xl,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: area.tint),
+              child: Text('؟', style: AppType.label(context).copyWith(color: area.ink, fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -421,7 +610,9 @@ AppBlockTone championTone(int? rank) => switch (rank) {
       _ => AppBlockTone.peach,
     };
 
-/// The top 3 on steps: 2 · 1 · 3 (the first in the middle and highest). Fewer than 3 rows draw what there is.
+/// The top 3 on steps: 2 · 1 · 3 (the first in the middle and highest), Stu2Games `.gm-pod`: 130 px columns (96 on
+/// a phone) 14 apart, a crown over the first, the avatar, the name and the points, then the block with the rank.
+/// Fewer than 3 rows draw what there is.
 class ChampionsPodium extends StatelessWidget {
   const ChampionsPodium({super.key, required this.rows});
 
@@ -431,133 +622,100 @@ class ChampionsPodium extends StatelessWidget {
   Widget build(BuildContext context) {
     ChampionRow? at(int i) => i < rows.length ? rows[i] : null;
     final order = [at(1), at(0), at(2)];
-    const steps = [AppSpace.xl, AppSpace.xxl + AppSpace.md, AppSpace.lg];
+    final phone = gmPhone(context);
     return Semantics(
       container: true,
       label: t('المنصة', 'Podium'),
-      child: Row(
-        key: const ValueKey('champions.podium'),
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (var i = 0; i < 3; i++)
-            Expanded(
-              child: order[i] == null
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-                      child: _PodiumStep(row: order[i]!, step: steps[i], first: i == 1),
-                    ),
-            ),
-        ],
-      ),
+      child: LayoutBuilder(builder: (context, box) {
+        const gap = AppSpace.sm + AppSpace.hair;
+        final col = ((box.maxWidth - gap * 2) / 3).clamp(0.0, phone ? 96.0 : 130.0);
+        return Row(
+          key: const ValueKey('champions.podium'),
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (var i = 0; i < 3; i++) ...[
+              if (i > 0) const SizedBox(width: gap),
+              SizedBox(width: col, child: order[i] == null ? const SizedBox.shrink() : _PodiumStep(row: order[i]!, place: i == 1 ? 1 : (i == 0 ? 2 : 3))),
+            ],
+          ],
+        );
+      }),
     );
   }
 }
 
 class _PodiumStep extends StatelessWidget {
-  const _PodiumStep({required this.row, required this.step, required this.first});
+  const _PodiumStep({required this.row, required this.place});
 
   final ChampionRow row;
-  final double step;
-  final bool first;
+  final int place;
+
+  /// The blocks: 130 / 90 / 64 high.
+  static const _heights = {1: 130.0, 2: 90.0, 3: 64.0};
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tone = AppBlockColors.of(context, championTone(row.rank));
-    final size = first ? AppTouch.primary + AppSpace.sm : AppTouch.primary;
+    final kit = c.kit;
+    final tone = switch (place) { 1 => kit.accent(AppAccent.sun), 2 => kit.accent(AppAccent.grape), _ => kit.accent(AppAccent.pink) };
+    final first = place == 1;
+    final phone = gmPhone(context);
     final name = row.name.isEmpty ? t('طالب', 'Student') : row.name;
+    final h = _heights[place]! * (phone ? 0.8 : 1);
     return Semantics(
-      label: [
-        t('المركز ${row.rank ?? ''}', 'Rank ${row.rank ?? ''}'),
-        if (row.isMe) t('أنت', 'You') else name,
-        championsPointsText(row.points),
-      ].join(', '),
+      label: [t('المركز ${appNumber(place)}', 'Rank $place'), if (row.isMe) t('أنت', 'You') else name, championsPointsText(row.points)].join(', '),
       excludeSemantics: true,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (first) Icon(Icons.emoji_events_rounded, color: appToneColor(context, AppTone.gold), size: AppIconSize.lg),
-        Container(
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: tone.surface,
-            shape: BoxShape.circle,
-            border: Border.all(color: row.isMe ? c.primary : (tone.border ?? c.divider), width: row.isMe ? AppBorder.focus : AppBorder.hairline),
-          ),
-          child: Text(row.initial, style: AppType.headline(context).copyWith(color: tone.ink)),
+        if (first) Icon(Icons.workspace_premium_rounded, color: tone.color, size: AppIconSize.xl),
+        GmAvatar(
+          text: row.initial,
+          tone: tone,
+          size: first ? (phone ? 56 : 64) : (phone ? 44 : 52),
+          ring: row.isMe ? kit.accent(AppAccent.grape).ink : (first ? tone.tint : null),
         ),
         const SizedBox(height: AppSpace.xs),
         Text(row.isMe ? t('أنت', 'You') : name,
-            maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppType.row(context)),
-        Text(championsPointsText(row.points),
-            maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppType.meta(context)),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+        Text(championsPointsText(row.points), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppType.meta(context)),
         const SizedBox(height: AppSpace.xs),
         Container(
-          height: step,
+          height: h,
           width: double.infinity,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: tone.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.control)),
-            border: Border.all(color: tone.border ?? c.divider, width: AppBorder.hairline),
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(tone.color, c.cardBg, 0.2)!, tone.color]),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.tile), bottom: Radius.circular(AppSpace.xs - AppSpace.hair)),
           ),
-          child: Text('${row.rank ?? ''}', style: AppType.section(context).copyWith(color: tone.ink)),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(appNumber(place), style: AppType.figureLarge(context).copyWith(color: place == 1 ? tone.ink : c.onHero, fontWeight: FontWeight.w800)),
+          ),
         ),
       ]),
     );
   }
 }
 
-/// One player of the standings: rank, "First L." (or "You · …"), the games played, the points.
+/// One player of the standings: rank, "First L." (or "You"), the games played, the points; mine tinted.
 class ChampionRowTile extends StatelessWidget {
   const ChampionRowTile({super.key, required this.row});
 
   final ChampionRow row;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final name = row.name.isEmpty ? t('طالب', 'Student') : row.name;
-    final me = row.isMe;
-    return Semantics(
-      label: [
-        if (row.rank != null) t('المركز ${row.rank}', 'Rank ${row.rank}'),
-        if (me) t('أنت', 'You') else name,
-        championsGamesText(row.games),
-        championsPointsText(row.points),
-      ].join(', '),
-      excludeSemantics: true,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: AppTouch.min),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-        decoration: BoxDecoration(
-          color: me ? c.primaryWash : c.cardBg,
-          borderRadius: AppRadius.controlAll,
-          border: Border.all(color: me ? c.primary : c.divider, width: AppBorder.hairline),
-        ),
-        child: Row(children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: AppTouch.min),
-            child: Text(row.rank == null ? '–' : '${row.rank}',
-                textAlign: TextAlign.center, style: AppType.section(context).copyWith(color: c.textMedium)),
-          ),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(me ? t('أنت · $name', 'You · $name') : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
-              Text(championsGamesText(row.games), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-            ]),
-          ),
-          const SizedBox(width: AppSpace.xs),
-          Flexible(
-            flex: 0,
-            child: Text('${row.points}', style: AppType.section(context)),
-          ),
-        ]),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => GmLeaderRow(
+        rank: row.rank,
+        name: row.name,
+        initial: row.initial,
+        meta: championsGamesText(row.games),
+        points: row.points,
+        tone: gmAvatarTones(context)[(row.rank ?? 0) % 5],
+        me: row.isMe,
+      );
 }
 
 class _PastWinners extends StatelessWidget {
@@ -573,14 +731,17 @@ class _PastWinners extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = history;
     final c = context.colors;
+    final kit = c.kit;
+    final gap = gmPhone(context) ? StuHome.gapPhone : StuHome.gapWide;
+    KitTone toneOf(int? rank) => switch (rank) { 1 => kit.accent(AppAccent.sun), 2 => kit.accent(AppAccent.grape), _ => kit.accent(AppAccent.pink) };
     return Column(key: const ValueKey('champions.past'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        AppChoiceChip(
+        AppChip(
             key: const ValueKey('champions.past.daily'),
             label: t('أبطال الأيام', 'Daily'),
             selected: period == 'daily',
             onTap: () => onPeriod?.call('daily')),
-        AppChoiceChip(
+        AppChip(
             key: const ValueKey('champions.past.weekly'),
             label: t('أبطال الأسابيع', 'Weekly'),
             selected: period == 'weekly',
@@ -588,58 +749,54 @@ class _PastWinners extends StatelessWidget {
       ]),
       const SizedBox(height: AppSpace.sm),
       if (h == null || h.items.isEmpty)
-        AppEmpty(
-          key: const ValueKey('champions.past.empty'),
-          icon: Icons.emoji_events_outlined,
-          tone: AppBlockTone.gold,
-          title: t('لا أبطال سابقون بعد', 'No past winners yet'),
-          message: t('يظهر هنا أبطال كل فترة بعد انتهائها.', 'Each period\'s winners show here once it ends.'),
+        GmCard(
+          child: AppEmpty(
+            key: const ValueKey('champions.past.empty'),
+            icon: Icons.emoji_events_outlined,
+            tone: AppBlockTone.gold,
+            title: t('لا أبطال سابقون بعد', 'No past winners yet'),
+            message: t('يظهر هنا أبطال كل فترة بعد انتهائها.', 'Each period\'s winners show here once it ends.'),
+          ),
         )
       else
-        for (final p in h.items) ...[
-          AppCard(
-            key: ValueKey('champions.period.${p.id}'),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(
-                p.kind == 'weekly' && p.start != null && p.end != null
-                    ? '${AppTime.date(p.start!)} – ${AppTime.date(p.end!.subtract(const Duration(minutes: 1)))}'
-                    : (p.start == null ? '' : AppTime.date(p.start!)),
-                style: AppType.bodyStrong(context),
-              ),
-              const SizedBox(height: AppSpace.xs),
-              if (p.empty)
-                Text(t('لا بطل: لم يكتمل عدد اللاعبين', 'No champion: not enough players'),
-                    style: AppType.meta(context).copyWith(color: c.textMedium))
-              else
-                for (final w in p.winners)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpace.xxs),
-                    child: Row(children: [
-                      Icon(Icons.military_tech_rounded, size: AppIconSize.sm, color: AppBlockColors.of(context, championTone(w.rank)).ink),
-                      const SizedBox(width: AppSpace.xs),
-                      Expanded(
-                        child: Text(
-                          '${w.rank ?? ''}. ${w.isMe ? t('أنت · ${w.name}', 'You · ${w.name}') : w.name}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.row(context),
-                        ),
+        LayoutBuilder(builder: (context, box) {
+          final cols = box.maxWidth >= 900 ? 2 : 1;
+          final w = (box.maxWidth - gap * (cols - 1)) / cols;
+          return Wrap(spacing: gap, runSpacing: gap, children: [
+            for (final p in h.items)
+              SizedBox(
+                width: w,
+                child: GmCard(
+                  key: ValueKey('champions.period.${p.id}'),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                    GmCardHead(
+                      title: p.kind == 'weekly' && p.start != null && p.end != null
+                          ? '${AppTime.date(p.start!)} – ${AppTime.date(p.end!.subtract(const Duration(minutes: 1)))}'
+                          : (p.start == null ? '' : AppTime.date(p.start!)),
+                      trailing: GmTag(
+                        text: p.kind == 'weekly' ? t('أسبوع', 'Week') : t('يوم', 'Day'),
+                        tone: kit.accent(p.kind == 'weekly' ? AppAccent.grape : AppAccent.sky),
                       ),
-                      const SizedBox(width: AppSpace.xs),
-                      Text(championsPointsText(w.points), style: AppType.meta(context)),
-                    ]),
-                  ),
-            ]),
-          ),
-          const SizedBox(height: AppSpace.xs),
-        ],
-      if (onMore != null || loadingMore)
+                    ),
+                    if (p.empty)
+                      Text(t('لا بطل: لم يكتمل عدد اللاعبين', 'No champion: not enough players'), style: AppType.meta(context).copyWith(color: c.textMedium))
+                    else
+                      for (final w in p.winners)
+                        GmLeaderRow(rank: w.rank, name: w.name, initial: w.initial, points: w.points, tone: toneOf(w.rank), me: w.isMe),
+                  ]),
+                ),
+              ),
+          ]);
+        }),
+      if (onMore != null || loadingMore) ...[
+        const SizedBox(height: AppSpace.sm),
         AppButton.ghost(
           key: const ValueKey('champions.past.more'),
           label: t('عرض المزيد', 'Show more'),
           busy: loadingMore,
           onPressed: onMore,
         ),
+      ],
     ]);
   }
 }

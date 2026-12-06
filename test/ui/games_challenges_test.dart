@@ -59,6 +59,11 @@ class _CountingApi extends GamesV4Api {
   @override
   Future<List<V4Challenge>> myChallenges() async => [challengeOf()];
   @override
+  Future<List<V4Level>> levels({int? subjectId, String? template}) async => [
+        V4Level({'id': 7, 'level_no': 3, 'locked': false}),
+        V4Level({'id': 8, 'level_no': 4, 'locked': false}),
+      ];
+  @override
   Future<V4ClassBoard> classBoard(int courseId) async {
     boardCalls++;
     return boardOf();

@@ -25,7 +25,7 @@ List<V4CosmeticItem> itemsOf() => [
         V4CosmeticItem(m),
     ];
 
-Widget view({String band = '10-13', int tab = 0, int coins = 54, ValueChanged<V4CosmeticItem>? onBuy, ValueChanged<V4CosmeticItem>? onTry, ValueChanged<V4CosmeticItem>? onEquip}) {
+Widget view({String band = '10-13', int tab = 0, int coins = 54, Map<String, String> tryOn = const {}, ValueChanged<V4CosmeticItem>? onBuy, ValueChanged<V4CosmeticItem>? onTry, ValueChanged<V4CosmeticItem>? onEquip}) {
   final theme = AgeTheme.build(GameAge.fromBand(band));
   return AgeThemeScope(
     theme: theme,
@@ -35,6 +35,7 @@ Widget view({String band = '10-13', int tab = 0, int coins = 54, ValueChanged<V4
       equipped: const {'hat': 'hat_explorer'},
       theme: theme,
       tab: tab,
+      tryOn: tryOn,
       onBuy: onBuy,
       onTry: onTry,
       onEquip: onEquip,
@@ -67,7 +68,11 @@ void main() {
     expect(find.text('Champion crown'), findsOneWidget);
     expect(find.text('Win a championship once'), findsOneWidget);
     expect(find.text('Need 446 more'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('games.wardrobe.equip.hat_explorer')));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('games.wardrobe.equip.hat_explorer')));
+    await tester.ensureVisible(find.byKey(const ValueKey('games.wardrobe.item.hat_cap')));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('games.wardrobe.item.hat_cap')));
     expect(log, ['equip hat_explorer', 'try hat_cap']);
   });
@@ -75,8 +80,10 @@ void main() {
   testWidgets('buy is enabled when the coins cover the price', (tester) async {
     AppConfig.lang = 'en';
     final log = <String>[];
-    await tester.pumpWidget(layoutHost(view(tab: 1, coins: 100, onBuy: (i) => log.add(i.key)), scale: 1));
+    await tester.pumpWidget(layoutHost(view(tab: 1, coins: 100, tryOn: const {'outfit': 'outfit_traveller'}, onBuy: (i) => log.add(i.key)), scale: 1));
     await tester.pump(const Duration(milliseconds: 300));
+    await tester.ensureVisible(find.byKey(const ValueKey('games.wardrobe.buy.outfit_traveller')));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('games.wardrobe.buy.outfit_traveller')));
     expect(log, ['outfit_traveller']);
     expect(find.text('Stars: 12 / 30'), findsOneWidget);

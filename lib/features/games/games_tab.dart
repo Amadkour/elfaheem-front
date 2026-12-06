@@ -20,9 +20,11 @@ import 'package:flutter_education_app/features/help/help_info_button.dart' show 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/courses/course_filters.dart';
 import 'package:flutter_education_app/features/games/champions/champions_models.dart';
@@ -238,71 +240,58 @@ class _GamesTabState extends State<GamesTab> {
       onChanged: (i) => setState(() => _classic = i == 1),
     );
     final phoneBar = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
+    final guest = GuestState.active;
+    // the hall stays reachable from the champions band, so its icon shows only while there is no band (the classic
+    // list without the hub keeps it); the hub has its progress tile, the classic list keeps the icon
+    final band = v4 && _champions != null && !championsOff();
+    final hall = !guest && !band
+        ? ParentComponent(
+            featureKey: kGamesChampionsKey,
+            child: IconButton(
+              key: const ValueKey('games.hall'),
+              tooltip: t('لوحة الأبطال', 'Hall of Champions'),
+              icon: const Icon(Icons.military_tech_rounded),
+              onPressed: () => _openHall(_champions?.scope),
+            ),
+          )
+        : null;
+    final progress = !guest && !v4
+        ? IconButton(
+            key: const ValueKey('games.progress'),
+            tooltip: t('تقدّمي وشاراتي', 'My progress and badges'),
+            icon: const Icon(Icons.emoji_events_rounded),
+            onPressed: _openProgress,
+          )
+        : null;
     return SdArea(area: AppArea.games, child: BasePage(
       width: AppWidth.wide,
       appBar: ScreenAppBar(
         title: t('الألعاب', 'Games'),
-        helpPageId: phoneBar ? null : 'games.home',
+        // Stu2Games: on a wide window the shell's bar holds the title and the hub's hero the help, so the page adds
+        // no band of its own; the phone bar has the shell's student tools (messages, the bell, the menu with help)
+        helpPageId: phoneBar || v4 ? null : 'games.home',
         showBack: false,
-        // Stu2Games' phone bar: the shell's student tools (messages, the bell, the menu with help); the hall stays
-        // reachable from the champions band, so its icon shows on a phone only while there is no band
-        actions: phoneBar
-            ? [
-                if (!GuestState.active && v4 && !_classic && (_champions == null || championsOff()))
-                  ParentComponent(
-                    featureKey: kGamesChampionsKey,
-                    child: IconButton(
-                      key: const ValueKey('games.hall'),
-                      tooltip: t('لوحة الأبطال', 'Hall of Champions'),
-                      icon: const Icon(Icons.military_tech_rounded),
-                      onPressed: () => _openHall(_champions?.scope),
-                    ),
-                  ),
-                // the v4 home has its progress tile; the classic list keeps the icon
-                if (!GuestState.active && (!v4 || _classic))
-                  IconButton(
-                    key: const ValueKey('games.progress'),
-                    tooltip: t('تقدّمي وشاراتي', 'My progress and badges'),
-                    icon: const Icon(Icons.emoji_events_rounded),
-                    onPressed: _openProgress,
-                  ),
-                if (!GuestState.active) const ShellPhoneTools(helpPageId: 'games.home') else const HelpInfoButton(pageId: 'games.home'),
-              ]
-            : [
-          if (!GuestState.active)
-            ParentComponent(
-              featureKey: kGamesChampionsKey,
-              child: IconButton(
-                key: const ValueKey('games.hall'),
-                tooltip: t('لوحة الأبطال', 'Hall of Champions'),
-                icon: const Icon(Icons.military_tech_rounded),
-                onPressed: () => _openHall(_champions?.scope),
-              ),
-            ),
-          if (!GuestState.active)
-            IconButton(
-              key: const ValueKey('games.progress'),
-              tooltip: t('تقدّمي وشاراتي', 'My progress and badges'),
-              icon: const Icon(Icons.emoji_events_rounded),
-              onPressed: _openProgress,
-            ),
+        actions: [
+          ?hall,
+          ?progress,
+          if (phoneBar) guest ? const HelpInfoButton(pageId: 'games.home') : const ShellPhoneTools(helpPageId: 'games.home'),
         ],
       ),
       child: SafeArea(
         child: !v4
             ? classic
-            : _classic
-                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, 0), child: viewSwitch),
-                    Expanded(child: classic),
-                  ])
-                : GamesHomeV4(
-                    champions: GuestState.active || championsOff() ? null : _champions,
-                    onChampions: () => _openHall(_champions?.scope),
-                    onUnavailable: () => setState(() => _v4Refused = true),
-                    onProgress: _openProgress,
-                    viewSwitch: viewSwitch,
-                  ),
+            // Stu2Games `view-classic`: the hub stays, the levels card shows the quick games
+            : GamesHomeV4(
+                champions: guest || championsOff() ? null : _champions,
+                onChampions: () => _openHall(_champions?.scope),
+                onUnavailable: () => setState(() => _v4Refused = true),
+                onProgress: _openProgress,
+                viewSwitch: viewSwitch,
+                quickGames: _classic ? classic.embed() : null,
+                heroHelp: phoneBar
+                    ? null
+                    : const HelpInfoButton(pageId: 'games.home', onHero: true),
+              ),
       ),
     ));
   }
@@ -331,7 +320,33 @@ class GamesBrowseView extends StatelessWidget {
     this.onRefresh,
     this.champions,
     this.onChampions,
+    this.embedded = false,
   });
+
+  /// Inside the games hub's levels card (Stu2Games `view-classic`): no scroll view, no champions strip (the hub has
+  /// its band), the difficulty as a row of chips and the games as cover tiles ([GameTile]) in a grid.
+  final bool embedded;
+
+  /// This view as the hub's card body ([embedded]).
+  GamesBrowseView embed() => GamesBrowseView(
+        filters: filters,
+        onFilters: onFilters,
+        items: items,
+        edu: edu,
+        loadEdu: loadEdu,
+        engine: engine,
+        onEngine: onEngine,
+        category: category,
+        difficulty: difficulty,
+        onCategory: onCategory,
+        onDifficulty: onDifficulty,
+        loading: loading,
+        error: error,
+        rewards: rewards,
+        onOpen: onOpen,
+        onRetry: onRetry,
+        embedded: true,
+      );
 
   /// Games v3: today's top 3 of my board (the `champions` block of GET /games); null = no strip.
   final ChampionsStripData? champions;
@@ -357,6 +372,7 @@ class GamesBrowseView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (embedded) return _embedded(context);
     final engines = {for (final g in items) g.engine}.toList();
     final shown = engine == null ? items : [for (final g in items) if (g.engine == engine) g];
     final head = <Widget>[
@@ -463,6 +479,231 @@ class GamesBrowseView extends StatelessWidget {
     );
     return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
   }
+
+  /// The hub's card body (see [embedded]): the difficulty chips, the level / subject filter with the category, the
+  /// engines when there are several, then the tiles (4 across on a wide card, 2 on a phone).
+  Widget _embedded(BuildContext context) {
+    final engines = {for (final g in items) g.engine}.toList();
+    final shown = engine == null ? items : [for (final g in items) if (g.engine == engine) g];
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
+    Widget chipRow(Key key, List<Widget> chips) => SingleChildScrollView(
+          key: key,
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final (i, w) in chips.indexed) ...[if (i > 0) const SizedBox(width: AppSpace.xs), w],
+          ]),
+        );
+    final filterBar = ParentComponent(
+      featureKey: kCourseFiltersKey,
+      child: CourseFilterBar(
+        value: filters,
+        edu: edu,
+        loadEdu: loadEdu,
+        resultCount: loading ? null : shown.length,
+        withPlace: false,
+        countLabel: gamesCountText,
+        sheetTitle: t('تصفية الألعاب', 'Filter the games'),
+        applyLabel: t('عرض الألعاب', 'Show games'),
+        onChanged: onFilters,
+      ),
+    );
+    final Widget body;
+    if (loading && items.isEmpty) {
+      body = const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
+    } else if (error != null) {
+      body = AppErrorState(message: error, onRetry: onRetry);
+    } else if (shown.isEmpty) {
+      body = AppEmpty(
+        key: const ValueKey('games.empty'),
+        icon: Icons.extension_rounded,
+        title: filters.hasLevel || difficulty != null || category != null
+            ? t('لا توجد ألعاب لهذه الاختيارات بعد', 'No games for these choices yet')
+            : t('لا توجد ألعاب بعد', 'No games yet'),
+        actionLabel: filters.hasLevel ? t('اعرض كل المستويات', 'Show every level') : null,
+        onAction: filters.hasLevel ? () => onFilters(filters.withLevel(null, null)) : null,
+      );
+    } else {
+      body = LayoutBuilder(builder: (context, box) {
+        // `.gm-ggrid`: 4 columns, 14 apart (2 on a phone, 10 apart)
+        final cols = phone ? 2 : (box.maxWidth >= 720 ? 4 : 3);
+        final gap = phone ? AppSpace.sm - AppSpace.hair : AppSpace.sm + AppSpace.hair;
+        final w = (box.maxWidth - gap * (cols - 1)) / cols;
+        return Wrap(spacing: gap, runSpacing: gap, children: [
+          for (final g in shown) SizedBox(width: w, child: GameTile(game: g, rewards: rewards, onTap: () => onOpen?.call(g))),
+        ]);
+      });
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (onDifficulty != null)
+        chipRow(const ValueKey('games.filter.difficulty'), [
+          AppChip(label: t('كل المستويات', 'Any difficulty'), selected: difficulty == null, onTap: () => onDifficulty!(null)),
+          for (final k in kGameDifficulties)
+            AppChip(
+              key: ValueKey('games.difficulty.$k'),
+              label: gameDifficultyName(k),
+              selected: difficulty == k,
+              onTap: () => onDifficulty!(difficulty == k ? null : k),
+            ),
+        ]),
+      const SizedBox(height: AppSpace.sm),
+      filterBar,
+      if (onCategory != null) ...[
+        const SizedBox(height: AppSpace.sm),
+        chipRow(const ValueKey('games.filter.category'), [
+          AppChip(label: t('كل التصنيفات', 'Every category'), selected: category == null, onTap: () => onCategory!(null)),
+          for (final k in kGameCategories)
+            AppChip(label: gameCategoryName(k), selected: category == k, onTap: () => onCategory!(category == k ? null : k)),
+        ]),
+      ],
+      if (engines.length > 1) ...[
+        const SizedBox(height: AppSpace.sm),
+        chipRow(const ValueKey('games.engines'), [
+          AppChip(label: t('كل الألعاب', 'All games'), selected: engine == null, onTap: () => onEngine?.call(null)),
+          for (final e in engines)
+            AppChip(
+              key: ValueKey('games.engine.$e'),
+              icon: gameEngineIcon(e),
+              label: gameEngineName(e),
+              selected: e == engine,
+              onTap: () => onEngine?.call(e == engine ? null : e),
+            ),
+        ]),
+      ],
+      SizedBox(height: phone ? AppSpace.md : AppSpace.ml),
+      body,
+    ]);
+  }
+}
+
+/// One game as a cover tile (Stu2Games `.gm-gcard`): a 120 px cover in the game's colours with its glyph (or its
+/// picture), then the title, the difficulty tag with the stars so far, and the points a play can earn.
+class GameTile extends StatelessWidget {
+  const GameTile({super.key, required this.game, this.rewards = false, this.onTap});
+
+  final GameSummary game;
+  final bool rewards;
+  final VoidCallback? onTap;
+
+  static const double _cover = 120, _glyph = 46, _radius = 22, _coverRadius = 16;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final kit = c.kit;
+    final p = game.progress;
+    final tone = kit.accent(AppAccent.values[game.engine.codeUnits.fold(0, (a, b) => a + b) % AppAccent.values.length]);
+    final url = game.coverUrl;
+    final glyph = Icon(gameEngineIcon(game.engine), color: c.onHero, size: _glyph);
+    final tag = switch (game.difficulty) {
+      'easy' => AppAccent.mint,
+      'hard' => AppAccent.pink,
+      _ => AppAccent.sun,
+    };
+    final radius = BorderRadius.circular(_radius);
+    return Semantics(
+      button: true,
+      label: [
+        game.title,
+        if (game.difficulty.isNotEmpty) gameDifficultyName(game.difficulty),
+        if (p == null || p.plays == 0) t('جديدة', 'new') else t('${appNumber(p.stars)} من ٣ نجوم', '${p.stars} of 3 stars'),
+      ].join(', '),
+      excludeSemantics: true,
+      child: AppPressScale(
+        enabled: onTap != null,
+        child: Material(
+          key: ValueKey('games.card.${game.id}'),
+          color: c.cardBg,
+          shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.divider, width: AppBorder.line)),
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.sm - AppSpace.hair),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(_coverRadius),
+                  child: SizedBox(
+                    height: _cover,
+                    child: Stack(fit: StackFit.expand, children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: AlignmentDirectional.topStart,
+                            end: AlignmentDirectional.bottomEnd,
+                            colors: [tone.color, Color.lerp(tone.color, tone.ink, .55)!],
+                          ),
+                        ),
+                      ),
+                      // `.gm-gcov::before / ::after`: two soft discs
+                      PositionedDirectional(
+                        top: -30,
+                        end: -20,
+                        child: _Disc(size: 90, color: c.onHero.withValues(alpha: .15)),
+                      ),
+                      PositionedDirectional(
+                        bottom: -20,
+                        start: 14,
+                        child: _Disc(size: 60, color: c.onHero.withValues(alpha: .12)),
+                      ),
+                      if (url == null)
+                        Center(child: glyph)
+                      else
+                        Image.network(
+                          url,
+                          fit: BoxFit.cover,
+                          cacheHeight: (_cover * MediaQuery.devicePixelRatioOf(context)).round(),
+                          excludeFromSemantics: true,
+                          frameBuilder: (context, child, frame, sync) => frame == null && !sync ? Center(child: glyph) : child,
+                          errorBuilder: (context, error, stack) => Center(child: glyph),
+                        ),
+                    ]),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpace.xxs, AppSpace.sm - AppSpace.hair, AppSpace.xxs, AppSpace.xxs),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    AutoDirText(game.title,
+                        maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: AppSpace.xxs),
+                    Wrap(spacing: AppSpace.xs - AppSpace.hair, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      if (game.difficulty.isNotEmpty) AppStatusBadge(label: gameDifficultyName(game.difficulty), accent: tag),
+                      if (p == null || p.plays == 0)
+                        AppStatusBadge(label: t('جديدة', 'New'), accent: AppAccent.sky)
+                      else
+                        LearnStars(stars: p.stars, size: AppIconSize.sm),
+                    ]),
+                    const SizedBox(height: AppSpace.xxs),
+                    Text(
+                      [
+                        gameEngineName(game.engine),
+                        if (rewards && game.pointsReward > 0)
+                          countText(game.pointsReward,
+                              ar1: '+نقطة واحدة', ar2: '+نقطتان', arFew: '+{n} نقاط', arMany: '+{n} نقطة', en1: '+1 point', en: '+{n} points'),
+                      ].join(t('، ', ', ')),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.meta(context),
+                    ),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Disc extends StatelessWidget {
+  const _Disc({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) =>
+      Container(width: size, height: size, decoration: BoxDecoration(shape: BoxShape.circle, color: color));
 }
 
 /// One game: the engine's glyph in a tinted well, the title, the engine's name, the stars so far (or "New") and the
