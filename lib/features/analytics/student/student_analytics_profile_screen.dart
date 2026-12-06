@@ -145,10 +145,17 @@ class _State extends State<StudentAnalyticsProfileScreen> {
             }
           }),
         ],
-        if (p.courses.length > 1) ...[
-          for (final b in p.courses) AppChip(label: b.title, onHero: true, selected: _scope == b.courseId, onTap: () => _setScope(b.courseId)),
-          AppChip(label: 'dl_scope_all'.tr, onHero: true, selected: _scope == null, onTap: () => _setScope(null)),
-        ],
+        // Stu2Analysis: a two-option segmented control, this course | all my courses
+        if (p.courses.length > 1)
+          AppTabs(
+            hug: true,
+            index: _scope == null ? 1 : 0,
+            onChanged: (i) => _setScope(i == 1 ? null : (_scope ?? p.courses.first.courseId)),
+            items: [
+              AppTabItem((p.courses.where((b) => b.courseId == (_scope ?? p.courses.first.courseId)).firstOrNull ?? p.courses.first).title),
+              AppTabItem('dl_scope_all'.tr),
+            ],
+          ),
       ];
       body = AppRefresh(
         onRefresh: _load,

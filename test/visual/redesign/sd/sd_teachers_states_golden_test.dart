@@ -196,6 +196,7 @@ void main() {
           onTeacher: (_) {},
           onPackage: (_) {},
           onBrowse: () {},
+          onMessage: (_) {},
         ),
       ),
       storage: storage,

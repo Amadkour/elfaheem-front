@@ -175,7 +175,7 @@ class AppHeroStat extends StatelessWidget {
     final c = context.colors;
     final wide = _wideOf(context);
     final radius = BorderRadius.circular(AppRadius.tile);
-    if (chip && icon != null) {
+    if (chip && icon != null && wide) {
       final boxed = Container(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.sm),
         decoration: BoxDecoration(

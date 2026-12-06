@@ -1270,7 +1270,6 @@ class MyTeachersView extends StatelessWidget {
     final hero = AppHero(
       title: t('معلميّ', 'My teachers'),
       subtitle: t('الذين تدرس معهم الآن', 'The teachers you study with now'),
-      icon: Icons.how_to_reg_outlined,
       headAction: onBrowse == null
           ? null
           : AppChip(key: const ValueKey('myteachers.browse'), label: t('ابحث عن معلم جديد', 'Find a new teacher'), icon: Icons.person_search_outlined, onHero: true, onTap: onBrowse),
