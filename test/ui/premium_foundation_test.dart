@@ -47,13 +47,14 @@ void main() {
   });
 
   group('AppHeader', () {
-    testWidgets('collapses on scroll down and opens on scroll up', (t) async {
+    testWidgets('collapses on scroll down and opens on scroll up (the kit bar stays, like the shell bar: D-2041)', (t) async {
       await t.pumpWidget(_app(_page()));
       final open = _headerHeight(t);
+      final kit = find.byKey(const ValueKey('app.header.kit_bar')).evaluate().isNotEmpty;
 
       await t.drag(find.byType(ListView), const Offset(0, -400));
       await t.pumpAndSettle();
-      expect(_headerHeight(t), lessThan(open));
+      expect(_headerHeight(t), kit ? open : lessThan(open));
 
       await t.drag(find.byType(ListView), const Offset(0, 120));
       await t.pumpAndSettle();

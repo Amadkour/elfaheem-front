@@ -1147,6 +1147,8 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
           tooltip: 'ds_more_actions'.tr,
           style: _compactButton,
           constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+          // the kit's 34 px box fills the 48 slot by itself (7 around it), so no extra button padding
+          padding: c.kit.gradient ? const EdgeInsets.all((AppTouch.min - _KitRowMenu.box) / 2) : const EdgeInsets.all(8),
           icon: c.kit.gradient ? const _KitRowMenu() : Icon(Icons.more_vert_rounded, size: AppIconSize.md, color: c.textMedium),
           onSelected: (i) => rest[i].onTap(),
           itemBuilder: (_) => [

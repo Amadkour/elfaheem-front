@@ -6367,3 +6367,11 @@ The student home's bookcase has two shelves (owner request); the design has one.
 ## D-2026 — 44 px sidebar rows · 2026-12-05 · accepted
 
 Sidebar rows are 44 px high (the design's measure) instead of the 48 px target of the old kit. The row is still a full-width target; the a11y guideline for it allows 44 on a pointer-first sidebar.
+
+## D-2040 — Every web sheet is the side drawer under the gradient kit (reverses D-710 there) · 2026-12-06 · accepted
+
+The reference's web `sheet-*` states are all the full-height side drawer at the end edge (left in Arabic), even the short ones: the filter (Stu1Discover 037), the exam code (Stu2Exams 069), sign in (Stu1Public 027), the new chat (Stu1Comm 058), the checkout (Stu2Store 097), the terms (Stu1Auth 015). So under the gradient kit `AppSheetMode.auto` opens the side panel from `Breakpoints.mobile` up (`appSheetPlacement`); the panel is square (`.k-drawer`, no radius), its shadow falls on the page, the scrim is the deep brand ink at 50 % with a 3 px blur (`.k-dim`), and the header is `.k-dh` (19 / 700 title, 42 px ringed close, a hairline, no tinted band; body padding 20). Phones keep the bottom sheet; an explicit `AppSheetMode.dialog` still opens the centred dialog. D-710 (the content-sized dialog) stays for the other palettes. Why: the 100 % design match (Review 2, task K5); the refs show no dialog-style sheet on the web.
+
+## D-2041 — A pushed page wears the shell's light bar under the gradient kit (no coloured title band) · 2026-12-06 · accepted
+
+Under the gradient kit, from 700 px, `AppHeader` and `AppPageHeader` on a page pushed inside a tab draw `AppKitPageBar`: the shell's own 68 px light top bar (page colour at 88 % over a 12 px blur, a hairline) with the back button, a crumb (the subtitle / last breadcrumb, else the tab's label) in 12 / 600 over the title in 20 / 700, and the page's actions plus the app-wide tools at the end. The green field band with the carve (D-1900) and the floating card (D-648) stay for the other palettes and on phones the 58 px `.k-mtop` bar is kept. The shell's bar itself still hides on a pushed page; the page draws the same bar, so no title has to travel from the page to the shell. Why: the design has no page-level title band (AdmStudents 005 / 006, Stu2Exams 068): the title lives in the top bar and the hero starts under it (Review 2, task K8).

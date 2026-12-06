@@ -19,9 +19,15 @@
 // most TWO actions at the end — a third and later fold into one "more" menu, which then counts as the second. The
 // actions sit on a [ChromeBar], so the chrome buttons draw as glass and plain icon / text buttons take the on-hero
 // ink. Tabs and a page's accent strip sit under the bar on the canvas. The API is unchanged.
+//
+// The gradient kit (K8, the v11 design: AdmStudents 006, Tea1Home): a page pushed inside a tab has NO coloured title
+// band of its own. From 700 px it wears [AppKitPageBar], the shell's own light top bar (68 high, the page colour at
+// 88 % over a 12 px blur, a hairline under it): the back button, the crumb (the subtitle, else the tab's label) in
+// 12 / 600 over the title in 20 / 700, the page's actions and the app-wide tools as ghosts at the end. The page's
+// hero starts right under it, as it does under the shell's bar on a tab's first page.
 library;
 
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' show ImageFilter, lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -31,7 +37,8 @@ import 'package:flutter_education_app/core/display/app_fonts.dart';
 
 import 'app_back_button.dart';
 import 'app_gradients.dart' show AppGradients;
-import 'chrome_button.dart' show ChromeBar, ChromeCard, ChromeIconButton;
+import 'chrome_button.dart' show ChromeBar, ChromeCard, ChromeGhost, ChromeIconButton;
+import 'stu_home_tokens.dart' show StuHome, StuHomeType;
 import 'app_fold_head.dart' show AppFieldPaint, AppCarveClipper, AppCarveAccent, appBarDepth, appBarJoin;
 import 'app_focus_mode.dart';
 import 'app_responsive.dart';
@@ -257,6 +264,20 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
     final c = context.colors;
     if (!compact && ShellChrome.ownsHeaderOf(context)) return _foldedIntoShell(context);
     if (MediaQuery.sizeOf(context).width < Breakpoints.mobile) return _phoneBar(context);
+    if (c.kit.gradient) {
+      // K8: the shell's light bar, no coloured band (see the file header)
+      final sub = subtitle;
+      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (color != null) AppHeaderStrip(color: color),
+        AppKitPageBar(
+          title: title,
+          kicker: sub != null && sub.isNotEmpty ? sub : appShellTabCrumb(context),
+          leading: leading ?? (showBack ? AppBackButton(onPressed: onBack) : null),
+          trailing: _Tools(actions: actions, title: title),
+        ),
+        if (bottom != null) ColoredBox(color: c.background, child: _HeaderTabs(child: bottom!)),
+      ]);
+    }
     final top = MediaQuery.paddingOf(context).top;
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     final sub = subtitle;
@@ -691,6 +712,89 @@ class _TitleBlock extends StatelessWidget {
               ),
             ),
         ]),
+      ),
+    );
+  }
+}
+
+/// The label of the shell tab a pushed page lives in (the crumb over its title on the kit bar); null outside a shell.
+String? appShellTabCrumb(BuildContext context) {
+  final label = ShellScope.maybeOf(context)?.active?.label;
+  return label == null || label.isEmpty ? null : label.tr;
+}
+
+/// The kit's page bar (K8): the shell's light top bar for a page pushed inside a tab — [leading] (the back button),
+/// [kicker] in 12 / 600 muted over [title] in 20 / 700, [trailing] (actions, tools) at the end, drawn as ghosts.
+/// 68 high (a large text scale grows it), padding 28 at the ends, the page colour at 88 % over a 12 px blur and a
+/// hairline under it.
+class AppKitPageBar extends StatelessWidget {
+  const AppKitPageBar({super.key, required this.title, this.kicker, this.leading, this.trailing});
+
+  final String title;
+  final String? kicker;
+  final Widget? leading;
+  final Widget? trailing;
+
+  /// The design's bar blur.
+  static const double blur = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final top = MediaQuery.paddingOf(context).top;
+    final k = kicker;
+    final lead = leading;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: ChromeGhost(
+        child: ClipRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+            child: Container(
+              key: const ValueKey('app.header.kit_bar'),
+              constraints: BoxConstraints(minHeight: StuHome.topBarWide + top),
+              padding: EdgeInsetsDirectional.only(
+                  // a back button's 48 target overhangs the 28 inset by its plate's own margin
+                  start: lead != null ? StuHome.topBarPadWide - AppSpace.sm : StuHome.topBarPadWide,
+                  end: StuHome.topBarPadWide - AppSpace.xxs,
+                  top: top),
+              decoration: BoxDecoration(
+                color: c.background.withValues(alpha: 0.88),
+                border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
+              ),
+              child: Row(children: [
+                if (lead != null) ...[lead, const SizedBox(width: AppSpace.xs)],
+                Expanded(
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (k != null && k.isNotEmpty)
+                      Text(k,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: StuHomeType.topSmall(context)
+                              .copyWith(color: c.textMedium, fontWeight: FontWeight.w600, fontFamilyFallback: AppFonts.fallback)),
+                    Semantics(
+                      header: true,
+                      child: Text(title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: StuHomeType.topTitleWide(context)
+                              .copyWith(color: c.textDark, height: 1.3, fontFamilyFallback: AppFonts.fallback)),
+                    ),
+                  ]),
+                ),
+                if (trailing != null)
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: trailing,
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ),
       ),
     );
   }
