@@ -29469,5 +29469,9 @@
   "gm_challenges_sub": {"en": "Challenge your friends", "ar": "تحدَّ أصدقاءك"},
   "sp_gr_stat_grades": {"en": "Grades", "ar": "درجة"},
   "sp_gr_stat_avg": {"en": "Average", "ar": "المتوسط"},
-  "sp_marks_of": {"en": "{a} of {b}", "ar": "{a} من {b}"}
+  "sp_marks_of": {"en": "{a} of {b}", "ar": "{a} من {b}"},
+  "s7r_stat_items": {"en": "My items", "ar": "عناصري"},
+  "s7r_stat_device": {"en": "On my device", "ar": "على جهازي"},
+  "s7r_stat_space": {"en": "Space", "ar": "المساحة"},
+  "s7r_stat_orders": {"en": "Orders", "ar": "الطلبات"}
 }
