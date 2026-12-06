@@ -30,14 +30,13 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppFlipIn;
 import 'package:flutter_education_app/design/app_responsive.dart';
-import 'package:flutter_education_app/features/courses/course_space/subject_panel.dart' show kSubjectPanelNarrow;
 import 'package:flutter_education_app/features/notebook/notebook_api.dart';
 import 'package:flutter_education_app/features/notebook/notebook_panel.dart';
 import 'package:flutter_education_app/features/notebook/notebook_workspace.dart';
 
 /// The narrowest and the default width of the side panel.
 const double kNotebookDockMinWidth = 360;
-const double kNotebookDockDefaultWidth = kSubjectPanelNarrow;
+const double kNotebookDockDefaultWidth = 560;
 
 /// The widest the side panel gets, as a share of the window.
 const double kNotebookDockMaxShare = 0.75;
