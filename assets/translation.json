@@ -29488,5 +29488,20 @@
   "s7r_open": {"en": "Open", "ar": "افتح"},
   "chat_nm_your_teachers": {"en": "Your teachers", "ar": "معلّموك"},
   "sc_inbox_sub": {"en": "Start with the late one; the rest can wait", "ar": "ابدأ بالمتأخر، وما سواه على مهلك"},
-  "rag_chats_title": {"en": "Your chats with the assistant", "ar": "محادثاتك مع المساعد"}
+  "rag_chats_title": {"en": "Your chats with the assistant", "ar": "محادثاتك مع المساعد"},
+  "sd13_review_title": {"en": "Review your enrolment", "ar": "راجع اشتراكك"},
+  "sd13_enroll_with": {"en": "with {teacher}", "ar": "مع {teacher}"},
+  "sd13_details": {"en": "Details", "ar": "التفاصيل"},
+  "sd13_kv_type": {"en": "Course type", "ar": "نوع الدورة"},
+  "sd13_kv_access": {"en": "Access", "ar": "مدة الوصول"},
+  "sd13_kv_amount": {"en": "Amount", "ar": "المبلغ"},
+  "sd13_vat_included": {"en": "VAT included", "ar": "شامل الضريبة"},
+  "sd13_type_live": {"en": "Live", "ar": "بث مباشر"},
+  "sd13_type_recorded": {"en": "Recorded", "ar": "مسجّلة"},
+  "sd13_secure_line": {"en": "Secure payment, the receipt reaches your phone", "ar": "دفع آمن، ويصلك الإيصال على هاتفك"},
+  "sd13_copy_link": {"en": "Copy the link", "ar": "نسخ الرابط"},
+  "sd13_link_copied": {"en": "Link copied", "ar": "تم نسخ الرابط"},
+  "sd13_hist_title": {"en": "Payments and subscriptions", "ar": "المدفوعات والاشتراكات"},
+  "sd13_hist_sub": {"en": "Everything you have paid, in one place", "ar": "كل ما دفعته في مكان واحد"},
+  "sd13_timer_title": {"en": "Your seat is held for you", "ar": "مقعدك محجوز لك"}
 }
