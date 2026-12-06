@@ -102,12 +102,20 @@ class NotebookPenTray extends StatelessWidget {
 
   static const _tools = [BoardTool.pen, BoardTool.highlighter, BoardTool.eraser];
 
+  /// The first four inks (the ref shows four), with the one in use kept in sight; the rest are in "more".
+  List<Color> get _shown {
+    final first = colors.take(4).toList();
+    final used = colors.where((c) => c.toARGB32() == colorArgb);
+    if (used.isNotEmpty && !first.contains(used.first)) first[3] = used.first;
+    return first;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final divider = SizedBox(
       height: AppSpace.lg,
-      child: VerticalDivider(width: AppSpace.md, thickness: AppBorder.hairline, color: c.kit.line),
+      child: VerticalDivider(width: AppSpace.sm, thickness: AppBorder.hairline, color: c.kit.line),
     );
     return NotebookToolTray(
       scroll: compact,
@@ -126,7 +134,7 @@ class NotebookPenTray extends StatelessWidget {
           onPressed: canUndo ? onUndo : null,
         ),
         divider,
-        for (final col in colors)
+        for (final col in _shown)
           _InkSwatch(
             key: ValueKey('nb.pen.color.${col.toARGB32()}'),
             color: col,
@@ -161,10 +169,10 @@ class _InkSwatch extends StatelessWidget {
       selected: selected,
       child: InkResponse(
         onTap: onTap,
-        radius: AppTouch.min / 2,
+        radius: (AppTouch.min - AppSpace.sm) / 2,
         child: SizedBox(
-          width: AppTouch.min,
-          height: AppTouch.min,
+          width: AppTouch.min - AppSpace.sm,
+          height: AppTouch.min - AppSpace.sm,
           child: Center(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -565,7 +573,10 @@ class _NotebookPenEditorState extends State<NotebookPenEditor> {
               NotebookPenRail(caption: widget.showCaption ? widget.caption : null, blocks: rail, onPin: _pin),
             ListenableBuilder(
               listenable: Listenable.merge([_c, _c.scene.settled]),
-              builder: (context, _) => NotebookPageBar(
+              // the ref's pen page has no page bar: it shows once there is a second page, over a video, or on "more"
+              builder: (context, _) => !_more && _c.pageCount < 2 && widget.barLeading.isEmpty && widget.barTrailing.isEmpty
+                  ? const SizedBox.shrink()
+                  : NotebookPageBar(
                 pageIndex: _c.pageIndex,
                 pageCount: _c.pageCount,
                 onPrevious: _c.pageIndex > 0 ? _c.previousPage : null,
