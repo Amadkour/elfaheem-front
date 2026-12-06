@@ -47,6 +47,7 @@ import '../utils/widget/parent_component.dart';
 import 'app_async.dart';
 import 'app_blocks.dart';
 import 'app_gradients.dart' show AppGradientIcon;
+import 'kit_line_icons.dart';
 import 'app_responsive.dart';
 import 'app_tokens.dart';
 
@@ -182,6 +183,9 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
   /// Where a row's text starts (the group's dividers line up with it).
   static const double textStart = AppSpace.md + well + AppSpace.sm;
 
+  /// Help rows draw the design's question mark, not the shell's shield for a support agent.
+  String? _glyph() => icon == Icons.support_agent_rounded ? 'help' : kitLineGlyphForIcon(icon);
+
   @override
   String get searchText => '$label ${subtitle ?? ''} ${keywords ?? ''}';
 
@@ -212,9 +216,12 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
               ),
               // the glyph darkened (lifted in dark mode) until it reads on the card; a brand row (no colour of its
               // own) wears the gradient glyph on its well (D-650 r3)
-              child: own == null && section == null
-                  ? AppGradientIcon(icon, size: AppIconSize.md, on: [Color.alphaBlend(col.withValues(alpha: c.isDark ? 0.18 : 0.10), c.cardBg)])
-                  : Icon(icon, size: AppIconSize.md, color: c.blockAccentInk(col, c.cardBg)),
+              // the design's line glyph where it has one (Stu2Profile `.pf-it`), else the Material icon
+              child: _glyph() != null
+                  ? KitLineIcon(_glyph()!, size: AppIconSize.md, color: c.blockAccentInk(col, c.cardBg))
+                  : own == null && section == null
+                      ? AppGradientIcon(icon, size: AppIconSize.md, on: [Color.alphaBlend(col.withValues(alpha: c.isDark ? 0.18 : 0.10), c.cardBg)])
+                      : Icon(icon, size: AppIconSize.md, color: c.blockAccentInk(col, c.cardBg)),
             ),
             const SizedBox(width: AppSpace.sm),
             Expanded(
@@ -253,10 +260,10 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
                 offset: Offset(hovered ? 0.12 : 0, 0), // Flutter mirrors the icon, the slide follows the direction
                 duration: AppMotion.of(context).fast,
                 curve: AppMotion.curve,
-                child: Icon(
-                  Icons.chevron_right_rounded, // matchTextDirection: Flutter mirrors it in RTL
-                  color: hovered ? c.textMedium : c.textLight,
-                  size: AppIconSize.lg,
+                // a thin chevron toward the reading end, drawn like the design's (mirrored in RTL)
+                child: Transform.flip(
+                  flipX: Directionality.of(context) == TextDirection.rtl,
+                  child: KitLineIcon('chevron', size: AppIconSize.md, color: hovered ? c.textMedium : c.textLight, stroke: 2),
                 ),
               ),
             ],

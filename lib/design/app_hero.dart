@@ -234,6 +234,7 @@ class AppHero extends StatelessWidget {
     this.kickerPill = false,
     this.squiggle,
     this.leading,
+    this.leadingWide,
     this.actions = const [],
     this.trailing,
     this.headAction,
@@ -264,6 +265,9 @@ class AppHero extends StatelessWidget {
 
   /// An avatar or a book cover before the text.
   final Widget? leading;
+
+  /// A larger [leading] box on wide screens (the profile's 96 px avatar); null = [leadingSize].
+  final double? leadingWide;
 
   /// At most 2 buttons under the text.
   final List<Widget> actions;
@@ -425,7 +429,7 @@ class AppHero extends StatelessWidget {
 
     Widget head = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       if (lead != null) ...[
-        SizedBox.square(dimension: leadingSize(wide), child: lead),
+        SizedBox.square(dimension: wide ? (leadingWide ?? leadingSize(wide)) : leadingSize(wide), child: lead),
         SizedBox(width: wide ? AppSpace.md : AppSpace.sm),
       ],
       Expanded(child: textCol),
