@@ -56,6 +56,53 @@ Color appFieldFocusInk(BuildContext context) {
   return ensureContrast(c.primary, [c.inputBg, c.cardBg], min: 3);
 }
 
+/// `.k-in`: a field is 48 high.
+const double appFieldHeight = 48;
+
+/// The 3 px ring of a focused field (`primary_tint`), drawn behind a [height] high well; it needs a well that does
+/// not grow past [height] (one line), so a multi-line field simply goes without.
+class AppFieldRing extends StatefulWidget {
+  const AppFieldRing({super.key, required this.child, this.height = appFieldHeight});
+
+  final Widget child;
+  final double height;
+
+  @override
+  State<AppFieldRing> createState() => _AppFieldRingState();
+}
+
+class _AppFieldRingState extends State<AppFieldRing> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (v) => setState(() => _focused = v),
+      child: Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
+        if (_focused)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: widget.height,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: AppRadius.controlAll,
+                  boxShadow: [BoxShadow(color: c.primaryTint, spreadRadius: 3)],
+                ),
+              ),
+            ),
+          ),
+        widget.child,
+      ]),
+    );
+  }
+}
+
 /// What the person types: the row style (the person's font, 400 – 600 weights) a step larger, so a value reads
 /// above its label.
 TextStyle appFieldTextStyle(BuildContext context) =>
@@ -102,7 +149,9 @@ InputDecoration appFieldDecoration(
     errorMaxLines: 2,
     enabled: enabled,
     filled: true,
-    fillColor: enabled ? c.inputBg : Color.alphaBlend(c.inputBg.withValues(alpha: 0.5), c.background),
+    // R2 K4: a WHITE field (the card surface) on the tinted page; the 1.5 px `fieldEdge` is what draws it
+    fillColor: enabled ? c.cardBg : Color.alphaBlend(c.inputBg.withValues(alpha: 0.5), c.background),
+    constraints: dense ? null : const BoxConstraints(minHeight: appFieldHeight),
     isDense: dense,
     // 48 high with a 15 px line at rest (a dense well is 40)
     contentPadding: EdgeInsetsDirectional.symmetric(
@@ -111,9 +160,10 @@ InputDecoration appFieldDecoration(
     border: border(c.kit.fieldEdge, AppBorder.strong),
     enabledBorder: border(c.kit.fieldEdge, AppBorder.strong),
     disabledBorder: border(c.kit.line),
-    focusedBorder: border(focus, AppBorder.focus),
+    // focus = the primary edge at 1.5 plus a 3 px primary-tint ring (AppField draws the ring)
+    focusedBorder: border(focus, AppBorder.strong),
     errorBorder: border(c.danger, AppBorder.strong),
-    focusedErrorBorder: border(c.danger, AppBorder.focus),
+    focusedErrorBorder: border(c.danger, AppBorder.strong),
   );
 }
 
@@ -135,7 +185,8 @@ class AppFieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final style = AppType.label(context);
+    // `.k-lbl`: 13.5 / 700
+    final style = AppType.label(context).copyWith(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.textDark);
     final label = Text.rich(
       TextSpan(text: text, children: [
         if (required) TextSpan(text: ' *', style: style.copyWith(color: c.danger, fontWeight: FontWeight.w600)),
@@ -166,6 +217,8 @@ class AppFieldLabel extends StatelessWidget {
 /// The kit's plain text field: a label above the well, an optional hint inside it, helper / error under it, a
 /// 12 px gap under the whole thing so fields stack with the form rhythm. [ltr] pins the text direction (an e-mail,
 /// a code). [onSubmitted] is Enter (a multi-line field: Ctrl+Enter on web / desktop, see app_keyboard.dart).
+Widget _ringIf(bool on, Widget field) => on ? AppFieldRing(child: field) : field;
+
 class AppField extends StatelessWidget {
   const AppField({
     super.key,
@@ -229,7 +282,9 @@ class AppField extends StatelessWidget {
         label: label,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           AppFieldLabel(label, required: required),
-          TextField(
+          _ringIf(
+              obscureText || maxLines == 1,
+              TextField(
             controller: controller,
             focusNode: focusNode,
             autofocus: autofocus,
@@ -249,7 +304,7 @@ class AppField extends StatelessWidget {
             style: appFieldTextStyle(context),
             decoration: appFieldDecoration(context,
                 hint: hint, icon: icon, suffix: suffix, helper: helper, errorText: errorText, enabled: enabled),
-          ),
+          )),
         ]),
       ),
     );

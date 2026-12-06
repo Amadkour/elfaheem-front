@@ -39,6 +39,9 @@ String appDeltaText(double delta) {
   return ltrIsolate('$sign$s%');
 }
 
+/// `.k-stat`: the padding of a plain stat card.
+const double _statPad = 14;
+
 class AppKpiCard extends StatelessWidget {
   const AppKpiCard({
     super.key,
@@ -117,7 +120,10 @@ class AppKpiCard extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(top: icon != null ? AppSpace.xxs : 0),
-              child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: muted)),
+              child: Text(label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.label(context).copyWith(color: muted, fontSize: 12.5)),
             ),
           ),
         ]),
@@ -128,7 +134,10 @@ class AppKpiCard extends StatelessWidget {
           child: highlight
               // the key figure of the page rolls (D-620); the others count up once and glide on a change (D-581)
               ? AppOdometer(value, memoryKey: 'kpi:$label', style: AppType.figureLarge(context).copyWith(color: ink))
-              : AppCountUp(value, memoryKey: 'kpi:$label', style: AppType.figureLarge(context).copyWith(color: ink)),
+              // `.k-stat b`: 26 / 700
+              : AppCountUp(value,
+                  memoryKey: 'kpi:$label',
+                  style: AppType.figureLarge(context).copyWith(color: ink, fontSize: 26, fontWeight: FontWeight.w700)),
         ),
         if (d != null) ...[
           const SizedBox(height: AppSpace.xs),
@@ -186,17 +195,20 @@ class AppKpiCard extends StatelessWidget {
       // a tappable card presses in (D-582); a resting card is white with one soft shadow (D-632)
       child: AppPressScale(
         enabled: onTap != null,
+        // `.k-stat.light`: the well fill, the kit line at 1.5, radius 18, padding 14
         child: AppLift(child: Material(
-          color: c.cardBg,
-          shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: AppShadow.cardEdge(context)),
+          color: c.kit.well,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              side: BorderSide(color: c.kit.line, width: AppBorder.strong)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: AppSpace.card,
+              padding: const EdgeInsets.all(_statPad),
               child: SizedBox(
                 width: double.infinity,
-                child: _content(context, ink: c.textDark, muted: c.textMedium, surface: c.cardBg, accent: c.primary),
+                child: _content(context, ink: c.textDark, muted: c.textMedium, surface: c.kit.well, accent: c.primary),
               ),
             ),
           ),

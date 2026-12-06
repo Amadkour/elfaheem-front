@@ -136,6 +136,9 @@ Color appToneInk(BuildContext context, AppTone tone) => appKitTone(context, tone
 
 /// A full status pill. The label flexes (ellipsis), never clips; a badge is read, not pressed, so it keeps its
 /// own small height and the row around it provides the 48 px target when it is tappable.
+/// `.k-tag`: 10 px at each end.
+const double _tagPadX = 10;
+
 class AppStatusBadge extends StatelessWidget {
   const AppStatusBadge({
     super.key,
@@ -181,10 +184,16 @@ class AppStatusBadge extends StatelessWidget {
     // the kit ink, lifted where the drawn 11 px label would miss AA on its tint (dark mode keeps a margin)
     final ink = appInkOn(context, t.ink, t.tint);
     final icon = this.icon ?? (subject == null && accent == null ? appToneGlyph(tone) : null);
-    final style = AppType.overline(context).copyWith(color: ink, fontWeight: FontWeight.w600, letterSpacing: 0, height: 1.2);
+    final style = AppType.overline(context).copyWith(
+        color: ink,
+        // `.k-tag` is 11.5 / 700; 11 / 700 is as wide as a rigid badge in a 320 px row may get (a row in the booking
+        // slots and the parents page only just fits)
+        fontWeight: dense ? FontWeight.w600 : FontWeight.w700,
+        letterSpacing: 0,
+        height: 1.2);
     return Container(
       constraints: BoxConstraints(minHeight: dense ? _heightDense : _height),
-      padding: EdgeInsetsDirectional.symmetric(horizontal: dense ? AppSpace.xs : AppSpace.sm, vertical: AppSpace.xxs / 2),
+      padding: EdgeInsetsDirectional.symmetric(horizontal: dense ? AppSpace.xs : _tagPadX, vertical: AppSpace.xxs / 2),
       decoration: BoxDecoration(color: t.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[
@@ -273,7 +282,8 @@ class AppCountBadge extends StatelessWidget {
                   child: Text(
                     appDigits(appCountText(count)),
                     maxLines: 1,
-                    style: AppType.overline(context).copyWith(color: ink, letterSpacing: 0, height: 1.1),
+                    style: AppType.overline(context).copyWith(
+                        color: ink, fontSize: child == null ? 11.5 : 10.5, fontWeight: FontWeight.w700, letterSpacing: 0, height: 1.1),
                   ),
                 ),
               ),

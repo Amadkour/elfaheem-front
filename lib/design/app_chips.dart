@@ -20,6 +20,9 @@ import 'app_async.dart';
 import 'app_motion_kit.dart';
 import 'app_tokens.dart';
 
+/// `.k-chip`: 13 px at each end.
+const double _padX = 13;
+
 class AppChip extends StatefulWidget {
   const AppChip({
     super.key,
@@ -78,14 +81,14 @@ class _AppChipState extends State<AppChip> with AppAsyncGuardMixin {
       edge = kit.line;
       ink = c.textDark;
     }
-    final style = AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600, height: 1.2);
+    final style = AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w700, fontSize: 13, height: 1.2);
     final radius = BorderRadius.circular(AppRadius.pill);
     final chipBody = AnimatedContainer(
       duration: AppMotion.of(context).fast,
       constraints: const BoxConstraints(minHeight: height),
       padding: EdgeInsetsDirectional.only(
-        start: leading != null ? AppSpace.xxs : AppSpace.sm,
-        end: AppSpace.sm,
+        start: leading != null ? AppSpace.xxs : _padX,
+        end: _padX,
       ),
       decoration: BoxDecoration(color: fill, borderRadius: radius, border: Border.all(color: edge, width: AppBorder.strong)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
