@@ -31,7 +31,9 @@ import 'package:flutter_education_app/design/app_blocks.dart';
 import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly;
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // State
@@ -182,63 +184,14 @@ class GuestBanner extends StatelessWidget {
     return ListenableBuilder(
       listenable: GuestState.instance,
       builder: (_, _) {
-        final active = GuestState.active;
-        final c = context.colors;
         return Column(
           children: [
-            if (active)
-              Directionality(
-                textDirection:
-                    AppConfig.lang == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-                child: Material(
-                  color: c.blockSky,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline)),
-                    ),
-                    child: SafeArea(
-                      bottom: false,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
-                        child: Row(
-                          children: [
-                            Icon(Icons.explore_rounded, color: c.blockInk, size: AppIconSize.md),
-                            const SizedBox(width: AppSpace.xs),
-                            Expanded(
-                              child: Text(
-                                'guest_banner'.tr,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppType.label(context).copyWith(
-                                  color: c.blockInk,
-                                  fontWeight: FontWeight.w600,
-                                  decoration: TextDecoration.none,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: AppSpace.xs),
-                            AppButton.primary(
-                              size: AppButtonSize.sm,
-                              icon: DirIcons.login,
-                              label: 'login'.tr,
-                              onPressed: GuestGuard.goToLogin,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            // Keyed so the Navigator keeps its state when the banner appears / disappears.
-            // The banner already covers the status bar → the page below drops that padding.
+            // Keyed so the Navigator keeps its state. The strip above the shell is gone (Review 2, S2): the sign-in
+            // button lives in the top bar of every guest page (ShellGuestSignIn) and in the phone's hero.
             Expanded(
+            flex: 3,
               key: const ValueKey('app_content_guest'),
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: active,
-                child: child,
-              ),
+              child: child,
             ),
           ],
         );
@@ -444,17 +397,36 @@ class GuestPromoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
+    // a phone keeps the one line (the title, the button at the end); a wide card adds the icon box and what an account keeps
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
     return Container(
       padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(borderRadius: radius, gradient: c.kit.hotButton, boxShadow: AppShadow.button(context, c.kit.hotB)),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: AppSpace.sm,
-        runSpacing: AppSpace.sm,
+      child: Row(
         children: [
-          Text('sa_guest_promo'.tr, style: AppType.section(context).copyWith(color: c.kit.hotFg)),
-          AppJelly(
+          if (wide) ...[
+            ExcludeSemantics(
+              child: Container(
+                width: AppTouch.primary,
+                height: AppTouch.primary,
+                decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.glyph)),
+                child: KitLineIcon('learn', size: AppIconSize.lg, color: c.kit.hotFg),
+              ),
+            ),
+            const SizedBox(width: AppSpace.sm),
+          ],
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('sa_guest_promo'.tr, style: AppType.section(context).copyWith(color: c.kit.hotFg)),
+              if (wide) Text('sa_guest_promo_sub'.tr, style: AppType.meta(context).copyWith(color: c.kit.hotFg.withValues(alpha: .85))),
+            ]),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Flexible(
+            flex: 2,
+            child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: AppJelly(
             child: FilledButton(
               onPressed: GuestGuard.goToRegister,
               style: FilledButton.styleFrom(
@@ -463,8 +435,10 @@ class GuestPromoCard extends StatelessWidget {
                 foregroundColor: c.kit.hot,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
               ),
-              child: Text('sa_guest_promo_cta'.tr, style: AppType.bodyStrong(context).copyWith(color: c.kit.hotTone.ink)),
+              child: Text('sa_guest_promo_cta'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.kit.hotTone.ink)),
             ),
+          ),
+          ),
           ),
         ],
       ),

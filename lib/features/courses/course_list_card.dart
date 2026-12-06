@@ -203,6 +203,12 @@ class CourseSubjectCover extends StatelessWidget {
   }
 }
 
+/// The word a book cover carries: the title's first word, after the colon of a titled course ("Maths 2: term 1" → the first word).
+String courseBookLabel(String title) {
+  final words = title.trim().split(RegExp(r'[\s:،,]+')).where((w) => w.isNotEmpty).toList();
+  return words.isEmpty ? '' : words.first;
+}
+
 /// The cover of a course with no picture: a book. Its block tone comes from [toneKey] (the title in a list; the
 /// same course keeps its tone on every screen), a spine runs down the start edge, and [label]'s first letter is set
 /// large in the editorial face; without a [label] a quiet book glyph stands in for it. Decorative: never read out.
@@ -282,6 +288,61 @@ class CourseCoverArt extends StatelessWidget {
   }
 }
 
+/// A book cover (Stu1Public .p1-bk): the subject's colour fading to its ink, the dark spine band at the start, the
+/// page edges peeking out at the end, the title on the face. Decorative: never read out.
+class CourseBookCover extends StatelessWidget {
+  const CourseBookCover({super.key, required this.toneKey, required this.label, required this.width, required this.height});
+
+  final String toneKey, label;
+  final double width, height;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final s = c.kit.subject(toneKey);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final r = width * .09;
+    final radius = BorderRadiusDirectional.horizontal(start: Radius.circular(r), end: Radius.circular(r * 2.5));
+    final pages = Color.lerp(c.cardBg, c.textMedium, .12)!;
+    final step = width * .035;
+    return ExcludeSemantics(
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(color: pages, offset: Offset((rtl ? -1 : 1) * step, step)),
+            ...AppShadow.button(context, s.tone.color),
+          ],
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [Color.lerp(s.tone.color, s.fg, .18)!, s.tone.color],
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Stack(children: [
+            PositionedDirectional(start: 0, top: 0, bottom: 0, width: width * .12, child: ColoredBox(color: s.tone.ink.withValues(alpha: .2))),
+            Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(width * .2, width * .12, width * .1, width * .1),
+              child: Align(
+                alignment: AlignmentDirectional.topStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.topStart,
+                  child: Text(label, maxLines: 1, style: AppType.section(context).copyWith(color: s.fg, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// One course in a list. [corner] is the heart (student) or the ⋮ menu (teacher); [chip] the type / status chip;
 /// [metaLead] leads the meta line (the organization badge of a mixed list); [footer] is the role's last line.
 
@@ -301,9 +362,14 @@ class CourseListCard extends StatelessWidget {
     this.onTap,
     this.subject,
     this.priceLine,
+    this.bookKey,
   });
 
   final CourseCardShape shape;
+
+  /// The guest home's book row (Stu1Public): a row whose card fades from this subject key's tint and whose cover is a
+  /// tilted book of the subject's colour, carrying the title's first word. Null: the usual row.
+  final String? bookKey;
   final String title;
   final String imageUrl;
   final String? heroTag;
@@ -351,7 +417,9 @@ class CourseListCard extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             borderRadius: radius,
-            child: shape == CourseCardShape.row ? (priceLine != null ? _teacherRow(context) : _row(context)) : _tile(context),
+            child: shape == CourseCardShape.row
+                ? (priceLine != null ? _teacherRow(context) : (bookKey != null ? _bookRow(context) : _row(context)))
+                : _tile(context),
           ),
         ),
       ),
@@ -482,6 +550,51 @@ class CourseListCard extends StatelessWidget {
       Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm), child: footer),
     ]);
   }
+
+  /// The design's book row: the soft tint fading into paper, the text at the start (title, meta, then the footer at
+  /// the foot) and the tilted book at the end.
+  Widget _bookRow(BuildContext context) {
+    final c = context.colors;
+    final s = c.kit.subject(bookKey);
+    final label = courseBookLabel(title);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topEnd,
+          end: AlignmentDirectional.bottomStart,
+          colors: [s.tone.tint, c.cardBg],
+        ),
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: _bookSize.height + AppSpace.xl),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            // the book leads (the design: the cover at the start, the text beside it)
+            ExcludeSemantics(
+              child: Transform.rotate(
+                angle: AppConfig.lang == 'ar' ? .06 : -.06,
+                child: CourseBookCover(toneKey: bookKey!, label: label, width: _bookSize.width, height: _bookSize.height),
+              ),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                _title(context),
+                const SizedBox(height: AppSpace.xxs),
+                _meta(context),
+                const SizedBox(height: AppSpace.sm),
+                footer,
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// The book of a row card.
+  static const Size _bookSize = Size(84, 104);
 
   Widget _row(BuildContext context) {
     // redesign (Stu1Discover): the text at the start, the subject cover full height on the end side (a Stack, not

@@ -18,6 +18,7 @@ library;
 
 import 'package:flutter_education_app/features/guest/sa_hero_page.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -100,7 +101,7 @@ class _JourneyPageState extends State<JourneyPage> {
     return BasePage(
       key: const ValueKey(kRoadmapJourneyKey),
       appBar: ScreenAppBar(title: t('مساري التعليمي', 'My learning path')),
-      child: SaHeroPage(area: AppArea.learn, kicker: 'sa_journey_kicker'.tr, title: 'sa_journey_title'.tr, squiggle: 'sa_journey_squiggle'.tr, child: AppRefresh(
+      child: SaHeroPage(area: AppArea.learn, kicker: 'sa_journey_kicker'.tr, title: 'sa_journey_title'.tr, squiggle: 'sa_journey_squiggle'.tr, subtitle: j != null && j.total > 0 ? 'sa_journey_done_of'.tr.replaceAll('{done}', appNumber(j.done)).replaceAll('{total}', appNumber(j.total)) : null, bottom: j != null && j.total > 0 ? Row(children: [Expanded(child: AppHeroStat(icon: Icons.check_rounded, value: appNumber(j.done), label: 'sa_journey_stat_done'.tr)), const SizedBox(width: AppSpace.sm), Expanded(child: AppHeroStat(icon: Icons.flag_outlined, value: appPercent(j.done * 100 / j.total), label: 'sa_journey_stat_pct'.tr)), const Spacer(flex: 2)]) : null, child: AppRefresh(
         onRefresh: _load,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.xl),
@@ -271,7 +272,7 @@ class _JourneyStepsCard extends StatelessWidget {
           title: 'sa_journey_steps'.tr,
           action: j.total > 0
               ? AppStatusBadge(
-                  label: 'sa_journey_done_of'.tr.replaceAll('{done}', '${j.done}').replaceAll('{total}', '${j.total}'),
+                  label: 'sa_journey_done_of'.tr.replaceAll('{done}', appNumber(j.done)).replaceAll('{total}', appNumber(j.total)),
                   tone: AppTone.success,
                 )
               : null,

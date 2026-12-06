@@ -74,6 +74,7 @@ import '../core/routing/app_routes.dart' show AppRoutes;
 import '../core/routing/deferred_screens.dart' show prefetchRoleParts;
 import '../features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/help/help_info_button.dart';
+import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/profile/update_account_widget.dart';
 import '../utils/widget/app_navigator.dart' show AppNavigator;
@@ -2095,7 +2096,7 @@ class ShellAdminTools {
 /// bell; a teacher's Meet now, calendar, messages, assistant and bell; a parent's calendar, messages and bell; an
 /// admin's bell and help (a super admin's help and bell). Every other action stays one tap away in the person's menu ([_ShellMenu]).
 List<_ShellTool> _barToolsFor(String? role) {
-  if (GuestState.active) return const [_ShellTool.bell];
+  if (GuestState.active) return const []; // a guest has no bell: the bar holds the sign-in pill (Stu1Public)
   return switch (role) {
     'student' => const [_ShellTool.chat, _ShellTool.assistant, _ShellTool.bell],
     'teacher' => const [_ShellTool.meet, _ShellTool.calendar, _ShellTool.chat, _ShellTool.assistant, _ShellTool.bell],
@@ -2109,7 +2110,7 @@ List<_ShellTool> _barToolsFor(String? role) {
 /// A page's phone header buttons for a role (the references' `mtools`): a teacher's Meet now, calendar, messages and
 /// bell; everyone else's messages and bell (an admin's bell). The rest is in the avatar's menu.
 List<_ShellTool> _phoneToolsFor(String? role) {
-  if (GuestState.active) return const [_ShellTool.bell];
+  if (GuestState.active) return const [];
   return switch (role) {
     'teacher' => const [_ShellTool.meet, _ShellTool.calendar, _ShellTool.chat, _ShellTool.bell],
     'admin' || 'super-admin' || 'developer' => const [_ShellTool.bell],
@@ -2307,7 +2308,9 @@ class _TopBar extends StatelessWidget {
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     // offline / syncing / waiting writes (D-1351); draws nothing while online with nothing waiting
                     if (!GuestState.active) const SyncStatusChip(),
+                    if (GuestState.active) const _GuestSignInPill(),
                     for (var i = 0; i < onBar.length; i++) ...[
+
                       // 42 px plates 14 apart: 8 between the 48 targets (3 + 8 + 3)
                       if (i > 0 && c.kit.gradient) const SizedBox(width: 8),
                       _toolButton(onBar[i]),
@@ -2512,6 +2515,7 @@ class ShellPhoneTools extends StatelessWidget {
               icon: Icons.visibility_outlined, label: 'view_as_user'.tr, onTap: ShellAdminTools.openViewAs),
         },
       if (guest && helpPageId != null) HelpInfoButton(pageId: helpPageId!),
+      if (guest) const _GuestSignInPill(),
       // the design's student bar holds chat and the bell only: the account is the "My account" tab; kept while the
       // person can switch context (that entry lives only in this menu)
       if (!guest && user != null && !(role == 'student' && !contextSwitchVisible(AppModeController.instance)))
@@ -2526,6 +2530,18 @@ class ShellPhoneTools extends StatelessWidget {
         ),
     ]);
   }
+}
+
+/// A guest's "Sign in" in the top bar (Stu1Public): an outlined pill, in place of the strip the app used to draw above
+/// the shell.
+class _GuestSignInPill extends StatelessWidget {
+  const _GuestSignInPill();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+        child: AppButton.secondary(size: AppButtonSize.sm, label: 'sa_guest_signin'.tr, onPressed: GuestGuard.goToLogin),
+      );
 }
 
 /// The wide shell top bar's search and tools for a page that draws the bar on its own hero (AppFoldHead, D-1900):

@@ -11,13 +11,22 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitTone;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_subject_colors.dart' show kSubjectKeys;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppDeal, AppJelly;
 import 'package:flutter_education_app/features/courses/category/categories_provider.dart' show CategoryModel;
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon, courseSubjectKeyOf;
 
 class SubjectTile extends StatelessWidget {
-  const SubjectTile({super.key, required this.name, this.count, this.onTap, this.index = 0});
+  const SubjectTile({super.key, required this.name, this.count, this.onTap, this.index = 0, this.toneKey, this.tinted = false});
+
+  /// The subject key whose colour the tile wears (default: read from [name]); [subjectToneKeys] cycles the kit's set
+  /// over names no subject is found for.
+  final String? toneKey;
+
+  /// The guest home's form (Stu1Public): the subject's soft tint, a solid 40 px icon box centred over the name.
+  final bool tinted;
 
   final String name;
 
@@ -31,10 +40,11 @@ class SubjectTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final key = courseSubjectKeyOf(name);
+    final key = toneKey ?? courseSubjectKeyOf(name);
     final s = c.kit.subject(key);
     final icon = courseSubjectIcon(key);
     final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
+    if (tinted) return _tinted(context, s, icon, radius);
     return AppDeal(
       index: index,
       group: 'subjects',
@@ -98,11 +108,70 @@ class SubjectTile extends StatelessWidget {
       ),
     );
   }
+
+  Widget _tinted(BuildContext context, ({KitTone tone, Color fg}) s, IconData icon, BorderRadius radius) {
+    return AppDeal(
+      index: index,
+      group: 'subjects',
+      child: Semantics(
+        button: onTap != null,
+        label: count == null ? name : '$name, $count',
+        excludeSemantics: true,
+        child: AppJelly(
+          wide: true,
+          child: Material(
+            color: s.tone.tint,
+            shape: RoundedRectangleBorder(borderRadius: radius),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppDashSize.courseTile / 2 + AppSpace.lg),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.md),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Container(
+                      width: AppTouch.min,
+                      height: AppTouch.min,
+                      decoration: BoxDecoration(color: s.tone.color, borderRadius: BorderRadius.circular(AppRadius.glyph)),
+                      child: Icon(icon, size: AppIconSize.md, color: s.fg),
+                    ),
+                    const SizedBox(height: AppSpace.sm),
+                    Text(name,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.label(context).copyWith(color: s.tone.ink, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The subject key of each name: its own colour when a subject is found, else the next key of the kit's set that no
+/// name of the list wears yet (cycling when the set runs out), so a list of unknown subjects is never one grey.
+List<String> subjectToneKeys(List<String> names) {
+  final known = [for (final n in names) courseSubjectKeyOf(n)];
+  final pool = [for (final k in kSubjectKeys) if (k != 'other' && !known.contains(k)) k];
+  final all = [for (final k in kSubjectKeys) if (k != 'other') k];
+  var next = 0;
+  return [
+    for (final k in known)
+      if (k != 'other') k else (pool.isNotEmpty ? pool[next++ % pool.length] : all[next++ % all.length]),
+  ];
 }
 
 /// "Subjects": up to [max] subject tiles in a grid, "All subjects" at the head.
 class SubjectsCard extends StatelessWidget {
-  const SubjectsCard({super.key, required this.categories, required this.onOpen, this.onAll, this.max = 8});
+  const SubjectsCard({super.key, required this.categories, required this.onOpen, this.onAll, this.max = 8, this.tinted = false});
+
+  /// The guest home's form: soft tint tiles, three to a row on every width.
+  final bool tinted;
 
   final List<CategoryModel> categories;
   final ValueChanged<CategoryModel> onOpen;
@@ -114,6 +183,7 @@ class SubjectsCard extends StatelessWidget {
     if (categories.isEmpty) return const SizedBox.shrink();
     final ar = AppConfig.lang == 'ar';
     final shown = categories.take(max).toList();
+    final keys = subjectToneKeys([for (final x in shown) ar ? (x.nameAr.isNotEmpty ? x.nameAr : x.nameEn) : (x.nameEn.isNotEmpty ? x.nameEn : x.nameAr)]);
     final ink = AppAreaScope.of(context).ink;
     final link = onAll == null
         ? null
@@ -127,7 +197,7 @@ class SubjectsCard extends StatelessWidget {
           );
     return AppCard(
       child: LayoutBuilder(builder: (context, box) {
-        final cols = box.maxWidth >= 900 ? 4 : (box.maxWidth >= 560 ? 3 : 2);
+        final cols = tinted ? 3 : (box.maxWidth >= 900 ? 4 : (box.maxWidth >= 560 ? 3 : 2));
         final w = (box.maxWidth - AppSpace.sm * (cols - 1)) / cols;
         final grid = Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
           for (var i = 0; i < shown.length; i++)
@@ -135,6 +205,8 @@ class SubjectsCard extends StatelessWidget {
               width: w,
               child: SubjectTile(
                 index: i,
+                tinted: tinted,
+                toneKey: keys[i],
                 name: ar ? (shown[i].nameAr.isNotEmpty ? shown[i].nameAr : shown[i].nameEn) : (shown[i].nameEn.isNotEmpty ? shown[i].nameEn : shown[i].nameAr),
                 onTap: () => onOpen(shown[i]),
               ),

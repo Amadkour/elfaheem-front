@@ -28,6 +28,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppOdometer;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
+import 'package:flutter_education_app/features/guest/guest_home_parts.dart' show GuestBook, GuestBookTrio;
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
 import 'package:flutter_education_app/features/calendar/calendar_models.dart' show CalEvent;
 import 'package:flutter_education_app/design/kit_line_icons.dart';
@@ -123,6 +124,7 @@ class StudentHomeHero extends StatelessWidget {
     this.daySummary,
     this.now,
     this.guest = false,
+    this.guestBooks = const [],
     this.onTab,
     this.surface = true,
   });
@@ -138,6 +140,9 @@ class StudentHomeHero extends StatelessWidget {
   final String? daySummary;
   final DateTime? now;
   final bool guest;
+
+  /// A guest's hero books (wide): the first subjects' colours and names, from the public catalogue.
+  final List<GuestBook> guestBooks;
   final ValueChanged<String>? onTab;
 
   /// The next class or exam within two days (a countdown on a wide window).
@@ -205,7 +210,7 @@ class StudentHomeHero extends StatelessWidget {
       title: line.title,
       squiggle: line.squiggle,
       // the phone's hero stays two lines (the 5-second rules): the day's line and the figures are the wide window's
-      subtitle: wide ? daySummary : null,
+      subtitle: guest ? (wide ? 'sa_home_guest_sub'.tr : null) : (wide ? daySummary : null),
       surface: surface,
       // the figures sit under the title row on the full width (the countdown beside the title only)
       bottom: !wide || stats.isEmpty
@@ -216,7 +221,9 @@ class StudentHomeHero extends StatelessWidget {
                 Expanded(child: stats[i]),
               ],
             ]),
-      trailing: next == null
+      trailing: guest
+          ? (wide && guestBooks.isNotEmpty ? GuestBookTrio(books: guestBooks) : null)
+          : next == null
           ? null
           : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text((exam ? 'sa_home_exam_closes_in' : 'sa_home_next_in').tr,
