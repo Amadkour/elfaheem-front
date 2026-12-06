@@ -29480,5 +29480,10 @@
   "sb_learn_player_audio_line": {"en": "Listening to the lesson, sound only", "ar": "تستمع إلى الدرس بالصوت فقط"},
   "sb_live_wait_title": {"en": "Waiting for {teacher} to let you in", "ar": "ننتظر أن يُدخلك {teacher}"},
   "sb_live_wait_title_plain": {"en": "Waiting for the teacher to let you in", "ar": "ننتظر أن يُدخلك المعلم"},
-  "sb_live_wait_line": {"en": "Stay here; you join as soon as you are accepted", "ar": "ابقَ هنا، وستدخل فور الموافقة"}
+  "sb_live_wait_line": {"en": "Stay here; you join as soon as you are accepted", "ar": "ابقَ هنا، وستدخل فور الموافقة"},
+  "s7r_tab_files": {"en": "My books and courses", "ar": "الكتب والدورات"},
+  "s7r_kind_books": {"en": "Books", "ar": "الكتب"},
+  "s7r_kind_courses": {"en": "Courses", "ar": "الدورات"},
+  "s7r_course_tag": {"en": "Course", "ar": "دورة"},
+  "s7r_open": {"en": "Open", "ar": "افتح"}
 }
