@@ -46,6 +46,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_widgets.dart' as dl;
 
@@ -232,6 +233,7 @@ class AppDataTable<T> extends StatefulWidget {
     this.onRowTap,
     this.rowActions,
     this.toolbarTrailing,
+    this.toolbarBottom,
     this.empty,
     this.pagination,
     this.mobileCard,
@@ -274,6 +276,10 @@ class AppDataTable<T> extends StatefulWidget {
   final ValueChanged<T>? onRowTap;
   final List<AppRowAction<T>> Function(T row)? rowActions;
   final Widget? toolbarTrailing;
+
+  /// A line under the toolbar's controls, inside the toolbar band (the active filter chips, "Clear all" and the
+  /// result count of AdmStudents `.ad-fcs`).
+  final Widget? toolbarBottom;
   final Widget? empty;
   final AppPagination? pagination;
   final Widget Function(BuildContext context, T row)? mobileCard;
@@ -441,6 +447,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
       widget.onSearch != null ||
       (widget.filters?.isNotEmpty ?? false) ||
       widget.toolbarTrailing != null ||
+      widget.toolbarBottom != null ||
       widget.columnMenu ||
       _showDensity;
 
@@ -631,6 +638,10 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
             const SizedBox(height: AppSpace.xs),
             _filter(context, f, phone),
           ],
+          if (widget.toolbarBottom != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            widget.toolbarBottom!,
+          ],
         ]),
       ),
     );
@@ -782,6 +793,32 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
     );
   }
 
+  /// The bulk bar's parts: on a phone one wrapping line; wide, the box and the count at the start and the actions
+  /// pushed to the end (`.ad-bulk`'s `.k-sp` spacer), wrapping among themselves when they run out of room.
+  Widget _bulkLayout(bool phone, List<Widget> lead, List<Widget> actions) {
+    if (phone) {
+      return Wrap(
+        spacing: _bulkGap,
+        runSpacing: AppSpace.xxs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [...lead, ...actions],
+      );
+    }
+    return Row(children: [
+      for (var i = 0; i < lead.length; i++) ...[if (i > 0) const SizedBox(width: _bulkGap), lead[i]],
+      const SizedBox(width: _bulkGap),
+      Expanded(
+        child: Wrap(
+          alignment: WrapAlignment.end,
+          spacing: _bulkGap,
+          runSpacing: AppSpace.xxs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: actions,
+        ),
+      ),
+    ]);
+  }
+
   /// The kit's bulk bar (AdmStudents `.ad-bulk`): the brand ink field with its glow shadow, the ticked box (a tap
   /// clears the selection), "N selected" in white, "Select all", then the page's actions.
   Widget _kitBulkBar(BuildContext context, bool phone) {
@@ -804,11 +841,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
           borderRadius: BorderRadius.circular(AppRadius.tile),
           boxShadow: [BoxShadow(color: k.ink.withValues(alpha: 0.6), blurRadius: 30, spreadRadius: -14, offset: const Offset(0, 14))],
         ),
-        child: Wrap(
-          spacing: _bulkGap,
-          runSpacing: AppSpace.xxs,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
+        child: _bulkLayout(phone, [
             Semantics(
               button: true,
               label: clear,
@@ -839,7 +872,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
             ),
             Semantics(
               liveRegion: true,
-              child: Text('$n ${'ds_selected'.tr}',
+              child: Text('${appNumber(n)} ${'ds_selected'.tr}',
                   style: AppType.row(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
             ),
             if (!all)
@@ -849,9 +882,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                 onPressed: () => _setSel({for (final r in widget.rows) _id(r)}),
                 child: Text('ds_select_all'.tr),
               ),
-            ...?widget.bulkActions?.call({..._sel}),
-          ],
-        ),
+          ], widget.bulkActions?.call({..._sel}) ?? const []),
       ),
     );
   }

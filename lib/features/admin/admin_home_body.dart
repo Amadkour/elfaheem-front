@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText, daysText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart';
@@ -32,6 +33,7 @@ import 'admin_home_data.dart';
 import 'admin_recents.dart';
 import 'admin_services_hub.dart' show AdminService, AdminServiceGroup, adminServiceGroups;
 import 'sup/sup_home_body.dart';
+import 'sup/sup_parts_g.dart' show AdmNoticeBanner;
 import 'sup/sup_kit.dart' show SupHeroButton;
 import '../auth/auth_provider.dart' show MyAuthProvider;
 
@@ -191,14 +193,14 @@ class AdminHomeBody extends StatelessWidget {
         final showAi = assistant != null && !AppConfig.disableList.contains('rag.assistant');
         final banners = <Widget>[
           if (notice != null) AppBanner(icon: Icons.cloud_off_rounded, text: notice!, color: context.colors.warning),
+          // the reference's `.ad-banner` (AdmHome): the warn tint with its edge, the sentence, "Details" at the end
           for (final a in data.alerts.where(isBannerAlert))
-            AppBanner(
+            AdmNoticeBanner(
               icon: Icons.warning_amber_rounded,
               text: sup ? 'a1_otp_off_sup'.tr : 'a1_otp_off'.tr,
-              color: context.colors.warning,
-              action: actions.openAlert == null
-                  ? null
-                  : TextButton(onPressed: () => actions.openAlert!(a), child: Text(sup ? 'a1_set_provider'.tr : 'a1_details'.tr)),
+              tone: context.colors.kit.warn,
+              link: actions.openAlert == null ? null : (sup ? 'a1_set_provider'.tr : 'a1_details'.tr),
+              onTap: actions.openAlert == null ? null : () => actions.openAlert!(a),
             ),
         ];
         final hero = _HomeHero(
@@ -314,7 +316,7 @@ class _HomeHero extends StatelessWidget {
   List<AppHeroStat> _stats() {
     final spark = data.hasSeries;
     final main = data.mainCurrency;
-    String? pct(double? d) => d == null || d == 0 ? null : '${d > 0 ? '+' : ''}${d.round()}%';
+    String? pct(double? d) => d == null || d == 0 ? null : appDigits('${d > 0 ? '+' : ''}${appPercent(d.round())}');
     final revenue = spark && main != null
         ? AppHeroStat(
             value: supMoney(data.revenue30ByCurrency[main] ?? 0, main),
@@ -324,28 +326,28 @@ class _HomeHero extends StatelessWidget {
           )
         : null;
     final students = AppHeroStat(
-      value: appCompactNumber(superAdmin ? data.users : data.students),
+      value: appNumber(superAdmin ? data.users : data.students),
       label: superAdmin ? 'a1_all_users'.tr : 'admin_students'.tr,
       delta: spark && data.signups30 > 0
-          ? (superAdmin ? '+${appCompactNumber(data.signups30)}' : 'a1h_signed_30'.tr.replaceAll('{n}', appCompactNumber(data.signups30)))
+          ? (superAdmin ? '+${appNumber(data.signups30)}' : appDigits('a1h_signed_30'.tr.replaceAll('{n}', appNumber(data.signups30))))
           : null,
       onTap: actions.openStudents,
     );
     final docs = data.alert('teacher_documents_pending')?.count ?? 0;
     final teachers = AppHeroStat(
-      value: appCompactNumber(data.teachers),
+      value: appNumber(data.teachers),
       label: 'a1_teachers'.tr,
-      delta: !superAdmin && docs > 0 ? 'a1h_teachers_waiting'.tr.replaceAll('{n}', appCompactNumber(docs)) : null,
+      delta: !superAdmin && docs > 0 ? appDigits('a1h_teachers_waiting'.tr.replaceAll('{n}', appNumber(docs))) : null,
       onTap: actions.openTeachers,
     );
     final courses = AppHeroStat(
-      value: appCompactNumber(data.courses),
+      value: appNumber(data.courses),
       label: 'a1_courses'.tr,
-      delta: !superAdmin && data.publishedCourses > 0 ? 'a1h_published'.tr.replaceAll('{n}', appCompactNumber(data.publishedCourses)) : null,
+      delta: !superAdmin && data.publishedCourses > 0 ? appDigits('a1h_published'.tr.replaceAll('{n}', appNumber(data.publishedCourses))) : null,
       onTap: actions.openCourses,
     );
     final subscribers = AppHeroStat(
-      value: appCompactNumber(data.activeSubscriptions),
+      value: appNumber(data.activeSubscriptions),
       label: 'admin_active_subscribers'.tr,
       onTap: actions.openSubscriptions,
     );
@@ -408,7 +410,9 @@ class _HomeHero extends StatelessWidget {
             // a warning on the hero sits on the card colour: its tint and its action are measured against it
             for (final b in banners) ...[
               AppSpace.gapMd,
-              DecoratedBox(decoration: BoxDecoration(color: context.colors.cardBg, borderRadius: AppRadius.cardAll), child: b),
+              b is AdmNoticeBanner
+                  ? b
+                  : DecoratedBox(decoration: BoxDecoration(color: context.colors.cardBg, borderRadius: AppRadius.cardAll), child: b),
             ],
           ]),
         );
@@ -435,19 +439,19 @@ class _HealthPanel extends StatelessWidget {
       child: AdmFigureGrid(children: [
         if (data.hasRealtime)
           AdmGlassFigure(
-            value: data.eventsLast24h == null ? '—' : appCompactNumber(data.eventsLast24h!),
-            label: 'a1_events_24h'.tr,
+            value: data.eventsLast24h == null ? '—' : appNumber(data.eventsLast24h!),
+            label: appDigits('a1_events_24h'.tr),
           ),
         if (data.hasAlerts)
           AdmGlassFigure(
-            value: '$failed',
-            label: 'a1_jobs_failed_24h'.tr,
+            value: appNumber(failed),
+            label: appDigits('a1_jobs_failed_24h'.tr),
             warn: failed > 0,
             onTap: failed > 0 ? actions.openJobs : null,
           ),
         if (data.hasSeries) ...[
-          AdmGlassFigure(value: appCompactNumber(data.liveSessions30), label: 'a1_live_classes_30d'.tr),
-          AdmGlassFigure(value: appCompactNumber(data.complaints30), label: 'a1_complaints_30d'.tr),
+          AdmGlassFigure(value: appNumber(data.liveSessions30), label: appDigits('a1_live_classes_30d'.tr)),
+          AdmGlassFigure(value: appNumber(data.complaints30), label: appDigits('a1_complaints_30d'.tr)),
         ],
       ]),
     );
@@ -743,17 +747,17 @@ class _ActivityChartState extends State<_ActivityChart> {
       child: data.hasActivity
           ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (delta != null) ...[
-                Text('a1h_vs_before'.tr.replaceAll('{p}', delta),
+                Text(appDigits('a1h_vs_before'.tr.replaceAll('{p}', delta)),
                     style: AppType.meta(context).copyWith(color: appInk(context, c.success), fontWeight: FontWeight.w600)),
                 AppSpace.gapXs,
               ],
               AppBarChart(
                 title: 'admin_home_activity_title'.tr,
                 integerAxis: true,
-                labels: [for (final p in recent) p.dayLabel],
+                labels: [for (final p in recent) appDigits(p.dayLabel)],
                 series: [
-                  AppChartSeries('${'admin_home_signups'.tr} ${appCompactNumber(signups)}', [for (final p in recent) p.signups.toDouble()]),
-                  AppChartSeries('${'admin_home_enrollments'.tr} ${appCompactNumber(enrolls)}', [for (final p in recent) p.enrollments.toDouble()],
+                  AppChartSeries('${'admin_home_signups'.tr} ${appNumber(signups)}', [for (final p in recent) p.signups.toDouble()]),
+                  AppChartSeries('${'admin_home_enrollments'.tr} ${appNumber(enrolls)}', [for (final p in recent) p.enrollments.toDouble()],
                       color: c.kit.warmTone.color),
                 ],
               ),
@@ -818,19 +822,19 @@ class AdminAssistantCard extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                child: Text('a1h_last_days'.tr.replaceAll('{n}', '${h.days}'),
+                child: Text('a1h_last_days'.tr.replaceAll('{n}', appNumber(h.days)),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.overline(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
               ),
             ),
           ]),
           AppSpace.gapMd,
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: figure(appCompactNumber(h.questions), 'a1h_ai_q'.tr)),
+            Expanded(child: figure(appCompact(h.questions), 'a1h_ai_q'.tr)),
             AppSpace.gapXs,
-            Expanded(child: figure(h.noAnswerText, 'a1h_ai_none'.tr)),
+            Expanded(child: figure(appDigits(h.noAnswerText), 'a1h_ai_none'.tr)),
             AppSpace.gapXs,
             // the figures are laid out left to right, so "11.4 s" keeps its order inside Arabic
-            Expanded(child: figure(h.p50Text, 'a1h_ai_p50'.tr)),
+            Expanded(child: figure(appDigits(h.p50Text), 'a1h_ai_p50'.tr)),
           ]),
           if (onOpen != null) ...[
             AppSpace.gapMd,

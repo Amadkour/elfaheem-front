@@ -16,6 +16,7 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 
 import 'admin_common.dart';
 import 'admin_filter_models.dart';
@@ -303,7 +304,7 @@ class _ActiveChips extends StatelessWidget {
         final raw = v[s.key];
         if (raw == null) return null;
         final k = s.options['$raw'];
-        return '$title: ${k == null ? raw : k.tr}';
+        return appDigits('$title: ${k == null ? raw : k.tr}');
       case FilterKind.remoteChoice:
       case FilterKind.lookup:
         final raw = v[s.key];
