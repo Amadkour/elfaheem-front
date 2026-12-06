@@ -576,7 +576,8 @@ class _RecordsPageState extends State<RecordsPage> {
       },
       child: BasePage(
         key: const ValueKey('profile.records'),
-        useWebCard: true,
+        // the student's page runs edge to edge on the web: the hero is full-bleed, as in the design (055)
+        useWebCard: !_student(context),
         width: AppWidth.wide,
         appBar: ScreenAppBar(title: _student(context) ? 'sb_learn_rec_title'.tr : t('التسجيلات', 'Records'), actions: [
           AppRefreshAction(onRefresh: () => _tab == 1 ? _loadShared() : _load()),

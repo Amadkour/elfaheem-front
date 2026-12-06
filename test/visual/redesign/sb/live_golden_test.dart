@@ -158,6 +158,15 @@ Widget _sheet(StudentCheckInPhase phase) => AppAreaScope(
             child: StudentCheckInView(phase: phase, onClose: () {}, doneAt: _t('٧:٣٢ م', '7:32 PM')),
           ),
         );
+        final view = StudentCheckInView(phase: phase, onClose: () {}, doneAt: _t('٧:٣٢ م', '7:32 PM'));
+        if (StudentCheckInView.drawerOn(context)) {
+          // the web drawer (D-2040), as `showAppSheet` opens it
+          return Stack(children: [
+            Positioned.fill(child: _attend()),
+            Positioned.fill(child: ColoredBox(color: appScrimColor(context))),
+            Positioned.fill(child: AppSideSheetFrame(width: 520, builder: (_) => view)),
+          ]);
+        }
         return Stack(children: [
           Positioned.fill(child: _attend()),
           Positioned.fill(child: ColoredBox(color: appScrimColor(context))),

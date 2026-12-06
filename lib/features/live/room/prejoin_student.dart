@@ -104,7 +104,7 @@ class StudentPreJoinLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppAreaScope(
         area: AppArea.learn,
-        child: StudentLiveSurface(
+        child: StudentPreJoinSurface(
           child: SafeArea(
             child: LayoutBuilder(
               builder: (context, box) {
@@ -510,24 +510,8 @@ class StudentClassCard extends StatelessWidget {
     final who = teacher.isEmpty ? lessonTitle : teacher;
     final List<Widget> body;
     if (waiting) {
-      // .l1-wait: three rings spreading from the teacher (still under Reduce motion: drawn at rest)
-      final box = phone ? AppDashSize.courseTile * 0.55 : AppDashSize.ring * 2;
       body = [
-        SizedBox.square(
-          dimension: box,
-          child: Stack(alignment: Alignment.center, children: [
-            for (final f in const [1.0, 0.82, 0.64])
-              Container(
-                width: box * f,
-                height: box * f,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: c.kit.warm.withValues(alpha: 0.55 * f * f), width: AppBorder.focus),
-                ),
-              ),
-            StudentLiveAvatar(name: who, size: avatar),
-          ]),
-        ),
+        LiveWaitRings(name: who, avatar: avatar, box: phone ? AppDashSize.courseTile * 0.55 : AppDashSize.ring * 2),
         const SizedBox(height: AppSpace.sm),
         Text(
           teacher.isEmpty ? 'sb_live_wait_title_plain'.tr : 'sb_live_wait_title'.tr.replaceAll('{teacher}', teacher),
@@ -614,4 +598,67 @@ class _SheetLabel extends StatelessWidget {
         padding: const EdgeInsets.only(top: AppSpace.sm, bottom: AppSpace.xs),
         child: Text(text, style: AppType.section(context)),
       );
+}
+
+/// The pre-join page's field (.l1-pj): the learn area's plum glowing from the top start corner, falling through its
+/// deep end into the page's deep colour.
+class StudentPreJoinSurface extends StatelessWidget {
+  const StudentPreJoinSurface({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.colors.kit.deep,
+        gradient: RadialGradient(
+          center: Alignment(rtl ? 0.7 : -0.7, -1.2),
+          radius: 1.25,
+          colors: [set.heroMid, set.heroEnd, context.colors.kit.deep],
+          stops: const [0, 0.45, 0.8],
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// .l1-wait: the host's initial inside three rings spreading in the warm accent. [progress] (0..1) moves the rings
+/// outward; null draws them at rest (Reduce motion, a still picture).
+class LiveWaitRings extends StatelessWidget {
+  const LiveWaitRings({super.key, required this.name, required this.avatar, required this.box, this.progress});
+
+  final String? name;
+  final double avatar, box;
+  final double? progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final warm = context.colors.kit.warm;
+    final p = progress;
+    return SizedBox.square(
+      dimension: box,
+      child: Stack(alignment: Alignment.center, children: [
+        for (final (i, f) in const [1.0, 0.82, 0.64].indexed)
+          Builder(builder: (context) {
+            // at rest: the three fixed rings; moving: each one grows from .55 to 1.15 and fades, a third apart
+            final t = p == null ? null : (p + i / 3) % 1.0;
+            final scale = t == null ? f : 0.55 + 0.6 * t;
+            final alpha = t == null ? 0.55 * f * f : 0.55 * (1 - t);
+            return Container(
+              width: box * scale,
+              height: box * scale,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: warm.withValues(alpha: alpha), width: AppBorder.focus),
+              ),
+            );
+          }),
+        StudentLiveAvatar(name: name, size: avatar),
+      ]),
+    );
+  }
 }
