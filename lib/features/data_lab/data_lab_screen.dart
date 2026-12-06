@@ -18,7 +18,7 @@
 //       builder: (_) => DataLabScreen(courseId: course.id, courseTitle: title)));
 library;
 
-import 'package:flutter_education_app/design/app_side_sheet.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show GestureBinding, PointerDeviceKind, PointerScrollEvent;
@@ -51,7 +51,7 @@ import 'package:flutter_education_app/features/data_lab/data_lab_style_sheet.dar
 import 'package:flutter_education_app/features/data_lab/data_lab_widgets.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
     show AppBackButton, AppGradients, showAppSideSheet, AppCarvedHead, AppHeroSurface, AppHeroStat, AppWidthBox, AppWidth, AppBlock, AppBlockTone, AppBlockColors,
-        AppButton, AppElevation, AppType, AppSpace, AppRadius, AppTouch, AppIconSize, AppBorder,
+        AppButton, AppButtonSize, AppElevation, AppType, AppSpace, AppRadius, AppTouch, AppIconSize, AppBorder,
         AppMotion, appFieldDecoration, appFieldTextStyle, appInk;
 import 'package:flutter_education_app/features/exams/marks/marks_links.dart' show markTemplatePicker;
 import 'package:flutter_education_app/features/exams/marks/review/grade_review_entry.dart';
@@ -205,10 +205,8 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
           backgroundColor: c.background,
           body: SafeArea(
             child: Column(children: [
-              AnimatedSize(
+              _MaybeAnimatedSize(
                 duration: AppMotion.of(context).base,
-                curve: AppMotion.curve,
-                alignment: Alignment.topCenter,
                 child: Container(
                   width: double.infinity,
                   decoration: BoxDecoration(
@@ -278,15 +276,15 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
     final students = p.grid?.studentsTotal ?? 0;
     // the live numbers: the screen's one orchestrated entrance (they rise in once, one after another)
     final stats = <Widget>[
-      DlStatChip(icon: Icons.groups_rounded, value: '$students', label: 'dl_students'.tr),
+      DlStatChip(icon: Icons.groups_rounded, value: appNumber(students), label: 'dl_students'.tr),
       if (prog != null)
-        DlStatChip(icon: Icons.trending_up_rounded, value: '${prog.round()}%', label: 'dl_progress'.tr, color: dlScoreColor(context, prog)),
+        DlStatChip(icon: Icons.trending_up_rounded, value: appPercent(prog.round()), label: 'dl_progress'.tr, color: dlScoreColor(context, prog)),
       if (att != null)
-        DlStatChip(icon: Icons.event_available_rounded, value: '${att.round()}%', label: 'dl_attendance'.tr, color: dlScoreColor(context, att)),
+        DlStatChip(icon: Icons.event_available_rounded, value: appPercent(att.round()), label: 'dl_attendance'.tr, color: dlScoreColor(context, att)),
       if (p.lockedCount > 0)
         DlStatChip(
           icon: Icons.lock_rounded,
-          value: '${p.lockedCount}',
+          value: appNumber(p.lockedCount),
           label: _tr('dl_locked_cols', 'locked'),
           color: c.warning,
           tooltip: _tr('dl_locked_cols_hint', 'Approved columns: they cannot be edited until you unlock them'),
@@ -297,15 +295,15 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
           child: InkWell(
             customBorder: const StadiumBorder(),
             onTap: () => showColumnsSheet(context, p),
-            child: DlStatChip(icon: Icons.visibility_off_rounded, value: '${p.hiddenCount}', label: _tr('dl_hidden_cols', 'hidden'), color: c.textMedium),
+            child: DlStatChip(icon: Icons.visibility_off_rounded, value: appNumber(p.hiddenCount), label: _tr('dl_hidden_cols', 'hidden'), color: c.textMedium),
           ),
         ),
     ];
     final heroStats = <Widget>[
-      _HeroFigure(value: '$students', label: 'dl_students'.tr),
-      if (prog != null) _HeroFigure(value: '${prog.round()}%', label: 'dl_progress'.tr),
-      if (att != null) _HeroFigure(value: '${att.round()}%', label: 'dl_attendance'.tr),
-      if (p.lockedCount > 0) _HeroFigure(value: '${p.lockedCount}', label: _tr('dl_locked_cols', 'locked')),
+      _HeroFigure(value: appNumber(students), label: 'dl_students'.tr),
+      if (prog != null) _HeroFigure(value: appPercent(prog.round()), label: 'dl_progress'.tr),
+      if (att != null) _HeroFigure(value: appPercent(att.round()), label: 'dl_attendance'.tr),
+      if (p.lockedCount > 0) _HeroFigure(value: appNumber(p.lockedCount), label: _tr('dl_locked_cols', 'locked')),
     ];
     final extra = [for (final w in stats) if (w is! DlStatChip) w]; // the hidden-columns chip opens a sheet: kept
     // D-1900: the field with the carved S bottom, like AppHero
@@ -318,10 +316,7 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
             const SizedBox(width: AppSpace.xs),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('t2_dl_kicker'.tr, maxLines: 1, style: AppType.kicker(context).copyWith(color: c.kit.warmOnDark)),
-                Text(widget.courseTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.pageTitle(context).copyWith(color: c.onHero)),
-                Text(_tr('dl_header_sub', 'Grades, attendance and everything you track — in one sheet'),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+                Text(widget.courseTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.pageTitle(context).copyWith(color: c.onHero)),
               ]),
             ),
             const SizedBox(width: AppSpace.xs),
@@ -330,16 +325,13 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
           ]),
           if (p.grid != null) ...[
             const SizedBox(height: AppSpace.sm),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                for (var i = 0; i < heroStats.length; i++) ...[
-                  if (i > 0) const SizedBox(width: AppSpace.xs),
-                  AppReveal(index: i, group: 'dl.stats', child: heroStats[i]),
-                ],
-                for (final w in extra) ...[const SizedBox(width: AppSpace.xs), w],
-              ]),
-            ),
+            Row(children: [
+              for (var i = 0; i < heroStats.length; i++) ...[
+                if (i > 0) const SizedBox(width: AppSpace.xs),
+                Expanded(child: AppReveal(index: i, group: 'dl.stats', child: heroStats[i])),
+              ],
+              for (final w in extra) ...[const SizedBox(width: AppSpace.xs), w],
+            ]),
           ],
         ]),
       ),
@@ -364,6 +356,7 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
   // ── tools: search, columns, history, more, how numbers look, zoom ────────
   Widget _panel(BuildContext context, DataLabProvider p) {
     final c = context.colors;
+    bool on(String key) => !AppConfig.disableList.contains(key);
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xxs, AppSpace.sm, AppSpace.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -397,7 +390,26 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
             ),
           ),
           const SizedBox(width: AppSpace.xs),
-          _ToolButton(icon: Icons.view_column_rounded, tooltip: 'dl_columns'.tr, badge: p.hiddenCount, onTap: () => showColumnsSheet(context, p)),
+          DlActionPill(icon: Icons.view_column_rounded, label: 'dl_columns'.tr, color: c.textMedium, onTap: () => showColumnsSheet(context, p)),
+        ]),
+        const SizedBox(height: AppSpace.sm),
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          if (on('data_lab.columns'))
+            AppButton.primary(
+              key: const ValueKey('dl.new_column'),
+              label: 'dl_new_column'.tr,
+              icon: Icons.add_rounded,
+              size: AppButtonSize.sm,
+              onPressed: () => showColumnEditor(context, p),
+            ),
+          if (on('data_lab.import') && p.config.allowImport)
+            DlActionPill(icon: Icons.upload_file_rounded, label: 'dl_import'.tr, color: c.textMedium, onTap: () => showImportWizard(context, p)),
+          if (on('data_lab.export') && p.config.allowExport)
+            DlActionPill(icon: Icons.ios_share_rounded, label: 'dl_export'.tr, color: c.textMedium, onTap: () => showExportSheet(context, p)),
+          if (on('data_lab.requests') && p.config.allowStudentRequests)
+            DlActionPill(icon: Icons.mark_chat_unread_rounded, label: 'dl_ask_students'.tr, color: c.textMedium, onTap: () => showRequestsSheet(context, p)),
+          if (on('data_lab.certificates') && p.config.allowCertificates)
+            DlActionPill(icon: Icons.workspace_premium_rounded, label: 'dl_certificates'.tr, color: c.textMedium, onTap: () => showCertificatesSheet(context, p)),
           _ToolButton(
             icon: Icons.push_pin_rounded,
             tooltip: _tr('dl_pinned_title', 'Pinned columns'),
@@ -623,7 +635,7 @@ class _SelectionBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                child: AppCountUp('${p.selected.length}', memoryKey: 'dl.selected',
+                child: AppCountUp(appNumber(p.selected.length), memoryKey: 'dl.selected',
                     style: AppType.bodyStrong(context).copyWith(color: appInk(context, c.primary), fontFeatures: dlTabular)),
               ),
               const SizedBox(width: AppSpace.xs),
@@ -712,7 +724,7 @@ class _ToolButton extends StatelessWidget {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs + 1, vertical: 1),
                           decoration: BoxDecoration(color: c.textDark, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                          child: Text('$badge', style: AppType.overline(context).copyWith(color: c.background, fontFeatures: dlTabular)),
+                          child: Text(appNumber(badge), style: AppType.overline(context).copyWith(color: c.background, fontFeatures: dlTabular)),
                         ),
                       ),
                   ]),
@@ -789,7 +801,7 @@ class _ZoomControl extends StatelessWidget {
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text('${(zoom * 100).round()}%',
+                child: Text(appPercent((zoom * 100).round()),
                     style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark, fontFeatures: dlTabular)),
               ),
             ),
@@ -1406,7 +1418,6 @@ class _IdentityCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final z = zoom;
     final isStudent = row.studentId != null;
     final value = switch (keyName) {
@@ -1433,9 +1444,20 @@ class _IdentityCell extends StatelessWidget {
         onSecondaryTap: () => _rowActions(context, p, row),
         child: Padding(
           padding: const EdgeInsetsDirectional.only(start: 6, end: AppSpace.xs),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: Row(children: [
+            if (isName && !empty) ...[DlAvatar(name: value, size: 30 * z), SizedBox(width: AppSpace.xs * z)],
+            Expanded(child: _identityText(context, p, row, isName: isName, empty: empty, value: value, z: z)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _identityText(BuildContext context, DataLabProvider p, DlRow row, {required bool isName, required bool empty, required String? value, required double z}) {
+    final c = context.colors;
+    return Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(
-              empty ? '—' : value,
+              empty ? '—' : value!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textDirection: isName ? null : TextDirection.ltr,
@@ -1454,10 +1476,7 @@ class _IdentityCell extends StatelessWidget {
               ] else if ((row.identifier ?? '').isNotEmpty && z >= 0.9 && !p.isFrozen(DataLabProvider.idIdentifier))
                 Text(row.identifier!, maxLines: 1, overflow: TextOverflow.ellipsis, style: dlText(10.5 * z, c: c.textLight)),
             ],
-          ]),
-        ),
-      ),
-    );
+          ]);
   }
 }
 
@@ -2605,9 +2624,19 @@ class _HeroFigure extends StatelessWidget {
 
   final String value, label;
 
-  /// A tile's width in the scrolling row.
-  static const double _width = AppTouch.min * 3;
+  @override
+  Widget build(BuildContext context) => AppHeroStat(value: value, label: label);
+}
+
+/// [AnimatedSize], or just the child under Reduce motion: a zero-length size animation starts inside layout, which the
+/// framework refuses.
+class _MaybeAnimatedSize extends StatelessWidget {
+  const _MaybeAnimatedSize({required this.duration, required this.child});
+  final Duration duration;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) => SizedBox(width: _width, child: AppHeroStat(value: value, label: label));
+  Widget build(BuildContext context) => duration == Duration.zero
+      ? child
+      : AnimatedSize(duration: duration, curve: AppMotion.curve, alignment: Alignment.topCenter, child: child);
 }

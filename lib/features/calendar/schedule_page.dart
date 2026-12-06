@@ -35,6 +35,7 @@ import 'dart:typed_data';
 
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_navigator.dart';
 import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
@@ -1194,6 +1195,33 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
     );
   }
 
+  /// A teacher's phone grid (Tea2Schedule cal / month): the white sheet's head, the range with previous / next and
+  /// Today, then the Day / Week / Month switch (the invitations are the other tab; the kinds are the hero's figures).
+  Widget _teacherPanelHead(BuildContext context, CalView view) {
+    final c = context.colors;
+    final title = calTitleFor(view, _anchor, weekFrom: _weekFrom);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          IconButton(tooltip: t('السابق', 'Previous'), onPressed: () => _shift(-1), icon: const Icon(Icons.chevron_left_rounded)),
+          IconButton(tooltip: t('التالي', 'Next'), onPressed: () => _shift(1), icon: const Icon(Icons.chevron_right_rounded)),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(child: Semantics(header: true, child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)))),
+          _TodayButton(onTap: _today, isToday: _atToday, outlined: true),
+          if (!_dept) QuickMeetingButton(icon: true, orgId: widget.orgId, api: widget.api, onDone: _refresh),
+          _MoreMenu(onRefresh: _refresh, onExport: _export),
+        ]),
+        const SizedBox(height: AppSpace.sm),
+        CalViewSwitch(view: view, views: calGridViews, onView: (v) => _go(v, _anchor), expand: true),
+      ]),
+    );
+  }
+
   Widget _toolbar(BuildContext context, CalView view, {required bool wide}) {
     final c = context.colors;
     final title = calTitleFor(view, _anchor, weekFrom: _weekFrom);
@@ -1255,7 +1283,9 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       // a student's own list: the hero carries the tabs, "+" and the More menu (Stu2Schedule)
       if (_s2 && !grid)
         const SizedBox.shrink()
-      else if (wide || tablet) _toolbar(context, view, wide: wide) else ...[
+      else if (wide || tablet) _toolbar(context, view, wide: wide)
+      else if (_t2b && grid) _teacherPanelHead(context, view)
+      else ...[
         _header(context, view),
         if (!_ownHero)
           Padding(
@@ -1295,7 +1325,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
           ),
       ],
       // on the list the chips ride with the rows ([_agenda]), so the first event stays high on a phone
-      if (!wide && !_dept && grid && (!_s2 || _filters.any))
+      if (!wide && !_dept && grid && !_t2b && (!_s2 || _filters.any))
         Padding(
           padding: EdgeInsets.only(top: tablet ? AppSpace.xs : AppSpace.xxs / 2, bottom: AppSpace.xxs),
           child: CalFilterChips(
@@ -1320,7 +1350,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
             action: IconButton(tooltip: t('أعد المحاولة', 'Try again'), onPressed: _refresh, icon: const Icon(Icons.refresh_rounded)),
           ),
         ),
-      if (pending > 0 && !wide && firstPending != null && view != CalView.agenda)
+      if (pending > 0 && !wide && !_t2b && firstPending != null && view != CalView.agenda)
         Padding(
           padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs - 2, AppSpace.md, AppSpace.xs - 2),
           child: AppBanner(
@@ -1412,7 +1442,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
     final live = [for (final e in coming) if (calIsLive(e, now, liveKeys: keys)) e];
     final ahead = [for (final e in coming) if (!live.contains(e)) e];
     final past = calPast(shown, nowUtc: now, nowWall: wall, liveKeys: keys);
-    final chips = wide || _dept
+    final chips = wide || _dept || _t2b
         ? null
         : CalBleed(
             gutter: AppSpace.md,
@@ -1490,14 +1520,14 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
           ],
           ?chips,
           CalListBar(
-            title: t('القادمة', 'Coming up'),
+            title: _t2b ? 't5_sch_upcoming'.tr : t('القادمة', 'Coming up'),
             actionKey: 'cal.past.toggle',
             actionIcon: Icons.history_rounded,
             actionLabel: t('السابقة والمنتهية', 'Past and ended'),
             onAction: _togglePast,
           ),
           for (final e in live) ...[
-            CalLiveNowCard(event: e, nowUtc: now, onTap: () => _tap(e), onJoin: () => _join(e)),
+            if (_t2b) T3LiveCard(event: e, onTap: () => _tap(e), onJoin: () => _join(e)) else CalLiveNowCard(event: e, nowUtc: now, onTap: () => _tap(e), onJoin: () => _join(e)),
             const SizedBox(height: AppSpace.sm),
           ],
         ]),
@@ -1926,10 +1956,10 @@ class T2bScheduleHero extends StatelessWidget {
       actions: [if (!wide && buttons != null) Align(alignment: AlignmentDirectional.centerStart, child: buttons)],
       bottom: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         T2bHeroFigures(stats: [
-          AppHeroStat(value: '$live', label: 't2_sch_stat_live'.tr),
-          AppHeroStat(value: '$meetings', label: 't2_sch_stat_meetings'.tr),
-          AppHeroStat(value: '$exams', label: 't2_sch_stat_exams'.tr),
-          AppHeroStat(value: '$invites', label: 't2_sch_stat_invites'.tr),
+          AppHeroStat(value: appNumber(live), label: 't2_sch_stat_live'.tr),
+          AppHeroStat(value: appNumber(meetings), label: 't2_sch_stat_meetings'.tr),
+          AppHeroStat(value: appNumber(exams), label: 't2_sch_stat_exams'.tr),
+          AppHeroStat(value: appNumber(invites), label: 't2_sch_stat_invites'.tr),
         ]),
         const SizedBox(height: AppSpace.md),
         T2bHeroPills(

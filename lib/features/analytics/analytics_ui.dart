@@ -5,6 +5,7 @@
 // Every colour comes from the theme (context.colors) — light and dark mode both work.
 library;
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -30,7 +31,7 @@ String anTr(String key, String fallback) {
 /// Translates [key] and fills `{name}` placeholders.
 String anFmt(String key, Map<String, Object?> params, [String? fallback]) {
   var out = fallback == null ? key.tr : anTr(key, fallback);
-  params.forEach((k, v) => out = out.replaceAll('{$k}', '$v'));
+  params.forEach((k, v) => out = out.replaceAll('{$k}', v is num ? appNumber(v) : '$v'));
   return out;
 }
 

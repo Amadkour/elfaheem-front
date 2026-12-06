@@ -15,6 +15,7 @@
 // course it simply has no figures and keeps its shortcuts.
 library;
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
@@ -242,11 +243,11 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
         subtitle: ready ? null : anTr('an2_sub_teacher', 'How your classes are doing'),
         stats: ready
             ? [
-                AppHeroStat(value: '${all.length}', label: 't2_an_stat_courses'.tr, onTap: _openAll),
+                AppHeroStat(value: appNumber(all.length), label: 't2_an_stat_courses'.tr, onTap: _openAll),
                 AppHeroStat(
                     value: appCompactNumber(all.fold<int>(0, (s, x) => s + x.studentsCount)),
                     label: 't2_an_stat_students'.tr),
-                AppHeroStat(value: '$risk', label: 't2_an_stat_follow'.tr),
+                AppHeroStat(value: appNumber(risk), label: 't2_an_stat_follow'.tr),
                 AppHeroStat(value: anPct(passRate), label: 't2_an_stat_pass'.tr, onTap: examsOff ? null : _openAllExams),
               ]
             : const [],
@@ -424,7 +425,7 @@ class _RingsCard extends StatelessWidget {
                     decoration: BoxDecoration(color: tones[i].color, shape: BoxShape.circle),
                   ),
                   const SizedBox(width: AppSpace.xs),
-                  Text(anPct(totals.value(metrics[i])),
+                  Text(appDigits(anPct(totals.value(metrics[i]))),
                       textDirection: TextDirection.ltr,
                       style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
                   const SizedBox(width: AppSpace.xs),
@@ -524,7 +525,7 @@ class _ClassesCard extends StatelessWidget {
                       ]);
                       final figure = SizedBox(
                         width: _figure,
-                        child: Text(anPct(r.value),
+                        child: Text(appDigits(anPct(r.value)),
                             textAlign: TextAlign.end,
                             textDirection: TextDirection.ltr,
                             style: AppType.label(context).copyWith(fontWeight: FontWeight.w600)),
@@ -880,7 +881,7 @@ class _CourseAnalyticsCard extends StatelessWidget {
         SizedBox(
           width: _metricFigure,
           child: Text(
-            anPct(v),
+            appDigits(anPct(v)),
             textAlign: TextAlign.end,
             style: AppType.row(context).copyWith(
               fontWeight: FontWeight.w600,

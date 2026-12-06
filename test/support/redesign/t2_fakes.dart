@@ -248,6 +248,7 @@ Map<String, dynamic> t2Flags() => {
           'exam_id': 7,
           'exam_name': 'اختبار الدوال الأسية',
           'title': 'وش حل المعادلة 2^(x+1) = 32 ؟',
+          'options': ['x = 4', 'x = 5', 'x = 16', 'x = 6'],
           'correct_answer': 'x = 4',
           'students_failed': 12,
           'max_wrong_tries': 4,

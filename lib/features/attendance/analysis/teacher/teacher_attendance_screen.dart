@@ -4,6 +4,7 @@
 // Save sends the changes. Teacher pages use the restrained motion only (M9 presses, M10 figures).
 library;
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -281,7 +282,7 @@ class _ManualStat extends StatelessWidget {
         decoration: BoxDecoration(
             color: tint, borderRadius: AppRadius.cardAll, border: Border.all(color: tone.withValues(alpha: 0.35), width: AppBorder.hairline)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text('$value', style: AppType.figureLarge(context).copyWith(color: ink)),
+          Text(appNumber(value), style: AppType.figureLarge(context).copyWith(color: ink)),
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: ink)),
         ]),
       ),
@@ -304,7 +305,7 @@ class _StudentTile extends StatelessWidget {
     // absent: a soft wash of the danger tint (the reference), present: the plain card
     final surface = present ? c.cardBg : Color.lerp(c.cardBg, appTintOn(context, c.danger), .55)!;
     final meta = student.durationMinutes != null
-        ? attT('t1_cl_duration_min', args: {'n': '${student.durationMinutes}'})
+        ? attT('t1_cl_duration_min', args: {'n': appNumber(student.durationMinutes ?? 0)})
         : (present ? '' : attT('t1_cl_no_show'));
     return AnimatedContainer(
       duration: AppMotion.of(context).fast,
