@@ -8,6 +8,7 @@ import 'package:flutter_education_app/features/records/records_api.dart';
 import 'package:flutter_education_app/features/records/records_page.dart';
 import 'package:flutter_education_app/features/records/records_student_parts.dart';
 import 'package:flutter_education_app/features/sessions/material/components/lesson_material_view.dart';
+import 'package:flutter_education_app/features/sessions/material/lesson_material_page.dart' show LessonHelpCard;
 import 'package:flutter_education_app/features/sessions/video/vod_player_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -49,6 +50,29 @@ void main() {
         ),
       );
     }
+  });
+
+  testWidgets('listening without a picture: the audio stage', (t) async {
+    await expectNoLayoutErrors(t, () => const AppAreaScope(area: AppArea.learn, child: VodAudioStage()));
+    await expectNoLayoutErrors(
+      t,
+      () => const AppAreaScope(area: AppArea.learn, child: SizedBox(height: 220, child: VodAudioStage(below: Text('720p')))),
+    );
+  });
+
+  testWidgets('lesson side: help card with both rows and with the assistant only', (t) async {
+    await expectNoLayoutErrors(
+      t,
+      () => AppAreaScope(
+        area: AppArea.learn,
+        child: SingleChildScrollView(
+          child: Column(children: [
+            LessonHelpCard(teacherName: 'أ. ماجد الشهري', onAskTeacher: () {}, onAskAssistant: () {}),
+            LessonHelpCard(onAskAssistant: () {}),
+          ]),
+        ),
+      ),
+    );
   });
 
   testWidgets('private course code: typing, wrong, locked', (t) async {

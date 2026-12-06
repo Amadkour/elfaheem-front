@@ -104,15 +104,8 @@ Widget sbLessonView({LessonQuizState quiz = LessonQuizState.start}) => Builder(b
 
 /// The lesson player page around a stand-in stage (no video controller in a test).
 Widget sbPlayerPage({required bool wide, Widget? stage}) => Builder(builder: (context) {
-      final c = context.colors;
       final w = MediaQuery.sizeOf(context).width;
-      final box = stage ??
-          ColoredBox(
-            color: c.kit.deep,
-            child: Center(
-              child: Text(_t('لو٢ ٨ = ٣', 'log2 8 = 3'), style: AppType.headline(context).copyWith(color: c.onHero)),
-            ),
-          );
+      final box = stage ?? sbStage();
       final isWide = wide && w >= 1000;
       return VodLessonLayout(
         wide: isWide,
@@ -134,5 +127,37 @@ Widget sbPlayerPage({required bool wide, Widget? stage}) => Builder(builder: (co
           VodLessonEntry(number: 10, title: _t('حل المعادلات الأسية', 'Solving exponential equations'), state: VodLessonState.locked, caption: _t('حصة الأحد', 'Sunday class'), badge: '50:00'),
           VodLessonEntry(number: 11, title: _t('اختبار الوحدة الثانية', 'Unit 2 test'), state: VodLessonState.locked, caption: _t('الخميس', 'Thursday'), badge: _t('٢٠ سؤال', '20 questions')),
         ]),
+      );
+    });
+
+/// A stand-in for the playing video (no controller in a test): the design's board on the learn glow.
+Widget sbStage() => Builder(builder: (context) {
+      final c = context.colors;
+      return AppAreaScope(
+        area: AppArea.learn,
+        child: Builder(builder: (context) {
+          final set = AppAreaScope.of(context);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(0.6, -1),
+                radius: 1.4,
+                colors: [set.heroA, set.heroMid, set.heroEnd],
+              ),
+            ),
+            child: FractionallySizedBox(
+              widthFactor: 0.86,
+              heightFactor: 0.68,
+              alignment: const Alignment(0, -0.6),
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.nav)),
+                child: Center(
+                  child: Text(_t('لو٢ ٨ = ٣', 'log2 8 = 3'),
+                      style: AppType.headline(context).copyWith(color: c.kit.ink, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ),
+          );
+        }),
       );
     });

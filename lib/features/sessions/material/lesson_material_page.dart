@@ -13,13 +13,18 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent, KitTone;
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly;
 import 'package:flutter_education_app/features/courses/student/details/course_detail_provider.dart';
 import 'package:flutter_education_app/features/courses/student/details/session_exam_gate.dart' show SessionExamGate;
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_provider.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
+import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistant;
+import 'package:flutter_education_app/features/rag/chat/assistant_page_context.dart' show openAssistantForPage;
 import 'package:flutter_education_app/features/sessions/material/components/session_material_grid.dart';
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
@@ -118,13 +123,25 @@ class _LessonMaterialPageState extends State<LessonMaterialPage> {
             padding: const EdgeInsets.only(top: AppSpace.md),
             child: RateLater(type: RateType.session, sourceId: '${s.id}', rateSummary: s.rateSummary, labelKey: 'session_rate_it'),
           );
-    final side = next == null
+    final help = LessonHelpCard(
+      onAskAssistant: AppAssistant.availableFor(context)
+          ? () => openAssistantForPage(context, pageId: 'lesson', pageTitle: s.name)
+          : null,
+    );
+    final sideCards = [
+      if (next != null)
+        LessonNextCard(
+          number: next.$2,
+          title: next.$1.name,
+          open: cd?.isSessionUnlockedById(next.$1.id) ?? false,
+        ),
+      if (help.hasAny) help,
+    ];
+    final side = sideCards.isEmpty
         ? null
-        : LessonNextCard(
-            number: next.$2,
-            title: next.$1.name,
-            open: cd?.isSessionUnlockedById(next.$1.id) ?? false,
-          );
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, w) in sideCards.indexed) ...[if (i > 0) AppSpace.gapMd, w],
+          ]);
     final main = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [content, ?rating]);
 
     return BasePage(
@@ -142,7 +159,6 @@ class _LessonMaterialPageState extends State<LessonMaterialPage> {
                 kicker: title,
                 title: s.name,
                 subtitle: lessonContentLine(materials, exam: hasExam),
-                icon: Icons.play_lesson_outlined,
                 wipe: false,
               ),
               body: Padding(
@@ -193,4 +209,90 @@ class LessonNextCard extends StatelessWidget {
           dense: true,
         ),
       );
+}
+
+/// "هل توقفت عند شيء؟": the ways to ask for help from the lesson (.l1-tool rows). Each row is left out when its
+/// callback is null; the card is drawn only when at least one is there.
+class LessonHelpCard extends StatelessWidget {
+  const LessonHelpCard({super.key, this.teacherName, this.onAskTeacher, this.onAskAssistant});
+
+  final String? teacherName;
+  final VoidCallback? onAskTeacher;
+  final VoidCallback? onAskAssistant;
+
+  bool get hasAny => onAskTeacher != null || onAskAssistant != null;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = context.colors.kit;
+    final teacher = (teacherName ?? '').trim();
+    return AppCard(
+      title: 'sb_learn_stuck'.tr,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (onAskTeacher != null)
+          LessonToolRow(
+            icon: Icons.chat_bubble_outline_rounded,
+            tone: kit.accent(AppAccent.pink),
+            label: teacher.isEmpty ? 'sb_learn_ask_teacher'.tr.replaceAll('{name}', '').trim() : 'sb_learn_ask_teacher'.tr.replaceAll('{name}', teacher),
+            onTap: onAskTeacher!,
+          ),
+        if (onAskTeacher != null && onAskAssistant != null) AppSpace.gapSm,
+        if (onAskAssistant != null)
+          LessonToolRow(
+            icon: Icons.auto_awesome_outlined,
+            tone: kit.accent(AppAccent.grape),
+            label: 'sb_learn_ask_ai'.tr,
+            onTap: onAskAssistant!,
+          ),
+      ]),
+    );
+  }
+}
+
+/// One help row (.l1-tool): a 40 px tinted icon box and a bold label on the well, 1.5 px line, radius 16.
+class LessonToolRow extends StatelessWidget {
+  const LessonToolRow({super.key, required this.icon, required this.tone, required this.label, required this.onTap});
+
+  final IconData icon;
+  final KitTone tone;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = context.colors.kit;
+    return AppJelly(
+      wide: true,
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: kit.well,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.nav),
+            side: BorderSide(color: kit.line, width: AppBorder.strong),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppTouch.primary + AppBorder.focus),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                child: Row(children: [
+                  AppIconBox(icon: icon, tone: tone, size: AppSpace.xl + AppSpace.xs),
+                  AppSpace.gapSm,
+                  Expanded(
+                    child: Text(label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

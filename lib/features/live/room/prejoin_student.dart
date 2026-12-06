@@ -18,20 +18,23 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/live/room/prejoin_layout.dart'
     show PreJoinDevice, PreJoinIssue, kPreJoinWideBreakpoint;
 import 'package:flutter_education_app/features/live/room/student/student_live_parts.dart';
 
 /// The class card's width on a wide window.
-const double kStudentPreJoinPanel = 380;
+const double kStudentPreJoinPanel = 400;
 
 /// The self card's shape.
 const double _kSelfAspectPhone = 16 / 9;
-const double _kSelfAspectWide = 4 / 3;
+const double _kSelfAspectWide = 16 / 10;
 
 /// The avatar in the self card and the teacher's in the class card.
 const double _kSelfAvatar = 96;
-const double _kTeacherAvatar = 78;
+const double _kSelfAvatarWide = 150;
+const double _kTeacherAvatar = 96;
+const double _kTeacherAvatarPhone = 76;
 
 class StudentPreJoinLayout extends StatelessWidget {
   const StudentPreJoinLayout({
@@ -59,7 +62,14 @@ class StudentPreJoinLayout extends StatelessWidget {
     this.onMicChanged,
     this.onCamChanged,
     this.phoneSlot,
+    this.waiting = false,
+    this.onCancelWait,
   });
+
+  /// Stu1Learn wait=1: the join was asked and the teacher has not let the student in yet. The class card shows the
+  /// teacher inside spreading rings, "ننتظر أن يُدخلك …" and Cancel ([onCancelWait]) in place of the join button.
+  final bool waiting;
+  final VoidCallback? onCancelWait;
 
   /// The lesson ("الدوال الأسية"); the class card reads "lesson مع teacher".
   final String lessonTitle;
@@ -152,6 +162,7 @@ class StudentPreJoinLayout extends StatelessWidget {
 
   Widget _selfCard(double aspect) => _SelfCard(
         aspect: aspect,
+        avatar: aspect == _kSelfAspectWide ? _kSelfAvatarWide : _kSelfAvatar,
         userName: userName,
         preview: camOn ? preview : null,
         micOn: micOn,
@@ -256,6 +267,8 @@ class StudentPreJoinLayout extends StatelessWidget {
         userName: userName,
         busy: busy,
         onJoin: onJoin,
+        waiting: waiting,
+        onCancelWait: onCancelWait,
       );
 }
 
@@ -280,7 +293,9 @@ class _Header extends StatelessWidget {
               Semantics(
                 header: true,
                 child: Text('sb_live_ready'.tr,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.section(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
               ),
               Text(
                 classLine ?? 'sb_live_live_class'.tr,
@@ -293,7 +308,10 @@ class _Header extends StatelessWidget {
         ),
         if (startedMinutes != null) ...[
           const SizedBox(width: AppSpace.sm),
-          Flexible(child: StudentLiveStartedPill(minutes: startedMinutes!)),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppWidth.chip),
+            child: StudentLiveStartedPill(minutes: startedMinutes!),
+          ),
         ],
       ],
     );
@@ -301,9 +319,17 @@ class _Header extends StatelessWidget {
 }
 
 class _SelfCard extends StatelessWidget {
-  const _SelfCard({required this.aspect, required this.userName, required this.preview, required this.micOn, this.micLevel});
+  const _SelfCard({
+    required this.aspect,
+    required this.avatar,
+    required this.userName,
+    required this.preview,
+    required this.micOn,
+    this.micLevel,
+  });
 
   final double aspect;
+  final double avatar;
   final String userName;
   final Widget? preview;
   final bool micOn;
@@ -318,7 +344,8 @@ class _SelfCard extends StatelessWidget {
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.block),
+          borderRadius: BorderRadius.circular(AppRadius.block + AppBorder.focus),
+          boxShadow: [BoxShadow(color: c.kit.deep.withValues(alpha: 0.7), blurRadius: AppSpace.xxxl - AppSpace.xxs, offset: const Offset(0, AppSpace.ml), spreadRadius: -AppSpace.ml)],
           gradient: LinearGradient(
             begin: AlignmentDirectional.topStart,
             end: AlignmentDirectional.bottomEnd,
@@ -332,16 +359,16 @@ class _SelfCard extends StatelessWidget {
             if (preview != null)
               preview!
             else
-              Center(child: StudentLiveAvatar(name: userName, self: true, ring: true, size: _kSelfAvatar)),
+              Center(child: StudentLiveAvatar(name: userName, self: true, ring: true, size: avatar)),
             PositionedDirectional(
               top: AppSpace.md,
-              end: AppSpace.md,
+              start: AppSpace.md,
               child: _GlassPill(child: Text('sb_live_you'.tr,
                   style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600))),
             ),
             PositionedDirectional(
               bottom: AppSpace.md,
-              end: AppSpace.md,
+              start: AppSpace.md,
               child: _GlassPill(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -461,8 +488,12 @@ class StudentClassCard extends StatelessWidget {
     required this.busy,
     required this.onJoin,
     this.teacherName,
+    this.waiting = false,
+    this.onCancelWait,
   });
 
+  final bool waiting;
+  final VoidCallback? onCancelWait;
   final String lessonTitle;
   final String? teacherName;
   final String userName;
@@ -474,46 +505,101 @@ class StudentClassCard extends StatelessWidget {
     final c = context.colors;
     final teacher = (teacherName ?? '').trim();
     final line = teacher.isEmpty ? lessonTitle : sbLiveTr('sb_live_with', {'lesson': lessonTitle, 'teacher': teacher});
-    return Container(
-      padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.md),
-      decoration: BoxDecoration(
-        color: c.kit.deep.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(AppRadius.block),
-        border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
-      ),
-      child: Column(
-        children: [
-          AppBreathe(
-            color: c.kit.warmOnDark,
-            child: StudentLiveAvatar(name: teacher.isEmpty ? lessonTitle : teacher, size: _kTeacherAvatar),
-          ),
+    final phone = MediaQuery.sizeOf(context).width < kPreJoinWideBreakpoint;
+    final avatar = phone ? _kTeacherAvatarPhone : _kTeacherAvatar;
+    final who = teacher.isEmpty ? lessonTitle : teacher;
+    final List<Widget> body;
+    if (waiting) {
+      // .l1-wait: three rings spreading from the teacher (still under Reduce motion: drawn at rest)
+      final box = phone ? AppDashSize.courseTile * 0.55 : AppDashSize.ring * 2;
+      body = [
+        SizedBox.square(
+          dimension: box,
+          child: Stack(alignment: Alignment.center, children: [
+            for (final f in const [1.0, 0.82, 0.64])
+              Container(
+                width: box * f,
+                height: box * f,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.kit.warm.withValues(alpha: 0.55 * f * f), width: AppBorder.focus),
+                ),
+              ),
+            StudentLiveAvatar(name: who, size: avatar),
+          ]),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Text(
+          teacher.isEmpty ? 'sb_live_wait_title_plain'.tr : 'sb_live_wait_title'.tr.replaceAll('{teacher}', teacher),
+          textAlign: TextAlign.center,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: AppType.headline(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: AppSpace.xs),
+        Text('sb_live_wait_line'.tr,
+            textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.onHeroMuted)),
+        if (onCancelWait != null) ...[
           const SizedBox(height: AppSpace.md),
-          Text('sb_live_class_on'.tr, style: AppType.kicker(context).copyWith(color: c.kit.warmOnDark)),
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            line,
-            textAlign: TextAlign.center,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: AppType.headline(context).copyWith(color: c.onHero),
-          ),
-          const SizedBox(height: AppSpace.md),
-          AppButton.hot(
-            label: 'sb_live_join'.tr,
-            trailingIcon: Icons.arrow_forward_rounded,
-            size: AppButtonSize.lg,
-            expand: true,
-            busy: busy,
-            onPressed: onJoin,
-          ),
-          const SizedBox(height: AppSpace.sm),
-          Text(
-            sbLiveTr('sb_live_as', {'name': userName}),
-            textAlign: TextAlign.center,
-            style: AppType.meta(context).copyWith(color: c.onHeroMuted),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: onCancelWait,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: c.onHero,
+                minimumSize: const Size(0, AppTouch.primary),
+                shape: const StadiumBorder(),
+                side: BorderSide(color: c.onHero.withValues(alpha: 0.3), width: AppBorder.strong),
+              ),
+              child: Text(t('إلغاء', 'Cancel'), style: AppType.section(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+            ),
           ),
         ],
+      ];
+    } else {
+      body = [
+        AppBreathe(
+          color: c.kit.warmOnDark,
+          child: StudentLiveAvatar(name: who, size: avatar),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Text('sb_live_class_on'.tr, style: AppType.kicker(context).copyWith(color: c.kit.warmOnDark)),
+        const SizedBox(height: AppSpace.xxs),
+        Text(
+          line,
+          textAlign: TextAlign.center,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: AppType.headline(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: AppSpace.md),
+        AppButton.hot(
+          label: 'sb_live_join'.tr,
+          trailingIcon: Icons.arrow_forward_rounded,
+          size: AppButtonSize.lg,
+          expand: true,
+          busy: busy,
+          onPressed: onJoin,
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Text(
+          sbLiveTr('sb_live_as', {'name': userName}),
+          textAlign: TextAlign.center,
+          style: AppType.meta(context).copyWith(color: c.onHeroMuted),
+        ),
+      ];
+    }
+    // .l1-pjc: white 7 % glass, 1 px white 14 %, radius 26, 28 / 24 padding (20 / 16 on a phone)
+    return Container(
+      padding: phone
+          ? const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.ml)
+          : const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.xl - AppSpace.xxs),
+      decoration: BoxDecoration(
+        color: c.onHero.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(AppRadius.block + AppBorder.focus),
+        border: Border.all(color: c.onHero.withValues(alpha: 0.14), width: AppBorder.hairline),
       ),
+      child: Column(children: body),
     );
   }
 }

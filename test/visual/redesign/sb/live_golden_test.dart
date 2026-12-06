@@ -22,7 +22,9 @@ import '../kit_golden_harness.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
-Widget _prejoin() => StudentPreJoinLayout(
+Widget _prejoin({bool waiting = false}) => StudentPreJoinLayout(
+      waiting: waiting,
+      onCancelWait: () {},
       lessonTitle: _t('الدوال الأسية', 'Exponential functions'),
       teacherName: _t('أ. ماجد الشهري', 'Mr Majed Alshehri'),
       userName: _t('فيصل العنزي', 'Faisal Alanazi'),
@@ -173,6 +175,11 @@ void main() {
 
   testWidgets('prejoin', (t) async {
     await kitRender(t, 'sb_live_prejoin', _prejoin, storage: storage, modes: const [false], grow: false);
+  });
+
+  testWidgets('prejoin waiting', (t) async {
+    await kitRender(t, 'sb_live_prejoin_wait', () => _prejoin(waiting: true),
+        storage: storage, modes: const [false], langs: const ['ar'], grow: false);
   });
 
   testWidgets('room', (t) async {

@@ -1,12 +1,15 @@
 // Pure pieces of the course video player (no VideoPlayerController): resume logic, playlist helpers and the
 // overlay widgets (next-up card, lecture list, resume chip, volume/brightness HUD, captions, skeleton).
 // Kept apart from video_player_screen.dart so they can be layout-tested without a platform player.
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -120,7 +123,7 @@ class VodNextUpCard extends StatelessWidget {
     required this.seconds,
     required this.onPlay,
     required this.onCancel,
-    this.maxWidth = 360,
+    this.maxWidth = 480,
     this.total = 5,
   });
 
@@ -138,70 +141,97 @@ class VodNextUpCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = seconds;
     final c = context.colors;
-    // Stu1Learn mode=end: the seconds in a draining ring, "the next lesson in 5 seconds", its name, the forward
-    // button and Cancel; once cancelled only the name and Play now stay.
+    // Stu1Learn mode=end (.l1-upc): a glass card (white 8 %, 1 px white 16 %, radius 22, 18 padding): the seconds in a
+    // draining 64 px ring at the start, then "the next lesson in 5 seconds", its name and the two buttons; on a narrow
+    // stage the pieces stack and centre. Once cancelled only the name and Play now stay.
+    return LayoutBuilder(builder: (context, box) => _card(context, s, c, math.min(maxWidth, box.maxWidth) < AppWidth.strip));
+  }
+
+  Widget _card(BuildContext context, int? s, ThemeConfigProvider c, bool narrow) {
+    final ring = s == null
+        ? null
+        : SizedBox.square(
+            dimension: narrow ? AppTouch.min : AppDashSize.disc,
+            child: Stack(alignment: Alignment.center, children: [
+              Positioned.fill(
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 1, end: total <= 0 ? 0 : ((s - 1) / total).clamp(0.0, 1.0).toDouble()),
+                  duration: AppMotion.of(context).off ? Duration.zero : const Duration(seconds: 1),
+                  builder: (_, v, _) => CircularProgressIndicator(
+                    value: v,
+                    strokeWidth: AppSpace.xxs + 1,
+                    strokeCap: StrokeCap.round,
+                    color: c.kit.hotB,
+                    backgroundColor: VodInk.ink(0.18),
+                  ),
+                ),
+              ),
+              Text(appDigits('$s'),
+                  style: vodText(AppType.section(context)).copyWith(fontWeight: FontWeight.w700, fontFeatures: vodTabular)),
+            ]),
+          );
+    final caption = s != null
+        ? 'sb_learn_player_next_in'.tr.replaceAll('{n}', appDigits(countText(s,
+            ar1: 'ثانية', ar2: 'ثانيتين', arFew: '{n} ثواني', arMany: '{n} ثانية', en1: '1 second', en: '{n} seconds')))
+        : t('التالي', 'Up next');
+    final buttons = Wrap(
+      spacing: AppSpace.xs,
+      runSpacing: AppSpace.xs,
+      alignment: narrow ? WrapAlignment.center : WrapAlignment.start,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        AppButton.hot(label: 'sb_learn_player_play_now'.tr, size: AppButtonSize.sm, onPressed: onPlay),
+        if (s != null)
+          TextButton(
+            onPressed: onCancel,
+            style: TextButton.styleFrom(
+              foregroundColor: VodInk.textHigh,
+              minimumSize: const Size(AppTouch.min, AppTouch.min - AppSpace.xs - AppBorder.focus),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              shape: StadiumBorder(side: BorderSide(color: VodInk.ink(0.3), width: AppBorder.strong)),
+            ),
+            child: Text(t('إلغاء', 'Cancel'), style: vodText(AppType.label(context)).copyWith(fontWeight: FontWeight.w700)),
+          ),
+      ],
+    );
+    final text = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: narrow ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      children: [
+        Text(caption, textAlign: narrow ? TextAlign.center : TextAlign.start, style: vodText(AppType.meta(context), VodInk.textMid)),
+        const SizedBox(height: AppSpace.xxs),
+        Text(next.name,
+            textAlign: narrow ? TextAlign.center : TextAlign.start,
+            style: vodText(AppType.section(context)).copyWith(fontWeight: FontWeight.w700),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis),
+        const SizedBox(height: AppSpace.xs),
+        buttons,
+      ],
+    );
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: DecoratedBox(
-        decoration: vodGlass(radius: AppRadius.block, alpha: 0.8, lifted: true),
+        decoration: BoxDecoration(
+          // white 8 % over the dimmed stage; without the design's backdrop blur (D4) it sits on a deep base so the
+          // picture under it never reads through the text
+          color: Color.alphaBlend(VodInk.ink(0.08), VodInk.shade(0.85)),
+          borderRadius: BorderRadius.circular(AppRadius.block - AppBorder.focus),
+          border: Border.all(color: VodInk.ink(0.16), width: AppBorder.hairline),
+        ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.block),
+          borderRadius: BorderRadius.circular(AppRadius.block - AppBorder.focus),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpace.md),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              if (s != null) ...[
-                SizedBox.square(
-                  dimension: AppDashSize.ring - AppSpace.xxs,
-                  child: Stack(alignment: Alignment.center, children: [
-                    Positioned.fill(
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 1, end: total <= 0 ? 0 : ((s - 1) / total).clamp(0.0, 1.0).toDouble()),
-                        duration: AppMotion.of(context).off ? Duration.zero : const Duration(seconds: 1),
-                        builder: (_, v, _) => CircularProgressIndicator(
-                          value: v,
-                          strokeWidth: AppSpace.xxs + AppSpace.xxs / 2,
-                          color: c.kit.hotB,
-                          backgroundColor: VodInk.ink(0.14),
-                        ),
-                      ),
-                    ),
-                    Text(appDigits('$s'), style: vodText(AppType.figureLarge(context)).copyWith(fontFeatures: vodTabular)),
+            padding: EdgeInsets.all(narrow ? AppSpace.sm : AppSpace.md + AppBorder.focus),
+            child: narrow
+                ? Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (ring != null) ...[ring, const SizedBox(height: AppSpace.xs)],
+                    text,
+                  ])
+                : Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (ring != null) ...[ring, const SizedBox(width: AppSpace.md + AppBorder.focus)],
+                    Flexible(child: text),
                   ]),
-                ),
-                const SizedBox(height: AppSpace.sm),
-                Text(
-                  'sb_learn_player_next_in'.tr.replaceAll('{n}', appDigits(countText(s,
-                      ar1: 'ثانية', ar2: 'ثانيتين', arFew: '{n} ثواني', arMany: '{n} ثانية', en1: '1 second', en: '{n} seconds'))),
-                  textAlign: TextAlign.center,
-                  style: vodText(AppType.label(context), VodInk.textMid),
-                ),
-              ] else
-                Text(t('التالي', 'Up next'), style: vodText(AppType.label(context), VodInk.textMid)),
-              const SizedBox(height: AppSpace.xs),
-              Text(next.name,
-                  textAlign: TextAlign.center, style: vodText(AppType.section(context)), maxLines: 2, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: AppSpace.md),
-              Wrap(
-                spacing: AppSpace.xs,
-                runSpacing: AppSpace.xs,
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  AppButton.hot(label: 'sb_learn_player_play_now'.tr, onPressed: onPlay),
-                  if (s != null)
-                    TextButton(
-                      onPressed: onCancel,
-                      style: TextButton.styleFrom(
-                        foregroundColor: VodInk.textMid,
-                        minimumSize: const Size(AppTouch.min, AppTouch.min),
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-                        shape: StadiumBorder(side: BorderSide(color: VodInk.ink(0.3), width: AppBorder.strong)),
-                      ),
-                      child: Text(t('إلغاء', 'Cancel'), style: vodText(AppType.label(context))),
-                    ),
-                ],
-              ),
-            ]),
           ),
         ),
       ),
@@ -899,5 +929,99 @@ class VodActionButton extends StatelessWidget {
       label: showLabel ? a.label : null,
       onTap: a.onTap,
     );
+  }
+}
+
+// ── Listening without a picture ─────────────────────────────────────────────
+
+/// Stu1Learn mode=audio (.l1-aud): the stage in the learn area's deep glow, a colour disc with a dark hole, a row of
+/// equaliser bars and "تستمع إلى الدرس بالصوت فقط". [below] sits under the line (the stream's pill). On a short
+/// stage the disc shrinks and the line goes.
+class VodAudioStage extends StatelessWidget {
+  const VodAudioStage({super.key, this.below, this.scale});
+
+  final Widget? below;
+
+  /// The disc's breathing (the player's pulse); null: still.
+  final Animation<double>? scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final kit = c.kit;
+    final set = AppAreaScope.of(context);
+    return LayoutBuilder(builder: (context, box) {
+      final small = box.maxHeight < 300 || box.maxWidth < 420;
+      final disc = small ? AppDashSize.disc : AppDashSize.ring * 2 + AppSpace.md + AppBorder.focus;
+      final hole = disc * 0.32;
+      Widget discW = Container(
+        width: disc,
+        height: disc,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: SweepGradient(colors: [
+            kit.warm,
+            kit.live.color,
+            kit.accent(AppAccent.grape).color,
+            kit.accent(AppAccent.pink).color,
+            kit.accent(AppAccent.sun).color,
+            kit.warm,
+          ]),
+          boxShadow: [BoxShadow(color: kit.warm.withValues(alpha: 0.35), blurRadius: AppSpace.xxxl - AppSpace.xxs)],
+        ),
+        child: Center(
+          child: Container(
+            width: hole,
+            height: hole,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: VodInk.letterbox,
+              border: Border.all(color: VodInk.ink(0.2), width: small ? AppBorder.line : AppSpace.xs - AppBorder.focus),
+            ),
+          ),
+        ),
+      );
+      if (scale != null) discW = ScaleTransition(scale: scale!, child: discW);
+      const bars = [0.35, 0.8, 0.5, 1.0, 0.45, 0.7, 0.3, 0.9, 0.55, 0.4, 0.75, 0.3];
+      final barH = small ? AppIconSize.md : AppSpace.xl - AppSpace.xxs;
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(0, -0.2),
+            radius: 0.9,
+            colors: [Color.lerp(set.heroMid, VodInk.letterbox, 0.35)!, VodInk.letterbox],
+          ),
+        ),
+        child: Center(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              discW,
+              SizedBox(height: small ? AppSpace.xs : AppSpace.md + AppBorder.focus),
+              ExcludeSemantics(
+                child: SizedBox(
+                  height: barH,
+                  child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    for (final (i, h) in bars.indexed) ...[
+                      if (i > 0) const SizedBox(width: AppSpace.xxs),
+                      Container(
+                        width: AppSpace.xxs,
+                        height: barH * h,
+                        decoration: BoxDecoration(color: kit.warmOnDark, borderRadius: BorderRadius.circular(AppBorder.focus)),
+                      ),
+                    ],
+                  ]),
+                ),
+              ),
+              if (!small) ...[
+                const SizedBox(height: AppSpace.md + AppBorder.focus),
+                Text('sb_learn_player_audio_line'.tr,
+                    textAlign: TextAlign.center, style: vodText(AppType.section(context)).copyWith(fontWeight: FontWeight.w700)),
+              ],
+              if (below != null) ...[const SizedBox(height: AppSpace.sm), below!],
+            ]),
+          ),
+        ),
+      );
+    });
   }
 }
