@@ -1064,7 +1064,7 @@ class ExamOptionTile extends StatelessWidget {
   static const double _ringSize = AppSpace.lg + AppSpace.xxs;
 
   /// From this row width the ring at the end is drawn (below it the letter box carries the check).
-  static const double _wideFrom = AppTouch.min * 7;
+  static const double _wideFrom = AppTouch.min * 5;
 
   @override
   Widget build(BuildContext context) {
@@ -1457,7 +1457,7 @@ class ExamSubmitSheet extends StatelessWidget {
       LayoutBuilder(builder: (context, box) {
         final yes = AppButton.hot(key: const ValueKey('exam.submit.confirm'), label: t('نعم، سلّم', 'Yes, hand in'), expand: true, onPressed: () => Navigator.pop(context, true));
         final back = AppButton.secondary(label: t('العودة إلى الأسئلة', 'Back to the questions'), expand: true, onPressed: () => Navigator.pop(context, false));
-        if (box.maxWidth < AppTouch.min * 7 * MediaQuery.textScalerOf(context).scale(1)) {
+        if (box.maxWidth < AppTouch.min * 5.5 * MediaQuery.textScalerOf(context).scale(1)) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [yes, AppSpace.gapXs, back]);
         }
         return Row(children: [Expanded(flex: 3, child: yes), const SizedBox(width: AppSpace.sm), Expanded(flex: 2, child: back)]);

@@ -272,9 +272,7 @@ class ScFlaggedCard extends StatelessWidget {
               textDirection: Helpers.textDirOf(text),
               style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600)),
         );
-    return AppCard(
-      variant: AppCardVariant.flat,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           _Dot(color: sub.tone.color),
           const SizedBox(width: AppSpace.xs),
@@ -303,13 +301,55 @@ class ScFlaggedCard extends StatelessWidget {
         if (onGotIt != null) ...[
           const SizedBox(height: AppSpace.xs),
           Align(
-            alignment: AlignmentDirectional.centerEnd,
+            alignment: AlignmentDirectional.centerStart,
             child: AppButton.ghost(label: 'sc_review_got_it'.tr, icon: Icons.check_rounded, onPressed: onGotIt, size: AppButtonSize.sm),
           ),
         ],
+      ]);
+    // Stu2Exams: a framed card with a tinted corner in the subject's colour
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.cardWide),
+        border: Border.all(color: c.kit.line, width: AppBorder.strong),
+      ),
+      child: Stack(children: [
+        PositionedDirectional(
+          top: 0,
+          end: 0,
+          child: ExcludeSemantics(
+            child: ClipPath(
+              clipper: _CornerClip(Directionality.of(context)),
+              child: SizedBox(width: AppSpace.xxl + AppSpace.md, height: AppSpace.xxl + AppSpace.md, child: ColoredBox(color: sub.tone.tint)),
+            ),
+          ),
+        ),
+        Padding(padding: const EdgeInsets.all(AppSpace.md), child: body),
       ]),
     );
   }
+}
+
+/// The right-angled corner at the card's start edge (the triangle's square corner touches the top-start corner).
+class _CornerClip extends CustomClipper<Path> {
+  const _CornerClip(this.dir);
+  final TextDirection dir;
+
+  @override
+  Path getClip(Size size) {
+    final rtl = dir == TextDirection.rtl;
+    final right = rtl ? 0.0 : size.width;
+    final left = rtl ? size.width : 0.0;
+    return Path()
+      ..moveTo(right, 0)
+      ..lineTo(left, 0)
+      ..lineTo(right, size.height)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(_CornerClip old) => old.dir != dir;
 }
 
 // ── The run: one flash card at a time ───────────────────────────────────────────────────────────────────────────────

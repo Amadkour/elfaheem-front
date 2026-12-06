@@ -52,7 +52,7 @@ void main() {
             'visible': true, 'state': 'graded', 'score': 44, 'max_score': 50, 'percentage': 88, 'passed': true,
             'answers': [
               {'question_id': 1, 'position': 1, 'type': 'mcq', 'prompt': 'إذا كانت د(س) = ٢^س، فما قيمة د(٣)؟', 'your_answer': '٨', 'score': 2, 'max': 2},
-              {'question_id': 2, 'position': 2, 'type': 'true_false', 'prompt': 'الدالة ص = (٠٫٥)^س تزايدية.', 'your_answer': true, 'score': 0, 'max': 1},
+              {'question_id': 2, 'position': 2, 'type': 'true_false', 'prompt': 'الدالة ص = (٠٫٥)^س تزايدية.', 'your_answer': true, 'correct_answer': false, 'score': 0, 'max': 1},
               {'question_id': 3, 'position': 3, 'type': 'mcq', 'prompt': 'حل المعادلة ٣^س = ٨١', 'your_answer': 'س = ٤', 'score': 2, 'max': 2},
             ],
           },
