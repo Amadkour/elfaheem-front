@@ -63,7 +63,7 @@ import 'package:flutter_education_app/features/home/teacher/dashboard/Teacher_da
 import 'package:flutter_education_app/features/home/student/home_live.dart' show joinHomeLiveRoom;
 import 'package:flutter_education_app/features/home/teacher/t1_home_parts.dart';
 import 'package:flutter_education_app/features/home/teacher/t1_home_cards.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/features/teachers/teacher_onboarding.dart' show TeacherHubPage;
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_screen.dart' show TeacherTransfersScreen;
 import 'package:flutter_education_app/features/live/meeting_links_page.dart' show openMeetingLinks, kMeetingLinksFeatureKey;
@@ -577,14 +577,23 @@ class TeacherGreeting extends StatelessWidget {
             ? null
             : Text(subtitle!, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.onHeroMuted));
         if (!phone) {
-          // Tea1Home web: the greeting line, the headline and the day on the start side; the meeting links and Go live
-          // at the end, the switcher under them
-          final cta = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            ...actions,
-            ?secondary,
-            if (goLive != null) IntrinsicWidth(child: goLive!),
-          ]);
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // Tea1Home web (`.k-row` align flex-end, gap 18): the greeting line, the headline and the day on the start
+          // side; ONE button group at the end, level with the day line: [the workspace pill] · the meeting links (glass)
+          // · Go live (the live gradient). The workspace pill joins the group the way the student greeting carries it.
+          final cta = Wrap(
+            spacing: AppSpace.xs + AppSpace.xxs / 2,
+            runSpacing: AppSpace.xs,
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ?sync,
+              ?switcher,
+              ...actions,
+              ?secondary,
+              if (goLive != null) IntrinsicWidth(child: goLive!),
+            ],
+          );
+          return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 if (title != null) ...[
@@ -595,17 +604,8 @@ class TeacherGreeting extends StatelessWidget {
                 if (line != null) ...[const SizedBox(height: AppSpace.sm), line],
               ]),
             ),
-            const SizedBox(width: AppSpace.lg),
-            Flexible(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                const SizedBox(height: AppSpace.xl),
-                cta,
-                if (switcher != null || sync != null) ...[
-                  const SizedBox(height: AppSpace.sm),
-                  Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [?sync, ?switcher]),
-                ],
-              ]),
-            ),
+            const SizedBox(width: AppSpace.md + AppSpace.xxs / 2),
+            Flexible(child: cta),
           ]);
         }
         // Tea1Home phone: the app mark and the page's name, the round buttons at the end; the headline, the day, Go live
@@ -688,13 +688,13 @@ TeacherHeroLine teacherHeroLine({
     final after = today.where((s) => s != running && !(s.isOngoing || s.isLive) && s.startMin >= running.startMin).length;
     final title = after > 0
         ? countText(after,
-                ar1: 'حصة {c} شغّالة الحين، وعندك حصة بعدها',
-                ar2: 'حصة {c} شغّالة الحين، وعندك حصتين بعدها',
-                arFew: 'حصة {c} شغّالة الحين، وعندك {n} حصص بعدها',
-                arMany: 'حصة {c} شغّالة الحين، وعندك {n} حصة بعدها',
+                ar1: 'حصة {c} جارية الآن، ولديك حصة بعدها',
+                ar2: 'حصة {c} جارية الآن، ولديك حصتان بعدها',
+                arFew: 'حصة {c} جارية الآن، ولديك {n} حصص بعدها',
+                arMany: 'حصة {c} جارية الآن، ولديك {n} حصة بعدها',
                 en1: '{c} is live now, and you have one session after it',
                 en: '{c} is live now, and you have {n} sessions after it')
-            .replaceAll('{n}', '$after')
+            .replaceAll('{n}', appNumber(after))
         : 't1_hm_h_live_last'.tr;
     return TeacherHeroLine(title: title.replaceAll('{c}', running.courseName), subtitle: summary, live: true);
   }
@@ -873,40 +873,56 @@ class TeacherHomeBody extends StatelessWidget {
     final currency = courses.isEmpty ? null : (AppConfig.lang == 'ar' ? courses.first.currency.symbol : courses.first.currency.code);
     final List<Widget> figures;
     if (wide) {
+      // Tea1Home `.th-stat` ×4: students over the last days' bars · the rating "of n ratings" over five stars · the
+      // month's earnings with the trend against last month · the coming classes over the week strip. A new teacher
+      // reads a quiet hint where the picture would be.
+      final series = extra?.enrollmentSeries ?? const <double>[];
+      final ratings = courses.fold<int>(0, (a, x) => a + (x.rateSummary?.total ?? 0));
+      final lastMonth = extra?.earningsLastMonth;
+      final trend = earnings != null && lastMonth != null && lastMonth > 0 ? (earnings - lastMonth) / lastMonth * 100 : null;
+      final weekNow = teacherWeekStrip(schedule, now: now);
       figures = [
         T1FigureCard(
           icon: Icons.people_outline_rounded,
           label: 'home_students'.tr,
           value: firstTime && s.totalStudents == 0 ? '•' : teacherFigure(s.totalStudents),
-          footer: extra == null || extra!.enrollmentSeries.isEmpty ? null : AppSparkline(extra!.enrollmentSeries, color: c.onHero, surface: c.heroGlass, height: AppSpace.lg, fill: false),
+          footer: firstTime
+              ? T1Trend(text: 't1_hm_students_hint'.tr)
+              : series.isEmpty
+                  ? null
+                  : T1MiniBars(values: series.length > 14 ? series.sublist(series.length - 14) : series, label: 'home_students'.tr),
           onTap: toAnalysis,
         ),
         T1FigureCard(
           icon: Icons.star_outline_rounded,
           label: 'home_rating'.tr,
-          value: s.overallRating > 0 ? appDigits(s.overallRating.toStringAsFixed(1)) : '–',
-          footer: s.overallRating > 0 ? T1Stars(rating: s.overallRating) : null,
+          value: s.overallRating > 0 ? appNumber(s.overallRating, decimals: 1) : '–',
+          unit: s.overallRating > 0 && ratings > 0 ? 't1_hm_of_ratings'.tr.replaceAll('{n}', appNumber(ratings)) : null,
+          footer: s.overallRating > 0 ? T1Stars(rating: s.overallRating) : (firstTime ? T1Trend(text: 't1_hm_rating_hint'.tr) : null),
           onTap: toAnalysis,
         ),
         T1FigureCard(
           icon: Icons.account_balance_wallet_outlined,
-          label: earnings != null ? 't1_hm_earnings_month'.tr : 'home_t_published'.tr,
+          label: earnings != null || firstTime ? 't1_hm_earnings_month'.tr : 'home_t_published'.tr,
           value: earnings != null ? teacherFigure(earnings) : (firstTime ? '•' : appDigits('$published')),
           unit: earnings != null ? currency : null,
+          footer: trend != null
+              ? T1Trend(pct: trend, text: 't1_hm_vs_last_month'.tr)
+              : (firstTime ? T1Trend(text: 't1_hm_earnings_hint'.tr) : null),
           onTap: toAnalysis,
         ),
         T1FigureCard(
           icon: Icons.calendar_today_outlined,
           label: 't1_hm_upcoming'.tr,
           value: firstTime ? '•' : appDigits('$week'),
-          footer: firstTime ? null : T1WeekBars(counts: teacherWeekCounts(schedule, now: now), letters: teacherWeekLetters(now: now)),
+          footer: T1WeekBars(counts: firstTime ? List.filled(7, 0) : weekNow.counts, letters: weekNow.letters, today: firstTime ? -1 : weekNow.today),
           onTap: toSchedule,
         ),
       ];
     } else {
       figures = [
         T1Figure(value: firstTime && s.totalStudents == 0 ? '•' : teacherFigure(s.totalStudents), label: 'home_students'.tr, onTap: toAnalysis),
-        T1Figure(value: s.overallRating > 0 ? appDigits(s.overallRating.toStringAsFixed(1)) : '–', label: 'home_rating'.tr, onTap: toAnalysis),
+        T1Figure(value: s.overallRating > 0 ? appNumber(s.overallRating, decimals: 1) : '–', label: 'home_rating'.tr, onTap: toAnalysis),
         T1Figure(
           value: earnings != null ? teacherFigure(earnings) : (firstTime ? '•' : appDigits('$published')),
           label: earnings != null ? 't1_hm_earnings_month'.tr : 'home_t_published'.tr,
@@ -1119,39 +1135,32 @@ class TeacherHomeBody extends StatelessWidget {
   }
 }
 
-/// A figure in full with its thousands grouped ("12,450"), in the platform's digits.
-String teacherFigure(num n) {
-  final whole = n.round();
-  final raw = whole.abs().toString();
-  final b = StringBuffer();
-  for (var i = 0; i < raw.length; i++) {
-    if (i > 0 && (raw.length - i) % 3 == 0) b.write(',');
-    b.write(raw[i]);
-  }
-  return appDigits('${whole < 0 ? '-' : ''}$b');
-}
+/// A figure in full with its thousands grouped ("12,450" · "١٢٬٤٥٠"), through [appNumber].
+String teacherFigure(num n) => appNumber(n.round());
 
 /// "9 students" in the app's language.
 String teacherStudentsText(int n) =>
     countText(n, ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students').replaceAll('{n}', appDigits('$n'));
 
-/// Classes per day over the next seven days, today first.
-List<int> teacherWeekCounts(List<ScheduleSession> schedule, {DateTime? now}) {
+/// This calendar week as the "Upcoming classes" strip draws it (Tea1Home `.th-week`): Sunday first, classes per day,
+/// the day letters and today's index.
+({List<int> counts, List<String> letters, int today}) teacherWeekStrip(List<ScheduleSession> schedule, {DateTime? now}) {
   final t = AppTime.toZone((now ?? DateTime.now()).toUtc());
-  final from = DateTime(t.year, t.month, t.day);
-  final out = List<int>.filled(7, 0);
+  final day = DateTime(t.year, t.month, t.day);
+  final today = day.weekday % 7; // Sunday 0 … Saturday 6
+  final from = day.subtract(Duration(days: today));
+  final counts = List<int>.filled(7, 0);
   for (final x in schedule) {
     final w = AppTime.toZone(teacherSessionUtc(x, x.startTime));
     final d = DateTime(w.year, w.month, w.day).difference(from).inDays;
-    if (d >= 0 && d < 7) out[d]++;
+    if (d >= 0 && d < 7) counts[d]++;
   }
-  return out;
-}
-
-/// The next seven days' letters, today first ("ح ن ث …" / "S M T …").
-List<String> teacherWeekLetters({DateTime? now}) {
-  final t = (now ?? DateTime.now()).toUtc();
-  return [for (var i = 0; i < 7; i++) AppTime.date(t.add(Duration(days: i)), pattern: 'EEEEE')];
+  final utc = (now ?? DateTime.now()).toUtc();
+  return (
+    counts: counts,
+    letters: [for (var i = 0; i < 7; i++) AppTime.date(utc.add(Duration(days: i - today)), pattern: 'EEEEE')],
+    today: today,
+  );
 }
 
 /// Sessions in the next seven days (today included): the "This week" figure of the instructor's home.

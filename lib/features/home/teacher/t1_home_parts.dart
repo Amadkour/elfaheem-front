@@ -265,15 +265,18 @@ class _T1LiveCardState extends State<T1LiveCard> with SingleTickerProviderStateM
     final c = context.colors;
     final r = widget.room;
     final host = r.hostName ?? '';
+    final kit = c.kit;
+    // `.th-inv`: the live coral, crimson -> coral at 120 deg (the live banner's first two stops), 14 / 16 padding
     return Container(
-      padding: const EdgeInsets.all(AppSpace.md),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm + AppSpace.xxs / 2, horizontal: AppSpace.md),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          begin: AlignmentDirectional.topEnd,
-          end: AlignmentDirectional.bottomStart,
-          colors: [c.liveBase, Color.lerp(c.liveBase, c.heroShade, .35)!],
+          begin: const Alignment(-1, -0.58),
+          end: const Alignment(1, 0.58),
+          colors: [kit.liveBanner?.colors.first ?? kit.liveFill, kit.live.color],
         ),
         borderRadius: BorderRadius.circular(AppRadius.card),
+        boxShadow: [BoxShadow(color: kit.liveShadow.withValues(alpha: .45), offset: const Offset(0, AppSpace.md), blurRadius: AppSpace.xl, spreadRadius: -AppSpace.md)],
       ),
       child: LayoutBuilder(builder: (context, box) {
         final dot = RepaintBoundary(child: AnimatedBuilder(
@@ -309,15 +312,16 @@ class _T1LiveCardState extends State<T1LiveCard> with SingleTickerProviderStateM
           Text(r.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
         ]);
         // who is in the room: the host's initial (the room's people are not in the home's answer)
+        // `.th-avs .k-av`: 32 px, a 2 px white ring, the kit's avatar gradient
         final faces = host.isEmpty
             ? null
             : Container(
-                width: AppSpace.xxl - AppSpace.xs,
-                height: AppSpace.xxl - AppSpace.xs,
+                width: AppSpace.xl,
+                height: AppSpace.xl,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: c.accent2, shape: BoxShape.circle, border: Border.all(color: c.onHero, width: AppBorder.focus)),
+                decoration: BoxDecoration(gradient: kit.avatar, shape: BoxShape.circle, border: Border.all(color: c.onHero, width: AppBorder.focus)),
                 child: Text(host.replaceFirst(RegExp(r'^(أ\.|د\.|Mr\.|Ms\.|Dr\.)\s*'), '').trim().characters.firstOrNull ?? '',
-                    style: AppType.label(context).copyWith(color: appInkOnFill(context, c.accent2), fontWeight: FontWeight.w700)),
+                    style: AppType.meta(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
               );
         final join = AppPressScale(
           child: Material(
@@ -333,7 +337,7 @@ class _T1LiveCardState extends State<T1LiveCard> with SingleTickerProviderStateM
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
                   child: Center(
                     widthFactor: 1,
-                    child: Text('t1_hm_join_now'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: ensureInk(c.liveBase, c.onHero), fontWeight: FontWeight.w700)),
+                    child: Text('t1_hm_join_now'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: ensureInk(kit.liveFill, c.onHero), fontWeight: FontWeight.w700)),
                   ),
                 ),
               ),
@@ -455,13 +459,14 @@ class T1FirstSteps extends StatelessWidget {
 
   final List<T1Step> steps;
 
+  /// From this width the steps sit side by side (Tea1Home web: three across in the tasks card).
+  static const double rowFrom = 560;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (var i = 0; i < steps.length; i++) ...[
-        if (i > 0) const SizedBox(height: AppSpace.sm),
-        Semantics(
+    final role = AppAreaScope.of(context);
+    Widget step(int i) => Semantics(
           button: steps[i].onTap != null,
           child: Material(
             color: c.cardBg2,
@@ -477,25 +482,36 @@ class T1FirstSteps extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpace.md),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    // the step's number in the role's tint (`.k-ico` small)
                     Container(
-                      width: AppSpace.xxl,
+                      width: AppSpace.xl,
                       height: AppSpace.xl,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: appTintOn(context, c.primaryFill), borderRadius: BorderRadius.circular(AppRadius.control)),
-                      child: Text(appDigits('${i + 1}'), style: AppType.label(context).copyWith(color: appInk(context, c.primary), fontWeight: FontWeight.w700)),
+                      decoration: BoxDecoration(color: role.tint, borderRadius: BorderRadius.circular(AppRadius.control)),
+                      child: Text(appDigits('${i + 1}'), style: AppType.label(context).copyWith(color: role.ink, fontWeight: FontWeight.w700)),
                     ),
-                    const SizedBox(height: AppSpace.xs),
+                    const SizedBox(height: AppSpace.sm),
                     Text(steps[i].title, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
                     const SizedBox(height: AppSpace.xxs),
-                    Text(steps[i].body, style: AppType.body(context).copyWith(color: c.textMedium)),
+                    Text(steps[i].body, style: AppType.meta(context).copyWith(color: c.textMedium)),
                   ]),
                 ),
               ),
             ),
           ),
-        ),
-      ],
-    ]);
+        );
+    return LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth >= rowFrom && steps.length > 1) {
+        return IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < steps.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(child: step(i))],
+          ]),
+        );
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < steps.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.sm), step(i)],
+      ]);
+    });
   }
 }
 

@@ -64,11 +64,15 @@ class GoLiveButton extends StatelessWidget {
     final ink = c.onHero;
     final dot = busy
         ? SizedBox.square(dimension: AppIconSize.sm, child: CircularProgressIndicator(strokeWidth: AppBorder.focus, color: ink))
+        // `.th-dot` 12 px: solid white for Go live, a 3 px white ring for "Back to the live" (`.th-dot.ring`)
         : Container(
             width: AppSpace.sm,
             height: AppSpace.sm,
-            decoration: BoxDecoration(color: ink, shape: BoxShape.circle, boxShadow: [BoxShadow(color: ink.withValues(alpha: .35), spreadRadius: AppSpace.xxs)]),
+            decoration: live
+                ? BoxDecoration(shape: BoxShape.circle, border: Border.all(color: ink, width: AppBorder.focus + AppBorder.hairline))
+                : BoxDecoration(color: ink, shape: BoxShape.circle, boxShadow: [BoxShadow(color: ink.withValues(alpha: .35), spreadRadius: AppSpace.xxs)]),
           );
+    final kit = c.kit;
     return Semantics(
       button: true,
       label: label,
@@ -78,9 +82,14 @@ class GoLiveButton extends StatelessWidget {
         scale: 0.98,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [c.liveBase, Color.lerp(c.liveBase, c.onHero, .12)!]),
+            // `.th-go`: the live colour over three stops at 120 deg, its shadow `0 12 26 -8` at 70 %
+            gradient: LinearGradient(
+              begin: const Alignment(-1, -0.58),
+              end: const Alignment(1, 0.58),
+              colors: [kit.liveFill, kit.live.color, kit.liveFill],
+            ),
             borderRadius: BorderRadius.circular(AppRadius.pill),
-            boxShadow: [BoxShadow(color: c.liveBase.withValues(alpha: .35), blurRadius: AppSpace.md, offset: const Offset(0, AppSpace.xs))],
+            boxShadow: [BoxShadow(color: kit.liveShadow, blurRadius: AppSpace.lg + AppSpace.xxs / 2, spreadRadius: -AppSpace.xs, offset: const Offset(0, AppSpace.sm))],
           ),
           child: Material(
             type: MaterialType.transparency,
@@ -89,14 +98,15 @@ class GoLiveButton extends StatelessWidget {
               onTap: busy ? null : onTap,
               customBorder: const StadiumBorder(),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.xs),
+                // `.th-go` 50 px high, 24 px side padding; the dot leads the label
+                constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.xxs / 2),
                 child: Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: ink))),
-                    const SizedBox(width: AppSpace.sm),
                     dot,
+                    const SizedBox(width: AppSpace.xs),
+                    Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: ink))),
                   ]),
                   ),
                 ),
@@ -679,8 +689,8 @@ class GoLiveSheetView extends StatelessWidget {
             onTap: onUseSuggestion == null || s == null ? null : () => onUseSuggestion!(false),
             icon: Icons.bolt_rounded,
             tone: c.primary,
-            title: t('حصة مباشرة جديدة الحين', 'New live session now'),
-            subtitle: t('تُضاف إلى حصص الكورس وتبدأ فورًا', "Added to the course's sessions, starts right away"),
+            title: t('حصة مباشرة جديدة الآن', 'New live session now'),
+            subtitle: t('تُضاف إلى حصص الدورة وتبدأ فورًا', "Added to the course's sessions, starts right away"),
             child: !useSuggestion || s == null
                 ? Padding(
                     padding: const EdgeInsets.only(top: AppSpace.md),
@@ -712,7 +722,7 @@ class GoLiveSheetView extends StatelessWidget {
             // the switch keeps the app's primary track (M22); only the small dot says "recording" in red
             iconColor: record ? c.danger : c.textLight,
             title: t('سجّل الحصة', 'Record this session'),
-            subtitle: t('يشوفها الطلاب بعدين من صفحة الدورة', 'Students can watch it later from the course'),
+            subtitle: t('يشاهدها الطلاب لاحقًا من صفحة الدورة', 'Students can watch it later from the course'),
             value: record,
             onChanged: busy ? null : onRecord,
           ),
@@ -723,7 +733,7 @@ class GoLiveSheetView extends StatelessWidget {
               on: camera,
               iconOn: Icons.videocam_rounded,
               iconOff: Icons.videocam_off_rounded,
-              label: camera ? t('الكاميرا شغّالة', 'Camera on') : t('الكاميرا مغلقة', 'Camera off'),
+              label: camera ? t('الكاميرا مفعّلة', 'Camera on') : t('الكاميرا مغلقة', 'Camera off'),
               onChanged: busy ? null : onCamera,
             ),
           ),
@@ -733,7 +743,7 @@ class GoLiveSheetView extends StatelessWidget {
               on: mic,
               iconOn: Icons.mic_rounded,
               iconOff: Icons.mic_off_rounded,
-              label: mic ? t('المايك شغّال', 'Mic on') : t('المايك مغلق', 'Mic off'),
+              label: mic ? t('الميكروفون مفعّل', 'Mic on') : t('الميكروفون مغلق', 'Mic off'),
               onChanged: busy ? null : onMic,
             ),
           ),
@@ -762,7 +772,7 @@ class GoLiveSheetView extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(_kSheetInset, AppSpace.sm, _kSheetInset, AppSpace.xs),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (courses.isNotEmpty) _GoButton(label: rejoin ? t('ارجع للبث', 'Rejoin the live') : t('ابدأ البث الحين', 'Go live now'), busy: busy, onPressed: onGo),
+            if (courses.isNotEmpty) _GoButton(label: rejoin ? t('العودة إلى البث', 'Rejoin the live') : t('ابدأ البث الآن', 'Go live now'), busy: busy, onPressed: onGo),
             if (onMeetNow != null)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpace.xxs),
@@ -1156,10 +1166,10 @@ class _NoCourse extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
         child: AppEmpty(
           icon: Icons.auto_stories_rounded,
-          title: t('لا يوجد كورس بعد', 'No course yet'),
-          message: t('أنشئ كورسًا لتبث لطلابه مباشرة، أو ابدأ اجتماعًا بدون كورس.',
+          title: t('لا توجد دورة بعد', 'No course yet'),
+          message: t('أنشئ دورة لتبث لطلابها مباشرة، أو ابدأ اجتماعًا دون دورة.',
               'Create a course to go live with its students, or start a meeting without one.'),
-          actionLabel: onNewCourse == null ? null : t('إضافة كورس', 'Add a course'),
+          actionLabel: onNewCourse == null ? null : t('إضافة دورة', 'Add a course'),
           onAction: onNewCourse,
         ),
       );
