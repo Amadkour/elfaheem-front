@@ -29462,5 +29462,7 @@
   "sa_guest_feature_cta": {"en": "View course", "ar": "عرض الدورة"},
   "sa_journey_stat_done": {"en": "Steps finished", "ar": "خطوات أنهيتَها"},
   "sa_journey_stat_pct": {"en": "Of the path", "ar": "من المسار"},
-  "t1_cs_add_tile_sub": {"en": "A draft first; publish it when it is ready", "ar": "مسودةٌ أولًا، وتنشرها حين تجهز"}
+  "t1_cs_add_tile_sub": {"en": "A draft first; publish it when it is ready", "ar": "مسودةٌ أولًا، وتنشرها حين تجهز"},
+  "sp_sch_kinds_title": {"en": "What shows in your schedule", "ar": "ما يظهر في جدولك"},
+  "sp_mt_your_answer": {"en": "Your answer: {s}", "ar": "ردّك: {s}"}
 }
