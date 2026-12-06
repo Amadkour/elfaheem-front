@@ -16,7 +16,12 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/config/app_config.dart' show Trans;
+import 'package:provider/provider.dart';
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseBookCover, courseSubjectKeyOf;
+import 'package:flutter_education_app/features/courses/student/details/course_detail_screen.dart';
+import 'package:flutter_education_app/features/courses/student/my_courses/my_courses_provider.dart';
+import 'package:flutter_education_app/features/home/student/models.dart' show CourseModel, CourseStatus;
+import 'package:flutter_education_app/config/app_config.dart' show AppConfig, Trans;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -49,6 +54,7 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
   final StoreVault _vault = StoreVault.instance;
 
   int _tab = 0;
+  int _filter = 0; // 0 all, 1 books, 2 courses
   List<StoreLibraryItem> _items = const [];
   List<StoreOrder> _orders = const [];
   Set<int> _kept = const {};
@@ -74,6 +80,9 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
       _loading = true;
       _error = null;
     });
+    // the enrolled courses are on the shelf too: the app's own my-courses list (no request of its own here)
+    final mine = context.read<MyCoursesProvider>();
+    if (mine.allCourses.isEmpty) mine.fetchMyEnrollments().catchError((Object _) {});
     try {
       final r = await Future.wait([
         _api.library(),
@@ -133,8 +142,14 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
     if (mounted) setState(() => _kept = {..._kept}..remove(it.itemId));
   }
 
+  void _openCourse(CourseModel c) => Navigator.push(
+      context,
+      MaterialPageRoute(settings: RouteSettings(name: '/course-detail', arguments: c), builder: (_) => CourseDetailScreen(course: c)));
+
   @override
   Widget build(BuildContext context) {
+    final enrolled = [for (final c in context.watch<MyCoursesProvider>().allCourses) if (c.status != CourseStatus.withdrawn) c];
+    final courses = [for (final c in enrolled) StoreLibraryCourse.of(c)];
     return SdArea(area: AppArea.store, child: BasePage(
       width: AppWidth.reading,
       appBar: AppHeader(title: t('مكتبتي', 'My Library'), actions: const [HelpInfoButton(pageId: 'store.library')]),
@@ -147,12 +162,16 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
                   wipe: false,
                   // the figures show on a wide screen only (Stu2Store screen=library)
                   stats: MediaQuery.sizeOf(context).width >= Breakpoints.mobile
-                      ? storeLibraryStats(_items, _kept, _orders.length)
+                      ? storeLibraryStats(_items, _kept, _orders.length, courses: courses.length)
                       : const []),
             ),
           tab: _tab,
           onTab: (i) => setState(() => _tab = i),
           items: _items,
+          courses: courses,
+          filter: _filter,
+          onFilter: (i) => setState(() => _filter = i),
+          onOpenCourse: (c) => _openCourse(enrolled.firstWhere((x) => x.id == c.id)),
           orders: _orders,
           kept: _kept,
           progress: _progress,
@@ -248,6 +267,10 @@ class StoreLibraryView extends StatelessWidget {
     required this.tab,
     required this.items,
     required this.orders,
+    this.courses = const [],
+    this.filter = 0,
+    this.onFilter,
+    this.onOpenCourse,
     this.onTab,
     this.kept = const {},
     this.progress = const {},
@@ -266,6 +289,14 @@ class StoreLibraryView extends StatelessWidget {
   final ValueChanged<int>? onTab;
   final List<StoreLibraryItem> items;
   final List<StoreOrder> orders;
+
+  /// The courses the student is enrolled in: a book each, beside the store files.
+  final List<StoreLibraryCourse> courses;
+
+  /// 0 all, 1 books, 2 courses.
+  final int filter;
+  final ValueChanged<int>? onFilter;
+  final ValueChanged<StoreLibraryCourse>? onOpenCourse;
 
   /// Items with a copy kept on this device.
   final Set<int> kept;
@@ -287,12 +318,14 @@ class StoreLibraryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Widget body;
-    if (loading && items.isEmpty && orders.isEmpty) {
+    if (loading && items.isEmpty && courses.isEmpty && orders.isEmpty) {
       body = const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
     } else if (error != null) {
       body = AppErrorState(message: error, onRetry: onRetry);
     } else if (tab == 0) {
-      body = items.isEmpty
+      final shownItems = filter == 2 ? const <StoreLibraryItem>[] : items;
+      final shownCourses = filter == 1 ? const <StoreLibraryCourse>[] : courses;
+      body = items.isEmpty && courses.isEmpty
           ? AppEmpty(
               key: const ValueKey('store.library.empty'),
               icon: Icons.local_library_rounded,
@@ -301,14 +334,19 @@ class StoreLibraryView extends StatelessWidget {
             )
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               // the books standing on the shelf, then one row per file (the newest first, its Read is the hot one)
-              StoreSpineShelf(items: items, onOpen: (it) => onOpen?.call(it)),
+              if (items.isNotEmpty && courses.isNotEmpty) ...[
+                _KindChips(filter: filter, onFilter: onFilter),
+                const SizedBox(height: AppSpace.md),
+              ],
+              StoreSpineShelf(items: shownItems, courses: shownCourses, onOpen: (it) => onOpen?.call(it), onOpenCourse: (c) => onOpenCourse?.call(c)),
               const SizedBox(height: AppSpace.md),
               LayoutBuilder(builder: (context, box) {
                 // wide: two rows side by side (Stu2Store screen=library on the web)
                 final two = box.maxWidth >= Breakpoints.mobile;
                 final w = two ? (box.maxWidth - AppSpace.sm) / 2 : box.maxWidth;
                 return Wrap(spacing: AppSpace.sm, children: [
-                  for (final (i, it) in items.indexed) SizedBox(width: w, child: _ItemRow(item: it, view: this, first: i == 0)),
+                  for (final (i, it) in shownItems.indexed) SizedBox(width: w, child: _ItemRow(item: it, view: this, first: i == 0)),
+                  for (final cr in shownCourses) SizedBox(width: w, child: _CourseRow(course: cr, onOpen: () => onOpenCourse?.call(cr))),
                 ]);
               }),
             ]);
@@ -332,7 +370,7 @@ class StoreLibraryView extends StatelessWidget {
           expand: MediaQuery.sizeOf(context).width < Breakpoints.mobile,
           hug: MediaQuery.sizeOf(context).width >= Breakpoints.mobile,
           items: [
-            AppTabItem(t('ملفاتي', 'My files'), count: items.isEmpty ? null : items.length),
+            AppTabItem('s7r_tab_files'.tr, count: items.isEmpty && courses.isEmpty ? null : items.length + courses.length),
             AppTabItem(t('المشتريات', 'Purchases'), count: orders.isEmpty ? null : orders.length),
           ],
           index: tab,
@@ -477,9 +515,106 @@ class _ItemRow extends StatelessWidget {
   }
 }
 
+/// An enrolled course drawn as a book of My Library: plain values (the page maps a CourseModel into it).
+class StoreLibraryCourse {
+  const StoreLibraryCourse({required this.id, required this.title, this.teacher = '', this.toneKey = 'other', this.progress});
+
+  factory StoreLibraryCourse.of(CourseModel c) {
+    final ar = AppConfig.lang == 'ar';
+    final title = (ar ? c.titleAr ?? c.titleEn : c.titleEn ?? c.titleAr) ?? '';
+    return StoreLibraryCourse(
+        id: c.id,
+        title: title,
+        teacher: c.org?.name ?? c.teacher?.name ?? '',
+        toneKey: courseSubjectKeyOf(title),
+        progress: c.progress);
+  }
+
+  final String id, title, teacher, toneKey;
+
+  /// 0..100, null when the server sent none.
+  final int? progress;
+}
+
+/// All / Books / Courses, only when the library holds both kinds.
+class _KindChips extends StatelessWidget {
+  const _KindChips({required this.filter, this.onFilter});
+
+  final int filter;
+  final ValueChanged<int>? onFilter;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = ['sd_all'.tr, 's7r_kind_books'.tr, 's7r_kind_courses'.tr];
+    return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+      for (final (i, l) in labels.indexed) AppChip(key: ValueKey('store.library.kind.$i'), label: l, selected: filter == i, onTap: () => onFilter?.call(i)),
+    ]);
+  }
+}
+
+/// An enrolled course in the library (Stu2Store `.st-file`): its book, the title, the teacher, the "Course" tag with the
+/// progress, and ONE "Open" pill that opens the course page.
+class _CourseRow extends StatelessWidget {
+  const _CourseRow({required this.course, this.onOpen});
+
+  final StoreLibraryCourse course;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = c.kit;
+    final p = course.progress;
+    return Container(
+      key: ValueKey('store.library.course.${course.id}'),
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: c.inputBg.withValues(alpha: 0.5),
+        borderRadius: AppRadius.cardAll,
+        border: Border.all(color: k.line, width: AppBorder.hairline),
+      ),
+      child: LayoutBuilder(builder: (context, box) {
+        // a narrow card (a small phone, large text) puts the pill under the text, like the file rows
+        final narrow = box.maxWidth < 240;
+        final open = AppButton.secondary(key: ValueKey('store.library.course.open.${course.id}'), label: 's7r_open'.tr, size: AppButtonSize.sm, onPressed: onOpen);
+        final head = Row(children: [
+        CourseBookCover(toneKey: course.toneKey, label: '', width: AppTouch.primary, height: AppTouch.primary * 4 / 3),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(course.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+            if (course.teacher.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.xxs),
+              Text(course.teacher, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ],
+            const SizedBox(height: AppSpace.xxs),
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                decoration: BoxDecoration(color: k.primaryTone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                child: Text('s7r_course_tag'.tr, style: AppType.meta(context).copyWith(color: k.primaryTone.ink, fontWeight: FontWeight.w600)),
+              ),
+              if (p != null) Text(appPercent(p), style: AppType.meta(context)),
+            ]),
+          ]),
+        ),
+        if (!narrow) ...[const SizedBox(width: AppSpace.xs), open],
+        ]);
+        if (!narrow) return head;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          head,
+          const SizedBox(height: AppSpace.sm),
+          Align(alignment: AlignmentDirectional.centerEnd, child: open),
+        ]);
+      }),
+    );
+  }
+}
+
 /// The hero's four figures (Stu2Store screen=library): files owned, files kept on this device, their size, purchases.
-List<AppHeroStat> storeLibraryStats(List<StoreLibraryItem> items, Set<int> kept, int orders) => [
-      AppHeroStat(value: appNumber(items.length), label: 's7r_stat_items'.tr),
+List<AppHeroStat> storeLibraryStats(List<StoreLibraryItem> items, Set<int> kept, int orders, {int courses = 0}) => [
+      AppHeroStat(value: appNumber(items.length + courses), label: 's7r_stat_items'.tr),
       AppHeroStat(value: appNumber(items.where((i) => kept.contains(i.itemId)).length), label: 's7r_stat_device'.tr),
       AppHeroStat(value: appDigits(storeSizeText(items.fold<int>(0, (a, i) => a + i.fileSize))), label: 's7r_stat_space'.tr),
       AppHeroStat(value: appNumber(orders), label: 's7r_stat_orders'.tr),
@@ -497,10 +632,12 @@ StoreItem storeItemOfLibrary(StoreLibraryItem it) => StoreItem.fromJson({
 /// The books standing as spines on a wooden shelf (Stu2Store `.st-shelf` / `.st-sp`): the title runs down each spine,
 /// in the item's subject colour; a tap opens the book. Scrolls sideways when the spines outgrow the plank.
 class StoreSpineShelf extends StatelessWidget {
-  const StoreSpineShelf({super.key, required this.items, this.onOpen});
+  const StoreSpineShelf({super.key, required this.items, this.courses = const [], this.onOpen, this.onOpenCourse});
 
   final List<StoreLibraryItem> items;
+  final List<StoreLibraryCourse> courses;
   final ValueChanged<StoreLibraryItem>? onOpen;
+  final ValueChanged<StoreLibraryCourse>? onOpenCourse;
 
   static const double _plank = 12, _height = 128, _spine = 46;
 
@@ -522,27 +659,37 @@ class StoreSpineShelf extends StatelessWidget {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-        itemCount: items.length,
+        itemCount: items.length + courses.length,
         separatorBuilder: (_, _) => const SizedBox(width: AppSpace.xs),
         itemBuilder: (context, i) {
-          final it = items[i];
-          final colors = storeCoverColors(context, storeItemOfLibrary(it));
+          final course = i >= items.length ? courses[i - items.length] : null;
+          final it = course == null ? items[i] : null;
+          final String title;
+          final Color color, fg;
+          final int id;
+          if (course != null) {
+            final sj = c.kit.subject(course.toneKey);
+            (title, color, fg, id) = (course.title, sj.tone.color, sj.fg, course.id.hashCode.abs());
+          } else {
+            final cc = storeCoverColors(context, storeItemOfLibrary(it!));
+            (title, color, fg, id) = (it.title, cc.color, cc.fg, it.itemId);
+          }
           // the spines differ a little in height, like real books
-          final h = _height - AppSpace.sm - (it.itemId * 7 % 4) * AppSpace.xs;
+          final h = _height - AppSpace.sm - (id * 7 % 4) * AppSpace.xs;
           return Align(
             alignment: Alignment.bottomCenter,
             child: Semantics(
               button: true,
-              label: it.title,
+              label: title,
               child: InkWell(
-                onTap: onOpen == null ? null : () => onOpen!(it),
+                onTap: course != null ? () => onOpenCourse?.call(course) : () => onOpen?.call(it!),
                 borderRadius: BorderRadius.circular(AppRadius.chip),
                 child: Container(
                   width: _spine,
                   height: h,
                   padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
                   decoration: BoxDecoration(
-                    color: colors.color,
+                    color: color,
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(AppSpace.xxs), bottom: Radius.circular(AppBorder.focus)),
                     boxShadow: AppElevation.of(context, 1),
                   ),
@@ -551,10 +698,10 @@ class StoreSpineShelf extends StatelessWidget {
                       quarterTurns: 1,
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
-                        child: Text(it.title,
+                        child: Text(title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppType.meta(context).copyWith(color: colors.fg, fontWeight: FontWeight.w700)),
+                            style: AppType.meta(context).copyWith(color: fg, fontWeight: FontWeight.w700)),
                       ),
                     ),
                   ),
