@@ -34,7 +34,7 @@ class AppTheme {
   // ── Brand palette (DEFAULT theme: kit_default) ─────────────────────────
   static const Color primary         = Color(0xFF0E5E6B);   // petrol (D-1910): the primary action
   static const Color primaryDark     = Color(0xFF0A4652);
-  static const Color primaryLight    = Color(0xFF5FB3C0);   // light petrol (kit primary_ink_dark): the dark-mode ink, gradient lifts
+  static const Color primaryLight    = Color(0xFF64CDD8);   // light petrol (kit primary_ink_dark): the dark-mode ink, gradient lifts
   static const Color lightPrimary    = Color(0x0F0E5E6B);   // primary @ 6 % (D-728: was 12 %)
 
   static const Color charcoal        = Color(0xFF0D2328);   // petrol charcoal: ink, the shadow tone
@@ -43,7 +43,7 @@ class AppTheme {
 
   static const Color accent          = Color(0xFFFFEFE1);   // block warm tint (accent1, kit warm_tint): learning / progress blocks
   static const Color accent2         = Color(0xFFFF8A2B);   // the logo orange (kit warm): streaks, achievements, top marks; text via context.colors.accent2 (D-740 ink)
-  static const Color accent3         = Color(0xFFDDE8EA);   // block petrol tint (kit primary_tint; the `sky` tone, D-630): schedule / information blocks
+  static const Color accent3         = Color(0xFFDDF1F4);   // block petrol tint (kit primary_tint; the `sky` tone, D-630): schedule / information blocks
   static const Color success         = Color(0xFF12805C);
   static const Color danger          = Color(0xFFE0245E);   // raspberry red (D-861): apart from the gold accent2
   static const Color warning         = Color(0xFFB7791F);   // 2.9 – 3.6:1: icons and fills, never small text
@@ -60,12 +60,12 @@ class AppTheme {
   static const Color cardShadowColorDark    = Color(0xFF000000);   // dark mode
 
   // ── Light surfaces ────────────────────────────────────────────────────────
-  static const Color background           = Color(0xFFF4F8F8);   // canvas: kit page (D-1810), white cards lift off it
+  static const Color background           = Color(0xFFF3F8FA);   // canvas: kit page (D-1810), white cards lift off it
   static const Color surfaceCard          = Color(0xFFFFFFFF);   // the card: pure white
   static const Color cardBg               = Color(0xFFFFFFFF);
-  static const Color textFieldBackground  = Color(0xFFF9FBFB);
-  static const Color inputBg              = Color(0xFFF9FBFB);
-  static const Color divider              = Color(0xFFDDE8EA);   // kit line
+  static const Color textFieldBackground  = Color(0xFFF8FBFC);
+  static const Color inputBg              = Color(0xFFF8FBFC);
+  static const Color divider              = Color(0xFFDDEBEE);   // kit line
 
   // ── Light text ────────────────────────────────────────────────────────────
   static const Color textDark     = Color(0xFF0D2328);   // 15.2:1 on canvas

@@ -219,7 +219,61 @@ class ThemeConfigModel {
   static Color readableText(Map<String, dynamic> j, String key, List<String> surfaceKeys) => ensureContrast(
       _c(j[key] as String), [for (final k in surfaceKeys) if (j[k] is String) _c(j[k] as String)]);
 
-  factory ThemeConfigModel.fromJson(Map<String, dynamic> j) {
+  /// D-2032 (one palette): when the theme carries a `kit`, the legacy colour roles are DERIVED from it and the legacy
+  /// keys are ignored, so a theme row whose legacy colours were never updated (production kept the old green preset
+  /// under a petrol kit) cannot paint a second palette. Dark surfaces, purple and the status gradients have no kit
+  /// role and stay the server's.
+  static Map<String, dynamic> kitLegacyRoles(KitPalette k) {
+    final b = k.brand, s = k.status;
+    String h(Color c) => _hex(c);
+    String a(Color c, int alpha) => _hex(c.withAlpha(alpha));
+    return {
+      'primary': h(b.primary),
+      'primary_dark': h(b.ink),
+      // the light petrol: the dark-mode ink and the gradient lift (D-1910 QA), not the field's bright corner
+      'primary_light': h(b.primaryInkDark),
+      'light_primary': a(b.primary, 0x0F),
+      'accent': h(b.warmTint),
+      'accent3': h(b.primaryTint),
+      'primary_tint': a(b.primary, 0x0F),
+      'primary_tint_dark': a(b.primary, 0x33),
+      'charcoal': h(b.text),
+      'charcoal_light': h(b.muted),
+      'charcoal_dark': h(b.deep),
+      'accent2': h(b.warm),
+      'success': h(s.ok),
+      'danger': h(s.error),
+      'warning': h(s.warn),
+      'background': h(b.page),
+      'text_field_background': h(b.well),
+      'input_bg': h(b.well),
+      'divider': h(b.line),
+      'text_dark': h(b.text),
+      'text_medium': h(b.muted),
+      'text_light': h(b.muted),
+      'second_text': h(b.muted),
+      'text_action': h(b.primaryInk),
+      'primary_shadow_color': a(b.primary, 0x4D),
+      'primary_shadow_color_dark': a(b.primary, 0x26),
+      'card_shadow_color': h(b.deep),
+      'gradient_primary': [h(b.ink), h(b.primary)],
+      'primary_slider_gradient': [h(b.primary), h(b.primaryInkDark)],
+      'gradient_accent': [h(b.warm), h(b.hotA)],
+      'gradient_accent2': [h(b.primary), h(b.warm)],
+      'gradient_slider': [h(b.primary), h(b.primary), h(b.ink)],
+      'gradient_light_slide_bar': [h(b.primary), h(b.ink), h(b.primary)],
+      'gradient_dark_slide_bar': [h(b.primary), h(b.ink), h(b.primary)],
+      'gradient_background': [h(b.page), h(b.primary), h(b.page)],
+      'gradient_gold_charcoal': [h(b.primary), h(b.text)],
+      'gradient_teal': [h(b.text), h(b.muted)],
+    };
+  }
+
+  factory ThemeConfigModel.fromJson(Map<String, dynamic> raw) {
+    final kit = raw['kit'] is Map
+        ? KitPalette.fromJson((raw['kit'] as Map).cast<String, dynamic>(), fallback: kKitPaletteDefaults)
+        : null;
+    final j = kit == null ? raw : <String, dynamic>{...raw, ...kitLegacyRoles(kit)};
     return ThemeConfigModel(
       // Primary family
       primary: _c(j['primary'] as String),
@@ -301,9 +355,7 @@ class ThemeConfigModel {
       accent3: _opt(j['accent3']),
       primaryGradientStart: _opt(j['primary_gradient_start']),
       primaryGradientEnd: _opt(j['primary_gradient_end']),
-      kit: j['kit'] is Map
-          ? KitPalette.fromJson((j['kit'] as Map).cast<String, dynamic>(), fallback: kKitPaletteDefaults)
-          : null,
+      kit: kit,
 
       // Meta
       platform: j['platform'] as String,
