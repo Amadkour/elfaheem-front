@@ -624,7 +624,7 @@ class _HeroStep extends StatelessWidget {
         : (s?.passed ?? false)
             ? t('خلص', 'Done')
             : current
-                ? t('مفتوح دلوقتي', 'Open now')
+                ? t('مفتوح الآن', 'Open now')
                 : t('متاح', 'Open');
     return Semantics(
       button: onTap != null,
@@ -748,7 +748,7 @@ class NahwReadingView extends StatelessWidget {
           AppButton.hot(
             key: const ValueKey('nahw.start'),
             label: onStart == null
-                ? t('مافيش تمارين لسه', 'No exercises yet')
+                ? t('لا تمارين بعد', 'No exercises yet')
                 : startLabel ??
                     t('ابدأ التمارين (${nahwExercisesText(lesson.exercises.length)})',
                         'Start the exercises (${nahwExercisesText(lesson.exercises.length)})'),
@@ -766,12 +766,12 @@ class NahwReadingView extends StatelessWidget {
 
 /// What the student does on an exercise of [kind], as the pill on the round's card.
 String nahwKindHint(String kind) => switch (kind) {
-      'choose' => t('اختار الإجابة', 'Pick the answer'),
-      'case_ending' => t('اختار الحركة', 'Pick the ending'),
+      'choose' => t('اختر الإجابة', 'Pick the answer'),
+      'case_ending' => t('اختر الحركة', 'Pick the ending'),
       'fill' => t('كمّل الجملة', 'Fill the gap'),
-      'classify' => t('اضغط على الكلمة وبعدين مجموعتها', 'Tap a word, then its group'),
-      'fix' => t('اضغط على الكلمة الغلط', 'Tap the wrong word'),
-      _ => t('جاوب', 'Answer'),
+      'classify' => t('اضغط على الكلمة ثم على مجموعتها', 'Tap a word, then its group'),
+      'fix' => t('اضغط على الكلمة الخاطئة', 'Tap the wrong word'),
+      _ => t('أجب', 'Answer'),
     };
 
 class NahwRoundView extends StatelessWidget {
@@ -895,7 +895,7 @@ class NahwRoundView extends StatelessWidget {
                     ? null
                     : exercise.kind == 'classify' && g.score > 0
                         ? nahwPartText(g)
-                        : t('مش دي، وده السبب', 'Not this one: here is why'),
+                        : t('ليست هذه، وإليك السبب', 'Not this one: here is why'),
                 explanation: g.correct
                     ? why
                     : [t('الإجابة الصح: ${nahwAnswerText(exercise)}', 'The right answer: ${nahwAnswerText(exercise)}'), if (why.isNotEmpty) why]

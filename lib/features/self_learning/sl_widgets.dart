@@ -13,6 +13,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart' show keptOnDeviceText;
 import 'package:flutter_education_app/core/plural.dart';
@@ -74,7 +75,7 @@ class SlProgressRing extends StatelessWidget {
             builder: (context, f) => CustomPaint(
               painter: _RingPainter(value: f, track: c.inputBg, fill: c.success, width: compact ? AppSpace.xxs + 2 : AppSpace.xs),
               child: Center(
-                child: Text('${p.learned}',
+                child: Text(appNumber(p.learned),
                     style: AppType.figure(context).copyWith(color: c.textDark, fontFeatures: const [FontFeature.tabularFigures()])),
               ),
             ),
@@ -83,8 +84,8 @@ class SlProgressRing extends StatelessWidget {
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            _StatLine(icon: Icons.check_circle_rounded, color: c.success, text: t('تعلّمت ${p.learned}', 'Learned ${p.learned}')),
-            _StatLine(icon: Icons.replay_rounded, color: c.primary, text: t('للمراجعة ${p.due}', 'Due ${p.due}')),
+            _StatLine(icon: Icons.check_circle_rounded, color: c.success, text: t('تعلّمت ${appNumber(p.learned)}', 'Learned ${appNumber(p.learned)}')),
+            _StatLine(icon: Icons.replay_rounded, color: c.primary, text: t('للمراجعة ${appNumber(p.due)}', 'Due ${appNumber(p.due)}')),
             _StatLine(
                 icon: Icons.local_fire_department_rounded,
                 color: gold,
@@ -257,7 +258,7 @@ class SlReviewCard extends StatelessWidget {
           LearnProgressHeader(
             current: index + 1,
             total: total,
-            label: t('مراجعة ${index + 1} من $total', 'Review ${index + 1} of $total'),
+            label: t('مراجعة ${appNumber(index + 1)} من ${appNumber(total)}', 'Review ${appNumber(index + 1)} of ${appNumber(total)}'),
           ),
           AppSpace.gapSm,
         ] else ...[
@@ -333,9 +334,9 @@ class SlSubjectBars extends StatelessWidget {
       final pct = (p.fraction * 100).round();
       // the bar is lessons learned of the subject's lessons (S21): the label says so, and the due count apart
       final learned = p.total > 0
-          ? t('تعلّمت ${p.learned} من ${p.total}', '${p.learned} of ${p.total} learned')
-          : t('تعلّمت ${p.learned}', '${p.learned} learned');
-      final due = p.due > 0 ? t('للمراجعة ${p.due}', '${p.due} to review') : '';
+          ? t('تعلّمت ${appNumber(p.learned)} من ${appNumber(p.total)}', '${appNumber(p.learned)} of ${appNumber(p.total)} learned')
+          : t('تعلّمت ${appNumber(p.learned)}', '${appNumber(p.learned)} learned');
+      final due = p.due > 0 ? t('للمراجعة ${appNumber(p.due)}', '${appNumber(p.due)} to review') : '';
       final line = due.isEmpty ? learned : '$learned · $due';
       rows.add(Semantics(
         container: true,

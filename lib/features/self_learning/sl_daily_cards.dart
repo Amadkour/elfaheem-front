@@ -27,9 +27,9 @@ import 'sl_store.dart';
 /// "5 days in a row".
 String slStreakText(int n) => countText(n,
     ar1: 'يوم واحد',
-    ar2: 'يومين ورا بعض',
-    arFew: '$n أيام ورا بعض',
-    arMany: '$n يوم ورا بعض',
+    ar2: 'يومان متتاليان',
+    arFew: '${appNumber(n)} أيام متتالية',
+    arMany: '${appNumber(n)} يومًا متتاليًا',
     en1: '1 day in a row',
     en: '$n days in a row');
 

@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -389,14 +390,14 @@ class _SlDailyViewState extends State<SlDailyView> {
   Widget _hero(BuildContext context, SlState s, List<String> subjects) {
     final c = context.colors;
     final v = _share(s.progress);
-    final pct = '${(v * 100).round()}%';
+    final pct = appPercent((v * 100).round());
     return AppHero(
       title: t('دروسك اليومية', 'Your daily lessons'),
       kicker: s.progress.streakDays > 0 ? slStreakText(s.progress.streakDays) : null,
       kickerPill: true,
       wipe: false,
       headAction: Semantics(
-        label: t('اتعلّمت $pct', 'Learned $pct'),
+        label: t('تعلّمتَ $pct', 'Learned $pct'),
         child: ExcludeSemantics(
           child: SizedBox.square(
             dimension: AppDashSize.avatarSm,
@@ -415,7 +416,7 @@ class _SlDailyViewState extends State<SlDailyView> {
                 padding: const EdgeInsets.all(AppSpace.xs),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(appDigits(pct), style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+                  child: Text(pct, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
                 ),
               ),
             ]),
@@ -449,8 +450,8 @@ class _SlDailyViewState extends State<SlDailyView> {
   /// Stu2Quran mode=off: the platform (or the school) has them off.
   Widget _off(BuildContext context) => _framed(
         AppHero(
-          title: t('الدروس اليومية مش متفعّلة عندك', 'Daily lessons are not on for you'),
-          subtitle: t('تقدر تحفظ وتسمّع مع معلمك عادي.', 'You can still memorize and recite with your teacher.'),
+          title: t('الدروس اليومية غير مفعّلة لديك', 'Daily lessons are not on for you'),
+          subtitle: t('يمكنك الحفظ والتسميع مع معلمك كالمعتاد.', 'You can still memorize and recite with your teacher.'),
           wipe: false,
         ),
         [
@@ -458,7 +459,7 @@ class _SlDailyViewState extends State<SlDailyView> {
             padding: AppSpace.card,
             child: AppEmpty(
               icon: Icons.calendar_today_rounded,
-              title: t('أول ما تتفعّل، هتلاقيها هنا', 'Once they are on, you find them here'),
+              title: t('عند تفعيلها ستجدها هنا', 'Once they are on, you find them here'),
               actionLabel: widget.onBack == null ? null : t('رجوع للقرآن', 'Back to the Quran'),
               onAction: widget.onBack,
             ),
@@ -482,7 +483,7 @@ class _SlDailyViewState extends State<SlDailyView> {
             AppSpace.gapSm,
             Text(t('جولة المراجعة', 'The review round'), style: AppType.pageTitle(context).copyWith(color: c.onHero)),
             AppSpace.gapXs,
-            Text(t('${slReviewsText(reviews.length)} من دروس قبل كده، رجعتلك في وقتها.', '${slReviewsText(reviews.length)} from earlier lessons, back right on time.'),
+            Text(t('${slReviewsText(reviews.length)} من دروس سابقة، عادت إليك في وقتها.', '${slReviewsText(reviews.length)} from earlier lessons, back right on time.'),
                 style: AppType.body(context).copyWith(color: c.onHeroMuted)),
             AppSpace.gapMd,
             AppButton.hot(
@@ -517,10 +518,10 @@ class _SlDailyViewState extends State<SlDailyView> {
           child: Icon(Icons.check_circle_outline_rounded, color: ok.color, size: AppIconSize.xl + AppIconSize.lg),
         ),
         AppSpace.gapMd,
-        Text(t('خلّصت مراجعة النهارده', "You finished today's review"), textAlign: TextAlign.center, style: AppType.headline(context)),
+        Text(t('أنهيتَ مراجعة اليوم', "You finished today's review"), textAlign: TextAlign.center, style: AppType.headline(context)),
         AppSpace.gapXs,
         Text(
-            appDigits(t('$_right من $_answered صح. اللي غلطت فيه هيرجعلك بعد كام يوم.',
+            appDigits(t('$_right من $_answered صحيحة. وما أخطأتَ فيه يعود إليك بعد أيام.',
                 '$_right of $_answered right. What you missed comes back in a few days.')),
             textAlign: TextAlign.center,
             style: AppType.body(context)),
@@ -563,11 +564,11 @@ class _SlDailyViewState extends State<SlDailyView> {
           child: AppEmpty(
             key: const ValueKey('sl.paused'),
             icon: Icons.notifications_paused_rounded,
-            title: t('الدروس اليومية واقفة عندك', 'Your daily lessons are off'),
+            title: t('الدروس اليومية متوقفة لديك', 'Your daily lessons are off'),
             message: s.canToggle
-                ? t('شغّلها من تحت عشان يوصلك درس قصير أو سؤال مراجعة كام مرة في اليوم.',
+                ? t('فعّلها من الأسفل ليصلك درس قصير أو سؤال مراجعة عدة مرات في اليوم.',
                     'Switch them on below to get a short lesson or a review question a few times a day.')
-                : t('بتديرها إدارة المنصة أو مدرستك.', 'The platform or your school manages them.'),
+                : t('تديرها إدارة المنصة أو مدرستك.', 'The platform or your school manages them.'),
           ),
         ),
         settings,
@@ -599,13 +600,14 @@ class _SlDailyViewState extends State<SlDailyView> {
           child: AppEmpty(
             key: const ValueKey('sl.caught_up'),
             icon: Icons.task_alt_rounded,
-            title: t('خلّصت اللي عندك دلوقتي', "You're all caught up"),
-            message: t('الدرس الجاي هيوصلك بعدين النهارده، في أوقات النشاط.', 'The next one comes later today, during active hours.'),
+            title: t('أنهيتَ ما لديك الآن', "You're all caught up"),
+            message: t('يصلك الدرس التالي لاحقًا اليوم في أوقات النشاط.', 'The next one comes later today, during active hours.'),
           ),
         ));
       }
+      Widget? lessonsCard;
       if (view.lessons.isNotEmpty) {
-        cards.add(AppCard(
+        lessonsCard = (AppCard(
           title: t('دروس اليوم', "Today's lessons"),
           action: Align(
             alignment: AlignmentDirectional.centerEnd,
@@ -624,7 +626,18 @@ class _SlDailyViewState extends State<SlDailyView> {
           ]),
         ));
       }
-      if (reviews.isNotEmpty) cards.add(_reviewCard(context, reviews));
+      final reviewCard = reviews.isNotEmpty ? _reviewCard(context, reviews) : null;
+      if (lessonsCard != null && reviewCard != null && MediaQuery.sizeOf(context).width >= Breakpoints.contentMax) {
+        // Stu2Quran daily (wide): the lessons and the review round side by side, two to one
+        cards.add(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(flex: 2, child: lessonsCard),
+          const SizedBox(width: AppSpace.md),
+          Expanded(child: reviewCard),
+        ]));
+      } else {
+        if (lessonsCard != null) cards.add(lessonsCard);
+        if (reviewCard != null) cards.add(reviewCard);
+      }
     }
     // the switch and the progress per subject stay on the page, under today's work
     cards.add(AppCard(

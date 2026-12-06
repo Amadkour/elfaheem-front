@@ -8,6 +8,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/nahw/nahw_lesson_page.dart';
 import 'package:flutter_education_app/features/nahw/nahw_models.dart';
@@ -24,8 +25,8 @@ NahwLesson demoNahwLesson() => NahwLesson.from({
       'level_id': 1,
       'title_ar': 'الفاعل',
       'title_en': 'The subject',
-      'body_ar': 'الفاعل اسم مرفوع ييجي بعد الفعل، ويدل على اللي عمل الفعل.\n'
-          'مثال: كَتَبَ الطالبُ الدرسَ. اسأل: مين كتب؟ الجواب هو الفاعل: الطالبُ.\n'
+      'body_ar': 'الفاعل اسم مرفوع يأتي بعد الفعل، ويدلّ على من قام بالفعل.\n'
+          'مثال: كَتَبَ الطالبُ الدرسَ. اسأل: مَن كتب؟ الجواب هو الفاعل: الطالبُ.\n'
           'علامته الضمة غالبًا.',
       'stage_reached': 1,
       'exercises': [
@@ -33,29 +34,29 @@ NahwLesson demoNahwLesson() => NahwLesson.from({
           'id': 1,
           'kind': 'choose',
           'stage': 'example',
-          'prompt': 'مين الفاعل في: كتب الطالب الدرس؟',
+          'prompt': 'من الفاعل في: كتب الطالب الدرس؟',
           'data': {'options': ['كتب', 'الطالب', 'الدرس']},
           'answer': {'index': 1},
-          'explanation': 'الطالب هو اللي كتب.',
+          'explanation': 'الطالب هو من كتب.',
         },
         for (var i = 2; i <= 5; i++)
           {
             'id': i,
             'kind': 'choose',
             'stage': 'practice',
-            'prompt': 'وين الفاعل في الجملة: يقرأُ المعلمُ القصةَ بصوتٍ عالٍ؟',
+            'prompt': 'أين الفاعل في الجملة: يقرأُ المعلمُ القصةَ بصوتٍ عالٍ؟',
             'data': {
               'prompt_en': 'Where is the subject in the sentence?',
               'options': ['يَقْرَأُ', 'المعلمُ', 'القصةَ', 'بصوتٍ عالٍ'],
             },
             'answer': {'index': 1},
-            'explanation': 'اسأل: مين يقرأ؟ المعلمُ، فهو الفاعل.',
+            'explanation': 'اسأل: مَن يقرأ؟ المعلمُ، فهو الفاعل.',
           },
         {
           'id': 9,
           'kind': 'choose',
           'stage': 'test',
-          'prompt': 'مين الفاعل؟',
+          'prompt': 'من الفاعل؟',
           'data': {'options': ['أ', 'ب']},
           'answer': {'index': 0},
         },
@@ -63,7 +64,7 @@ NahwLesson demoNahwLesson() => NahwLesson.from({
     });
 
 Widget _hero(NahwLesson l, String step) =>
-    NahwLessonHero(lesson: l, current: step, kicker: AppConfig.lang == 'ar' ? 'المستوى المبتدئ، الدرس 4' : 'Beginner level, lesson 4', onOpen: (_) {});
+    NahwLessonHero(lesson: l, current: step, kicker: appDigits(AppConfig.lang == 'ar' ? 'المستوى المبتدئ، الدرس 4' : 'Beginner level, lesson 4'), onOpen: (_) {});
 
 Widget _explain() {
   final l = demoNahwLesson();

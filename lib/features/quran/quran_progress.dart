@@ -14,6 +14,7 @@ import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/parent/parent_consent.dart' show ParentConsentRequired, isConsentRequired;
@@ -234,7 +235,7 @@ class _QuranProgressViewState extends State<QuranProgressView> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         LayoutBuilder(builder: (context, box) {
-          const cols = 6;
+          final cols = MediaQuery.sizeOf(context).width >= Breakpoints.mobile ? 10 : 6;
           final side = (box.maxWidth - AppSpace.xs * (cols - 1)) / cols;
           return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             for (var j = 1; j <= 30; j++)
@@ -260,7 +261,7 @@ class _QuranProgressViewState extends State<QuranProgressView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
             decoration: BoxDecoration(color: k.ok.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
-            child: Text(appDigits('${juzPct.toStringAsFixed(juzPct == juzPct.roundToDouble() ? 0 : 1)}%'),
+            child: Text(appPercent(juzPct, decimals: juzPct == juzPct.roundToDouble() ? 0 : 1),
                 style: AppType.meta(context).copyWith(color: k.ok.ink, fontWeight: FontWeight.w600)),
           ),
         ]),
@@ -325,6 +326,12 @@ class _QuranProgressViewState extends State<QuranProgressView> {
         label: '${p.percent.toStringAsFixed(1)}% ${t('من القرآن', 'of the Quran')}',
         child: ExcludeSemantics(child: _HeroRing(percent: p.percent)),
       ),
+      stats: [
+        AppHeroStat(value: appNumber(p.memorizedTotal), label: t('آية', 'Ayahs')),
+        AppHeroStat(value: appNumber(p.juzDone), label: t('جزء كامل', 'Whole juz')),
+        AppHeroStat(value: appNumber(p.surahsDone), label: t('سورة كاملة', 'Whole surahs')),
+        AppHeroStat(value: appNumber(p.recent.length), label: t('آخر التسجيلات', 'Recent entries')),
+      ],
       subtitle: appDigits(t('${p.memorizedTotal} من ${p.totalAyahs} آية، ${p.juzDone} من 30 جزء كامل',
           '${p.memorizedTotal} of ${p.totalAyahs} ayahs, ${p.juzDone} of 30 juz complete')),
       actions: [
@@ -337,13 +344,15 @@ class _QuranProgressViewState extends State<QuranProgressView> {
           ),
       ],
     );
+    final wideCols = MediaQuery.sizeOf(context).width >= Breakpoints.contentMax;
+    final ordered = wideCols ? [Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 3, child: cards[0]), const SizedBox(width: AppSpace.md), Expanded(flex: 2, child: cards[2])]), cards[1]] : cards;
     final list = ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
       AppHeroOverlap(
         hero: hero,
         body: Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.md), cards[i]],
+            for (var i = 0; i < ordered.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.md), ordered[i]],
           ]),
         ),
       ),
@@ -379,7 +388,7 @@ class _HeroRing extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpace.sm),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(appDigits('${percent.toStringAsFixed(1)}%'),
+            child: Text(appPercent(percent, decimals: 1),
                 style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
           ),
         ),
@@ -521,7 +530,7 @@ class _SurahRow extends StatelessWidget {
               height: AppTouch.min * 0.75,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: done ? c.primaryFill : c.inputBg, shape: BoxShape.circle),
-              child: Text('${surah.number}', style: AppType.label(context).copyWith(color: done ? c.onHero : c.textDark)),
+              child: Text(appNumber(surah.number), style: AppType.label(context).copyWith(color: done ? c.onHero : c.textDark)),
             ),
             const SizedBox(width: AppSpace.sm),
             Expanded(
@@ -531,7 +540,7 @@ class _SurahRow extends StatelessWidget {
                     child: Text(surah.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
                   ),
                   const SizedBox(width: AppSpace.xs),
-                  Text('$mem / $total', style: AppType.meta(context).copyWith(color: c.textMedium)),
+                  Text('${appNumber(mem)} / ${appNumber(total)}', style: AppType.meta(context).copyWith(color: c.textMedium)),
                 ]),
                 const SizedBox(height: AppSpace.xxs),
                 AppProgressBar(value: mem.toDouble(), max: total <= 0 ? 1 : total.toDouble(), height: AppSpace.xxs, color: c.primary),
@@ -558,7 +567,7 @@ class QuranEntryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final e = entry;
-    final range = '${t('الآيات', 'Ayahs')} ${e.fromAyah}–${e.toAyah}';
+    final range = '${t('الآيات', 'Ayahs')} ${appNumber(e.fromAyah)}–${appNumber(e.toAyah)}';
     final day = quranDate(e.recordedAt);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),

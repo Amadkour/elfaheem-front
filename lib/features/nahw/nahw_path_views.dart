@@ -473,14 +473,14 @@ class NahwResultCard extends StatelessWidget {
           Center(
             child: Semantics(
               header: true,
-              child: Container(
+              child: Transform.rotate(angle: -0.03, child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(AppRadius.tile),
                   border: Border.all(color: ink, width: AppBorder.line),
                 ),
                 child: Text(head, textAlign: TextAlign.center, style: AppType.headline(context).copyWith(color: ink)),
-              ),
+              )),
             ),
           ),
           const SizedBox(height: AppSpace.sm),
@@ -516,7 +516,7 @@ class NahwResultCard extends StatelessWidget {
           const SizedBox(height: AppSpace.md),
           if (primaryTap != null)
             AppButton.hot(key: primaryKey, label: primaryLabel, expand: true, onPressed: primaryTap),
-          for (final q in quiet) Center(child: q),
+          for (final q in quiet) Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: Center(child: q)),
         ]),
       ),
     );
