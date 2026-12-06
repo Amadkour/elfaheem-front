@@ -107,6 +107,7 @@ class _StoreReaderPageState extends State<StoreReaderPage> {
   @override
   Widget build(BuildContext context) {
     final pages = _pages;
+    final c = context.colors;
     return SdArea(area: AppArea.store, child: BasePage(
       appBar: ScreenAppBar(title: widget.title, compact: true),
       child: SafeArea(
@@ -118,7 +119,10 @@ class _StoreReaderPageState extends State<StoreReaderPage> {
                 // share in a slim bar under it
                 : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Expanded(
-                      child: BookFlipView(
+                      // the reading surface: a slate a step lighter than the bars (Stu2Store `.st-rd-wrap`)
+                      child: ColoredBox(
+                        color: Color.alphaBlend(c.onHero.withValues(alpha: .07), c.kit.deep),
+                        child: BookFlipView(
                         key: ValueKey('store.reader.book.${widget.itemId}'),
                         pageCount: pages.count,
                         pageAspect: pages.aspect,
@@ -127,6 +131,7 @@ class _StoreReaderPageState extends State<StoreReaderPage> {
                         onPageChanged: _onPage,
                         pageBuilder: (_, i) => StoreBookPage(pages: pages, page: i),
                         zoomBuilder: (_, i) => StoreBookPage(pages: pages, page: i, sharpness: 2),
+                        ),
                       ),
                     ),
                     StoreReaderBar(

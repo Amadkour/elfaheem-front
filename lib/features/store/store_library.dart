@@ -479,10 +479,10 @@ class _ItemRow extends StatelessWidget {
 
 /// The hero's four figures (Stu2Store screen=library): files owned, files kept on this device, their size, purchases.
 List<AppHeroStat> storeLibraryStats(List<StoreLibraryItem> items, Set<int> kept, int orders) => [
-      AppHeroStat(value: appNumber(items.length), label: t('عناصري', 'My items')),
-      AppHeroStat(value: appNumber(items.where((i) => kept.contains(i.itemId)).length), label: t('على جهازي', 'On my device')),
-      AppHeroStat(value: appDigits(storeSizeText(items.fold<int>(0, (a, i) => a + i.fileSize))), label: t('المساحة', 'Space')),
-      AppHeroStat(value: appNumber(orders), label: t('الطلبات', 'Orders')),
+      AppHeroStat(value: appNumber(items.length), label: 's7r_stat_items'.tr),
+      AppHeroStat(value: appNumber(items.where((i) => kept.contains(i.itemId)).length), label: 's7r_stat_device'.tr),
+      AppHeroStat(value: appDigits(storeSizeText(items.fold<int>(0, (a, i) => a + i.fileSize))), label: 's7r_stat_space'.tr),
+      AppHeroStat(value: appNumber(orders), label: 's7r_stat_orders'.tr),
     ];
 
 /// A library item as a [StoreItem], only to reuse the store's drawn cover and its subject colours.

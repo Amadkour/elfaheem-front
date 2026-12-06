@@ -239,6 +239,7 @@ class _StoreCheckoutSheetState extends State<StoreCheckoutSheet> {
                   target: CouponTarget.store,
                   itemIds: _ids,
                   enabled: _phase == StoreCheckoutPhase.ready,
+                  startOpen: true,
                   onChanged: _onCoupon,
                 )
               : null,

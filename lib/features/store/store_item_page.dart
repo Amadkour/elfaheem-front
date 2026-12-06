@@ -234,7 +234,7 @@ class StoreItemView extends StatelessWidget {
         if (!price.isFree) Text(t('شامل الضريبة', 'Including VAT'), style: AppType.meta(context)),
         Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: AppSpace.xs, children: [
           Text(appDigits(price.isFree ? 'sd_no_fee'.tr : storeShortMoney(price.gross, price.currency)),
-              style: AppType.figureLarge(context).copyWith(color: c.textDark, fontWeight: FontWeight.w800)),
+              style: AppType.display(context).copyWith(color: c.textDark, fontWeight: FontWeight.w800)),
           if (item.pointsPrice != null && !price.isFree)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpace.xxs),
@@ -251,21 +251,40 @@ class StoreItemView extends StatelessWidget {
         const SizedBox(height: AppSpace.md),
         _actions(context),
         if (item.previewUrl != null && !item.previewIsImage)
-          AppButton.ghost(
+          // a plain link under the buttons (Stu2Store: "افتح المعاينة، ١٢ صفحة")
+          InkWell(
             key: const ValueKey('store.item.preview'),
-            label: t('افتح المعاينة', 'Open the preview'),
-            icon: Icons.visibility_outlined,
-            expand: true,
-            onPressed: onPreview,
+            onTap: onPreview,
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppTouch.min),
+              child: Center(
+                child: Text(t('افتح المعاينة', 'Open the preview'), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+              ),
+            ),
           ),
       ]),
     );
     final perks = AppCard(
       variant: AppCardVariant.flat,
-      child: AppRules(items: [
-        (icon: Icons.download_rounded, text: 'sd_store_offline'.tr),
-        (icon: Icons.sync_rounded, text: 'sd_store_updates'.tr),
-        (icon: Icons.lock_outline_rounded, text: 'sd_store_yours'.tr),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final (i, r) in [
+          (Icons.download_rounded, 'sd_store_offline'.tr),
+          (Icons.sync_rounded, 'sd_store_updates'.tr),
+          (Icons.lock_outline_rounded, 'sd_store_yours'.tr),
+        ].indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpace.sm),
+          Row(children: [
+            Container(
+              width: AppTouch.min - AppSpace.xs,
+              height: AppTouch.min - AppSpace.xs,
+              decoration: BoxDecoration(color: sun.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+              child: Icon(r.$1, size: AppIconSize.md, color: sun.ink),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(child: Text(r.$2, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
+          ]),
+        ],
       ]),
     );
     final facts = [
@@ -407,7 +426,7 @@ class StoreItemHero extends StatelessWidget {
       if (item.pages != null && item.pages! > 0) storePagesText(item.pages!),
       if (item.fileSize > 0) storeSizeText(item.fileSize),
     ].join((AppConfig.lang == 'ar' ? '، ' : ', '));
-    final coverW = wide ? AppDashSize.courseTile : AppDashSize.avatar * 1.15;
+    final coverW = wide ? AppDashSize.courseTile : AppDashSize.avatar * 1.1;
     final side = wide ? AppSpace.lg : AppSpace.md;
     final overlap = AppHeroOverlap.defaultOverlap(context);
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

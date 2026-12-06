@@ -152,8 +152,11 @@ class CouponField extends StatefulWidget {
     this.onChanged,
     this.api,
     this.enabled = true,
+    this.startOpen = false,
   });
 
+  /// Draw the code box open from the start (the store's checkout), not behind the "Have a coupon?" link.
+  final bool startOpen;
   final CouponTarget target;
   final int? targetId;
   final String? plan;
@@ -174,6 +177,12 @@ class _CouponFieldState extends State<CouponField> {
     onChanged: (q) => widget.onChanged?.call(q),
   );
   final _text = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.startOpen) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _c.open() : null);
+  }
 
   CouponQuoteFn _quoteFn() {
     final target = widget.target, id = widget.targetId, plan = widget.plan, items = widget.itemIds;
