@@ -273,7 +273,8 @@ class _StageTileState extends State<StageTile> {
   }
 }
 
-/// The slim progress bar of a round with "3 / 8".
+/// The round's progress. v11 S9: the HUD of [GameSessionShell] draws the one counter and the one bar, so the stage draws
+/// nothing here (the widget stays so each stage keeps its slot and its call).
 class StageProgress extends StatelessWidget {
   const StageProgress({super.key, required this.surface, required this.done, required this.total, this.current});
   final StageSurface surface;
@@ -283,43 +284,7 @@ class StageProgress extends StatelessWidget {
   final int? current;
 
   @override
-  Widget build(BuildContext context) {
-    final f = total <= 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
-    final ms = appMotionOff(context) ? 0 : 420;
-    return Semantics(
-      label: t('$done من $total', '$done of $total'),
-      excludeSemantics: true,
-      child: Row(children: [
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            child: Container(
-              height: 12,
-              color: surface.tint(surface.ink, 0.1),
-              alignment: AlignmentDirectional.centerStart,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: f),
-                duration: Duration(milliseconds: ms),
-                curve: Curves.easeOutCubic,
-                builder: (_, v, _) => FractionallySizedBox(
-                  widthFactor: v.clamp(0.0, 1.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                      gradient: LinearGradient(colors: [surface.accent, surface.gold]),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        AppSpace.gapSm,
-        Text('${math.min(current ?? done + 1, total)} / $total',
-            textDirection: TextDirection.ltr, style: appText(13, w: FontWeight.w700, c: surface.onSky)),
-      ]),
-    );
-  }
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// Replays an item's recitation. Pulses softly while a recitation plays.
