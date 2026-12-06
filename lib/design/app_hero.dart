@@ -157,9 +157,13 @@ class AppCarvedHead extends StatelessWidget {
 
 /// One figure on a hero: a glass tile, the value rolls in (AppOdometer), the label under it.
 class AppHeroStat extends StatelessWidget {
-  const AppHeroStat({super.key, this.icon, required this.value, required this.label, this.delta, this.onTap});
+  const AppHeroStat({super.key, this.icon, required this.value, required this.label, this.delta, this.onTap, this.chip = false});
 
   final IconData? icon;
+
+  /// The glyph in its own glass box before the figure and the label (Stu2Analysis `.an-st`), instead of a small icon
+  /// beside the figure.
+  final bool chip;
   final String value, label;
 
   /// A signed, already formatted change ("+3"), drawn in the ok tone.
@@ -171,6 +175,38 @@ class AppHeroStat extends StatelessWidget {
     final c = context.colors;
     final wide = _wideOf(context);
     final radius = BorderRadius.circular(AppRadius.tile);
+    if (chip && icon != null && wide) {
+      final boxed = Container(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.sm),
+        decoration: BoxDecoration(
+          color: c.heroGlass,
+          borderRadius: radius,
+          border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+        ),
+        child: Row(children: [
+          Container(
+            width: AppDashSize.glyph - AppSpace.xxs,
+            height: AppDashSize.glyph - AppSpace.xxs,
+            decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.glyph)),
+            child: Icon(icon, size: AppIconSize.md, color: c.onHeroMuted),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: AppOdometer(value,
+                    memoryKey: 'herostat:$label', style: AppType.statFigure(context, wide: wide).copyWith(color: c.onHero)),
+              ),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+            ]),
+          ),
+        ]),
+      );
+      if (onTap == null) return Semantics(container: true, child: boxed);
+      return Material(type: MaterialType.transparency, child: InkWell(borderRadius: radius, onTap: onTap, child: boxed));
+    }
     final tile = Container(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.sm),
       decoration: BoxDecoration(

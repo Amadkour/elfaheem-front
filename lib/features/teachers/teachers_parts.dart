@@ -3,6 +3,7 @@
 // package wizard's live summary.
 library;
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -324,7 +325,7 @@ class TeacherRatingLine extends StatelessWidget {
       const SizedBox(width: AppSpace.xxs),
       Flexible(
         child: Text(
-          r == null || count == 0 ? reviewsText(0) : '${r.toStringAsFixed(1)} · ${reviewsText(count)}',
+          r == null || count == 0 ? reviewsText(0) : appDigits('${r.toStringAsFixed(1)} · ${reviewsText(count)}'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: AppType.meta(context).copyWith(color: ink),

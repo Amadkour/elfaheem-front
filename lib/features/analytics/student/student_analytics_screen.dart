@@ -101,8 +101,6 @@ class _StudentAnalyticsViewState extends State<_StudentAnalyticsView> with Autom
   @override
   bool get wantKeepAlive => true;
 
-  AnMetric _metric = AnMetric.progress;
-
   @override
   void initState() {
     super.initState();
@@ -239,8 +237,8 @@ class _StudentAnalyticsViewState extends State<_StudentAnalyticsView> with Autom
     final facts = studentCourseFacts(prov);
     final totals = anTotals(facts);
     final p = prov.profile;
-    final metrics = p == null ? const [AnMetric.progress] : anAvailableMetrics(facts);
-    final metric = metrics.contains(_metric) ? _metric : (metrics.isEmpty ? AnMetric.progress : metrics.first);
+    // Stu2Analysis: ONE bar per course (progress); the attendance and exams of a course are one tap away
+    const metric = AnMetric.progress;
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.desktop;
     final k = context.colors.kit;
 
@@ -266,11 +264,13 @@ class _StudentAnalyticsViewState extends State<_StudentAnalyticsView> with Autom
                 ),
               ),
         stats: [
-          AppHeroStat(icon: Icons.trending_up_rounded, value: '${(totals.value(AnMetric.progress) ?? 0).round()}%', label: anMetricLabel(AnMetric.progress)),
+          AppHeroStat(chip: true, icon: Icons.trending_up_rounded, value: appDigits('${(totals.value(AnMetric.progress) ?? 0).round()}%'), label: anMetricLabel(AnMetric.progress)),
           if (p != null && totals.value(AnMetric.attendance) != null)
-            AppHeroStat(icon: Icons.event_available_outlined, value: '${totals.value(AnMetric.attendance)!.round()}%', label: anMetricLabel(AnMetric.attendance)),
+            AppHeroStat(chip: true, icon: Icons.event_available_outlined, value: appDigits('${totals.value(AnMetric.attendance)!.round()}%'), label: anMetricLabel(AnMetric.attendance)),
           if (p != null && totals.value(AnMetric.exams) != null)
-            AppHeroStat(icon: Icons.quiz_outlined, value: '${totals.value(AnMetric.exams)!.round()}%', label: anMetricLabel(AnMetric.exams)),
+            AppHeroStat(chip: true, icon: Icons.quiz_outlined, value: appDigits('${totals.value(AnMetric.exams)!.round()}%'), label: anMetricLabel(AnMetric.exams)),
+          if (p != null && totals.held > 0)
+            AppHeroStat(chip: true, icon: Icons.fact_check_outlined, value: appDigits('${totals.attended}/${totals.held}'), label: 'sc_an_classes_attended'.tr),
         ],
       ),
     );
@@ -302,11 +302,7 @@ class _StudentAnalyticsViewState extends State<_StudentAnalyticsView> with Autom
           );
 
     // ── your courses: one bar per course in the subject's colour
-    final tab = switch (metric) {
-      AnMetric.progress => 0,
-      AnMetric.attendance => 1,
-      AnMetric.exams => 2,
-    };
+    const tab = 0;
     final rows = anRankBy(facts, metric);
     final courses = AppCard(
       title: 'sc_an_your_courses'.tr,
@@ -320,15 +316,6 @@ class _StudentAnalyticsViewState extends State<_StudentAnalyticsView> with Autom
                   onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentAnalyticsProfileScreen.forStudent()))),
             ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (metrics.length > 1) ...[
-          AppTabs(
-            expand: true,
-            index: metrics.indexOf(metric),
-            onChanged: (i) => setState(() => _metric = metrics[i]),
-            items: [for (final m in metrics) AppTabItem(anMetricLabel(m))],
-          ),
-          AppSpace.gapMd,
-        ],
         for (final (i, f) in rows.indexed) ...[
           if (i > 0) Divider(height: AppSpace.lg, thickness: AppBorder.hairline, color: k.line),
           AppFlipIn(index: i, group: 'sc.an.courses', child: ScCourseBar(
@@ -339,67 +326,42 @@ class _StudentAnalyticsViewState extends State<_StudentAnalyticsView> with Autom
             onTap: () => _openCourse(f.id, tab),
           )),
         ],
-        if (p != null) ...[
-          AppSpace.gapSm,
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: AppButton.ghost(label: anFmt('an2_all_courses', {'n': facts.length}, 'All courses ({n})'), size: AppButtonSize.sm, onPressed: _openAll),
-          ),
-        ],
       ]),
     );
 
-    // ── the counts (on the page, never in the phone hero)
+    // ── the latest results (Stu2Analysis `.an-res`): a dot in the course's colour, the exam, the mark as a pill
     final allExams = <(EnrolledCourse, DlExam)>[
       for (final course in prov.courses)
         for (final e in prov.blockOf(course.id)?.exams ?? const <DlExam>[])
           if (e.best != null) (course, e),
     ];
-    final passed = allExams.where((x) => x.$2.passed ?? (x.$2.best! >= 50)).length;
-    final completed = facts.where((x) => (x.progress ?? 0) >= 100).length;
-    final tiles = AppKpiGrid(children: [
-      if (p != null) ...[
-        AppStatTile(icon: Icons.verified_outlined, label: anTr('an2_tile_passed', 'Exams passed'), value: allExams.isEmpty ? '–' : appDigits('$passed/${allExams.length}')),
-        AppStatTile(icon: Icons.menu_book_outlined, label: anTr('an_courses', 'Courses'), value: appDigits('${prov.courses.length}')),
-        AppStatTile(icon: Icons.event_available_outlined, label: 'sc_an_classes_attended'.tr, value: totals.held == 0 ? '–' : appDigits('${totals.attended}/${totals.held}')),
-        AppStatTile(icon: Icons.bookmark_border_rounded, label: anTr('an2_tile_saved', 'Saved to review'), value: appDigits('${p.reviewFlags}')),
-      ] else ...[
-        AppStatTile(icon: Icons.task_alt_rounded, label: anTr('an2_tile_completed', 'Completed'), value: appDigits('$completed')),
-        AppStatTile(icon: Icons.menu_book_outlined, label: anTr('an_courses', 'Courses'), value: appDigits('${prov.courses.length}')),
-        AppStatTile(icon: Icons.video_library_outlined, label: 'sc_an_lessons'.tr, value: appDigits('${prov.courses.fold<int>(0, (s, x) => s + x.sessionsCount)}')),
-        AppStatTile(icon: Icons.play_circle_outline_rounded, label: anTr('an2_tile_in_progress', 'In progress'),
-            value: appDigits('${facts.where((x) => (x.progress ?? 0) > 0 && (x.progress ?? 0) < 100).length}')),
-      ],
-    ]);
-
-    // ── exam results: the ones below the pass mark first (they need you), then the best
-    allExams.sort((a, b) {
-      final pa = (a.$2.passed ?? a.$2.best! >= 50) ? 1 : 0, pb = (b.$2.passed ?? b.$2.best! >= 50) ? 1 : 0;
-      if (pa != pb) return pa.compareTo(pb);
-      return b.$2.best!.compareTo(a.$2.best!);
-    });
-    final exams = p == null || allExams.isEmpty
+    final shown = allExams.take(3).toList();
+    final exams = p == null || shown.isEmpty
         ? null
-        : AnCompactList(
-            title: anTr('an2_exam_results', 'Exam results'),
-            subtitle: anFmt('an2_passed_of', {'n': passed, 'm': allExams.length}, '{n} of {m} passed'),
-            rows: [
-              for (final (course, e) in allExams)
-                AnExamRow(name: e.name, course: course.title, score: e.best, passed: e.passed, onTap: () => _openCourse(course.id, 2)),
-            ],
+        : AppCard(
+            title: 'sc_an_latest_results'.tr,
+            action: allExams.length > shown.length
+                ? AppButton.ghost(label: 'sc_an_all_results'.tr, size: AppButtonSize.sm, onPressed: () => _openCourse(shown.first.$1.id, 2))
+                : null,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, x) in shown.indexed) ...[
+                if (i > 0) Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: k.line),
+                ScResultRow(name: x.$2.name, course: x.$1.title, score: x.$2.best, passed: x.$2.passed, onTap: () => _openCourse(x.$1.id, 2)),
+              ],
+            ]),
           );
 
-    // wide (Stu2Analysis): "For you now" and the latest results in the start column, "Your courses" wider at the end
-    final side = <Widget>[?forYou, ?exams, tiles];
+    // wide (Stu2Analysis): "Your courses" first and wider, "For you now" and the latest results in a column beside it
+    final side = <Widget>[?forYou, ?exams];
     final gutter = wide ? AppSpace.lg : AppSpace.md;
     final content = wide
         ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(flex: 2, child: Column(children: [for (final w in side) ...[w, AppSpace.gapMd]])),
+            Expanded(flex: 2, child: courses),
             SizedBox(width: gutter),
-            Expanded(flex: 3, child: courses),
+            Expanded(flex: 1, child: Column(children: [for (final w in side) ...[w, AppSpace.gapMd]])),
           ])
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final w in [?forYou, courses, tiles, ?exams]) ...[w, AppSpace.gapMd],
+            for (final w in [?forYou, courses, ?exams]) ...[w, AppSpace.gapMd],
           ]);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.xl),
@@ -450,7 +412,7 @@ class ScCourseBar extends StatelessWidget {
           const SizedBox(width: AppSpace.sm),
           Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(value == null ? '–' : appDigits('${v.round()}%'),
-                style: AppType.label(context).copyWith(color: sub.tone.ink, fontWeight: FontWeight.w600)),
+                style: AppType.figure(context).copyWith(color: sub.tone.ink, fontWeight: FontWeight.w700)),
             if (detail != null) Text(appDigits(detail!), maxLines: 1, style: AppType.meta(context)),
           ]),
         ]),
@@ -792,4 +754,44 @@ class _CourseCard extends StatelessWidget {
     context,
     MaterialPageRoute(builder: (_) => StudentFlagsScreen(courseId: course.id, courseTitle: course.title, initialTab: tab)),
   );
+}
+/// One of the latest results (Stu2Analysis `.an-res`): a dot in the result's colour, the exam and its course, the mark as a pill.
+class ScResultRow extends StatelessWidget {
+  const ScResultRow({super.key, required this.name, required this.course, required this.score, this.passed, this.onTap});
+
+  final String name, course;
+  final double? score;
+  final bool? passed;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = context.colors.kit;
+    final ok = passed ?? (score != null && score! >= 50);
+    final tone = ok ? k.ok : k.error;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.glyph),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppTouch.primary),
+        child: Row(children: [
+          Container(width: AppSpace.sm, height: AppSpace.sm, decoration: BoxDecoration(color: tone.color, shape: BoxShape.circle)),
+          AppSpace.gapSm,
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
+              Text(course, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ]),
+          ),
+          AppSpace.gapSm,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+            decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.glyph)),
+            child: Text(score == null ? '–' : appDigits('${score!.round()}%'),
+                textDirection: TextDirection.ltr, style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700)),
+          ),
+        ]),
+      ),
+    );
+  }
 }

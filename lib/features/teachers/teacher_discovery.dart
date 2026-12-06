@@ -33,10 +33,13 @@ import 'package:flutter_education_app/features/courses/student/list/stu_hero_sea
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart';
+import 'package:flutter_education_app/features/messaging/chat/chat_page.dart' show openChatWith;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
+import 'package:flutter_education_app/features/teachers/teachers_hub_parts.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
@@ -127,14 +130,6 @@ class _TeachersTabState extends State<TeachersTab> {
           appBar: ScreenAppBar(
             title: 'sd_teachers_title'.tr,
             showBack: false,
-            actions: [
-              AppIconButton(
-                key: const ValueKey('teachers.mine'),
-                tooltip: t('معلميّ', 'My teachers'),
-                icon: Icons.how_to_reg_outlined,
-                onPressed: _mine,
-              ),
-            ],
           ),
           child: SafeArea(
             child: TeachersBrowseView(
@@ -208,9 +203,9 @@ class TeachersBrowseView extends StatelessWidget {
       title: 'sd_teachers_hero'.tr,
       subtitle: 's7d_teachers_sub'.tr,
       // the count as a glass chip on the title row (Stu2Teachers: "٣ معلم")
-      headAction: loading || items.isEmpty
-          ? null
-          : AppChip(label: appDigits(teachersText(total)), icon: Icons.groups_2_outlined, onHero: true),
+      headAction: onMine != null
+          ? AppChip(key: const ValueKey('teachers.mine'), label: t('معلميّ', 'My teachers'), icon: Icons.groups_2_outlined, onHero: true, onTap: onMine)
+          : (loading || items.isEmpty ? null : AppChip(label: appDigits(teachersText(total)), icon: Icons.groups_2_outlined, onHero: true)),
       wipe: false, // the cards are dealt in (M5): the screen's one hero move
       // the filter button sits beside the search, never at the end of the scrolling chips (off-screen in RTL, D-1654)
       bottom: LayoutBuilder(builder: (context, box) {
@@ -355,18 +350,20 @@ class _TeacherFiltersFormState extends State<TeacherFiltersForm> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final genders = [null, ...kTeacherGenders];
+    // Stu2Teachers `sheet=filter`: who teaches (a segmented control), how, the price ceiling, the rating, available now
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      TeachersChoiceRow(
-        label: t('المعلم', 'Teacher'),
-        keyPrefix: 'teachers.f.gender',
-        values: kTeacherGenders,
-        selected: (v) => _f.gender == v,
-        labelOf: teacherGenderLabel,
-        onTap: (v) => setState(() => _f = _f.copyWith(gender: _f.gender == v ? null : v)),
+      AppFieldLabel(t('مَن يدرّسك؟', 'Who teaches you?')),
+      AppTabs(
+        key: const ValueKey('teachers.f.gender'),
+        expand: true,
+        index: genders.indexOf(_f.gender).clamp(0, genders.length - 1),
+        onChanged: (i) => setState(() => _f = _f.copyWith(gender: genders[i])),
+        items: [AppTabItem(t('الكل', 'Anyone')), for (final g in kTeacherGenders) AppTabItem(teacherGenderLabel(g))],
       ),
       const SizedBox(height: AppSpace.md),
       TeachersChoiceRow(
-        label: t('طريقة الحضور', 'Delivery'),
+        label: t('طريقة الدراسة', 'How you study'),
         keyPrefix: 'teachers.f.delivery',
         values: kTeacherDeliveryModes,
         selected: (v) => _f.delivery == v,
@@ -374,31 +371,21 @@ class _TeacherFiltersFormState extends State<TeacherFiltersForm> {
         onTap: (v) => setState(() => _f = _f.copyWith(delivery: _f.delivery == v ? null : v)),
       ),
       const SizedBox(height: AppSpace.md),
-      // one price per row: each field is wide enough to type a real price (D-1655)
-      AppNumberField(
-        key: const ValueKey('teachers.f.pmin'),
-        initialValue: _f.priceMin,
-        label: t('أقل سعر', 'Lowest price'),
-        min: 0,
-        step: 50,
-        onChanged: (v) => _f = _f.copyWith(priceMin: v?.toDouble()),
-      ),
-      const SizedBox(height: AppSpace.sm),
-      AppNumberField(
-        key: const ValueKey('teachers.f.pmax'),
-        initialValue: _f.priceMax,
-        label: t('أعلى سعر', 'Highest price'),
-        min: 0,
-        step: 50,
-        onChanged: (v) => _f = _f.copyWith(priceMax: v?.toDouble()),
+      TeachersChoiceRow(
+        label: t('السعر الأقصى للباقة', 'Highest package price'),
+        keyPrefix: 'teachers.f.pmax',
+        values: const ['300', '600', 'any'],
+        selected: (v) => v == 'any' ? _f.priceMax == null : _f.priceMax == double.parse(v),
+        labelOf: (v) => v == 'any' ? t('أي سعر', 'Any price') : t('حتى ${appDigits(v)} ج.م', 'Up to $v EGP'),
+        onTap: (v) => setState(() => _f = _f.copyWith(priceMax: v == 'any' ? null : double.parse(v))),
       ),
       const SizedBox(height: AppSpace.md),
       TeachersChoiceRow(
-        label: t('أقل تقييم', 'Lowest rating'),
+        label: t('التقييم', 'Rating'),
         keyPrefix: 'teachers.f.rating',
-        values: const ['3', '4', '4.5'],
+        values: const ['4', '4.5'],
         selected: (v) => _f.minRating == double.parse(v),
-        labelOf: (v) => '★ $v+',
+        labelOf: (v) => t('${appDigits(v)} فأكثر', '$v and up'),
         onTap: (v) => setState(() => _f = _f.copyWith(minRating: _f.minRating == double.parse(v) ? null : double.parse(v))),
       ),
       const SizedBox(height: AppSpace.sm),
@@ -416,7 +403,7 @@ class _TeacherFiltersFormState extends State<TeacherFiltersForm> {
       ],
       const SizedBox(height: AppSpace.md),
       AppButtonRow(
-        primary: AppButton.primary(key: const ValueKey('teachers.f.apply'), label: t('اعرض النتائج', 'Show results'), onPressed: _apply),
+        primary: AppButton.hot(key: const ValueKey('teachers.f.apply'), label: t('اعرض النتائج', 'Show results'), onPressed: _apply),
         secondary: [
           AppButton.ghost(
             key: const ValueKey('teachers.f.clear'),
@@ -430,13 +417,21 @@ class _TeacherFiltersFormState extends State<TeacherFiltersForm> {
   }
 }
 
-/// The kit subject of a teacher's subject (the same colour on every screen).
+// The kit subject of a teacher's subject (the same colour on every screen).
 String teacherKitSubject(String s) => switch (s) {
       'quran' || 'tajweed' => 'quran',
       'fiqh' => 'islamic',
       'nahw' => 'arabic',
       _ => 'other',
     };
+
+/// "From 680 EGP": the cheapest open package's price, null when the list gave no packages.
+String? _fromPrice(TeacherProfile p) {
+  final open = [for (final k in p.packages) if (k.status == 'published') k.finalPrice];
+  if (open.isEmpty) return null;
+  open.sort();
+  return '${t('من', 'From')} ${packagePriceLabel(open.first, p.packages.first.currency)}';
+}
 
 /// A teacher in the list (Stu2Teachers): a card tinted in the first subject's colour, the initial on the solid
 /// colour, the name, "معلم" / "معلمة", the subjects, how the classes are held, the rating and "شوف الملف".
@@ -506,7 +501,14 @@ class TeacherListCard extends StatelessWidget {
           ]),
         ],
         const SizedBox(height: AppSpace.sm),
-        TeacherRatingLine(rating: p.rating, count: p.reviewsCount),
+        // Stu2Teachers `.tc-meta`: the rating at the start, the price from at the end
+        Row(children: [
+          Expanded(child: TeacherRatingLine(rating: p.rating, count: p.reviewsCount)),
+          if (_fromPrice(p) case final from?) ...[
+            const SizedBox(width: AppSpace.xs),
+            Flexible(child: Text(from, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700))),
+          ],
+        ]),
         if (p.nextFree != null) ...[
           const SizedBox(height: AppSpace.xxs),
           // a bare start date (no schedule yet) has no time of day: midnight UTC would read as 2:00 AM (D-1656)
@@ -596,32 +598,37 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
       child: SafeArea(
         child: p == null
             ? (_loading ? const AppListSkeleton(items: 4) : AppErrorState(message: _error, onRetry: _load))
-            : TeacherProfileView(teacher: p, packagesLoading: _loading && p.packages.isEmpty, onPackage: _openPackage, onRefresh: _load),
+            : TeacherProfileView(teacher: p, packagesLoading: _loading && p.packages.isEmpty, onPackage: _openPackage, onRefresh: _load, onMessage: () => openChatWith(context, peerId: p.userId)),
       ),
     ));
   }
 }
 
+/// One teacher's page (Stu2Teachers `screen=profile`): the teacher on the learn hero (the initial on the subject colour,
+/// "verified", message, the figures as glass tiles), then the packages and the reviews at the start and "About" with
+/// the qualifications at the end (one column on a phone).
 class TeacherProfileView extends StatelessWidget {
-  const TeacherProfileView({super.key, required this.teacher, this.onPackage, this.onRefresh, this.packagesLoading = false});
+  const TeacherProfileView({super.key, required this.teacher, this.onPackage, this.onRefresh, this.onMessage, this.packagesLoading = false});
 
   final TeacherProfile teacher;
   final ValueChanged<TeacherPackage>? onPackage;
   final Future<void> Function()? onRefresh;
+  final VoidCallback? onMessage;
   final bool packagesLoading;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final k = c.kit;
     final p = teacher;
-    // Stu2Teachers `screen=profile`: the teacher on the learn hero (the initial on the subject colour, "معلم موثّق"),
-    // the packages card riding up over it, then about, qualifications and reviews
-    final sub = c.kit.subject(teacherKitSubject(p.subjects.isEmpty ? '' : p.subjects.first));
+    final sub = k.subject(teacherKitSubject(p.subjects.isEmpty ? '' : p.subjects.first));
     final initial = teacherInitialName(p.name).trim();
+    final from = _fromPrice(p);
     final hero = AppHero(
       kicker: p.status == 'approved' ? teacherG(p.gender, 'معلم موثّق', 'معلمة موثّقة', 'sd_teacher_verified'.tr) : null,
+      kickerPill: true,
       title: p.name,
-      subtitle: [teacherGenderLabel(p.gender), if (p.subjects.isNotEmpty) teachersJoin(p.subjects.map(teacherSubjectLabel))].join((AppConfig.lang == 'ar' ? '، ' : ', ')),
+      subtitle: p.subjects.isEmpty ? teacherGenderLabel(p.gender) : teachersJoin(p.subjects.map(teacherSubjectLabel)),
       leading: p.avatarUrl != null && p.avatarUrl!.isNotEmpty
           ? AppAvatar(name: initial, url: p.avatarUrl, size: AppHero.leadingSize(false))
           : Container(
@@ -629,39 +636,21 @@ class TeacherProfileView extends StatelessWidget {
               decoration: BoxDecoration(color: sub.tone.color, borderRadius: BorderRadius.circular(AppRadius.tile)),
               child: Text(initial.isEmpty ? '؟' : initial.characters.first, style: AppType.headline(context).copyWith(color: sub.fg)),
             ),
+      leadingWide: AppDashSize.avatar + AppSpace.lg,
       icon: Icons.person_outline_rounded,
-      bottom: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        TeacherRatingLine(rating: p.rating, count: p.reviewsCount, color: c.onHeroMuted),
-        // V5: the verified specialties, each with its own badge
-        if (p.verified.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.xs),
-          TeacherVerifiedBadges(badges: p.verified, onHero: true),
-        ],
-      ]),
+      headAction: onMessage == null
+          ? null
+          : AppChip(key: const ValueKey('teacher.message'), label: t('راسله', 'Message'), icon: Icons.chat_bubble_outline_rounded, onHero: true, onTap: onMessage),
+      stats: [
+        if (p.rating != null && p.reviewsCount > 0) AppHeroStat(value: appDigits(p.rating!.toStringAsFixed(1)), label: t('تقييمه', 'Rating')),
+        AppHeroStat(value: appDigits('${p.reviewsCount}'), label: t('تقييم', 'Reviews')),
+        if (p.yearsExperience > 0) AppHeroStat(value: appDigits('${p.yearsExperience}'), label: t('سنوات خبرة', 'Years of experience')),
+        if (from != null) AppHeroStat(value: from.replaceFirst('${t('من', 'From')} ', ''), label: t('تبدأ الباقات من', 'Packages from')),
+      ],
     );
-    final about = AppSection(
-      title: teacherG(p.gender, 'عن المعلم', 'عن المعلمة', 'About'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (p.bio.trim().isEmpty)
-          Text(teacherG(p.gender, 'لم يكتب المعلم نبذة بعد.', 'لم تكتب المعلمة نبذة بعد.', 'The teacher has not written an introduction yet.'),
-              style: AppType.body(context).copyWith(color: c.textMedium))
-        else
-          UserText(p.bio.trim(), style: AppType.body(context).copyWith(color: c.textDark)),
-        const SizedBox(height: AppSpace.sm),
-        if (p.languages.isNotEmpty) AppInfoRow(Icons.translate_rounded, teachersJoin(p.languages.map(teacherLanguageLabel))),
-        if (p.sessionTypes.isNotEmpty || p.delivery.isNotEmpty)
-          AppInfoRow(Icons.groups_rounded, [...p.sessionTypes.map(teacherSessionTypeLabel), ...p.delivery.map(packageDeliveryLabel)].join(' · ')),
-      ]),
-    );
-    final quals = p.qualifications.trim().isEmpty
-        ? null
-        : AppSection(
-            title: t('المؤهلات', 'Qualifications'),
-            child: UserText(p.qualifications.trim(), style: AppType.body(context).copyWith(color: c.textDark)),
-          );
-    final packages = AppSection(
-      title: t('الباقات', 'Packages'),
-      subtitle: t('اختر باقة لترى مواعيدها وتنضم.', 'Pick a package to see its times and join.'),
+    final packages = AppCard(
+      title: t('باقاته', 'Packages'),
+      action: Text(t('المقاعد محدودة', 'Seats are limited'), style: AppType.meta(context).copyWith(color: c.textMedium)),
       child: packagesLoading
           ? const AppListSkeleton(items: 2, withAvatar: false, padding: EdgeInsets.zero)
           : p.packages.isEmpty
@@ -673,55 +662,117 @@ class TeacherProfileView extends StatelessWidget {
                   onAction: onRefresh == null ? null : () => onRefresh!(),
                 )
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  for (final pk in p.packages) ...[
-                    PackageCard(package: pk, onTap: onPackage == null ? null : () => onPackage!(pk)),
-                    const SizedBox(height: AppSpace.sm),
+                  for (final (i, pk) in p.packages.indexed) ...[
+                    if (i > 0) const SizedBox(height: AppSpace.sm),
+                    AppDeal(index: i, group: 'teacher.packs', child: _packageRow(context, pk)),
                   ],
                 ]),
     );
     final reviews = p.reviews.isEmpty
         ? null
-        : AppSection(
+        : AppCard(
             title: t('آراء الطلاب', 'Reviews'),
+            action: p.rating == null
+                ? null
+                : AppStatusBadge(
+                    label: t('${appDigits(p.rating!.toStringAsFixed(1))} من ${appDigits('${p.reviewsCount}')} تقييم',
+                        '${p.rating!.toStringAsFixed(1)} from ${p.reviewsCount} reviews'),
+                    tone: AppTone.gold,
+                    icon: Icons.star_rounded,
+                    dense: true),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final r in p.reviews.take(10)) ...[
-                AppCard(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                    Row(children: [
-                      Expanded(child: UserText(block: false, r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark))),
-                      Icon(Icons.star_rounded, size: AppIconSize.sm, color: c.accent2),
-                      Text(r.rating.toStringAsFixed(1), style: AppType.meta(context).copyWith(color: c.textMedium)),
+              for (final (i, r) in p.reviews.take(10).indexed) ...[
+                if (i > 0) Divider(height: AppSpace.lg, thickness: AppBorder.hairline, color: k.line),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  AppAvatar(name: r.name, size: AppIconSize.xl),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Row(children: [
+                        Flexible(child: UserText(block: false, r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
+                        const SizedBox(width: AppSpace.xs),
+                        Icon(Icons.star_rounded, size: AppIconSize.sm, color: c.accent2),
+                        Text(appDigits(r.rating.toStringAsFixed(1)), style: AppType.meta(context).copyWith(color: c.textMedium)),
+                      ]),
+                      if ((r.comment ?? '').isNotEmpty) UserText(r.comment!, style: AppType.body(context).copyWith(color: c.textDark)),
                     ]),
-                    if ((r.comment ?? '').isNotEmpty) ...[
-                      const SizedBox(height: AppSpace.xxs),
-                      UserText(r.comment!, style: AppType.body(context).copyWith(color: c.textMedium)),
-                    ],
-                  ]),
-                ),
-                const SizedBox(height: AppSpace.xs),
+                  ),
+                ]),
               ],
             ]),
           );
+    final quals = [for (final l in p.qualifications.split('\n')) if (l.trim().isNotEmpty) l.trim()];
+    final about = AppCard(
+      title: teacherG(p.gender, 'عنه', 'عنها', 'About'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (p.bio.trim().isEmpty)
+          Text(teacherG(p.gender, 'لم يكتب المعلم نبذة بعد.', 'لم تكتب المعلمة نبذة بعد.', 'The teacher has not written an introduction yet.'),
+              style: AppType.body(context).copyWith(color: c.textMedium))
+        else
+          UserText(p.bio.trim(), style: AppType.body(context).copyWith(color: c.textMedium)),
+        if (quals.isNotEmpty) const SizedBox(height: AppSpace.sm),
+        for (final (i, q) in quals.indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpace.sm),
+          Row(children: [
+            AppIconBox(icon: i == 0 ? Icons.workspace_premium_outlined : Icons.school_outlined, size: AppDashSize.glyph - AppSpace.xxs),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(child: UserText(q, style: i == 0 ? AppType.bodyStrong(context).copyWith(color: c.textDark) : AppType.meta(context).copyWith(color: c.textMedium))),
+          ]),
+        ],
+        if (p.languages.isNotEmpty || p.sessionTypes.isNotEmpty || p.delivery.isNotEmpty) const SizedBox(height: AppSpace.sm),
+        if (p.languages.isNotEmpty) AppInfoRow(Icons.translate_rounded, teachersJoin(p.languages.map(teacherLanguageLabel))),
+        if (p.sessionTypes.isNotEmpty || p.delivery.isNotEmpty)
+          AppInfoRow(Icons.groups_rounded, [...p.sessionTypes.map(teacherSessionTypeLabel), ...p.delivery.map(packageDeliveryLabel)].join(' · ')),
+      ]),
+    );
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= Breakpoints.desktop;
       final Widget content = wide
           ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(flex: 3, child: AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [about, ?quals, ?reviews]))),
-              const SizedBox(width: AppSpace.lg),
-              Expanded(flex: 2, child: AppCard(child: packages)),
+              Expanded(flex: 3, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [packages, if (reviews != null) ...[const SizedBox(height: AppSpace.md), reviews]])),
+              const SizedBox(width: AppSpace.md),
+              Expanded(flex: 2, child: about),
             ])
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              AppCard(child: packages),
+              packages,
+              if (reviews != null) ...[const SizedBox(height: AppSpace.md), reviews],
               const SizedBox(height: AppSpace.md),
-              AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [about, ?quals, ?reviews])),
+              about,
             ]);
       final list = SdHeroList(hero: hero, width: AppWidth.wide, children: [content]);
       return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
     });
   }
+
+  Widget _packageRow(BuildContext context, TeacherPackage pk) {
+    final k = context.colors.kit;
+    final state = packageJoinState(pk);
+    final mine = packageJoinMine(state);
+    final left = pk.seatsLeft;
+    final tone = mine ? k.ok : (pk.isFull ? k.error : (left <= 2 ? k.warn : k.ok));
+    final label = mine
+        ? packageJoinLabel(state, position: pk.myEnrollment?.position)
+        : state == PackageJoinState.joinWaitlist
+            ? t('قائمة انتظار مفتوحة', 'Waiting list open')
+            : (pk.isFull ? t('اكتملت المقاعد', 'Full') : seatsLeftText(left));
+    return TeacherPackageRow(
+      key: ValueKey('package.card.${pk.id}'),
+      sessions: appDigits('${pk.sessionsCount}'),
+      sessionsWord: countText(pk.sessionsCount, ar1: 'حصة', ar2: 'حصتان', arFew: 'حصص', arMany: 'حصة', en1: 'class', en: 'classes'),
+      title: pk.title,
+      meta: [minutesText(pk.sessionMinutes), packageDeliveryLabel(pk.delivery)].join(' · '),
+      seatsTaken: pk.seatsTaken,
+      seatsMax: pk.maxStudents,
+      leftLabel: label,
+      leftTone: tone,
+      price: packagePriceLabel(pk.finalPrice, pk.currency),
+      priceNote: pk.isFree ? null : (pk.sessionsCount == 1 ? t('للحصة', 'per class') : t('للباقة', 'per pack')),
+      onTap: onPackage == null ? null : () => onPackage!(pk),
+    );
+  }
 }
 
-// ── a package's page ─────────────────────────────────────────────────────────
+// ── a package's page ─────────────────────────────────
 
 class PackagePage extends StatefulWidget {
   const PackagePage({super.key, required this.packageId, this.initial, this.api});
@@ -828,18 +879,10 @@ class _PackagePageState extends State<PackagePage> {
     }
   }
 
+  /// Runs after the leave sheet inside [PackageView] was confirmed.
   Future<void> _leave() async {
     final p = _p;
     if (p == null) return;
-    final paid = p.myEnrollment?.status == 'active' && !p.isFree;
-    final ok = await appConfirm(context,
-        message: paid
-            ? t('مغادرة "${p.title}"؟ لا يُرد المبلغ تلقائياً: للاسترداد تواصل مع الدعم.',
-                'Leave "${p.title}"? There is no automatic refund: contact support for a refund.')
-            : t('مغادرة "${p.title}"؟ يذهب مقعدك لأول المنتظرين.', 'Leave "${p.title}"? Your seat goes to the first one waiting.'),
-        danger: true,
-        confirmLabel: t('غادر', 'Leave'));
-    if (ok != true || !mounted) return;
     setState(() => _busy = true);
     try {
       await _api.leave(p.id);
@@ -939,7 +982,10 @@ class _PackageJoinSheetState extends State<PackageJoinSheet> {
   }
 }
 
-class PackageView extends StatefulWidget {
+/// A package (Stu2Teachers `screen=pack`, every join state): the package on the learn hero, ONE card with the facts
+/// table at the start and the state box at the end (a phone: the box first and the pay bar pinned at the bottom).
+/// Plain values; [onLeave] runs after the student confirmed the leave sheet this view shows.
+class PackageView extends StatelessWidget {
   const PackageView({super.key, required this.package, this.onJoin, this.onLeave, this.onRefresh, this.busy = false, this.joinOff = false});
 
   final TeacherPackage package;
@@ -947,165 +993,209 @@ class PackageView extends StatefulWidget {
   final Future<void> Function()? onRefresh;
   final bool busy, joinOff;
 
-  @override
-  State<PackageView> createState() => _PackageViewState();
-}
-
-class _PackageViewState extends State<PackageView> {
-  Timer? _tick;
-
-  @override
-  void initState() {
-    super.initState();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(covariant PackageView old) {
-    super.didUpdateWidget(old);
-    _sync();
-  }
-
-  /// A countdown runs only while a hold or an offer is open.
-  void _sync() {
-    final e = widget.package.myEnrollment;
-    final counting = e?.expiresAt != null && (e!.status == 'pending_payment' || e.status == 'offered');
-    if (counting && _tick == null) {
-      _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
-      });
-    } else if (!counting) {
-      _tick?.cancel();
-      _tick = null;
-    }
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    super.dispose();
+  /// The leave sheet (Stu2Teachers `sheet=leave`): what leaving costs, "Stay" as the forward button.
+  Future<void> _confirmLeave(BuildContext context) async {
+    final p = package;
+    final paid = p.myEnrollment?.status == 'active' && !p.isFree;
+    final waiting = p.myEnrollment?.status == 'waitlisted';
+    final go = await showAppSheet<bool>(
+      context,
+      (ctx) => AppSheetContent(
+        title: waiting ? t('تريد الخروج من قائمة الانتظار؟', 'Leave the waiting list?') : t('تريد مغادرة الباقة؟', 'Leave the package?'),
+        icon: Icons.logout_rounded,
+        tone: AppTone.danger,
+        children: [
+          Text(
+            paid
+                ? t('إن غادرت يذهب مقعدك لغيرك، ولا يُرد المبلغ تلقائياً: للاسترداد تواصل مع الدعم.',
+                    'If you leave, your seat goes to someone else and the payment is not refunded automatically: contact support for a refund.')
+                : t('إن غادرت يذهب مقعدك لأول المنتظرين.', 'If you leave, your seat goes to the first one waiting.'),
+            style: AppType.body(ctx).copyWith(color: ctx.colors.textDark),
+          ),
+          AppSpace.gapLg,
+          AppButtonRow(
+            primary: AppButton.hot(key: const ValueKey('package.leave.stay'), label: t('أبقى', 'Stay'), onPressed: () => Navigator.of(ctx).pop(false)),
+            secondary: [
+              AppButton.danger(
+                key: const ValueKey('package.leave.go'),
+                label: waiting ? t('اخرج من الانتظار', 'Leave the waiting list') : t('غادر الباقة', 'Leave the package'),
+                dangerOutline: true,
+                onPressed: () => Navigator.of(ctx).pop(true),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (go == true) onLeave?.call();
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final p = widget.package;
+    final k = c.kit;
+    final p = package;
     final state = packageJoinState(p);
-    final left = packageHoldLeft(p.myEnrollment?.expiresAt);
-    // Stu2Teachers `screen=pack`: the package on the learn hero, the facts card (price first) riding up over it,
-    // the state as a banner, ONE action
+    final mine = packageJoinMine(state);
+    final until = p.myEnrollment?.expiresAt;
+    final counting = until != null && (state == PackageJoinState.pendingPayment || state == PackageJoinState.offered);
+    final first = packageFirstDay(p.schedule, p.startDate);
+    final teacher = (p.teacher?.name ?? '').trim();
+    final price = packagePriceLabel(p.finalPrice, p.currency);
     final hero = AppHero(
+      aboveTitle: teacher.isEmpty
+          ? null
+          : Text(t('باقة مع $teacher', 'A package with $teacher'), style: AppType.label(context).copyWith(color: c.onHeroMuted)),
       title: p.title,
       subtitle: [
         teacherSubjectLabel(p.subject),
         packageLevelLabel(p.level),
-        if ((p.teacher?.name ?? '').isNotEmpty) p.teacher!.name,
-      ].join((AppConfig.lang == 'ar' ? '، ' : ', ')),
+        if (first != null) packageStartsText(first),
+      ].join(AppConfig.lang == 'ar' ? '، ' : ', '),
       icon: Icons.inventory_2_outlined,
     );
-    final facts = AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        PackagePriceText(price: p.price, finalPrice: p.finalPrice, currency: p.currency, discountPercent: p.discountPercent),
-        const SizedBox(height: AppSpace.sm),
-        AppInfoRow(Icons.event_repeat_rounded, '${sessionsText(p.sessionsCount)} × ${minutesText(p.sessionMinutes)}'),
-        // the days and times before joining (D-1648), and the first REAL session day (D-1649)
-        KeyedSubtree(
-          key: const ValueKey('package.schedule'),
-          child: AppInfoRow(Icons.schedule_rounded,
-              packageScheduleText(p.schedule, p.sessionsCount) ?? t('المواعيد يتفق عليها المعلم مع الطلاب', 'The teacher agrees the times with the students')),
+
+    // ── the facts: the teacher, the subject, who it is for, how, how long, then the days and times
+    final table = PackageFactsTable(
+      rows: [
+        if (teacher.isNotEmpty) (t('المعلم', 'Teacher'), teacher),
+        (t('المادة', 'Subject'), '${teacherSubjectLabel(p.subject)}${AppConfig.lang == 'ar' ? '، ' : ', '}${packageLevelLabel(p.level)}'),
+        (
+          t('نوع الحصص', 'Class type'),
+          p.maxStudents <= 1 ? t('فردي', 'One to one') : t('مجموعة طلاب، حتى ${appDigits('${p.maxStudents}')}', 'A group, up to ${p.maxStudents}'),
         ),
-        if (packageFirstDay(p.schedule, p.startDate) case final first?) AppInfoRow(Icons.event_rounded, packageStartsText(first)),
-        AppInfoRow(Icons.place_rounded,
-            p.location == null || p.delivery == 'online' ? packageDeliveryLabel(p.delivery) : '${packageDeliveryLabel(p.delivery)} · ${p.location}'),
-        AppInfoRow(Icons.event_seat_rounded, '${seatsLeftText(p.seatsLeft)} · ${t('من ${p.maxStudents}', 'of ${p.maxStudents}')}'),
-        if (p.waitlistCount > 0) AppInfoRow(Icons.hourglass_top_rounded, waitingText(p.waitlistCount)),
-      ]),
+        (
+          t('طريقة الدراسة', 'How'),
+          p.location == null || p.delivery == 'online' ? packageDeliveryLabel(p.delivery) : '${packageDeliveryLabel(p.delivery)} · ${p.location}'
+        ),
+        (t('الحصص', 'Classes'), '${sessionsText(p.sessionsCount)} × ${minutesText(p.sessionMinutes)}'),
+        if (p.waitlistCount > 0) (t('قائمة الانتظار', 'Waiting list'), waitingText(p.waitlistCount)),
+      ],
+      scheduleTitle: t('المواعيد', 'Schedule'),
+      scheduleNote: p.schedule == null ? null : t('ثابتة طوال الباقة', 'Fixed for the whole package'),
+      schedule: packageScheduleText(p.schedule, p.sessionsCount) ?? t('المواعيد يتفق عليها المعلم مع الطلاب', 'The teacher agrees the times with the students'),
     );
-    final Widget? stateBanner = switch (state) {
-      PackageJoinState.pendingPayment => AppBanner(
-          key: const ValueKey('package.state.pending'),
-          icon: Icons.timer_outlined,
-          color: c.warning,
-          text: left == null
-              ? t('مقعدك محجوز حتى تدفع.', 'Your seat is held until you pay.')
-              : t('مقعدك محجوز لمدة $left. ادفع قبل انتهائها وإلا عاد المقعد متاحاً.', 'Your seat is held for $left. Pay before it ends, or the seat opens again.'),
-        ),
-      PackageJoinState.offered => AppBanner(
-          key: const ValueKey('package.state.offered'),
-          icon: Icons.celebration_rounded,
-          color: c.accent2,
-          text: left == null
-              ? t('خرج أحد الطلاب فصار المقعد لك. ادفع لتثبيته.', 'A student left, so the seat is yours. Pay to keep it.')
-              : t('صار المقعد لك: أمامك $left للدفع، ثم يُعرض على التالي.', 'The seat is yours: you have $left to pay, then it goes to the next student.'),
-        ),
-      PackageJoinState.waitlisted => AppBanner(
-          key: const ValueKey('package.state.waitlisted'),
-          icon: Icons.hourglass_top_rounded,
-          text: '${packageJoinLabel(state, position: p.myEnrollment?.position)}. ${p.isFree ? t('سنخبرك عندما يتوفر مقعد.', 'We will tell you when a seat frees.') : t('سنخبرك عندما يتوفر مقعد، ولن تدفع قبل ذلك.', 'We will tell you when a seat frees; you pay nothing before that.')}',
-        ),
-      PackageJoinState.full => AppBanner(
-          key: const ValueKey('package.state.full'),
-          icon: Icons.event_busy_rounded,
-          color: c.danger,
-          text: t('اكتملت المقاعد ولا قائمة انتظار لهذه الباقة.', 'The seats are full and this package has no waiting list.'),
-        ),
-      PackageJoinState.active => AppBanner(
-          key: const ValueKey('package.state.active'),
-          icon: Icons.check_circle_rounded,
-          color: c.success,
-          text: p.seriesId != null
-              ? t('أنت مشترك. تجد الحصص في جدولك.', 'You are in. The classes are in your schedule.')
-              : t('أنت مشترك. يتفق معك المعلم على مواعيد الحصص.', 'You are in. The teacher agrees the class times with you.'),
-        ),
-      PackageJoinState.closed || PackageJoinState.notOpen => AppBanner(
-          icon: Icons.block_rounded,
-          color: c.textMedium,
-          text: packageJoinLabel(state),
-        ),
-      _ => null,
+
+    // ── the state box: ONE state, ONE button
+    final canAct = packageJoinActionable(state) && !joinOff && state != PackageJoinState.waitlisted;
+    final payable = (state == PackageJoinState.pay || state == PackageJoinState.pendingPayment || state == PackageJoinState.offered) && !p.isFree;
+    final String primaryLabel = switch (state) {
+      PackageJoinState.pay || PackageJoinState.pendingPayment || PackageJoinState.offered => t('أكّد وادفع $price', 'Confirm and pay $price'),
+      PackageJoinState.join => t('انضم', 'Join'),
+      PackageJoinState.joinWaitlist => t('انضم لقائمة الانتظار', 'Join the waiting list'),
+      _ => packageJoinLabel(state, position: p.myEnrollment?.position),
     };
-    final canAct = packageJoinActionable(state) && !widget.joinOff && state != PackageJoinState.waitlisted;
-    final mine = packageJoinMine(state);
-    final list = SdHeroList(hero: hero, children: [
-      facts,
-      if (stateBanner != null) ...[const SizedBox(height: AppSpace.md), stateBanner],
-      if (p.goal.trim().isNotEmpty)
-        AppSection(title: t('الهدف', 'Goal'), child: UserText(p.goal.trim(), style: AppType.body(context).copyWith(color: c.textDark))),
-      if (p.description.trim().isNotEmpty)
-        AppSection(title: t('عن الباقة', 'About the package'), child: UserText(p.description.trim(), style: AppType.body(context).copyWith(color: c.textDark))),
-      const SizedBox(height: AppSpace.lg),
-      if (widget.joinOff && !mine)
-        AppBanner(icon: Icons.lock_outline_rounded, color: c.warning, text: t('الانضمام للباقات متوقف الآن من إدارة المنصة.', 'Joining packages is switched off by the platform right now.'))
-      else
-        AppButtonRow(
-          primary: AppButton.primary(
+    final showPrimary = state != PackageJoinState.waitlisted && state != PackageJoinState.active && !(joinOff && !mine);
+    final primary = !showPrimary
+        ? null
+        : AppButton.hot(
             key: ValueKey('package.join.${state.name}'),
-            label: state == PackageJoinState.pendingPayment && left != null ? '${packageJoinLabel(state)} · $left' : packageJoinLabel(state, position: p.myEnrollment?.position),
-            icon: switch (state) {
-              PackageJoinState.pay || PackageJoinState.pendingPayment || PackageJoinState.offered => Icons.payments_rounded,
-              PackageJoinState.joinWaitlist || PackageJoinState.waitlisted => Icons.hourglass_top_rounded,
-              PackageJoinState.active => Icons.check_rounded,
-              _ => Icons.add_rounded,
-            },
-            busy: widget.busy,
-            onPressed: canAct && !widget.busy ? widget.onJoin : null,
-          ),
-          secondary: [
-            if (mine)
-              AppButton.ghost(
-                key: const ValueKey('package.leave'),
-                label: state == PackageJoinState.waitlisted ? t('اخرج من الانتظار', 'Leave the waiting list') : t('غادر الباقة', 'Leave the package'),
-                onPressed: widget.busy ? null : widget.onLeave,
-              ),
-          ],
+            label: primaryLabel,
+            icon: payable ? null : Icons.add_rounded,
+            busy: busy,
+            expand: true,
+            onPressed: canAct && !busy ? onJoin : null,
+          );
+    final seatsLeft = p.seatsLeft;
+    final (PackageBoxTone tone, String headline, IconData? headIcon, Color headColor, String? message) = switch (state) {
+      PackageJoinState.active => (
+          PackageBoxTone.ok,
+          t('أنت مشترك', 'You are in'),
+          Icons.check_circle_rounded,
+          k.ok.ink,
+          p.seriesId != null ? t('تجد الحصص في جدولك.', 'The classes are in your schedule.') : t('يتفق معك المعلم على مواعيد الحصص.', 'The teacher agrees the class times with you.'),
         ),
-      const SizedBox(height: AppSpace.lg),
-    ]);
-    return widget.onRefresh == null ? list : AppRefresh(onRefresh: widget.onRefresh!, child: list);
+      PackageJoinState.waitlisted => (
+          PackageBoxTone.wait,
+          packageJoinLabel(state, position: p.myEnrollment?.position),
+          Icons.hourglass_top_rounded,
+          k.partnerTone.ink,
+          p.isFree ? t('سنخبرك عندما يتوفر مقعد.', 'We will tell you when a seat frees.') : t('سنخبرك عندما يتوفر مقعد، ولن تدفع قبل ذلك.', 'We will tell you when a seat frees; you pay nothing before that.'),
+        ),
+      PackageJoinState.pendingPayment => (PackageBoxTone.on, t('مقعدك محجوز لك', 'Your seat is held'), null, k.warn.ink, null),
+      PackageJoinState.offered => (PackageBoxTone.on, t('تحرر مقعد لك', 'A seat is yours'), null, k.warn.ink, null),
+      PackageJoinState.full => (PackageBoxTone.plain, t('اكتملت المقاعد', 'Full'), null, c.textMedium, t('اكتملت المقاعد ولا قائمة انتظار لهذه الباقة.', 'The seats are full and this package has no waiting list.')),
+      PackageJoinState.joinWaitlist => (PackageBoxTone.plain, t('اكتملت المقاعد', 'Full'), null, c.textMedium, t('انضم لقائمة الانتظار ولن تدفع إلا إذا عُرض عليك مقعد.', 'Join the waiting list: you only pay if a seat is offered.')),
+      PackageJoinState.closed || PackageJoinState.notOpen => (PackageBoxTone.plain, packageJoinLabel(state), Icons.block_rounded, c.textMedium, null),
+      _ => (PackageBoxTone.on, seatsLeftText(seatsLeft), null, k.ok.ink, null),
+    };
+    final leave = mine
+        ? AppButton.ghost(
+            key: const ValueKey('package.leave'),
+            label: state == PackageJoinState.waitlisted ? t('اخرج من الانتظار', 'Leave the waiting list') : t('غادر الباقة', 'Leave the package'),
+            size: AppButtonSize.sm,
+            onPressed: busy ? null : () => _confirmLeave(context),
+          )
+        : null;
+
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth >= Breakpoints.mobile;
+      // a phone pins the pay bar, so the box has no button of its own there
+      final bar = !wide && primary != null;
+      final stateBox = PackageStateBox(
+        seatsTaken: p.seatsTaken,
+        seatsMax: p.maxStudents,
+        tone: tone,
+        headline: headline,
+        headlineIcon: headIcon,
+        headlineColor: headColor,
+        message: message,
+        countUntil: counting ? until : null,
+        countLabel: counting ? (state == PackageJoinState.offered ? t('ثبّته قبل أن ينتهي الوقت', 'Keep it before the time runs out') : t('أكمل الدفع خلال', 'Finish paying within')) : null,
+        onCountDone: onRefresh,
+        total: payable ? price : null,
+        totalNote: payable && p.sessionsCount > 1 ? t('${packagePriceLabel(p.finalPrice / p.sessionsCount, p.currency)} للحصة', '${packagePriceLabel(p.finalPrice / p.sessionsCount, p.currency)} per class') : null,
+        primary: bar ? null : primary,
+        link: leave,
+      );
+      final joinOffBanner = joinOff && !mine
+          ? AppBanner(icon: Icons.lock_outline_rounded, color: c.warning, text: t('الانضمام للباقات متوقف الآن من إدارة المنصة.', 'Joining packages is switched off by the platform right now.'))
+          : null;
+      final Widget facts = AppCard(
+        child: wide
+            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(flex: 5, child: table),
+                const SizedBox(width: AppSpace.md),
+                Expanded(flex: 3, child: stateBox),
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [stateBox, const SizedBox(height: AppSpace.md), table]),
+      );
+      final list = SdHeroList(hero: hero, width: AppWidth.wide, children: [
+        facts,
+        if (joinOffBanner != null) ...[const SizedBox(height: AppSpace.md), joinOffBanner],
+        if (p.goal.trim().isNotEmpty)
+          AppSection(title: t('الهدف', 'Goal'), child: UserText(p.goal.trim(), style: AppType.body(context).copyWith(color: c.textDark))),
+        if (p.description.trim().isNotEmpty)
+          AppSection(title: t('عن الباقة', 'About the package'), child: UserText(p.description.trim(), style: AppType.body(context).copyWith(color: c.textDark))),
+        const SizedBox(height: AppSpace.lg),
+      ]);
+      final body = onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
+      if (!bar) return body;
+      return Column(children: [
+        Expanded(child: body),
+        Container(
+          padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.md),
+          decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: k.line, width: AppBorder.hairline))),
+          child: Row(children: [
+            if (payable)
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: AppSpace.md),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(packageAmountLabel(), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                    Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
+                  ]),
+                ),
+              ),
+            Expanded(flex: 2, child: primary),
+          ]),
+        ),
+      ]);
+    });
   }
 }
 
-// ── my teachers ──────────────────────────────────────────────────────────────
+// ── my teachers ─────────────────────────────────
 
 class MyTeachersPage extends StatefulWidget {
   const MyTeachersPage({super.key, this.api});
@@ -1141,7 +1231,7 @@ class _MyTeachersPageState extends State<MyTeachersPage> {
   Widget build(BuildContext context) => SdArea(area: AppArea.learn, child: BasePage(
         width: AppWidth.reading,
         appBar: ScreenAppBar(title: t('معلميّ', 'My teachers')),
-        child: SdHeroColumn(title: 'sd_h_my_teachers'.tr, subtitle: 'sd_h_my_teachers_d'.tr, icon: Icons.how_to_reg_outlined, child: SafeArea(
+        child: SafeArea(
           child: _items == null
               ? (_error == null ? const AppListSkeleton(items: 3) : AppErrorState(message: _error, onRetry: _load))
               : MyTeachersView(
@@ -1151,74 +1241,81 @@ class _MyTeachersPageState extends State<MyTeachersPage> {
                   onTeacher: (m) => Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => TeacherProfilePage(teacherId: m.teacher.userId, initial: m.teacher, api: _api),
                   )),
+                  onMessage: (m) => openChatWith(context, peerId: m.teacher.userId),
                   onPackage: (pk) async {
                     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PackagePage(packageId: pk.id, initial: pk, api: _api)));
                     if (mounted) unawaited(_load());
                   },
                 ),
-        )),
+        ),
       ));
 }
 
+/// My teachers (Stu2Teachers `screen=mine`): the learn hero with the counts, one card per teacher with the package
+/// they study, the next class and "Message".
 class MyTeachersView extends StatelessWidget {
-  const MyTeachersView({super.key, required this.items, this.onTeacher, this.onPackage, this.onBrowse, this.onRefresh});
+  const MyTeachersView({super.key, required this.items, this.onTeacher, this.onPackage, this.onBrowse, this.onRefresh, this.onMessage});
 
   final List<MyTeacher> items;
-  final ValueChanged<MyTeacher>? onTeacher;
+  final ValueChanged<MyTeacher>? onTeacher, onMessage;
   final ValueChanged<TeacherPackage>? onPackage;
   final VoidCallback? onBrowse;
   final Future<void> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final children = <Widget>[
+    final k = context.colors.kit;
+    final packages = items.fold<int>(0, (s, m) => s + m.activePackages.length);
+    final next = [for (final m in items) ?m.nextSession]..sort();
+    final hero = AppHero(
+      title: t('معلميّ', 'My teachers'),
+      subtitle: t('الذين تدرس معهم الآن', 'The teachers you study with now'),
+      headAction: onBrowse == null
+          ? null
+          : AppChip(key: const ValueKey('myteachers.browse'), label: t('ابحث عن معلم جديد', 'Find a new teacher'), icon: Icons.person_search_outlined, onHero: true, onTap: onBrowse),
+      stats: items.isEmpty
+          ? const []
+          : [
+              AppHeroStat(value: appDigits('${items.length}'), label: t('معلمون', 'Teachers')),
+              AppHeroStat(value: appDigits('$packages'), label: t('باقات فعّالة', 'Active packages')),
+              if (next.isNotEmpty) AppHeroStat(value: AppTime.date(next.first, pattern: 'EEE'), label: t('أقرب حصة', 'Next class')),
+            ],
+    );
+    final cards = <Widget>[
       if (items.isEmpty)
-        AppEmpty(
-          icon: Icons.school_outlined,
-          title: t('لا معلمين بعد', 'No teachers yet'),
-          message: t('انضم لباقة معلم لتجده هنا مع موعد جلستك القادمة.', 'Join a teacher\'s package to find them here with your next session.'),
-          actionLabel: t('تصفح المعلمين', 'Browse teachers'),
-          onAction: onBrowse,
+        AppCard(
+          child: AppEmpty(
+            icon: Icons.school_outlined,
+            title: t('لا معلمين بعد', 'No teachers yet'),
+            message: t('انضم لباقة معلم لتجده هنا مع موعد جلستك القادمة.', 'Join a teacher\'s package to find them here with your next session.'),
+            actionLabel: t('تصفح المعلمين', 'Browse teachers'),
+            onAction: onBrowse,
+          ),
         )
       else
-        for (final m in items) ...[
-          AppCard(
-            key: ValueKey('myteacher.${m.teacher.userId}'),
-            onTap: onTeacher == null ? null : () => onTeacher!(m),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              Row(children: [
-                AppAvatar(name: teacherInitialName(m.teacher.name), url: m.teacher.avatarUrl, size: AppTouch.min),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    UserText(block: false, m.teacher.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
-                    Text(
-                      m.nextSession == null ? t('لا جلسة قادمة محددة', 'No next session set') : '${t('الجلسة القادمة', 'Next session')}: ${AppTime.dateTime(m.nextSession!)}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppType.meta(context).copyWith(color: m.nextSession == null ? c.textMedium : c.primary),
-                    ),
-                  ]),
-                ),
-              ]),
-              for (final pk in m.activePackages) ...[
-                const SizedBox(height: AppSpace.xs),
-                AppActionCard(
-                  key: ValueKey('myteacher.package.${pk.id}'),
-                  icon: teacherSubjectIcon(pk.subject),
-                  title: pk.title,
-                  subtitle: packageScheduleText(pk.schedule, pk.sessionsCount) ?? '${teacherSubjectLabel(pk.subject)} · ${sessionsText(pk.sessionsCount)}',
-                  onTap: onPackage == null ? null : () => onPackage!(pk),
-                ),
-              ],
-            ]),
+        for (final (i, m) in items.indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpace.sm),
+          AppDeal(
+            index: i,
+            group: 'teachers.mine',
+            child: MyTeacherCard(
+              key: ValueKey('myteacher.${m.teacher.userId}'),
+              initial: teacherInitialName(m.teacher.name).trim().isEmpty ? '؟' : teacherInitialName(m.teacher.name).trim().characters.first,
+              name: m.teacher.name,
+              subject: teachersJoin(m.teacher.subjects.map(teacherSubjectLabel)),
+              tone: k.subject(teacherKitSubject(m.teacher.subjects.isEmpty ? '' : m.teacher.subjects.first)).tone,
+              packageTitle: m.activePackages.isEmpty
+                  ? t('بلا باقة فعّالة', 'No active package')
+                  : '${m.activePackages.first.title}${m.activePackages.length > 1 ? ' +${appDigits('${m.activePackages.length - 1}')}' : ''}',
+              nextText: m.nextSession == null ? t('لا جلسة قادمة محددة', 'No next session set') : '${t('الجلسة القادمة', 'Next session')}: ${AppTime.dateTime(m.nextSession!)}',
+              messageLabel: t('راسل', 'Message'),
+              onTap: m.activePackages.isNotEmpty && onPackage != null ? () => onPackage!(m.activePackages.first) : (onTeacher == null ? null : () => onTeacher!(m)),
+              onMessage: onMessage == null ? null : () => onMessage!(m),
+            ),
           ),
-          const SizedBox(height: AppSpace.sm),
         ],
-      const SizedBox(height: AppSpace.lg),
     ];
-    final list = ListView(padding: const EdgeInsets.all(AppSpace.md), children: children);
+    final list = SdHeroList(hero: hero, width: AppWidth.wide, children: cards);
     return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
   }
 }

@@ -23,6 +23,7 @@ import 'package:flutter_education_app/features/attendance/analysis/teacher/atten
 import 'package:flutter_education_app/features/data_lab/data_lab_models.dart';
 import 'package:flutter_education_app/features/analytics/student/analytics_editorial.dart';
 import 'package:flutter_education_app/features/attendance/analysis/student/student_attendance_model.dart';
+import 'package:flutter_education_app/features/analytics/student/student_analytics_api.dart' show StudentAnalyticsApi;
 import 'package:flutter_education_app/features/analytics/student/student_analytics_provider.dart';
 import 'package:flutter_education_app/features/analytics/student/student_analytics_profile_screen.dart';
 import 'package:flutter_education_app/features/analytics/student/student_analytics_widgets.dart';
@@ -63,14 +64,18 @@ class StudentCourseAnalyticsScreen extends StatelessWidget {
     this.initialTab = 0,
     this.initialBlock,
     this.progress,
+    this.api,
   });
+
+  /// Tests pass a fake; null = the real one.
+  final StudentAnalyticsApi? api;
 
   /// The enrolment's live progress (the hub has it): the figure the home and the course list show.
   final double? progress;
 
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider(
-    create: (_) => StudentCourseAnalyticsProvider(courseId: courseId, initialBlock: initialBlock, enrolledProgress: progress)..loadAll(),
+    create: (_) => StudentCourseAnalyticsProvider(courseId: courseId, api: api, initialBlock: initialBlock, enrolledProgress: progress)..loadAll(),
     child: _CourseAnalyticsView(courseId: courseId, courseTitle: courseTitle, initialTab: initialTab),
   );
 }
@@ -165,9 +170,9 @@ class _Hero extends StatelessWidget {
       title: title,
       subtitle: loading ? null : _level(overall),
       stats: [
-        AppHeroStat(icon: Icons.event_available_outlined, value: appDigits('${prov.attendanceRate.toStringAsFixed(0)}%'), label: 'attendance_rate'.tr, onTap: () => onOpenTab(1)),
-        AppHeroStat(icon: Icons.verified_outlined, value: appDigits('${prov.passedCount}/${prov.attemptedCount}'), label: 'sa_passed_exams'.tr, onTap: () => onOpenTab(2)),
-        AppHeroStat(icon: Icons.bar_chart_rounded, value: appDigits('${prov.avgScore.toStringAsFixed(0)}%'), label: 'sa_avg_score'.tr, onTap: () => onOpenTab(2)),
+        AppHeroStat(chip: true, icon: Icons.event_available_outlined, value: appDigits('${prov.attendanceRate.toStringAsFixed(0)}%'), label: 'attendance_rate'.tr, onTap: () => onOpenTab(1)),
+        AppHeroStat(chip: true, icon: Icons.verified_outlined, value: appDigits('${prov.passedCount}/${prov.attemptedCount}'), label: 'sa_passed_exams'.tr, onTap: () => onOpenTab(2)),
+        AppHeroStat(chip: true, icon: Icons.bar_chart_rounded, value: appDigits('${prov.avgScore.toStringAsFixed(0)}%'), label: 'sa_avg_score'.tr, onTap: () => onOpenTab(2)),
       ],
     );
   }
@@ -222,7 +227,6 @@ class _TabsDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
-    final wide = MediaQuery.sizeOf(context).width >= AppWidth.phoneMax;
     return Container(
     color: background,
     alignment: AlignmentDirectional.centerStart,
@@ -235,16 +239,16 @@ class _TabsDelegate extends SliverPersistentHeaderDelegate {
     child: ListenableBuilder(
       // the TabController drives the page; the track follows it (a swipe moves the pill too)
       listenable: controller,
-      // a phone keeps the four names only: with their icons they would not fit
+      // Stu2Analysis: the four names only, no icons
       builder: (context, _) => AppTabs(
         expand: true,
         index: controller.index,
         onChanged: controller.animateTo,
         items: [
-          AppTabItem('sc_an_tab_overview'.tr, icon: wide ? Icons.dashboard_rounded : null),
-          AppTabItem('sc_an_tab_attendance'.tr, icon: wide ? Icons.fact_check_rounded : null),
-          AppTabItem('sc_an_tab_exams'.tr, icon: wide ? Icons.quiz_rounded : null),
-          AppTabItem('sc_an_tab_marks'.tr, icon: wide ? Icons.workspace_premium_rounded : null),
+          AppTabItem('sc_an_tab_overview'.tr),
+          AppTabItem('sc_an_tab_attendance'.tr),
+          AppTabItem('sc_an_tab_exams'.tr),
+          AppTabItem('sc_an_tab_marks'.tr),
         ],
       ),
     ),
@@ -372,41 +376,6 @@ class _OverviewTab extends StatelessWidget {
             ]);
           }),
           AppSpace.gapMd,
-          // the counts (the score itself is the hero's)
-          AppKpiGrid(maxColumns: prov.progress != null ? 5 : 4, children: [
-            AppStatCard(
-              tone: AppBlockTone.emerald,
-              icon: Icons.event_available_rounded,
-              value: '${prov.presentCount}/${prov.totalSessions}',
-              label: 'sa_sessions_attended'.tr,
-            ),
-            AppStatCard(
-              tone: AppBlockTone.gold,
-              icon: Icons.event_busy_rounded,
-              value: '${prov.totalSessions - prov.presentCount}',
-              label: 'sa_sessions_missed'.tr,
-            ),
-            AppStatCard(
-              tone: AppBlockTone.sky,
-              icon: Icons.workspace_premium_rounded,
-              value: '${prov.passedCount}',
-              label: 'sa_passed_exams'.tr,
-            ),
-            AppStatCard(
-              tone: AppBlockTone.peach,
-              icon: Icons.insights_rounded,
-              value: '${prov.avgScore.toStringAsFixed(0)}%',
-              label: 'sa_avg_score'.tr,
-            ),
-            if (prov.progress != null)
-              AppStatCard(
-                tone: AppBlockTone.emerald,
-                icon: Icons.route_rounded,
-                value: anPct(prov.progress),
-                label: anTr('an_course_progress', 'Course progress'),
-              ),
-          ]),
-
           if (insights.isNotEmpty)
             ParentComponent(
               featureKey: 'student_analytics.insights',
@@ -439,42 +408,6 @@ class _OverviewTab extends StatelessWidget {
               );
             }),
 
-          // Teacher's published marks — a short preview, the full list is in "My marks"
-          if ((prov.block?.extraColumns ?? const []).isNotEmpty)
-            _Section(
-              title: anTr('sa_tab_marks', 'My marks'),
-              trailing: AppButton.ghost(
-                label: anTr('an_see_all', 'See all'),
-                size: AppButtonSize.sm,
-                onPressed: () => onOpenTab(3),
-              ),
-              child: Column(children: [
-                for (final (i, col) in prov.block!.extraColumns.take(3).indexed) ...[
-                  if (i > 0) Divider(color: c.divider, height: AppSpace.lg, thickness: AppBorder.hairline),
-                  AnMarkRow(col: col),
-                ],
-              ]),
-            ),
-
-          // Exam chart
-          if (prov.exams.any((e) => e.attempted && e.percentage != null))
-            _Section(
-              title: 'sa_exam_results'.tr,
-              trailing: Flexible(child: _Legend(items: [(c.success, 'sa_passed_label'.tr), (c.danger, 'failed'.tr)])),
-              child: _ScoresChart(exams: prov.exams),
-            ),
-
-          // Attendance timeline
-          if (prov.attendance.isNotEmpty)
-            _Section(
-              title: 'attendance_record'.tr,
-              trailing: Flexible(child: _Legend(items: [(c.success, 'attending'.tr), (c.danger, 'did_not_attend'.tr)])),
-              child: Wrap(
-                spacing: AppSpace.xs,
-                runSpacing: AppSpace.xs,
-                children: [for (final r in prov.attendance) _AttendanceCell(record: r)],
-              ),
-            ),
         ],
       ),
     );
@@ -519,7 +452,14 @@ class _Insight extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tint = appTintOn(context, color);
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(
+        color: context.colors.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: context.colors.kit.line, width: AppBorder.hairline),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       Container(
         width: AppTouch.min - AppSpace.sm,
         height: AppTouch.min - AppSpace.sm,
@@ -533,7 +473,8 @@ class _Insight extends StatelessWidget {
           child: Text(text, style: AppType.body(context).copyWith(color: context.colors.textDark)),
         ),
       ),
-    ]);
+    ]),
+    );
   }
 }
 
@@ -634,15 +575,6 @@ class _AttendanceTab extends StatefulWidget {
 }
 
 class _AttendanceTabState extends State<_AttendanceTab> {
-  final _search = TextEditingController();
-  int _filter = 0; // 0 all, 1 present, 2 absent
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final prov = widget.prov;
@@ -654,46 +586,26 @@ class _AttendanceTabState extends State<_AttendanceTab> {
       return AppEmpty(icon: Icons.event_note_rounded, title: 'sa_no_sessions_yet'.tr, tone: AppBlockTone.sky);
     }
 
-    final q = _search.text.trim();
-    final filtered = prov.attendance.where((r) {
-      if (_filter == 1 && !_isPresent(r)) return false;
-      if (_filter == 2 && _isPresent(r)) return false;
-      if (q.isNotEmpty && !r.sessions.name.toLowerCase().contains(q.toLowerCase())) return false;
-      return true;
-    }).toList();
-
     return AppRefresh(
       onRefresh: prov.loadAttendance,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: _tabPadding(context),
         children: [
-          _AttendanceSummaryCard(
-            present: prov.presentCount,
-            total: prov.totalSessions,
-            rate: prov.attendanceRate.toDouble(),
-          ),
+          // Stu2Analysis `.an-att`: the counts as tags, then one tile per session (name, mark, word)
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            AppStatusBadge(label: '${'attending'.tr} ${appDigits('${prov.presentCount}')}', tone: AppTone.success),
+            if (prov.totalSessions - prov.presentCount > 0)
+              AppStatusBadge(label: '${'did_not_attend'.tr} ${appDigits('${prov.totalSessions - prov.presentCount}')}', tone: AppTone.danger),
+          ]),
           AppSpace.gapMd,
-          AppSearchField(
-            controller: _search,
-            hint: 'sa_search_session'.tr,
-            debounce: Duration.zero,
-            onChanged: (_) => setState(() {}),
-          ),
-          AppSpace.gapSm,
-          AppTabs(
-            items: [AppTabItem('filter_all'.tr), AppTabItem('attending'.tr), AppTabItem('did_not_attend'.tr)],
-            index: _filter,
-            onChanged: (i) => setState(() => _filter = i),
-          ),
-          AppSpace.gapMd,
-          if (filtered.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
-              child: AppEmpty(icon: Icons.search_off_rounded, title: 'no_search_results'.tr),
-            )
-          else
-            for (final r in filtered) _AttendanceTile(record: r),
+          LayoutBuilder(builder: (context, box) {
+            final cols = box.maxWidth >= AppWidth.phoneMax ? 8 : 4;
+            final w = (box.maxWidth - AppSpace.xs * (cols - 1)) / cols;
+            return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              for (final r in prov.attendance) SizedBox(width: w, child: _SessionTile(record: r)),
+            ]);
+          }),
         ],
       ),
     );
@@ -875,8 +787,6 @@ class _ExamsTab extends StatefulWidget {
 }
 
 class _ExamsTabState extends State<_ExamsTab> {
-  int _filter = 0; // 0 all, 1 passed, 2 failed, 3 pending
-
   @override
   Widget build(BuildContext context) {
     final prov = widget.prov;
@@ -888,19 +798,6 @@ class _ExamsTabState extends State<_ExamsTab> {
     if (prov.exams.isEmpty) {
       return AppEmpty(icon: Icons.quiz_outlined, title: 'no_exams_yet'.tr);
     }
-
-    final filtered = prov.exams.where((e) {
-      switch (_filter) {
-        case 1:
-          return e.attempted && e.passed == true;
-        case 2:
-          return e.attempted && e.passed == false;
-        case 3:
-          return !e.attempted;
-        default:
-          return true;
-      }
-    }).toList();
 
     return AppRefresh(
       onRefresh: prov.loadExams,
@@ -939,24 +836,15 @@ class _ExamsTabState extends State<_ExamsTab> {
               ),
             ),
           ),
-          AppTabs(
-            items: [
-              AppTabItem('filter_all'.tr),
-              AppTabItem('sa_passed_label'.tr),
-              AppTabItem('failed'.tr),
-              AppTabItem('not_attempted'.tr),
-            ],
-            index: _filter,
-            onChanged: (i) => setState(() => _filter = i),
+          // Stu2Analysis `.an-ex`: one card of rows, the exam, its bar, the verdict and the figure
+          AppCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, e) in prov.exams.indexed) ...[
+                if (i > 0) Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: c.kit.line),
+                _ExamBarRow(exam: e),
+              ],
+            ]),
           ),
-          AppSpace.gapMd,
-          if (filtered.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
-              child: AppEmpty(icon: Icons.search_off_rounded, title: 'no_search_results'.tr),
-            )
-          else
-            for (final e in filtered) _ExamTile(exam: e),
         ],
       ),
     );
@@ -1224,4 +1112,55 @@ class _Legend extends StatelessWidget {
         Text(label, style: AppType.meta(context)),
       ]),
   ]);
+}
+
+/// One session of the attendance grid (Stu2Analysis `.an-att`): its name, the mark and the word, tinted by the status.
+class _SessionTile extends StatelessWidget {
+  const _SessionTile({required this.record});
+  final FullAttendance record;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = context.colors.kit;
+    final ok = _isPresent(record);
+    final tone = ok ? k.ok : k.error;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.xxs),
+      decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(record.sessions.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: tone.ink)),
+        const SizedBox(height: AppSpace.xxs),
+        Icon(ok ? Icons.check_rounded : Icons.close_rounded, size: AppIconSize.sm, color: tone.ink),
+        const SizedBox(height: AppSpace.xxs),
+        Text(ok ? 'attending'.tr : 'did_not_attend'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: tone.ink)),
+      ]),
+    );
+  }
+}
+
+/// One exam of the exams card (Stu2Analysis `.an-ex`): name, bar, the verdict and the percentage.
+class _ExamBarRow extends StatelessWidget {
+  const _ExamBarRow({required this.exam});
+  final StudentExamSummary exam;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = c.kit;
+    final done = exam.attempted && exam.percentage != null;
+    final tone = exam.passed == false ? k.error : k.ok;
+    final text = !done
+        ? 'not_attempted'.tr
+        : '${exam.passed == false ? 'failed'.tr : 'sa_passed_label'.tr} ${appDigits('${exam.percentage!.round()}%')}';
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppTouch.primary),
+      child: Row(children: [
+        Expanded(flex: 3, child: Text(exam.examName, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark))),
+        AppSpace.gapSm,
+        Expanded(flex: 4, child: AnBar(value: done ? exam.percentage : null, height: AppSpace.xs)),
+        AppSpace.gapSm,
+        Flexible(flex: 2, child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: AppType.label(context).copyWith(color: done ? tone.ink : c.textMedium, fontWeight: FontWeight.w700))),
+      ]),
+    );
+  }
 }
