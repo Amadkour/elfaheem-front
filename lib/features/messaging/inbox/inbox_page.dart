@@ -258,13 +258,14 @@ class _InboxTabBarState extends State<InboxTabBar> {
             constraints: const BoxConstraints(minWidth: AppSpace.lg - 2),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
             decoration: BoxDecoration(
-              color: selected ? c.onHero.withValues(alpha: 0.22) : tone.withValues(alpha: 0.12),
+              // Stu1Comm: the count is the coral badge on every tab
+              color: tone == c.danger ? c.danger : c.live,
               borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
             child: Text(
               n > 99 ? '99+' : '$n',
               textAlign: TextAlign.center,
-              style: appText(12, w: FontWeight.w600, c: selected ? c.onHero : appInk(context, tone))
+              style: appText(12, w: FontWeight.w700, c: (tone == c.danger ? c.danger : c.live).computeLuminance() > 0.55 ? c.textDark : c.onHero)
                   .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
             ),
           );
@@ -578,6 +579,6 @@ class ScInboxHero extends StatelessWidget {
             (late == 0
                 ? ''
                 : '${(AppConfig.lang == 'ar' ? '، ' : ', ')}${countText(late, ar1: 'وحدة متأخرة', ar2: 'ثنتين متأخرة', arFew: '{n} متأخرة', en1: 'one is late', en: '{n} are late')}');
-    return AppHero(overlap: false, wipe: false, title: appDigits(title), bottom: tabs);
+    return AppHero(overlap: false, wipe: false, kicker: 'inbox_title'.tr, title: appDigits(title), subtitle: waiting == 0 ? null : 'sc_inbox_sub'.tr, bottom: tabs);
   }
 }

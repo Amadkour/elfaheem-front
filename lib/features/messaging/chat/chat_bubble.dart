@@ -375,9 +375,9 @@ class _ChatBubbleState extends State<ChatBubble> {
     final colors = chatBubbleInk(c, mine: mine, failed: failed, set: AppAreaScope.of(context));
     final text = m.deleted ? '' : (m.body ?? '').trim();
 
-    const big = Radius.circular(AppRadius.card - 1);
+    const big = Radius.circular(20);
     const tight = Radius.circular(5);
-    const tailCorner = Radius.circular(3);
+    const tailCorner = Radius.circular(6);
     final outerTop = widget.runStart ? big : tight;
     final outerBottom = widget.runEnd ? tailCorner : tight;
     final radius = BorderRadiusDirectional.only(
@@ -386,7 +386,7 @@ class _ChatBubbleState extends State<ChatBubble> {
       topEnd: mine ? outerTop : big,
       bottomEnd: mine ? outerBottom : big,
     ).resolve(Directionality.of(context));
-    final tailRight = widget.runEnd ? mine != rtl : null;
+    const bool? tailRight = null; // Stu1Comm: no drawn tail, one sharp corner (below)
 
     final images = m.deleted ? const <ChatAttachment>[] : m.attachments.where((x) => x.image).toList();
     final files = m.deleted ? const <ChatAttachment>[] : m.attachments.where((x) => !x.image).toList();

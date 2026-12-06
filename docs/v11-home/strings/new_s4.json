@@ -1,1 +1,10 @@
-{}
+{
+  "chat_nm_your_teachers": {
+    "ar": "معلّموك",
+    "en": "Your teachers"
+  },
+  "sc_inbox_sub": {
+    "ar": "ابدأ بالمتأخر، وما سواه على مهلك",
+    "en": "Start with the late one; the rest can wait"
+  }
+}

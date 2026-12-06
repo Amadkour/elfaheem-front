@@ -1249,9 +1249,12 @@ class _EmptyState extends StatelessWidget {
 }
 
 class ComplaintDetailScreen extends StatefulWidget {
-  const ComplaintDetailScreen({super.key, required this.complaintId});
+  const ComplaintDetailScreen({super.key, required this.complaintId, this.embedded = false});
 
   final int complaintId;
+
+  /// Beside the list on a wide page: the thread alone, with no page bar of its own.
+  final bool embedded;
 
   @override
   State<ComplaintDetailScreen> createState() => _ComplaintDetailScreenState();
@@ -1303,7 +1306,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
     final c = context.colors;
     final auth = context.read<MyAuthProvider>();
     final complaint = p.selected;
-    return BasePage(appBar: ScreenAppBar(title: 'complaint_details_title'.tr), child: SafeArea(
+    final body = SafeArea(
       child: Column(
         children: [
           if (p.isLoadingDetail)
@@ -1365,8 +1368,9 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
             ],
         ],
       ),
-    ),
     );
+    if (widget.embedded) return body;
+    return BasePage(appBar: ScreenAppBar(title: 'complaint_details_title'.tr), child: body);
   }
 }
 

@@ -108,6 +108,28 @@ void main() {
           );
         }));
     testWidgets('a student: no segments', (t) => expectNoLayoutErrors(t, () => _view(showToResolve: false)));
+    testWidgets('a student with a complaint open beside the list (wide split)', (t) => expectNoLayoutErrors(
+        t,
+        () => ComplaintsHubView(
+              segment: HubSegment.mine,
+              showToResolve: false,
+              student: true,
+              mine: _mine(),
+              toResolve: const [],
+              filter: defaultFilter(HubSegment.mine),
+              query: '',
+              now: _now,
+              searchController: TextEditingController(),
+              onSegment: (_) {},
+              onFilter: (_) {},
+              onNew: () {},
+              onOpen: (_) {},
+              onAction: (_, _) {},
+              onRefresh: () async {},
+              onClearFilters: () {},
+              openKey: _mine().first.key,
+              detail: const Center(child: Text(_long)),
+            )));
     testWidgets('nothing yet', (t) => expectNoLayoutErrors(t, () => _view(showToResolve: false, mine: const [], toResolve: const [])));
     testWidgets('all caught up', (t) => expectNoLayoutErrors(t, () => _view(segment: HubSegment.toResolve, toResolve: const [])));
     testWidgets('nothing matches', (t) => expectNoLayoutErrors(t, () => _view(query: 'zzz')));

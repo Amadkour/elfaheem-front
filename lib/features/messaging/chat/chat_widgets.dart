@@ -117,6 +117,23 @@ class ChatAvatar extends StatelessWidget {
   }
 }
 
+/// The teacher's announcements: a sun-to-pink block with the megaphone (Stu1Comm `.c1-ann`).
+class ChatAnnounceAvatar extends StatelessWidget {
+  const ChatAnnounceAvatar({super.key, this.size = 48});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [c.warning, AppAreaScope.of(context).btnA])),
+      child: Icon(Icons.campaign_rounded, size: size * 0.5, color: c.onHero),
+    );
+  }
+}
+
 /// A person without a photo: the first letter on a colour picked from the name (Stu1Comm: each chat has its own colour).
 class _ToneAvatar extends StatelessWidget {
   const _ToneAvatar({required this.name, required this.size});
@@ -214,12 +231,13 @@ class _ChatConversationTileState extends State<ChatConversationTile> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs + 2, vertical: 10),
               child: Row(children: [
-                ChatAvatar(name: conv.title, url: conv.isGroup ? conv.course?.imageUrl : conv.peer?.imageUrl, size: 48, online: conv.online, group: conv.isGroup && conv.course?.imageUrl == null, ring: widget.selected ? AppAreaScope.of(context).tint : null),
+                if (conv.announceOnly) const ChatAnnounceAvatar() else ChatAvatar(name: conv.title, url: conv.isGroup ? conv.course?.imageUrl : conv.peer?.imageUrl, size: 48, online: conv.online, group: conv.isGroup && conv.course?.imageUrl == null, ring: widget.selected ? AppAreaScope.of(context).tint : null),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                     Row(children: [
                       Flexible(
+                        flex: 3,
                         child: Text.rich(
                           TextSpan(children: [
                             TextSpan(text: conv.title, style: appText(14.5, w: unread ? FontWeight.w700 : FontWeight.w600, c: c.textDark)),
@@ -229,7 +247,7 @@ class _ChatConversationTileState extends State<ChatConversationTile> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (tag != null) ...[const SizedBox(width: AppSpace.xs), tag],
+                      if (tag != null) ...[const SizedBox(width: AppSpace.xs), Flexible(flex: 2, child: tag)],
                     ]),
                     const SizedBox(height: 3),
                     SizedBox(
@@ -291,7 +309,7 @@ class _ChatConversationTileState extends State<ChatConversationTile> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1),
       decoration: BoxDecoration(color: tone.withValues(alpha: c.isDark ? 0.2 : 0.14), borderRadius: BorderRadius.circular(AppRadius.pill)),
-      child: Text(label, maxLines: 1, style: appText(11, w: FontWeight.w600, c: ink)),
+      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(11, w: FontWeight.w600, c: ink)),
     );
   }
 

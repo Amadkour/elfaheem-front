@@ -51,6 +51,9 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
   late HubFilter _filter = defaultFilter(widget.initialSegment);
   final Set<String> _busy = {};
 
+  /// The platform complaint open beside the list on a wide student page.
+  HubRow? _open;
+
   /// The person's organizations (id · name · logo), from the mode switcher's overview.
   List<(int, HubName, String?)> get _orgs {
     if (!AppConfig.orgsEnabled) return const [];
@@ -143,8 +146,12 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
     await _ctl.refresh(quiet: true, toResolveToo: false);
   }
 
-  Future<void> _open(HubRow r) async {
+  Future<void> _openRow(HubRow r) async {
     _ctl.markRead(r);
+    if (r.source == HubSource.platform && _splitWanted) {
+      setState(() => _open = r);
+      return;
+    }
     final Widget page;
     if (r.source == HubSource.platform) {
       page = ChangeNotifierProvider<ComplaintProvider>(
@@ -160,9 +167,12 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
     if (mounted) await _ctl.refresh(quiet: true);
   }
 
+  bool get _splitWanted =>
+      context.read<MyAuthProvider>().currentUser?.role == 'student' && MediaQuery.sizeOf(context).width >= 900;
+
   Future<void> _action(HubRow r, HubAction a) async {
     final to = statusAfter(a);
-    if (to == null) return _open(r);
+    if (to == null) return _openRow(r);
     setState(() => _busy.add(r.key));
     final ok = await _ctl.setStatus(r, to);
     if (!mounted) return;
@@ -220,7 +230,7 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
         onSegment: _setSegment,
         onFilter: (f) => setState(() => _filter = f),
         onNew: _new,
-        onOpen: _open,
+        onOpen: _openRow,
         onAction: _action,
         onRefresh: _ctl.refresh,
         onClearFilters: () => setState(() {
@@ -268,11 +278,19 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
               onSegment: _setSegment,
               onFilter: (f) => setState(() => _filter = f),
               onNew: _new,
-              onOpen: _open,
+              onOpen: _openRow,
               onAction: _action,
               onRefresh: _ctl.refresh,
               teacher: teacher,
               student: student,
+              openKey: _open?.key,
+              detail: student && _open != null
+                  ? ChangeNotifierProvider<ComplaintProvider>(
+                      key: ValueKey('chub.detail.${_open!.id}'),
+                      create: (_) => ComplaintProvider(),
+                      child: ComplaintDetailScreen(complaintId: _open!.id, embedded: true),
+                    )
+                  : null,
               onClearFilters: () => setState(() {
                 _search.clear();
                 _filter = defaultFilter(seg);

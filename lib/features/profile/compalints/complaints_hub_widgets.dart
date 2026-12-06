@@ -143,7 +143,13 @@ class ComplaintsHubView extends StatelessWidget {
     this.teacher = false,
     this.admin = false,
     this.student = false,
+    this.detail,
+    this.openKey,
   });
+
+  /// The wide student page (Stu1Comm complaints): the open complaint's thread beside the list; [openKey] marks its row.
+  final Widget? detail;
+  final String? openKey;
 
   /// The platform admin's page (redesign A2x/f, AdmSupport tickets): the admin hero sits above (SupPage), the list is
   /// one card with the search, the status chips and the rows.
@@ -319,12 +325,18 @@ class ComplaintsHubView extends StatelessWidget {
 
   Widget _studentPage(BuildContext context, HubSegment seg, List<HubRow> rows, List<HubFilter> filters, List<HubRow> shown,
       Map<HubFilter, int> counts, bool filtered) {
+    // beside the title when there is room; under it on a narrow phone or large text (the head row would overflow)
+    final roomy = MediaQuery.sizeOf(context).width >= 360 && MediaQuery.textScalerOf(context).scale(10) <= 11;
+    final newButton = AppButton.primary(
+        key: const ValueKey('chub.new'), label: 'chub_new'.tr, icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: onNew);
     final hero = AppHero(
       title: 'sc_chub_hero'.tr,
       wipe: false,
-      headAction: AppButton.primary(key: const ValueKey('chub.new'), label: 'chub_new'.tr, icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: onNew),
+      headAction: roomy ? newButton : null,
+      actions: [if (!roomy) Align(alignment: AlignmentDirectional.centerStart, child: newButton)],
     );
     final long = rows.length > 5;
+    final split = detail != null && MediaQuery.sizeOf(context).width >= 900;
     final list = AppCard(
       title: 'sc_chub_yours'.tr,
       action: rows.isEmpty
@@ -352,7 +364,7 @@ class ComplaintsHubView extends StatelessWidget {
         else
           for (var i = 0; i < shown.length; i++) ...[
             if (i > 0) const SizedBox(height: AppSpace.sm),
-            _rise(i, HubStudentRow(row: shown[i], now: now, onTap: () => onOpen(shown[i]))),
+            _rise(i, HubStudentRow(row: shown[i], now: now, selected: shown[i].key == openKey, onTap: () => onOpen(shown[i]))),
           ],
       ]),
     );
@@ -361,7 +373,16 @@ class ComplaintsHubView extends StatelessWidget {
       child: ListView(padding: const EdgeInsets.only(bottom: AppSpace.xxl), children: [
         AppHeroOverlap(
           hero: hero,
-          body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: list),
+          body: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+            child: split
+                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(flex: 2, child: list),
+                    const SizedBox(width: AppSpace.md),
+                    Expanded(flex: 3, child: SizedBox(height: 640, child: AppCard(padding: EdgeInsets.zero, child: detail!))),
+                  ])
+                : list,
+          ),
         ),
       ]),
     );
@@ -745,8 +766,10 @@ class HubFilterChips extends StatelessWidget {
 /// A student's complaint row (Stu1Comm screen=complaints): the category in a tinted box, the title, a "New reply"
 /// pill, "kind, date", and the status as a pill on the end; a row with an unread reply wears the area's edge.
 class HubStudentRow extends StatelessWidget {
-  const HubStudentRow({super.key, required this.row, required this.now, required this.onTap});
+  const HubStudentRow({super.key, required this.row, required this.now, required this.onTap, this.selected = false});
 
+  /// The complaint open beside the list (the wide split): the area's ring.
+  final bool selected;
   final HubRow row;
   final DateTime now;
   final VoidCallback onTap;
@@ -788,9 +811,9 @@ class HubStudentRow extends StatelessWidget {
           onTap: onTap,
           child: Ink(
             decoration: BoxDecoration(
-              color: r.unread ? set.tint.withValues(alpha: 0.4) : c.cardBg,
+              color: selected || r.unread ? set.tint.withValues(alpha: 0.4) : c.cardBg,
               borderRadius: AppRadius.cardAll,
-              border: Border.all(color: r.unread ? set.tone.color : k.line, width: r.unread ? AppBorder.strong : AppBorder.hairline),
+              border: Border.all(color: selected || r.unread ? set.tone.color : k.line, width: selected || r.unread ? AppBorder.strong : AppBorder.hairline),
             ),
             child: Padding(
               padding: const EdgeInsets.all(AppSpace.md),
@@ -812,7 +835,7 @@ class HubStudentRow extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                         decoration: BoxDecoration(color: k.error.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                        child: Text('sc_chub_new_reply'.tr, style: AppType.meta(context).copyWith(color: k.error.ink, fontWeight: FontWeight.w600)),
+                        child: Text('sc_chub_new_reply'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: k.error.ink, fontWeight: FontWeight.w600)),
                       ),
                     ],
                     const SizedBox(height: AppSpace.xxs),
