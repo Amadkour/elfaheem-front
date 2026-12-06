@@ -65,11 +65,11 @@ class ExamResultBody extends StatelessWidget {
     final name = firstName == null ? '' : t(' يا $firstName', ', $firstName');
     final word = t('مبروك', 'Well done');
     final (title, sub) = !visible
-        ? (t('إجاباتك وصلت للمعلم', 'Your answers reached the teacher'), t('نعلمك أول ما تطلع النتيجة', "We'll tell you as soon as the result is out"))
+        ? (t('وصلت إجاباتك إلى المعلم', 'Your answers reached the teacher'), t('سنُعلمك فور صدور النتيجة', "We'll tell you as soon as the result is out"))
         : passed == true
             ? (t('$word$name، نجحت', '$word$name, you passed'), score == null ? resultStateText(state, needsReview: needsReview) : t('$score من $max', '$score of $max'))
             : passed == false
-                ? (t('قربت$name', 'Almost there$name'), score == null ? resultStateText(state, needsReview: needsReview) : t('$score من $max', '$score of $max'))
+                ? (t('اقتربت$name', 'Almost there$name'), score == null ? resultStateText(state, needsReview: needsReview) : t('$score من $max', '$score of $max'))
                 : (resultStateText(state, needsReview: needsReview), score == null ? null : t('$score من $max', '$score of $max'));
     final hero = AppHero(
       kicker: examTitle,
@@ -203,13 +203,13 @@ class _PendingBlock extends StatelessWidget {
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.center, children: [
           AppStatusBadge(
               label: needsReview
-                  ? t('فيه سؤال مكتوب ينتظر', 'A written question is waiting')
-                  : t('النتيجة تطلع لما ينشرها المعلم', 'The result shows once the teacher publishes it'),
+                  ? t('سؤال مكتوب بانتظار التصحيح', 'A written question is waiting')
+                  : t('تظهر النتيجة عندما ينشرها المعلم', 'The result shows once the teacher publishes it'),
               tone: needsReview ? AppTone.warning : AppTone.neutral),
         ]),
         if (onDone != null) ...[
           AppSpace.gapMd,
-          AppButton.primary(label: t('ارجع للدورة', 'Back to the course'), icon: Icons.menu_book_rounded, onPressed: onDone),
+          AppButton.primary(label: t('العودة إلى الدورة', 'Back to the course'), icon: Icons.menu_book_rounded, onPressed: onDone),
         ],
       ]),
     );
@@ -270,14 +270,12 @@ class _ExamScoreCardState extends State<ExamScoreCard> {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(passed ? Icons.check_rounded : Icons.replay_rounded, size: AppIconSize.sm, color: tone.ink),
                 const SizedBox(width: AppSpace.xxs),
-                Text(passed ? t('ناجح', 'Passed') : t('ما نجح', 'Not passed'),
+                Text(passed ? t('ناجح', 'Passed') : t('لم يجتز', 'Not passed'),
                     style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600)),
               ]),
             ),
           );
-    return AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        SizedBox(
+    final ring = SizedBox(
           width: ExamScoreCard.ring + AppSpace.xxl,
           height: ExamScoreCard.ring + AppSpace.md,
           child: Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none, children: [
@@ -308,27 +306,48 @@ class _ExamScoreCardState extends State<ExamScoreCard> {
             ),
             if (stamp != null) PositionedDirectional(top: 0, start: 0, child: stamp),
           ]),
-        ),
-        AppSpace.gapMd,
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.center, children: [
+        );
+    Widget chips(WrapAlignment al) => Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: al, children: [
           AppStatusBadge(
               label: appDigits(widget.score == null ? t('الدرجة تنتظر المراجعة', 'The score awaits review') : t('${widget.score} من ${widget.maxScore}', '${widget.score} of ${widget.maxScore}')),
               tone: passed == true ? AppTone.success : AppTone.neutral),
           // the attempt's state ("Graded", "Submitted automatically …"): the hero carries it only when there is no
           // pass mark, so the card names it when the hero speaks of the outcome
           if (widget.stateText != null && passed != null) AppStatusBadge(label: widget.stateText!, tone: AppTone.neutral),
-          if (widget.needsReview) AppStatusBadge(label: t('فيه إجابات عند المعلم', 'Some answers are with the teacher'), tone: AppTone.warning),
-        ]),
-        if (widget.onDone != null) ...[
-          AppSpace.gapMd,
+          if (widget.needsReview) AppStatusBadge(label: t('بعض الإجابات لدى المعلم', 'Some answers are with the teacher'), tone: AppTone.warning),
+        ]);
+    final button = widget.onDone == null
+        ? null
+        : (
           passed == true
-              ? AppButton.hot(label: t('كمّل الدورة', 'Continue the course'), icon: Icons.play_arrow_rounded, onPressed: widget.onDone)
-              : AppButton.primary(label: t('ارجع للدورة', 'Back to the course'), onPressed: widget.onDone),
-        ],
-      ]),
+              ? AppButton.hot(label: t('أكمل الدورة', 'Continue the course'), icon: Icons.play_arrow_rounded, onPressed: widget.onDone)
+              : AppButton.primary(label: t('العودة إلى الدورة', 'Back to the course'), onPressed: widget.onDone));
+    // Stu2Exams: on a wide card the ring stands at the start and the chips and the next step beside it
+    return AppCard(
+      child: LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth >= 520) {
+          return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            ring,
+            const SizedBox(width: AppSpace.lg),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                chips(WrapAlignment.start),
+                if (button != null) ...[AppSpace.gapMd, button],
+              ]),
+            ),
+          ]);
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          ring,
+          AppSpace.gapMd,
+          chips(WrapAlignment.center),
+          if (button != null) ...[AppSpace.gapMd, button],
+        ]);
+      }),
     );
   }
 }
+
 
 /// "Your answers": one filter row, then every answer with its regrade line.
 class _AnswersCard extends StatefulWidget {
@@ -351,13 +370,13 @@ class _AnswersCardState extends State<_AnswersCard> {
     final shown = _only == null ? widget.answers : widget.answers.where((a) => _verdict(a) == _only).toList();
     final filters = <(ExamVerdict?, String)>[
       (null, t('الكل', 'All')),
-      (ExamVerdict.correct, t('الصح', 'Right')),
-      (ExamVerdict.wrong, t('الغلط', 'Wrong')),
+      (ExamVerdict.correct, t('الصحيحة', 'Right')),
+      (ExamVerdict.wrong, t('الخاطئة', 'Wrong')),
       if (widget.answers.any((a) => _verdict(a) == ExamVerdict.partial)) (ExamVerdict.partial, t('جزئي', 'Partial')),
     ];
     return AppCard(
       title: t('إجاباتك', 'Your answers'),
-      action: Text(appDigits(t('$right صح من ${widget.answers.length}', '$right right of ${widget.answers.length}')), style: AppType.meta(context)),
+      action: Text(appDigits(t('$right صحيحة من ${widget.answers.length}', '$right right of ${widget.answers.length}')), style: AppType.meta(context)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (final (v, label) in filters) AppChip(label: label, selected: _only == v, onTap: () => setState(() => _only = v)),

@@ -59,12 +59,12 @@ class ConsentBody extends StatelessWidget {
       if (questions != null) figure(Icons.format_list_bulleted_rounded, questions!, t('سؤال', 'questions'), k.accent(AppAccent.grape)),
       if (minutes != null) figure(Icons.schedule_rounded, minutes!, t('دقيقة', 'minutes'), k.accent(AppAccent.sun)),
       if (attempts != null)
-        figure(Icons.repeat_rounded, attempts!, attempts == 1 ? t('محاولة', 'attempt') : t('محاولات', 'attempts'), k.accent(AppAccent.mint)),
+        figure(Icons.repeat_rounded, attempts!, attempts == 1 ? t('محاولة', 'attempt') : (attempts == 2 ? t('محاولتان', 'attempts') : t('محاولات', 'attempts')), k.accent(AppAccent.mint)),
     ];
-    final hero = AppHero(wipe: false, kicker: closes, title: examTitle ?? title, subtitle: subtitle);
+    final hero = AppHero(wipe: false, kicker: closes, kickerPill: true, title: examTitle ?? title, subtitle: subtitle);
     final card = AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(firstName == null ? t('جاهز؟', 'Ready?') : t('جاهز يا $firstName؟', 'Ready, $firstName?'), style: AppType.section(context)),
+        Text(firstName == null ? t('هل أنت جاهز؟', 'Ready?') : t('هل أنت جاهز يا $firstName؟', 'Ready, $firstName?'), style: AppType.section(context)),
         if (figures.isNotEmpty) ...[
           AppSpace.gapMd,
           Row(children: [
@@ -72,10 +72,10 @@ class ConsentBody extends StatelessWidget {
           ]),
         ],
         AppSpace.gapMd,
-        AppRules(items: [
-          (icon: Icons.pause_rounded, text: t('ما تقدر توقفه', "You can't pause it")),
-          (icon: Icons.visibility_outlined, text: t('خلّك في الشاشة', 'Stay on this screen')),
-          (icon: Icons.send_outlined, text: t('ينرسل لحاله إذا خلص الوقت', 'It sends itself when time is up')),
+        ConsentRules(items: [
+          (icon: Icons.pause_rounded, text: t('لا يمكنك إيقافه مؤقتًا', "You can't pause it")),
+          (icon: Icons.visibility_outlined, text: t('ابقَ على هذه الشاشة', 'Stay on this screen')),
+          (icon: Icons.send_outlined, text: t('يُرسَل تلقائيًا عند انتهاء الوقت', 'It sends itself when time is up')),
         ]),
         if (monitoring != null) ...[
           AppSpace.gapSm,
@@ -95,13 +95,13 @@ class ConsentBody extends StatelessWidget {
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(Icons.schedule_rounded, size: AppIconSize.sm, color: c.textMedium),
           const SizedBox(width: AppSpace.xxs),
-          Flexible(child: Text(t('وقتك يبدأ أول ما تضغط', 'Your time starts when you tap'), style: AppType.meta(context))),
+          Flexible(child: Text(t('يبدأ الوقت لحظة الضغط', 'Your time starts when you tap'), style: AppType.meta(context))),
         ]),
         AppSpace.gapSm,
         // the consent itself: versioned, read before agreeing, never covert (brief §7.6)
         AppExpandCard(
           card: false,
-          header: Text(t('اللي توافق عليه لما تبدأ (النسخة $version)', 'What you agree to by starting (version $version)'),
+          header: Text(t('ما توافق عليه عند البدء (النسخة $version)', 'What you agree to by starting (version $version)'),
               style: AppType.label(context).copyWith(color: c.textMedium)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(title, style: AppType.bodyStrong(context)),
@@ -135,7 +135,7 @@ class ConsentBody extends StatelessWidget {
       child: ExamPageWidth(
         width: AppWidth.form,
         builder: (side) => ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
-          AppHeroOverlap(hero: hero, body: Padding(padding: EdgeInsets.symmetric(horizontal: side), child: AppDeal(child: card))),
+          AppHeroOverlap(hero: hero, body: Padding(padding: EdgeInsets.symmetric(horizontal: side), child: AppDeal(child: ConsentDeck(child: card)))),
         ]),
       ),
     );
@@ -239,5 +239,61 @@ class _ExamConsentScreenState extends State<ExamConsentScreen> {
                   attempts: _int(widget.exam['attempts_allowed']),
                 ),
     );
+  }
+}
+
+/// The exam as a deck of paper (Stu2Exams `.ex-deckc`): two tilted sheets behind the card, in the area's tint.
+class ConsentDeck extends StatelessWidget {
+  const ConsentDeck({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = c.kit.accent(AppAccent.grape);
+    Widget sheet(double turns, Offset shift, Color fill) => Positioned.fill(
+          child: Transform.translate(
+            offset: shift,
+            child: Transform.rotate(
+              angle: turns,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: fill,
+                  borderRadius: BorderRadius.circular(AppRadius.cardWide),
+                  border: Border.all(color: c.kit.line, width: AppBorder.strong),
+                ),
+              ),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
+      child: Stack(clipBehavior: Clip.none, children: [
+        sheet(-0.061, const Offset(-AppSpace.xs, AppSpace.xs), tone.tint),
+        sheet(0.035, const Offset(AppSpace.xs, AppSpace.xxs), Color.lerp(c.cardBg, tone.tint, .4)!),
+        child,
+      ]),
+    );
+  }
+}
+
+/// The three short rules of the consent (Stu2Exams `.k-rules`): an icon box and one line each, no frame.
+class ConsentRules extends StatelessWidget {
+  const ConsentRules({super.key, required this.items});
+  final List<({IconData icon, String text})> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppAreaScope.of(context).tone;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final (i, r) in items.indexed) ...[
+        if (i > 0) AppSpace.gapSm,
+        Row(children: [
+          AppIconBox(icon: r.icon, tone: tone, size: AppTouch.min - AppSpace.sm),
+          AppSpace.gapSm,
+          Expanded(child: Text(r.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
+        ]),
+      ],
+    ]);
   }
 }

@@ -269,7 +269,7 @@ class _OfflineExamsListState extends State<OfflineExamsList> {
     if (rows == null) return const AppListSkeleton(items: 2);
     final children = [
       AppSectionTitle(t('اختبارات بدون نت', 'Offline exams'),
-          subtitle: t('تنحل بدون نت وتنرسل لما يرجع', 'Solved without internet, sent when it is back')),
+          subtitle: t('تُحَلّ دون اتصال وتُرسَل عند عودته', 'Solved without internet, sent when it is back')),
       if (rows.isEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.sm),
@@ -531,9 +531,9 @@ class OfflineStepsView extends StatelessWidget {
     final rejected = stage == OfflineStage.rejected;
     final steps = <(IconData, String, String?)>[
       (Icons.download_rounded, t('نزّلناه على جوالك', 'It is on your phone'), downloadedAt == null ? null : AppTime.date(downloadedAt!)),
-      (Icons.lock_open_rounded, opensAt == null ? t('تحلّه ولو ما فيه نت', 'You solve it without internet') : t('يفتح ${AppTime.dateTime(opensAt!)}', 'Opens ${AppTime.dateTime(opensAt!)}'),
-          opensAt == null ? null : t('تحلّه ولو ما فيه نت', 'You solve it without internet')),
-      (Icons.send_rounded, t('نرسل إجاباتك', 'We send your answers'), t('أول ما يرجع النت', 'As soon as the internet is back')),
+      (Icons.lock_open_rounded, opensAt == null ? t('تحلّه حتى دون اتصال بالإنترنت', 'You solve it without internet') : t('يفتح ${AppTime.dateTime(opensAt!)}', 'Opens ${AppTime.dateTime(opensAt!)}'),
+          opensAt == null ? null : t('تحلّه حتى دون اتصال بالإنترنت', 'You solve it without internet')),
+      (Icons.send_rounded, t('نُرسل إجاباتك', 'We send your answers'), t('فور عودة الاتصال', 'As soon as the internet is back')),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (var i = 0; i < steps.length; i++)
@@ -767,15 +767,15 @@ class _OfflineExamStatusScreenState extends State<OfflineExamStatusScreen> {
           Text(t('إجاباتك وصلت للمعلم', 'Your answers reached the teacher'), textAlign: TextAlign.center, style: AppType.section(context)),
           if (_s.finishedAt != null) Text(AppTime.dateTime(_s.finishedAt!), style: AppType.meta(context)),
           AppSpace.gapMd,
-          AppButton.primary(label: t('ارجع لاختباراتي', 'Back to my exams'), onPressed: () => Navigator.maybePop(context)),
+          AppButton.primary(label: t('العودة إلى اختباراتي', 'Back to my exams'), onPressed: () => Navigator.maybePop(context)),
         ]),
       OfflineStage.waitingToSync => Column(children: [
           Text(t('إجاباتك محفوظة على جوالك', 'Your answers are saved on your phone'), textAlign: TextAlign.center, style: AppType.section(context)),
           AppSpace.gapXs,
-          Text(t('أول ما يرجع النت نرسلها لحالها', 'We send them by themselves as soon as the internet is back'),
+          Text(t('نرسلها تلقائيًا فور عودة الاتصال', 'We send them by themselves as soon as the internet is back'),
               textAlign: TextAlign.center, style: AppType.meta(context)),
           AppSpace.gapMd,
-          AppButton.primary(label: t('جرّب ترسلها الحين', 'Try sending them now'), icon: Icons.refresh_rounded,
+          AppButton.primary(label: t('جرّب إرسالها الآن', 'Try sending them now'), icon: Icons.refresh_rounded,
               busy: _busy == 'send', onPressed: _busy == null ? _send : null),
         ]),
       _ => Text(offlineStageText(stage), textAlign: TextAlign.center, style: AppType.section(context)),

@@ -300,11 +300,11 @@ class _StageList extends StatelessWidget {
       },
       subtitle: e.courseName == null
           ? null
-          : FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: EntityChip(
-                  key: ValueKey('md.exam.course.${e.id}'), EntityRef(EntityKind.course, e.courseId, label: e.courseName!)),
+          // Stu2Exams: the course as plain meta text (the whole line still opens the course in the panel)
+          : EntityLink(
+              EntityRef(EntityKind.course, e.courseId, label: e.courseName!),
+              key: ValueKey('md.exam.course.${e.id}'),
+              child: Text(e.courseName!, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
       facts: facts,
       foot: foot,

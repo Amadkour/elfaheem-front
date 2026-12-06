@@ -136,7 +136,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _resyncClock();
     // back in the app during a timed sitting: a calm word that the time kept running (redesign S-C)
-    if (state == AppLifecycleState.resumed && !_finished && _clock.timed) showAppNotice(t('رجعت؟ كمّل، وقتك ماشي', 'Back? Carry on, your time is running'));
+    if (state == AppLifecycleState.resumed && !_finished && _clock.timed) showAppNotice(t('عدتَ؟ واصل، فالوقت يمضي', 'Back? Carry on, your time is running'));
   }
 
   @override
@@ -1064,7 +1064,7 @@ class ExamOptionTile extends StatelessWidget {
   static const double _ringSize = AppSpace.lg + AppSpace.xxs;
 
   /// From this row width the ring at the end is drawn (below it the letter box carries the check).
-  static const double _wideFrom = AppTouch.min * 7;
+  static const double _wideFrom = AppTouch.min * 5;
 
   @override
   Widget build(BuildContext context) {
@@ -1425,11 +1425,11 @@ class ExamSubmitSheet extends StatelessWidget {
           ]),
         );
     final mins = remainingSeconds == null ? null : (remainingSeconds! / 60).ceil();
-    return AppSheetContent(title: t('تسلّم الحين؟', 'Hand in now?'), children: [
+    return AppSheetContent(title: t('هل تسلّم الآن؟', 'Hand in now?'), children: [
       Row(children: [
-        figure(answered, t('جاوبتها', 'Answered'), AppAreaScope.of(context).tone),
+        figure(answered, t('أجبتَ عنها', 'Answered'), AppAreaScope.of(context).tone),
         const SizedBox(width: AppSpace.sm),
-        figure(left, t('باقي', 'Left'), k.live),
+        figure(left, t('المتبقية', 'Left'), k.live),
         if (saved > 0) ...[
           const SizedBox(width: AppSpace.sm),
           figure(saved, 's7e_legend_saved'.tr, k.accent(AppAccent.sun)),
@@ -1439,25 +1439,25 @@ class ExamSubmitSheet extends StatelessWidget {
         AppSpace.gapSm,
         note(Icons.warning_amber_rounded,
             left == 1
-                ? t('سؤال $firstLeft ما جاوبته، ينحسب صفر', "Question $firstLeft has no answer, it counts as zero")
-                : t('${countText(left, ar1: 'سؤال', ar2: 'سؤالين', arFew: '{n} أسئلة', arMany: '{n} سؤال', en1: '1 question', en: '{n} questions')} ما جاوبتها، تنحسب صفر',
-                    '${countText(left, ar1: 'سؤال', ar2: 'سؤالين', arFew: '{n} أسئلة', arMany: '{n} سؤال', en1: '1 question', en: '{n} questions')} with no answer count as zero'),
+                ? t('لم تُجب عن السؤال $firstLeft، وسيُحسب بصفر', "Question $firstLeft has no answer, it counts as zero")
+                : t('${countText(left, ar1: 'سؤال', ar2: 'سؤالان', arFew: '{n} أسئلة', arMany: '{n} سؤال', en1: '1 question', en: '{n} questions')} لم تُجب عنها، وستُحسب بصفر',
+                    '${countText(left, ar1: 'سؤال', ar2: 'سؤالان', arFew: '{n} أسئلة', arMany: '{n} سؤال', en1: '1 question', en: '{n} questions')} with no answer count as zero'),
             k.live),
       ],
       if (mins != null && mins > 0) ...[
         AppSpace.gapSm,
         note(
             Icons.schedule_rounded,
-            t('باقي لك ${countText(mins, ar1: 'دقيقة', ar2: 'دقيقتين', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes')}',
+            t('بقي لك ${countText(mins, ar1: 'دقيقة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes')}',
                 '${countText(mins, ar1: '', arFew: '', en1: '1 minute', en: '{n} minutes')} left'),
             AppAreaScope.of(context).tone),
       ],
       AppSpace.gapMd,
       // Stu2Exams: "Yes, hand in" fills the row, "Back to the questions" beside it (under it on a narrow sheet)
       LayoutBuilder(builder: (context, box) {
-        final yes = AppButton.hot(key: const ValueKey('exam.submit.confirm'), label: t('إيه، سلّم', 'Yes, hand in'), expand: true, onPressed: () => Navigator.pop(context, true));
-        final back = AppButton.secondary(label: t('ارجع للأسئلة', 'Back to the questions'), expand: true, onPressed: () => Navigator.pop(context, false));
-        if (box.maxWidth < AppTouch.min * 7 * MediaQuery.textScalerOf(context).scale(1)) {
+        final yes = AppButton.hot(key: const ValueKey('exam.submit.confirm'), label: t('نعم، سلّم', 'Yes, hand in'), expand: true, onPressed: () => Navigator.pop(context, true));
+        final back = AppButton.secondary(label: t('العودة إلى الأسئلة', 'Back to the questions'), expand: true, onPressed: () => Navigator.pop(context, false));
+        if (box.maxWidth < AppTouch.min * 5.5 * MediaQuery.textScalerOf(context).scale(1)) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [yes, AppSpace.gapXs, back]);
         }
         return Row(children: [Expanded(flex: 3, child: yes), const SizedBox(width: AppSpace.sm), Expanded(flex: 2, child: back)]);
