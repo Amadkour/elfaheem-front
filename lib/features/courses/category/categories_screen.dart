@@ -16,7 +16,7 @@
 library;
 
 import 'package:flutter_education_app/design/app_area.dart' show AppArea, AppAreaScope;
-import 'package:flutter_education_app/design/app_hero.dart' show AppHero, AppHeroOverlap, AppHeroSurface;
+import 'package:flutter_education_app/design/app_hero.dart' show AppHero, AppHeroOverlap;
 import 'package:flutter_education_app/design/app_infinite_scroll.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseCardSliver, CourseCardShape;
 import 'package:flutter_education_app/features/courses/course_row.dart' show CourseCard;
