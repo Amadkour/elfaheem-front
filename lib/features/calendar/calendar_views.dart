@@ -18,6 +18,8 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/calendar/calendar_models.dart';
 import 'package:flutter_education_app/features/calendar/schedule_parts.dart' show CalLiveDot, calTint;
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf;
+import 'package:flutter_education_app/config/app_config.dart';
 
 /// Lays [child] out with unbounded height and clips it to the box: text scaled up never throws an overflow.
 class _Clip extends StatelessWidget {
@@ -50,8 +52,11 @@ Widget _draggable(CalEvent e, Size size, Widget child) {
 
 /// The coloured block of one event (time grid) or one chip (month grid).
 class CalEventBlock extends StatelessWidget {
-  const CalEventBlock({super.key, required this.event, this.compact = false, this.height = 60, this.live = false});
+  const CalEventBlock({super.key, required this.event, this.compact = false, this.height = 60, this.live = false, this.solid = false});
   final CalEvent event;
+
+  /// A student's block (Stu2Schedule `.sd-blk`): the subject's own colour as a fill, two lines in the on-fill ink.
+  final bool solid;
   final bool compact;
   final double height;
 
@@ -62,6 +67,7 @@ class CalEventBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final e = event;
+    if (solid && !compact) return _solidBlock(context);
     final struck = e.declined || e.cancelled;
     final muted = struck || e.ended;
     final color = muted ? c.textLight : calEventColor(c, e);
@@ -126,6 +132,52 @@ class CalEventBlock extends StatelessWidget {
   }
 }
 
+extension on CalEventBlock {
+  Widget _solidBlock(BuildContext context) {
+    final c = context.colors;
+    final kit = c.kit;
+    final e = event;
+    final tone = e.isMeeting
+        ? kit.accent(AppAccent.pink).color
+        : e.source == 'exam'
+            ? kit.accent(AppAccent.sun).color
+            : kit.subject(courseSubjectKeyOf(e.title)).tone.color;
+    // white on the colour as the design has it, the dark ink only where white would not read (a yellow exam)
+    final ink = tone.computeLuminance() < .36 ? c.onHero : appInkOnFill(context, tone);
+    final struck = e.declined || e.cancelled;
+    final kind = e.source == 'exam'
+        ? 'sa_home_tag_exam'.tr
+        : e.isMeeting
+            ? 'sc2_tag_meeting'.tr
+            : '';
+    final line = [AppTime.time(e.start), if (live) 'sc2_live'.tr else if (kind.isNotEmpty) kind].join(AppConfig.lang == 'ar' ? '، ' : ', ');
+    Widget body = Container(
+      decoration: BoxDecoration(
+        color: tone,
+        borderRadius: BorderRadius.circular(AppRadius.chip),
+        boxShadow: [BoxShadow(color: tone.withValues(alpha: .35), blurRadius: 14, offset: const Offset(0, 6), spreadRadius: -6)],
+        border: live ? Border.all(color: c.cardBg, width: 3) : null,
+      ),
+      foregroundDecoration: live
+          ? BoxDecoration(borderRadius: BorderRadius.circular(AppRadius.chip), border: Border.all(color: kit.live.color, width: 2))
+          : null,
+      padding: const EdgeInsetsDirectional.fromSTEB(9, 6, 9, 6),
+      child: _Clip(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(e.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: appText(12.5, w: FontWeight.w700, c: ink).copyWith(height: 1.3, decoration: struck ? TextDecoration.lineThrough : null)),
+          if (height > 34)
+            Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(12, c: ink.withValues(alpha: .92)).copyWith(height: 1.3)),
+        ]),
+      ),
+    );
+    if (e.ended || struck) body = Opacity(opacity: .55, child: body);
+    return body;
+  }
+}
+
 class _Counts extends StatelessWidget {
   const _Counts({required this.counts});
   final Map<String, int> counts;
@@ -167,7 +219,11 @@ class CalTimeGrid extends StatefulWidget {
     this.isLive,
     this.showHeader = true,
     this.bottomPadding = 0,
+    this.solid = false,
   });
+
+  /// Solid subject-coloured blocks (a student's schedule).
+  final bool solid;
 
   final List<DateTime> days; // wall days
 
@@ -361,6 +417,7 @@ class _CalTimeGridState extends State<CalTimeGrid> {
                         onTapSlot: widget.onTapSlot,
                         onMove: widget.onMove,
                         isLive: widget.isLive,
+                        solid: widget.solid,
                       ),
                     ),
                 ]),
@@ -430,8 +487,10 @@ class _DayColumn extends StatefulWidget {
     required this.onMove,
     this.now,
     this.isLive,
+    this.solid = false,
   });
 
+  final bool solid;
   final DateTime day;
   final double width, hourHeight;
   final List<CalEvent> events;
@@ -520,7 +579,7 @@ class _DayColumnState extends State<_DayColumn> {
                     child: Semantics(
                       button: true,
                       label: p.event.title,
-                      child: CalEventBlock(event: p.event, height: h, live: widget.isLive?.call(p.event) ?? false),
+                      child: CalEventBlock(event: p.event, height: h, solid: widget.solid, live: widget.isLive?.call(p.event) ?? false),
                     ),
                   ),
                 ),

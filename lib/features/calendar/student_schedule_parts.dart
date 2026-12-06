@@ -70,7 +70,11 @@ class StuSchHero extends StatelessWidget {
     this.onJoin,
     this.onNew,
     this.menu,
+    this.bare = false,
   });
+
+  /// The page could not load: no hero, only the switch and "+" on the page.
+  final bool bare;
 
   final String date;
 
@@ -89,6 +93,17 @@ class StuSchHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    if (bare) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xl, AppSpace.md, 0),
+        child: Row(children: [
+          if (wide) ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppWidth.strip), child: StuSchTabs(calendar: calendar, onTab: onTab)) else Expanded(child: StuSchTabs(calendar: calendar, onTab: onTab)),
+          if (wide) const Spacer(),
+          if (onNew != null) ...[const SizedBox(width: AppSpace.sm), _NewButton(onTap: onNew!, label: wide)],
+          if (menu != null) ...[const SizedBox(width: AppSpace.xxs), menu!],
+        ]),
+      );
+    }
     final word = 'sc_sch_on_now'.tr;
     final title = liveName != null
         ? '${'sc2_sch_live_title'.tr.replaceAll('{name}', liveName!)} $word'
@@ -107,7 +122,6 @@ class StuSchHero extends StatelessWidget {
       wipe: false,
       kicker: date,
       title: title,
-      squiggle: liveName != null ? word : null,
       subtitle: liveName != null ? (wide ? afterLine : null) : nextAt,
       trailing: wide && join != null ? Align(alignment: AlignmentDirectional.centerEnd, child: join) : null,
       actions: [if (!wide && join != null) Align(alignment: AlignmentDirectional.centerStart, child: join)],
@@ -242,26 +256,35 @@ class StuWeekStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tone = AppAreaScope.of(context).tone;
+    final set = AppAreaScope.of(context);
     final num = AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w800);
+    final pill = BorderRadius.circular(AppRadius.control);
+    // the design's `.sd-strip`: a well track, the chosen day a 160-degree gradient pill with its own glow
     return Container(
-      padding: const EdgeInsets.all(AppSpace.xs),
-      decoration: BoxDecoration(color: c.background, borderRadius: BorderRadius.circular(AppRadius.block)),
-      child: Row(children: [
+      padding: const EdgeInsets.all(AppSpace.xxs),
+      decoration: BoxDecoration(color: c.kit.track, borderRadius: BorderRadius.circular(AppRadius.block)),
+      child: Row(spacing: AppSpace.xxs, children: [
         for (final d in days)
           Expanded(
             child: Builder(builder: (context) {
               final on = d == today;
               final dot = dotOf(d);
-              final ink = on ? appInkOnFill(context, tone.color) : c.textDark;
+              final ink = on ? set.btnFg : c.textDark;
               return Semantics(
                 button: onPick != null,
                 selected: on,
                 child: Material(
-                  color: on ? tone.color : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadius.control),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(AppRadius.control),
+                  type: MaterialType.transparency,
+                  child: Ink(
+                    decoration: BoxDecoration(
+                      borderRadius: pill,
+                      gradient: on
+                          ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomRight, colors: [set.btnA, set.btnB])
+                          : null,
+                      boxShadow: on ? AppShadow.button(context, set.btnB) : null,
+                    ),
+                    child: InkWell(
+                    borderRadius: pill,
                     onTap: onPick == null ? null : () => onPick!(d),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
@@ -283,6 +306,7 @@ class StuWeekStrip extends StatelessWidget {
                         ),
                       ]),
                     ),
+                  ),
                   ),
                 ),
               );
@@ -326,6 +350,7 @@ class StuSchRow extends StatelessWidget {
     required this.kindTone,
     required this.bar,
     required this.icon,
+    this.tint,
     this.line,
     this.state = StuSchState.none,
     this.cancelled = false,
@@ -339,6 +364,9 @@ class StuSchRow extends StatelessWidget {
   /// The subject's colour on the start edge.
   final Color bar;
   final IconData icon;
+
+  /// The icon box's tint (the subject's); the kind's when null.
+  final Color? tint;
   final String? line;
   final StuSchState state;
   final bool cancelled;
@@ -391,7 +419,7 @@ class StuSchRow extends StatelessWidget {
           ),
           const SizedBox(width: AppSpace.sm),
           if (wide) ...[
-            Center(child: AppIconBox(icon: icon, tone: KitTone(bar, kindTone.tint, bar), size: AppTouch.min)),
+            Center(child: AppIconBox(icon: icon, tone: KitTone(bar, tint ?? kindTone.tint, bar), size: AppTouch.min)),
             const SizedBox(width: AppSpace.sm),
           ],
           Expanded(
@@ -415,20 +443,26 @@ class StuSchRow extends StatelessWidget {
       ),
     );
     final live0 = kit.live;
+    // the design's `.sd-ev`: a card with a 1.5 px line; the live one a tint fading to white with a soft red line; an
+    // ended or cancelled one at .62
+    final card = Material(
+      color: live ? Colors.transparent : c.cardBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: live ? Color.lerp(live0.tint, live0.color, .25)! : c.divider, width: AppBorder.strong),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: live
+            ? BoxDecoration(
+                gradient: LinearGradient(colors: [live0.tint, c.cardBg], stops: const [0, .7], begin: Alignment.topRight, end: Alignment.bottomLeft))
+            : null,
+        child: InkWell(borderRadius: radius, onTap: onTap, child: body),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: Semantics(
-        button: onTap != null,
-        child: Material(
-          color: live ? live0.tint : c.cardBg,
-          shape: RoundedRectangleBorder(
-            borderRadius: radius,
-            side: BorderSide(color: live ? live0.color : c.divider, width: live ? AppBorder.strong : AppBorder.hairline),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(borderRadius: radius, onTap: onTap, child: body),
-        ),
-      ),
+      child: Semantics(button: onTap != null, child: muted ? Opacity(opacity: .62, child: card) : card),
     );
   }
 }
@@ -464,7 +498,7 @@ class _LiveChip extends StatelessWidget {
       button: onJoin != null,
       label: 'sc_sch_join'.tr,
       child: Material(
-        color: context.colors.cardBg.withValues(alpha: 0.6),
+        color: Color.lerp(live.tint, live.color, .12),
         borderRadius: shape,
         child: InkWell(
           borderRadius: shape,
@@ -580,8 +614,50 @@ class StuInviteCard extends StatelessWidget {
   }
 }
 
+/// One kind of the "What shows in your schedule" card (plain values).
+class StuKind {
+  const StuKind({required this.keyName, required this.label, required this.color, required this.icon, required this.on, required this.onChanged});
+
+  final String keyName, label;
+  final Color color;
+  final IconData icon;
+  final bool on;
+  final ValueChanged<bool> onChanged;
+}
+
+/// The web side column's "What shows in your schedule": a coloured icon box, the kind and its switch (Stu2Schedule
+/// `.sd-kinds`).
+class StuKindsCard extends StatelessWidget {
+  const StuKindsCard({super.key, required this.kinds});
+
+  final List<StuKind> kinds;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Semantics(header: true, child: Text('sp_sch_kinds_title'.tr, style: AppType.section(context))),
+        const SizedBox(height: AppSpace.sm),
+        for (final k in kinds)
+          Padding(
+            key: ValueKey('cal.filter.${k.keyName}'),
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs + AppBorder.focus),
+            child: Row(children: [
+              AppIconBox(icon: k.icon, tone: KitTone(k.color, Color.lerp(c.cardBg, k.color, .14)!, k.color), size: AppSpace.xl),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(child: Text(k.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700))),
+              AppSwitch(value: k.on, onChanged: k.onChanged, semanticLabel: k.label),
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
 /// The values of one row, from the page's event.
-({String time, String length, String kind, KitTone kindTone, Color bar, IconData icon, String? line, StuSchState state})
+({String time, String length, String kind, KitTone kindTone, Color bar, IconData icon, Color tint, String? line, StuSchState state})
     stuSchRowOf(BuildContext context, CalEvent e, DateTime nowUtc, {Set<String> liveKeys = const {}}) {
   final c = context.colors;
   final kit = c.kit;
@@ -601,6 +677,7 @@ class StuInviteCard extends StatelessWidget {
   ].join(sep);
   final subject = kit.subject(courseSubjectKeyOf(e.title)).tone;
   final pink = kit.accent(AppAccent.pink);
+  final sun = kit.accent(AppAccent.sun);
   final minutes = e.end.difference(e.start).inMinutes;
   final state = calIsLive(e, nowUtc, liveKeys: liveKeys) || (!meeting && !exam && calRunning(e, nowUtc) && e.courseId != null && liveKeys.contains(calLiveKeyCourse(e.courseId!)))
       ? StuSchState.live
@@ -614,8 +691,9 @@ class StuInviteCard extends StatelessWidget {
     length: exam ? 'sc2_closes'.tr : (minutes > 0 ? 'sa_home_minutes'.tr.replaceAll('{n}', '$minutes') : ''),
     kind: exam ? 'sa_home_tag_exam'.tr : meeting ? 'sc2_tag_meeting'.tr : 'sc2_tag_class'.tr,
     kindTone: exam ? kit.accent(AppAccent.sun) : meeting ? pink : kit.accent(AppAccent.sky),
-    bar: meeting ? pink.color : subject.color,
+    bar: meeting ? pink.color : exam ? sun.color : subject.color,
     icon: exam ? Icons.check_box_outlined : meeting ? Icons.groups_outlined : Icons.videocam_outlined,
+    tint: meeting ? pink.tint : exam ? sun.tint : subject.tint,
     line: line.isEmpty ? null : line,
     state: state,
   );

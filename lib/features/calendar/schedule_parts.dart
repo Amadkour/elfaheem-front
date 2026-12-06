@@ -320,6 +320,7 @@ class CalFilterPanel extends StatelessWidget {
     required this.onCat,
     this.orgs = const [],
     this.onOrg,
+    this.cats = true,
   });
 
   final Map<CalCat, int> counts;
@@ -327,6 +328,9 @@ class CalFilterPanel extends StatelessWidget {
   final ValueChanged<CalCat> onCat;
   final List<CalOrgOption> orgs;
   final ValueChanged<int>? onOrg;
+
+  /// The kinds' rows (a student's page draws them as its own card of switches).
+  final bool cats;
 
   @override
   Widget build(BuildContext context) {
@@ -365,7 +369,8 @@ class CalFilterPanel extends StatelessWidget {
         );
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      _SideTitle(t('عرض', 'Show')),
+      if (cats) _SideTitle(t('عرض', 'Show')),
+      if (cats)
       for (final k in CalCat.values)
         row(
           key: ValueKey('cal.filter.${k.name}'),
