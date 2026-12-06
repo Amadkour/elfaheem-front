@@ -29487,5 +29487,6 @@
   "s7r_course_tag": {"en": "Course", "ar": "دورة"},
   "s7r_open": {"en": "Open", "ar": "افتح"},
   "chat_nm_your_teachers": {"en": "Your teachers", "ar": "معلّموك"},
-  "sc_inbox_sub": {"en": "Start with the late one; the rest can wait", "ar": "ابدأ بالمتأخر، وما سواه على مهلك"}
+  "sc_inbox_sub": {"en": "Start with the late one; the rest can wait", "ar": "ابدأ بالمتأخر، وما سواه على مهلك"},
+  "rag_chats_title": {"en": "Your chats with the assistant", "ar": "محادثاتك مع المساعد"}
 }
