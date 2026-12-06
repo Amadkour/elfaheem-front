@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appPercent;
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 
 import '../../config/theme/theme_config_provider.dart';
@@ -188,7 +189,7 @@ class RecsAdminView extends StatelessWidget {
   /// The statistics of another period are loading (the numbers on screen stay, dimmed).
   final bool loadingStats;
 
-  static String _pct(double v) => '${(v * 100).toStringAsFixed(v * 100 < 10 && v > 0 ? 1 : 0)}%';
+  static String _pct(double v) => appPercent(v * 100, decimals: v * 100 < 10 && v > 0 ? 1 : 0);
 
   static String _weightHelp(String k) => switch (k) {
         'similar_students' => t('ما درسه طلاب يشبهونه في الاهتمامات والمسار.', 'What students with similar interests and paths took.'),

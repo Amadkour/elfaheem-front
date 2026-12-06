@@ -23,10 +23,11 @@ import 'package:flutter_education_app/features/home/student/models.dart' show Di
 import 'package:flutter_education_app/features/home/teacher/teacher_home_provider.dart';
 import 'package:flutter_education_app/features/home/teacher/schedules/schedules_screen.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_refresh.dart';
 import 'package:flutter_education_app/design/app_infinite_scroll.dart';
+import 'package:flutter_education_app/design/app_badges.dart' show AppStatusBadge, AppTone;
 import 'package:flutter_education_app/design/app_kit.dart' show AppActionCard, AppBorder, AppButton, AppButtonSize, AppHeroOverlap, AppHeroStat, AppIconSize, AppRadius, AppSheetContent, AppSpace, AppTouch, AppType, AppWidth, showAppSheet;
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
@@ -205,12 +206,12 @@ class TeacherCoursesBody extends StatelessWidget {
     final stats = loaded.isEmpty
         ? const <AppHeroStat>[]
         : [
-            AppHeroStat(value: '$total', label: 't1_cs_stat_courses'.tr),
-            AppHeroStat(value: '$published', label: 't1_cs_stat_published'.tr),
-            AppHeroStat(value: '${loaded.fold<int>(0, (a, c) => a + c.studentsCount)}', label: 't1_cs_stat_students'.tr),
+            AppHeroStat(value: appNumber(total), label: 't1_cs_stat_courses'.tr),
+            AppHeroStat(value: appNumber(published), label: 't1_cs_stat_published'.tr),
+            AppHeroStat(value: appNumber(loaded.fold<int>(0, (a, c) => a + c.studentsCount)), label: 't1_cs_stat_students'.tr),
             if (rated.isNotEmpty)
               AppHeroStat(
-                value: (rated.reduce((a, b) => a + b) / rated.length).toStringAsFixed(1),
+                value: appNumber(rated.reduce((a, b) => a + b) / rated.length, decimals: 1, fixed: true),
                 label: 't1_cs_stat_rating'.tr,
               ),
           ];
@@ -228,9 +229,10 @@ class TeacherCoursesBody extends StatelessWidget {
                   selected: p.activeFilter,
                   onSelect: p.setFilter,
                   segments: [
-                    CourseSegment(TeacherCourseStatus.all, 'filter_all'.tr, count: loaded.isEmpty ? null : total),
-                    CourseSegment(TeacherCourseStatus.published, 'filter_published'.tr, count: loaded.isEmpty ? null : published),
-                    CourseSegment(TeacherCourseStatus.draft, 'filter_drafts'.tr, count: loaded.isEmpty ? null : loaded.length - published),
+                    // the design's segments carry the count in the label ("All 5"), in the digit system
+                    CourseSegment(TeacherCourseStatus.all, _segLabel('filter_all'.tr, loaded.isEmpty ? null : total)),
+                    CourseSegment(TeacherCourseStatus.published, _segLabel('filter_published'.tr, loaded.isEmpty ? null : published)),
+                    CourseSegment(TeacherCourseStatus.draft, _segLabel('filter_drafts'.tr, loaded.isEmpty ? null : loaded.length - published)),
                   ],
                 )
               : null,
@@ -260,6 +262,9 @@ class TeacherCoursesBody extends StatelessWidget {
     );
   }
 }
+
+/// "Published 4": a filter's label with its count, when the count is known.
+String _segLabel(String label, int? n) => n == null ? label : '$label ${appNumber(n)}';
 
 /// Centres [child] and caps it at the page's width.
 class _Centered extends StatelessWidget {
@@ -498,16 +503,26 @@ class _CourseListState extends State<_CourseList> {
       SliverLayoutBuilder(
         builder: (context, sc) {
           final side = math.max(0.0, (sc.crossAxisExtent - AppWidth.wide.max) / 2) + AppSpace.md;
+          final width = math.max(0.0, sc.crossAxisExtent - 2 * side);
+          // Tea1Courses: the last cell of a grid is the dashed "Add a new course" (a phone has the floating button)
+          final addTile = courseCardShapeFor(width) == CourseCardShape.tile &&
+              !p.scope.isOrg &&
+              p.query.trim().isEmpty &&
+              !courseFeatureOff('teacher_courses.add') &&
+              PersonalAccess.enabled;
           return SliverPadding(
             padding: EdgeInsets.fromLTRB(side, AppSpace.md, side, 0),
             sliver: CourseCardSliver(
-              width: math.max(0.0, sc.crossAxisExtent - 2 * side),
-              count: courses.length,
-              itemBuilder: (_, i, shape) => _TeacherCourseCard(
-                key: ValueKey(courses[i].id),
-                course: courses[i],
-                shape: shape,
-              ),
+              width: width,
+              maxColumns: 3,
+              count: courses.length + (addTile ? 1 : 0),
+              itemBuilder: (_, i, shape) => i == courses.length
+                  ? ParentComponent(featureKey: 'teacher_courses.add', child: TeacherAddCourseTile(onTap: () => _openNewCourse(context)))
+                  : _TeacherCourseCard(
+                      key: ValueKey(courses[i].id),
+                      course: courses[i],
+                      shape: shape,
+                    ),
             ),
           );
         },
@@ -624,19 +639,21 @@ class _TeacherCourseCard extends StatelessWidget {
         tooltip: 'course_list_more'.tr,
         padding: EdgeInsets.zero,
         iconSize: AppIconSize.md,
-        // the reference's round ⋮ on a soft disc
+        // the reference's round ⋮: glass on a tile's cover (.tc-kebab 34), a soft disc beside a row's title (32)
         icon: DecoratedBox(
-          decoration: BoxDecoration(color: c.kit.track, shape: BoxShape.circle),
+          decoration: BoxDecoration(color: shape == CourseCardShape.tile ? c.onHero.withValues(alpha: .22) : c.kit.track, shape: BoxShape.circle),
           child: SizedBox.square(
-            dimension: AppTouch.min - AppSpace.xs,
-            child: Icon(Icons.more_vert_rounded, size: AppIconSize.md, color: c.textMedium),
+            dimension: shape == CourseCardShape.tile ? AppTouch.min - AppSpace.md + AppSpace.xxs / 2 : AppTouch.min - AppSpace.md,
+            child: Icon(Icons.more_vert_rounded, size: AppIconSize.sm, color: shape == CourseCardShape.tile ? c.onHero : c.textMedium),
           ),
         ),
         color: c.cardBg,
         shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: c.divider, width: AppBorder.hairline)),
         onSelected: (a) => _act(context, a),
         itemBuilder: (_) => [
-          for (final (action, icon, label) in actions)
+          for (final (action, icon, label) in actions) ...[
+            // the reference rules Delete off from the rest
+            if (action == _CourseAction.delete && actions.length > 1) const PopupMenuDivider(),
             PopupMenuItem(
               value: action,
               child: Row(children: [
@@ -648,6 +665,7 @@ class _TeacherCourseCard extends StatelessWidget {
                 ),
               ]),
             ),
+          ],
         ],
       ),
     );
@@ -664,10 +682,15 @@ class _TeacherCourseCard extends StatelessWidget {
       imageUrl: c.imageUrl,
       heroTag: 'courses-screen-${c.id}',
       chip: c.underReview
-          ? CourseCoverChip(label: 'ow_course_under_review'.tr, icon: Icons.hourglass_top_rounded)
+          ? AppStatusBadge(label: 'ow_course_under_review'.tr, tone: AppTone.warning, icon: Icons.hourglass_top_rounded, dense: shape == CourseCardShape.row)
           : c.reviewRejected
-              ? CourseCoverChip(label: 'ow_course_rejected'.tr, dot: context.colors.danger)
-              : CourseCoverChip.status(context, published: c.isPublished),
+              ? AppStatusBadge(label: 'ow_course_rejected'.tr, tone: AppTone.danger, dense: shape == CourseCardShape.row)
+              : AppStatusBadge(
+                  label: c.isPublished ? 'status_published'.tr : 'status_draft'.tr,
+                  tone: c.isPublished ? AppTone.success : AppTone.neutral,
+                  dense: shape == CourseCardShape.row,
+                ),
+      coverMuted: !c.isPublished && !c.underReview,
       corner: _menu(context),
       meta: [
         c.type == 'live' ? 'course_list_live'.tr : 'course_list_recorded'.tr,
@@ -678,9 +701,10 @@ class _TeacherCourseCard extends StatelessWidget {
       isPrivate: c.isPrivate,
       footer: ParentComponent(
         featureKey: 'teacher_courses.card_stats',
-        child: CourseStatsFooter(
+        child: TeacherCourseFigures(
           students: c.studentsCount,
           sessions: c.sessionsCount,
+          recorded: c.type != 'live',
           rating: c.rateSummary?.average,
         ),
       ),

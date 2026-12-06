@@ -27914,10 +27914,10 @@
     "en": "Play",
     "ar": "شغّل"
   },
-  "a2h_needs": {"en": "What waits for your decision now", "ar": "لا شيء ينتظر قرارك الآن"},
+  "a2h_needs": {"en": "What waits for your decision now", "ar": "ما ينتظر قرارك الآن"},
   "a2h_all_users": {"en": "All users", "ar": "كل المستخدمين"},
   "a2h_new_signups": {"en": "{n} new sign-ups", "ar": "{n} تسجيل جديد"},
-  "a2h_teachers": {"en": "Teachers", "ar": "معلم"},
+  "a2h_teachers": {"en": "Teachers", "ar": "المعلمون"},
   "a2h_vs_before": {"en": "vs the period before", "ar": "عن الفترة السابقة"},
   "a2h_revenue_30": {"en": "Revenue, 30 days", "ar": "الإيرادات، ٣٠ يومًا"},
   "a2h_enrollments_30": {"en": "Enrollments, 30 days", "ar": "الالتحاقات، ٣٠ يومًا"},
@@ -29461,5 +29461,6 @@
   "sa_guest_feature_tag": {"en": "Featured course", "ar": "دورة مميّزة"},
   "sa_guest_feature_cta": {"en": "View course", "ar": "عرض الدورة"},
   "sa_journey_stat_done": {"en": "Steps finished", "ar": "خطوات أنهيتَها"},
-  "sa_journey_stat_pct": {"en": "Of the path", "ar": "من المسار"}
+  "sa_journey_stat_pct": {"en": "Of the path", "ar": "من المسار"},
+  "t1_cs_add_tile_sub": {"en": "A draft first; publish it when it is ready", "ar": "مسودةٌ أولًا، وتنشرها حين تجهز"}
 }

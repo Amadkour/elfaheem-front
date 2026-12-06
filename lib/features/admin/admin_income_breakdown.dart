@@ -164,7 +164,7 @@ class IncomeBreakdownView extends StatelessWidget {
     }
 
     final footer = <Widget>[
-      if (onExport != null) AppButton.hot(label: 'a2h_inc_export'.tr, icon: Icons.download_rounded, onPressed: onExport),
+      if (onExport != null) AppButton.primary(label: 'a2h_inc_export'.tr, icon: Icons.download_rounded, onPressed: onExport),
       if (onLedger != null) AppButton.secondary(label: 'a2h_inc_ledger'.tr, onPressed: onLedger),
     ];
 

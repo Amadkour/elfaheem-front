@@ -24,6 +24,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appPercent;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -37,7 +38,7 @@ import 'admin_common.dart' show asDouble, asInt, asMapList, asStr, isSuperNow;
 import 'admin_home_data.dart';
 import 'admin_income_breakdown.dart' show showIncomeBreakdown;
 import 'admin_recs_page.dart' show showRecsWeightsSheet;
-import 'sup/sup_home_body.dart' show supMoney;
+import 'sup/sup_home_body.dart' show supCurrency, supDelta, supMoney;
 import 'sup/sup_kit.dart';
 import 'sup/sup_parts_a.dart';
 
@@ -134,8 +135,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
       final before = all.sublist(all.length - _days * 2, all.length - _days).fold<double>(0, (s, p) => s + pick(p));
       if (before > 0) v = (now - before) / before * 100;
     }
-    if (v == null || v.round() == 0) return null;
-    return '\u2066${v > 0 ? '+' : '−'}${v.abs().round()}%\u2069';
+    return supDelta(v);
   }
 
   void _export() {
@@ -240,7 +240,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
         children: [for (var i = 0; i < children.length; i++) ...[if (i > 0) AppSpace.gapMd, children[i]]],
       );
 
-  String _pct(double v) => '${v < 10 && v > 0 ? v.toStringAsFixed(1) : v.round()}%';
+  String _pct(double v) => appPercent(v, decimals: v < 10 && v > 0 ? 1 : 0);
 
   // ── Growth ────────────────────────────────────────────────────────────────
 
@@ -332,7 +332,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
             TextSpan(
                 text: supMoney(asDouble(r['collected']).round()),
                 style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
-            TextSpan(text: ' ${asStr(r['currency'])}', style: AppType.meta(context)),
+            TextSpan(text: ' ${supCurrency(asStr(r['currency']))}', style: AppType.meta(context)),
           ]),
           maxLines: 1,
         );
