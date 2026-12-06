@@ -666,8 +666,8 @@ class _GamePlayPageState extends State<GamePlayPage> {
   void _openBoard() => showAppSheet<void>(
         context,
         (ctx) => AppSheetContent(
-          title: t('لوحة المتصدرين', 'Leaderboard'),
-          children: [GameLeaderboardSection(gameId: _game.id, api: _api, refresh: _saved)],
+          title: t('المتصدرون', 'Leaderboard'),
+          children: [GameLeaderboardSection(gameId: _game.id, api: _api, refresh: _saved, showTitle: false)],
         ),
       );
 
@@ -714,11 +714,18 @@ class _GamePlayPageState extends State<GamePlayPage> {
           profile: _profile,
           unreadable: _unreadable,
           extras: switch (sub) {
-            V4PlaySubmission(v4Result: final r?) => GameResultExtras(
-                coinsAwarded: r.coinsAwarded, coins: r.coins, unlocked: r.unlocked.length, duel: _duelCard(sub, r.duel)),
+            // the coins and the unlocked levels are the result card's own tiles now; the duel's moment stays under it
+            V4PlaySubmission(v4Result: final r?) when _duelCard(sub, r.duel) != null =>
+              GameResultExtras(coinsAwarded: 0, duel: _duelCard(sub, r.duel)),
             V4PlaySubmission() when _duelCard(sub, null) != null => GameResultExtras(coinsAwarded: 0, duel: _duelCard(sub, null)),
             _ => null,
           },
+          coinsAwarded: switch (sub) { V4PlaySubmission(v4Result: final r?) => r.coinsAwarded, _ => 0 },
+          unlockedLevels: switch (sub) { V4PlaySubmission(v4Result: final r?) => r.unlocked.length, _ => 0 },
+          onBoard: board && sub != null ? _openBoard : null,
+          onChallenge: _isV4 && !GuestState.active && !widget.review && widget.challenge == null && !gamesChallengesOff() && sub != null
+              ? () => challengeAFriend(context, _game.id, api: _v4)
+              : null,
           rankToday: sub?.result?.ranked == true ? sub?.result?.rankToday : null,
           finished: sub == null
               ? null
@@ -739,7 +746,6 @@ class _GamePlayPageState extends State<GamePlayPage> {
           onReplay: waiting ? null : _replay,
           onDone: () => Navigator.of(context).maybePop(),
           onRestart: _isV4 ? _restart : null,
-          leaderboard: board && sub != null ? GameLeaderboardSection(gameId: _game.id, api: _api, refresh: _saved) : null,
         ),
       ),
     ));
@@ -777,7 +783,17 @@ class GamePlayView extends StatelessWidget {
     this.extras,
     this.nextLesson,
     this.onRestart,
+    this.onBoard,
+    this.onChallenge,
+    this.coinsAwarded = 0,
+    this.unlockedLevels = 0,
   });
+
+  /// The result card's links: the leaderboard sheet and "challenge a friend" (null = no link).
+  final VoidCallback? onBoard, onChallenge;
+
+  /// What this play earned beyond points: coins and the levels it unlocked (the result card's tiles and badge row).
+  final int coinsAwarded, unlockedLevels;
 
   /// Drawn under the result, after [extras] (the page passes the next-lesson card to a student; null = nothing).
   final Widget? nextLesson;
@@ -840,30 +856,45 @@ class GamePlayView extends StatelessWidget {
       );
     } else if (finished != null) {
       final f = finished!;
-      body = Column(key: const ValueKey('games.result'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        GameFinishView(
-          score: f.score,
-          max: f.max,
-          stars: f.stars,
-          theme: game.theme,
-          badges: [for (final b in f.badges) (icon: b.iconData, label: b.name)],
-          points: f.points,
-          saving: saving,
-          saveError: saveError,
-          onRetrySave: onRetrySave,
-          note: guest
-              ? t('سجّل الدخول لتحفظ نجومك وشاراتك.', 'Sign in to keep your stars and badges.')
-              : kept
-                  ? keptOnDeviceText()
-                  : null,
-          onReplay: onReplay,
-          onDone: onDone,
-          rankToday: rankToday,
-        ),
-        ?extras,
-        ?nextLesson,
-        if (leaderboard != null) ...[const SizedBox(height: AppSpace.lg), leaderboard!],
-      ]);
+      // v11 S9: the result stands on the game's painted scene (Stu2Games result): the card, then what the page adds
+      return GameSceneBackdrop(
+        theme: gameSceneTheme(game.theme, dark: Theme.of(context).brightness == Brightness.dark),
+        child: SizedBox.expand(child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            key: const ValueKey('games.result'),
+            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xxl + AppSpace.md, AppSpace.md, AppSpace.xl),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight - (AppSpace.xxl + AppSpace.md + AppSpace.xl)),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            GameFinishView(
+              score: f.score,
+              max: f.max,
+              stars: f.stars,
+              theme: game.theme,
+              gameTitle: game.title,
+              badges: [for (final b in f.badges) (icon: b.iconData, label: b.name)],
+              points: f.points,
+              coins: coinsAwarded,
+              unlocked: unlockedLevels,
+              saving: saving,
+              saveError: saveError,
+              onRetrySave: onRetrySave,
+              guest: guest,
+              note: kept ? keptOnDeviceText() : null,
+              onReplay: onReplay,
+              onDone: onDone,
+              onBoard: onBoard,
+              onChallenge: onChallenge,
+              rankToday: rankToday,
+            ),
+            if (extras != null) ...[const SizedBox(height: AppSpace.md), Center(child: AppWidthBox(width: AppWidth.form, child: extras!))],
+            if (nextLesson != null) ...[const SizedBox(height: AppSpace.md), Center(child: AppWidthBox(width: AppWidth.form, child: nextLesson!))],
+            if (leaderboard != null) ...[const SizedBox(height: AppSpace.lg), Center(child: AppWidthBox(width: AppWidth.form, child: leaderboard!))],
+              ]),
+            ),
+          ),
+        )),
+      );
     } else if (v4Session != null && kGameTemplates[game.engine] != null) {
       // a template fills the space it is given (a Flame stage, a board): bounded height, never inside a ListView
       return AppWidthBox(

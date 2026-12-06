@@ -2,6 +2,7 @@
 //
 //   GameAge        kids (6-9) vivid cartoon, teen (10-17) dusk and neon, adult (18+) muted and elegant
 //   GamePalette    every colour the painted art (game_art.dart) and the character (game_character.dart) draw with
+//                  v11 S9: the four scenes of the design: kids = sea, teen = night, calm = garden, adult = sand
 //   AgeTheme       a palette + the manner of the age (outline weight, bounce, parallax depth). `calm` is the variant
 //                  of sacred content (Quran, Hadith): desaturated, no outline, slow and quiet. `night` follows dark mode.
 //   AgeThemeScope  hands an AgeTheme down a game page; `AgeThemeScope.of(context)` falls back to the theme of the
@@ -79,10 +80,12 @@ Color _tune(Color c, {double sat = 1, double light = 1, double lift = 0}) {
   return h.withSaturation((h.saturation * sat).clamp(0.0, 1.0)).withLightness((h.lightness * light + lift).clamp(0.0, 1.0)).toColor();
 }
 
+// v11 (S9): the four play scenes of the design (Stu2Games .gm-scene): kids = sea, teen = night, calm = garden, adult = sand.
+// Sky top / middle / bottom and the waves (far = the back wave, near = the front one) are the design's.
 final GamePalette _kids = GamePalette(
-  skyTop: _hsl(207, 0.92, 0.58), skyMid: _hsl(196, 0.88, 0.74), skyBottom: _hsl(52, 0.95, 0.88),
+  skyTop: _hsl(218, 0.87, 0.30), skyMid: _hsl(205, 0.77, 0.43), skyBottom: _hsl(197, 0.94, 0.48),
   glow: _hsl(46, 1, 0.68),
-  far: _hsl(160, 0.55, 0.66), mid: _hsl(142, 0.6, 0.5), near: _hsl(126, 0.62, 0.38),
+  far: _hsl(197, 0.94, 0.48), mid: _hsl(195, 0.9, 0.43), near: _hsl(193, 0.88, 0.38),
   cloud: _hsl(200, 0.6, 0.99),
   accent: _hsl(346, 0.86, 0.62), accent2: _hsl(44, 1, 0.58),
   ink: _hsl(232, 0.46, 0.2), paper: _hsl(40, 0.7, 0.98), gold: _hsl(45, 0.98, 0.55),
@@ -90,9 +93,9 @@ final GamePalette _kids = GamePalette(
 );
 
 final GamePalette _teen = GamePalette(
-  skyTop: _hsl(246, 0.56, 0.26), skyMid: _hsl(286, 0.5, 0.42), skyBottom: _hsl(14, 0.82, 0.66),
+  skyTop: _hsl(222, 1, 0.13), skyMid: _hsl(236, 0.55, 0.24), skyBottom: _hsl(255, 0.6, 0.35),
   glow: _hsl(32, 0.96, 0.64),
-  far: _hsl(262, 0.38, 0.34), mid: _hsl(252, 0.42, 0.25), near: _hsl(246, 0.46, 0.17),
+  far: _hsl(255, 0.6, 0.35), mid: _hsl(250, 0.55, 0.32), near: _hsl(246, 0.51, 0.29),
   cloud: _hsl(300, 0.4, 0.7),
   accent: _hsl(174, 0.78, 0.5), accent2: _hsl(330, 0.82, 0.62),
   ink: _hsl(246, 0.5, 0.12), paper: _hsl(260, 0.3, 0.96), gold: _hsl(42, 0.95, 0.6),
@@ -100,9 +103,9 @@ final GamePalette _teen = GamePalette(
 );
 
 final GamePalette _calmPalette = GamePalette(
-  skyTop: _hsl(184, 0.34, 0.8), skyMid: _hsl(46, 0.62, 0.9), skyBottom: _hsl(38, 0.78, 0.84),
+  skyTop: _hsl(201, 0.77, 0.61), skyMid: _hsl(196, 0.8, 0.8), skyBottom: _hsl(141, 0.5, 0.89),
   glow: _hsl(40, 0.9, 0.74),
-  far: _hsl(160, 0.2, 0.76), mid: _hsl(150, 0.24, 0.62), near: _hsl(142, 0.28, 0.44),
+  far: _hsl(153, 0.6, 0.5), mid: _hsl(153, 0.64, 0.43), near: _hsl(153, 0.68, 0.36),
   cloud: _hsl(42, 0.7, 0.97),
   accent: _hsl(172, 0.34, 0.36), accent2: _hsl(38, 0.68, 0.58),
   ink: _hsl(190, 0.3, 0.2), paper: _hsl(44, 0.7, 0.97), gold: _hsl(40, 0.7, 0.58),
@@ -110,9 +113,9 @@ final GamePalette _calmPalette = GamePalette(
 );
 
 final GamePalette _adult = GamePalette(
-  skyTop: _hsl(212, 0.2, 0.72), skyMid: _hsl(26, 0.26, 0.86), skyBottom: _hsl(36, 0.34, 0.93),
+  skyTop: _hsl(24, 1, 0.74), skyMid: _hsl(33, 1, 0.83), skyBottom: _hsl(38, 1, 0.92),
   glow: _hsl(38, 0.5, 0.82),
-  far: _hsl(204, 0.14, 0.7), mid: _hsl(202, 0.16, 0.56), near: _hsl(206, 0.2, 0.4),
+  far: _hsl(41, 1, 0.65), mid: _hsl(40, 1, 0.55), near: _hsl(40, 1, 0.45),
   cloud: _hsl(30, 0.3, 0.97),
   accent: _hsl(200, 0.38, 0.4), accent2: _hsl(34, 0.5, 0.56),
   ink: _hsl(214, 0.28, 0.18), paper: _hsl(36, 0.3, 0.97), gold: _hsl(40, 0.6, 0.56),
@@ -150,7 +153,11 @@ class AgeTheme {
 
   /// Text and icons drawn straight on the painted sky (the shell's timer and buttons, a round counter): light on a
   /// night sky, ink on a day one. Never `context.colors.text*` there: the scene, not the page, is behind them.
-  Color get onSky => night ? palette.paper : palette.ink;
+  Color get onSky => darkSky ? palette.paper : palette.ink;
+
+  /// The sky is dark where the text sits (sea, night, and any scene in dark mode): light ink on it. Read from the
+  /// middle of the sky, not from [night], because the kids' sea is a deep blue by day.
+  bool get darkSky => palette.skyMid.computeLuminance() < 0.25;
 
   factory AgeTheme.build(GameAge age, {bool calm = false, bool night = false, Color? primary}) {
     var p = switch (age) { GameAge.kids => _kids, GameAge.teen => _teen, GameAge.adult => _adult };

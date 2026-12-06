@@ -1,0 +1,14 @@
+{
+  "__note__": "S9 game play chrome: every new string is an inline t(ar, en) pair in the games shell files (the games feature has no translation.json keys of its own for these), so no new keys. Listed here for the Arabic review.",
+  "__inline__": {
+    "صحيح! +{n} نقطة / نقطتان / نقاط": "Right! +{n} point(s)",
+    "ليس تماماً، جرّب مرة أخرى": "Not quite, try again",
+    "نتيجتك محفوظة: {score}، {done} من {total}": "Your score is kept: {score}, {done} of {total}",
+    "المتصدرون": "Leaderboard",
+    "لاعبو هذه اللعبة، بأسمائهم المختصرة.": "Players of this game, by their short names.",
+    "ترتيبك اليوم": "Your rank today",
+    "شارة جديدة": "A new badge",
+    "تلميح": "Hint"
+  },
+  "__edits__": {}
+}
