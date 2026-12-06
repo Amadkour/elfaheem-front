@@ -19,6 +19,7 @@ import 'package:flutter/services.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal;
 import 'package:flutter_education_app/design/chrome_button.dart';
@@ -186,6 +187,7 @@ class _MeetingLinksPageState extends State<MeetingLinksPage> {
     final role = Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser?.role;
     final student = role == 'student';
     if (role == 'teacher') return _teacherPage(context, d);
+    if (student) return AppAreaScope(area: AppArea.sched, child: _studentPage(context, d));
     final page = AdminPage(
       title: t('روابط الاجتماعات', 'Meeting links'),
       subtitle: t('كل روابط حصصك واجتماعاتك في مكان واحد: انضم، انسخ، شارك.',
@@ -251,6 +253,70 @@ class _MeetingLinksPageState extends State<MeetingLinksPage> {
               ),
               const SizedBox(height: AppSpace.sm),
             ],
+            body,
+          ]),
+        ),
+      ],
+    );
+  }
+
+  /// A student's page (redesign Stu2Schedule?screen=links): the schedule hero with the call to action, and one card of
+  /// the rooms, each a row with its link and the round Copy / Share buttons.
+  Widget _studentPage(BuildContext context, MeetingLinksData? d) {
+    final meetOn = !AppConfig.disableList.contains('live.quick_meeting');
+    final now = DateTime.now().toUtc();
+    final Widget body;
+    if (d == null) {
+      body = _error == null
+          ? const AppListSkeleton(items: 3, padding: EdgeInsets.zero)
+          : AppEmpty(icon: Icons.cloud_off_rounded, title: _error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load);
+    } else if (d.items.isEmpty) {
+      body = AppEmpty(
+        icon: Icons.link_rounded,
+        title: t('لا روابط بعد', 'No links yet'),
+        message: t('ستظهر هنا حصصك المباشرة واجتماعاتك القادمة، مع روابطها جاهزة للنسخ والمشاركة.',
+            'Your live sessions and upcoming meetings show here, with their links ready to copy and share.'),
+      );
+    } else {
+      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final i in filterMeetingLinks(d.items, MeetingLinksFilter.all, _query)) ...[
+          StuLinkRow(
+            key: ValueKey('links.card.${i.key}'),
+            item: i,
+            url: i.link.url(appLinkOrigin()),
+            now: now,
+            onOpen: () => _open(i),
+            onCopy: () => _copy(i.link.url(appLinkOrigin())),
+            onShare: () => _share(i),
+          ),
+          const SizedBox(height: AppSpace.sm),
+        ],
+      ]);
+    }
+    return T2HeroPage(
+      title: t('روابط الاجتماعات', 'Meeting links'),
+      onRefresh: _load,
+      width: AppWidth.content,
+      hero: AppHero(
+        kicker: t('اجتماعاتك', 'Your meetings'),
+        title: t('روابط غرفك', 'Your room links'),
+        subtitle: t('كل غرفة لها رابط ثابت، وأنت تسمح لمن يدخل.', 'Every room has a steady link, and you decide who joins.'),
+        actions: [
+          if (meetOn)
+            AppButton.hot(key: const ValueKey('links.meet_now'), label: t('رابط جديد', 'New link'), icon: Icons.add_rounded, onPressed: _meetNow),
+        ],
+      ),
+      children: [
+        AppCard(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Semantics(header: true, child: Text(t('روابطك', 'Your links'), style: AppType.section(context)))),
+              if (d != null && d.items.isNotEmpty)
+                Text(countText(d.items.length, ar1: 'رابط واحد', ar2: 'رابطان', arFew: '{n} روابط', arMany: '{n} رابطاً', en1: '1 link', en: '{n} links'),
+                    style: AppType.meta(context)),
+            ]),
+            const SizedBox(height: AppSpace.sm),
             body,
           ]),
         ),
