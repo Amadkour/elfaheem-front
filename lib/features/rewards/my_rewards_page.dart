@@ -534,7 +534,8 @@ class _TearLine extends CustomPainter {
   bool shouldRepaint(_TearLine old) => old.color != color;
 }
 
-/// The invite card: my link and Share, how many joined and wait, and each tier's progress.
+/// The invite card (Stu2Money `.mn-inv`): a deep gradient card, my link in a glass pill with its copy circle, how many
+/// joined and wait, and each tier's progress.
 class InviteCard extends StatelessWidget {
   const InviteCard({super.key, required this.referral, this.shares, this.onShare});
 
@@ -545,15 +546,22 @@ class InviteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final kit = c.kit;
     final r = referral;
     final s = shares;
-    return AppCard(
+    final muted = c.onHeroMuted;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [kit.deep, Color.lerp(kit.deep, kit.hotTone.color, .55)!],
+        ),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Icon(Icons.person_add_alt_1_rounded, color: c.primary),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(child: Text(t('ادعُ أصدقاءك', 'Invite your friends'), style: AppType.section(context))),
-        ]),
+        Text(t('ادعُ أصدقاءك', 'Invite your friends'), style: AppType.section(context).copyWith(color: c.onHero)),
         const SizedBox(height: AppSpace.xs),
         Text(
           [
@@ -561,39 +569,63 @@ class InviteCard extends StatelessWidget {
             if (r.pending > 0) t('${friendsCountText(r.pending)} في الانتظار', '${friendsCountText(r.pending)} waiting'),
           ].join(' · '),
           key: const ValueKey('rewards.invite.counts'),
-          style: AppType.body(context),
+          style: AppType.body(context).copyWith(color: muted),
         ),
         if (r.username != null)
           Text(t('أو يكتب صديقك اسمك @${r.username} عند التسجيل', 'Or your friend types @${r.username} when signing up'),
-              style: AppType.meta(context)),
+              style: AppType.meta(context).copyWith(color: muted)),
+        const SizedBox(height: AppSpace.sm),
+        Container(
+          constraints: const BoxConstraints(minHeight: AppTouch.primary),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+          decoration: BoxDecoration(
+            color: c.heroGlass,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(color: c.heroGlassBorder, width: AppBorder.strong),
+          ),
+          child: Row(children: [
+            Expanded(
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(r.link, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
+              ),
+            ),
+            const SizedBox(width: AppSpace.xs),
+            IconButton(
+              tooltip: t('نسخ الرابط', 'Copy the link'),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: r.link));
+                showAppNotice(t('نُسخ الرابط', 'Link copied'));
+              },
+              icon: Icon(Icons.copy_rounded, size: AppIconSize.md, color: c.onHero),
+            ),
+          ]),
+        ),
         const SizedBox(height: AppSpace.sm),
         for (final tier in r.tiers) ...[
           _TierRow(
             tier: tier,
+            dark: true,
             label: t('${tier.count} من ${friendsCountText(tier.threshold)}${tier.window == 'month' ? ' هذا الشهر' : ''}',
                 '${tier.count} of ${friendsCountText(tier.threshold)}${tier.window == 'month' ? ' this month' : ''}'),
           ),
           const SizedBox(height: AppSpace.xs),
         ],
         if (s != null && s.tiers.isNotEmpty) ...[
-          const Divider(height: AppSpace.md),
+          Divider(height: AppSpace.md, color: c.heroGlassBorder),
           Text(t('من فتح روابطك: ${opensCountText(s.uniqueOpens)}', 'People who opened your links: ${opensCountText(s.uniqueOpens)}'),
-              style: AppType.body(context)),
+              style: AppType.body(context).copyWith(color: muted)),
           const SizedBox(height: AppSpace.xs),
           for (final tier in s.tiers) ...[
             _TierRow(
               tier: tier,
+              dark: true,
               label: t('${tier.count} من ${opensCountText(tier.threshold)}', '${tier.count} of ${opensCountText(tier.threshold)}'),
             ),
             const SizedBox(height: AppSpace.xs),
           ],
         ],
         const SizedBox(height: AppSpace.xs),
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: Text(r.link, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-        ),
-        const SizedBox(height: AppSpace.sm),
         if (onShare != null && !AppConfig.disableList.contains(kShareLinksKey))
           AppButton.primary(
             key: const ValueKey('rewards.invite.share'),
@@ -608,32 +640,37 @@ class InviteCard extends StatelessWidget {
 }
 
 class _TierRow extends StatelessWidget {
-  const _TierRow({required this.tier, required this.label});
+  const _TierRow({required this.tier, required this.label, this.dark = false});
 
   final RewardTier tier;
   final String label;
 
+  /// On the invite card's deep gradient: light text.
+  final bool dark;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final ink = dark ? c.onHero : null;
+    final muted = dark ? c.onHeroMuted : null;
     return Semantics(
       label: '$label, ${tier.rewardText}${tier.issued ? ', ${t('وصلتك', 'received')}' : ''}',
       excludeSemantics: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text(tier.rewardText, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
+          Expanded(child: Text(tier.rewardText, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: ink))),
           const SizedBox(width: AppSpace.xs),
           // the tag or the count never pushes the reward off a narrow phone
           Flexible(
             child: tier.issued
                 ? AppStatusBadge(label: t('وصلتك', 'Received'), tone: AppTone.success, icon: Icons.check_rounded, dense: true)
-                : Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: AppType.meta(context)),
+                : Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: AppType.meta(context).copyWith(color: muted)),
           ),
         ]),
         const SizedBox(height: AppSpace.xxs),
         AppFill(
           value: tier.issued ? 1 : tier.progress,
-          builder: (context, v) => AppProgressBar(value: v * 100, color: tier.issued ? c.success : c.primary),
+          builder: (context, v) => AppProgressBar(value: v * 100, color: tier.issued ? c.success : (dark ? c.kit.accent(AppAccent.sun).color : c.primary)),
         ),
       ]),
     );

@@ -7,12 +7,13 @@ library;
 
 import 'package:flutter_education_app/design/app_badges.dart' show AppStatusBadge, AppTone, appInkOn, appTintOn;
 import 'package:flutter_education_app/design/app_blocks.dart';
+import 'package:flutter_education_app/design/app_tabs.dart';
 import 'package:flutter_education_app/design/app_buttons.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton, AppNeedsConnection;
+import 'package:flutter_education_app/design/app_kit.dart' show AppCard, AppListSkeleton, AppNeedsConnection;
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart' show offlineReadsOnline;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase, AppPressScale;
 import 'package:flutter_education_app/design/app_tokens.dart';
-import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseCoverArt, coursePrimaryInk;
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show coursePrimaryInk;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/design/app_hero.dart' show AppHero;
@@ -22,8 +23,6 @@ import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/utils/widget/app_network_image.dart';
-import 'package:flutter_education_app/features/profile/course_instractor_profile.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_provider.dart';
@@ -176,12 +175,7 @@ class _MethodStep extends StatelessWidget {
                 title: (AppConfig.lang == 'ar' ? enroll.course.titleAr : enroll.course.titleEn) ?? '',
                 icon: Icons.menu_book_outlined,
               ),
-                children: [
-                  _CourseSummaryCard(
-                    course: enroll.course,
-                    currencySymbol: enroll.currencySymbol,
-                    price: enroll.selectedOption?.finalPrice,
-                  ),
+                                children: [
                   if (!enroll.optionsLoaded)
                     const Padding(
                       padding: EdgeInsets.only(top: AppSpace.lg),
@@ -189,27 +183,8 @@ class _MethodStep extends StatelessWidget {
                     )
                   else if (enroll.isFree)
                     const _FreeCourseBanner()
-                  else ...[
-                    const _PricePlanPicker(),
-                    const _PaymentMethodPicker(),
-                    // Games v3: one coupon off the plan price (card / wallet; a transfer goes without one)
-                    if (enroll.selectedManualMethod == null) ...[
-                      const SizedBox(height: AppSpace.md),
-                      CouponField(
-                        key: const ValueKey('enroll.coupon'),
-                        target: CouponTarget.course,
-                        targetId: int.tryParse(enroll.course.id),
-                        plan: enroll.selectedPlan,
-                        enabled: !enroll.isLoading,
-                        onChanged: enroll.setCoupon,
-                      ),
-                    ],
-                    const SizedBox(height: AppSpace.lg),
-                    FeeBreakdownCard(
-                      quote: quote,
-                      currencySymbol: enroll.currencySymbol,
-                    ),
-                  ],
+                  else
+                    const _CheckoutCard(),
                 ],
             ),
           ),
@@ -228,158 +203,6 @@ class _MethodStep extends StatelessWidget {
 
 String _fmtMoney(double v, String symbol) =>
     appDigits('${v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2)} $symbol'); // platform_settings.digits
-
-/// A section of the checkout: an editorial heading beside a quiet glyph, with the editorial rhythm (32 above it,
-/// 12 under it — the space above comes from [AppSpace.sectionHead]).
-class _SectionHeader extends StatelessWidget {
-  final IconData icon;
-  final String title;
-
-  const _SectionHeader({required this.icon, required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: AppSpace.sectionHead,
-      child: Row(
-        children: [
-          Icon(icon, size: AppIconSize.md, color: c.textMedium),
-          const SizedBox(width: AppSpace.xs),
-          Flexible(child: Text(title, style: AppType.section(context))),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Course summary ────────────────────────────────────────────────────────────
-
-/// The checkout's one block: the course in its own tone (the tone its card wears in every list), its cover, the
-/// title in the editorial headline, the teacher, the price and the kind of course.
-class _CourseSummaryCard extends StatelessWidget {
-  final CourseModel course;
-  final String currencySymbol;
-
-  /// Price of the plan the student picked (falls back to the course's own).
-  final double? price;
-
-  const _CourseSummaryCard({
-    required this.course,
-    required this.currencySymbol,
-    this.price,
-  });
-
-  /// The cover's side.
-  static const double _cover = 92;
-
-  @override
-  Widget build(BuildContext context) {
-    final title = (AppConfig.lang == 'ar' ? course.titleAr : course.titleEn) ?? '';
-    return AppBlock(
-      tone: AppBlockTone.forKey(title),
-      padding: const EdgeInsets.all(AppSpace.md),
-      child: Builder(builder: (context) {
-        final b = AppBlock.colorsOf(context);
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              // concentric with the block: its radius less the inset
-              borderRadius: BorderRadius.circular(AppRadius.block - AppSpace.xs),
-              child: course.imageUrl.trim().isEmpty
-                  ? CourseCoverArt(
-                      seed: title.hashCode,
-                      width: _cover,
-                      height: _cover,
-                      label: title,
-                      toneKey: 'cover:$title',
-                    )
-                  : AppNetworkImage(
-                      url: course.imageUrl,
-                      width: _cover,
-                      height: _cover,
-                      heroTag: 'course-enrollment-${course.id}',
-                    ),
-            ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: AppType.headline(context).copyWith(color: b.ink),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (course.teacher != null) ...[
-                    const SizedBox(height: AppSpace.xs),
-                    InstructorAvatar(
-                      teacher: course.teacher!,
-                      size: AppTouch.min,
-                      canOpen: true,
-                      showTitle: true,
-                    ),
-                  ],
-                  const SizedBox(height: AppSpace.sm),
-                  Wrap(
-                    spacing: AppSpace.xs,
-                    runSpacing: AppSpace.xs,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      _PriceBadge(
-                        price: price ?? course.finalPrice ?? 0,
-                        currencySymbol: currencySymbol,
-                      ),
-                      _TypeTag(type: course.type),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        );
-      }),
-    );
-  }
-}
-
-class _PriceBadge extends StatelessWidget {
-  final double price;
-  final String currencySymbol;
-
-  const _PriceBadge({required this.price, required this.currencySymbol});
-
-  @override
-  Widget build(BuildContext context) {
-    final isFree = price == 0;
-    return AppStatusBadge(
-      label: isFree ? 'free'.tr : '${price.toStringAsFixed(2)} $currencySymbol',
-      tone: isFree ? AppTone.success : AppTone.brand,
-    );
-  }
-}
-
-class _TypeTag extends StatelessWidget {
-  final String type;
-
-  const _TypeTag({required this.type});
-
-  @override
-  Widget build(BuildContext context) {
-    final isLive = type == 'live';
-    // the strings carry a "🔴" / "▶" mark: the badge draws its own dot / icon instead (no emoji as icons)
-    final label = (isLive ? 'type_tag_live'.tr : 'type_tag_recorded'.tr)
-        .replaceFirst(RegExp(r'^[^\p{L}\p{N}]+', unicode: true), '');
-    return AppStatusBadge(
-      label: label,
-      tone: isLive ? AppTone.danger : AppTone.neutral,
-      dot: isLive,
-      icon: isLive ? null : Icons.play_arrow_rounded,
-    );
-  }
-}
 
 /// A free course: an emerald block (nothing to pay — it is already "yours"), the gift on a paper plate.
 class _FreeCourseBanner extends StatelessWidget {
@@ -421,238 +244,6 @@ class _FreeCourseBanner extends StatelessWidget {
   }
 }
 
-// ── Price plan picker ─────────────────────────────────────────────────────────
-
-/// Every plan the course sells (monthly / 6 months / yearly) — pick one.
-/// Each plan card shows the monthly cost AND the total for the whole plan.
-class _PricePlanPicker extends StatelessWidget {
-  const _PricePlanPicker();
-
-  /// "Save x%" vs. paying the monthly plan for the same number of months.
-  static int? _savePercent(List<PriceOption> all, PriceOption o) {
-    final monthly = all.where((e) => e.plan == PlanKeys.monthly).firstOrNull;
-    if (monthly == null ||
-        o.plan == PlanKeys.monthly ||
-        monthly.finalPrice <= 0) {
-      return null;
-    }
-    final full = monthly.finalPrice * PlanKeys.months(o.plan);
-    final pct = ((1 - o.finalPrice / full) * 100).round();
-    return pct > 0 ? pct : null;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final enroll = context.watch<EnrollmentProvider>();
-    final options = enroll.priceOptions;
-
-    // The plan with the biggest saving gets the "Best value" ribbon.
-    String? bestPlan;
-    var bestPct = 0;
-    for (final o in options) {
-      final pct = _savePercent(options, o) ?? 0;
-      if (pct > bestPct) {
-        bestPct = pct;
-        bestPlan = o.plan;
-      }
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SectionHeader(
-          icon: Icons.event_available_rounded,
-          title: 'choose_plan_title'.tr,
-        ),
-        if (options.length == 1)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: IntrinsicHeight(
-              child: _PlanTile(
-                option: options[0],
-                selected: enroll.selectedPlan == options[0].plan,
-                currencySymbol: enroll.currencySymbol,
-                savePercent: _savePercent(options, options[0]),
-                isBestValue: options[0].plan == bestPlan,
-                onTap: () => enroll.selectPlan(options[0].plan),
-              ),
-            ),
-          )
-        else
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < options.length; i++) ...[
-                  if (i > 0) const SizedBox(width: AppSpace.xs),
-                  Expanded(
-                    child: _PlanTile(
-                      option: options[i],
-                      selected: enroll.selectedPlan == options[i].plan,
-                      currencySymbol: enroll.currencySymbol,
-                      savePercent: _savePercent(options, options[i]),
-                      isBestValue: options[i].plan == bestPlan,
-                      onTap: () => enroll.selectPlan(options[i].plan),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// One plan: paper on a warm hairline; the chosen one carries the primary ring and tint (system.md: emerald for
-/// selection). The monthly cost is the plan's figure, the whole plan's total sits in an inset well under it.
-class _PlanTile extends StatelessWidget {
-  final PriceOption option;
-  final bool selected;
-  final bool isBestValue;
-  final String currencySymbol;
-  final int? savePercent;
-  final VoidCallback onTap;
-
-  const _PlanTile({
-    required this.option,
-    required this.selected,
-    required this.isBestValue,
-    required this.currencySymbol,
-    required this.savePercent,
-    required this.onTap,
-  });
-
-  /// A lone plan stays a card, not a full-width band.
-  static const double _maxWidth = 240;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final motion = AppMotion.of(context);
-
-    final m = PlanKeys.months(option.plan);
-    final months = m <= 0 ? 1 : m;
-    final perMonth = option.finalPrice / months;
-    final ink = selected ? coursePrimaryInk(context) : c.textDark;
-    const tabular = [FontFeature.tabularFigures()];
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        child: AppPressScale(
-          child: AnimatedContainer(
-            constraints: const BoxConstraints(maxWidth: _maxWidth),
-            duration: motion.base,
-            curve: AppEase.out,
-            padding: const EdgeInsets.all(AppSpace.sm),
-            decoration: BoxDecoration(
-              color: selected ? c.primaryTint : c.cardBg,
-              borderRadius: AppRadius.cardAll,
-              border: Border.all(
-                color: selected ? c.primaryFill : c.divider,
-                width: selected ? AppBorder.focus : AppBorder.hairline,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _RadioDot(selected: selected),
-                const SizedBox(height: AppSpace.sm),
-                // ── Title ────────────────────────────────────────────────────
-                Text(
-                  PlanKeys.titleKey(option.plan).tr,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppType.section(context).copyWith(color: ink),
-                ),
-                const SizedBox(height: AppSpace.xxs / 2),
-                Text(PlanKeys.accessKey(option.plan).tr, style: AppType.meta(context)),
-                // the saving, or "Best value" on the biggest one (gold: a top mark), on its own line so it never
-                // has to share the tile's width with the radio
-                if (isBestValue || savePercent != null) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  isBestValue
-                      ? AppStatusBadge(label: 'plan_best_value'.tr, tone: AppTone.gold, dense: true)
-                      : AppStatusBadge(label: '${'plan_save'.tr} $savePercent%', tone: AppTone.success, dense: true),
-                ],
-                const SizedBox(height: AppSpace.sm),
-                // ── Monthly cost (the plan's figure), "/ month" under it ─────
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    _fmtMoney(perMonth, currencySymbol),
-                    style: AppType.figure(context).copyWith(color: ink, fontFeatures: tabular),
-                  ),
-                ),
-                Text('plan_per_month'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                const Spacer(),
-                const SizedBox(height: AppSpace.sm),
-                // ── Total for the whole plan ─────────────────────────────────
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xs),
-                  decoration: BoxDecoration(
-                    color: selected ? c.cardBg : c.inputBg,
-                    borderRadius: BorderRadius.circular(AppRadius.control - AppSpace.xxs),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.receipt_long_rounded, size: AppIconSize.xs, color: c.textMedium),
-                          const SizedBox(width: AppSpace.xxs),
-                          Flexible(
-                            child: Text(
-                              'plan_total'.tr,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppType.meta(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpace.xxs / 2),
-                      Wrap(
-                        spacing: AppSpace.xs,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (option.hasDiscount)
-                            Text(
-                              _fmtMoney(option.price, currencySymbol),
-                              style: AppType.meta(context).copyWith(
-                                color: c.textLight,
-                                fontFeatures: tabular,
-                                decoration: TextDecoration.lineThrough,
-                                decorationColor: c.textLight,
-                              ),
-                            ),
-                          Text(
-                            _fmtMoney(option.finalPrice, currencySymbol),
-                            style: AppType.bodyStrong(context).copyWith(color: ink, fontFeatures: tabular),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _RadioDot extends StatelessWidget {
   final bool selected;
 
@@ -666,12 +257,184 @@ class _RadioDot extends StatelessWidget {
       curve: AppEase.out,
       width: AppIconSize.lg,
       height: AppIconSize.lg,
+      alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? c.primaryFill : Colors.transparent,
         border: Border.all(color: selected ? c.primary : c.divider, width: AppBorder.focus),
       ),
-      child: selected ? Icon(Icons.check_rounded, size: AppIconSize.xs, color: c.onHero) : null,
+      child: selected ? Container(width: AppSpace.sm, height: AppSpace.sm, decoration: BoxDecoration(shape: BoxShape.circle, color: c.primary)) : null,
+    );
+  }
+}
+
+// ── The review card ───────────────────────────────────────────────────────────
+
+String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
+
+/// Stu2Money `screen=enroll`: "راجع اشتراكك" — the plan pill, the rows of what is bought, the amount with its
+/// "التفاصيل" chip, then the payment card (wide: beside it) and the coupon.
+class _CheckoutCard extends StatelessWidget {
+  const _CheckoutCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final enroll = context.watch<EnrollmentProvider>();
+    final review = _ReviewCard(enroll: enroll);
+    const pay = _PaymentCard();
+    final coupon = enroll.selectedManualMethod == null
+        // Games v3: one coupon off the plan price (card / wallet; a transfer goes without one)
+        ? CouponField(
+            key: const ValueKey('enroll.coupon'),
+            target: CouponTarget.course,
+            targetId: int.tryParse(enroll.course.id),
+            plan: enroll.selectedPlan,
+            enabled: !enroll.isLoading,
+            onChanged: enroll.setCoupon,
+          )
+        : null;
+    return AppCard(
+      child: LayoutBuilder(builder: (context, box) {
+        final wide = box.maxWidth >= AppWidth.reading.max;
+        final left = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          review,
+          if (coupon != null) ...[const SizedBox(height: AppSpace.md), coupon],
+        ]);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(_t('راجع اشتراكك', 'Review your enrolment'), style: AppType.pageTitle(context)),
+          const SizedBox(height: AppSpace.md),
+          if (wide)
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: left),
+              const SizedBox(width: AppSpace.md),
+              const SizedBox(width: AppWidth.control, child: pay),
+            ])
+          else ...[
+            left,
+            const SizedBox(height: AppSpace.md),
+            pay,
+          ],
+        ]);
+      }),
+    );
+  }
+}
+
+class _ReviewCard extends StatefulWidget {
+  final EnrollmentProvider enroll;
+
+  const _ReviewCard({required this.enroll});
+
+  @override
+  State<_ReviewCard> createState() => _ReviewCardState();
+}
+
+class _ReviewCardState extends State<_ReviewCard> {
+  /// null = the default: open when the quote carries VAT (the tax line is always on show), closed otherwise.
+  bool? _openDetails;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final kit = c.kit;
+    final enroll = widget.enroll;
+    final details = _openDetails ?? (enroll.quote?.showVat ?? false);
+    final options = enroll.priceOptions;
+    final course = enroll.course;
+    final sel = enroll.selectedOption;
+    final index = options.indexWhere((o) => o.plan == enroll.selectedPlan);
+    Widget row(String label, String value) => Container(
+          constraints: const BoxConstraints(minHeight: AppTouch.primary),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: kit.line, width: AppBorder.hairline))),
+          child: Row(children: [
+            Text(label, style: AppType.meta(context)),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(child: Text(value, textAlign: TextAlign.end, style: AppType.bodyStrong(context))),
+          ]),
+        );
+    final total = enroll.quote?.total ?? sel?.finalPrice;
+    final shape = BorderRadius.circular(AppRadius.tile);
+    final box = Container(
+      key: const ValueKey('enroll.review'),
+      decoration: BoxDecoration(color: c.cardBg, borderRadius: shape, border: Border.all(color: kit.line, width: AppBorder.strong)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (options.length > 1)
+          Padding(
+            padding: const EdgeInsets.all(AppSpace.xs),
+            child: AppTabs(
+              expand: true,
+              index: index < 0 ? 0 : index,
+              onChanged: (i) => enroll.selectPlan(options[i].plan),
+              items: [for (final o in options) AppTabItem(PlanKeys.titleKey(o.plan).tr)],
+            ),
+          ),
+        if (course.teacher != null) row('teacher'.tr, course.teacher!.name),
+        row(_t('نوع الدورة', 'Course type'), course.type == 'live' ? _t('بث مباشر', 'Live') : _t('مسجّلة', 'Recorded')),
+        if (sel != null) row(_t('مدة الوصول', 'Access'), PlanKeys.accessKey(sel.plan).tr),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: kit.line, width: AppBorder.hairline))),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_t('المبلغ', 'Amount'), style: AppType.meta(context)),
+                Text(_t('شامل الضريبة', 'VAT included'), style: AppType.meta(context)),
+              ]),
+            ),
+            Flexible(
+              flex: 2,
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                if (total != null)
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(_fmtMoney(total, enroll.currencySymbol), style: AppType.figure(context).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                  ),
+                AppButton.ghost(
+                  key: const ValueKey('enroll.details'),
+                  label: _t('التفاصيل', 'Details'),
+                  icon: details ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                  size: AppButtonSize.sm,
+                  onPressed: () => setState(() => _openDetails = !details),
+                ),
+              ]),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+    return details
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [box, const SizedBox(height: AppSpace.xs), FeeBreakdownCard(quote: enroll.quote, currencySymbol: enroll.currencySymbol)])
+        : box;
+  }
+}
+
+/// "طريقة الدفع": the methods the app really offers, each a tile with its mark; a lock line under them.
+class _PaymentCard extends StatelessWidget {
+  const _PaymentCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.kit.well,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.kit.line, width: AppBorder.hairline),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const _PaymentMethodPicker(),
+        const SizedBox(height: AppSpace.xs),
+        Row(children: [
+          Icon(Icons.verified_user_outlined, size: AppIconSize.sm, color: c.success),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(child: Text(_t('دفع آمن، والإيصال يصلك على جوالك', 'Secure payment, the receipt reaches your phone'), style: AppType.meta(context).copyWith(color: c.success))),
+        ]),
+      ]),
     );
   }
 }
@@ -694,7 +457,10 @@ class _PaymentMethodPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeader(icon: Icons.payment_rounded, title: 'payment_method'.tr),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.xs),
+          child: Text('payment_method'.tr, style: AppType.section(context)),
+        ),
         if (g == null || !g.anyMethodEnabled)
           _NoMethodsNotice(onRetry: enroll.prepareMethodStep)
         else ...[

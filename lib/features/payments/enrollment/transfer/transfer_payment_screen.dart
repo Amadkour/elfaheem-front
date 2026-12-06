@@ -556,11 +556,11 @@ class _ProofImagePicker extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.tile),
         child: Container(
+          foregroundDecoration: ShapeDecoration(shape: _DashedShape(color: tone.color, radius: AppRadius.tile)),
           padding: const EdgeInsets.all(AppSpace.md),
           decoration: BoxDecoration(
             color: tone.tint.withValues(alpha: .35),
             borderRadius: BorderRadius.circular(AppRadius.tile),
-            border: Border.all(color: tone.tint, width: AppBorder.strong),
           ),
           child: Row(children: [
             Container(
@@ -590,4 +590,39 @@ class _ProofImagePicker extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A dashed rounded outline (the receipt dropzone's edge, Stu2Money `.mn-drop`).
+class _DashedShape extends ShapeBorder {
+  const _DashedShape({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  static const double _dash = AppSpace.sm, _gap = AppSpace.xs;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => getOuterPath(rect, textDirection: textDirection);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.strong;
+    for (final m in getOuterPath(rect.deflate(AppBorder.strong / 2)).computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += _dash + _gap) {
+        canvas.drawPath(m.extractPath(d, d + _dash), p);
+      }
+    }
+  }
+
+  @override
+  ShapeBorder scale(double t) => this;
 }
