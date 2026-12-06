@@ -59,6 +59,13 @@ void main() {
   Future<void> setUp() => t2SetUp(t2Api(extra: {
         'GET /api/v1/data-lab/config': (_) => <String, dynamic>{},
         'GET /api/v1/data-lab/courses/41/grid': (_) => _grid(),
+        'GET /api/v1/data-lab/courses/41/requests': (_) => {
+              'items': [
+                {'id': 1, 'title': 'أكثر جزئية صعبة عليك في الدوال؟', 'input_type': 'dropdown', 'is_active': true, 'answered': 7, 'total': 8, 'form_key': 'f1', 'form_title': 'استبيان قبل الاختبار', 'position': 0, 'column_label': 'صعوبة الدوال', 'options': ['الرسم البياني', 'حل المعادلات', 'التطبيقات'], 'created_at': '2026-11-23T10:00:00Z'},
+                {'id': 2, 'title': 'كم ساعة تذاكر رياضيات في الأسبوع؟', 'input_type': 'number', 'is_active': true, 'answered': 6, 'total': 8, 'form_key': 'f1', 'form_title': 'استبيان قبل الاختبار', 'position': 1, 'column_label': 'ساعات المذاكرة', 'created_at': '2026-11-23T10:00:00Z'},
+                {'id': 3, 'title': 'على ماذا تود أن نركز في المراجعة؟', 'input_type': 'text', 'is_active': false, 'answered': 5, 'total': 8, 'form_key': 'f1', 'form_title': 'استبيان قبل الاختبار', 'position': 2, 'column_label': 'ملاحظات المراجعة', 'created_at': '2026-11-23T10:00:00Z'},
+              ],
+            },
         'GET /api/v1/data-lab/courses/41/*': (_) => <String, dynamic>{'items': <dynamic>[]},
       }));
 

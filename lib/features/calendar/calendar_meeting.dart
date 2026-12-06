@@ -64,8 +64,11 @@ String _range(DateTime s, DateTime e) {
 
 /// Day + start/end picker row (wall clock of AppTime's zone).
 class CalTimeFields extends StatelessWidget {
-  const CalTimeFields({super.key, required this.start, required this.end, required this.onChanged});
+  const CalTimeFields({super.key, required this.start, required this.end, required this.onChanged, this.stacked = false});
   final DateTime start, end; // wall
+
+  /// The teacher's form (Tea2Schedule new): the day, From and To one under another, the caption above each field.
+  final bool stacked;
   final void Function(DateTime start, DateTime end) onChanged;
 
   String _clock(DateTime d) => AppTime.clockMinutes(d.hour * 60 + d.minute);
@@ -120,6 +123,40 @@ class CalTimeFields extends StatelessWidget {
           ),
         );
 
+    if (stacked) {
+      Widget field(IconData icon, String label, String value, VoidCallback onTap) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.xs),
+              child: Text(label, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark)),
+            ),
+            Material(
+              color: c.cardBg,
+              shape: RoundedRectangleBorder(borderRadius: AppRadius.controlAll, side: BorderSide(color: c.divider, width: AppBorder.hairline)),
+              child: InkWell(
+                borderRadius: AppRadius.controlAll,
+                onTap: onTap,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: AppTouch.primary),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                    child: Row(children: [
+                      Expanded(child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textDark))),
+                      Icon(icon, size: AppIconSize.md, color: c.textDark),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ]);
+      return Column(children: [
+        field(Icons.calendar_today_outlined, t('اليوم', 'Day'),
+            AppTime.date(AppTime.fromZone(DateTime(start.year, start.month, start.day, 12)), pattern: 'EEEE d MMMM'), pickDay),
+        const SizedBox(height: AppSpace.sm),
+        field(Icons.schedule_rounded, t('من', 'From'), _clock(start), () => pickTime(true)),
+        const SizedBox(height: AppSpace.sm),
+        field(Icons.schedule_rounded, t('إلى', 'To'), _clock(end), () => pickTime(false)),
+      ]);
+    }
     return Column(children: [
       box(Icons.calendar_today_rounded, t('اليوم', 'Day'),
           AppTime.date(AppTime.fromZone(DateTime(start.year, start.month, start.day, 12)), pattern: 'EEEE d MMMM y'), pickDay),
@@ -135,12 +172,15 @@ class CalTimeFields extends StatelessWidget {
 
 /// Online / offline segmented choice.
 class CalModeChoice extends StatelessWidget {
-  const CalModeChoice({super.key, required this.mode, required this.onChanged});
+  const CalModeChoice({super.key, required this.mode, required this.onChanged, this.segmented = false});
   final String mode;
   final ValueChanged<String> onChanged;
 
+  /// The teacher's form: one track, Online | In person, as the reference draws it.
+  final bool segmented;
+
   @override
-  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, children: [
+  Widget build(BuildContext context) => segmented ? _segments(context) : Wrap(spacing: 8, runSpacing: 8, children: [
         AppChoiceChip(
             label: t('حضوري', 'In person'),
             icon: Icons.place_rounded,
@@ -152,6 +192,41 @@ class CalModeChoice extends StatelessWidget {
             selected: mode == 'online',
             onTap: () => onChanged('online')),
       ]);
+}
+
+extension on CalModeChoice {
+  Widget _segments(BuildContext context) {
+    final c = context.colors;
+    Widget seg(String m, String label, IconData icon) {
+      final on = mode == m;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: InkWell(
+            borderRadius: AppRadius.controlAll,
+            onTap: () => onChanged(m),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: AppTouch.min),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: on ? c.cardBg : null, borderRadius: AppRadius.controlAll, border: on ? Border.all(color: c.divider, width: AppBorder.hairline) : null),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: AppIconSize.sm, color: on ? c.textDark : c.textMedium),
+                const SizedBox(width: AppSpace.xs),
+                Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: on ? c.textDark : c.textMedium))),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.xxs),
+      decoration: BoxDecoration(color: c.inputBg, borderRadius: AppRadius.controlAll),
+      child: Row(children: [seg('online', t('عن بعد', 'Online'), Icons.videocam_rounded), seg('offline', t('حضوري', 'In person'), Icons.place_rounded)]),
+    );
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -530,6 +605,7 @@ class _MeetingFormState extends State<MeetingForm> {
             : AppField(controller: _title, label: t('العنوان', 'Title'), hint: t('مثال: متابعة المشروع', 'e.g. Project check-in')),
         const SizedBox(height: AppSpace.sm),
         CalTimeFields(
+            stacked: !_student,
             start: _s,
             end: _e,
             onChanged: (s, e) {
@@ -567,7 +643,7 @@ class _MeetingFormState extends State<MeetingForm> {
           const SizedBox(height: 10),
           _recordQualityField,
         ] else ...[
-        CalModeChoice(mode: _mode, onChanged: (m) => setState(() => _mode = m)),
+        CalModeChoice(segmented: true, mode: _mode, onChanged: (m) => setState(() => _mode = m)),
         const SizedBox(height: 10),
         if (_mode == 'offline')
           AppField(controller: _place, label: t('المكان', 'Location'), hint: t('قاعة، مكتب، مبنى…', 'Room, office, building…'))
@@ -1098,7 +1174,7 @@ class _MeetingSheetState extends State<MeetingSheet> {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.sm),
       child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        AppAvatar(name: '${u['name'] ?? ''}', url: u['image_url']?.toString(), size: AppDashSize.avatarSm - AppSpace.sm),
+        AppAvatar(name: ('${u['name'] ?? ''}').replaceFirst(RegExp(r'^\s*[أا]\.\s*'), ''), url: u['image_url']?.toString(), size: AppDashSize.avatarSm - AppSpace.sm),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

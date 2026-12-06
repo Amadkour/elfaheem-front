@@ -284,33 +284,41 @@ class _ColumnEditorState extends State<_ColumnEditor> {
           padding: const EdgeInsets.fromLTRB(20, AppSpace.xxs, AppSpace.lg, 24),
           shrinkWrap: true,
           children: [
+            // the reference: the name first, then where the value comes from, one radio row per source
+            DlField(controller: _label, label: 'dl_column_name'.tr, hint: 'dl_column_name_hint'.tr),
             if (_isNew) ...[
-              Text('dl_column_kind'.tr, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: c.textMedium)),
               const SizedBox(height: AppSpace.xs),
-              Row(children: [
-                Expanded(
-                  child: _KindCard(
-                    icon: Icons.edit_note_rounded,
-                    title: 'dl_kind_manual'.tr,
-                    sub: 'dl_kind_manual_sub'.tr,
-                    selected: _mode == 'manual',
-                    onTap: () => setState(() => _mode = 'manual'),
-                  ),
-                ),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: _KindCard(
-                    icon: Icons.functions_rounded,
-                    title: 'dl_kind_calc'.tr,
-                    sub: 'dl_kind_calc_sub'.tr,
-                    selected: _mode == 'calculated',
-                    onTap: () => setState(() => _mode = 'calculated'),
-                  ),
-                ),
-              ]),
+              Text('t5_col_source_q'.tr, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark)),
+              const SizedBox(height: AppSpace.xs),
+              _SourceRadio(
+                icon: Icons.edit_note_rounded,
+                title: 'dl_kind_manual'.tr,
+                sub: 'dl_kind_manual_sub'.tr,
+                selected: _mode == 'manual',
+                onTap: () => setState(() => _mode = 'manual'),
+              ),
+              _SourceRadio(
+                icon: Icons.tune_rounded,
+                title: _tr('dl_how_formula', 'Formula'),
+                sub: 'dl_kind_calc_sub'.tr,
+                selected: _mode == 'calculated' && _how == 'formula',
+                onTap: () => setState(() {
+                  _mode = 'calculated';
+                  _how = 'formula';
+                }),
+              ),
+              _SourceRadio(
+                icon: Icons.balance_rounded,
+                title: _tr('dl_how_weights', 'Weighted average'),
+                sub: 't5_col_weights_sub'.tr,
+                selected: _mode == 'calculated' && _how == 'weights',
+                onTap: () => setState(() {
+                  _mode = 'calculated';
+                  _how = 'weights';
+                }),
+              ),
               const SizedBox(height: AppSpace.md),
             ],
-            DlField(controller: _label, label: 'dl_column_name'.tr, hint: 'dl_column_name_hint'.tr),
             if (!_calc && (_isNew || _col!.isCustom || _col!.isBuiltin)) ...[
               if (_isNew)
                 Padding(
@@ -370,7 +378,7 @@ class _ColumnEditorState extends State<_ColumnEditor> {
   // ── calculated columns ───────────────────────────────────────────────────
 
   List<Widget> _calcSection(ThemeConfigProvider c) => [
-    Padding(
+    if (!_isNew) Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Wrap(spacing: AppSpace.xs, children: [
         DlChoiceChip(
@@ -720,8 +728,9 @@ class _InsertChip extends StatelessWidget {
   }
 }
 
-class _KindCard extends StatelessWidget {
-  const _KindCard({required this.icon, required this.title, required this.sub, required this.selected, required this.onTap});
+/// One source of a new column as a radio row: icon and title, the line under it, the round mark at the end.
+class _SourceRadio extends StatelessWidget {
+  const _SourceRadio({required this.icon, required this.title, required this.sub, required this.selected, required this.onTap});
 
   final IconData icon;
   final String title, sub;
@@ -731,24 +740,40 @@ class _KindCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.card),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.all(AppSpace.sm),
-        decoration: BoxDecoration(
-          color: selected ? c.primaryWash : c.inputBg,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.xs),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: selected ? c.primary : c.divider, width: selected ? 1.6 : 1),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(AppSpace.sm),
+            decoration: BoxDecoration(
+              color: selected ? c.primaryWash : c.cardBg,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: selected ? c.primary : c.divider, width: selected ? AppBorder.strong : AppBorder.hairline),
+            ),
+            child: Row(children: [
+              Icon(icon, color: selected ? c.primary : c.textMedium),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark)),
+                  Text(sub, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                ]),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Container(
+                width: AppIconSize.lg,
+                height: AppIconSize.lg,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? c.primaryFill : null, border: selected ? null : Border.all(color: c.divider, width: AppBorder.strong)),
+                child: selected ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero) : null,
+              ),
+            ]),
+          ),
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: selected ? c.primary : c.textMedium),
-          const SizedBox(height: AppSpace.xs),
-          Text(title, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark)),
-          const SizedBox(height: 2),
-          Text(sub, style: AppType.meta(context).copyWith(color: c.textMedium)),
-        ]),
       ),
     );
   }

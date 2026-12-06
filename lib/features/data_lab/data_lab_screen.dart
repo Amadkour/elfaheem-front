@@ -1418,7 +1418,6 @@ class _IdentityCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final z = zoom;
     final isStudent = row.studentId != null;
     final value = switch (keyName) {
@@ -1445,9 +1444,20 @@ class _IdentityCell extends StatelessWidget {
         onSecondaryTap: () => _rowActions(context, p, row),
         child: Padding(
           padding: const EdgeInsetsDirectional.only(start: 6, end: AppSpace.xs),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: Row(children: [
+            if (isName && !empty) ...[DlAvatar(name: value, size: 30 * z), SizedBox(width: AppSpace.xs * z)],
+            Expanded(child: _identityText(context, p, row, isName: isName, empty: empty, value: value, z: z)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _identityText(BuildContext context, DataLabProvider p, DlRow row, {required bool isName, required bool empty, required String? value, required double z}) {
+    final c = context.colors;
+    return Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(
-              empty ? '—' : value,
+              empty ? '—' : value!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textDirection: isName ? null : TextDirection.ltr,
@@ -1466,10 +1476,7 @@ class _IdentityCell extends StatelessWidget {
               ] else if ((row.identifier ?? '').isNotEmpty && z >= 0.9 && !p.isFrozen(DataLabProvider.idIdentifier))
                 Text(row.identifier!, maxLines: 1, overflow: TextOverflow.ellipsis, style: dlText(10.5 * z, c: c.textLight)),
             ],
-          ]),
-        ),
-      ),
-    );
+          ]);
   }
 }
 
