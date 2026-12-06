@@ -99,8 +99,8 @@ EntityListConfig<PaymentRow> studentPaymentsList(int studentId) => EntityListCon
       load: (q) => _rows<PaymentRow>(studentId, 'payments', q),
       idOf: (r) => r.id,
       refOf: (r) => r.course?.ref,
-      searchHint: 'sv_md_p7_search_payments'.tr,
-      sorts: const ['newest', 'oldest', 'amount_desc'],
+      searchable: false,
+      savedViews: false,
       empty: EntityListEmpty(Icons.payments_outlined, 'md_empty_section'.tr),
       columns: [
         AppTableColumn(key: 'course', label: 'md_kind_course'.tr, primary: true, flex: 3, cell: (context, r) => _courseCell(r.course)),
@@ -117,7 +117,6 @@ EntityListConfig<PaymentRow> studentPaymentsList(int studentId) => EntityListCon
         AppTableColumn.text(key: 'at', label: 'md_p7_date'.tr, text: (r) => mdDate(r.paidAt ?? r.createdAt)),
       ],
       card: (context, r) => IgnorePointer(child: entityRowFor(context, r)),
-      export: entityPaymentExport(),
     );
 
 EntityListConfig<SubscriptionRow> studentSubscriptionsList(int studentId) => EntityListConfig<SubscriptionRow>(
@@ -127,7 +126,8 @@ EntityListConfig<SubscriptionRow> studentSubscriptionsList(int studentId) => Ent
       load: (q) => _rows<SubscriptionRow>(studentId, 'subscriptions', q),
       idOf: (r) => r.json['id'] as Object? ?? r.hashCode,
       refOf: (r) => r.course?.ref,
-      sorts: const ['newest', 'oldest'],
+      searchable: false,
+      savedViews: false,
       empty: EntityListEmpty(Icons.receipt_long_outlined, 'md_empty_section'.tr),
       columns: [
         AppTableColumn.text(key: 'type', label: 'md_p7_status'.tr, primary: true, flex: 2, text: (r) => mdSubscriptionText(r.type)),

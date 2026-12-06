@@ -237,13 +237,13 @@ class _FeeRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpace.xs),
-          Text(
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(
             appDigits(value), // platform_settings.digits
             style: AppType.row(context).copyWith(
               fontWeight: FontWeight.w600,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
-          ),
+          ))),
         ],
       ),
     );

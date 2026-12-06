@@ -7,7 +7,6 @@
 library;
 
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_gradients.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:provider/provider.dart';
@@ -214,38 +213,12 @@ class _Intro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final parts = <String>[
       if (quote.payableCount > 0) '${quote.payableCount} ${'roadmap_paid'.tr}',
       if (quote.freeCount > 0) '${quote.freeCount} ${'roadmap_free'.tr}',
       if (quote.ownedCount > 0) '${quote.ownedCount} ${'roadmap_already_enrolled'.tr}',
     ];
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        gradient: AppGradients.wash(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: c.primary.withValues(alpha: .15)),
-      ),
-      child: Row(children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: .12), borderRadius: BorderRadius.circular(12)),
-          child: Icon(Icons.map_rounded, color: c.primary, size: 22),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(courseName == null ? 'roadmap_default_title'.tr : '${'roadmap_label'.tr}: $courseName',
-                style: c.h3.copyWith(fontSize: 15), maxLines: 2, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 4),
-            Text('${quote.items.length} ${'roadmap_courses_word'.tr} · ${parts.join(' · ')}', style: c.caption),
-          ]),
-        ),
-      ]),
-    );
+    return Text('${quote.items.length} ${'roadmap_courses_word'.tr} · ${parts.join(' · ')}', style: AppType.meta(context));
   }
 }
 
@@ -329,15 +302,23 @@ class _RoadmapItemTile extends StatelessWidget {
         ),
       ),
       child: Row(children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.chip),
-          child: AppNetworkImage(
-            url: item.imageUrl,
-            width: AppTouch.primary,
-            height: AppTouch.primary,
-            heroTag: 'roadmap-enroll-${item.courseId}',
+        if (item.imageUrl.trim().isEmpty)
+          AppIconBox(
+            icon: item.state == RoadmapItemState.free ? Icons.task_alt_rounded : Icons.school_rounded,
+            tone: k.accent(AppAccent.values[item.courseId.abs() % AppAccent.values.length]),
+            size: AppTouch.primary,
+            solid: true,
+          )
+        else
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.glyph),
+            child: AppNetworkImage(
+              url: item.imageUrl,
+              width: AppTouch.primary,
+              height: AppTouch.primary,
+              heroTag: 'roadmap-enroll-${item.courseId}',
+            ),
           ),
-        ),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

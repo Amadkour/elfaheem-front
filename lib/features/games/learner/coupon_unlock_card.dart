@@ -18,6 +18,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show appMotionOff;
@@ -107,18 +108,9 @@ class _CouponUnlockCardState extends State<CouponUnlockCard> {
     final need = k.unlockNeed ?? 0;
     final locked = k.status == 'locked';
     final have = locked ? k.unlockHave.clamp(0, need) : need;
-    final tone = locked ? AppTone.warning : AppTone.success;
     final gold = AppBlockColors.of(context, AppBlockTone.gold);
     final end = locked ? k.unlockDeadline : k.expiresAt;
-    return Container(
-      key: ValueKey('rewards.coupon.${k.id}.unlock'),
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        borderRadius: AppRadius.cardAll,
-        border: Border.all(color: locked ? c.divider : c.success, width: locked ? AppBorder.hairline : AppBorder.strong),
-      ),
-      padding: const EdgeInsets.all(AppSpace.md),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
             width: AppTouch.min,
@@ -134,8 +126,6 @@ class _CouponUnlockCardState extends State<CouponUnlockCard> {
               Text('${k.sourceText} · ${_scopeText(k)}', style: AppType.meta(context)),
             ]),
           ),
-          const SizedBox(width: AppSpace.xs),
-          AppStatusBadge(label: locked ? t('مقفلة', 'Locked') : t('مفتوحة', 'Unlocked'), tone: tone, dense: true),
         ]),
         const SizedBox(height: AppSpace.md),
         if (locked) ...[
@@ -189,7 +179,40 @@ class _CouponUnlockCardState extends State<CouponUnlockCard> {
             expand: true,
             onPressed: widget.onChooseCourse,
           ),
+    ]);
+    final stub = Container(
+      width: AppTouch.primary + AppSpace.xl,
+      padding: const EdgeInsets.all(AppSpace.sm),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [c.kit.accent(AppAccent.sun).color, Color.lerp(c.kit.accent(AppAccent.sun).color, c.kit.deep, .2)!],
+        ),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(appDigits(k.stubValue), textDirection: TextDirection.ltr, maxLines: 1, style: AppType.display(context).copyWith(color: c.kit.accent(AppAccent.sun).ink)),
+        ),
+        Text(locked ? t('مقفلة', 'Locked') : t('مفتوحة', 'Unlocked'), style: AppType.label(context).copyWith(color: c.kit.accent(AppAccent.sun).ink)),
       ]),
+    );
+    return Container(
+      key: ValueKey('rewards.coupon.${k.id}.unlock'),
+      foregroundDecoration: ShapeDecoration(shape: _DashedEdge(color: locked ? gold.ink : c.success, radius: AppRadius.tile)),
+      decoration: BoxDecoration(
+        color: locked ? gold.surface.withValues(alpha: .35) : c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(child: Padding(padding: const EdgeInsets.all(AppSpace.md), child: content)),
+          stub,
+        ]),
+      ),
     );
   }
 
@@ -357,4 +380,39 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter old) => old.progress != progress || old.track != track || old.fill != fill;
+}
+
+/// The dashed rounded outline of the locked ticket (Stu2Money `.mn-cp.lock`).
+class _DashedEdge extends ShapeBorder {
+  const _DashedEdge({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  static const double _dash = AppSpace.sm, _gap = AppSpace.xs;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => getOuterPath(rect, textDirection: textDirection);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.strong;
+    for (final m in getOuterPath(rect.deflate(AppBorder.strong / 2)).computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += _dash + _gap) {
+        canvas.drawPath(m.extractPath(d, d + _dash), p);
+      }
+    }
+  }
+
+  @override
+  ShapeBorder scale(double t) => this;
 }
