@@ -290,6 +290,9 @@ abstract final class _ShellMetrics {
   /// The app mark at the head of the sidebar, and the person's avatar at its foot (KIT_SPEC §6.2).
   static const double logo = 34;
 
+  /// A guest's locks (Stu1Public): the sidebar row's lock, the phone bar's disc and its glyph.
+  static const double lock = 15, lockBadge = 16, lockBadgeGlyph = 9;
+
   /// The rail: icons only (KIT_SPEC §6.2).
   static const double railW = 72;
 
@@ -898,7 +901,8 @@ class WideShell extends StatelessWidget {
           builder: (context, collapsed, _) => Row(children: [
             _FocusFold(
               focus: focus,
-              child: collapsed
+              // a guest's sidebar has no fold (Stu1Public): it always draws open
+              child: collapsed && !GuestState.active
                   ? _RailColumn(
                       items: dashboardItems, current: current, onTap: onTap, user: barShown ? null : user, foldable: true,
                       pinnedFrom: pinnedFrom, onCustomize: onCustomize, links: links)
@@ -1170,7 +1174,7 @@ class _Sidebar extends StatelessWidget {
         children: [
           Padding(
             padding: EdgeInsetsDirectional.fromSTEB(StuHome.sidebarPadH + AppSpace.xs, StuHome.sidebarPadV + top, StuHome.sidebarPadH + AppSpace.xs, 14),
-            child: _SideHead(role: user?.role),
+            child: _SideHead(role: user?.role, guest: user == null && GuestState.active),
           ),
           Expanded(
             child: Semantics(
@@ -1210,7 +1214,10 @@ class _Sidebar extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(StuHome.sidebarPadH, AppSpace.xs, StuHome.sidebarPadH, StuHome.sidebarPadV),
             child: user != null
                 ? _SidebarUser(user: user!, onCustomize: onCustomize)
-                : const Align(alignment: AlignmentDirectional.centerEnd, child: _FoldButton()),
+                : GuestState.active
+                    // the guest's card (Stu1Public `.k-me`): no fold button on a guest's sidebar
+                    ? const _GuestUserCard()
+                    : const Align(alignment: AlignmentDirectional.centerEnd, child: _FoldButton()),
           ),
         ],
       ),
@@ -1292,16 +1299,19 @@ class _SideGroupTileState extends State<_SideGroupTile> {
   }
 }
 
-/// The sidebar's head: the app mark, the app name (the one the super admin sets) and the role chip.
+/// The sidebar's head: the app mark, the app name (the one the super admin sets) and the role chip ("Guest" for a
+/// guest, Stu1Public).
 class _SideHead extends StatelessWidget {
-  const _SideHead({this.role});
+  const _SideHead({this.role, this.guest = false});
 
   final String? role;
+  final bool guest;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final r = role;
+    final chip = guest ? 'guest_name'.tr : (r != null && r.isNotEmpty ? appRoleLabel(r) : null);
     // the design's 34 x 38 logo box fixes the head's height
     return SizedBox(height: 38, child: Row(children: [
       const _AppMark(),
@@ -1318,7 +1328,7 @@ class _SideHead extends StatelessWidget {
           ),
         ),
       ),
-      if (r != null && r.isNotEmpty) ...[
+      if (chip != null) ...[
         const SizedBox(width: AppSpace.xs),
         // a long role name (an organization's) gives way with an ellipsis at half the panel, never pushing the head over
         ConstrainedBox(
@@ -1332,7 +1342,7 @@ class _SideHead extends StatelessWidget {
           child: Center(
             widthFactor: 1,
             child: Text(
-              appRoleLabel(r),
+              chip,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: StuHomeType.tag(context).copyWith(color: c.onHero, letterSpacing: 0, height: 1.1),
@@ -1536,6 +1546,118 @@ class _SidebarUser extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A guest at the foot of the sidebar (Stu1Public `.k-me`): a glass person mark, "Guest" over "browsing as a guest";
+/// a tap signs in.
+class _GuestUserCard extends StatelessWidget {
+  const _GuestUserCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final g = c.kit.gradient;
+    return Semantics(
+      button: true,
+      label: 'guest_name'.tr,
+      excludeSemantics: true,
+      child: Material(
+        color: g ? c.onHero.withValues(alpha: 0.08) : c.heroGlass.withValues(alpha: c.heroGlass.a / 2),
+        borderRadius: g ? BorderRadius.circular(StuHome.userCardRadius) : BorderRadius.circular(AppRadius.nav),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('app.shell.guest_user'),
+          onTap: GuestGuard.goToLogin,
+          hoverColor: c.heroDivider,
+          focusColor: c.heroDivider,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            child: Padding(
+              padding: EdgeInsets.all(g ? StuHome.userCardPad : AppSpace.xs),
+              child: Row(children: [
+                // `.k-av.sm` on white 18 %, the person glyph 16 / stroke 2
+                Container(
+                  width: _ShellMetrics.logo,
+                  height: _ShellMetrics.logo,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: c.onHero.withValues(alpha: 0.18)),
+                  child: g
+                      ? KitLineIcon('profile', size: AppIconSize.sm, color: c.onHero, stroke: 2)
+                      : Icon(Icons.person_outline_rounded, size: AppIconSize.sm, color: c.onHero),
+                ),
+                SizedBox(width: g ? StuHome.userCardPad : AppSpace.xs),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('guest_name'.tr,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.row(context).copyWith(
+                              color: c.onHero, fontSize: g ? 14 : null, height: g ? 1.35 : null, fontWeight: FontWeight.w700)),
+                      Text('guest_banner'.tr,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.meta(context).copyWith(
+                              color: g ? c.onHero.withValues(alpha: 0.7) : c.onHeroMuted,
+                              fontSize: g ? 11.5 : null,
+                              height: g ? 1.35 : null)),
+                    ],
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A tab a guest cannot open yet (its page is a [GuestGate]): it shows the lock (Stu1Public `.p1-lock`).
+bool _guestLocked(DashboardItem item) => GuestState.active && item.screen is GuestGate;
+
+/// The lock at the end of a guest's locked sidebar row (Stu1Public `.p1-lock`: 15 px, stroke 2.2, 60 %).
+class _GuestLock extends StatelessWidget {
+  const _GuestLock({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'guest_locked_title'.tr,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: AppSpace.xs),
+          child: context.colors.kit.gradient
+              ? KitLineIcon('lock', size: _ShellMetrics.lock, color: color.withValues(alpha: 0.6), stroke: 2.2)
+              : Icon(Icons.lock_outline_rounded, size: AppIconSize.sm, color: color.withValues(alpha: 0.6)),
+        ),
+      );
+}
+
+/// The lock on a guest's locked phone-bar or rail tab (Stu1Public `.p1-bl`): a 16 px white disc with a 9 px lock.
+class _GuestLockBadge extends StatelessWidget {
+  const _GuestLockBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      label: 'guest_locked_title'.tr,
+      child: Container(
+        width: _ShellMetrics.lockBadge,
+        height: _ShellMetrics.lockBadge,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: c.cardBg,
+          boxShadow: [BoxShadow(color: c.shadowTone.withValues(alpha: 0.15), blurRadius: 3, offset: const Offset(0, 1))],
+        ),
+        child: KitLineIcon('lock', size: _ShellMetrics.lockBadgeGlyph, color: c.textLight, stroke: 3),
       ),
     );
   }
@@ -1899,6 +2021,7 @@ class _SidebarTile extends StatelessWidget {
                               .copyWith(color: ink, fontWeight: FontWeight.w600),
                         ),
                       ),
+                      if (_guestLocked(item)) _GuestLock(color: ink),
                       // a group shows its members' count only while they are folded away
                       if (open != true)
                         ShellBadge(
@@ -2817,7 +2940,7 @@ class _RailTile extends StatelessWidget {
                   child: ShellBadge(
                     item: item,
                     builder: (context, n) => n <= 0
-                        ? const SizedBox.shrink()
+                        ? (_guestLocked(item) ? const _GuestLockBadge() : const SizedBox.shrink())
                         : _CountPill(n, tone: item.badgeTone, size: _ShellMetrics.countNav, ring: c.kit.ink),
                   ),
                 ),
@@ -3407,6 +3530,12 @@ class _BottomTab extends StatelessWidget {
                       top: -AppSpace.xxs,
                       end: onField ? AppSpace.xxs : -AppSpace.sm,
                       child: _CountPill(n, tone: item.badgeTone, size: _ShellMetrics.countNav),
+                    )
+                  else if (_guestLocked(item))
+                    PositionedDirectional(
+                      top: -AppSpace.xxs,
+                      end: onField ? AppSpace.xxs : -AppSpace.sm,
+                      child: const _GuestLockBadge(),
                     ),
                 ]),
               ),
@@ -3503,8 +3632,12 @@ class _RailRule extends StatelessWidget {
       );
 }
 
-/// A tab's glyph: the kit line icon where the kit is gradient and the tab names one, else its Material icon.
+/// A tab's glyph: where the kit is gradient, the kit line icon the tab names, else the one the design draws for its
+/// Material icon (every role's sidebar, rail and phone bar, a pin, a group); else its Material icon.
 Widget shellNavIcon(BuildContext context, DashboardItem item, bool on, {required double size, required Color color}) {
-  if (item.glyph != null && context.colors.kit.gradient) return KitLineIcon(item.glyph!, size: size, color: color);
+  if (context.colors.kit.gradient) {
+    final glyph = item.glyph ?? kitLineGlyphForIcon(item.icon) ?? kitLineGlyphForIcon(item.selectedIcon);
+    if (glyph != null) return KitLineIcon(glyph, size: size, color: color);
+  }
   return Icon(on ? item.selectedIcon : item.icon, size: size, color: color);
 }

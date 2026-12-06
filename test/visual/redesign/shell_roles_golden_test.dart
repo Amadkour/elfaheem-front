@@ -16,6 +16,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/providers.dart';
 import 'package:flutter_education_app/features/admin/admin_dashboard_screen.dart';
+import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart';
 import 'package:flutter_education_app/features/home/teacher/dashboard/teacher_dashboard_screen.dart';
 import 'package:flutter_education_app/features/parent/parent_dashboard_screen.dart';
@@ -34,12 +35,19 @@ String _pubCache() =>
 
 Future<void> _shoot(WidgetTester tester, String name, Size size, String lang, String role, Widget screen) async {
   AppConfig.lang = lang;
-  await _storage.saveUser({
-    'id': 7,
-    'name': lang == 'ar' ? 'فيصل العنزي' : 'Faisal Al-Anazi',
-    'gmail': 'faisal@example.com',
-    'role': role,
-  });
+  // a guest (ref/student/026): no account, the student shell with its locks, chip and card
+  if (role == 'guest') {
+    await _storage.clearUser();
+    GuestState.instance.start();
+  } else {
+    GuestState.instance.stop();
+    await _storage.saveUser({
+      'id': 7,
+      'name': lang == 'ar' ? 'فيصل العنزي' : 'Faisal Al-Anazi',
+      'gmail': 'faisal@example.com',
+      'role': role,
+    });
+  }
   final api = FakeApi({...homeRoutes()}, fallback: (_) => const <String, dynamic>{}, latency: const Duration(milliseconds: 5));
   api.install();
   AppModeController.applyContext = (_) {};
@@ -93,6 +101,7 @@ void main() {
     ('parent', 'parent', () => const ParentDashboardScreen()),
     ('admin', 'admin', () => const AdminDashboardScreen()),
     ('super', 'super-admin', () => const AdminDashboardScreen()),
+    ('guest', 'guest', () => const DashboardScreen()),
   ];
   for (final (name, role, screen) in roles) {
     for (final (w, h) in [(390.0, 844.0), (1360.0, 900.0)]) {
@@ -102,6 +111,7 @@ void main() {
           try {
             await _shoot(tester, '${name}_${w.toInt()}_$lang', Size(w, h), lang, role, screen());
           } finally {
+            GuestState.instance.stop();
             debugDisableShadows = true;
             tester.view.resetPhysicalSize();
             tester.view.resetDevicePixelRatio();

@@ -99,6 +99,7 @@ class _State extends State<TeacherDashboardScreen> {
         provider.init,
         const TeacherHomeScreen(),
         attentionKeys: const [AttentionTabs.home, AttentionTabs.teacherTodo],   // my to-dos + the urgent automatic ones (D-303)
+        glyph: 'home', // the kit line icons of Tea1Home's nav
       ),
       DashboardItem(
         CupertinoIcons.book,
@@ -106,6 +107,7 @@ class _State extends State<TeacherDashboardScreen> {
         'my_courses',
         context.read<TeacherCoursesProvider>().refresh,
         const TeacherCoursesScreen(),
+        glyph: 'courses',
       ),
       DashboardItem(
         Icons.calendar_month_outlined,
@@ -113,6 +115,7 @@ class _State extends State<TeacherDashboardScreen> {
         'my_schedule',
         () async => CalendarStore.instance.invalidate(), // the one schedule page (D-085) reloads its range
         const SchedulePage(asTab: true),
+        glyph: 'schedule',
       ),
       DashboardItem(
         Icons.analytics_outlined,
@@ -120,6 +123,7 @@ class _State extends State<TeacherDashboardScreen> {
         'analysis',
         provider.init,
         const TeacherAnalyticsHubScreen(),
+        glyph: 'chart',
       ),
       DashboardItem(
         CupertinoIcons.person,
@@ -128,6 +132,7 @@ class _State extends State<TeacherDashboardScreen> {
         null,
         const ProfileScreen(),
         attentionKeys: const [AttentionTabs.profile],   // complaint replies; + device-switch requests (badge)
+        glyph: 'profile',
       ),
     ]);
     dashboardItems.removeWhere((e)=>Helpers.AppConfig.disableList.contains('teacher_tab_${e.label}'));

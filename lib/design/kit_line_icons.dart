@@ -1,6 +1,10 @@
-// The kit's line icons (design `I = {...}` map, StuHome.dc.html): 24x24 viewBox, stroke 1.9, round caps and joins,
-// no fill. Direction-neutral glyphs only, so nothing here mirrors. Use `KitLineIcon('home', size:, color:)`;
-// a name outside [kitLineGlyphs] draws nothing (check with [hasKitLineGlyph]).
+// The kit's line icons (design `I = {...}` maps: StuHome, Tea1Home, Pa2*, AdmHome, Stu1Public): 24x24 viewBox, stroke
+// 1.9, round caps and joins, no fill. Direction-neutral glyphs only, so nothing here mirrors. Use
+// `KitLineIcon('home', size:, color:)`; a name outside [kitLineGlyphs] draws nothing (check with [hasKitLineGlyph]).
+// [kitLineGlyphForIcon] maps the Material / Cupertino icons the shells and their tools pass to the glyph the design
+// draws for them, so a tab or tool that names no glyph of its own still draws the line icon.
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:path_parsing/path_parsing.dart';
 
@@ -23,6 +27,34 @@ const Map<String, String> kitLineGlyphs = {
   'live': 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8',
   'chart': 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   'flame': 'M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 1.6 1 2.5 2 3 .5-3-.5-5.5.5-8z',
+  // the other roles' shells (Pa2Today, Tea1Home, AdmHome) and the guest's locks (Stu1Public)
+  'today': 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2'
+      'M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  'kids': 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a7 7 0 0 1 14 0v1M17 11a3 3 0 1 0 0-6M22 21v-1a5 5 0 0 0-4-4.9',
+  'users': 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a7 7 0 0 1 14 0v1M16 3.5a4 4 0 0 1 0 7.5M22 21v-1a7 7 0 0 0-4-6.3',
+  'teacher': 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5M22 9v6',
+  'learn': 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5',
+  'people': 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM8 12h.01M12 12h.01M16 12h.01',
+  'layers': 'M12 2l10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5',
+  'shield': 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
+  'link': 'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1',
+  'grid': 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  'receipt': 'M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4',
+  'inbox': 'M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5',
+  'search': 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3',
+  'lock': 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',
+  'wallet': 'M3 7a2 2 0 0 1 2-2h13v4M3 7v10a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14h.01',
+  'eye': 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  'video': 'M3 7a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM16 10l5-3v10l-5-3',
+  'help': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01',
+  'refresh': 'M20 11a8 8 0 0 0-14.8-4M4 4v4h4M4 13a8 8 0 0 0 14.8 4M20 20v-4h-4',
+  'moreh': 'M4.6 12a1.4 1.4 0 1 0 2.8 0 1.4 1.4 0 0 0-2.8 0zM10.6 12a1.4 1.4 0 1 0 2.8 0 1.4 1.4 0 0 0-2.8 0z'
+      'M16.6 12a1.4 1.4 0 1 0 2.8 0 1.4 1.4 0 0 0-2.8 0z',
+  'sliders': 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4',
+  'quran': 'M12 6c-2-1.5-5-2-8-1v14c3-1 6-.5 8 1 2-1.5 5-2 8-1V5c-3-1-6-.5-8 1zM12 6v14',
+  'nahw': 'M4 6h16M4 12h10M4 18h7',
+  'store': 'M4 7h16l-1.5 12h-13zM9 7V5a3 3 0 0 1 6 0v2',
+  'pin': 'M9 4h6l-1 6 4 4H6l4-4zM12 14v7',
 };
 
 bool hasKitLineGlyph(String? name) => name != null && kitLineGlyphs.containsKey(name);
@@ -34,6 +66,51 @@ String? kitLineGlyphForSubject(String key) => switch (key) {
       'english' => 'en',
       _ => null,
     };
+
+/// The glyph the design draws for a Material / Cupertino icon the shells pass (tabs, groups, top-bar tools); null =
+/// none, keep the icon.
+String? kitLineGlyphForIcon(IconData icon) => _iconGlyphs[icon];
+
+final Map<IconData, String> _iconGlyphs = {
+  for (final i in [CupertinoIcons.home, CupertinoIcons.house_fill, Icons.home_outlined, Icons.home_rounded,
+    Icons.dashboard_outlined, Icons.dashboard_rounded, Icons.space_dashboard_outlined, Icons.space_dashboard_rounded])
+    i: 'home',
+  for (final i in [CupertinoIcons.book, CupertinoIcons.book_fill, Icons.auto_stories_outlined, Icons.auto_stories_rounded])
+    i: 'courses',
+  for (final i in [Icons.calendar_month_outlined, Icons.calendar_month_rounded, Icons.event_outlined, Icons.event_rounded])
+    i: 'schedule',
+  for (final i in [CupertinoIcons.person, CupertinoIcons.person_alt, Icons.person_outline_rounded, Icons.person_rounded])
+    i: 'profile',
+  for (final i in [Icons.analytics_outlined, Icons.analytics, Icons.insights_outlined, Icons.insights_rounded]) i: 'chart',
+  for (final i in [Icons.forum_outlined, Icons.forum_rounded]) i: 'chat',
+  for (final i in [Icons.notifications_none_rounded, Icons.notifications_outlined, Icons.notifications_rounded]) i: 'bell',
+  for (final i in [Icons.auto_awesome_outlined, Icons.auto_awesome_rounded]) i: 'ai',
+  for (final i in [Icons.wb_sunny_outlined, Icons.wb_sunny_rounded]) i: 'today',
+  for (final i in [Icons.family_restroom_outlined, Icons.family_restroom_rounded]) i: 'kids',
+  for (final i in [Icons.groups_outlined, Icons.groups_rounded]) i: 'users',
+  for (final i in [Icons.school_outlined, Icons.school_rounded]) i: 'learn',
+  for (final i in [Icons.co_present_outlined, Icons.co_present_rounded, Icons.person_search_outlined, Icons.person_search_rounded])
+    i: 'teacher',
+  for (final i in [Icons.link_outlined, Icons.link_rounded]) i: 'link',
+  for (final i in [Icons.grid_view_outlined, Icons.grid_view_rounded]) i: 'grid',
+  for (final i in [Icons.fact_check_outlined, Icons.fact_check_rounded]) i: 'exam',
+  for (final i in [Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded]) i: 'wallet',
+  for (final i in [Icons.support_agent_outlined, Icons.support_agent_rounded]) i: 'shield',
+  for (final i in [Icons.tune_outlined, Icons.tune_rounded, Icons.settings_suggest_outlined, Icons.settings_suggest_rounded])
+    i: 'sliders',
+  for (final i in [Icons.local_mall_outlined, Icons.local_mall_rounded]) i: 'store',
+  for (final i in [Icons.extension_outlined, Icons.extension_rounded]) i: 'play',
+  for (final i in [Icons.menu_book_outlined, Icons.menu_book_rounded]) i: 'quran',
+  for (final i in [Icons.translate_outlined, Icons.translate_rounded]) i: 'nahw',
+  for (final i in [Icons.push_pin_outlined, Icons.push_pin_rounded]) i: 'pin',
+  for (final i in [Icons.inbox_outlined, Icons.inbox_rounded]) i: 'inbox',
+  Icons.visibility_outlined: 'eye',
+  Icons.search_rounded: 'search',
+  Icons.video_call_outlined: 'video',
+  Icons.help_outline_rounded: 'help',
+  Icons.refresh_rounded: 'refresh',
+  Icons.more_horiz_rounded: 'moreh',
+};
 
 final Map<String, Path> _parsed = {};
 

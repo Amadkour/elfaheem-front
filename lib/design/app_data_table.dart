@@ -56,6 +56,7 @@ import 'app_pagination.dart';
 import 'app_responsive.dart';
 import 'app_search_field.dart';
 import 'app_tokens.dart';
+import 'kit_line_icons.dart';
 
 enum AppTableState { loading, error, ready }
 
@@ -732,8 +733,12 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
 
   // ── bulk bar ──────────────────────────────────────────────────────────────
 
+  /// The design's bulk bar (AdmStudents `.ad-bulk`): radius 18, padding 10 / 12 / 10 / 14, 10 between its parts.
+  static const double _bulkPadStart = 14, _bulkPadEnd = 12, _bulkPadV = 10, _bulkGap = 10, _bulkBox = 20, _bulkBoxRadius = 6;
+
   Widget _bulkBar(BuildContext context, bool phone) {
     final c = context.colors;
+    if (c.kit.gradient) return _kitBulkBar(context, phone);
     final ar = AppConfig.lang == 'ar';
     final n = _sel.length;
     final all = widget.rows.isNotEmpty && widget.rows.every((r) => _sel.contains(_id(r)));
@@ -773,6 +778,80 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
           ],
         ),
       ),
+      ),
+    );
+  }
+
+  /// The kit's bulk bar (AdmStudents `.ad-bulk`): the brand ink field with its glow shadow, the ticked box (a tap
+  /// clears the selection), "N selected" in white, "Select all", then the page's actions.
+  Widget _kitBulkBar(BuildContext context, bool phone) {
+    final c = context.colors;
+    final k = c.kit;
+    final ar = AppConfig.lang == 'ar';
+    final n = _sel.length;
+    final all = widget.rows.isNotEmpty && widget.rows.every((r) => _sel.contains(_id(r)));
+    final clear = ar ? 'إلغاء التحديد' : 'Clear selection';
+    return Padding(
+      padding: phone
+          ? const EdgeInsets.only(bottom: AppSpace.xs)
+          : const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.xs),
+      child: Container(
+        key: const ValueKey('app_table_bulk'),
+        padding: const EdgeInsetsDirectional.fromSTEB(_bulkPadStart - AppSpace.sm, _bulkPadV - AppSpace.xxs, _bulkPadEnd, _bulkPadV - AppSpace.xxs),
+        decoration: BoxDecoration(
+          // 120°: the brand ink to the primary
+          gradient: LinearGradient(begin: const Alignment(-0.87, -0.5), end: const Alignment(0.87, 0.5), colors: [k.ink, k.primary]),
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          boxShadow: [BoxShadow(color: k.ink.withValues(alpha: 0.6), blurRadius: 30, spreadRadius: -14, offset: const Offset(0, 14))],
+        ),
+        child: Wrap(
+          spacing: _bulkGap,
+          runSpacing: AppSpace.xxs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Semantics(
+              button: true,
+              label: clear,
+              excludeSemantics: true,
+              child: Tooltip(
+                message: clear,
+                excludeFromSemantics: true,
+                child: InkResponse(
+                  onTap: () => _setSel({}),
+                  radius: AppTouch.min / 2,
+                  child: SizedBox.square(
+                    dimension: AppTouch.min,
+                    child: Center(
+                      child: Container(
+                        width: _bulkBox,
+                        height: _bulkBox,
+                        decoration: BoxDecoration(
+                          color: k.primary,
+                          borderRadius: BorderRadius.circular(_bulkBoxRadius),
+                          border: Border.all(color: c.onHero, width: AppBorder.strong),
+                        ),
+                        child: Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Semantics(
+              liveRegion: true,
+              child: Text('$n ${'ds_selected'.tr}',
+                  style: AppType.row(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+            ),
+            if (!all)
+              TextButton(
+                style: TextButton.styleFrom(
+                    minimumSize: const Size(AppTouch.min, AppTouch.min), foregroundColor: c.onHero),
+                onPressed: () => _setSel({for (final r in widget.rows) _id(r)}),
+                child: Text('ds_select_all'.tr),
+              ),
+            ...?widget.bulkActions?.call({..._sel}),
+          ],
+        ),
       ),
     );
   }
@@ -836,7 +915,8 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
     final nSel = ids.where(_sel.contains).length;
     return Material(
       key: const ValueKey('app_table_header'),
-      color: c.cardBg2,
+      // the kit's head is the paper itself (`.k-table th`: no fill)
+      color: c.kit.gradient ? c.cardBg : c.cardBg2,
       child: DecoratedBox(
         // the head closes on the kit's line at 1.5 (`.k-table th`), its labels in the muted ink
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.strong))),
@@ -875,7 +955,10 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
         softWrap: false,
         overflow: TextOverflow.ellipsis,
         textAlign: _textAlign(col),
-        style: AppType.label(context).copyWith(color: c.textMedium));
+        // `.k-table th`: 12 / 700 in the muted ink
+        style: c.kit.gradient
+            ? AppType.label(context).copyWith(color: c.textMedium, fontSize: 12, fontWeight: FontWeight.w700)
+            : AppType.label(context).copyWith(color: c.textMedium));
     if (!col.sortable || widget.onSort == null) {
       return ConstrainedBox(
         constraints: BoxConstraints(minHeight: _rowMin),
@@ -1064,7 +1147,9 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
           tooltip: 'ds_more_actions'.tr,
           style: _compactButton,
           constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-          icon: Icon(Icons.more_vert_rounded, size: AppIconSize.md, color: c.textMedium),
+          // the kit's 34 px box fills the 48 slot by itself (7 around it), so no extra button padding
+          padding: c.kit.gradient ? const EdgeInsets.all((AppTouch.min - _KitRowMenu.box) / 2) : const EdgeInsets.all(8),
+          icon: c.kit.gradient ? const _KitRowMenu() : Icon(Icons.more_vert_rounded, size: AppIconSize.md, color: c.textMedium),
           onSelected: (i) => rest[i].onTap(),
           itemBuilder: (_) => [
             for (var i = 0; i < rest.length; i++)
@@ -1287,6 +1372,29 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
 }
 
 /// The table's density, for a cell that follows it ([AppDataTable.compactOf]).
+/// The kit's row menu (AdmStudents): a 34 px square with radius 10 and the line edge, the three dots across.
+class _KitRowMenu extends StatelessWidget {
+  const _KitRowMenu();
+
+  static const double box = 34;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: box,
+      height: box,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.chip),
+        border: Border.all(color: c.kit.line, width: AppBorder.strong),
+      ),
+      child: KitLineIcon('moreh', size: AppIconSize.md, color: c.textMedium),
+    );
+  }
+}
+
 class _TableDensityScope extends InheritedWidget {
   const _TableDensityScope({required this.compact, required super.child});
 

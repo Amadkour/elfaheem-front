@@ -23,6 +23,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import 'app_badges.dart';
+import 'app_area.dart' show AppAreaScope;
 import 'app_contrast.dart' show ensureContrast;
 import 'app_tokens.dart';
 
@@ -57,9 +58,69 @@ class AppSheetHeader extends StatelessWidget {
   /// The well that holds the icon.
   static const double iconWell = AppTouch.min - AppSpace.xs;
 
+  /// The kit's drawer head (`.k-dh`): padding 16 / 20, 12 between its parts, title 19 / 700, a 42 px round close
+  /// button with the line edge, a hairline under it; no tinted band.
+  static const double kitPadV = 16, kitPadH = 20, kitGap = 12, kitClose = 42;
+
+  Widget _kit(BuildContext context) {
+    final c = context.colors;
+    final sub = subtitle;
+    return DecoratedBox(
+      key: const ValueKey('app.sheet.header'),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: kitPadH, vertical: kitPadV - (AppTouch.min - kitClose) / 2),
+        child: Row(children: [
+          if (icon != null) ...[
+            ExcludeSemantics(
+              child: Container(
+                width: iconWell,
+                height: iconWell,
+                decoration: BoxDecoration(color: AppAreaScope.of(context).tint, borderRadius: BorderRadius.circular(AppRadius.glyph)),
+                child: Icon(icon, size: AppIconSize.md, color: AppAreaScope.of(context).ink),
+              ),
+            ),
+            const SizedBox(width: kitGap),
+          ],
+          Expanded(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Semantics(
+                header: true,
+                child: Text(title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.section(context).copyWith(color: c.textDark, fontSize: 19, fontWeight: FontWeight.w700)),
+              ),
+              if (sub != null && sub.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.xxs / 2),
+                  child: Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context)),
+                ),
+            ]),
+          ),
+          ?trailing,
+          const SizedBox(width: kitGap - (AppTouch.min - kitClose) / 2),
+          IconButton(
+            key: const ValueKey('app.sheet.close'),
+            tooltip: closeTooltip ?? 'close'.tr,
+            constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+            style: IconButton.styleFrom(
+              backgroundColor: c.cardBg,
+              fixedSize: const Size.square(kitClose),
+              side: BorderSide(color: c.kit.line, width: AppBorder.strong),
+            ),
+            onPressed: () => Navigator.pop(context),
+            icon: Icon(Icons.close_rounded, color: c.textDark, size: AppIconSize.md),
+          ),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    if (c.kit.gradient) return _kit(context);
     final base = appSheetToneColor(context, tone);
     // D-728: a quiet band in light mode (7 % fading to 2 %); the badge strength (14 %) read as a heavy slab.
     final tint = c.isDark ? appTintOn(context, base) : Color.alphaBlend(base.withValues(alpha: 0.07), c.cardBg);
@@ -166,6 +227,8 @@ class AppSheetContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+    // the kit's drawer body (`.k-db`): 20 on every side under the head's hairline
+    final padding = context.colors.kit.gradient ? const EdgeInsets.all(AppSheetHeader.kitPadH) : AppSheetContent.padding;
     return LayoutBuilder(builder: (context, box) {
       final header = AppSheetHeader(title, trailing: headerTrailing, tone: tone, icon: icon, subtitle: subtitle);
       if (!box.maxHeight.isFinite) {

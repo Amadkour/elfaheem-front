@@ -174,28 +174,43 @@ class AppStateLayout extends StatelessWidget {
   final double measure;
   final TextStyle? titleStyle;
 
+  /// The design's `.k-empty` (kit.css): 10 between the parts, 4 more under the art, 6 more over the button; h4
+  /// 17 / 700 at 1.5; the line 14 muted at 1.6; padding 30 / 16.
+  static const double kitGap = 10, kitArtGap = 14, kitActionGap = 16, kitPadV = 30;
+
   @override
   Widget build(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
     final msg = message;
+    final c = context.colors;
+    final g = c.kit.gradient;
     return Center(
       child: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(horizontal: phone ? AppSpace.md : AppSpace.lg, vertical: AppSpace.xl),
+        padding: g
+            ? const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: kitPadV)
+            : EdgeInsets.symmetric(horizontal: phone ? AppSpace.md : AppSpace.lg, vertical: AppSpace.xl),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: phone ? double.infinity : AppWidth.form.max),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             plate,
-            const SizedBox(height: AppSpace.lg),
-            Text(title, textAlign: TextAlign.center, style: titleStyle ?? AppType.section(context)),
+            SizedBox(height: g ? kitArtGap : AppSpace.lg),
+            Text(title,
+                textAlign: TextAlign.center,
+                style: titleStyle ??
+                    (g
+                        ? AppType.section(context).copyWith(fontSize: 17, fontWeight: FontWeight.w700, height: 1.5, color: c.textDark)
+                        : AppType.section(context))),
             if (msg != null && msg.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.xs),
+              SizedBox(height: g ? kitGap : AppSpace.xs),
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: measure),
-                child: Text(msg, textAlign: TextAlign.center, style: AppType.body(context)),
+                child: Text(msg,
+                    textAlign: TextAlign.center,
+                    style: g ? AppType.body(context).copyWith(fontSize: 14, height: 1.6) : AppType.body(context)),
               ),
             ],
             if (action != null) ...[
-              const SizedBox(height: AppSpace.lg),
+              SizedBox(height: g ? kitActionGap : AppSpace.lg),
               phone ? SizedBox(width: double.infinity, child: action!(true)) : action!(false),
             ],
             if (secondary != null) ...[const SizedBox(height: AppSpace.xs), secondary!],

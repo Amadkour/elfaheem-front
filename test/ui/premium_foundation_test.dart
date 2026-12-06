@@ -47,13 +47,14 @@ void main() {
   });
 
   group('AppHeader', () {
-    testWidgets('collapses on scroll down and opens on scroll up', (t) async {
+    testWidgets('collapses on scroll down and opens on scroll up (the kit bar stays, like the shell bar: D-2041)', (t) async {
       await t.pumpWidget(_app(_page()));
       final open = _headerHeight(t);
+      final kit = find.byKey(const ValueKey('app.header.kit_bar')).evaluate().isNotEmpty;
 
       await t.drag(find.byType(ListView), const Offset(0, -400));
       await t.pumpAndSettle();
-      expect(_headerHeight(t), lessThan(open));
+      expect(_headerHeight(t), kit ? open : lessThan(open));
 
       await t.drag(find.byType(ListView), const Offset(0, 120));
       await t.pumpAndSettle();
@@ -92,7 +93,9 @@ void main() {
 
       addTearDown(t.view.reset);
       await open(const Size(1400, 900));
-      expect(find.byKey(const ValueKey('app.dialog_sheet.panel')), findsOneWidget);
+      // the gradient kit opens the reference's drawer (K5), the other palettes the dialog
+      final g = t.element(find.text('body')).colors.kit.gradient;
+      expect(find.byKey(ValueKey(g ? 'app.side_sheet.panel' : 'app.dialog_sheet.panel')), findsOneWidget);
       expect(find.byType(BottomSheet), findsNothing);
       Navigator.of(t.element(find.text('body'))).pop();
       await t.pumpAndSettle();
