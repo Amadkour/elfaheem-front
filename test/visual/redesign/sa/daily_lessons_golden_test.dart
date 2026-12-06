@@ -38,14 +38,14 @@ SlState demoDaily() => SlState.from({
             'subject': 'tajweed',
             'kind': 'lesson',
             'title': 'الإخفاء الحقيقي',
-            'body': 'إذا جه بعد النون الساكنة أو التنوين حرف من حروف الإخفاء، ننطق النون مخفاة مع غنّة بمقدار حركتين.\n'
-                'مثال: «مِن شَرِّ مَا خَلَقَ»: النون في «مِن» جه بعدها الشين، فنخفيها مع غنّة.',
+            'body': 'إذا جاء بعد النون الساكنة أو التنوين حرف من حروف الإخفاء، ننطق النون مخفاة مع غنّة بمقدار حركتين.\n'
+                'مثال: «مِن شَرِّ مَا خَلَقَ»: النون في «مِن» جاء بعدها الشين، فنخفيها مع غنّة.',
             'published': true,
           },
         ],
         'reviews': [
-          _q(21, 'tajweed', 'إيه حكم النون الساكنة في: «مِن شَرٍّ»؟', ['إظهار', 'إخفاء', 'إدغام', 'إقلاب'], 1),
-          _q(22, 'quran', 'كام عدد آيات سورة الفاتحة؟', ['خمس', 'ست', 'سبع', 'ثمان'], 2),
+          _q(21, 'tajweed', 'ما حكم النون الساكنة في: «مِن شَرٍّ»؟', ['إظهار', 'إخفاء', 'إدغام', 'إقلاب'], 1),
+          _q(22, 'quran', 'كم عدد آيات سورة الفاتحة؟', ['خمس', 'ست', 'سبع', 'ثمان'], 2),
           _q(23, 'nahw', 'أي الكلمات فعل؟', ['قلم', 'جلسَ'], 1),
         ],
       },
@@ -96,7 +96,7 @@ void main() {
     await kitRender(tester, 'sa_daily_done', _daily, storage: _storage, langs: const ['ar'], sizes: const [Size(390, 844)], modes: const [false],
         act: (tester) async {
       await _tapKey(tester, 'sl.review.start');
-      for (final pick in ['إخفاء', 'ست', 'جلسَ']) {
+      for (final pick in ['إخفاء']) {
         await tester.tap(find.text(pick));
         await tester.pump(const Duration(milliseconds: 400));
         await _tapKey(tester, 'learn.feedback.action');

@@ -390,7 +390,7 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
       AppField(
         controller: _note,
         label: t('ملاحظة (اختياري)', 'Note (optional)'),
-        hint: widget.selfLog ? t('مثلاً: حفظتها مع أبويا بعد العشا', 'e.g. memorized it with my father after the night prayer') : null,
+        hint: widget.selfLog ? t('مثلًا: حفظتها مع والدي بعد العشاء', 'e.g. memorized it with my father after the night prayer') : null,
         maxLines: 3,
         maxLength: 500,
       ),
@@ -403,7 +403,7 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
           Icon(Icons.wifi_off_rounded, size: AppIconSize.md, color: c.kit.ok.ink),
           const SizedBox(width: AppSpace.sm),
           Expanded(
-            child: Text(t('مافيش نت؟ هنبعته أول ما يرجع.', 'No connection? We send it as soon as it is back.'),
+            child: Text(t('لا يوجد اتصال؟ سنرسله فور عودته.', 'No connection? We send it as soon as it is back.'),
                 style: AppType.body(context).copyWith(color: c.kit.ok.ink)),
           ),
         ]),

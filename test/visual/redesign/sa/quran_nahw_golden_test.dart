@@ -128,6 +128,27 @@ List<NahwLevel> demoNahwLevels() {
   ];
 }
 
+QuranMeta demoQuranMeta() => QuranMeta.fromJson(jsonDecode(File('test/fixtures/quran_meta.json').readAsStringSync()));
+
+// Faisal: juz 29 and 30 whole, juz 28 from at-Tahrim back to al-Jumu'ah, al-Fatiha and the start of al-Baqarah
+QuranProgress demoQuranProgress(QuranMeta meta) => QuranProgress.fromJson({
+      'surahs': [
+        {'surah': 1, 'memorized_ayahs': 7, 'total_ayahs': 7},
+        {'surah': 2, 'memorized_ayahs': 12, 'total_ayahs': 286},
+        {'surah': 62, 'memorized_ayahs': 6, 'total_ayahs': 11},
+        for (final (n, a) in [(63, 11), (64, 18), (65, 12), (66, 12)]) {'surah': n, 'memorized_ayahs': a, 'total_ayahs': a},
+        for (final s in meta.surahs)
+          if (s.number >= 67) {'surah': s.number, 'memorized_ayahs': s.ayahs, 'total_ayahs': s.ayahs},
+      ],
+      'juz': [for (var j = 1; j <= 30; j++) {'juz': j, 'percent': j >= 29 ? 100.0 : (j == 28 ? 52.0 : (j == 1 ? 6.0 : 0.0))}],
+      'recent': [
+        {'id': 1, 'surah': 66, 'from_ayah': 1, 'to_ayah': 12, 'kind': 'memorization', 'grade': 5, 'recorded_at': '2026-11-24T16:00:00'},
+        {'id': 2, 'surah': 65, 'from_ayah': 1, 'to_ayah': 12, 'kind': 'revision', 'grade': 4, 'recorded_at': '2026-11-22T16:00:00'},
+      ],
+      'memorized_total': 1104,
+      'total_ayahs': 6236,
+    });
+
 Widget _quran({bool empty = false}) => SdArea(
       area: AppArea.quran,
       child: QuranBrowseView(
@@ -137,6 +158,7 @@ Widget _quran({bool empty = false}) => SdArea(
         total: empty ? 0 : 6,
         onOpen: (_) {},
         onProgress: () {},
+        progress: demoQuranProgress(demoQuranMeta()),
         daily: demoSlState(),
         onDaily: () {},
         learnTabs: _tabs,

@@ -11,6 +11,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -74,11 +75,13 @@ class _QuranTabState extends State<QuranTab> {
   bool _loading = true;
   String? _error;
   int _seq = 0;
+  QuranProgress? _progress;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadProgress();
   }
 
   Future<void> _load() async {
@@ -103,6 +106,15 @@ class _QuranTabState extends State<QuranTab> {
         _error = quranErrorText(e);
       });
     }
+  }
+
+  // the hero figures (Stu2Quran qstats); a guest or a failed call just draws no figures
+  Future<void> _loadProgress() async {
+    if (GuestState.active) return;
+    try {
+      final p = await _api.myProgress();
+      if (mounted) setState(() => _progress = p);
+    } catch (_) {}
   }
 
   void _onFilters(QuranFilters f) {
@@ -157,6 +169,7 @@ class _QuranTabState extends State<QuranTab> {
             onRefresh: _load,
             onProgress: _openProgress,
             // today's Quran / tajweed / fiqh progress; the lesson and the reviews are on the daily page (D-1603)
+            progress: _progress,
             daily: daily,
             onDaily: () => openSelfLearning(context),
           ),
@@ -185,12 +198,16 @@ class QuranBrowseView extends StatelessWidget {
     this.onRetry,
     this.onRefresh,
     this.onProgress,
+    this.progress,
     this.top,
     this.daily,
     this.onDaily,
     this.learnTabs,
     this.onLearnTab,
   });
+
+  /// The memorized totals for the hero figures and the phone card (null: a guest or not loaded).
+  final QuranProgress? progress;
 
   /// Drawn under the memorization card, before the daily lessons.
   final Widget? top;
@@ -229,6 +246,7 @@ class QuranBrowseView extends StatelessWidget {
         kicker: wide ? 's7q_quran_kicker'.tr : null,
         title: 'sd_quran_title'.tr,
         subtitle: 'sd_quran_sub'.tr,
+        stats: quranHeroStats(progress),
         headAction: wide && onProgress != null
             ? QuranHeroPill(
                 key: const ValueKey('quran.progress.card'),
@@ -307,7 +325,7 @@ class QuranBrowseView extends StatelessWidget {
     final d = daily;
     final dailyCard = d == null ? null : SlDailyLessonsCard(state: d, subjects: const ['quran', 'tajweed', 'fiqh'], onOpen: onDaily);
     final list = SdHeroList(hero: hero, width: AppWidth.wide, children: [
-      if (!wide) ...[QuranMemoCard(key: const ValueKey('quran.progress.card'), onTap: onProgress), const SizedBox(height: AppSpace.md)],
+      if (!wide) ...[QuranMemoCard(key: const ValueKey('quran.progress.card'), onTap: onProgress, progress: progress), const SizedBox(height: AppSpace.md)],
       if (top != null) ...[top!, const SizedBox(height: AppSpace.md)],
       if (dailyCard != null && (d!.on || slInviteCard(d, onDaily) != null)) ...[dailyCard, const SizedBox(height: AppSpace.md)],
       teachers,
@@ -362,10 +380,30 @@ class QuranHeroPill extends StatelessWidget {
 
 /// The phone's memorization card under the hero: the ring with the mushaf glyph, "My memorization", the chevron.
 /// (The design's figures need the progress call, which the tab does not make: the card names the page instead.)
+/// The four figures on the wide hero (Stu2Quran qstats): share of the mushaf, ayahs, whole juz, whole surahs.
+List<AppHeroStat> quranHeroStats(QuranProgress? p) => p == null
+    ? const []
+    : [
+        AppHeroStat(value: appPercent(p.percent, decimals: 1), label: t('من المصحف', 'Of the mushaf')),
+        AppHeroStat(value: appNumber(p.memorizedTotal), label: t('آية حفظتها', 'Ayahs memorized')),
+        AppHeroStat(value: appNumber(p.juzDone), label: t('جزء كامل', 'Whole juz')),
+        AppHeroStat(value: appNumber(p.surahsDone), label: t('سورة كاملة', 'Whole surahs')),
+      ];
+
+/// "Two whole juz and 53 surahs" under the phone memorization card.
+String quranMemoSub(QuranProgress p) => countText(p.juzDone,
+        ar1: 'جزء كامل', ar2: 'جزءان كاملان', arFew: '${appNumber(p.juzDone)} أجزاء كاملة', arMany: '${appNumber(p.juzDone)} جزءاً كاملاً',
+        en1: '1 whole juz', en: '${appNumber(p.juzDone)} whole juz') +
+    t('، و', ', and ') +
+    countText(p.surahsDone,
+        ar1: 'سورة', ar2: 'سورتان', arFew: '${appNumber(p.surahsDone)} سور', arMany: '${appNumber(p.surahsDone)} سورة',
+        en1: '1 surah', en: '${appNumber(p.surahsDone)} surahs');
+
 class QuranMemoCard extends StatelessWidget {
-  const QuranMemoCard({super.key, this.onTap});
+  const QuranMemoCard({super.key, this.onTap, this.progress});
 
   final VoidCallback? onTap;
+  final QuranProgress? progress;
 
   @override
   Widget build(BuildContext context) {
@@ -379,7 +417,7 @@ class QuranMemoCard extends StatelessWidget {
         excludeSemantics: true,
         child: Row(children: [
           AppInkRing(
-            value: 0,
+            value: (progress?.percent ?? 0) / 100,
             color: mint.color,
             track: mint.tint,
             size: AppDashSize.avatarSm,
@@ -389,9 +427,9 @@ class QuranMemoCard extends StatelessWidget {
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('s7q_memo'.tr,
+              Text(progress == null ? 's7q_memo'.tr : t('حفظك: ', 'Memorized: ') + appPercent(progress!.percent, decimals: 1) + t(' من المصحف', ' of the mushaf'),
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark)),
-              Text('sd_quran_progress_sub'.tr,
+              Text(progress == null ? 'sd_quran_progress_sub'.tr : quranMemoSub(progress!),
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
             ]),
           ),
@@ -642,6 +680,30 @@ class _QuranFilterSheetState extends State<_QuranFilterSheet> {
 
 /// One teacher (Stu2Quran's `.qr-tc`): the initial disc, the name, "Verified", the ijazah line; the goal and session
 /// tags; the lowest program price at the start and "Profile" at the end (or why it is not open).
+/// The teacher's initial on a filled circle whose colour follows the id (Stu2Quran: each card its own tone).
+class _TeacherInitial extends StatelessWidget {
+  const _TeacherInitial({required this.name, required this.id});
+
+  final String name;
+  final int id;
+
+  static const _tones = [AppAccent.mint, AppAccent.sky, AppAccent.sun, AppAccent.grape, AppAccent.pink];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = c.kit.accent(_tones[id.abs() % _tones.length]);
+    return Container(
+      width: AppDashSize.avatarSm,
+      height: AppDashSize.avatarSm,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: tone.color),
+      child: Text(name.trim().isEmpty ? '?' : name.trim().characters.first,
+          style: AppType.bodyStrong(context).copyWith(fontSize: AppDashSize.avatarSm * 0.42, color: c.onHero)),
+    );
+  }
+}
+
 class QuranTeacherCard extends StatelessWidget {
   const QuranTeacherCard({super.key, required this.teacher, this.onTap});
 
@@ -690,7 +752,9 @@ class QuranTeacherCard extends StatelessWidget {
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          AppAvatar(name: teacherInitialName(tr.name), url: tr.avatarUrl, size: AppDashSize.avatarSm),
+          (tr.avatarUrl ?? '').isNotEmpty
+              ? AppAvatar(name: teacherInitialName(tr.name), url: tr.avatarUrl, size: AppDashSize.avatarSm)
+              : _TeacherInitial(name: teacherInitialName(tr.name), id: tr.userId),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
