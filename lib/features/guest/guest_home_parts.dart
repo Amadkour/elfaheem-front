@@ -1,0 +1,195 @@
+// lib/features/guest/guest_home_parts.dart — the guest home's own pieces (Stu1Public?screen=guesthome).
+//
+//   GuestBookTrio(books:)              three tilted books in the hero (wide): the first three subjects' colours and names
+//   GuestCoursesCard(courses:, ...)    "Courses for your grade": delivery chips over book-row course cards, "All courses"
+//
+// Plain values; the home screen feeds them from the public student-dashboard answer (no token).
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseCardShape, CourseListCard, coursePrimaryInk, courseSubjectKeyOf, courseToneKeyOf;
+import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
+import 'package:flutter_education_app/features/courses/category/subject_tiles.dart' show subjectToneKeys;
+import 'package:flutter_education_app/features/home/student/models.dart' show CourseModel, DiscountInfoX;
+
+/// One hero book: the subject's colour key and the word on its cover.
+typedef GuestBook = ({String toneKey, String label});
+
+/// The hero's three books: tilted, overlapping a little, each the colour of a subject (the design's maths, English
+/// and qudurat books). Decorative: never read out.
+class GuestBookTrio extends StatelessWidget {
+  const GuestBookTrio({super.key, required this.books});
+
+  final List<GuestBook> books;
+
+  static const Size _book = Size(92, 124);
+  static const List<double> _tilt = [-.14, .02, .12];
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = books.take(3).toList();
+    if (shown.isEmpty) return const SizedBox.shrink();
+    final c = context.colors;
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: _book.width * 2.4,
+        height: _book.height + AppSpace.lg,
+        child: Stack(clipBehavior: Clip.none, children: [
+          for (var i = 0; i < shown.length; i++)
+            PositionedDirectional(
+              start: i * (_book.width * .62),
+              top: i == 1 ? 0 : AppSpace.md,
+              child: Transform.rotate(
+                angle: _tilt[i] * (AppConfig.lang == 'ar' ? -1 : 1),
+                child: _bookBox(context, c.kit.subject(shown[i].toneKey), shown[i].label),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _bookBox(BuildContext context, ({KitTone tone, Color fg}) s, String label) => Container(
+        width: _book.width,
+        height: _book.height,
+        padding: const EdgeInsets.all(AppSpace.sm),
+        alignment: AlignmentDirectional.topStart,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [Color.lerp(s.tone.color, s.fg, .2)!, s.tone.color],
+          ),
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          boxShadow: AppShadow.button(context, s.tone.color),
+        ),
+        child: Text(label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppType.label(context).copyWith(color: s.fg, fontWeight: FontWeight.w700, height: 1.2)),
+      );
+}
+
+/// The books of the hero from the catalogue's subject names: each its subject colour (an unknown one cycles the kit's
+/// set), the word on the cover the name itself.
+List<GuestBook> guestBooksOf(List<String> names) {
+  final keys = subjectToneKeys(names);
+  return [for (var i = 0; i < names.length; i++) (toneKey: keys[i], label: names[i])];
+}
+
+/// "Courses for your grade": the delivery chips (All · Online · In person, only the kinds the list has) over the
+/// courses as book rows, three side by side on a wide card; "All courses" at the head.
+class GuestCoursesCard extends StatefulWidget {
+  const GuestCoursesCard({super.key, required this.courses, required this.onOpen, this.onAll, this.max = 3});
+
+  final List<CourseModel> courses;
+  final ValueChanged<CourseModel> onOpen;
+  final VoidCallback? onAll;
+  final int max;
+
+  @override
+  State<GuestCoursesCard> createState() => _GuestCoursesCardState();
+}
+
+class _GuestCoursesCardState extends State<GuestCoursesCard> {
+  String? _mode; // null = all
+
+  static bool _inPerson(CourseModel c) => c.setup.deliveryMode != 'online';
+  static bool _online(CourseModel c) => c.setup.deliveryMode != 'in_person';
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.courses.isEmpty) return const SizedBox.shrink();
+    final all = widget.courses;
+    final hasOnline = all.any(_online), hasPerson = all.any(_inPerson);
+    // a chip only when it would change the list
+    final chips = <(String?, String)>[
+      (null, 'sa_guest_chip_all'.tr),
+      if (hasOnline && hasPerson) ('online', 'sa_guest_chip_online'.tr),
+      if (hasOnline && hasPerson) ('in_person', 'sa_guest_chip_person'.tr),
+    ];
+    final shown = [
+      for (final c in all)
+        if (_mode == null || (_mode == 'online' ? _online(c) : _inPerson(c))) c,
+    ].take(widget.max).toList();
+    final ink = AppAreaScope.of(context).ink;
+    final link = widget.onAll == null
+        ? null
+        : TextButton(
+            onPressed: widget.onAll,
+            style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), foregroundColor: ink),
+            child: Text('sa_guest_all_courses'.tr,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: ink)),
+          );
+    return AppCard(
+      child: LayoutBuilder(builder: (context, box) {
+        final cols = box.maxWidth >= 760 ? 3 : 1;
+        final w = (box.maxWidth - AppSpace.sm * (cols - 1)) / cols;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Expanded(child: Text('sa_guest_courses'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
+            if (link != null) ...[
+              const SizedBox(width: AppSpace.xs),
+              ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth / 2), child: link),
+            ],
+          ]),
+          if (chips.length > 1) ...[
+            const SizedBox(height: AppSpace.sm),
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              for (final (mode, label) in chips) AppChip(label: label, selected: _mode == mode, onTap: () async => setState(() => _mode = mode)),
+            ]),
+          ],
+          const SizedBox(height: AppSpace.sm),
+          Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
+            for (final c in shown) SizedBox(width: w, child: _row(context, c)),
+          ]),
+        ]);
+      }),
+    );
+  }
+
+  Widget _row(BuildContext context, CourseModel c) {
+    final ar = AppConfig.lang == 'ar';
+    final title = ((ar ? c.titleAr ?? c.titleEn : c.titleEn ?? c.titleAr) ?? '').trim();
+    final key = courseSubjectKeyOf(title, subject: c.category == null ? null : (ar ? c.category!.nameAr : c.category!.nameEn));
+    final tone = courseToneKeyOf(key, seed: title);
+    final delivery = switch (c.setup.deliveryMode) {
+      'in_person' => 'sa_guest_chip_person'.tr,
+      'both' => 'sa_guest_delivery_both'.tr,
+      _ => 'sa_guest_chip_online'.tr,
+    };
+    final who = c.teacher?.name.trim() ?? '';
+    final rating = c.rateSummary?.average ?? 0;
+    final price = c.effectivePrice;
+    final colors = context.colors;
+    return CourseListCard(
+      shape: CourseCardShape.row,
+      bookKey: tone,
+      title: title,
+      imageUrl: '',
+      onTap: () => widget.onOpen(c),
+      meta: [if (who.isNotEmpty) who, delivery],
+      footer: Row(children: [
+        if (rating > 0) ...[
+          Icon(Icons.star_rounded, size: AppIconSize.sm, color: colors.kit.warn.ink),
+          const SizedBox(width: AppSpace.xxs),
+          Text(appNumber(rating, decimals: 1), style: AppType.label(context).copyWith(color: colors.kit.warn.ink, fontWeight: FontWeight.w700)),
+          const SizedBox(width: AppSpace.sm),
+        ],
+        Expanded(
+          child: Text(coursePriceLabel(c.currency, price),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: AppType.bodyStrong(context).copyWith(color: price == 0 ? colors.success : coursePrimaryInk(context))),
+        ),
+      ]),
+    );
+  }
+}

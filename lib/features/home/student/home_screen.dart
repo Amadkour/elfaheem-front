@@ -96,6 +96,7 @@ import 'package:flutter_education_app/features/courses/category/categories_scree
 import 'package:flutter_education_app/features/courses/course_access.dart';
 import 'package:flutter_education_app/features/courses/course_filters.dart' show CourseFilterEmpty, CourseFilterScope;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
+import 'package:flutter_education_app/features/guest/guest_home_parts.dart' show GuestCoursesCard, guestBooksOf;
 import 'package:flutter_education_app/features/courses/student/list/courses_list_screen.dart';
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart' show CalendarIcon, NotificationIcon, UserChipButton;
 import 'package:flutter_education_app/features/home/student/models.dart';
@@ -277,6 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: StudentHomeHero(
                   name: guest ? 'guest_name'.tr : _firstOr(user?.name, 'sir'.tr),
                   guest: guest,
+                  guestBooks: guest ? guestBooksOf(_guestSubjectNames(context.watch<CategoriesProvider>().categories)) : const [],
                   // the phone's folding head paints the field itself; a wide window's hero is the shell's (D-1900)
                   surface: !phone,
                   home: home,
@@ -338,7 +340,21 @@ class _HomeScreenState extends State<HomeScreen> {
                     // a wide window has the search in the shell's top bar (Ctrl K): the body's box would repeat it
                     if (phone)
                       Builder(builder: (context) => search(padding: EdgeInsets.symmetric(horizontal: _homeInset(context)))),
-                    // a guest's subjects (Stu1Public?screen=guesthome): the same tiles as Explore, from the catalogue
+                    // a guest's home (Stu1Public?screen=guesthome): "Courses for your grade", then the subjects as soft
+                    // tint tiles, both from the public catalogue
+                    if (guest)
+                      Consumer<HomeProvider>(
+                        builder: (context, p, _) => p.otherCourses.isEmpty
+                            ? const SizedBox.shrink()
+                            : Padding(
+                                padding: EdgeInsets.fromLTRB(_homeInset(context), AppSpace.md, _homeInset(context), 0),
+                                child: GuestCoursesCard(
+                                  courses: p.otherCourses,
+                                  onOpen: (c) => openCourse(context, c, p.api),
+                                  onAll: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoursesListScreen(homeCourses: [], forMyCourses: false))),
+                                ),
+                              ),
+                      ),
                     if (guest)
                       Consumer<CategoriesProvider>(
                         builder: (context, cats, _) => Padding(
@@ -346,6 +362,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: SubjectsCard(
                             categories: cats.categories,
                             max: 6,
+                            tinted: true,
                             onOpen: (cat) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoriesScreen(selectedId: cat.id))),
                             onAll: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategoriesScreen())),
                           ),
@@ -1044,7 +1061,8 @@ class _MarketingFeeds extends StatelessWidget {
       //    carries the remembered filters (else the study profile's level) and answers `applied_filters`; a bar
       //    change asks GET /courses on its own, without reloading the home. "Show more" with filters opens the
       //    explorer with them.
-      if (provider.otherCourses.isNotEmpty || !provider.homeFilters.isEmpty) ...[
+      if (!guest && (provider.otherCourses.isNotEmpty || !provider.homeFilters.isEmpty)) ...[
+
         const SizedBox(height: AppSpace.xl),
         ParentComponent(
           featureKey: 'student_home.other_courses',
@@ -1093,7 +1111,7 @@ class _MarketingFeeds extends StatelessWidget {
       ],
 
       // ── Categories
-      if (categories.isNotEmpty) ...[
+      if (!guest && categories.isNotEmpty) ...[
         const SizedBox(height: AppSpace.xl),
         ParentComponent(
           featureKey: 'student_home.category',
@@ -1118,6 +1136,11 @@ class _MarketingFeeds extends StatelessWidget {
     ]);
   }
 }
+
+/// A guest's hero books: the first three subjects' names in the app language.
+List<String> _guestSubjectNames(List<CategoryModel> cats) => [
+      for (final x in cats.take(3)) AppConfig.lang == 'ar' ? (x.nameAr.isNotEmpty ? x.nameAr : x.nameEn) : (x.nameEn.isNotEmpty ? x.nameEn : x.nameAr),
+    ];
 
 /// The greeting's name: the first name of [full] (titles dropped), or [fallback] when there is none (D-750).
 String _firstOr(String? full, String fallback) {

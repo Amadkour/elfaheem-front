@@ -1,0 +1,42 @@
+[
+ {
+  "name_ar": "الرياضيات",
+  "name_en": "Mathematics",
+  "description": "تعلّم الجبر والهندسة وحساب المثلثات / Mathematics courses",
+  "parent_id": null,
+  "image_url": null,
+  "id": 1
+ },
+ {
+  "name_ar": "اللغة الإنجليزية",
+  "name_en": "English Language",
+  "description": "تحدث وكتابة وقراءة / Speaking, writing & reading",
+  "parent_id": null,
+  "image_url": null,
+  "id": 4
+ },
+ {
+  "name_ar": "الحاسب الآلي",
+  "name_en": "Computer Science",
+  "description": "برمجة وشبكات وذكاء اصطناعي / Programming, networks & AI",
+  "parent_id": null,
+  "image_url": null,
+  "id": 5
+ },
+ {
+  "name_ar": "البرمجة",
+  "name_en": "Programming",
+  "description": null,
+  "parent_id": null,
+  "image_url": null,
+  "id": 10
+ },
+ {
+  "name_ar": "الذكاء الاصطناعي",
+  "name_en": "ِArtificial Intelligence",
+  "description": "AI",
+  "parent_id": null,
+  "image_url": null,
+  "id": 9
+ }
+]
