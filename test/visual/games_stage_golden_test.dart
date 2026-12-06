@@ -87,6 +87,10 @@ GameItem _mcqAr(int n, {bool sacred = false}) => GameItem.fromJson({
 void main() {
   setUpAll(() async {
     translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
+    final sidecar = jsonDecode(File('docs/v11-home/strings/new_s9.json').readAsStringSync()) as Map<String, dynamic>;
+    for (final e in sidecar.entries) {
+      if (e.value is Map && !e.key.startsWith('__')) translation[e.key] = e.value;
+    }
     await _loadFonts();
   });
 
@@ -343,6 +347,7 @@ void main() {
             onDone: () {},
             onBoard: () {},
             onChallenge: () {},
+            onNext: () {},
           ));
     });
   }

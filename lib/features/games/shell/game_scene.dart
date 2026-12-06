@@ -16,6 +16,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
@@ -28,6 +29,13 @@ AgeTheme gameSceneTheme(String? key, {bool dark = false}) => switch (key) {
       'sand' => AgeTheme.build(GameAge.adult, night: dark),
       _ => AgeTheme.build(GameAge.kids, night: dark),
     };
+
+/// A translated game string with `{name}` slots filled from [vars] (keys `s9_*`, polite فصحى in the sidecar).
+String gt(String key, [Map<String, Object> vars = const {}]) {
+  var out = key.tr;
+  vars.forEach((k, v) => out = out.replaceAll('{$k}', '$v'));
+  return out;
+}
 
 /// A window narrower than this is a phone: the HUD pills shrink (36) and the progress wraps under them.
 const double kGamePhoneWidth = 760;

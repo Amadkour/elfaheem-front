@@ -327,7 +327,7 @@ class GameShellHeader extends StatelessWidget {
               GameHudPill(
                 theme: scene,
                 child: Text(
-                  total <= 0 ? t('جولة', 'Round') : appDigits(t('$done من $total', '$done of $total')),
+                  total <= 0 ? gt('s9_round') : appDigits(gt('s9_x_of_y', {'a': done, 'b': total})),
                   style: const TextStyle(fontFeatures: [FontFeature.liningFigures(), FontFeature.tabularFigures()]),
                 ),
               ),
@@ -336,7 +336,7 @@ class GameShellHeader extends StatelessWidget {
                 child: GameHudPill(
                   key: const ValueKey('games.shell.score'),
                   theme: scene,
-                  semantics: t('النقاط ${appNumber(score)}', 'Score ${appNumber(score)}'),
+                  semantics: gt('s9_score', {'n': appNumber(score)}),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     const Icon(Icons.star_rounded, size: AppIconSize.sm),
                     const SizedBox(width: AppSpace.xxs + AppSpace.hair),
@@ -348,14 +348,14 @@ class GameShellHeader extends StatelessWidget {
                 AppBump(
                   key: const ValueKey('games.shell.feedback'),
                   trigger: feedbackSeq,
-                  child: GameToast(compact: true, ok: right, text: right ? t('صحيح', 'Right') : t('ليس تماماً', 'Not quite')),
+                  child: GameToast(compact: true, ok: right, text: right ? gt('s9_right') : gt('s9_not_quite')),
                 ),
               GameComboChip(streak: streak),
               if (showMute) _MuteButton(theme: scene),
             ]),
             const SizedBox(height: AppSpace.sm),
             Semantics(
-              label: t('التقدم ${appNumber(done)} من ${appNumber(total)}', 'Progress ${appNumber(done)} of ${appNumber(total)}'),
+              label: gt('s9_progress', {'a': appNumber(done), 'b': appNumber(total)}),
               excludeSemantics: true,
               child: GameHudProgress(theme: scene, value: value),
             ),
@@ -379,7 +379,7 @@ class _MuteButton extends StatelessWidget {
         key: const ValueKey('games.shell.mute'),
         theme: theme,
         icon: true,
-        semantics: muted ? t('تشغيل الصوت', 'Turn sound on') : t('كتم الصوت', 'Mute sound'),
+        semantics: muted ? gt('s9_sound_on') : gt('s9_sound_off'),
         onTap: () => GameFeedback.instance.setMuted(!muted),
         child: Icon(muted ? Icons.volume_off_rounded : Icons.volume_up_rounded),
       ),
@@ -772,8 +772,8 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
                 arMany: 'صحيح! +{n} نقطة',
                 en1: 'Right! +{n} point',
                 en: 'Right! +{n} points'))
-            : t('صحيح!', 'Right!'))
-        : t('ليس تماماً، جرّب مرة أخرى', 'Not quite, try again');
+            : gt('s9_right_bang'))
+        : gt('s9_try_again_toast');
     _toastTimer?.cancel();
     setState(() => _toast = (ok: ok, text: text, n: ++_toastN));
     _toastTimer = Timer(const Duration(milliseconds: 1400), () {
@@ -823,7 +823,7 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
     final total = session.items.length;
     final done = {for (final e in session.trace) if (e['i'] is int && (e['i'] as int) >= 0) e['i'] as int}.length;
     final choice = await showGamePauseSheet(context,
-        canRestart: session.onRestart != null, score: session.score, progress: total > 1 ? t('$done من $total', '$done of $total') : null);
+        canRestart: session.onRestart != null, score: session.score, progress: total > 1 ? gt('s9_x_of_y', {'a': done, 'b': total}) : null);
     _sheetOpen = false;
     switch (choice) {
       case GamePauseChoice.quit:
@@ -912,13 +912,13 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
         GameHudPill(
           key: const ValueKey('games.hud.count'),
           theme: scene,
-          child: Text(appDigits(t('$answered من $total', '$answered of $total')),
+          child: Text(appDigits(gt('s9_x_of_y', {'a': answered, 'b': total})),
               style: const TextStyle(fontFeatures: [FontFeature.liningFigures(), FontFeature.tabularFigures()])),
         ),
       GameHudPill(
         key: const ValueKey('games.hud.score'),
         theme: scene,
-        semantics: t('النقاط ${appNumber(s.score)}', 'Score ${appNumber(s.score)}'),
+        semantics: gt('s9_score', {'n': appNumber(s.score)}),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.star_rounded, size: AppIconSize.sm),
           const SizedBox(width: AppSpace.xxs + AppSpace.hair),
@@ -929,7 +929,7 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
         GameHudPill(
           key: const ValueKey('games.hud.lives'),
           theme: scene,
-          semantics: t('الأرواح ${appNumber(s.lives)}', 'Lives ${appNumber(s.lives)}'),
+          semantics: gt('s9_lives', {'n': appNumber(s.lives)}),
           tint: heart,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             for (var i = 0; i < s.settings.lives; i++)
@@ -956,7 +956,7 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
         GameHudPill(
           key: const ValueKey('games.hud.hint'),
           theme: scene,
-          semantics: t('تلميح', 'Hint'),
+          semantics: gt('s9_hint'),
           onTap: () {
             setState(() => _hintsUsed++);
             widget.onHint!();
@@ -964,7 +964,7 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.lightbulb_outline_rounded, size: AppIconSize.sm + 1),
             const SizedBox(width: AppSpace.xxs + AppSpace.hair),
-            Text(_hintsUsed > 0 ? appDigits(t('تلميح $_hintsUsed', 'Hint $_hintsUsed')) : t('تلميح', 'Hint')),
+            Text(_hintsUsed > 0 ? appDigits(gt('s9_hint_n', {'n': _hintsUsed})) : gt('s9_hint')),
           ]),
         ),
       // the design hides the sound button on a phone (the pause sheet has it)
@@ -981,7 +981,17 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
           pause,
           const SizedBox(width: AppSpace.sm - AppSpace.hair),
           Expanded(child: progress ?? const SizedBox.shrink()),
-          for (final p in pills) ...[const SizedBox(width: AppSpace.sm - AppSpace.hair), p],
+          const SizedBox(width: AppSpace.sm - AppSpace.hair),
+          // the pills shrink before they overflow (a window just over a phone's width)
+          Flexible(
+            flex: 0,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (var i = 0; i < pills.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm - AppSpace.hair), pills[i]],
+              ]),
+            ),
+          ),
         ]),
       );
     }

@@ -17,7 +17,6 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/shell/game_scene.dart';
 import 'package:flutter_education_app/features/games/shell/game_shell.dart' show GameBurstOnce, GameStarsFill;
 import 'package:flutter_education_app/features/learn_kit/learn_kit.dart';
@@ -46,8 +45,13 @@ class GameFinishView extends StatelessWidget {
     this.onDone,
     this.onBoard,
     this.onChallenge,
+    this.onNext,
     this.rankToday,
   });
+
+  /// The next level or game when the play's data names one (an unlocked level): the forward button. Null = none, and
+  /// Play again is the button.
+  final VoidCallback? onNext;
 
   final int score, max;
 
@@ -93,12 +97,12 @@ class GameFinishView extends StatelessWidget {
     // "Sea balloons, 10 of 10": the design's one quiet line
     final scoreLine = [
       if (gameTitle != null && gameTitle!.isNotEmpty) gameTitle!,
-      appDigits(t('$score من $max', '$score of $max')),
-    ].join(t('، ', ', '));
+      appDigits(gt('s9_x_of_y', {'a': score, 'b': max})),
+    ].join(gt('s9_sep'));
     final tiles = <({String big, String label, AppAccent accent})>[
-      if (points > 0) (big: appDigits('+${appNumber(points)}'), label: t('نقطة', 'points'), accent: AppAccent.grape),
-      if ((coins ?? 0) > 0) (big: appDigits('+${appNumber(coins!)}'), label: t('عملة', 'coins'), accent: AppAccent.sun),
-      if (rankToday != null) (big: appNumber(rankToday!), label: t('ترتيبك اليوم', 'Your rank today'), accent: AppAccent.sky),
+      if (points > 0) (big: appDigits('+${appNumber(points)}'), label: gt('s9_points'), accent: AppAccent.grape),
+      if ((coins ?? 0) > 0) (big: appDigits('+${appNumber(coins!)}'), label: gt('s9_coins'), accent: AppAccent.sun),
+      if (rankToday != null) (big: appNumber(rankToday!), label: gt('s9_rank_today'), accent: AppAccent.sky),
     ];
     final newBadge = badges.isNotEmpty || unlocked > 0;
     final badgeTitle = unlocked > 0
@@ -109,8 +113,8 @@ class GameFinishView extends StatelessWidget {
             arMany: 'فتحتَ $unlocked مستوىً جديداً',
             en1: 'You unlocked a new level',
             en: 'You unlocked $unlocked new levels'))
-        : t('شارة جديدة', 'A new badge');
-    final badgeSub = badges.isEmpty ? null : badges.map((b) => b.label).join(t('، ', ', '));
+        : gt('s9_new_badge');
+    final badgeSub = badges.isEmpty ? null : badges.map((b) => b.label).join(gt('s9_sep'));
     final medalIcon = unlocked > 0 ? Icons.lock_open_rounded : (badges.isNotEmpty ? badges.first.icon : Icons.workspace_premium_rounded);
     final gold = age.palette.gold;
     final warm = appKitTone(context, AppTone.gold);
@@ -199,19 +203,27 @@ class GameFinishView extends StatelessWidget {
             ],
             if (guest) ...[
               const SizedBox(height: AppSpace.sm + AppSpace.hair),
-              _GuestNote(text: t('سجّل الدخول لتحفظ نجومك وشاراتك.', 'Sign in to keep your stars and badges.')),
+              _GuestNote(text: gt('s9_guest_note')),
             ],
             const SizedBox(height: AppSpace.md),
-            if (onReplay != null)
+            if (onNext != null)
+              AppButton.hot(
+                key: const ValueKey('games.finish.next'),
+                label: gt('s9_next_level'),
+                icon: Icons.arrow_forward_rounded,
+                expand: true,
+                onPressed: onNext,
+              )
+            else if (onReplay != null)
               AppButton.hot(
                 key: const ValueKey('learn.result.replay'),
-                label: t('العب مرة أخرى', 'Play again'),
+                label: gt('s9_play_again'),
                 icon: Icons.replay_rounded,
                 expand: true,
                 onPressed: onReplay,
               )
             else
-              AppButton.hot(key: const ValueKey('learn.result.done'), label: t('رجوع', 'Back'), expand: true, onPressed: onDone),
+              AppButton.hot(key: const ValueKey('learn.result.done'), label: gt('s9_back'), expand: true, onPressed: onDone),
             const SizedBox(height: AppSpace.xs),
             Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: _links(context)),
             if (note != null && !guest) ...[
@@ -223,7 +235,7 @@ class GameFinishView extends StatelessWidget {
       ),
       if (saving) ...[
         const SizedBox(height: AppSpace.sm),
-        Text(t('جارٍ حفظ النتيجة…', 'Saving your result…'), textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: age.onSky)),
+        Text(gt('s9_saving'), textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: age.onSky)),
       ] else if (saveError != null) ...[
         const SizedBox(height: AppSpace.sm),
         Container(
@@ -235,7 +247,7 @@ class GameFinishView extends StatelessWidget {
           Align(
             child: AppButton.secondary(
               key: const ValueKey('learn.result.retry'),
-              label: t('أعد المحاولة', 'Try again'),
+              label: gt('s9_retry'),
               icon: Icons.refresh_rounded,
               onPressed: onRetrySave,
             ),
@@ -246,13 +258,14 @@ class GameFinishView extends StatelessWidget {
 
   List<Widget> _links(BuildContext context) {
     final entries = <(String, String, VoidCallback)>[
-      if (onReplay != null && onDone != null) ('learn.result.done', t('رجوع', 'Back'), onDone!),
-      if (onBoard != null) ('games.finish.board', t('المتصدرون', 'Leaderboard'), onBoard!),
-      if (onChallenge != null) ('games.finish.challenge', t('تحدَّ صديقاً', 'Challenge a friend'), onChallenge!),
+      if (onNext != null && onReplay != null) ('learn.result.replay', gt('s9_play_again'), onReplay!),
+      if (onReplay != null && onDone != null) ('learn.result.done', gt('s9_back'), onDone!),
+      if (onBoard != null) ('games.finish.board', gt('s9_board_title'), onBoard!),
+      if (onChallenge != null) ('games.finish.challenge', gt('s9_challenge'), onChallenge!),
     ];
     final out = <Widget>[];
     for (var i = 0; i < entries.length; i++) {
-      if (i > 0) out.add(ExcludeSemantics(child: Text(t('،', ','), style: AppType.label(context))));
+      if (i > 0) out.add(ExcludeSemantics(child: Text(gt('s9_comma'), style: AppType.label(context))));
       out.add(_LinkText(key: ValueKey(entries[i].$1), label: entries[i].$2, onTap: entries[i].$3));
     }
     return out;

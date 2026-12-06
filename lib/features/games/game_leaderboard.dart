@@ -14,6 +14,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/games_api.dart';
+import 'package:flutter_education_app/features/games/shell/game_scene.dart' show gt;
 import 'package:flutter_education_app/features/games/games_models.dart';
 
 const List<String> kLeaderboardPeriods = ['week', 'all'];
@@ -195,7 +196,7 @@ class GameLeaderboardView extends StatelessWidget {
     final v = visible;
     return Column(key: const ValueKey('games.board'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (showTitle) ...[
-        Text(t('لوحة المتصدرين', 'Leaderboard'), style: AppType.section(context)),
+        Text(gt('s9_board_title'), style: AppType.section(context)),
         const SizedBox(height: AppSpace.xs),
       ],
       AppTabs(
@@ -205,7 +206,7 @@ class GameLeaderboardView extends StatelessWidget {
         expand: true,
       ),
       const SizedBox(height: AppSpace.sm),
-      Text(t('لاعبو هذه اللعبة، بأسمائهم المختصرة.', 'Players of this game, by their short names.'), style: AppType.meta(context)),
+      Text(gt('s9_board_caption'), style: AppType.meta(context)),
       const SizedBox(height: AppSpace.sm),
       body,
       if (v != null) ...[
@@ -285,7 +286,7 @@ class GameLeaderRowTile extends StatelessWidget {
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(me ? t('أنت', 'You') : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w700, c: c.textDark)),
+              Text(me ? gt('s9_you') : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w700, c: c.textDark)),
               if (time != null) Text(appDigits(time), style: AppType.meta(context)),
             ]),
           ),

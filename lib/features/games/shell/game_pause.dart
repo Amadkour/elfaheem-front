@@ -13,9 +13,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show translate;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/games/core/game_input.dart' show gameTouchLikely;
+import 'package:flutter_education_app/features/games/shell/game_scene.dart' show gt;
 import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 
 enum GamePauseChoice { resume, restart, quit }
@@ -51,8 +51,8 @@ class GamePauseSheet extends StatelessWidget {
     final meta = score == null
         ? null
         : appDigits(progress == null
-            ? t('نتيجتك محفوظة: ${appNumber(score!)}', 'Your score is kept: ${appNumber(score!)}')
-            : t('نتيجتك محفوظة: ${appNumber(score!)}، $progress', 'Your score is kept: ${appNumber(score!)}, $progress'));
+            ? gt('s9_pause_kept', {'score': appNumber(score!)})
+            : gt('s9_pause_kept_at', {'score': appNumber(score!), 'progress': progress!}));
     Widget row(Widget child) => DecoratedBox(
           decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
           child: child,

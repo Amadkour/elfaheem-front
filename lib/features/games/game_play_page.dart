@@ -663,10 +663,28 @@ class _GamePlayPageState extends State<GamePlayPage> {
     );
   }
 
+  /// The level this play unlocked (the server's `unlocked` ids, first one), when there is one; never on a review or a
+  /// challenge round.
+  int? _nextLevelId(GamePlaySubmission? sub) {
+    if (widget.review || widget.challenge != null || sub is! V4PlaySubmission) return null;
+    final ids = sub.v4Result?.unlocked ?? const <int>[];
+    return ids.isEmpty ? null : ids.first;
+  }
+
+  void _playNext(int id) => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+        builder: (_) => GamePlayPage(
+          game: GameSummary(id: id, key: '', engine: '', titleAr: _game.titleAr, titleEn: _game.titleEn, theme: _game.theme),
+          api: widget.api,
+          v4: widget.v4,
+          cache: widget.cache,
+          userId: widget.userId,
+        ),
+      ));
+
   void _openBoard() => showAppSheet<void>(
         context,
         (ctx) => AppSheetContent(
-          title: t('المتصدرون', 'Leaderboard'),
+          title: gt('s9_board_title'),
           children: [GameLeaderboardSection(gameId: _game.id, api: _api, refresh: _saved, showTitle: false)],
         ),
       );
@@ -723,6 +741,7 @@ class _GamePlayPageState extends State<GamePlayPage> {
           coinsAwarded: switch (sub) { V4PlaySubmission(v4Result: final r?) => r.coinsAwarded, _ => 0 },
           unlockedLevels: switch (sub) { V4PlaySubmission(v4Result: final r?) => r.unlocked.length, _ => 0 },
           onBoard: board && sub != null ? _openBoard : null,
+          onNext: _nextLevelId(sub) == null ? null : () => _playNext(_nextLevelId(sub)!),
           onChallenge: _isV4 && !GuestState.active && !widget.review && widget.challenge == null && !gamesChallengesOff() && sub != null
               ? () => challengeAFriend(context, _game.id, api: _v4)
               : null,
@@ -785,12 +804,13 @@ class GamePlayView extends StatelessWidget {
     this.onRestart,
     this.onBoard,
     this.onChallenge,
+    this.onNext,
     this.coinsAwarded = 0,
     this.unlockedLevels = 0,
   });
 
   /// The result card's links: the leaderboard sheet and "challenge a friend" (null = no link).
-  final VoidCallback? onBoard, onChallenge;
+  final VoidCallback? onBoard, onChallenge, onNext;
 
   /// What this play earned beyond points: coins and the levels it unlocked (the result card's tiles and badge row).
   final int coinsAwarded, unlockedLevels;
@@ -885,6 +905,7 @@ class GamePlayView extends StatelessWidget {
               onDone: onDone,
               onBoard: onBoard,
               onChallenge: onChallenge,
+              onNext: onNext,
               rankToday: rankToday,
             ),
             if (extras != null) ...[const SizedBox(height: AppSpace.md), Center(child: AppWidthBox(width: AppWidth.form, child: extras!))],
