@@ -61,7 +61,7 @@ class AppHeroSurface extends StatelessWidget {
         center: center,
         radius: 1,
         colors: set.heroStops,
-        stops: const [0, .45, 1],
+        stops: set.heroStopsAt,
         transform: AppEllipseTransform(center, 1.2, 1.6),
       );
     }

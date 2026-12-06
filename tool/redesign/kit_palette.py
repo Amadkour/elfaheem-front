@@ -23,9 +23,12 @@ AA = 4.5
 GREEN = "#0E5E6B"   # the primary (petrol); the name is kept from the green seed so the derivations read the same
 GOLD = "#FF8A2B"    # the warm accent (orange)
 # the roles the owner set by hand (D-1910); everything else is derived from the two seeds
-FIXED_BRAND = {"ink": "#0A4652", "deep": "#052A33", "partner": "#0A4652", "page": "#F4F8F8", "text": "#0D2328",
-               "muted": "#4F6468", "primary_ink_dark": "#5FB3C0",
-               "hero_flat": "#13707E"}   # D-1920: the field and the brand heroes are flat (owner, 2026-11-30)
+FIXED_BRAND = {"ink": "#0A4652", "deep": "#052A33", "partner": "#0A4652", "page": "#F3F8FA", "text": "#0D2328",
+               "muted": "#4F6468", "primary_ink_dark": "#64CDD8",
+               "hero_flat": "#13707E",   # D-1920: the field and the brand heroes are flat (owner, 2026-11-30)
+               # v11 review 2 (D-2027): the design's clean, cool surfaces instead of the grey petrol mixes
+               "primary_tint": "#DDF1F4", "line": "#DDEBEE", "well": "#F8FBFC", "track": "#E6F0F2",
+               "field_edge": "#C6DDE1"}
 KICKER_SEED = "#FFB870"   # the kicker and squiggle on a hero; lifted only as far as AA on every stop needs
 # D-1935: the selected tab on the petrol side panel is orange, lifted from the seed until it keeps 3:1 (a UI
 # component) on every side / hero surface; its text is the deep petrol. The hover wash is the seed at NAV_HOVER_ALPHA
@@ -34,7 +37,7 @@ KICKER_SEED = "#FFB870"   # the kicker and squiggle on a hero; lifted only as fa
 NAV_SEL_FLOOR = 3.1
 NAV_HOVER_ALPHA = 0.14
 # dark mode: the field / hero stops (135 deg) and the dark surfaces
-HERO_DARK = ("#0B4B56", "#083A43", "#042228")
+HERO_DARK = ("#0D6573", "#083A43", "#042228")   # D-2027: a lighter dark corner
 
 # ── shared functional colours (DESIGN_SYSTEM 1.4) ───────────────────────────
 ACCENTS = {"sun": "#FFC53D", "mint": "#19C29B", "grape": "#7A4DF0", "pink": "#FF5FA2", "lime": "#9BD728",
@@ -49,23 +52,56 @@ SUBJECT_GIVEN = {"math": ("#FFEAE4", "#A8381C"), "physics": ("#EAE3FD", "#4A28B8
                  "bio": ("#DEF3F1", "#126B63"), "english": ("#D7F4FC", "#06678A"), "arabic": ("#D9E8E8", "#0F6E6D"),
                  "qudurat": ("#FFF2DB", "#7A5200"), "code": ("#DAEAF5", "#135F9A"), "quran": ("#DBEFE6", "#11633F"),
                  "islamic": ("#F3EADB", "#7A4F10")}
-# live: this product's orange live card (D-1910; the shared coral was #F2545B)
-LIVE, ERROR, LOCK = "#C94F14", "#C2410C", "#C9D6E6"
-LIVE_GIVEN = None
+# live: functional again (D-2028 reverses D-1910's orange live): NextBrain's coral, its end shifted toward orange
+LIVE, ERROR, LOCK = "#F0524A", "#C2410C", "#C9D6E6"
+LIVE_FILL_SEED = "#E5443C"   # the solid live fill; darkened by the script only as far as white needs AA
+LIVE_GIVEN = ("#FFE3E0", "#B23A2E")
+LIVE_DARK = ("#3A1F1E", "#FF8F86")   # live tint / ink in dark mode (set, not derived)
 # v11 (the student home to the design): the gradient kit. field_a -> field_mid -> deep is the sidebar, the field and the
 # brand heroes (real gradients, straight bottom edge); deco_a the light accent (circle, glow, edge bar, active nav icon),
 # deco_b the squiggle / outline accent; the live banner is three stops at 120 deg; the shelf is wood; hero_inks the stat
 # icons on a hero. All optional in the app: a palette without them draws the flat kit of D-1920.
-FIELD_A, FIELD_MID = "#13707E", "#0A4652"
-DECO_A, DECO_B = "#5FB3C0", "#FF8A2B"
-AVATAR_A = "#FFA45A"
-LIVE_STOPS = ("#9A3A0F", "#C94F14", "#E8641A")
+# D-2027 (review 2): the design's lightness relations, a bright corner, a saturated middle, a deep end, a vivid cyan
+# field_a: the review's #0F8799 darkened (hue kept) only until the sidebar's inks keep AA on it: white under the open
+# item's thinnest glass, white and the 90 % muted ink on the orange hover wash (side_surfaces): 4.25 -> 5.38:1 bare
+FIELD_A, FIELD_MID = "#0D7585", "#0B5460"
+DECO_A, DECO_B = "#25D1E4", "#FF8A2B"
+AVATAR_A = "#FFB067"
+LIVE_STOPS = ("#C9283E", "#F0524A", "#FF8A4C")
+# D-2029: the forward ("hot") button is a real gradient hot_a -> hot_b -> hot_a; the primary button btn_a -> btn_b
+HOT_STOPS = ("#FF9F45", "#F26A1B")
+BRAND_BTN = ("#0E6C7A", "#1294A5")
+# D-2030: the student areas' own hero stops (functional, the design's second stop per area, never a petrol mix).
+# area: (hero_a, hero_mid, hero_end or None = brand.deep, btn_a, btn_b, btn_fg "w" white | "d" deep petrol)
+AREA_V11 = {
+    "home": (FIELD_A, FIELD_MID, None, *BRAND_BTN, "w"),
+    "me": ("#2A86B8", "#12466E", None, *BRAND_BTN, "w"),
+    "learn": ("#FF8A2B", "#7A2E5E", "#2A1026", *HOT_STOPS, "d"),
+    "exam": ("#7A4DF0", "#2B3091", "#10143F", "#7A4DF0", "#0F8799", "w"),
+    "games": ("#8E4DF0", "#3A1F8F", "#160B3D", "#7A4DF0", "#E8478C", "w"),
+    "store": ("#FF9F5A", "#8C2F5A", "#2E0F22", "#FFC53D", "#FF9F45", "d"),
+    "quran": ("#19C29B", "#0A5C6E", None, "#0F8F78", "#0F6E6D", "w"),
+    "nahw": ("#8BCB1E", "#1F6B55", "#0A2A22", "#9BD728", "#19C29B", "d"),
+    "sched": ("#3DA5FF", "#154F96", "#081F40", "#2A8EF0", "#25D1E4", "w"),
+    "chat": ("#FF5FA2", "#6A2E7E", "#250F2E", "#E8478C", "#FF7A59", "w"),
+    "money": ("#FFB020", "#A0442A", "#34150C", "#FFC53D", "#19C29B", "d"),
+}
+# D-2031: every role hero is the brand field with the role accent as the corner light: [hero_a, field_mid, deep].
+# role: (a, b, hero_a, btn_a, btn_b, btn_fg, (tint, ink, tint_dark, ink_dark) or None = derived)
+ROLE_V11 = {
+    "teacher": ("#5F3DC4", "#8B6CF0", "#5F3DC4", "#5F3DC4", "#8B6CF0", "w", None),
+    "parent": ("#0B8FB8", "#2FB5A8", "#0B8FB8", "#0B7FA3", "#2FB5A8", "w", ("#DDF1F6", "#0A6E8E", "#0F2E38", "#5FC3DE")),
+    "admin": (GREEN, GOLD, FIELD_A, *BRAND_BTN, "w", None),
+    "super": ("#B7791F", "#F6C453", FIELD_A, "#B7791F", "#F6C453", "d", ("#F3EADB", "#7A4F10", "#34291A", "#E0B25C")),
+}
+# a gradient button's label sits across all three stops, so every stop keeps AA (the 15 px label is not large text;
+# test/ui/a11y_guidelines_test.dart measures it); a seed under the floor is darkened (white label) / lightened (deep
+# label) by the script, hue kept, and reported
+BTN_MID_FLOOR = AA
 HERO_INKS = {"courses": "#7CD3F7", "today": "#FF9AA0", "progress": "#FFD66B", "streak": "#B7EB6A"}
 WOOD = ("#FBF3E8", "#F3E4D0", "#B98A57")
 WOOD_LIGHT, WOOD_DARK = "#E6CFAA", "#5A3418"
 QURAN_DEEP = "#0F6E6D"
-# parent: blue (D-1910; its teal #0B8FB8 read as the petrol brand)
-ROLE_SHARED = {"teacher": ("#5F3DC4", "#8B6CF0"), "parent": ("#2F6FD0", "#3DA5FF")}
 
 # dark surfaces: a petrol night (D-1910; the neutral grey of D-650 before)
 DARK_BG, DARK_CARD, DARK_TEXT = "#071417", "#0F2125", "#EAF3F4"
@@ -184,27 +220,28 @@ def brand():
     b["page"] = FIXED_BRAND["page"]
     b["text"] = FIXED_BRAND["text"]
     b["muted"] = FIXED_BRAND["muted"]
-    b["line"] = mix(GREEN, WHITE, 0.86)
-    b["well"] = mix(GREEN, WHITE, 0.975)
-    b["track"] = mix(GREEN, WHITE, 0.90)
-    b["field_edge"] = mix(GREEN, WHITE, 0.78)
+    for k in ("primary_tint", "line", "well", "track", "field_edge"):
+        b[k] = FIXED_BRAND[k]
     b["top_bar"] = ink
     b["hero_flat"] = FIXED_BRAND["hero_flat"]
     # the warm kicker line / squiggle on a hero: 4.5 (small text) on every stop of the brand heroes that carry it,
     # light and dark
     b["warm_on_dark"] = lighten_until(KICKER_SEED, [GREEN, ink, deep, *HERO_DARK], AA)
-    # the ONE forward button: orange with the deep petrol ink
-    b["hot_a"], b["hot_b"], b["hot_fg"] = mix(GOLD, WHITE, 0.22), GOLD, deep
+    # ...and 3:1 (the large greeting, D-2024) on the gradient's bright corner
+    b["warm_on_dark"] = lighten_until(b["warm_on_dark"], [FIELD_A, AREA_V11["me"][0]], 3.0)
+    # the ONE forward button: orange with the deep petrol ink (D-2029: drawn hot_a -> hot_b -> hot_a)
+    b["hot_a"], b["hot_b"], b["hot_fg"] = HOT_STOPS[0], HOT_STOPS[1], deep
     # dark mode: the field and the brand heroes (KitColors.field)
     b["hero_dark_a"], b["hero_dark_mid"], b["deep_dark"] = HERO_DARK
     # D-1935: orange on the petrol side panel (optional keys: a palette without them keeps the glass selection)
     sides = side_surfaces(b)
-    b["nav_sel"] = lighten_until(GOLD, sides, NAV_SEL_FLOOR)
+    # (the flat kit's surfaces only: a gradient kit draws the glass tile, never nav_sel, D-2023)
+    b["nav_sel"] = lighten_until(GOLD, sides[:-2], NAV_SEL_FLOOR)
     b["nav_sel_fg"] = deep if cr(deep, b["nav_sel"]) >= AA + 0.1 else darken_until(deep, [b["nav_sel"]])
     b["nav_hover"] = GOLD
     b["glow_a"], b["glow_b"] = GREEN, GOLD
     # D-1940: orange primary buttons (optional keys): fill, hover, deep petrol ink
-    b["cta"], b["cta_hover"], b["cta_fg"] = GOLD, b["nav_sel"], deep
+    b["cta"], b["cta_hover"], b["cta_fg"] = GOLD, HOT_STOPS[0], deep
     # v11: the gradient kit (optional keys)
     b["field_a"], b["field_mid"] = FIELD_A, FIELD_MID
     b["deco_a"], b["deco_b"], b["avatar_a"] = DECO_A, DECO_B, AVATAR_A
@@ -215,7 +252,8 @@ def brand():
 
 def side_surfaces(b):
     """Every surface the side panel / phone bar / a brand hero is drawn on, light and dark (D-1920 flat field)."""
-    return [b["hero_flat"], b["primary"], b["ink"], b["deep"], b["hero_dark_a"], b["hero_dark_mid"], b["deep_dark"]]
+    return [b["hero_flat"], b["primary"], b["ink"], b["deep"], b["hero_dark_a"], b["hero_dark_mid"], b["deep_dark"],
+            FIELD_A, FIELD_MID]   # v11: the gradient field's own stops
 
 
 def mint_for(b):
@@ -254,6 +292,23 @@ def accent_set(a, b_, br, light_fg=False, hero_a=None, yellow=False, given=None,
             "tint_dark": tr["tint_dark"], "ink_dark": tr["ink_dark"], "btn_a": ba, "btn_b": bb, "btn_fg": fg}
 
 
+def put_v11(d, br, hero_a, hero_mid, hero_end, btn_a, btn_b, fg, what):
+    """The v11 hero stops and button of one area / role. A button stop under its floor (AA on btn_a, BTN_MID_FLOOR on
+    btn_b) is darkened (white label) or lightened (deep label), hue kept, and listed in FIXED."""
+    ink = WHITE if fg == "w" else br["deep"]
+    out = []
+    for stop, floor in ((btn_a, AA), (btn_b, BTN_MID_FLOOR)):
+        used = stop
+        if cr(stop, ink) < floor:
+            used = darken_until(stop, [ink], floor) if fg == "w" else lighten_until(stop, [ink], floor)
+            FIXED.append((f"{what} button stop", stop, used))
+        out.append(used)
+    d["hero_a"], d["hero_mid"] = hero_a, hero_mid
+    d["btn_a"], d["btn_b"], d["btn_fg"] = out[0], out[1], ink
+    if what.startswith("area"):   # every area names its end (brand.deep = the mode's deep end); roles have none
+        d["hero_end"] = hero_end or br["deep"]
+
+
 def build():
     FIXED.clear()
     br = brand()
@@ -277,28 +332,32 @@ def build():
         "money": accent_set(A["sun"], A["mint"], br, light_fg=True, yellow=True, given=G["sun"]),
         "me": accent_set(P, A["grape"], br),
     }
-    # learn's button IS the hot button
-    areas["learn"]["btn_a"], areas["learn"]["btn_b"] = br["hot_a"], br["hot_b"]
-    # the brand heroes run the field's own stops: primary -> ink -> deep (D-1910)
+    # D-2030: each area's own hero stops and button (learn's button IS the hot button)
+    for n, (ha, hm, he, ba, bb, fg) in AREA_V11.items():
+        put_v11(areas[n], br, ha, hm, he, ba, bb, fg, f"area {n}")
+    # the brand areas take the brand tint and the light petrol ink in dark mode (D-1910)
     for n in ("home", "me"):
-        areas[n]["hero_mid"], areas[n]["ink_dark"] = br["ink"], br["primary_ink_dark"]
-    roles = {
-        "teacher": accent_set(*ROLE_SHARED["teacher"], br),
-        "parent": accent_set(*ROLE_SHARED["parent"], br),
-        "admin": accent_set(P, W, br),   # starts on the logo green, not the partner: the gold kicker reads on it
-        "super": accent_set(H, W, br, yellow=True),
-    }
-    roles["admin"]["hero_mid"], roles["admin"]["ink_dark"] = br["ink"], br["primary_ink_dark"]
+        areas[n]["tint"], areas[n]["ink_dark"] = br["primary_tint"], br["primary_ink_dark"]
+    roles = {}
+    for n, (a, b_, ha, ba, bb, fg, tones) in ROLE_V11.items():
+        r = accent_set(a, b_, br)
+        if tones:
+            r["tint"], r["ink"], r["tint_dark"], r["ink_dark"] = tones
+        # D-2031: the brand field with the role accent as the corner light
+        put_v11(r, br, ha, br["field_mid"], None, ba, bb, fg, f"role {n}")
+        roles[n] = r
+    roles["admin"]["tint"], roles["admin"]["ink_dark"] = br["primary_tint"], br["primary_ink_dark"]
     subjects = {}
     for k, c in SUBJECTS.items():
         t = triple(c, SUBJECT_GIVEN.get(k), f"subject {k}")
         t["fg"] = WHITE if cr(c, WHITE) >= 3 else br["deep"]
         subjects[k] = t
     live_t = triple(LIVE, LIVE_GIVEN, "status live")
+    live_t["tint_dark"], live_t["ink_dark"] = LIVE_DARK
     ok, warn = accents["mint"], accents["sun"]
     err = triple(ERROR)
     status = {
-        "live": LIVE, "live_fill": darken_until(LIVE, [WHITE]), "live_tint": live_t["tint"], "live_ink": live_t["ink"],
+        "live": LIVE, "live_fill": darken_until(LIVE_FILL_SEED, [WHITE]), "live_tint": live_t["tint"], "live_ink": live_t["ink"],
         "live_tint_dark": live_t["tint_dark"], "live_ink_dark": live_t["ink_dark"],
         "ok": acc["mint"], "ok_tint": ok["tint"], "ok_ink": ok["ink"], "ok_tint_dark": ok["tint_dark"],
         "ok_ink_dark": ok["ink_dark"],
@@ -333,11 +392,13 @@ def checks(k):
             ("white on primary", WHITE, br["primary"], AA), ("white on ink", WHITE, br["ink"], AA),
             ("white on deep", WHITE, br["deep"], AA), ("white on hot", WHITE, br["hot"], AA),
             ("white on hero_flat", WHITE, br["hero_flat"], AA),
-            ("white on field_a (gradient hero start)", WHITE, br["field_a"], AA),
+            # D-2027: the bright corner of the radial field carries only the large greeting / title (3:1)
+            ("white on field_a (gradient hero / sidebar bright corner)", WHITE, br["field_a"], AA),
+            ("warm_on_dark on field_a (the greeting, large, D-2024)", br["warm_on_dark"], br["field_a"], 3.0),
             ("white on field_mid", WHITE, br["field_mid"], AA),
             ("white on live_a (banner start)", WHITE, st["live_a"], AA),
             ("white on live_b (banner middle)", WHITE, st["live_b"], 3.0),
-            ("white on live_c (banner end, large text)", WHITE, st["live_c"], 3.0),
+            # live_c is the banner's far end (stop 1 of 0 / .7 / 1): no text sits on it (D-2028)
             ("hot_fg on hot_a", br["hot_fg"], br["hot_a"], AA), ("hot_fg on hot_b", br["hot_fg"], br["hot_b"], AA),
             ("warm_on_dark on ink (kicker on a hero)", br["warm_on_dark"], br["ink"], AA),
             ("warm_on_dark on primary", br["warm_on_dark"], br["primary"], AA),
@@ -347,16 +408,18 @@ def checks(k):
             ("error_ink on error tint", st["error_ink"], st["error_tint"], AA),
             ("lock_ink on white", st["lock_ink"], WHITE, AA)]
     # the heroes that draw the gold kicker (AppHero.kickerInk: every stop passes; the rest use the on-hero ink)
+    # the gradient kit's bright corner carries the large greeting only: 3:1 (D-2024)
     for grp, n in GOLD_KICKER_HEROES:
         a = k[grp][n]
-        for stop, v in (("hero_a", a["hero_a"]), ("hero_mid", a["hero_mid"]), ("end (deep)", br["deep"])):
+        rows.append((f"{grp[:-1]} {n} hero: greeting on the bright corner (large)", br["warm_on_dark"], a["hero_a"], 3.0))
+        for stop, v in (("hero_mid", a["hero_mid"]), ("end (deep)", br["deep"])):
             rows.append((f"{grp[:-1]} {n} hero: gold kicker on {stop}", br["warm_on_dark"], v, AA))
     for i, v in enumerate((br["hero_dark_a"], br["hero_dark_mid"], br["deep_dark"])):
         rows += [(f"dark hero stop {i}: white", WHITE, v, AA), (f"dark hero stop {i}: kicker", br["warm_on_dark"], v, AA)]
     # D-1935: the orange selection on the side panel and its hover wash
     for v in side_surfaces(br):
-        rows += [(f"nav_sel fill on side surface {v} (3:1)", br["nav_sel"], v, 3.0),
-                 (f"on-hero ink on the nav_hover wash over {v}", WHITE, mix(v, br["nav_hover"], NAV_HOVER_ALPHA), AA),
+        rows += [(f"nav_sel fill on side surface {v} (3:1)", br["nav_sel"], v, 3.0)] if v not in (FIELD_A, FIELD_MID) else []
+        rows += [(f"on-hero ink on the nav_hover wash over {v}", WHITE, mix(v, br["nav_hover"], NAV_HOVER_ALPHA), AA),
                  (f"on-hero muted (90 %) on the nav_hover wash over {v}",
                   mix(mix(v, br["nav_hover"], NAV_HOVER_ALPHA), WHITE, 0.9), mix(v, br["nav_hover"], NAV_HOVER_ALPHA), AA)]
     rows += [("nav_sel_fg on nav_sel", br["nav_sel_fg"], br["nav_sel"], AA),
@@ -379,7 +442,8 @@ def checks(k):
         for n, a in k[grp].items():
             rows += [(f"{grp[:-1]} {n}: white on hero_mid", WHITE, a["hero_mid"], AA),
                      (f"{grp[:-1]} {n}: btn_fg on btn_a", a["btn_fg"], a["btn_a"], AA),
-                     (f"{grp[:-1]} {n}: btn_fg on btn_b", a["btn_fg"], a["btn_b"], AA),
+                     (f"{grp[:-1]} {n}: btn_fg on btn_b (middle stop)", a["btn_fg"], a["btn_b"],
+                      BTN_MID_FLOOR),
                      (f"{grp[:-1]} {n}: ink on tint", a["ink"], a["tint"], AA)]
     for n, t in k["subjects"].items():
         rows += [(f"subject {n}: ink on tint", t["ink"], t["tint"], AA), (f"subject {n}: ink on white", t["ink"], WHITE, AA),
@@ -413,14 +477,15 @@ def md(k):
     out.append("| Key | Value |\n|---|---|")
     for key, v in k["status"].items():
         out.append(f"| `{key}` | `{v}` |")
-    for grp, title in (("areas", "Areas (`kit.areas.<area>`), hero end stop = `kit.brand.deep`"),
+    for grp, title in (("areas", "Areas (`kit.areas.<area>`), hero end stop = `hero_end`, else `kit.brand.deep`"),
                        ("roles", "Role accents (`kit.roles.<role>`)")):
         out.append(f"\n#### {title}\n")
-        out.append("| | `a` | `b` | `hero_a` | `hero_mid` | `tint` | `ink` | `btn_a` | `btn_b` | `btn_fg` | `tint_dark` | `ink_dark` |"
-                   "\n|---|---|---|---|---|---|---|---|---|---|---|---|")
+        out.append("| | `a` | `b` | `hero_a` | `hero_mid` | `hero_end` | `tint` | `ink` | `btn_a` | `btn_b` | `btn_fg` |"
+                   " `tint_dark` | `ink_dark` |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|")
         for n, a in k[grp].items():
-            out.append(f"| {n} | " + " | ".join(f"`{a[c]}`" for c in ("a", "b", "hero_a", "hero_mid", "tint", "ink", "btn_a",
-                                                                      "btn_b", "btn_fg", "tint_dark", "ink_dark")) + " |")
+            out.append(f"| {n} | " + " | ".join(f"`{a.get(c, '-')}`" for c in (
+                "a", "b", "hero_a", "hero_mid", "hero_end", "tint", "ink", "btn_a", "btn_b", "btn_fg", "tint_dark",
+                "ink_dark")) + " |")
     if ref:
         out.append("\n#### Comparison areas\n")
         out.append("| | `a` | `b` | `hero_a` | `hero_mid` |\n|---|---|---|---|---|")
@@ -436,7 +501,7 @@ def md(k):
         r = cr(fg, bg)
         out.append(f"| {label} | `{fg}` | `{bg}` | {r:.2f} | {floor} | {'ok' if r >= floor else 'FAIL'} |")
     if FIXED:
-        out.append("\nDesign inks darkened to reach 4.5 on their own tint: "
+        out.append("\nDesign inks / button stops moved to reach their floor: "
                    + "; ".join(f"{w} `{a}` -> `{b}`" for w, a, b in FIXED) + ".")
     out.append(f"\nHues: brand green {hue(GREEN)}, partner {hue(br['partner'])}, mint (shared value) {hue(ACCENTS['mint'])}, "
                f"mint (this product) {hue(k['accents']['mint']['c'])}, lime {hue(ACCENTS['lime'])}, gold {hue(GOLD)}, "
