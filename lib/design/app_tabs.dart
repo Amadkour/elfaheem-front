@@ -6,7 +6,7 @@
 //   AppUnderlineTabs(...)   the lighter variant for sections of a page (same API)
 //
 // AppTabs is the kit's segmented pill (KIT_SPEC §5.5): a track in `kit.track`, a 4 px inset and gap, and a card-coloured
-// pill with a soft shadow that slides to the chosen tab with a small overshoot (AppMorphPill, M13); labels 13 · 600,
+// pill with a soft shadow that slides to the chosen tab with a small overshoot (AppMorphPill, M13); labels 13.5 · 700 (kit.css `.k-seg`: pad 4, 38 high pills, radius 19 inside a 22 track),
 // the chosen one in textDark. AppUnderlineTabs draws the labels in ink with a 2 px rule in the area set's ink under
 // the chosen one. When the tabs do not fit, the strip scrolls
 // horizontally and keeps the selected tab in view; with `expand` the tabs share the width when they fit. On web /
@@ -136,7 +136,13 @@ class _TabStripState extends State<_TabStrip> {
   /// The smallest count bubble (a round one-digit pill).
   static const double _bubble = AppIconSize.md;
 
-  TextStyle _style(BuildContext context) => AppType.label(context).copyWith(fontWeight: FontWeight.w600, height: 1.2);
+  /// `.k-seg button`: the chosen pill is 38 high inside the 4 px inset.
+  static const double _pillH = 38;
+
+  /// The strip's height: the pill track's 38 + 2 x 4, the underline tabs' 48 target.
+  double get _stripH => widget.underline ? AppTouch.min : _pillH + 2 * _trackPad;
+
+  TextStyle _style(BuildContext context) => AppType.label(context).copyWith(fontWeight: FontWeight.w700, fontSize: 13.5, height: 1.2);
 
   double _textWidth(BuildContext context, String text, TextStyle style) {
     final p = TextPainter(
@@ -154,7 +160,7 @@ class _TabStripState extends State<_TabStrip> {
   }
 
   double _natural(BuildContext context, AppTabItem it, TextStyle style) {
-    var w = (widget.underline ? AppSpace.sm : AppSpace.md) * 2 + _textWidth(context, it.label, style);
+    var w = AppSpace.sm * 2 + _textWidth(context, it.label, style);
     if (it.icon != null) w += AppIconSize.md + _gap;
     if (it.count != null) w += _gap + _countWidth(context, it.count!);
     return w < AppTouch.min ? AppTouch.min : w;
@@ -219,7 +225,15 @@ class _TabStripState extends State<_TabStrip> {
         final sel = i == index;
         final ink = sel ? c.textDark : c.textMedium;
         final ts = style.copyWith(color: ink);
-        return Semantics(
+        // the segment pill is 38 high inside the 4 px inset (46 strip), but its target stays 48: the box is laid out
+        // 48 high and may overhang the strip by a pixel on each side
+        return SizedBox(
+          width: widths[i],
+          height: _stripH,
+          child: OverflowBox(
+            minHeight: AppTouch.min,
+            maxHeight: AppTouch.min,
+            child: Semantics(
           button: true,
           selected: sel,
           label: it.count == null ? it.label : '${it.label}, ${it.count}',
@@ -265,6 +279,8 @@ class _TabStripState extends State<_TabStrip> {
               ),
             ),
           ),
+            ),
+          ),
         );
       }
 
@@ -276,7 +292,7 @@ class _TabStripState extends State<_TabStrip> {
       ]);
       final strip = SizedBox(
         width: contentW,
-        height: AppTouch.min,
+        height: _stripH,
         child: underline
             ? Stack(children: [
                 AnimatedPositionedDirectional(
@@ -329,7 +345,7 @@ class _TabStripState extends State<_TabStrip> {
             duration: motion.fast,
             // the border sits inside this height: leave room for the focus border so every tab keeps a full
             // 48 px target and the bar does not jump when it takes focus
-            height: AppTouch.min + (underline ? AppBorder.focus : 2 * AppBorder.focus),
+            height: underline ? AppTouch.min + AppBorder.focus : _stripH + 2 * AppBorder.hairline,
             padding: EdgeInsetsDirectional.symmetric(horizontal: pad),
             decoration: underline
                 ? BoxDecoration(border: Border(bottom: BorderSide(color: edge, width: width)))

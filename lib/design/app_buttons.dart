@@ -11,8 +11,8 @@
 //   AppIconButton(icon: Icons.edit, tooltip: 'edit'.tr, onPressed: …, badge: 3)
 //   AppButtonRow(primary: …, secondary: [...])   the primary at the END in both directions, wraps at 320 px
 //
-// Geometry: sizes sm / md / lg are 40 / 48 / 56 high (sm keeps a 48 high hit area; lg is a phone's hero action),
-// a full pill (AppRadius.pill), 24 px horizontal padding (16 on sm), the label at 15 · 600 (13 on sm), icon 20.
+// Geometry: sizes sm / md / lg are 38 / 48 / 56 high (sm keeps a 48 high hit area; lg is a phone's hero action),
+// a full pill (AppRadius.pill), 22 px horizontal padding (16 on sm), the label at 15 · 700 (13.5 on sm), icon 20.
 // A press squashes (AppJelly, M9) on primary / hot / tonal / secondary, scales on ghost / danger; under a mouse a
 // filled button rises 2 px. Keyboard focus draws a crisp 2 px ring in the kit partner OUTSIDE the button. busy (or
 // an onPressed that returns a Future, until it completes: D-1937) draws a spinner over the label, which stays laid
@@ -53,8 +53,15 @@ enum AppButtonVariant {
 
 enum AppButtonSize { sm, md, lg }
 
+/// `.k-btn`: 22 px at each end (16 on sm).
+const double _padX = 22;
+
+/// `.k-btn`'s `linear-gradient(120deg, a, b, a)`: a bright start, the second stop in the middle, back to the first.
+LinearGradient _threeStop(Color a, Color b) =>
+    LinearGradient(begin: const Alignment(-1, -0.6), end: const Alignment(1, 0.6), colors: [a, b, a]);
+
 double _heightOf(AppButtonSize s) => switch (s) {
-      AppButtonSize.sm => 40,
+      AppButtonSize.sm => 38,
       AppButtonSize.md => AppTouch.min,
       AppButtonSize.lg => AppTouch.primary,
     };
@@ -314,7 +321,7 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
     final kit = c.kit;
     final set = AppAreaScope.of(context);
     final v = _variant;
-    final outlineDanger = v == AppButtonVariant.danger && widget.dangerOutline;
+    final outlineDanger = v == AppButtonVariant.danger; // K1: the design's danger is white with a danger-ink label (`dangerOutline` is kept for callers)
     final filled = (v == AppButtonVariant.primary || v == AppButtonVariant.danger || v == AppButtonVariant.live ||
             v == AppButtonVariant.hot) &&
         !outlineDanger;
@@ -328,7 +335,7 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
     final error = kit.error;
 
     Color ink = switch (v) {
-      AppButtonVariant.primary => c.ctaFg ?? set.btnFg,
+      AppButtonVariant.primary => set.btnFg,
       AppButtonVariant.danger => outlineDanger ? error.ink : c.onHero,
       AppButtonVariant.live => c.onHero,
       AppButtonVariant.secondary || AppButtonVariant.tonal || AppButtonVariant.ghost => set.ink,
@@ -342,13 +349,10 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
     BoxBorder? border;
     switch (v) {
       case AppButtonVariant.primary:
-        final cta = c.cta; // D-1940: the orange fill (lighter on hover); null = the area's own gradient
-        if (cta != null) {
-          fill = down ? Color.lerp(cta, c.textDark, 0.18) : hover ? c.ctaHover : cta;
-        } else {
-          gradient = set.button;
-        }
-        shadow = down ? null : AppShadow.button(context, cta ?? set.btnA);
+        // K1 (R2): the area set's 3-stop gradient `btn_a -> btn_b -> btn_a` at 120 deg (kit.css `.k-btn`); the orange
+        // forward fill is the `hot` variant only
+        gradient = _threeStop(set.btnA, set.btnB);
+        shadow = down ? null : AppShadow.button(context, set.btnB);
       case AppButtonVariant.danger:
         if (outlineDanger) {
           fill = lit ? error.tint : c.cardBg;
@@ -372,9 +376,11 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
       case AppButtonVariant.tonal:
         fill = down ? Color.lerp(set.tint, set.a, 0.14) : lit ? Color.lerp(set.tint, set.a, 0.06) : set.tint;
       case AppButtonVariant.ghost:
-        fill = down ? Color.lerp(set.tint, set.a, 0.06) : lit ? set.tint : null;
+        // K1: `.k-btn.ghost` = white, 1.5 line, the area ink
+        fill = down ? Color.lerp(c.cardBg, set.tint, 0.6) : lit ? Color.lerp(c.cardBg, set.tint, 0.3) : c.cardBg;
+        border = Border.all(color: lit ? Color.lerp(kit.line, set.ink, 0.3)! : kit.line, width: AppBorder.strong);
       default: // hot (and its old name, accent)
-        gradient = kit.hotButton;
+        gradient = _threeStop(kit.hotA, kit.hotB);
         shadow = down ? null : AppShadow.button(context, kit.hotB);
     }
     if (disabled && filled) {
@@ -387,7 +393,7 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
 
     final style = AppType.row(context).copyWith(
       color: ink,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
       fontSize: sm ? 13 : 15,
       height: 1.2,
     );
@@ -436,17 +442,11 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
         border: border,
         boxShadow: focusRing ?? shadow,
       ),
-      padding: EdgeInsetsDirectional.symmetric(horizontal: sm ? AppSpace.md : AppSpace.lg),
+      padding: EdgeInsetsDirectional.symmetric(horizontal: sm ? AppSpace.md : _padX),
       child: body,
     );
 
-    final jelly = v == AppButtonVariant.primary ||
-        v == AppButtonVariant.hot ||
-        v == AppButtonVariant.tonal ||
-        v == AppButtonVariant.secondary;
-    final Widget pressed = jelly
-        ? AppJelly(enabled: _enabled, wide: widget.expand, child: visual)
-        : AppPressScale(scale: 0.97, enabled: _enabled, child: visual);
+    final Widget pressed = AppJelly(enabled: _enabled, wide: widget.expand, child: visual);
 
     Widget out = InkWell(
       onTap: _enabled ? _tap : null,

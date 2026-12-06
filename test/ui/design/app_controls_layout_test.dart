@@ -7,7 +7,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/widget/outline_button.dart';
 import 'package:flutter_education_app/utils/widget/password_text_field.dart';
@@ -138,12 +137,8 @@ void main() {
     final boxes = tester.widgetList<AnimatedContainer>(find.descendant(of: find.byType(AppButton), matching: find.byType(AnimatedContainer)));
     // the redesign kit (KIT_SPEC §5.4): the area set's button gradient on AppShadow.button
     final deco = boxes.first.decoration as BoxDecoration;
-    final cta = tester.element(find.byType(AppButton)).colors.cta;
-    if (cta != null) {
-      expect(deco.color, cta);
-    } else {
-      expect(deco.gradient, isA<LinearGradient>());
-    }
+    // R2 K1: always the area set's 3-stop gradient (the orange cta fill belongs to the hot button)
+    expect(deco.gradient, isA<LinearGradient>());
     expect(deco.boxShadow, isNotEmpty);
     await tester.pumpWidget(layoutHost(const Center(child: AppButton.primary(label: 'Save', onPressed: null))));
     final off = tester.widgetList<AnimatedContainer>(find.descendant(of: find.byType(AppButton), matching: find.byType(AnimatedContainer))).first.decoration as BoxDecoration;

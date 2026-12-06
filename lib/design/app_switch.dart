@@ -45,7 +45,7 @@ class AppSwitch extends StatefulWidget {
   /// False inside a row that is itself the focus target ([AppSwitchTile]), so Tab stops once per row.
   final bool focusable;
 
-  static const double width = 46, height = 28, _knob = 22;
+  static const double width = 44, height = 26, _knob = 22;
 
   @override
   State<AppSwitch> createState() => _AppSwitchState();
@@ -71,8 +71,6 @@ class _AppSwitchState extends State<AppSwitch> {
     final end = rtl ? Alignment.centerLeft : Alignment.centerRight;
     final start = rtl ? Alignment.centerRight : Alignment.centerLeft;
     final offTrack = widget.inactiveColor?.withValues(alpha: 0.55) ?? c.kit.fieldEdge;
-    // the off track needs an edge of its own on a paper card (the field edge is close to the card tone)
-    final offEdge = widget.inactiveColor ?? c.controlEdge;
     final knob = c.onHero;
     final track = AnimatedContainer(
       duration: motion.base,
@@ -83,7 +81,7 @@ class _AppSwitchState extends State<AppSwitch> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.pill),
         color: widget.value ? on : offTrack,
-        border: Border.all(color: widget.value ? on : offEdge, width: AppBorder.hairline),
+        // `.k-tog` has no border (44 x 26, a 20 px knob at a 3 px inset); the off track keeps its own field-edge fill
         boxShadow: _focus && enabled && appKeyboardFocus()
             ? appFocusRing(context, ring: ensureContrast(on, [c.background, c.cardBg], min: 3))
             : null,

@@ -49,6 +49,9 @@ class AppIconBox extends StatelessWidget {
   }
 }
 
+/// `.k-tile`: the side padding of a tile row (12 above and below, AppSpace.sm).
+const double _tilePadX = 14;
+
 /// A row tile on the well.
 class AppTile extends StatefulWidget {
   const AppTile({
@@ -133,10 +136,10 @@ class _AppTileState extends State<AppTile> with AppAsyncGuardMixin {
         Text(w.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: AppType.tileTitle(context).copyWith(color: w.locked ? kit.lockInk : null)),
+            style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700, color: w.locked ? kit.lockInk : null)),
         if (w.subtitle != null && w.subtitle!.isNotEmpty) ...[
           const SizedBox(height: AppSpace.xxs / 2),
-          Text(w.subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+          Text(w.subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontSize: 13)),
         ],
       ],
     );
@@ -201,7 +204,8 @@ class _AppTileState extends State<AppTile> with AppAsyncGuardMixin {
           onHover: tappable ? (v) => setState(() => _hover = v) : null,
           borderRadius: radius,
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: w.dense ? AppSpace.xs : AppSpace.sm),
+            // `.k-tile`: padding 12 / 14
+            padding: EdgeInsets.symmetric(horizontal: _tilePadX, vertical: w.dense ? AppSpace.xs : AppSpace.sm),
             child: body,
           ),
         ),

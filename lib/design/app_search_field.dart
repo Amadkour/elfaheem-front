@@ -3,20 +3,27 @@
 // THE search box of the design system: a search icon at the start, a clear (x) button while it holds text, a debounced
 // [onChanged] (clearing fires it at once with ''), Esc clears. It is a plain TextField with `TextInputAction.search`
 // and a search icon, which is what AppKeyboardSupport looks for: Ctrl+K and "/" focus it without any wiring.
-// It wears the kit's well (appFieldDecoration: warm fill, radius 14, the 2 px ring on focus); the search icon takes
-// the focus ink while the person types.
+// It is the design's `.k-search` (R2 K4): 42 high, a full pill (radius 21), white, the kit line at 1.5, and on the web /
+// desktop a `Ctrl K` key cap at the end while it is empty; the search icon takes the focus ink while the person types.
 library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
-import 'app_inputs.dart' show appFieldDecoration, appFieldTextStyle;
+import 'app_inputs.dart' show appFieldDecoration, appFieldFocusInk, appFieldTextStyle;
 import 'app_motion_kit.dart' show AppEase;
 import 'app_tokens.dart';
+
+/// `.k-search`: 14 px at each end; the key cap's radius and side padding are 6.
+const double _padX = 14;
+const double _capRadius = 6;
+const double _capPadY = 2;
+const double _padY = 10;
 
 class AppSearchField extends StatefulWidget {
   const AppSearchField({
@@ -39,7 +46,7 @@ class AppSearchField extends StatefulWidget {
   final TextEditingController? controller;
   final bool autofocus;
 
-  /// 40 px high instead of 48 (inside a dense toolbar).
+  /// 38 px high instead of 42 (inside a dense toolbar).
   final bool dense;
 
   @override
@@ -104,8 +111,12 @@ class _AppSearchFieldState extends State<AppSearchField> {
     final ar = AppConfig.lang == 'ar';
     final hint = widget.hint ?? (ar ? 'بحث' : 'Search');
     final clearLabel = ar ? 'مسح' : 'Clear';
-    final h = widget.dense ? 40.0 : AppTouch.min;
+    final h = widget.dense ? 38.0 : 42.0;
+    final desktop = kIsWeb ||
+        const {TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux}.contains(defaultTargetPlatform);
     final motion = AppMotion.of(context);
+    OutlineInputBorder pill(Color col) =>
+        OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.pill), borderSide: BorderSide(color: col, width: AppBorder.strong));
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -146,13 +157,43 @@ class _AppSearchFieldState extends State<AppSearchField> {
                       icon: Icon(Icons.close_rounded, size: AppIconSize.md, color: c.textMedium),
                       onPressed: _clear,
                     )
-                  : const SizedBox(key: ValueKey(0), width: AppSpace.md),
+                  : desktop
+                      ? Padding(key: const ValueKey(2), padding: const EdgeInsetsDirectional.only(end: _padX), child: _KeyCap('Ctrl K'))
+                      : const SizedBox(key: ValueKey(0), width: AppSpace.md),
             ),
           ).copyWith(
-            prefixIconConstraints: BoxConstraints(minWidth: h, minHeight: h),
+            constraints: BoxConstraints(minHeight: h),
+            contentPadding: const EdgeInsetsDirectional.symmetric(horizontal: _padX, vertical: _padY),
+            border: pill(c.kit.line),
+            enabledBorder: pill(c.kit.line),
+            focusedBorder: pill(appFieldFocusInk(context)),
+            prefixIconConstraints: BoxConstraints(minWidth: 40, minHeight: h),
             suffixIconConstraints: BoxConstraints(minWidth: AppSpace.md, minHeight: h),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// `.k-search kbd`: a small key cap (11 px, radius 6, the page fill and a hairline).
+class _KeyCap extends StatelessWidget {
+  const _KeyCap(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ExcludeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: _capRadius, vertical: _capPadY),
+        decoration: BoxDecoration(
+          color: c.background,
+          borderRadius: BorderRadius.circular(_capRadius),
+          border: Border.all(color: c.kit.line, width: AppBorder.hairline),
+        ),
+        child: Text(text, maxLines: 1, style: AppType.overline(context).copyWith(letterSpacing: 0, color: c.textMedium)),
       ),
     );
   }
