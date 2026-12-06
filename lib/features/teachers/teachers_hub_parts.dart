@@ -56,9 +56,9 @@ class PackageFactsTable extends StatelessWidget {
           color: fill,
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Flexible(flex: 2, child: a),
+            Expanded(flex: 2, child: a),
             const SizedBox(width: AppSpace.sm),
-            Flexible(flex: 3, child: Align(alignment: AlignmentDirectional.centerEnd, child: b)),
+            Expanded(flex: 3, child: Align(alignment: AlignmentDirectional.centerEnd, child: b)),
           ]),
         );
     final line = Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: k.line);
@@ -199,7 +199,7 @@ class PackageStateBox extends StatelessWidget {
                 if (totalNote != null) Text(totalNote!, style: AppType.meta(context).copyWith(color: c.textMedium)),
               ]),
             ),
-            Flexible(child: Text(total!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.headline(context).copyWith(color: c.textDark))),
+            Flexible(child: Text(total!, textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.headline(context).copyWith(color: c.textDark))),
           ]),
         ],
         if (primary != null) ...[const SizedBox(height: AppSpace.md), primary!],

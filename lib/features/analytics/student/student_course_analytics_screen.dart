@@ -170,9 +170,9 @@ class _Hero extends StatelessWidget {
       title: title,
       subtitle: loading ? null : _level(overall),
       stats: [
-        AppHeroStat(icon: Icons.event_available_outlined, value: appDigits('${prov.attendanceRate.toStringAsFixed(0)}%'), label: 'attendance_rate'.tr, onTap: () => onOpenTab(1)),
-        AppHeroStat(icon: Icons.verified_outlined, value: appDigits('${prov.passedCount}/${prov.attemptedCount}'), label: 'sa_passed_exams'.tr, onTap: () => onOpenTab(2)),
-        AppHeroStat(icon: Icons.bar_chart_rounded, value: appDigits('${prov.avgScore.toStringAsFixed(0)}%'), label: 'sa_avg_score'.tr, onTap: () => onOpenTab(2)),
+        AppHeroStat(chip: true, icon: Icons.event_available_outlined, value: appDigits('${prov.attendanceRate.toStringAsFixed(0)}%'), label: 'attendance_rate'.tr, onTap: () => onOpenTab(1)),
+        AppHeroStat(chip: true, icon: Icons.verified_outlined, value: appDigits('${prov.passedCount}/${prov.attemptedCount}'), label: 'sa_passed_exams'.tr, onTap: () => onOpenTab(2)),
+        AppHeroStat(chip: true, icon: Icons.bar_chart_rounded, value: appDigits('${prov.avgScore.toStringAsFixed(0)}%'), label: 'sa_avg_score'.tr, onTap: () => onOpenTab(2)),
       ],
     );
   }
@@ -377,41 +377,6 @@ class _OverviewTab extends StatelessWidget {
             ]);
           }),
           AppSpace.gapMd,
-          // the counts (the score itself is the hero's)
-          AppKpiGrid(maxColumns: prov.progress != null ? 5 : 4, children: [
-            AppStatCard(
-              tone: AppBlockTone.emerald,
-              icon: Icons.event_available_rounded,
-              value: '${prov.presentCount}/${prov.totalSessions}',
-              label: 'sa_sessions_attended'.tr,
-            ),
-            AppStatCard(
-              tone: AppBlockTone.gold,
-              icon: Icons.event_busy_rounded,
-              value: '${prov.totalSessions - prov.presentCount}',
-              label: 'sa_sessions_missed'.tr,
-            ),
-            AppStatCard(
-              tone: AppBlockTone.sky,
-              icon: Icons.workspace_premium_rounded,
-              value: '${prov.passedCount}',
-              label: 'sa_passed_exams'.tr,
-            ),
-            AppStatCard(
-              tone: AppBlockTone.peach,
-              icon: Icons.insights_rounded,
-              value: '${prov.avgScore.toStringAsFixed(0)}%',
-              label: 'sa_avg_score'.tr,
-            ),
-            if (prov.progress != null)
-              AppStatCard(
-                tone: AppBlockTone.emerald,
-                icon: Icons.route_rounded,
-                value: anPct(prov.progress),
-                label: anTr('an_course_progress', 'Course progress'),
-              ),
-          ]),
-
           if (insights.isNotEmpty)
             ParentComponent(
               featureKey: 'student_analytics.insights',
@@ -444,42 +409,6 @@ class _OverviewTab extends StatelessWidget {
               );
             }),
 
-          // Teacher's published marks — a short preview, the full list is in "My marks"
-          if ((prov.block?.extraColumns ?? const []).isNotEmpty)
-            _Section(
-              title: anTr('sa_tab_marks', 'My marks'),
-              trailing: AppButton.ghost(
-                label: anTr('an_see_all', 'See all'),
-                size: AppButtonSize.sm,
-                onPressed: () => onOpenTab(3),
-              ),
-              child: Column(children: [
-                for (final (i, col) in prov.block!.extraColumns.take(3).indexed) ...[
-                  if (i > 0) Divider(color: c.divider, height: AppSpace.lg, thickness: AppBorder.hairline),
-                  AnMarkRow(col: col),
-                ],
-              ]),
-            ),
-
-          // Exam chart
-          if (prov.exams.any((e) => e.attempted && e.percentage != null))
-            _Section(
-              title: 'sa_exam_results'.tr,
-              trailing: _Legend(items: [(c.success, 'sa_passed_label'.tr), (c.danger, 'failed'.tr)]),
-              child: _ScoresChart(exams: prov.exams),
-            ),
-
-          // Attendance timeline
-          if (prov.attendance.isNotEmpty)
-            _Section(
-              title: 'attendance_record'.tr,
-              trailing: _Legend(items: [(c.success, 'attending'.tr), (c.danger, 'did_not_attend'.tr)]),
-              child: Wrap(
-                spacing: AppSpace.xs,
-                runSpacing: AppSpace.xs,
-                children: [for (final r in prov.attendance) _AttendanceCell(record: r)],
-              ),
-            ),
         ],
       ),
     );

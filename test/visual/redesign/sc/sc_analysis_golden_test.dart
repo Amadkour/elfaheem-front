@@ -153,7 +153,18 @@ void main() {
     await kitRender(
       tester,
       'sc_analysis_profile',
-      () => StudentAnalyticsProfileScreen.forStudent(api: _LabApi()),
+      () => StudentAnalyticsProfileScreen.forStudent(api: _LabApi(), studentApi: _AnApi()),
+      storage: storage,
+      modes: const [false],
+      langs: const ['ar'],
+    );
+  });
+
+  testWidgets('profile one course', (tester) async {
+    await kitRender(
+      tester,
+      'sc_analysis_profile_course',
+      () => StudentAnalyticsProfileScreen.forStudent(courseId: 12, api: _LabApi(), studentApi: _AnApi()),
       storage: storage,
       modes: const [false],
       langs: const ['ar'],
