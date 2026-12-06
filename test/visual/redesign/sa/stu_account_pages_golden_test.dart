@@ -6,6 +6,7 @@
 @Tags(['visual'])
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -220,6 +221,8 @@ void main() {
   const langs = String.fromEnvironment('LANGS', defaultValue: 'ar');
   setUpAll(() async {
     _storage = await kitGoldenSetUp();
+    final sp = File('docs/v11-home/strings/new_sp.json');
+    if (sp.existsSync()) translation.addAll(jsonDecode(sp.readAsStringSync()) as Map<String, dynamic>);
     final cupertino = File('${_pubCache()}/hosted/pub.dev/cupertino_icons-1.0.9/assets/CupertinoIcons.ttf');
     if (cupertino.existsSync()) {
       await (FontLoader('packages/cupertino_icons/CupertinoIcons')

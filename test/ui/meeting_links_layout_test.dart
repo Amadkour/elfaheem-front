@@ -48,6 +48,17 @@ void main() {
         ));
   });
 
+  testWidgets('the student link rows lay out everywhere', (tester) async {
+    await expectNoLayoutErrors(tester, () => SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(children: [
+            for (final it in [_item(MeetingLinkStatus.live), _item(MeetingLinkStatus.scheduled, host: false, guest: false), _item(MeetingLinkStatus.ended)])
+              StuLinkRow(item: it, url: 'https://nextbrain.site/s/meeting/7/with-a-very-long-slug-abcdefghijklmnopqrstuvwxyz', now: _now,
+                  onOpen: () {}, onCopy: () {}, onShare: () {}),
+          ]),
+        ));
+  });
+
   testWidgets('the share sheet body (with the QR code) lays out everywhere', (tester) async {
     await expectNoLayoutErrors(tester, () => SingleChildScrollView(
           padding: const EdgeInsets.all(16),

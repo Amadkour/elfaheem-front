@@ -15,6 +15,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp;
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/live/meeting_links.dart';
 
@@ -306,4 +307,94 @@ class MeetingLinksFilterBar extends StatelessWidget {
           ],
         ]),
       );
+}
+
+/// A student's link row (redesign Stu2Schedule?screen=links): a video well in the subject colour, the title, the
+/// link on its own line (always left to right), a quiet facts line, and the two round Share / Copy buttons.
+class StuLinkRow extends StatelessWidget {
+  const StuLinkRow({
+    super.key,
+    required this.item,
+    required this.url,
+    required this.now,
+    required this.onOpen,
+    required this.onCopy,
+    required this.onShare,
+  });
+
+  final MeetingLinkItem item;
+  final String url;
+  final DateTime now;
+  final VoidCallback onOpen, onCopy, onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final i = item;
+    final live = i.status == MeetingLinkStatus.live, ended = i.status == MeetingLinkStatus.ended;
+    final Color accent = live ? c.kit.live.color : (i.isMeeting ? c.kit.accent(AppAccent.pink).color : c.kit.accent(AppAccent.sky).color);
+    final when = [
+      if (i.startsAt != null) meetingLinkDayLabel(i.startsAt!, now),
+      meetingLinkTimeRange(i),
+    ].where((s) => s.isNotEmpty).join(' · ');
+    final facts = [
+      if (live) t('مباشر الآن', 'Live now') else if (ended) t('انتهى', 'Ended') else ?meetingLinkStartsIn(i, now),
+      if (when.isNotEmpty) when,
+      ?i.subtitle,
+    ].join(' · ');
+    Widget round(String key, String tip, String glyph, VoidCallback f) => Tooltip(
+          message: tip,
+          child: InkResponse(
+            key: ValueKey(key),
+            onTap: f,
+            radius: AppSpace.xl,
+            child: Container(
+              width: AppTouch.min,
+              height: AppTouch.min,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: c.surface, border: Border.all(color: c.kit.line)),
+              child: Center(child: KitLineIcon(glyph, size: AppIconSize.md, color: c.textDark)),
+            ),
+          ),
+        );
+    return Opacity(
+      opacity: ended ? .62 : 1,
+      child: Material(
+        color: c.kit.track,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: c.kit.line)),
+        child: InkWell(
+          borderRadius: AppRadius.cardAll,
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.md),
+            child: Row(children: [
+              Container(
+                width: AppSpace.xxl,
+                height: AppSpace.xxl,
+                decoration: BoxDecoration(color: accent, borderRadius: AppRadius.controlAll),
+                child: Center(child: KitLineIcon('video', size: AppIconSize.md, color: appInkOnFill(context, accent))),
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(i.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(url.replaceFirst(RegExp(r'^https?://'), ''),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.meta(context).copyWith(color: appInk(context, c.primary), fontWeight: FontWeight.w700)),
+                  ),
+                  if (facts.isNotEmpty) Text(facts, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                ]),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              round('links.copy.${i.key}', t('نسخ الرابط', 'Copy link'), 'copy', onCopy),
+              const SizedBox(width: AppSpace.xs),
+              round('links.share.${i.key}', t('مشاركة · رمز QR', 'Share · QR code'), 'share', onShare),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
