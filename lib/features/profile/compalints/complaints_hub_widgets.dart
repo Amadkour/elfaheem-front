@@ -322,7 +322,7 @@ class ComplaintsHubView extends StatelessWidget {
     final hero = AppHero(
       title: 'sc_chub_hero'.tr,
       wipe: false,
-      headAction: AppButton.hot(key: const ValueKey('chub.new'), label: 'chub_new'.tr, icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: onNew),
+      headAction: AppButton.primary(key: const ValueKey('chub.new'), label: 'chub_new'.tr, icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: onNew),
     );
     final long = rows.length > 5;
     final list = AppCard(
@@ -703,8 +703,8 @@ class HubFilterChips extends StatelessWidget {
               label: '${hubFilterLabel(f)} $n',
               excludeSemantics: true,
               child: Material(
-                color: on ? c.primary : c.cardBg,
-                shape: StadiumBorder(side: BorderSide(color: on ? c.primary : c.divider, width: AppBorder.hairline)),
+                color: on ? AppAreaScope.of(context).ink : c.cardBg,
+                shape: StadiumBorder(side: BorderSide(color: on ? AppAreaScope.of(context).ink : c.divider, width: AppBorder.hairline)),
                 child: InkWell(
                   customBorder: const StadiumBorder(),
                   onTap: () => onSelect(f),

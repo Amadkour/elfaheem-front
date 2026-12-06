@@ -579,7 +579,7 @@ class _FormTab extends StatelessWidget {
             onRemove: onRemoveImage,
           ),
         ),
-        AppButton.hot(
+        AppButton.primary(
           label: 'send_complaint_btn'.tr,
           busy: isSending,
           onPressed: isSending ? null : onSubmit,
@@ -1759,9 +1759,9 @@ class _ChoicePill extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: AppTouch.min),
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
           decoration: BoxDecoration(
-            color: selected ? c.primaryFill : c.cardBg,
+            color: selected ? AppAreaScope.of(context).ink : c.cardBg,
             borderRadius: radius,
-            border: Border.all(color: selected ? c.primary : c.divider, width: AppBorder.hairline),
+            border: Border.all(color: selected ? AppAreaScope.of(context).ink : c.divider, width: AppBorder.hairline),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: AppIconSize.sm, color: selected ? c.onHero : c.textLight),

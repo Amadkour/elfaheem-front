@@ -121,7 +121,16 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
       return;
     }
     // over the role's tabs: a conversation is a full-screen place on a phone
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => ChatThreadPage(conversationId: id)));
+    // the pushed chat keeps the role's colours (the scope sits over the page, not over the route)
+    final thread = ChatThreadPage(conversationId: id);
+    final Widget page = _isStudent(context)
+        ? AppAreaScope(area: AppArea.chat, child: thread)
+        : _isTeacher(context)
+            ? AppAreaScope.role(role: AppRoleAccent.teacher, child: thread)
+            : _isParent(context)
+                ? AppAreaScope.role(role: AppRoleAccent.parent, child: thread)
+                : thread;
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => page));
   }
 
   Future<void> _newChat() async {
@@ -283,7 +292,7 @@ class ScChatHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final wide = MediaQuery.sizeOf(context).width >= kChatSplitFrom;
-    final newButton = AppButton.hot(
+    final newButton = AppButton.primary(
         key: const ValueKey('chat.hero.new'), label: 'sc2_chat_new'.tr, icon: Icons.add_rounded, onPressed: onNewChat);
     final side = wide ? AppSpace.lg : AppSpace.md;
     final roomy = MediaQuery.sizeOf(context).width >= _kRoomyPhone && MediaQuery.textScalerOf(context).scale(10) <= 11;
