@@ -690,7 +690,8 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       afterLine: stuSchAfterLine(next),
       onJoin: live == null ? null : () => _join(live),
       onNew: () => _add(),
-      menu: _MoreMenu(onRefresh: _refresh, onExport: _export, color: context.colors.onHero),
+      bare: _chunk == null && _error != null,
+      menu: _MoreMenu(onRefresh: _refresh, onExport: _export, color: (_chunk == null && _error != null) ? context.colors.textDark : context.colors.onHero),
     );
   }
 
@@ -728,6 +729,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
           kindTone: r.kindTone,
           bar: r.bar,
           icon: r.icon,
+          tint: r.tint,
           line: r.line,
           state: r.state,
           cancelled: e.cancelled,
@@ -838,16 +840,31 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
         ],
         if (!_dept) ...[
           const SizedBox(height: AppSpace.md),
-          AppCard(
-            padding: const EdgeInsets.all(AppSpace.sm),
-            child: CalFilterPanel(
-              counts: _countsOf(view, all),
-              filters: _filters,
-              onCat: (k) => _setFilters(_filters.toggleCat(k)),
-              orgs: calOrgsOf(all),
-              onOrg: (id) => _setFilters(_filters.toggleOrg(id)),
+          StuKindsCard(kinds: [
+            for (final k in CalCat.values)
+              StuKind(
+                keyName: k.name,
+                label: calCatLabel(k),
+                color: calCatColor(context.colors, k),
+                icon: calCatIcon(k),
+                on: !_filters.hiddenCats.contains(k),
+                onChanged: (_) => _setFilters(_filters.toggleCat(k)),
+              ),
+          ]),
+          if (calOrgsOf(all).length > 1) ...[
+            const SizedBox(height: AppSpace.md),
+            AppCard(
+              padding: const EdgeInsets.all(AppSpace.sm),
+              child: CalFilterPanel(
+                cats: false,
+                counts: _countsOf(view, all),
+                filters: _filters,
+                onCat: (k) => _setFilters(_filters.toggleCat(k)),
+                orgs: calOrgsOf(all),
+                onOrg: (id) => _setFilters(_filters.toggleOrg(id)),
+              ),
             ),
-          ),
+          ],
         ],
       ],
     );
@@ -927,7 +944,8 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
             : _s2
                 ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Expanded(child: Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.md), child: main)),
-                    SizedBox(width: calSidebarWidth + AppSpace.xl, child: _stuSidebar(context, view, all, shown)),
+                    // the list wears the month, the invitation and the kinds; the calendar takes the whole width (Stu2Schedule)
+                    if (view == CalView.agenda && _chunk != null) SizedBox(width: calSidebarWidth + AppSpace.xl, child: _stuSidebar(context, view, all, shown)),
                   ])
                 : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Expanded(child: main),
@@ -1204,7 +1222,8 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
               child: SizedBox(width: AppSpace.xxxl - 4, child: LinearProgressIndicator(minHeight: AppSpace.xxs - 1, borderRadius: BorderRadius.circular(AppRadius.pill), color: c.primary, backgroundColor: c.inputBg)),
             ),
           const MeetingLinksIcon(),
-          _MoreMenu(onRefresh: _refresh, onExport: _export),
+          // a student's hero already carries the More menu
+          if (!_s2) _MoreMenu(onRefresh: _refresh, onExport: _export),
         ]),
         if (view != CalView.agenda) ...[
           const SizedBox(height: AppSpace.sm),
@@ -1276,7 +1295,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
           ),
       ],
       // on the list the chips ride with the rows ([_agenda]), so the first event stays high on a phone
-      if (!wide && !_dept && grid)
+      if (!wide && !_dept && grid && (!_s2 || _filters.any))
         Padding(
           padding: EdgeInsets.only(top: tablet ? AppSpace.xs : AppSpace.xxs / 2, bottom: AppSpace.xxs),
           child: CalFilterChips(
@@ -1333,13 +1352,15 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
         return Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(AppSpace.lg),
-            child: AppEmpty(
-              icon: Icons.cloud_off_rounded,
-              title: _student ? 'sc_sch_error_title'.tr : t('تعذر تحميل جدولك', 'Could not load your schedule'),
-              message: _student ? 'sc_sch_error_sub'.tr : _error,
-              actionLabel: t('أعد المحاولة', 'Try again'),
-              onAction: _refresh,
-            ),
+            child: _student
+                ? AppErrorState(title: 'sc_sch_error_title'.tr, message: 'sc_sch_error_sub'.tr, onRetry: _refresh)
+                : AppEmpty(
+                    icon: Icons.cloud_off_rounded,
+                    title: t('تعذر تحميل جدولك', 'Could not load your schedule'),
+                    message: _error,
+                    actionLabel: t('أعد المحاولة', 'Try again'),
+                    onAction: _refresh,
+                  ),
           ),
         );
       }
@@ -1508,6 +1529,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
     final keys = _liveKeys;
     final grid = CalTimeGrid(
       key: ValueKey('day-$_anchor'),
+      solid: _s2,
       days: [_anchor],
       events: shown,
       pauses: _pauses,
@@ -1616,6 +1638,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
     if (_t2b && !wide) return _teacherWeekList(context, shown, days);
     return CalTimeGrid(
       key: ValueKey('week-${days.first}'),
+      solid: _s2,
       days: days,
       events: shown,
       pauses: _pauses,

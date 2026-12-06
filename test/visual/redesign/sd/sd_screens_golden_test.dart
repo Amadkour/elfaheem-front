@@ -75,7 +75,10 @@ void main() {
             _row(Icons.support_agent_rounded, 'المساعدة والدعم', 'Help and support', accent: AppAccent.pink),
           ],
           advanced: [_row(Icons.school_outlined, 'بياناتي الدراسية', 'Study details'), _row(Icons.translate_rounded, 'اللغة', 'Language')],
-          exits: [AppSettingsTile(icon: Icons.logout_rounded, label: sdT('تسجيل الخروج', 'Sign out'), danger: true, onTap: () {})],
+          exits: [
+            AppButton.secondary(label: sdT('تسجيل خروج', 'Sign out'), icon: Icons.logout_rounded, size: AppButtonSize.sm, onPressed: () {}),
+            AppButton.danger(label: sdT('حذف الحساب', 'Delete account'), size: AppButtonSize.sm, dangerOutline: true, onPressed: () {}),
+          ],
         ),
       ),
       storage: storage,

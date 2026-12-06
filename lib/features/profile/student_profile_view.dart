@@ -15,6 +15,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -52,7 +53,8 @@ class StudentProfileHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final initial = name.trim().isEmpty ? '؟' : name.trim().characters.first;
-    final user = username == null || username!.isEmpty ? null : '@$username';
+    // the handle reads left to right inside the Arabic line ("@faisal", not "faisal@")
+    final user = username == null || username!.isEmpty ? null : '\u2066@$username\u2069';
     return AppHero(
       title: name.trim().isEmpty ? 'sd_profile_title'.tr : name,
       subtitle: user,
@@ -245,8 +247,57 @@ class SdRowsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppCard(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, w) in children.indexed) _Hairlined(last: i == children.length - 1, child: w),
+        ]),
       );
+}
+
+/// Draws the design's `.pf-it` line under a row, inset from both edges, only while the row takes room (a row a kill
+/// switch hides leaves no line); the last row has none.
+class _Hairlined extends SingleChildRenderObjectWidget {
+  const _Hairlined({required this.last, required super.child});
+
+  final bool last;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderHairlined(context.colors.kit.line, last);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderHairlined renderObject) =>
+      renderObject
+        ..color = context.colors.kit.line
+        ..last = last;
+}
+
+class _RenderHairlined extends RenderProxyBox {
+  _RenderHairlined(this._color, this._last);
+
+  Color _color;
+  bool _last;
+
+  set color(Color v) {
+    if (v == _color) return;
+    _color = v;
+    markNeedsPaint();
+  }
+
+  set last(bool v) {
+    if (v == _last) return;
+    _last = v;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    if (_last || size.height < 1) return;
+    const inset = AppSpace.sm;
+    context.canvas.drawRect(
+      Rect.fromLTWH(offset.dx + inset, offset.dy + size.height - AppBorder.hairline, size.width - inset * 2, AppBorder.hairline),
+      Paint()..color = _color,
+    );
+  }
 }
 
 /// A row tinted in one accent: an [AppSettingsTile] (or a tile that builds one) whose icon well takes the colour.

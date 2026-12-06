@@ -26,6 +26,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_share_sheet.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/live/live_lobby_sheets.dart' show showLobbySheet, showShareLinkSheet;
+import 'package:flutter_education_app/features/home/student/home_live.dart' show studentMinutes;
 import 'package:flutter_education_app/features/live/live_room.dart';
 import 'package:flutter_education_app/features/live/room/join_args.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
@@ -539,19 +540,22 @@ class _MeetingFormState extends State<MeetingForm> {
               });
               _scheduleCheck();
             }),
-        const SizedBox(height: AppSpace.sm),
-        RecurrencePicker(
-          rule: _rule,
-          start: _s,
-          end: _e,
-          withDateTime: false, // the day and from–to above are the rule's first date and clock
-          onChanged: (r) => setState(() {
-            _rule = r;
-            _syncRule();
-          }),
-        ),
-        const SizedBox(height: AppSpace.sm),
-        RecurrenceReminderField(minutes: _reminder, onChanged: (m) => setState(() => _reminder = m)),
+        // a student's meeting is one private online room (Stu2Schedule new): no repeat rule and no reminder choice
+        if (!_student || _course) ...[
+          const SizedBox(height: AppSpace.sm),
+          RecurrencePicker(
+            rule: _rule,
+            start: _s,
+            end: _e,
+            withDateTime: false, // the day and from–to above are the rule's first date and clock
+            onChanged: (r) => setState(() {
+              _rule = r;
+              _syncRule();
+            }),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          RecurrenceReminderField(minutes: _reminder, onChanged: (m) => setState(() => _reminder = m)),
+        ],
         const SizedBox(height: 14),
         if (_student) ...[
           AppBanner(
@@ -899,6 +903,8 @@ class _MeetingSheetState extends State<MeetingSheet> {
         ]),
         const SizedBox(height: AppSpace.sm),
         if (s != null && e != null) _Info(icon: Icons.schedule_rounded, label: t('الموعد', 'When'), value: _range(s, e)),
+        if (s != null && e != null && e.isAfter(s))
+          _Info(icon: Icons.timelapse_rounded, label: t('المدة', 'Length'), value: studentMinutes(e.difference(s).inMinutes)),
         if (!online && '${m['location'] ?? ''}'.isNotEmpty)
           _Info(icon: Icons.place_rounded, label: t('المكان', 'Where'), value: '${m['location']}'),
         _Info(icon: Icons.person_rounded, label: t('المنظّم', 'Organizer'), value: '${asMap(m['owner'])['name'] ?? ''}'),
@@ -963,21 +969,42 @@ class _MeetingSheetState extends State<MeetingSheet> {
           Align(alignment: AlignmentDirectional.centerStart, child: _sharePill(context)),
         ],
         if (!owner && my.isNotEmpty && !ended) ...[
-          const SizedBox(height: 14),
-          Text(t('ردّك', 'Your answer'), style: appText(13, w: FontWeight.w700, c: c.textDark)),
-          const SizedBox(height: 6),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            AppChoiceChip(
-                label: t('قبول', 'Accept'),
-                icon: Icons.check_rounded,
-                selected: my == 'accepted',
-                onTap: () => _act(() => widget.api.respond(widget.meetingId, {'status': 'accepted'}), ok: t('تم القبول', 'Accepted'))),
-            AppChoiceChip(
+          const SizedBox(height: AppSpace.md),
+          // Stu2Schedule meet: the answer as a tinted note, then the three answers at the foot (accept first)
+          _AnswerNote(text: 'sp_mt_your_answer'.tr.replaceAll('{s}', my == 'pending' ? 'sc2_not_answered'.tr : calStatusLabel(my))),
+          const SizedBox(height: AppSpace.md),
+          AppButton.primary(
+            key: const ValueKey('meeting.accept'),
+            label: t('قبول', 'Accept'),
+            icon: Icons.check_rounded,
+            expand: true,
+            onPressed: _busy || my == 'accepted'
+                ? null
+                : () => _act(() => widget.api.respond(widget.meetingId, {'status': 'accepted'}), ok: t('تم القبول', 'Accepted')),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Row(children: [
+            Expanded(
+              child: AppButton.secondary(
+                key: const ValueKey('meeting.propose'),
+                label: t('اقترح موعداً', 'Propose a time'),
+                icon: Icons.schedule_send_rounded,
+                expand: true,
+                onPressed: _busy ? null : _propose,
+              ),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: AppButton.danger(
+                key: const ValueKey('meeting.decline'),
                 label: t('اعتذار', 'Decline'),
-                icon: Icons.close_rounded,
-                selected: my == 'declined',
-                onTap: () => _act(() => widget.api.respond(widget.meetingId, {'status': 'declined'}), ok: t('تم الاعتذار', 'Declined'))),
-            AppChoiceChip(label: t('اقترح موعداً', 'Propose a time'), icon: Icons.schedule_send_rounded, selected: my == 'proposed', onTap: _propose),
+                dangerOutline: true,
+                expand: true,
+                onPressed: _busy || my == 'declined'
+                    ? null
+                    : () => _act(() => widget.api.respond(widget.meetingId, {'status': 'declined'}), ok: t('تم الاعتذار', 'Declined')),
+              ),
+            ),
           ]),
         ],
         // a proposal from an invitee, as one card the organizer answers (Tea2Schedule meet); each row keeps its own
@@ -1090,6 +1117,27 @@ class _MeetingSheetState extends State<MeetingSheet> {
                     ok: t('نُقل الاجتماع للموعد المقترح', 'Moved to the proposed time')),
             child: Text(t('اعتماد', 'Use it')),
           ),
+      ]),
+    );
+  }
+}
+
+/// "Your answer: not answered yet": the tinted note above the answers (Stu2Schedule `.sd-ans`).
+class _AnswerNote extends StatelessWidget {
+  const _AnswerNote({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - 2, vertical: AppSpace.sm),
+      decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.control)),
+      child: Row(children: [
+        Icon(Icons.schedule_rounded, size: AppIconSize.md, color: set.ink),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(child: Text(text, style: AppType.label(context).copyWith(color: set.ink, fontWeight: FontWeight.w700))),
       ]),
     );
   }

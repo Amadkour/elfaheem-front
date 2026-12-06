@@ -6,9 +6,13 @@
 @Tags(['visual'])
 library;
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
+import 'package:flutter_education_app/core/api_client.dart' show ApiErrorType, ApiException;
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/analytics/student/student_analytics_api.dart';
@@ -34,15 +38,52 @@ DateTime _wall(int day, int h, [int m = 0]) => DateTime(2026, 11, 25 + day, h, m
 DateTime get _now => AppTime.fromZone(_wall(0, 19, 40)).toUtc();
 String _iso(DateTime wall) => AppTime.fromZone(wall).toUtc().toIso8601String().replaceAll('Z', '');
 
-Map<String, dynamic> _ev(String id, String source, DateTime s, DateTime e, String title, {String? sub, int? course, String? mode}) =>
-    {'id': id, 'source': source, 'title': title, 'subtitle': sub, 'starts_at': _iso(s), 'ends_at': _iso(e), 'course_id': course, 'mode': mode};
+Map<String, dynamic> _ev(String id, String source, DateTime s, DateTime e, String title,
+        {String? sub, int? course, String? mode, int? meeting, String? status}) =>
+    {
+      'id': id,
+      'source': source,
+      'title': title,
+      'subtitle': sub,
+      'starts_at': _iso(s),
+      'ends_at': _iso(e),
+      'course_id': course,
+      'mode': mode,
+      'meeting_id': meeting,
+      'my_status': status,
+    };
 
 class _CalApi extends RemoteCalendarApi {
-  const _CalApi({this.empty = false});
-  final bool empty;
+  const _CalApi({this.empty = false, this.fail = false});
+  final bool empty, fail;
 
   @override
-  Future<dynamic> feed(String start, String end, {int? orgId, int? deptId, bool detail = false}) async => {
+  Future<dynamic> feed(String start, String end, {int? orgId, int? deptId, bool detail = false}) async {
+    if (fail) throw const ApiException(statusCode: 0, type: ApiErrorType.network, message: 'offline');
+    return _feed();
+  }
+
+  @override
+  Future<dynamic> busy(Map<String, dynamic> body) async => {'busy': const []};
+
+  @override
+  Future<dynamic> meeting(int id) async => {
+        'id': id,
+        'title': _t('مذاكرة الفيزياء', 'Physics revision'),
+        'starts_at': _iso(_wall(1, 21)),
+        'ends_at': _iso(_wall(1, 21, 40)),
+        'mode': 'online',
+        'visibility': 'private',
+        'status': 'scheduled',
+        'owner': {'id': 9, 'name': _t('عبدالعزيز القحطاني', 'Abdulaziz Alqahtani')},
+        'is_owner': false,
+        'my_status': 'pending',
+        'can_join': false,
+        'counts': const {},
+        'attendees': const [],
+      };
+
+  Map<String, dynamic> _feed() => {
         'items': empty
             ? const []
             : [
@@ -51,10 +92,12 @@ class _CalApi extends RemoteCalendarApi {
                 _ev('session:2', 'course_session', _wall(0, 19, 30), _wall(0, 20, 20), _t('الرياضيات: الدوال الأسية', 'Maths: exponential functions'),
                     sub: _t('أ. ماجد الشهري', 'Mr Majed Alshehri'), course: 12, mode: 'online'),
                 _ev('exam:3', 'exam', _wall(0, 21), _wall(0, 22), _t('اختبار الدوال', 'Functions quiz'), course: 12),
+                _ev('meeting:5', 'meeting', _wall(1, 21), _wall(1, 21, 40), _t('مذاكرة الفيزياء', 'Physics revision'),
+                    sub: _t('عبدالعزيز القحطاني', 'Abdulaziz Alqahtani'), mode: 'online', meeting: 5, status: 'pending'),
                 _ev('session:4', 'course_session', _wall(1, 16), _wall(1, 16, 50), _t('الإنجليزي: Unit 5', 'English: Unit 5'),
                     sub: _t('أ. خالد العتيبي', 'Mr Khaled Alotaibi'), course: 13, mode: 'online'),
               ],
-        'pending_invites': 0,
+        'pending_invites': empty ? 0 : 1,
       };
 }
 
@@ -75,16 +118,54 @@ class _AnApi extends StudentAnalyticsApi {
 
 void main() {
   late StorageService storage;
-  setUpAll(() async => storage = await kitGoldenSetUp());
+  setUpAll(() async {
+    storage = await kitGoldenSetUp();
+    // this task's new strings (not yet folded into translation.json)
+    final sp = File('docs/v11-home/strings/new_sp.json');
+    if (sp.existsSync()) translation.addAll(jsonDecode(sp.readAsStringSync()) as Map<String, dynamic>);
+  });
 
   testWidgets('schedule', (tester) async {
-    for (final empty in [false, true]) {
+    for (final (name, empty, fail, view) in [
+      ('sc_schedule_list', false, false, CalView.agenda),
+      ('sc_schedule_empty', true, false, CalView.agenda),
+      ('sc_schedule_error', false, true, CalView.agenda),
+      ('sc_schedule_week', false, false, CalView.week),
+      ('sc_schedule_month', false, false, CalView.month),
+    ]) {
       await kitRender(
         tester,
-        empty ? 'sc_schedule_empty' : 'sc_schedule_list',
+        name,
         () => SchedulePage(
           key: UniqueKey(),
-          api: _CalApi(empty: empty),
+          api: _CalApi(empty: empty, fail: fail),
+          store: CalendarStore(),
+          now: _now,
+          liveKeys: const {'session:2'},
+          weeklyGet: _weekly,
+          role: 'student',
+          initialView: view,
+          asTab: true,
+        ),
+        storage: storage,
+        modes: const [false],
+        langs: name == 'sc_schedule_list' ? const ['ar', 'en'] : const ['ar'],
+        grow: false,
+      );
+    }
+  });
+
+  testWidgets('schedule sheets', (tester) async {
+    for (final (name, tap) in [
+      ('sc_schedule_sheet_meeting', () => find.text(_t('مذاكرة الفيزياء', 'Physics revision')).first),
+      ('sc_schedule_sheet_new', () => find.byKey(const ValueKey('cal.new_meeting')).first),
+    ]) {
+      await kitRender(
+        tester,
+        name,
+        () => SchedulePage(
+          key: UniqueKey(),
+          api: const _CalApi(),
           store: CalendarStore(),
           now: _now,
           liveKeys: const {'session:2'},
@@ -95,8 +176,10 @@ void main() {
         ),
         storage: storage,
         modes: const [false],
-        langs: empty ? const ['ar'] : const ['ar', 'en'],
+        langs: const ['ar'],
         grow: false,
+        root: true,
+        act: (t) async => t.tap(tap()),
       );
     }
   });
