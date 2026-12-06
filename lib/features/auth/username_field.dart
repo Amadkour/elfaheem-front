@@ -15,6 +15,7 @@
 // test/auth/username_field_layout_test.dart).
 library;
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import '../../design/app_tokens.dart';
 import 'dart:async';
 
@@ -370,7 +371,7 @@ class UsernameStatusView extends StatelessWidget {
   String _text() {
     switch (status) {
       case UsernameStatus.empty:
-        return 'username_rules'.tr;
+        return appDigits('username_rules'.tr);
       case UsernameStatus.cleared:
         return 'username_will_remove'.tr;
       case UsernameStatus.checking:

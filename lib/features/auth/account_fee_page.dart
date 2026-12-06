@@ -24,6 +24,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:provider/provider.dart';
 
 import '../admin/admin_common.dart' show asMap, asMapList, t;
+import '../../core/app_digits.dart';
 import '../org/org_creation_fee.dart' show money, showFeeTransferSheet;
 import '../org/org_v3.dart' show OrgCall, orgCall, orgErrorText;
 import 'auth_provider.dart';
@@ -114,7 +115,7 @@ class _AccountFeePageState extends State<AccountFeePage> with WidgetsBindingObse
         path: accountFeePath,
         method: _method!,
         details: asMap(s['transfer_details']),
-        amount: money(s['amount'], '${s['currency']}'));
+        amount: appDigits(money(s['amount'], '${s['currency']}')));
     if (ok == true && mounted) _load();
   }
 
@@ -196,7 +197,7 @@ class AccountFeeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final price = money(status['amount'], '${status['currency'] ?? ''}');
+    final price = appDigits(money(status['amount'], '${status['currency'] ?? ''}'));
     final p = asMap(status['payment']);
     final st = '${p['status'] ?? ''}';
     final methods = asMapList(status['methods']);

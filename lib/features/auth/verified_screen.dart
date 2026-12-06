@@ -17,6 +17,7 @@
 // Forgot / change password offers the ways a reset CODE can reach (E-mail, WhatsApp
 // code, SMS); links cannot carry a code, so they never appear there.
 // ─────────────────────────────────────────────────────────────────────────────
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -720,7 +721,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
                     : _destinationHidden
                         ? _hiddenDestinationText
                         : 's7l_verify_sent'.tr
-                            .replaceAll('{n}', '$otpLength')
+                            .replaceAll('{n}', appDigits('$otpLength'))
                             .replaceAll('{to}', '${String.fromCharCode(0x2068)}$_destination${String.fromCharCode(0x2069)}'),
                 style: AppType.body(context).copyWith(color: context.colors.textMedium, height: 1.5),
               ),
@@ -932,7 +933,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
                 child: Center(
                   widthFactor: 1,
                   child: Text(
-                    's7l_verify_resend_in'.tr.replaceAll('{t}', _timerText),
+                    's7l_verify_resend_in'.tr.replaceAll('{t}', appDigits(_timerText)),
                     textAlign: TextAlign.center,
                     style: AppType.label(context).copyWith(
                         color: c.textMedium, fontFeatures: const [FontFeature.tabularFigures()]),

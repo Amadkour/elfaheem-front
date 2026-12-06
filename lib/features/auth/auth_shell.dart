@@ -23,6 +23,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:provider/provider.dart';
 import '../../config/app_config.dart';
 import '../../config/theme/theme_config_provider.dart';
+import '../../core/app_digits.dart';
 import '../../core/display/app_fonts.dart';
 import '../../design/app_area.dart';
 import '../../design/app_blocks.dart';
@@ -57,6 +58,7 @@ class AuthScaffold extends StatelessWidget {
     this.heroSubtitle,
     this.glyph,
     this.glyphTone,
+    this.centered = false,
   });
 
   /// Builds the page content. It is called again whenever the language changes,
@@ -92,6 +94,9 @@ class AuthScaffold extends StatelessWidget {
   final IconData? glyph;
   final KitTone? glyphTone;
 
+  /// The card's heading and line centred (the design's kid-code screens) even without a glyph.
+  final bool centered;
+
   @override
   Widget build(BuildContext context) {
     return Consumer<LangProvider>(
@@ -109,6 +114,7 @@ class AuthScaffold extends StatelessWidget {
           heroSubtitle: heroSubtitle,
           glyph: glyph,
           glyphTone: glyphTone,
+          centered: centered,
           actions: (onHero) => AuthSwitches(onHero: onHero),
           body: builder,
           footer: legalLinks ? const LegalLinksRow() : null,
@@ -137,6 +143,7 @@ class AuthLayout extends StatelessWidget {
     this.heroSubtitle,
     this.glyph,
     this.glyphTone,
+    this.centered = false,
   });
 
   final AuthBodyBuilder body;
@@ -156,6 +163,7 @@ class AuthLayout extends StatelessWidget {
   final String? heroSubtitle;
   final IconData? glyph;
   final KitTone? glyphTone;
+  final bool centered;
 
   /// The hero line: [heroTitle], else the page title (then the card shows no second heading).
   String get _heroLine => (heroTitle?.trim().isNotEmpty ?? false) ? heroTitle! : title;
@@ -186,6 +194,7 @@ class AuthLayout extends StatelessWidget {
         lead: !_cardHeading && header ? subtitle : null,
         glyph: glyph,
         glyphTone: glyphTone,
+        centered: centered,
         child: Builder(builder: (context) => body(context, wide)),
       );
 
@@ -447,7 +456,7 @@ class _FloatCard extends StatelessWidget {
             const SizedBox(width: AppSpace.sm),
             Flexible(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                Text(appDigits(title), maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: AppType.row(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
                 const SizedBox(height: AppSpace.xxs),
                 Row(mainAxisSize: MainAxisSize.min, children: [
@@ -460,7 +469,7 @@ class _FloatCard extends StatelessWidget {
                     const SizedBox(width: AppSpace.xxs),
                   ],
                   Flexible(
-                    child: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    child: Text(appDigits(subtitle), maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: AppType.meta(context).copyWith(
                             color: live ? c.kit.warmOnDark : c.onHeroMuted, fontWeight: FontWeight.w600)),
                   ),
@@ -514,8 +523,10 @@ class _AuthFormCard extends StatelessWidget {
     this.lead,
     this.glyph,
     this.glyphTone,
+    this.centered = false,
   });
 
+  final bool centered;
   final String title;
   final String? subtitle;
   final bool heading;
@@ -529,7 +540,7 @@ class _AuthFormCard extends StatelessWidget {
     final c = context.colors;
     final w = MediaQuery.sizeOf(context).width;
     final wide = w >= Breakpoints.mobile;
-    final centred = glyph != null;
+    final centred = glyph != null || centered;
     final align = centred ? CrossAxisAlignment.center : CrossAxisAlignment.start;
     final textAlign = centred ? TextAlign.center : TextAlign.start;
     return Container(
@@ -550,7 +561,7 @@ class _AuthFormCard extends StatelessWidget {
           if (heading) ...[
             Semantics(
               header: true,
-              child: Text(title, textAlign: textAlign, style: AppType.pageTitle(context)),
+              child: Text(title, textAlign: textAlign, style: AppType.headline(context)),
             ),
             if (subtitle != null && subtitle!.isNotEmpty) ...[
               const SizedBox(height: AppSpace.xs),

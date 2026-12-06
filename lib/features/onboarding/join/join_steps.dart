@@ -10,6 +10,9 @@
 // reuses `EduAreaPicker` with its optional street address.
 library;
 
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/app_charts.dart' show appInk;
+import 'package:flutter_education_app/design/app_area.dart' show AppAreaScope;
 import 'package:flutter_education_app/features/auth/world_phone_field.dart';
 import 'package:flutter_education_app/features/auth/auth_shell.dart' show AuthLayout, AuthLangButton;
 import 'package:flutter/material.dart';
@@ -262,7 +265,7 @@ class JoinFlowView extends StatelessWidget {
               ),
               AppSpace.gapMd,
               Flexible(
-                child: Text(_t('خطوة ${at + 1} من ${steps.length}', 'Step ${at + 1} of ${steps.length}'),
+                child: Text(appDigits(_t('خطوة ${at + 1} من ${steps.length}', 'Step ${at + 1} of ${steps.length}')),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
@@ -286,11 +289,16 @@ class JoinFlowView extends StatelessWidget {
                 spacing: AppSpace.xxs,
                 children: [
                   Text(_t('عندك حساب؟', 'Have an account?'), style: AppType.label(context).copyWith(color: c.textMedium)),
-                  AppButton.ghost(
+                  TextButton(
                     key: const ValueKey('join.login'),
-                    label: _t('سجّل دخولك', 'Sign in'),
-                    size: AppButtonSize.sm,
                     onPressed: onLogin,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(AppTouch.min, AppTouch.min),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                      foregroundColor: appInk(context, AppAreaScope.of(context).ink),
+                    ),
+                    child: Text(_t('سجّل دخولك', 'Sign in'),
+                        style: AppType.bodyStrong(context).copyWith(color: appInk(context, AppAreaScope.of(context).ink))),
                   ),
                 ],
               ),
@@ -633,13 +641,13 @@ class JoinFlowView extends StatelessWidget {
     ]);
   }
 
-  /// The wide forward button with "Back" beside it at the end (every step after the first; the design's pair).
+  /// The wide forward button with "Back" before it at the start (every step after the first; the design's pair).
   Widget _primaryRow(int at, Widget primary) {
     if (at == 0 || onBack == null) return primary;
     return Row(children: [
-      Expanded(child: primary),
-      AppSpace.gapSm,
       AppButton.secondary(key: const ValueKey('join.back'), label: _t('رجوع', 'Back'), size: AppButtonSize.lg, onPressed: onBack),
+      AppSpace.gapSm,
+      Expanded(child: primary),
     ]);
   }
 }
@@ -751,7 +759,7 @@ class _GradeTile extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.md),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text('$number', style: AppType.display(context).copyWith(color: set.ink, height: 1.1)),
+                    Text(appDigits('$number'), style: AppType.display(context).copyWith(color: set.ink, height: 1.1)),
                     AppSpace.gapXs,
                     Text(name,
                         maxLines: 2,

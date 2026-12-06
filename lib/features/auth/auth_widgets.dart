@@ -20,6 +20,7 @@
 //   ScreenIcon · SectionLabel · StyledDropdown · LangRow · LangDropdown
 // ─────────────────────────────────────────────────────────────────────────────
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
@@ -1294,7 +1295,8 @@ class AuthOtpBox extends StatelessWidget {
       border = appFieldFocusInk(context);
       bg = c.inputBg;
     } else if (filled) {
-      border = Color.lerp(c.divider, c.textDark, 0.35)!;
+      // the design's filled box: a sky-ish border on paper
+      border = Color.lerp(c.divider, appFieldFocusInk(context), 0.45)!;
       bg = c.cardBg;
     } else {
       border = c.divider;
@@ -1306,8 +1308,8 @@ class AuthOtpBox extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: AppRadius.controlAll,
-        border: Border.all(color: border, width: focused || error ? AppBorder.focus : AppBorder.hairline),
+        borderRadius: BorderRadius.circular(AppRadius.nav),
+        border: Border.all(color: border, width: AppBorder.focus),
       ),
       child: child,
     );
@@ -1381,7 +1383,7 @@ class ProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Semantics(
-      label: AppConfig.lang == 'ar' ? 'الخطوة ${currentStep + 1} من $totalSteps' : 'Step ${currentStep + 1} of $totalSteps',
+      label: appDigits(AppConfig.lang == 'ar' ? 'الخطوة ${currentStep + 1} من $totalSteps' : 'Step ${currentStep + 1} of $totalSteps'),
       child: Row(
         children: List.generate(totalSteps, (i) {
           final done = i <= currentStep;
