@@ -38,5 +38,13 @@
   "sa_guest_feature_cta": {
     "en": "View course",
     "ar": "عرض الدورة"
+  },
+  "sa_journey_stat_done": {
+    "en": "Steps finished",
+    "ar": "خطوات أنهيتَها"
+  },
+  "sa_journey_stat_pct": {
+    "en": "Of the path",
+    "ar": "من المسار"
   }
 }

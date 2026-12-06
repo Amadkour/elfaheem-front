@@ -371,11 +371,8 @@ class _CategoriesBodyState extends State<_CategoriesBody> {
   /// the chosen subject's mark, its name; on a wide page the controls card rides its lower edge.
   Widget _head(CategoriesProvider p) {
     final cat = p.isSearching ? null : p.selectedCategory;
-    final hero = AppHeroSurface(
-      shapes: false,
-      borderRadius: BorderRadius.circular(AppRadius.block),
-      child: AppHero(
-        surface: false,
+    // full bleed like Explore (Stu1Discover): the hero runs edge to edge and the controls card rides its lower edge
+    final hero = AppHero(
         wipe: false,
         overlap: widget.wide,
         kicker: cat == null ? 'sa_cat_kicker'.tr : 'sa_cat_kicker_of'.tr.replaceAll('{name}', _nameOf(cat)),
@@ -385,13 +382,12 @@ class _CategoriesBodyState extends State<_CategoriesBody> {
         leading: cat == null
             ? null
             : _CategoryMark(category: cat, size: AppHero.leadingSize(widget.wide), radius: AppRadius.tile),
-      ),
     );
     if (!widget.wide) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         hero,
         const SizedBox(height: AppSpace.md),
-        _controls(),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: _controls()),
       ]);
     }
     return AppHeroOverlap(
@@ -411,7 +407,7 @@ class _CategoriesBodyState extends State<_CategoriesBody> {
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         slivers: [
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(side, AppSpace.md, side, 0),
+            padding: EdgeInsets.zero,
             sliver: SliverToBoxAdapter(child: _head(provider)),
           ),
           SliverPadding(
