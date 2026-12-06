@@ -240,7 +240,6 @@ class _GamesTabState extends State<GamesTab> {
       onChanged: (i) => setState(() => _classic = i == 1),
     );
     final phoneBar = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
-    final c = context.colors;
     final guest = GuestState.active;
     // the hall stays reachable from the champions band, so its icon shows only while there is no band (the classic
     // list without the hub keeps it); the hub has its progress tile, the classic list keeps the icon
@@ -291,7 +290,7 @@ class _GamesTabState extends State<GamesTab> {
                 quickGames: _classic ? classic.embed() : null,
                 heroHelp: phoneBar
                     ? null
-                    : IconTheme.merge(data: IconThemeData(color: c.onHero), child: const HelpInfoButton(pageId: 'games.home')),
+                    : const HelpInfoButton(pageId: 'games.home', onHero: true),
               ),
       ),
     ));

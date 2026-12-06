@@ -9,11 +9,13 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/stu_home_tokens.dart';
+import 'package:flutter_education_app/features/games/learner/games_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/engines/game_engine.dart';
 import 'package:flutter_education_app/features/games/game_play_page.dart';
@@ -95,11 +97,12 @@ class _GamesProgressPageState extends State<GamesProgressPage> {
 
   @override
   Widget build(BuildContext context) => SdArea(area: AppArea.games, child: BasePage(
-        width: AppWidth.content,
+        width: AppWidth.wide,
         appBar: ScreenAppBar(title: t('تقدّمي في الألعاب', 'My games progress')),
-        child: SdHeroColumn(title: 'sd_h_games_progress'.tr, subtitle: 'sd_h_games_progress_d'.tr, icon: Icons.bar_chart_rounded, child: SafeArea(
+        child: SafeArea(
+          top: false,
           child: GamesProgressView(report: _report, loading: _loading, error: _error, onRetry: _load, onRefresh: _load),
-        )),
+        ),
       ));
 }
 
@@ -263,7 +266,9 @@ String gamesMinutesText(int minutes) {
   return t('$h س $m د', '$h h $m min');
 }
 
-/// The progress body with plain values.
+/// The progress body with plain values (Stu2Games "تقدّمي وشاراتي"): the hero with the four totals (glass tiles on a
+/// wide window, tags on a phone), my best results with their stars, then every badge as a medal (earned in gold, the
+/// rest locked with what earns them).
 class GamesProgressView extends StatelessWidget {
   const GamesProgressView({
     super.key,
@@ -283,51 +288,80 @@ class GamesProgressView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = report;
-    final Widget body;
-    if (loading && r == null) {
-      body = const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
-    } else if (error != null && r == null) {
-      body = AppErrorState(message: error, onRetry: onRetry);
-    } else if (r == null || r.empty) {
-      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppEmpty(
-          key: const ValueKey('games.progress.empty'),
-          icon: Icons.emoji_events_rounded,
-          title: t('لم تلعب أي لعبة بعد', 'You have not played a game yet'),
-          message: t('العب لعبة من تبويب الألعاب لتجمع النجوم والشارات.', 'Play a game from the Games tab to collect stars and badges.'),
-        ),
-        if (r != null && r.badges.isNotEmpty) _Badges(badges: r.badges),
-      ]);
-    } else {
-      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppGrid(
-          minTile: 150,
-          padding: EdgeInsets.zero,
-          children: [
-            AppStatTile(icon: Icons.play_circle_rounded, label: t('جولات', 'Rounds'), value: r.plays),
-            AppStatTile(icon: Icons.star_rounded, label: t('نجوم', 'Stars'), value: r.stars, color: appToneColor(context, AppTone.gold)),
-            AppStatTile(icon: Icons.extension_rounded, label: t('ألعاب', 'Games'), value: r.gamesPlayed),
-            AppStatTile(icon: Icons.emoji_events_rounded, label: t('علامة كاملة', 'Perfect'), value: r.perfect, color: context.colors.success),
-          ],
-        ),
-        if (r.badges.isNotEmpty) _Badges(badges: r.badges),
-        if (r.games.isNotEmpty)
-          AppSection(
-            title: t('الألعاب', 'Games'),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (var i = 0; i < r.games.length; i++) ...[
-                if (i > 0) const SizedBox(height: AppSpace.xs),
-                _GameRow(row: r.games[i]),
-              ],
-            ]),
-          ),
-      ]);
-    }
-    final list = ListView(
-      padding: const EdgeInsets.all(AppSpace.md),
-      children: [body, const SizedBox(height: AppSpace.lg)],
+    final phone = gmPhone(context);
+    final kit = context.colors.kit;
+    final stats = r == null || r.empty
+        ? const <(IconData, int, String, AppAccent)>[]
+        : [
+            (Icons.play_circle_rounded, r.plays, t('جولات', 'Rounds'), AppAccent.sky),
+            (Icons.star_rounded, r.stars, t('نجوم', 'Stars'), AppAccent.sun),
+            (Icons.extension_rounded, r.gamesPlayed, t('ألعاب', 'Games'), AppAccent.grape),
+            (Icons.emoji_events_rounded, r.perfect, t('علامة كاملة', 'Perfect'), AppAccent.mint),
+          ];
+    final hero = AppHero(
+      title: t('تقدّمي وشاراتي', 'My progress and badges'),
+      subtitle: t('كم لعبت، وأفضل نتائجك، وشاراتك.', 'How much you played, your best results and your badges.'),
+      icon: Icons.bar_chart_rounded,
+      wipe: false,
+      stats: [for (final s in stats) AppHeroStat(icon: s.$1, value: appNumber(s.$2), label: s.$3)],
+      // Stu2Games phone: the totals as a row of tags under the title
+      belowTitle: !phone || stats.isEmpty
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(top: AppSpace.xs),
+              child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+                for (final s in stats) GmTag(icon: s.$1, text: '${appNumber(s.$2)} ${s.$3}', tone: kit.accent(s.$4)),
+              ]),
+            ),
     );
+    final gap = phone ? StuHome.gapPhone : StuHome.gapWide;
+    final List<Widget> body;
+    if (loading && r == null) {
+      body = [const AppListSkeleton(items: 4, padding: EdgeInsets.zero)];
+    } else if (error != null && r == null) {
+      body = [AppErrorState(message: error, onRetry: onRetry)];
+    } else if (r == null || r.empty) {
+      body = [
+        GmCard(
+          child: AppEmpty(
+            key: const ValueKey('games.progress.empty'),
+            icon: Icons.emoji_events_rounded,
+            title: t('لم تلعب أي لعبة بعد', 'You have not played a game yet'),
+            message: t('العب لعبة من تبويب الألعاب لتجمع النجوم والشارات.', 'Play a game from the Games tab to collect stars and badges.'),
+          ),
+        ),
+        if (r != null && r.badges.isNotEmpty) ...[SizedBox(height: gap), _Badges(badges: r.badges)],
+      ];
+    } else {
+      body = [
+        if (r.games.isNotEmpty) _BestResults(games: r.games),
+        if (r.badges.isNotEmpty) ...[if (r.games.isNotEmpty) SizedBox(height: gap), _Badges(badges: r.badges)],
+      ];
+    }
+    final list = SdHeroList(hero: hero, width: AppWidth.wide, children: body);
     return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
+  }
+}
+
+/// "أفضل نتائجي": one row per game (`.gm-best`): a 38 tinted box with the game's glyph, the title, the best result
+/// and the rounds, the stars at the end.
+class _BestResults extends StatelessWidget {
+  const _BestResults({required this.games});
+
+  final List<GameProgressRow> games;
+
+  @override
+  Widget build(BuildContext context) {
+    final tones = gmAvatarTones(context);
+    return GmCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        GmCardHead(title: t('أفضل نتائجي', 'My best results')),
+        for (final (i, g) in games.indexed) ...[
+          if (i > 0) Divider(height: AppSpace.md, color: context.colors.divider),
+          _GameRow(row: g, tone: tones[i % tones.length]),
+        ],
+      ]),
+    );
   }
 }
 
@@ -336,54 +370,103 @@ class _Badges extends StatelessWidget {
 
   final List<GameBadge> badges;
 
+  /// `.gm-bgrid`: auto-fill 110 px columns, 10 apart.
+  static const double _tile = 110, _gap = AppSpace.xs + AppSpace.hair;
+
   @override
   Widget build(BuildContext context) {
     final earned = badges.where((b) => b.earned).length;
-    return AppSection(
-      title: t('الشارات', 'Badges'),
-      subtitle: t('$earned من ${badges.length}', '$earned of ${badges.length}'),
-      child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        for (final b in badges)
-          LearnBadgeChip(
-            key: ValueKey('games.badge.${b.key}'),
-            icon: b.iconData,
-            label: b.name,
-            earned: b.earned,
-            caption: b.earned ? AppTime.date(b.earnedAt!) : gameBadgeRuleText(b),
-          ),
+    final y = context.colors.kit.accent(AppAccent.sun);
+    return GmCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        GmCardHead(
+          title: t('الشارات', 'Badges'),
+          trailing: GmTag(text: t('${appNumber(earned)} من ${appNumber(badges.length)}', '$earned of ${badges.length}'), tone: y),
+        ),
+        LayoutBuilder(builder: (context, box) {
+          final cols = ((box.maxWidth + _gap) / (_tile + _gap)).floor().clamp(1, 12);
+          final w = (box.maxWidth - _gap * (cols - 1)) / cols;
+          return Wrap(spacing: _gap, runSpacing: _gap, children: [
+            for (final b in badges) SizedBox(width: w, child: _BadgeTile(key: ValueKey('games.badge.${b.key}'), badge: b)),
+          ]);
+        }),
       ]),
     );
   }
 }
 
+/// `.gm-bdg`: the medal, the name, and the date earned or what earns it.
+class _BadgeTile extends StatelessWidget {
+  const _BadgeTile({super.key, required this.badge});
+
+  final GameBadge badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final b = badge;
+    final caption = b.earned ? AppTime.date(b.earnedAt!) : gameBadgeRuleText(b);
+    return Semantics(
+      label: '${b.name}. ${b.earned ? t('حصلت عليها', 'Earned') : t('مقفلة', 'Locked')}. $caption',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs + AppSpace.hair, vertical: AppSpace.sm),
+        decoration: BoxDecoration(
+          color: c.kit.well,
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          border: Border.all(color: c.divider, width: AppBorder.line),
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          GmMedal(icon: b.iconData, earned: b.earned),
+          const SizedBox(height: AppSpace.xs),
+          Text(b.name,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.label(context).copyWith(color: b.earned ? c.textDark : c.textMedium, fontWeight: FontWeight.w700)),
+          const SizedBox(height: AppSpace.hair),
+          Text(caption, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+        ]),
+      ),
+    );
+  }
+}
+
 class _GameRow extends StatelessWidget {
-  const _GameRow({required this.row});
+  const _GameRow({required this.row, required this.tone});
 
   final GameProgressRow row;
+  final KitTone tone;
 
   @override
   Widget build(BuildContext context) {
     final p = row.progress;
-    return AppCard(
-      child: Row(children: [
-        Icon(gameEngineIcon(row.engine), color: context.colors.primary, size: AppIconSize.lg),
-        const SizedBox(width: AppSpace.sm),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(row.title, style: AppType.row(context)),
-            Text(
-              [
-                gameEngineName(row.engine),
-                countText(p.plays, ar1: 'جولة واحدة', ar2: 'جولتان', arFew: '${p.plays} جولات', arMany: '${p.plays} جولة', en1: '1 round', en: '${p.plays} rounds'),
-                t('أفضل نتيجة ${p.bestScore}', 'best ${p.bestScore}'),
-              ].join(' · '),
-              style: AppType.meta(context),
-            ),
-          ]),
+    final c = context.colors;
+    final rounds = countText(p.plays, ar1: 'مرة واحدة', ar2: 'مرتان', arFew: '{n} مرات', arMany: '{n} مرة', en1: 'once', en: '{n} times');
+    return Row(children: [
+      Container(
+        width: AppDashSize.glyph - AppSpace.xxs,
+        height: AppDashSize.glyph - AppSpace.xxs,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(tone.color, c.cardBg, 0.25)!, tone.color]),
         ),
-        const SizedBox(width: AppSpace.xs),
-        LearnStars(stars: p.stars, size: AppIconSize.sm),
-      ]),
-    );
+        child: Icon(gameEngineIcon(row.engine), color: c.onHero, size: AppIconSize.md),
+      ),
+      const SizedBox(width: AppSpace.sm),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(row.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+          Text(
+            t('أفضل نتيجة ${appNumber(p.bestScore)}، $rounds', 'Best ${p.bestScore}, $rounds'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppType.meta(context),
+          ),
+        ]),
+      ),
+      const SizedBox(width: AppSpace.xs),
+      LearnStars(stars: p.stars, size: AppIconSize.sm),
+    ]);
   }
 }

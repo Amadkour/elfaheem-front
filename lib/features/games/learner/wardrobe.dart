@@ -32,7 +32,12 @@ import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show appMotionOff;
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/stu_home_tokens.dart';
+import 'package:flutter_education_app/features/games/learner/games_kit.dart';
+import 'package:flutter_education_app/features/games/learner/games_owl.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/content/games_v4_api.dart';
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
@@ -42,7 +47,7 @@ import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 /// The fixed width of the wardrobe's stage column on a wide screen.
-const double _kStageW = 380;
+const double _kStageW = 320;
 
 const kGamesCosmeticsKey = 'games.cosmetics';
 bool gamesCosmeticsOff() => AppConfig.disableList.contains(kGamesCosmeticsKey);
@@ -263,6 +268,29 @@ class _WardrobePageState extends State<WardrobePage> {
     }
   }
 
+  /// Takes everything off (the stage's "Take all off").
+  Future<void> _takeOffAll() async {
+    final d = _data;
+    if (d == null || _busy) return;
+    setState(() {
+      _busy = true;
+      _data = V4Cosmetics(coins: d.coins, items: [for (final x in d.items) V4CosmeticItem({...x.raw, 'equipped': false})]);
+      _equipped = {};
+      _tryOn.clear();
+    });
+    RunnerGarage.instance.remember(const {});
+    try {
+      await _api.saveProfile(equipped: {for (final s in kWardrobeSlots) s: null});
+    } catch (e) {
+      if (mounted) {
+        showAppNotice(gamesErrorText(e), error: true);
+        _load();
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   /// Wear [i] (or take it off when it is already worn).
   Future<void> _equip(V4CosmeticItem i, {int? bought}) async {
     final d = _data;
@@ -325,6 +353,7 @@ class _WardrobePageState extends State<WardrobePage> {
           onTry: (i) => setState(() => _tryOn[i.slot] = i.key),
           onBuy: _buy,
           onEquip: _equip,
+          onTakeOffAll: _takeOffAll,
         ),
       );
     }
@@ -332,7 +361,7 @@ class _WardrobePageState extends State<WardrobePage> {
       key: const ValueKey(kGamesCosmeticsKey),
       width: AppWidth.wide,
       appBar: ScreenAppBar(title: t('خزانتي', 'My wardrobe'), helpPageId: 'games.wardrobe'),
-      child: SdHeroColumn(title: 'sd_h_wardrobe'.tr, subtitle: 'sd_h_wardrobe_d'.tr, icon: Icons.checkroom_rounded, child: SafeArea(child: body)),
+      child: SafeArea(top: false, child: body),
     ));
   }
 }
@@ -340,6 +369,9 @@ class _WardrobePageState extends State<WardrobePage> {
 // ---------------------------------------------------------------------------------------------------------------------
 // plain values
 
+/// The wardrobe with plain values (Stu2Games "خزانتي"): the hero with the coins; then `.gm-wg`, the stage card (the
+/// owl wearing the try-on, then what is worn) in a 320 column and the items card (slot tabs, the item tiles) beside it
+/// (a phone stacks them). The `vehicle` tab is the car showroom inside the items card.
 class WardrobeView extends StatelessWidget {
   const WardrobeView({
     super.key,
@@ -354,6 +386,7 @@ class WardrobeView extends StatelessWidget {
     this.onTry,
     this.onBuy,
     this.onEquip,
+    this.onTakeOffAll,
   });
 
   final int coins;
@@ -370,39 +403,64 @@ class WardrobeView extends StatelessWidget {
   final ValueChanged<int>? onTab;
   final ValueChanged<V4CosmeticItem>? onTry, onBuy, onEquip;
 
+  /// "Take everything off" on the stage (null: hidden).
+  final VoidCallback? onTakeOffAll;
+
   @override
   Widget build(BuildContext context) {
     final slot = kWardrobeSlots[tab.clamp(0, kWardrobeSlots.length - 1)];
     final shown = [for (final i in items) if (i.slot == slot) i];
     final worn = {...equipped, ...tryOn};
+    final kit = context.colors.kit;
+    final hero = AppHero(
+      title: t('خزانتي', 'My wardrobe'),
+      subtitle: t('زيّن شخصيتك بعملاتك.', 'Dress up your character with your coins.'),
+      icon: Icons.checkroom_rounded,
+      wipe: false,
+      belowTitle: Padding(
+        padding: const EdgeInsets.only(top: AppSpace.xs),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: GmHeroPill(
+            key: const ValueKey('games.wardrobe.coins'),
+            icon: Icons.toll_outlined,
+            tone: kit.accent(AppAccent.sun),
+            tall: true,
+            text: countText(coins, ar1: 'عملة واحدة', ar2: 'عملتان', arFew: '{n} عملات', arMany: '{n} عملة', en1: '1 coin', en: '{n} coins'),
+          ),
+        ),
+      ),
+    );
+    final tabs = AppTabs(
+      items: [for (final s in kWardrobeSlots) AppTabItem(slotName(s), icon: slotIcon(s))],
+      index: tab,
+      onChanged: (v) => onTab?.call(v),
+    );
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 900;
-      final gutter = AppSpace.gutter(box.maxWidth);
+      final phone = gmPhone(context);
+      final gap = phone ? StuHome.gapPhone : StuHome.gapWide;
       if (slot == 'vehicle') {
-        return WardrobeShowroom(
-          items: shown,
-          equipped: equipped,
-          coins: coins,
-          busy: busy,
-          theme: theme,
-          wide: wide,
-          gutter: gutter,
-          height: box.maxHeight,
-          tabs: AppTabs(
-            items: [for (final s in kWardrobeSlots) AppTabItem(slotName(s), icon: slotIcon(s))],
-            index: tab,
-            onChanged: (v) => onTab?.call(v),
+        return SdHeroList(hero: hero, width: AppWidth.wide, children: [
+          GmCard(
+            child: WardrobeShowroom(
+              items: shown,
+              equipped: equipped,
+              coins: coins,
+              busy: busy,
+              theme: theme,
+              wide: wide,
+              gutter: 0,
+              embedded: true,
+              tabs: tabs,
+              onBuy: onBuy,
+              onEquip: onEquip,
+            ),
           ),
-          onBuy: onBuy,
-          onEquip: onEquip,
-        );
+        ]);
       }
-      final stage = _Stage(coins: coins, worn: worn, theme: theme, compact: !wide && box.maxHeight < 700);
-      final tabs = AppTabs(
-        items: [for (final s in kWardrobeSlots) AppTabItem(slotName(s), icon: slotIcon(s))],
-        index: tab,
-        onChanged: (v) => onTab?.call(v),
-      );
+      // the tile that carries the action: the one tried on in this slot, else the one worn
+      final focus = tryOn[slot] ?? equipped[slot];
       Widget grid(double width) {
         if (shown.isEmpty) {
           return Padding(
@@ -410,10 +468,11 @@ class WardrobeView extends StatelessWidget {
             child: AppEmpty(icon: slotIcon(slot), title: t('لا شيء هنا بعد', 'Nothing here yet')),
           );
         }
-        final cols = width >= 700 ? 3 : (width >= 420 ? 2 : 1);
-        final gap = AppSpace.sm;
-        final w = (width - gap * (cols - 1)) / cols;
-        return Wrap(spacing: gap, runSpacing: gap, children: [
+        // `.gm-wgrid`: 4 columns 12 apart; a phone 3 columns 8 apart (2 on the narrowest)
+        final cols = width >= 520 ? 4 : (width >= 300 ? 3 : 2);
+        final g = phone ? AppSpace.xs : AppSpace.sm;
+        final w = (width - g * (cols - 1)) / cols;
+        return Wrap(spacing: g, runSpacing: g, children: [
           for (final i in shown)
             SizedBox(
               width: w,
@@ -421,9 +480,9 @@ class WardrobeView extends StatelessWidget {
                 item: i,
                 worn: equipped[i.slot] == i.key,
                 tried: tryOn[i.slot] == i.key,
+                focused: focus == i.key,
                 coins: coins,
                 busy: busy,
-                theme: theme,
                 onTry: () => onTry?.call(i),
                 onBuy: () => onBuy?.call(i),
                 onEquip: () => onEquip?.call(i),
@@ -432,180 +491,181 @@ class WardrobeView extends StatelessWidget {
         ]);
       }
 
-      if (wide) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(gutter, AppSpace.md, gutter, AppSpace.md),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: _kStageW, child: stage),
-            const SizedBox(width: AppSpace.lg),
-            Expanded(
-              child: ListView(children: [
-                tabs,
-                const SizedBox(height: AppSpace.md),
-                grid(box.maxWidth - gutter * 2 - 380 - AppSpace.lg),
-              ]),
-            ),
-          ]),
-        );
-      }
-      return ListView(
-        padding: EdgeInsets.fromLTRB(gutter, AppSpace.md, gutter, AppSpace.xl),
-        children: [
-          stage,
-          const SizedBox(height: AppSpace.md),
+      final stage = _Stage(items: items, worn: worn, equipped: equipped, compact: phone, onTakeOffAll: onTakeOffAll);
+      final itemsCard = GmCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           tabs,
           const SizedBox(height: AppSpace.md),
-          grid(box.maxWidth - gutter * 2),
-        ],
+          LayoutBuilder(builder: (context, b) => grid(b.maxWidth)),
+        ]),
       );
+      return SdHeroList(hero: hero, width: AppWidth.wide, children: [
+        if (wide)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: _kStageW, child: stage),
+            SizedBox(width: gap),
+            Expanded(child: itemsCard),
+          ])
+        else ...[stage, SizedBox(height: gap), itemsCard],
+      ]);
     });
   }
 }
 
-/// The sky panel: the character on a painted ground, the coins pill on top.
+/// `.gm-stage`: the owl on a soft sky-tinted round light with a floor shadow, then "Your character", what it wears and
+/// "Take all off".
 class _Stage extends StatelessWidget {
-  const _Stage({required this.coins, required this.worn, required this.theme, this.compact = false});
-  final int coins;
-  final Map<String, String?> worn;
-  final AgeTheme theme;
+  const _Stage({required this.items, required this.worn, required this.equipped, this.compact = false, this.onTakeOffAll});
+  final List<V4CosmeticItem> items;
+  final Map<String, String?> worn, equipped;
   final bool compact;
+  final VoidCallback? onTakeOffAll;
 
   @override
   Widget build(BuildContext context) {
-    final p = theme.palette;
-    final h = compact ? 200.0 : 280.0;
-    return Semantics(
-      label: t('معاينة الشخصية', 'Character preview'),
-      child: Container(
-        key: const ValueKey('games.wardrobe.stage'),
-        height: h,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.hero),
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [p.skyTop, p.skyMid, p.skyBottom]),
-          border: Border.all(color: p.ink.withValues(alpha: theme.age == GameAge.kids ? 0.5 : 0.14), width: theme.age == GameAge.kids ? AppBorder.strong : AppBorder.hairline),
+    final c = context.colors;
+    final sky = c.kit.accent(AppAccent.sky);
+    final h = compact ? 210.0 : 280.0;
+    final owlW = compact ? 140.0 : 190.0;
+    final names = [
+      for (final s in kWardrobeSlots)
+        for (final i in items)
+          if (worn[s] == i.key && i.slot == s) cosmeticName(i),
+    ];
+    final anyWorn = equipped.values.any((v) => v != null);
+    return GmCard(
+      key: const ValueKey('games.wardrobe.stage'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Semantics(
+          label: t('معاينة الشخصية', 'Character preview'),
+          child: Container(
+            height: h,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.cardWide),
+              gradient: RadialGradient(center: const Alignment(0, -0.2), radius: 0.9, colors: [c.cardBg, sky.tint]),
+            ),
+            child: Stack(alignment: Alignment.center, children: [
+              Positioned(bottom: h * 0.08, child: GamesOwl(equipped: worn, width: owlW)),
+            ]),
+          ),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(children: [
-          // the ground and the sun's glow
-          PositionedDirectional(
-            start: 0,
-            end: 0,
-            bottom: 0,
-            height: h * 0.22,
-            child: DecoratedBox(
-              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [p.mid, p.near])),
+        const SizedBox(height: AppSpace.sm),
+        Text(t('شخصيتك', 'Your character'),
+            textAlign: TextAlign.center, style: AppType.tileTitle(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+        const SizedBox(height: AppSpace.xxs),
+        Text(
+          names.isEmpty ? t('لا تلبس شيئاً الآن', 'Wearing nothing now') : t('تلبس: ${names.join('، ')}', 'Wearing: ${names.join(', ')}'),
+          textAlign: TextAlign.center,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: AppType.meta(context),
+        ),
+        if (anyWorn && onTakeOffAll != null)
+          Center(
+            child: TextButton(
+              key: const ValueKey('games.wardrobe.takeOffAll'),
+              onPressed: onTakeOffAll,
+              child: Text(t('انزع الكل', 'Take all off'),
+                  style: AppType.label(context).copyWith(color: AppAreaScope.of(context).ink, fontWeight: FontWeight.w700)),
             ),
           ),
-          PositionedDirectional(
-            end: AppSpace.lg,
-            top: AppSpace.lg,
-            child: Container(
-              width: h * 0.16,
-              height: h * 0.16,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: p.glow.withValues(alpha: 0.85)),
-            ),
-          ),
-          Positioned.fill(
-            child: Padding(
-              padding: EdgeInsets.only(top: AppSpace.xl).copyWith(bottom: h * 0.08),
-              child: Center(child: GameCharacter(theme: theme, equipped: worn, size: compact ? 150 : 210)),
-            ),
-          ),
-          PositionedDirectional(top: AppSpace.sm, start: AppSpace.sm, child: CoinsPill(coins: coins, theme: theme)),
-        ]),
-      ),
+      ]),
     );
   }
 }
 
+/// `.gm-wi`: the item's glyph in a 64 box (50 on a phone), its name and its state (have it, wearing it, the price,
+/// or what unlocks it). The tile that is tried on or worn carries the one action (wear / take off / buy).
 class _ItemCard extends StatelessWidget {
   const _ItemCard({
     required this.item,
     required this.worn,
     required this.tried,
+    required this.focused,
     required this.coins,
     required this.busy,
-    required this.theme,
     this.onTry,
     this.onBuy,
     this.onEquip,
   });
   final V4CosmeticItem item;
-  final bool worn, tried, busy;
+  final bool worn, tried, focused, busy;
   final int coins;
-  final AgeTheme theme;
   final VoidCallback? onTry, onBuy, onEquip;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final p = theme.palette;
+    final kit = c.kit;
+    final grape = kit.accent(AppAccent.grape);
     final lock = item.locked;
     final locked = lock != null && !item.owned;
     final canAfford = coins >= item.priceCoins;
-    final accent = p.accent;
-    final edge = worn || tried ? accent : c.cardEdge;
-    final kids = theme.age == GameAge.kids;
+    final on = worn || tried;
+    final phone = gmPhone(context);
+    final box = phone ? 50.0 : 64.0;
+    final tones = [kit.accent(AppAccent.pink), kit.accent(AppAccent.sky), kit.accent(AppAccent.mint), kit.accent(AppAccent.sun), grape];
+    final tone = tones[item.key.hashCode.abs() % tones.length];
 
-    final Widget action;
-    if (item.owned) {
+    Widget? action;
+    if (focused && item.owned) {
       action = AppButton(
         key: ValueKey('games.wardrobe.equip.${item.key}'),
         label: worn ? t('إزالة', 'Take off') : t('ارتدِ', 'Wear'),
-        icon: worn ? Icons.check_circle_rounded : Icons.checkroom_rounded,
         variant: worn ? AppButtonVariant.secondary : AppButtonVariant.primary,
         expand: true,
         onPressed: busy ? null : onEquip,
       );
-    } else if (locked) {
-      action = const SizedBox.shrink();
-    } else {
+    } else if (focused && !locked) {
       action = AppButton(
         key: ValueKey('games.wardrobe.buy.${item.key}'),
-        label: canAfford ? t('اشترِ · ${item.priceCoins}', 'Buy · ${item.priceCoins}') : t('تحتاج ${item.priceCoins - coins} أخرى', 'Need ${item.priceCoins - coins} more'),
-        icon: Icons.monetization_on_rounded,
+        label: t('اشترِ', 'Buy'),
+        icon: Icons.toll_outlined,
         expand: true,
         onPressed: busy || !canAfford ? null : onBuy,
       );
     }
-
+    final radius = BorderRadius.circular(AppRadius.cardWide - AppSpace.xxs);
     return Semantics(
-      label: '${cosmeticName(item)}. ${item.owned ? (worn ? t('ترتديه', 'Worn') : t('تملكه', 'Owned')) : locked ? unlockText(lock) : t('${item.priceCoins} عملة', '${item.priceCoins} coins')}',
-      child: Material(
-        color: Color.alphaBlend(accent.withValues(alpha: worn ? 0.1 : 0), c.cardBg),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          side: BorderSide(color: edge, width: worn || tried ? AppBorder.strong : AppBorder.hairline),
+      label: '${cosmeticName(item)}. ${item.owned ? (worn ? t('ترتديه', 'Worn') : t('تملكه', 'Owned')) : locked ? unlockText(lock) : t('${appNumber(item.priceCoins)} عملة', '${item.priceCoins} coins')}',
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: on ? [BoxShadow(color: grape.color.withValues(alpha: 0.14), spreadRadius: AppSpace.xxs)] : null,
         ),
-        child: InkWell(
-          key: ValueKey('games.wardrobe.item.${item.key}'),
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          onTap: locked ? null : onTry,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.sm),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              Row(children: [
+        child: Material(
+          color: on ? grape.tint : (locked ? kit.well : c.cardBg),
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(color: on ? grape.color : c.divider, width: AppBorder.focus),
+          ),
+          child: InkWell(
+            key: ValueKey('games.wardrobe.item.${item.key}'),
+            borderRadius: radius,
+            onTap: locked ? null : onTry,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.sm + AppSpace.hair, AppSpace.xs, AppSpace.xs + AppSpace.hair),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
                 Container(
-                  width: AppTouch.min,
-                  height: AppTouch.min,
+                  width: box,
+                  height: box,
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Color.alphaBlend(accent.withValues(alpha: locked ? 0.06 : 0.16), c.cardBg),
-                    border: kids ? Border.all(color: accent, width: AppBorder.strong) : null,
+                    borderRadius: BorderRadius.circular(phone ? AppRadius.nav : AppRadius.cardWide - AppSpace.xxs),
+                    color: locked ? kit.track : tone.tint,
                   ),
-                  child: Icon(locked ? Icons.lock_rounded : slotIcon(item.slot), color: locked ? c.textMedium : accent, size: AppIconSize.lg),
+                  child: Icon(locked ? Icons.lock_rounded : slotIcon(item.slot), color: locked ? c.textMedium : tone.ink, size: box * 0.48),
                 ),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(cosmeticName(item), style: AppType.row(context), maxLines: 2, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: AppSpace.xxs),
-                    _Status(item: item, worn: worn, locked: locked, theme: theme),
-                  ]),
-                ),
+                const SizedBox(height: AppSpace.xs),
+                Text(cosmeticName(item),
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.label(context).copyWith(color: locked ? c.textMedium : c.textDark, fontWeight: FontWeight.w700)),
+                const SizedBox(height: AppSpace.hair),
+                _Status(item: item, worn: worn, locked: locked, coins: coins),
+                if (action != null) ...[const SizedBox(height: AppSpace.xs), action],
               ]),
-              if (item.owned || !locked) ...[const SizedBox(height: AppSpace.sm), action],
-            ]),
+            ),
           ),
         ),
       ),
@@ -614,24 +674,29 @@ class _ItemCard extends StatelessWidget {
 }
 
 class _Status extends StatelessWidget {
-  const _Status({required this.item, required this.worn, required this.locked, required this.theme});
+  const _Status({required this.item, required this.worn, required this.locked, required this.coins});
   final V4CosmeticItem item;
   final bool worn, locked;
-  final AgeTheme theme;
+  final int coins;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final kit = c.kit;
+    TextStyle tone(Color color) => AppType.meta(context).copyWith(color: color, fontWeight: FontWeight.w700);
+    Text line(String s, Color color) => Text(s, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: tone(color));
     if (item.owned) {
-      return Text(worn ? t('ترتديه الآن', 'Wearing it') : t('في خزانتك', 'In your wardrobe'), style: AppType.meta(context).copyWith(color: worn ? theme.palette.accent : c.textMedium));
+      return worn ? line(t('تلبسه الآن', 'Wearing it'), kit.accent(AppAccent.grape).ink) : line(t('عندك', 'You have it'), kit.accent(AppAccent.mint).ink);
     }
-    if (locked) {
-      return Text(unlockText(item.locked!), style: AppType.meta(context).copyWith(color: c.textMedium));
+    if (locked) return line(unlockText(item.locked!), kit.warmTone.ink);
+    if (coins < item.priceCoins) {
+      final need = item.priceCoins - coins;
+      return line(t('تحتاج ${appNumber(need)} أخرى', 'Need $need more'), c.textMedium);
     }
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(Icons.monetization_on_rounded, size: AppIconSize.sm, color: theme.palette.gold),
+      Icon(Icons.toll_outlined, size: AppIconSize.sm, color: kit.accent(AppAccent.sun).ink),
       const SizedBox(width: AppSpace.xxs),
-      Text('${item.priceCoins}', style: AppType.meta(context)),
+      Flexible(child: Text(appNumber(item.priceCoins), style: tone(c.textDark))),
     ]);
   }
 }
@@ -652,6 +717,7 @@ class WardrobeShowroom extends StatefulWidget {
     this.wide = false,
     this.gutter = AppSpace.md,
     this.height = double.infinity,
+    this.embedded = false,
     this.onBuy,
     this.onEquip,
   });
@@ -668,6 +734,9 @@ class WardrobeShowroom extends StatefulWidget {
   final Widget tabs;
   final bool busy, wide;
   final double gutter, height;
+
+  /// Inside the wardrobe's items card (a scrolling page): no list of its own, the tabs on top.
+  final bool embedded;
 
   /// [onEquip] with the worn vehicle takes it off (= back to the city car).
   final ValueChanged<V4CosmeticItem>? onBuy, onEquip;
@@ -765,6 +834,19 @@ class _WardrobeShowroomState extends State<WardrobeShowroom> with SingleTickerPr
       child: _stage(context, cars, car, stageH),
     );
     final panel = _panel(context, cars, car);
+    if (widget.embedded) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        widget.tabs,
+        const SizedBox(height: AppSpace.md),
+        if (widget.wide)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(flex: 6, child: stage),
+            const SizedBox(width: AppSpace.lg),
+            Expanded(flex: 5, child: panel),
+          ])
+        else ...[stage, const SizedBox(height: AppSpace.md), panel],
+      ]);
+    }
     if (widget.wide) {
       return Padding(
         padding: EdgeInsets.fromLTRB(widget.gutter, AppSpace.md, widget.gutter, AppSpace.md),
