@@ -23,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
@@ -128,7 +129,7 @@ class AdmQueueRow extends StatelessWidget {
                   constraints: const BoxConstraints(maxWidth: AppSpace.xxxl),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(appCompactNumber(n), style: AppType.figure(context).copyWith(color: c.textDark)),
+                    child: Text(appNumber(n), style: AppType.figure(context).copyWith(color: c.textDark)),
                   ),
                 ),
               ],
