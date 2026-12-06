@@ -87,6 +87,9 @@ void main() {
   testWidgets('t2 cert requests', (t) => render(t, 'cert_requests', () => const CertificateRequestsScreen()));
   testWidgets('t2 cert designs', (t) => render(t, 'cert_designs', () => const CertificateDesignsScreen()));
   testWidgets('t2 ads', (t) => render(t, 'ads', () => const TeacherAdsPage()));
+  // the new-ad side sheet (Tea2Money adnew), over the ads page at the screen's size
+  testWidgets('t2 ad new',
+      (t) => render(t, 'adnew', () => const TeacherAdsPage(), grow: false, routes: {'GET /api/v1/teacher/ads/quote': (_) => {'cost': 210, 'days': 14}, 'GET /api/v1/ads/course-options': (_) => {'items': [{'id': 41, 'title': 'تحصيلي رياضيات'}]}}, act: (t) => tap(t, 'teacher_ads.new')));
   testWidgets('t2 store', (t) => render(t, 'store', () => const StoreManagePage()));
   testWidgets('t2 teach hub', (t) => render(t, 'teach_hub', () => const TeacherHubPage()));
   testWidgets('t2 quran', (t) => render(t, 'quran', () => const QuranTeacherHubPage()));

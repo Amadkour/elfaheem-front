@@ -222,7 +222,8 @@ class _HeroChip extends StatelessWidget {
   }
 }
 
-/// A tinted shortcut card: its accent's icon well, the title, one line, and an optional pill on the end corner.
+/// A saturated shortcut card (Tea2Account): the accent's gradient, a soft disc at the bottom corner, a glass icon
+/// well, the title, one line, and an optional white pill on the top-end corner.
 class T2bShortcutCard extends StatelessWidget {
   const T2bShortcutCard({super.key, required this.item});
 
@@ -230,30 +231,79 @@ class T2bShortcutCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = context.colors.kit.accent(item.accent);
+    final c = context.colors;
+    final fill = c.kit.accent(item.accent).color;
+    final ink = appInkOnFill(context, fill);
     final badge = item.badge;
+    final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
     Widget card = Semantics(
       button: true,
       label: [item.title, ?item.meta, ?badge].join(', '),
       excludeSemantics: true,
-      child: AppCard(
+      child: Material(
         key: ValueKey('profile.shortcut.${item.id}'),
-        variant: AppCardVariant.tint,
-        tone: tone,
-        onTap: item.onTap,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            AppIconBox(icon: item.icon, tone: tone, solid: true),
-            const Spacer(),
-            if (badge != null) Flexible(child: AppStatusBadge(label: appDigits(badge), dense: true)),
-          ]),
-          const SizedBox(height: AppSpace.sm),
-          Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
-          if (item.meta != null) ...[
-            const SizedBox(height: AppSpace.xxs),
-            Text(appDigits(item.meta!), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-          ],
-        ]),
+        color: Colors.transparent,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+              colors: [fill, Color.lerp(fill, c.kit.deep, .25)!],
+            ),
+          ),
+          child: InkWell(
+            onTap: item.onTap,
+            child: Stack(children: [
+              PositionedDirectional(
+                start: -AppSpace.xl,
+                bottom: -AppSpace.xl,
+                child: ExcludeSemantics(
+                  child: Container(
+                    width: AppSpace.xxxl * 2,
+                    height: AppSpace.xxxl * 2,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: ink.withValues(alpha: .1)),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpace.md),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Container(
+                      width: AppTouch.min,
+                      height: AppTouch.min,
+                      decoration: BoxDecoration(color: ink.withValues(alpha: .2), borderRadius: BorderRadius.circular(AppRadius.tile)),
+                      child: Icon(item.icon, size: AppIconSize.md, color: ink),
+                    ),
+                    const Spacer(),
+                    if (badge != null)
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+                          decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                          child: Text(appDigits(badge),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                  ]),
+                  const SizedBox(height: AppSpace.sm),
+                  Text(item.title,
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
+                  if (item.meta != null) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    Text(appDigits(item.meta!),
+                        maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: ink.withValues(alpha: .85))),
+                  ],
+                ]),
+              ),
+            ]),
+          ),
+        ),
       ),
     );
     if (item.featureKey != null) card = ParentComponent(featureKey: item.featureKey!, child: card);

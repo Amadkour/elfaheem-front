@@ -14,6 +14,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart' show currencySymbolFor;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -41,8 +43,8 @@ AppTone storeOrderTone(String status) => switch (status) {
 
 /// "120 EGP" (the price as entered) and the points price when set.
 String storePriceLine(StoreManageItem it) {
-  final cash = it.basePrice <= 0 ? t('مجاني', 'Free') : money(it.basePrice, it.currency.isEmpty ? null : it.currency);
-  return it.pointsPrice == null ? cash : '$cash · ${t('${it.pointsPrice} نقطة', '${it.pointsPrice} points')}';
+  final cash = it.basePrice <= 0 ? t('مجاني', 'Free') : money(it.basePrice, currencySymbolFor(it.currency));
+  return appDigits(it.pointsPrice == null ? cash : '$cash · ${t('${it.pointsPrice} نقطة', '${it.pointsPrice} points')}');
 }
 
 class StoreItemStatusBadge extends StatelessWidget {
@@ -93,7 +95,7 @@ class StoreItemCard extends StatelessWidget {
       storeKindLabel(item.kind),
       storePriceLine(item),
       if (item.salesCount > 0) t('${item.salesCount} مبيعات', '${item.salesCount} sales'),
-    ].join(' · ');
+    ].map(appDigits).join(' · ');
     return AppCard(
       highlight: selected,
       onTap: onTap,
@@ -148,8 +150,8 @@ class StoreItemsListBody extends StatelessWidget {
     int count(String s) => items.where((i) => i.status == s).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        EduChoiceChip(label: '${t('الكل', 'All')} (${items.length})', selected: status == null, onTap: () => onStatus(null)),
-        for (final s in kStoreStatuses) EduChoiceChip(label: '${storeStatusLabel(s)} (${count(s)})', selected: status == s, onTap: () => onStatus(s)),
+        EduChoiceChip(label: appDigits('${t('الكل', 'All')} (${items.length})'), selected: status == null, onTap: () => onStatus(null)),
+        for (final s in kStoreStatuses) EduChoiceChip(label: appDigits('${storeStatusLabel(s)} (${count(s)})'), selected: status == s, onTap: () => onStatus(s)),
       ]),
       AppSpace.gapMd,
       if (loading)

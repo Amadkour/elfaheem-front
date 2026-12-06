@@ -10,6 +10,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/admin/admin_common.dart'
@@ -23,7 +24,7 @@ import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:provider/provider.dart';
 
 /// An amount with the payout currency's mark when the server sent a currency ("8,420.50 ج.م"); none = the number.
-String _money(num v, String? code) => money(v, code == null ? null : currencySymbolFor(code));
+String _money(num v, String? code) => appDigits(money(v, code == null ? null : currencySymbolFor(code)));
 
 class TeacherPayoutsScreen extends StatelessWidget {
   const TeacherPayoutsScreen({super.key});
@@ -627,14 +628,24 @@ class _RequestFormState extends State<_RequestForm> {
       icon: Icons.payments_outlined,
       tone: AppTone.success,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.md),
-          decoration: BoxDecoration(color: ok.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
-          child: Row(children: [
-            Expanded(child: Text('admin_available_to_withdraw'.tr, style: AppType.label(context).copyWith(color: ok.ink))),
-            Text(_money(p.available, cur), style: AppType.figure(context).copyWith(color: ok.ink)),
-          ]),
-        ),
+        // the balance on a solid success band, as the reference's (ink on fill)
+        Builder(builder: (context) {
+          final onOk = appInkOnFill(context, ok.color);
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.md),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: [ok.color, Color.lerp(ok.color, c.kit.deep, .2)!]),
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+            ),
+            child: Row(children: [
+              Expanded(child: Text('admin_available_to_withdraw'.tr, style: AppType.label(context).copyWith(color: onOk))),
+              Text(_money(p.available, cur), style: AppType.figure(context).copyWith(color: onOk)),
+            ]),
+          );
+        }),
         const SizedBox(height: AppSpace.md),
         // the amount as typed with the currency mark at the field's end (Tea2Money withdraw), no steppers
         AppField(
@@ -653,7 +664,7 @@ class _RequestFormState extends State<_RequestForm> {
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (final q in picks)
             AppChip(
-              label: money(q),
+              label: appDigits(money(q)),
               selected: _amount.text == _plain(q),
               onTap: () => setState(() => _amount.text = _plain(q)),
             ),

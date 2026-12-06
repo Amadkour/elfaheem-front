@@ -42,6 +42,10 @@ import 'package:flutter_education_app/design/app_header.dart' show AppHeader;
 import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope, T2HeroScroll;
 import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2b_edit_side.dart';
+import 'package:flutter_education_app/features/admin/admin_models.dart' show payoutMethodLabel;
+import 'package:flutter_education_app/features/profile/teacher/payout/teacher_payout_provider.dart';
+import 'package:flutter_education_app/features/profile/teacher/payout/teacher_payouts_screen.dart' show TeacherPayoutsScreen;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_number_field.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppWidth, appConfirm;
@@ -82,11 +86,15 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
   // 0 = Personal Info, 1 = Documents (teachers only — students never see the tab bar)
   int _tab = 0;
 
+  /// A teacher's payout accounts, for the side card beside the form (the default one).
+  TeacherPayoutProvider? _payout;
+
   @override
   void initState() {
     super.initState();
     _p = context.read<ProfileProvider>();
     final auth = context.read<MyAuthProvider>();
+    if (widget.isTeacher) _payout = TeacherPayoutProvider()..load();
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // Opened straight from the avatar menu the profile provider may still be empty (or hold another account):
@@ -141,6 +149,7 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
     ]) {
       c.dispose();
     }
+    _payout?.dispose();
     super.dispose();
   }
 
@@ -300,7 +309,7 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
           appBar: AppHeader(title: 'update_account'.tr, actions: const [HelpInfoButton(pageId: 'account.edit')]),
           child: SafeArea(
             child: T2HeroScroll(
-              width: kit.AppWidth.form,
+              width: _tab == 0 ? kit.AppWidth.content : kit.AppWidth.form,
               hero: kit.AppHero(
                 title: 'update_account'.tr,
                 subtitle: 't2_edit_sub'.tr,
@@ -315,7 +324,7 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
                 ),
               ),
               children: [
-                ..._formArea(p, context.colors, switcher: false),
+                if (_tab == 0) _teacherColumns(p) else ..._formArea(p, context.colors, switcher: false),
               ],
             ),
           ),
@@ -350,6 +359,33 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
         ],
       ),
     ));
+  }
+
+  /// The teacher's personal tab: the form, and beside it (under it on a phone) the payout card and the note.
+  Widget _teacherColumns(ProfileProvider p) {
+    final payout = _payout;
+    final form = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _formArea(p, context.colors, switcher: false));
+    if (payout == null) return form;
+    final side = ListenableBuilder(
+      listenable: payout,
+      builder: (context, _) {
+        final a = payout.accounts.where((x) => x.isDefault).firstOrNull ?? payout.accounts.firstOrNull;
+        return T2bEditSide(
+          account: a == null ? null : (a.label ?? payoutMethodLabel(a.method), a.summary),
+          onManage: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TeacherPayoutsScreen())),
+        );
+      },
+    );
+    return LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth < 760) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [form, side]);
+      }
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: form),
+        const SizedBox(width: AppSpace.lg),
+        SizedBox(width: _heroWidth, child: side),
+      ]);
+    });
   }
 
   /// The student's fields (Stu2Profile screen=edit): full name, @username, phone, e-mail, birth date, then the bio

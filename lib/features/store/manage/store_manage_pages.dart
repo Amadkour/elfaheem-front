@@ -16,6 +16,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/design/app_image_cropper.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -73,6 +74,8 @@ class StoreItemsPaneState extends State<StoreItemsPane> {
       _loading = false;
       _error = err;
       if (page != null) _items = page.items;
+      // the teacher's page opens on its first item, so the editor beside the list is never an empty box
+      if (widget.teacherHero && _openId == null && !_creating && _items.isNotEmpty) _openId = _items.first.id;
     });
   }
 
@@ -120,9 +123,9 @@ class StoreItemsPaneState extends State<StoreItemsPane> {
           stats: _items.isEmpty
               ? const []
               : [
-                  AppHeroStat(value: '${_items.length}', label: t('عناصر', 'Items')),
-                  AppHeroStat(value: '$published', label: t('منشورة', 'Published')),
-                  AppHeroStat(value: '$sold', label: t('نسخة مباعة', 'Copies sold')),
+                  AppHeroStat(value: appNumber(_items.length), label: t('عناصر', 'Items')),
+                  AppHeroStat(value: appNumber(published), label: t('منشورة', 'Published')),
+                  AppHeroStat(value: appNumber(sold), label: t('نسخة مباعة', 'Copies sold')),
                 ],
         );
         final list = AppCard(
