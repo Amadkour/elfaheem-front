@@ -158,6 +158,7 @@ class _KidCodeScreenState extends State<KidCodeScreen> {
         title: title,
         subtitle: sub,
         glyph: glyph,
+        centered: true,
         glyphTone: tone,
         legalLinks: _step == KidCodeStep.pass,
         builder: (context, wide) => AppWipeSwitcher(
@@ -550,12 +551,11 @@ class KidCodeEntryTile extends StatelessWidget {
     final radius = BorderRadius.circular(AppRadius.tile);
     return AppJelly(
       wide: true,
-      child: Material(
+      child: CustomPaint(
+        foregroundPainter: _KidDashedEdge(Color.lerp(set.tint, set.a, .45)!, AppRadius.tile),
+        child: Material(
         color: set.tint,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: Color.lerp(set.tint, set.a, .35)!, width: AppBorder.strong),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: radius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -582,6 +582,34 @@ class KidCodeEntryTile extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
+}
+
+/// The design's dashed edge of the parent-code tile.
+class _KidDashedEdge extends CustomPainter {
+  _KidDashedEdge(this.color, this.radius);
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const dash = 6.0, gap = 4.0;
+    final rect = (Offset.zero & size).deflate(AppBorder.hairline);
+    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.strong;
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += dash + gap) {
+        canvas.drawPath(m.extractPath(d, d + dash), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_KidDashedEdge old) => old.color != color || old.radius != radius;
 }

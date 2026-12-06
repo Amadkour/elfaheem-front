@@ -58,6 +58,7 @@ class AuthScaffold extends StatelessWidget {
     this.heroSubtitle,
     this.glyph,
     this.glyphTone,
+    this.centered = false,
   });
 
   /// Builds the page content. It is called again whenever the language changes,
@@ -93,6 +94,9 @@ class AuthScaffold extends StatelessWidget {
   final IconData? glyph;
   final KitTone? glyphTone;
 
+  /// The card's heading and line centred (the design's kid-code screens) even without a glyph.
+  final bool centered;
+
   @override
   Widget build(BuildContext context) {
     return Consumer<LangProvider>(
@@ -110,6 +114,7 @@ class AuthScaffold extends StatelessWidget {
           heroSubtitle: heroSubtitle,
           glyph: glyph,
           glyphTone: glyphTone,
+          centered: centered,
           actions: (onHero) => AuthSwitches(onHero: onHero),
           body: builder,
           footer: legalLinks ? const LegalLinksRow() : null,
@@ -138,6 +143,7 @@ class AuthLayout extends StatelessWidget {
     this.heroSubtitle,
     this.glyph,
     this.glyphTone,
+    this.centered = false,
   });
 
   final AuthBodyBuilder body;
@@ -157,6 +163,7 @@ class AuthLayout extends StatelessWidget {
   final String? heroSubtitle;
   final IconData? glyph;
   final KitTone? glyphTone;
+  final bool centered;
 
   /// The hero line: [heroTitle], else the page title (then the card shows no second heading).
   String get _heroLine => (heroTitle?.trim().isNotEmpty ?? false) ? heroTitle! : title;
@@ -187,6 +194,7 @@ class AuthLayout extends StatelessWidget {
         lead: !_cardHeading && header ? subtitle : null,
         glyph: glyph,
         glyphTone: glyphTone,
+        centered: centered,
         child: Builder(builder: (context) => body(context, wide)),
       );
 
@@ -515,8 +523,10 @@ class _AuthFormCard extends StatelessWidget {
     this.lead,
     this.glyph,
     this.glyphTone,
+    this.centered = false,
   });
 
+  final bool centered;
   final String title;
   final String? subtitle;
   final bool heading;
@@ -530,7 +540,7 @@ class _AuthFormCard extends StatelessWidget {
     final c = context.colors;
     final w = MediaQuery.sizeOf(context).width;
     final wide = w >= Breakpoints.mobile;
-    final centred = glyph != null;
+    final centred = glyph != null || centered;
     final align = centred ? CrossAxisAlignment.center : CrossAxisAlignment.start;
     final textAlign = centred ? TextAlign.center : TextAlign.start;
     return Container(
@@ -551,7 +561,7 @@ class _AuthFormCard extends StatelessWidget {
           if (heading) ...[
             Semantics(
               header: true,
-              child: Text(title, textAlign: textAlign, style: AppType.pageTitle(context)),
+              child: Text(title, textAlign: textAlign, style: AppType.headline(context)),
             ),
             if (subtitle != null && subtitle!.isNotEmpty) ...[
               const SizedBox(height: AppSpace.xs),
