@@ -158,7 +158,7 @@ Widget _quran({bool empty = false}) => SdArea(
         total: empty ? 0 : 6,
         onOpen: (_) {},
         onProgress: () {},
-        progress: empty ? null : demoQuranProgress(demoQuranMeta()),
+        progress: demoQuranProgress(demoQuranMeta()),
         daily: demoSlState(),
         onDaily: () {},
         learnTabs: _tabs,

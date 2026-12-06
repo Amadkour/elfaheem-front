@@ -155,7 +155,7 @@ class SlDailyLessonsCard extends StatelessWidget {
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
     final tiles = [
       for (final k in shown)
-        _SubjectTile(
+        SlSubjectTile(
           key: ValueKey('sl.daily.$k'),
           subject: k,
           progress: s.progress.perSubject[k] ?? const SlSubjectProgress(),
@@ -207,8 +207,8 @@ class SlDailyLessonsCard extends StatelessWidget {
   }
 }
 
-class _SubjectTile extends StatelessWidget {
-  const _SubjectTile({super.key, required this.subject, required this.progress, this.onTap});
+class SlSubjectTile extends StatelessWidget {
+  const SlSubjectTile({super.key, required this.subject, required this.progress, this.onTap});
 
   final String subject;
   final SlSubjectProgress progress;
@@ -325,5 +325,32 @@ class SlNahwTodayCard extends StatelessWidget {
               go,
             ]),
     );
+  }
+}
+
+/// The subject tiles of the daily page's progress card: one ring tile per subject (three across when wide, stacked on
+/// a phone), the same tiles as the Quran tab's daily card.
+class SlSubjectGrid extends StatelessWidget {
+  const SlSubjectGrid({super.key, required this.progress, required this.subjects});
+
+  final SlProgress progress;
+  final List<String> subjects;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    final tiles = [
+      for (final k in subjects) SlSubjectTile(subject: k, progress: progress.perSubject[k] ?? const SlSubjectProgress()),
+    ];
+    if (wide) {
+      return IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < tiles.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(child: tiles[i])],
+        ]),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (var i = 0; i < tiles.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.xs), tiles[i]],
+    ]);
   }
 }

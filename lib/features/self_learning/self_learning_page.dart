@@ -15,7 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
-import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/design/app_responsive.dart' show AppWidthBox, Breakpoints;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -23,7 +23,7 @@ import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'sl_api.dart';
-import 'sl_daily_cards.dart' show SlStreakPill, slStreakText;
+import 'sl_daily_cards.dart' show SlStreakPill, SlSubjectGrid, slStreakText;
 import 'sl_models.dart';
 import 'sl_review_session.dart';
 import 'sl_store.dart';
@@ -387,6 +387,19 @@ class _SlDailyViewState extends State<SlDailyView> {
     return all <= 0 ? 0 : (p.learned / all).clamp(0.0, 1.0);
   }
 
+  /// The open subject tab: the picked one, else the first subject that has something today (null: one subject or none, no tabs).
+  String? _effective(SlState s, List<String> subjects) {
+    if (subjects.length < 2) return null;
+    if (_subject != null && subjects.contains(_subject)) return _subject;
+    for (final x in subjects) {
+      if (s.forSubjects({x}).lessons.isNotEmpty) return x;
+    }
+    for (final x in subjects) {
+      if (s.forSubjects({x}).reviews.isNotEmpty) return x;
+    }
+    return subjects.first;
+  }
+
   Widget _hero(BuildContext context, SlState s, List<String> subjects) {
     final c = context.colors;
     final v = _share(s.progress);
@@ -428,9 +441,9 @@ class _SlDailyViewState extends State<SlDailyView> {
           : AppTabs(
               key: const ValueKey('sl.subjects'),
               expand: true,
-              items: [AppTabItem(t('الكل', 'All')), for (final x in subjects) AppTabItem(slSubjectLabel(x))],
-              index: _subject == null ? 0 : subjects.indexOf(_subject!) + 1,
-              onChanged: (i) => setState(() => _subject = i == 0 ? null : subjects[i - 1]),
+              items: [for (final x in subjects) AppTabItem(slSubjectLabel(x))],
+              index: subjects.indexOf(_effective(s, subjects) ?? subjects.first),
+              onChanged: (i) => setState(() => _subject = subjects[i]),
             ),
     );
   }
@@ -575,12 +588,11 @@ class _SlDailyViewState extends State<SlDailyView> {
       ]);
       return _framed(_hero(context, s, subjects), cards);
     }
-    final view = s.forSubjects(_subject == null ? null : {_subject!});
+    final eff = _effective(s, subjects);
+    final view = s.forSubjects(eff == null ? null : {eff});
     final reviews = [for (final r in view.reviews) if (r.question?.valid == true) r];
     if (_reviewing) {
-      cards.add(AppCard(
-        padding: AppSpace.card,
-        child: SlReviewRunner(
+      cards.add(SlReviewRunner(
           items: _round,
           submit: widget.submit,
           onReviewed: (item, right) {
@@ -592,7 +604,7 @@ class _SlDailyViewState extends State<SlDailyView> {
           },
           done: _doneCard(context, s.progress.streakDays),
         ),
-      ));
+      );
     } else {
       if (view.lessons.isEmpty && reviews.isEmpty) {
         cards.add(AppCard(
@@ -645,12 +657,14 @@ class _SlDailyViewState extends State<SlDailyView> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(t('تقدّمي', 'My progress'), style: AppType.section(context)),
         AppSpace.gapSm,
-        SlProgressRing(progress: s.progress),
-        AppSpace.gapMd,
-        SlSubjectBars(progress: s.progress, subjects: subjects),
+        SlSubjectGrid(progress: s.progress, subjects: subjects),
       ]),
     ));
     cards.add(settings);
+    // Stu2Quran mode=review: the round stands alone on the page, no hero
+    if (_reviewing) {
+      return ListView(padding: const EdgeInsets.symmetric(vertical: AppSpace.xl), children: [AppWidthBox(width: AppWidth.reading, child: cards.first)]);
+    }
     return _framed(_hero(context, s, subjects), cards);
   }
 }

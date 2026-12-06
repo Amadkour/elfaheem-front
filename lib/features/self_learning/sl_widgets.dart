@@ -167,6 +167,7 @@ class SlLessonCard extends StatelessWidget {
       index: index,
       child: AppCard(
         key: ValueKey('sl.lesson.${item.id}'),
+        variant: AppCardVariant.flat,
         padding: AppSpace.card,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [

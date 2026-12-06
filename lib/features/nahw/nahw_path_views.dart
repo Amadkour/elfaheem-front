@@ -420,7 +420,7 @@ class NahwResultCard extends StatelessWidget {
       NahwResultTier.mid => kit.accent(AppAccent.sun),
       NahwResultTier.low => kit.hotTone,
     };
-    final ink = appInkOn(context, tone.ink, c.cardBg);
+    final ink = tier == NahwResultTier.low ? appInk(context, c.danger) : appInkOn(context, tone.ink, c.cardBg);
     final (head, line) = switch (tier) {
       NahwResultTier.high => ('s7q_res_high'.tr, 's7q_res_high_msg'.tr),
       NahwResultTier.mid => ('s7q_res_mid'.tr, 's7q_res_mid_msg'.tr),

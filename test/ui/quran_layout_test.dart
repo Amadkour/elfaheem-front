@@ -119,7 +119,7 @@ void main() {
       tester,
       () => QuranProgressView(meta: meta, progress: const QuranProgress(), mine: false),
       act: (tester) async {
-        await _tapVisible(tester, const ValueKey('quran.surahs.all'));
+        await _tapVisible(tester, const ValueKey('quran.juz.1'));
       },
     );
   });

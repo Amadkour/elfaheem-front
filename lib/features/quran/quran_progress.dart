@@ -6,7 +6,7 @@
 //   QuranProgressPage.child     GET /api/v1/parent/children/{id}/quran/progress (a linked child; read only)
 //
 //   QuranProgressView  plain values (test/ui/quran_layout_test.dart): the hero (one ring + three figures), the 30-juz
-//                      map (tap a juz → its surahs), the surah list (in progress / all) and the recent entries.
+//                      map (tap a juz → its surahs) and the recent entries.
 library;
 
 import 'package:flutter/material.dart';
@@ -186,8 +186,6 @@ class QuranProgressView extends StatefulWidget {
 }
 
 class _QuranProgressViewState extends State<QuranProgressView> {
-  bool _all = false;
-
   /// The juz whose surahs show under the grid (Stu2Quran screen=memo): the last one begun and not finished, else
   /// the first begun, else the first.
   late int _juz = _startJuz();
@@ -209,9 +207,6 @@ class _QuranProgressViewState extends State<QuranProgressView> {
     final c = context.colors;
     final k = c.kit;
     final m = widget.meta, p = widget.progress;
-    final surahs = _all
-            ? m.surahs
-            : [for (final s in m.surahs) if ((p.surahs[s.number]?.memorized ?? 0) > 0) s];
     final juzSurahs = m.surahsInJuz(_juz);
     final juzPct = p.juz[_juz] ?? 0;
     Widget legend(Color fill, String label, {Color? edge}) => Row(mainAxisSize: MainAxisSize.min, children: [
@@ -231,7 +226,7 @@ class _QuranProgressViewState extends State<QuranProgressView> {
       title: t('الأجزاء', 'Juz'),
       action: Align(
         alignment: AlignmentDirectional.centerEnd,
-        child: Text(t('اختر جزء تشوف سوره', 'Pick a juz to see its surahs'), style: AppType.meta(context)),
+        child: Text(t('اختر جزءًا لترى سوره', 'Pick a juz to see its surahs'), style: AppType.meta(context)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         LayoutBuilder(builder: (context, box) {
@@ -275,39 +270,6 @@ class _QuranProgressViewState extends State<QuranProgressView> {
     final cards = <Widget>[
       juzCard,
       AppCard(
-        title: t('السور', 'Surahs'),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            AppChoiceChip(
-              key: const ValueKey('quran.surahs.progress'),
-              label: t('قيد الحفظ', 'In progress'),
-              selected: !_all,
-              onTap: () => setState(() => _all = false),
-            ),
-            AppChoiceChip(
-              key: const ValueKey('quran.surahs.all'),
-              label: t('كل السور', 'All surahs'),
-              selected: _all,
-              onTap: () => setState(() => _all = true),
-            ),
-          ]),
-          const SizedBox(height: AppSpace.sm),
-          if (surahs.isEmpty)
-            AppEmpty(
-              icon: Icons.menu_book_rounded,
-              title: widget.mine ? t('لم تبدأ الحفظ بعد', 'You have not started yet') : t('لا حفظ مسجّل بعد', 'Nothing memorized yet'),
-              message: t('ما يُسجَّل من حفظ يظهر هنا سورةً سورة.', 'Recorded memorization shows here, surah by surah.'),
-              actionLabel: _all ? null : t('اعرض كل السور', 'Show every surah'),
-              onAction: _all ? null : () => setState(() => _all = true),
-            )
-          else
-            for (var i = 0; i < surahs.length; i++) ...[
-              if (i > 0) Divider(height: AppBorder.hairline, color: c.divider),
-              _SurahRow(surah: surahs[i], progress: p.surahs[surahs[i].number]),
-            ],
-        ]),
-      ),
-      AppCard(
         title: t('آخر ما سُجّل', 'Recent entries'),
         child: p.recent.isEmpty
             ? Text(t('لا تسجيلات بعد.', 'No entries yet.'), style: AppType.body(context).copyWith(color: c.textMedium))
@@ -345,7 +307,7 @@ class _QuranProgressViewState extends State<QuranProgressView> {
       ],
     );
     final wideCols = MediaQuery.sizeOf(context).width >= Breakpoints.contentMax;
-    final ordered = wideCols ? [Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 3, child: cards[0]), const SizedBox(width: AppSpace.md), Expanded(flex: 2, child: cards[2])]), cards[1]] : cards;
+    final ordered = wideCols ? [Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 3, child: cards[0]), const SizedBox(width: AppSpace.md), Expanded(flex: 2, child: cards[1])])] : cards;
     final list = ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
       AppHeroOverlap(
         hero: hero,
@@ -499,52 +461,6 @@ class _JuzTile extends StatelessWidget {
               child: ExcludeSemantics(
                 child: Text(appDigits('$juz'), style: AppType.bodyStrong(context).copyWith(color: done ? c.onHero : c.textDark)),
               ),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _SurahRow extends StatelessWidget {
-  const _SurahRow({required this.surah, this.progress});
-
-  final QuranSurah surah;
-  final QuranSurahProgress? progress;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final mem = progress?.memorized ?? 0;
-    final total = progress?.total ?? surah.ayahs;
-    final done = total > 0 && mem >= total;
-    return Semantics(
-      label: '${surah.name}: $mem / $total',
-      child: ExcludeSemantics(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-          child: Row(children: [
-            Container(
-              width: AppTouch.min * 0.75,
-              height: AppTouch.min * 0.75,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: done ? c.primaryFill : c.inputBg, shape: BoxShape.circle),
-              child: Text(appNumber(surah.number), style: AppType.label(context).copyWith(color: done ? c.onHero : c.textDark)),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                Row(children: [
-                  Expanded(
-                    child: Text(surah.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
-                  ),
-                  const SizedBox(width: AppSpace.xs),
-                  Text('${appNumber(mem)} / ${appNumber(total)}', style: AppType.meta(context).copyWith(color: c.textMedium)),
-                ]),
-                const SizedBox(height: AppSpace.xxs),
-                AppProgressBar(value: mem.toDouble(), max: total <= 0 ? 1 : total.toDouble(), height: AppSpace.xxs, color: c.primary),
-              ]),
             ),
           ]),
         ),

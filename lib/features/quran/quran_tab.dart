@@ -680,6 +680,30 @@ class _QuranFilterSheetState extends State<_QuranFilterSheet> {
 
 /// One teacher (Stu2Quran's `.qr-tc`): the initial disc, the name, "Verified", the ijazah line; the goal and session
 /// tags; the lowest program price at the start and "Profile" at the end (or why it is not open).
+/// The teacher's initial on a filled circle whose colour follows the id (Stu2Quran: each card its own tone).
+class _TeacherInitial extends StatelessWidget {
+  const _TeacherInitial({required this.name, required this.id});
+
+  final String name;
+  final int id;
+
+  static const _tones = [AppAccent.mint, AppAccent.sky, AppAccent.sun, AppAccent.grape, AppAccent.pink];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = c.kit.accent(_tones[id.abs() % _tones.length]);
+    return Container(
+      width: AppDashSize.avatarSm,
+      height: AppDashSize.avatarSm,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: tone.color),
+      child: Text(name.trim().isEmpty ? '?' : name.trim().characters.first,
+          style: AppType.bodyStrong(context).copyWith(fontSize: AppDashSize.avatarSm * 0.42, color: c.onHero)),
+    );
+  }
+}
+
 class QuranTeacherCard extends StatelessWidget {
   const QuranTeacherCard({super.key, required this.teacher, this.onTap});
 
@@ -728,7 +752,9 @@ class QuranTeacherCard extends StatelessWidget {
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          AppAvatar(name: teacherInitialName(tr.name), url: tr.avatarUrl, size: AppDashSize.avatarSm),
+          (tr.avatarUrl ?? '').isNotEmpty
+              ? AppAvatar(name: teacherInitialName(tr.name), url: tr.avatarUrl, size: AppDashSize.avatarSm)
+              : _TeacherInitial(name: teacherInitialName(tr.name), id: tr.userId),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

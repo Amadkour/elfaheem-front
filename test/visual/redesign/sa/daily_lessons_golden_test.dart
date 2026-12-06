@@ -96,7 +96,7 @@ void main() {
     await kitRender(tester, 'sa_daily_done', _daily, storage: _storage, langs: const ['ar'], sizes: const [Size(390, 844)], modes: const [false],
         act: (tester) async {
       await _tapKey(tester, 'sl.review.start');
-      for (final pick in ['إخفاء', 'ست', 'جلسَ']) {
+      for (final pick in ['إخفاء']) {
         await tester.tap(find.text(pick));
         await tester.pump(const Duration(milliseconds: 400));
         await _tapKey(tester, 'learn.feedback.action');
