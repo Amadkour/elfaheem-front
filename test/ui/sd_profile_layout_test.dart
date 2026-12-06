@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
+import 'package:flutter_education_app/features/profile/security_devices_card.dart';
 import 'package:flutter_education_app/features/profile/student_profile_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -57,5 +58,19 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('profile.shortcut.0')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the security devices card lays out (rows, loading, failed, empty)', (tester) async {
+    for (final rows in <List<SecDeviceRow>?>[
+      [
+        SecDeviceRow(name: 'iPhone, $_longEn', sub: '203.0.113.200 · $_longAr', phone: true, here: true),
+        SecDeviceRow(name: 'Windows, Chrome', sub: '203.0.113.7', phone: false),
+      ],
+      null,
+      const [],
+    ]) {
+      await expectNoLayoutErrors(tester, () => SdArea(area: AppArea.me, child: Padding(padding: const EdgeInsets.all(16), child: SecDevicesView(rows: rows))));
+    }
+    await expectNoLayoutErrors(tester, () => SdArea(area: AppArea.me, child: const Padding(padding: EdgeInsets.all(16), child: SecDevicesView(rows: null, failed: true))));
   });
 }

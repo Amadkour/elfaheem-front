@@ -14,6 +14,8 @@ library;
 import 'package:flutter_education_app/features/auth/auth_shell.dart' show AuthLayout;
 import 'package:flutter_education_app/design/app_area.dart' show AppAccent;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/auth/mfa_entry.dart' show MfaSettingsEntry;
+import 'package:flutter_education_app/features/profile/security_devices_card.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/profile/profile_provider.dart';
 import 'package:flutter_education_app/utils/helpers.dart';
@@ -254,23 +256,43 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         hero: AppHero(title: 'sd_h_security'.tr, subtitle: 'sd_h_security_d'.tr),
         children: [
           LayoutBuilder(builder: (context, box) {
+            // the two-step and fingerprint rows and the devices (Stu2Profile screen=security): under the password card on a
+            // phone, beside it on a wide page
+            final security = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const _SecurityRowsCard(),
+              const SizedBox(height: AppSpace.md),
+              const SecDevicesCard(),
+            ]);
+            final password = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              pwCard,
+              const SizedBox(height: AppSpace.md),
+              rules,
+            ]);
             if (box.maxWidth < 760) {
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                pwCard,
+                password,
                 const SizedBox(height: AppSpace.md),
-                rules,
+                security,
               ]);
             }
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: pwCard),
+              Expanded(child: password),
               const SizedBox(width: AppSpace.lg),
-              Expanded(child: rules),
+              Expanded(child: security),
             ]);
           }),
         ],
       ),
     ));
   }
+}
+
+/// The two-step and fingerprint rows in one card (nothing while neither applies on this device).
+class _SecurityRowsCard extends StatelessWidget {
+  const _SecurityRowsCard();
+
+  @override
+  Widget build(BuildContext context) => const MfaSettingsEntry(rowsOnly: true, card: true);
 }
 
 /// The Account page's password card (Stu2Profile screen=security): "Change your password", the current and the new

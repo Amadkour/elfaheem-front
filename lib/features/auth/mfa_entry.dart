@@ -50,7 +50,10 @@ class BiometricRowState {
 /// "Security" group from plain values: the MFA row (when [status] says the account may use MFA) and the fingerprint
 /// sign-in switch (when [biometric] is given: this phone supports it).
 class MfaSecurityGroup extends StatelessWidget {
-  const MfaSecurityGroup({super.key, this.status, this.onTap, this.biometric, this.onBiometricChanged, this.rowsOnly = false});
+  const MfaSecurityGroup({super.key, this.status, this.onTap, this.biometric, this.onBiometricChanged, this.rowsOnly = false, this.card = false});
+
+  /// With [rowsOnly]: the rows in one card of their own (the student's Security page).
+  final bool card;
 
   /// Only the rows, no "Security" heading or card: they join a section of the page around them (the profile's
   /// "Security & account" card, D-714).
@@ -108,9 +111,10 @@ class MfaSecurityGroup extends StatelessWidget {
         ),
     ];
     if (rowsOnly) {
-      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      final list = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < rows.length; i++) i == 0 ? rows[i] : AppSettingsRule(child: rows[i]),
       ]);
+      return card ? AppCard(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: list) : list;
     }
     return AppSettingsGroup(title: t('الأمان', 'Security'), icon: Icons.shield_rounded, children: rows);
   }
@@ -119,7 +123,10 @@ class MfaSecurityGroup extends StatelessWidget {
 /// Loads the caller's MFA status and this phone's fingerprint support, and shows [MfaSecurityGroup] (followed by
 /// [gap]) when either row applies; nothing otherwise, also while loading or when the status cannot be read.
 class MfaSettingsEntry extends StatefulWidget {
-  const MfaSettingsEntry({super.key, this.api, this.gap = 20, this.padding = EdgeInsets.zero, this.rowsOnly = false});
+  const MfaSettingsEntry({super.key, this.api, this.gap = 20, this.padding = EdgeInsets.zero, this.rowsOnly = false, this.card = false});
+
+  /// With [rowsOnly]: the rows in one card of their own.
+  final bool card;
 
   /// The rows only (see [MfaSecurityGroup.rowsOnly]); [gap] and [padding] are not used then.
   final bool rowsOnly;
@@ -221,6 +228,7 @@ class _MfaSettingsEntryState extends State<MfaSettingsEntry> {
     if (widget.rowsOnly) {
       return MfaSecurityGroup(
         rowsOnly: true,
+        card: widget.card,
         status: showMfa ? s : null,
         onTap: _open,
         biometric: showBio ? BiometricRowState(kind: _bio.kind, on: _bio.record?.userId == userId, busy: _bioBusy) : null,
