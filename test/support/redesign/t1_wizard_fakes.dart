@@ -1,4 +1,4 @@
-// Redesign group T1, the course wizard: demo data from docs/redesign/CAST.md (أ. ماجد الشهري, his maths group) on top of
+// Redesign group T1, the course wizard: demo data from docs/redesign/CAST.md (أ. كريم منصور, his maths group) on top of
 // FakeApi, for the layout tests and the review renders of lib/features/courses/teacher/course_form_screen.dart.
 import 'dart:convert';
 import 'dart:io';
@@ -31,7 +31,7 @@ Map<String, dynamic> t1WizardCourseJson() => {
       'price_yearly': 450.0,
       'price_six_months': 260.0,
       'price_monthly': 85.0,
-      'currency': 'SAR',
+      'currency': 'EGP',
       'category': {'id': 1, 'name_ar': 'الرياضيات', 'name_en': 'Maths'},
       'students_count': 8,
       'default_price_plan_index': 0,
@@ -41,10 +41,10 @@ Map<String, dynamic> t1WizardCourseJson() => {
       'is_published': false,
       'expected_hours': 36.0,
       'delivery_mode': 'both',
-      'country_code': 'SA',
+      'country_code': 'EG',
       'subject': {'id': 3, 'name_ar': 'الرياضيات', 'name_en': 'Mathematics'},
       'area': {'id': 6, 'name_ar': 'مدينة نصر', 'name_en': 'Nasr City', 'parent': {'id': 5, 'name_ar': 'القاهرة', 'name_en': 'Cairo', 'parent': null}},
-      'address': 'Al-Yasmin district',
+      'address': 'مركز النور التعليمي، شارع عباس العقاد، الدور الثاني',
       'certificates': [
         {'id': 1, 'title': 'شهادة إتمام الدورة'}
       ],
@@ -86,7 +86,7 @@ FakeApi t1WizardApi({Map<String, FakeHandler>? extra}) {
     'GET /api/v1/my-courses': (_) => {
           'items': [
             {'id': 42, 'name_ar': 'الرياضيات ٣ ثانوي، مجموعة ب', 'name_en': 'Math Grade 12, Group B'},
-            {'id': 43, 'name_ar': 'تحصيلي رياضيات', 'name_en': 'Tahsili maths'},
+            {'id': 43, 'name_ar': 'مراجعة الرياضيات', 'name_en': 'Maths revision'},
           ],
           'total': 2,
         },
