@@ -354,6 +354,7 @@
  "profile.help_group",
  "profile.historical_payment",
  "profile.logout",
+ "profile.map_picker",
  "profile.mfa",
  "profile.my_ads",
  "profile.my_certificates",

@@ -29655,5 +29655,10 @@
   "sa_register_more": {"en": "More details (optional)", "ar": "تفاصيل أخرى (اختيارية)"},
   "sa_register_less": {"en": "Fewer details", "ar": "إخفاء التفاصيل"},
   "admin_cat_stages": {"en": "Offered at these stages", "ar": "تُعرض لهذه المراحل"},
-  "admin_cat_stages_hint": {"en": "Leave all unselected to offer it at every stage.", "ar": "اترك الكل بلا تحديد لتُعرض في كل المراحل."}
+  "admin_cat_stages_hint": {"en": "Leave all unselected to offer it at every stage.", "ar": "اترك الكل بلا تحديد لتُعرض في كل المراحل."},
+  "p6_vod_shrink": {"en": "Exit full screen", "ar": "صغّر الشاشة"},
+  "p6_vod_captions": {"en": "Captions", "ar": "الترجمة المكتوبة"},
+  "p6_vod_next": {"en": "Next lecture", "ar": "المحاضرة التالية"},
+  "p6_vod_mute": {"en": "Mute", "ar": "كتم الصوت"},
+  "p6_vod_rotate": {"en": "Auto-rotate", "ar": "تدوير الشاشة تلقائيًا"}
 }
