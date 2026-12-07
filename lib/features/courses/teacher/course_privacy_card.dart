@@ -84,7 +84,7 @@ class _CoursePrivacyCardState extends State<CoursePrivacyCard> {
     return Container(
       padding: AppSpace.card,
       decoration: BoxDecoration(
-        color: c.inputBg,
+        color: Color.lerp(c.cardBg, set.tint, .35),
         borderRadius: BorderRadius.circular(AppRadius.tile),
         border: Border.all(color: set.a.withValues(alpha: 0.25), width: AppBorder.strong),
       ),
@@ -97,7 +97,7 @@ class _CoursePrivacyCardState extends State<CoursePrivacyCard> {
           runSpacing: AppSpace.sm,
           children: [
             Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('t1_wz_code'.tr, style: AppType.tileTitle(context)),
+              Text('t1_wz_code'.tr, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: AppSpace.xxs),
               Text('t1_wz_code_sub'.tr, style: AppType.meta(context)),
             ]),
@@ -106,8 +106,8 @@ class _CoursePrivacyCardState extends State<CoursePrivacyCard> {
         ),
         const SizedBox(height: AppSpace.sm),
         Wrap(alignment: WrapAlignment.end, spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
-          AppButton.secondary(key: const ValueKey('wizard.privacy.generate'), label: 'pc_generate'.tr, icon: Icons.autorenew_rounded, onPressed: _generate),
-          AppButton.primary(key: const ValueKey('wizard.privacy.copy'), label: 'pc_copy'.tr, icon: Icons.copy_rounded, onPressed: _copy),
+          AppButton.secondary(key: const ValueKey('wizard.privacy.generate'), label: 'pc_generate'.tr, icon: Icons.autorenew_rounded, size: AppButtonSize.sm, onPressed: _generate),
+          AppButton.primary(key: const ValueKey('wizard.privacy.copy'), label: 'pc_copy'.tr, icon: Icons.copy_rounded, size: AppButtonSize.sm, onPressed: _copy),
         ]),
       ]),
     );

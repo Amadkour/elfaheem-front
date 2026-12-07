@@ -1,5 +1,5 @@
 // VISUAL review renders of the redesigned T2 teacher pages (Tea2Analysis, Tea2Money, Tea2Account devices,
-// Tea2Certs, Tea2Teach): 390x844 and 1360x900, Arabic and English, light, CAST demo data
+// Tea2Certs; Tea2Teach is in t2_teach_golden_test.dart): 390x844 and 1360x900, Arabic and English, light, CAST demo data
 // (test/support/redesign/t2_fakes.dart). Compared by eye with D:/platform/redesign-ref/ref/teacher/*.png. Not a CI
 // suite.
 //
@@ -22,32 +22,15 @@ import 'package:flutter_education_app/features/certificates/designer/certificate
 import 'package:flutter_education_app/features/profile/teacher/payout/teacher_payouts_screen.dart';
 import 'package:flutter_education_app/features/profile/teacher/switch_device_requests/teacher_device_requests_provider.dart';
 import 'package:flutter_education_app/features/profile/teacher/switch_device_requests/teacher_device_requests_screen.dart';
-import 'package:flutter_education_app/features/quran/quran_teacher_hub.dart';
 import 'package:flutter_education_app/features/store/manage/store_manage_pages.dart';
-import 'package:flutter_education_app/features/teachers/teacher_onboarding.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import '../../../support/fake_api.dart';
 import '../../../support/redesign/t2_fakes.dart';
-import '../../../ui/teachers_models_test.dart' show packageJson, profileJson;
 import '../kit_golden_harness.dart';
 
 Map<String, FakeHandler> _extra() => {
-      'GET /api/v1/me/teacher-profile': (_) => {...profileJson(), 'name': 'أ. ماجد الشهري', 'subjects': ['tahsili', 'qudurat']},
-      'GET /api/v1/me/packages': (_) => [packageJson(), packageJson(seatsTaken: 10, overbook: 'none')],
-      'GET /api/v1/me/quran/teacher-profile': (_) => {
-            'user_id': 7,
-            'name': 'أ. ماجد الشهري',
-            'gender': 'm',
-            'status': 'published',
-            'courses': [
-              {'id': 24, 'name_ar': 'حلقة الفجر', 'name_en': 'Dawn circle', 'fees': 100, 'currency': 'SAR', 'delivery_mode': 'online'},
-              {'id': 25, 'name_ar': 'تثبيت جزء عم', 'name_en': 'Juz Amma revision', 'fees': 80, 'currency': 'SAR', 'delivery_mode': 'online'},
-            ],
-          },
-      'GET /api/v1/quran/meta': (_) => {'surahs': <dynamic>[], 'juz': <dynamic>[], 'total_ayahs': 6236},
-      'GET /api/v1/edu/countries': (_) => <dynamic>[],
       // the certificates hero's issued figures
       'GET /api/v1/certificate-issuing/batches': (_) => {
             'items': [
@@ -107,8 +90,6 @@ void main() {
   testWidgets('t2 ad new',
       (t) => render(t, 'adnew', () => const TeacherAdsPage(), grow: false, routes: {'GET /api/v1/teacher/ads/quote': (_) => {'cost': 210, 'days': 14}, 'GET /api/v1/ads/course-options': (_) => {'items': [{'id': 41, 'title': 'تحصيلي رياضيات'}]}}, act: (t) => tap(t, 'teacher_ads.new')));
   testWidgets('t2 store', (t) => render(t, 'store', () => const StoreManagePage()));
-  testWidgets('t2 teach hub', (t) => render(t, 'teach_hub', () => const TeacherHubPage()));
-  testWidgets('t2 quran', (t) => render(t, 'quran', () => const QuranTeacherHubPage()));
 }
 
 /// The sheets' page: no request in flight (Request opens) and accounts in the teacher's own currency.

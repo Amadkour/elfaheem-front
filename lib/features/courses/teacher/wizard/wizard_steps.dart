@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf;
 import 'package:flutter_education_app/features/courses/course_setup_views.dart' show courseAreaRequiredText, courseDeliveryLabel;
@@ -34,7 +35,7 @@ enum CourseWizardStep {
 
 /// The "Step n of 7: Basics" line.
 String wizardStepLine(CourseWizardStep s) =>
-    '${'t1_wz_step_word'.tr} ${s.index + 1} ${'t1_wz_of'.tr} ${CourseWizardStep.values.length}: ${s.label}';
+    appDigits('${'t1_wz_step_word'.tr} ${s.index + 1} ${'t1_wz_of'.tr} ${CourseWizardStep.values.length}: ${s.label}');
 
 /// The "Next: Pricing" line (the last step says Publish).
 String wizardNextLine(CourseWizardStep s) {
@@ -81,17 +82,13 @@ List<bool> wizardReadiness(CourseFormDraft d, CourseFormProvider p) => [
       p.form.schedules.isNotEmpty || p.pendingSchedules.isNotEmpty,
     ];
 
-String _num(double? v) {
-  if (v == null) return '';
-  return v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
-}
+String _num(double? v) => v == null ? '' : appNumber(v, decimals: 2);
 
 /// A price per month of a plan of [months] months, "37.5" (empty when the price is not a number).
 String wizardPerMonth(String priceText, int months) {
   final v = double.tryParse(priceText);
   if (v == null || v <= 0) return '';
-  final per = v / months;
-  return per == per.roundToDouble() ? per.toStringAsFixed(0) : per.toStringAsFixed(1);
+  return appNumber(v / months, decimals: 1);
 }
 
 /// "Sunday" of the server's day key ('sunday').
@@ -145,7 +142,7 @@ String wizardSummary(CourseWizardStep step, CourseFormDraft d, CourseFormProvide
       final dp = double.tryParse(d.discountPercent.text);
       if (dp != null && dp > 0) {
         final days = int.tryParse(d.discountDays.text);
-        parts.add('${'t1_wz_discount_short'.tr} ${_num(dp)}%${days == null ? '' : ' ${'t1_wz_for'.tr} $days ${'t1_wz_days_short'.tr}'}');
+        parts.add('${'t1_wz_discount_short'.tr} ${appPercent(dp, decimals: 2)}${days == null ? '' : ' ${'t1_wz_for'.tr} ${appNumber(days)} ${'t1_wz_days_short'.tr}'}');
       }
       return parts.isEmpty ? 't1_wz_none'.tr : join(parts);
     case CourseWizardStep.audience:
@@ -154,7 +151,7 @@ String wizardSummary(CourseWizardStep step, CourseFormDraft d, CourseFormProvide
     case CourseWizardStep.privacy:
       final hrs = double.tryParse(d.hours.text);
       return join([
-        d.isPrivate ? 't1_wz_private_short'.tr + (d.accessCode.text.isEmpty ? '' : ' ${d.accessCode.text}') : 't1_wz_public_short'.tr,
+        d.isPrivate ? 't1_wz_private_short'.tr + (d.accessCode.text.isEmpty ? '' : ' ${appDigits(d.accessCode.text)}') : 't1_wz_public_short'.tr,
         if (hrs != null && hrs > 0) '${_num(hrs)} ${'t1_wz_hours_short'.tr}',
       ]);
     case CourseWizardStep.schedule:
@@ -198,7 +195,7 @@ String wizardSubjectKey(CourseFormDraft d, CourseFormProvider p) =>
   final dp = double.tryParse(d.discountPercent.text);
   if (dp == null || dp <= 0 || dp > 100) return ('${_num(v)} $cur', null, null);
   final now = (v * (100 - dp) / 100 * 100).roundToDouble() / 100;
-  return ('${_num(now)} $cur', _num(v), '-${_num(dp)}%');
+  return ('${_num(now)} $cur', _num(v), '-${appPercent(dp, decimals: 2)}');
 }
 
 /// "Get your course ready": the cover, the description, the weekly times, the first class, published.
@@ -230,7 +227,7 @@ String wizardPriceLine(CourseFormDraft d, CourseFormProvider p) {
   final def = p.defaultPlanIndex.clamp(0, 2);
   final parts = <String>[plans[def].$1];
   final days = int.tryParse(d.discountDays.text);
-  if (off > 0 && days != null && days > 0) parts.add('${'t1_wz_disc_ends'.tr} $days ${'t1_wz_days_unit'.tr}');
+  if (off > 0 && days != null && days > 0) parts.add('${'t1_wz_disc_ends'.tr} ${appNumber(days)} ${'t1_wz_days_unit'.tr}');
   for (var i = 0; i < plans.length; i++) {
     final v = plans[i].$3;
     if (i == def || v == null || v <= 0) continue;

@@ -46,6 +46,8 @@ import 'package:flutter_education_app/design/master_detail/entity_viewer_actions
 import 'package:flutter_education_app/design/master_detail/master_detail_scaffold.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/features/home/teacher/classroom/teacher_classroom.dart';
+import 'package:flutter_education_app/features/home/teacher/classroom/teacher_space_page.dart';
+import 'package:flutter_education_app/features/courses/teacher/course_panel.dart';
 import 'package:flutter_education_app/features/courses/teacher/courses_parts.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/utils/live_events.dart';
@@ -164,10 +166,7 @@ class _TeacherCoursesScreenState extends State<TeacherCoursesScreen> {
                   actions: (ref, s) => _actions(context, ref, s),
                   list: TeacherCoursesBody(controller: _searchCtrl, panel: _panel, onSpace: tabs ? _setSpace : null),
                 )
-              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  TeacherSpaceHero(space: _space, onSelect: _setSpace, overlap: false, teacherId: me),
-                  Expanded(child: TeacherSpaceList(space: _space, teacherId: me)),
-                ]),
+              : TeacherSpacePage(space: _space, teacherId: me, onSelect: _setSpace),
         ),
       ),
     );
@@ -596,6 +595,30 @@ class _TeacherCourseCard extends StatelessWidget {
     if (ok && p.isUnderReview(course.id)) showAppNotice('ow_course_sent_review'.tr);
   }
 
+  /// The course's panel (Tea1Courses panel); what it was left for happens here, on the page under it.
+  Future<void> _openPanel(BuildContext context) async {
+    final all = context.read<TeacherCoursesProvider>().filteredCourses;
+    final i = all.indexWhere((x) => x.id == course.id);
+    final r = await showTeacherCoursePanel(
+      context,
+      courses: i < 0 ? [course] : all,
+      index: i < 0 ? 0 : i,
+      price: teacherPlanPrice,
+      canEdit: !courseFeatureOff('teacher_courses.edit'),
+    );
+    if (r == null || !context.mounted) return;
+    switch (r.exit) {
+      case TeacherCoursePanelExit.open:
+        openTeacherCoursePage(context, r.course);
+      case TeacherCoursePanelExit.edit:
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => deferredCourseForm(course: r.course)));
+      case TeacherCoursePanelExit.details:
+        EntityNavigator.open(context, courseRefOf(r.course));
+      case TeacherCoursePanelExit.student:
+        EntityNavigator.open(context, r.student!);
+    }
+  }
+
   void _act(BuildContext context, _CourseAction a) {
     switch (a) {
       case _CourseAction.edit:
@@ -708,7 +731,7 @@ class _TeacherCourseCard extends StatelessWidget {
           rating: c.rateSummary?.average,
         ),
       ),
-      onTap: () => EntityNavigator.open(context, courseRefOf(c)),
+      onTap: () => _openPanel(context),
     );
   }
 }

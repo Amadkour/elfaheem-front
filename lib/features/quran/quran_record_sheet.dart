@@ -21,6 +21,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/features/quran/quran_api.dart';
 import 'package:flutter_education_app/features/quran/quran_models.dart';
 
@@ -60,9 +61,10 @@ Future<bool> showQuranRecordSheet(
   final a = api ?? QuranApi();
   final r = await showAppSheet<bool>(
     context,
-    (_) => AppSheetContent(
+    (_) => _scope(selfLog, AppSheetContent(
       title: selfLog ? t('سجّل ما حفظت', 'Log what I memorized') : t('سجل التسميع', 'Record sheet'),
-      icon: Icons.edit_note_rounded,
+      icon: selfLog ? Icons.edit_note_rounded : Icons.mic_none_rounded,
+      tone: selfLog ? AppTone.brand : AppTone.success,
       children: [
         QuranRecordForm(
           meta: meta,
@@ -73,10 +75,13 @@ Future<bool> showQuranRecordSheet(
           onSubmit: (body) => _submit(a, body),
         ),
       ],
-    ),
+    )),
   );
   return r ?? false;
 }
+
+/// The teacher's sheet wears the teacher's accent; a student's own log keeps the page's.
+Widget _scope(bool selfLog, Widget child) => selfLog ? child : T2Scope(child: child);
 
 /// null = saved; `''` = kept on the device for later; any other text = the server's refusal.
 Future<String?> _submit(QuranApi api, Map<String, dynamic> body) async {
@@ -155,6 +160,59 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
 
   bool _busy = false;
   String? _error;
+
+  /// Two fields on one line where they fit (Tea2Teach record), else one under the other.
+  static Widget _pair(Widget a, Widget b, {double from = 420}) => LayoutBuilder(
+        builder: (context, box) => box.maxWidth >= from
+            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), AppSpace.gapSm, Expanded(child: b)])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [a, AppSpace.gapSm, b]),
+      );
+
+  Widget _kindTabs() => AppTabs(
+        key: const ValueKey('quran.record.kind'),
+        expand: true,
+        items: [for (final k in quranKinds) AppTabItem(k == 'memorization' ? t('حفظ جديد', 'New memorization') : quranGoalLabel(k))],
+        index: quranKinds.indexOf(_kind).clamp(0, quranKinds.length - 1),
+        onChanged: (i) => setState(() => _kind = quranKinds[i]),
+      );
+
+  /// The grades as equal tiles, the best first; the chosen one is green.
+  Widget _gradeTiles(BuildContext context) {
+    final c = context.colors;
+    return LayoutBuilder(builder: (context, box) {
+      final n = box.maxWidth >= 420 ? 5 : 3;
+      final w = (box.maxWidth - AppSpace.xs * (n - 1)) / n;
+      return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        for (var g = 5; g >= 1; g--)
+          Semantics(
+            button: true,
+            selected: _grade == g,
+            child: SizedBox(
+              width: w,
+              child: Material(
+                key: ValueKey('quran.record.grade.$g'),
+                color: _grade == g ? c.kit.ok.color : c.cardBg,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.tile),
+                    side: BorderSide(color: _grade == g ? c.kit.ok.color : c.kit.line, width: AppBorder.strong)),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => setState(() => _grade = _grade == g ? null : g),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: AppTouch.min),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs, vertical: AppSpace.xs),
+                    child: Text(quranGradeLabel(g),
+                        textAlign: TextAlign.center,
+                        style: AppType.label(context).copyWith(color: _grade == g ? c.onHero : c.textDark, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]);
+    });
+  }
 
   @override
   void initState() {
@@ -272,11 +330,33 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
     final c = context.colors;
     final teacherPicks = !widget.selfLog && widget.student == null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      // offline-first (D-1351): the teacher's sheet says it on top, and only while it is true
+      if (!widget.selfLog)
+        ValueListenableBuilder<bool>(
+          valueListenable: offlineReadsOnline(),
+          builder: (context, on, _) => on
+              ? const SizedBox.shrink()
+              : Container(
+                  key: const ValueKey('quran.record.offline'),
+                  margin: const EdgeInsets.only(bottom: AppSpace.md),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs + AppSpace.hair),
+                  decoration: BoxDecoration(color: c.kit.warn.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+                  child: Row(children: [
+                    Icon(Icons.warning_amber_rounded, size: AppIconSize.md, color: c.kit.warn.ink),
+                    AppSpace.gapXs,
+                    Expanded(
+                      child: Text(t('لا يوجد اتصال الآن. نحفظه على جهازك ونرفعه فور عودته.', 'No connection now. We keep it on your device and send it when it is back.'),
+                          style: AppType.label(context).copyWith(color: c.kit.warn.ink)),
+                    ),
+                  ]),
+                ),
+        ),
       if (widget.student != null) ...[
         AppInfoRow(Icons.person_rounded, widget.student!.name),
         const SizedBox(height: AppSpace.sm),
       ],
       if (teacherPicks) ...[
+        _pair(
         AppDropdown<int>(
           key: const ValueKey('quran.record.course'),
           decoration: InputDecoration(labelText: t('البرنامج', 'Program')),
@@ -287,7 +367,6 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
           ],
           onChanged: _pickCourse,
         ),
-        const SizedBox(height: AppSpace.sm),
         AppDropdown<int>(
           key: const ValueKey('quran.record.student'),
           decoration: InputDecoration(labelText: t('الطالب', 'Student')),
@@ -307,6 +386,7 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
           ],
           onChanged: (id) => setState(() => _student = _students.where((s) => s.id == id).firstOrNull),
         ),
+        ),
         if (_studentsFailed)
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -322,16 +402,12 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
           ),
         const SizedBox(height: AppSpace.sm),
       ],
-      AppFieldLabel(t('نوع التسجيل', 'What you are logging')),
-      // the kind first, as the sheet's segmented switch (Stu2Quran sheet=log)
-      AppTabs(
-        key: const ValueKey('quran.record.kind'),
-        expand: true,
-        items: [for (final k in quranKinds) AppTabItem(k == 'memorization' ? t('حفظ جديد', 'New memorization') : quranGoalLabel(k))],
-        index: quranKinds.indexOf(_kind).clamp(0, quranKinds.length - 1),
-        onChanged: (i) => setState(() => _kind = quranKinds[i]),
-      ),
-      const SizedBox(height: AppSpace.md),
+      // the student's own log starts with the kind (Stu2Quran sheet=log); the teacher's has it after the ayahs
+      if (widget.selfLog) ...[
+        AppFieldLabel(t('نوع التسجيل', 'What you are logging')),
+        _kindTabs(),
+        const SizedBox(height: AppSpace.md),
+      ],
       if (_byJuz) ...[
         AppDropdown<int>(
           key: const ValueKey('quran.record.juz'),
@@ -355,6 +431,7 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
         onChanged: _pickSurah,
       ),
       const SizedBox(height: AppSpace.sm),
+      _pair(
       AppNumberField(
         key: ValueKey('quran.record.from.$_surah'),
         controller: _from,
@@ -362,7 +439,6 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
         min: 1,
         max: _ayahs,
       ),
-      const SizedBox(height: AppSpace.sm),
       AppNumberField(
         key: ValueKey('quran.record.to.$_surah'),
         controller: _to,
@@ -370,13 +446,20 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
         min: 1,
         max: _ayahs,
       ),
+      ),
       Padding(
         padding: const EdgeInsets.only(top: AppSpace.xxs),
         child: Text(appDigits('${t('عدد آيات السورة', 'Ayahs in the surah')}: $_ayahs'),
             style: AppType.meta(context).copyWith(color: c.textMedium)),
       ),
       const SizedBox(height: AppSpace.md),
+      if (!widget.selfLog) ...[
+        AppFieldLabel(t('النوع', 'Kind')),
+        _kindTabs(),
+        const SizedBox(height: AppSpace.md),
+      ],
       AppFieldLabel(t('التقدير (اختياري)', 'Grade (optional)')),
+      if (!widget.selfLog) _gradeTiles(context) else
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
         for (var g = 1; g <= 5; g++)
           AppChoiceChip(
@@ -396,7 +479,7 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
       ),
       const SizedBox(height: AppSpace.sm),
       // offline-first (D-1351): the entry waits on the device when there is no connection
-      Container(
+      if (widget.selfLog) Container(
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
         decoration: BoxDecoration(color: c.kit.ok.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
         child: Row(children: [
@@ -418,7 +501,8 @@ class _QuranRecordFormState extends State<QuranRecordForm> {
         Expanded(
           child: AppButton.primary(
             key: const ValueKey('quran.record.save'),
-            label: t('احفظ', 'Save'),
+            label: widget.selfLog ? t('احفظ', 'Save') : t('حفظ التسميع', 'Save the recitation'),
+            icon: widget.selfLog ? null : Icons.check_rounded,
             busy: _busy,
             expand: true,
           onPressed: _busy ? null : _save,

@@ -28,6 +28,7 @@ import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
@@ -128,9 +129,9 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     final d = _data;
     return T2HeroPage(
       title: t('لوحة باقاتي', 'My packages dashboard'),
-      width: AppWidth.content,
       onRefresh: _load,
-      hero: AppHero(
+      hero: TeaHero(
+        kicker: t('لوحة باقاتي', 'My packages dashboard'),
         title: t('باقاتك وطلابك وأرباحك', 'Your packages, students and earnings'),
         subtitle: t('حالة مراجعة كل باقة ومقاعدها وما ربحته منها في مكان واحد.',
             "Each package's review, seats and what it earned, in one place."),

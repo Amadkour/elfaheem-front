@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 
@@ -13,6 +14,7 @@ import 'package:flutter_education_app/features/exams/exam_all.dart' show NewExam
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show OmrTemplateItem, versionsBubbleText;
 import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dart' show SetupChoiceTile;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_logic.dart';
+import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 
 /// From this width the summary is a rail beside the step.
 const createRailFrom = 960.0;
@@ -90,31 +92,40 @@ class ExamCreateShell extends StatelessWidget {
         final wide = box.maxWidth >= createRailFrom;
         final chips = [for (final x in items) if (x.value != null && x.state == CreateItemState.done) x];
         final close = wide
-            ? AppButton.secondary(key: const ValueKey('create.close'), label: t('خروج', 'Exit'), icon: Icons.close_rounded, size: AppButtonSize.sm, onPressed: onClose)
+            ? TeaGlass(key: const ValueKey('create.close'), label: t('خروج', 'Exit'), icon: Icons.close_rounded, onTap: onClose)
             : IconButton(key: const ValueKey('create.close'), tooltip: t('إغلاق', 'Close'), onPressed: onClose, icon: Icon(Icons.close_rounded, color: c.onHero));
         final hero = AppHero(
           kicker: t('اختبار جديد', 'New exam'),
           title: title,
-          subtitle: wide ? subtitle : null,
           wipe: false,
-          headAction: close,
+          headAction: wide ? Padding(padding: const EdgeInsets.only(top: AppSpace.ml), child: close) : close,
           bottom: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            _StepDots(items: items, index: index, labels: wide),
+            TeaSteps(key: const ValueKey('create.steps'), steps: [
+              for (final x in items)
+                (
+                  label: x.label,
+                  state: switch (x.state) {
+                    CreateItemState.done => TeaStepState.done,
+                    CreateItemState.current => TeaStepState.current,
+                    CreateItemState.todo => TeaStepState.todo,
+                  },
+                  onTap: x.onTap,
+                ),
+            ]),
             if (!wide && chips.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.sm),
+              AppSpace.gapXs,
               Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [for (final x in chips) _SummaryChip(item: x)]),
             ],
           ]),
         );
         final card = AppCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            if ((subtitle ?? '').isNotEmpty) ...[Text(subtitle!, style: AppType.meta(context)), AppSpace.gapSm],
             body,
-            if (wide) ...[
-              AppSpace.gapLg,
-              Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
-              AppSpace.gapMd,
-              _footer(context, wide: true),
-            ],
+            AppSpace.gapMd,
+            Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
+            AppSpace.gapMd,
+            _footer(context),
           ]),
         );
         final scroll = AnimatedSwitcher(
@@ -124,128 +135,40 @@ class ExamCreateShell extends StatelessWidget {
           child: KeyedSubtree(
             key: ValueKey(stepKey),
             child: T2HeroScroll(
-              width: wide ? AppWidth.content : AppWidth.reading,
+              width: AppWidth.wide,
               hero: hero,
               children: [
                 if (error != null) AppBanner(key: const ValueKey('create.error'), icon: Icons.error_outline_rounded, color: c.danger, text: error!),
-                if (wide)
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(child: card),
-                    AppSpace.gapLg,
-                    SizedBox(width: _railWidth, child: _Choices(items: items, estimate: estimate)),
-                  ])
-                else
-                  card,
+                TeaSplit(side: _railWidth, from: wide ? 0 : double.infinity, main: [card], aside: [if (wide) _Choices(items: items, estimate: estimate)]),
               ],
             ),
           ),
         );
-        if (wide) return scroll;
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(child: scroll),
-          DecoratedBox(
-            decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-                child: _footer(context, wide: false),
-              ),
-            ),
-          ),
-        ]);
+        return scroll;
       }),
     );
   }
 
-  /// Back and the step's primary action, with why the primary waits above them.
-  Widget _footer(BuildContext context, {required bool wide}) {
-    final primary = KeyedSubtree(
-      key: const ValueKey('create.primary'),
-      child: AppButton.primary(label: primaryLabel, icon: primaryIcon, busy: busy, expand: !wide, onPressed: onPrimary),
-    );
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (hint != null) ...[
-        Text(hint!, key: const ValueKey('create.hint'), textAlign: wide ? TextAlign.end : TextAlign.center, style: AppType.meta(context)),
-        const SizedBox(height: AppSpace.xs),
-      ],
-      Row(children: [
-        wide
-            ? AppButton.secondary(key: const ValueKey('create.back'), label: backLabel, icon: Icons.arrow_back_rounded, onPressed: onBack)
-            : AppButton.ghost(key: const ValueKey('create.back'), label: backLabel, onPressed: onBack),
-        wide ? const Spacer() : AppSpace.gapSm,
-        if (wide) primary else Expanded(child: primary),
-      ]),
-    ]);
-  }
-}
-
-/// The steps as numbered dots on the hero, joined by short rules: a done step is the ok tone with a tick, the current
-/// one a light disc with its number (and its name), the rest outlined. A step that can be opened is a button.
-class _StepDots extends StatelessWidget {
-  const _StepDots({required this.items, required this.index, required this.labels});
-  final List<CreateSummaryItem> items;
-  final int index;
-
-  /// Every step's name (wide); a phone names only the current step.
-  final bool labels;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final dot = AppIconSize.lg + AppSpace.xs;
-    Widget one(int i) {
-      final x = items[i];
-      final current = x.state == CreateItemState.current;
-      final done = x.state == CreateItemState.done;
-      final disc = Container(
-        width: dot,
-        height: dot,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: done ? c.kit.ok.color : (current ? c.onHero : null),
-          border: done || current ? null : Border.all(color: c.onHero.withValues(alpha: .45), width: AppBorder.strong),
-          boxShadow: current ? [BoxShadow(color: c.onHero.withValues(alpha: .25), spreadRadius: AppSpace.xxs)] : null,
-        ),
-        child: done
-            ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero)
-            : Text('${i + 1}', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w700, color: current ? AppAreaScope.of(context).ink : c.onHero)),
-      );
-      final name = (labels && !done) || current;
-      return Semantics(
-        button: x.onTap != null,
-        selected: current,
-        label: '${i + 1}. ${x.label}',
-        excludeSemantics: true,
-        child: InkWell(
-          onTap: x.onTap,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.xxs),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              disc,
-              if (name) ...[
-                const SizedBox(width: AppSpace.xs),
-                Text(x.label, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: current ? FontWeight.w700 : FontWeight.w500)),
-              ],
-            ]),
+  /// Back and the step's primary action at the card's foot, with why the primary waits above them.
+  Widget _footer(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (hint != null) ...[
+          Text(hint!, key: const ValueKey('create.hint'), textAlign: TextAlign.end, style: AppType.meta(context)),
+          const SizedBox(height: AppSpace.xs),
+        ],
+        Row(children: [
+          AppButton.secondary(key: const ValueKey('create.back'), label: backLabel, icon: Icons.chevron_left_rounded, onPressed: onBack),
+          AppSpace.gapSm,
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: KeyedSubtree(
+                key: const ValueKey('create.primary'),
+                child: AppButton.primary(label: primaryLabel, icon: primaryIcon, trailingIcon: Icons.chevron_right_rounded, busy: busy, onPressed: onPrimary),
+              ),
+            ),
           ),
-        ),
-      );
-    }
-
-    final rule = Container(width: AppSpace.md, height: AppBorder.strong, color: c.onHero.withValues(alpha: .35));
-    return Wrap(
-      key: const ValueKey('create.steps'),
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: AppSpace.xxs,
-      runSpacing: AppSpace.xxs,
-      children: [
-        for (var i = 0; i < items.length; i++) ...[if (i > 0) rule, one(i)],
-      ],
-    );
-  }
+        ]),
+      ]);
 }
 
 /// "Your choices" beside the step on a wide window: what each finished step chose, a line that any step can be
@@ -257,48 +180,19 @@ class _Choices extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final set = AppAreaScope.of(context);
-    final chosen = [for (final x in items) if (x.value != null && x.state != CreateItemState.todo) x];
+    final chosen = [for (final x in items) if ((x.value ?? '').isNotEmpty && x.state == CreateItemState.done) x];
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Semantics(header: true, child: Text(t('اختياراتك', 'Your choices'), style: AppType.tileTitle(context))),
+        Semantics(header: true, child: Text(t('اختياراتك', 'Your choices'), style: AppType.section(context).copyWith(fontWeight: FontWeight.w700))),
+        AppSpace.gapXs,
+        for (var i = 0; i < chosen.length; i++)
+          TeaKv(label: chosen[i].label, value: appDigits(chosen[i].value!), accent: true, last: i == chosen.length - 1 && estimate.isEmpty, onTap: chosen[i].onTap),
+        if (estimate.isNotEmpty)
+          Column(key: const ValueKey('create.estimate'), children: [
+            for (var i = 0; i < estimate.length; i++) TeaKv(label: estimate[i].$1, value: appDigits(estimate[i].$2), last: i == estimate.length - 1),
+          ]),
         AppSpace.gapSm,
-        for (final x in chosen)
-          InkWell(
-            onTap: x.onTap,
-            borderRadius: BorderRadius.circular(AppRadius.chip),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(x.label, style: AppType.meta(context)),
-                AppSpace.gapSm,
-                Expanded(
-                  child: Text(x.value!, textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: AppType.label(context).copyWith(color: set.ink, fontWeight: FontWeight.w600)),
-                ),
-              ]),
-            ),
-          ),
-        if (estimate.isNotEmpty) ...[
-          AppSpace.gapSm,
-          Container(
-            key: const ValueKey('create.estimate'),
-            padding: const EdgeInsets.all(AppSpace.sm),
-            decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.tile)),
-            child: Column(children: [
-              for (var i = 0; i < estimate.length; i++) ...[
-                if (i > 0) AppSpace.gapXs,
-                Row(children: [
-                  Expanded(child: Text(estimate[i].$1, style: AppType.meta(context))),
-                  Text(estimate[i].$2, style: AppType.figure(context)),
-                ]),
-              ],
-            ]),
-          ),
-        ],
-        AppSpace.gapSm,
-        Text(t('تقدر ترجع لأي خطوة وتغيّرها.', 'You can go back to any step and change it.'), style: AppType.meta(context)),
+        Text(t('يمكنك الرجوع إلى أي خطوة وتغييرها.', 'You can go back to any step and change it.'), style: AppType.meta(context)),
       ]),
     );
   }
@@ -310,27 +204,21 @@ class _SummaryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final set = AppAreaScope.of(context);
     return Material(
-      color: c.primaryWash,
-      // D-728: the quiet wash takes a primary hairline so the chip keeps its shape
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.chip),
-        side: BorderSide(color: c.primary.withValues(alpha: c.isDark ? 0.30 : 0.22), width: AppBorder.hairline),
-      ),
+      color: set.tint,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.chip),
         onTap: item.onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _chipMax, minHeight: AppSpace.xl),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Flexible(child: Text(item.value!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: appInk(context, c.primary)))),
-              if (item.onTap != null) ...[
-                const SizedBox(width: AppSpace.xxs),
-                Icon(item.locked ? Icons.lock_outline_rounded : Icons.edit_outlined, size: AppIconSize.xs, color: appInk(context, c.primary)),
-              ],
+              Flexible(
+                  child: Text(appDigits(item.value!), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: set.ink))),
+              if (item.locked) ...[const SizedBox(width: AppSpace.xxs), Icon(Icons.lock_outline_rounded, size: AppIconSize.xs, color: set.ink)],
             ]),
           ),
         ),
@@ -415,15 +303,16 @@ class _CreateWhereBodyState extends State<CreateWhereBody> {
 // ═══════════════════════════════════════ answers ═══════════════════════════════════════════════════════════════
 
 IconData answerFormatIcon(AnswerFormat f) => switch (f) {
-      AnswerFormat.online => Icons.devices_rounded,
-      AnswerFormat.onPaper => Icons.description_outlined,
+      AnswerFormat.online => Icons.phone_iphone_rounded,
+      AnswerFormat.onPaper => Icons.print_outlined,
       AnswerFormat.table => Icons.table_chart_outlined,
       AnswerFormat.bubble => Icons.grid_on_rounded,
     };
 
-/// "How will students answer?": one card per format, the last one used marked (D-661).
+/// How the exam is taken (Tea2Exams how): a card per way, two to a row, each glyph in its tone. An uploaded exam file is
+/// a way of its own here ([onFile]): students open it in the app and hand their answer in.
 class CreateAnswerBody extends StatelessWidget {
-  const CreateAnswerBody({super.key, required this.formats, required this.value, required this.onPick, this.lastUsed});
+  const CreateAnswerBody({super.key, required this.formats, required this.value, required this.onPick, this.lastUsed, this.file = false, this.onFile});
   final List<AnswerFormat> formats;
   final AnswerFormat? value;
   final ValueChanged<AnswerFormat> onPick;
@@ -431,23 +320,41 @@ class CreateAnswerBody extends StatelessWidget {
   /// The format of this teacher's previous exam: preselected, and said so while it is the one chosen.
   final AnswerFormat? lastUsed;
 
+  /// The exam is an uploaded file taken online.
+  final bool file;
+  final VoidCallback? onFile;
+
+  static const double _tall = 140;
+
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (var i = 0; i < formats.length; i++) ...[
-          if (i > 0) _gap,
-          SetupChoiceTile(
-            key: ValueKey('create.answer.${answerFormatKey(formats[i])}'),
-            icon: answerFormatIcon(formats[i]),
-            title: answerFormatLabel(formats[i]),
-            subtitle: answerFormatHint(formats[i]),
-            selected: value == formats[i],
-            badge: formats[i] == lastUsed
-                ? AppBadgePill(t('آخر اختيار', 'Last used'), color: context.colors.primary)
-                : (lastUsed == null && formats[i] == AnswerFormat.online ? const CreateRecommended() : null),
-            onTap: () => onPick(formats[i]),
-          ),
-        ],
-      ]);
+  Widget build(BuildContext context) {
+    final kit = context.colors.kit;
+    return TeaGrid(min: 240, children: [
+      for (final f in formats)
+        TeaOption(
+          key: ValueKey('create.answer.${answerFormatKey(f)}'),
+          minHeight: _tall,
+          icon: answerFormatIcon(f),
+          tone: f == AnswerFormat.online ? AppAreaScope.of(context).tone : kit.warmTone,
+          title: answerFormatLabel(f),
+          hint: answerFormatHint(f),
+          selected: value == f && !(file && f == AnswerFormat.online),
+          badge: f == lastUsed ? TeaTag(t('آخر اختيار', 'Last used'), tone: kit.primaryTone) : null,
+          onTap: () => onPick(f),
+        ),
+      if (onFile != null)
+        TeaOption(
+          key: const ValueKey('create.answer.file'),
+          minHeight: _tall,
+          icon: Icons.description_outlined,
+          tone: kit.accent(AppAccent.sun),
+          title: t('ملف امتحان', 'Exam file'),
+          hint: t('ترفع ملفاً ويرفع الطالب إجابته', 'You upload a file and the student uploads the answer'),
+          selected: file,
+          onTap: onFile,
+        ),
+    ]);
+  }
 }
 
 /// What an answer table changes for the questions, said once above them.
@@ -540,78 +447,68 @@ class CreateQuestionWayBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (canGenerate) ...[
-        _Muted(
-          off: !hasCourse,
-          child: SetupChoiceTile(
-            key: const ValueKey('create.way.automatic'),
-            icon: Icons.auto_awesome_rounded,
-            title: t('تلقائي', 'Automatic'),
-            subtitle: hasCourse
-                ? t('أسئلة من مستندات المقرر، تراجعها وتعدّلها قبل النشر', 'Questions written from the course documents; you review and edit them')
-                : t('يحتاج إلى مقرر يقرأ منه الأسئلة. هذا الاختبار بلا مقرر، فاكتب الأسئلة بنفسك أو ارجع واختر مقررًا',
-                    'Needs a course to read from. This exam has none: write the questions yourself, or go back and choose a course'),
-            selected: false,
-            badge: hasCourse ? const CreateRecommended() : null,
-            onTap: hasCourse ? () => onPick(CreateQuestionWay.automatic) : null,
-          ),
-        ),
-        _gap,
-      ],
-      SetupChoiceTile(
-        key: const ValueKey('create.way.manual'),
-        icon: Icons.edit_note_rounded,
-        title: t('يدوي', 'Manual'),
-        subtitle: bubble
-            ? t('اكتب أسئلة اختيار من متعدد وصح / خطأ', 'Write multiple choice and true / false questions')
-            : t('اكتب الأسئلة بنفسك: اختيار من متعدد، صح / خطأ، أكمل، مطابقة وغيرها', 'Write them yourself: multiple choice, true / false, complete, matching and more'),
-        selected: false,
-        badge: hasCourse && canGenerate ? null : const CreateRecommended(),
-        onTap: () => onPick(CreateQuestionWay.manual),
+      QuestionWayCards(
+        keyOf: (w) => 'create.way.${w.name}',
+        bubble: bubble,
+        onManual: () => onPick(CreateQuestionWay.manual),
+        onGenerate: canGenerate && hasCourse ? () => onPick(CreateQuestionWay.automatic) : null,
+        generateWhy: canGenerate && !hasCourse
+            ? t('يحتاج إلى مقرر يقرأ منه. ارجع واختر مقررًا', 'Needs a course to read from: go back and choose one')
+            : null,
+        onForms: canImportForms ? () => onPick(CreateQuestionWay.forms) : null,
+        onExcel: () => onPick(CreateQuestionWay.excel),
       ),
-      if (canImportForms) ...[
-        _gap,
-        SetupChoiceTile(
-          key: const ValueKey('create.way.forms'),
-          icon: Icons.dynamic_form_outlined,
-          title: t('استيراد من Google Forms', 'Import from Google Forms'),
-          subtitle: t('أسئلة نموذج من حسابك تُضاف إلى هذا الاختبار', 'The questions of a form from your account are added to this exam'),
-          selected: false,
-          onTap: () => onPick(CreateQuestionWay.forms),
-        ),
-      ],
-      _gap,
-      SetupChoiceTile(
-        key: const ValueKey('create.way.excel'),
-        icon: Icons.table_chart_outlined,
-        title: t('استيراد من ملف Excel', 'Import from an Excel file'),
-        subtitle: t('نستخرج الأسئلة من ملف على قالب الأسئلة، وتُضاف إلى هذا الاختبار', 'We read the questions from a file on the questions template and add them to this exam'),
-        selected: false,
-        onTap: () => onPick(CreateQuestionWay.excel),
-      ),
-      const SizedBox(height: AppSpace.sm),
-      AppBanner(
+      AppSpace.gapSm,
+      TeaNote(
         key: const ValueKey('create.way.combine'),
-        icon: Icons.merge_type_rounded,
         text: t('يمكنك الجمع بين هذه الطرق: ابدأ بواحدة، ثم أضف أسئلة من غيرها إلى القائمة نفسها.',
             'You can combine these: start with one, then add questions from the others to the same list.'),
       ),
-      const SizedBox(height: AppSpace.md),
-      Text(t('أو', 'Or'), style: AppType.label(context)),
-      const SizedBox(height: AppSpace.xs),
-      _Muted(
-        off: bubble,
-        child: SetupChoiceTile(
-          key: const ValueKey('create.way.file'),
-          icon: Icons.upload_file_rounded,
-          title: t('ملف امتحان جاهز هو الورقة نفسها', 'A ready exam file is the paper itself'),
-          subtitle: bubble
-              ? t('ورقة التظليل تحتاج إلى أسئلة بإجابات صحيحة، والملف لا يوفرها', 'A bubble sheet needs questions with right answers, which a file does not give')
-              : t('PDF أو Word أو صورة تُطبع كما هي، بلا أسئلة في التطبيق، فلا تُجمع مع غيرها', 'A PDF, Word file or photo printed as it is, with no questions in the app, so it is not combined with the others'),
-          selected: false,
-          onTap: bubble ? null : () => onPick(CreateQuestionWay.file),
-        ),
+      AppSpace.gapSm,
+      TeaOption(
+        key: const ValueKey('create.way.file'),
+        inline: true,
+        check: false,
+        icon: Icons.upload_file_rounded,
+        tone: context.colors.kit.accent(AppAccent.sun),
+        title: t('ملف امتحان جاهز هو الورقة نفسها', 'A ready exam file is the paper itself'),
+        hint: bubble
+            ? t('ورقة التظليل تحتاج إلى أسئلة بإجابات صحيحة، والملف لا يوفرها', 'A bubble sheet needs questions with right answers, which a file does not give')
+            : t('PDF أو Word أو صورة تُطبع كما هي، بلا أسئلة في التطبيق', 'A PDF, Word file or photo printed as it is, with no questions in the app'),
+        selected: false,
+        onTap: bubble ? null : () => onPick(CreateQuestionWay.file),
       ),
+    ]);
+  }
+}
+
+/// The sources of questions as cards, four to a row and two on a phone (Tea2Exams q): the same cards start the list and
+/// add to it later.
+class QuestionWayCards extends StatelessWidget {
+  const QuestionWayCards({super.key, required this.keyOf, required this.onManual, this.onGenerate, this.generateWhy, this.onForms, this.onExcel, this.bubble = false});
+  final String Function(CreateQuestionWay) keyOf;
+
+  /// null = not offered ([generateWhy] shows the generator muted with its reason).
+  final VoidCallback? onManual, onGenerate, onForms, onExcel;
+  final String? generateWhy;
+  final bool bubble;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = context.colors.kit;
+    Widget card(CreateQuestionWay w, IconData icon, KitTone tone, String title, String hint, VoidCallback? tap) =>
+        TeaOption(key: ValueKey(keyOf(w)), check: false, icon: icon, tone: tone, title: title, hint: hint, selected: false, onTap: tap);
+    return TeaGrid(columns: 4, min: 130, children: [
+      if (onManual != null)
+        card(CreateQuestionWay.manual, Icons.edit_outlined, AppAreaScope.of(context).tone, t('اكتبها بنفسك', 'Write them'),
+            bubble ? t('اختيار، صح وخطأ', 'Choice, true / false') : t('اختيار، صح وخطأ، مقالي', 'Choice, true / false, essay'), onManual),
+      if (onGenerate != null || generateWhy != null)
+        card(CreateQuestionWay.automatic, Icons.auto_awesome_outlined, kit.primaryTone, t('ولّدها بالذكاء', 'Generate with AI'),
+            generateWhy ?? t('من مستندات المقرر', 'From the course documents'), onGenerate),
+      if (onForms != null)
+        card(CreateQuestionWay.forms, Icons.link_rounded, kit.accent(AppAccent.sun), 'Google Forms', t('من نموذج في حسابك', 'From a form in your account'), onForms),
+      if (onExcel != null)
+        card(CreateQuestionWay.excel, Icons.table_chart_outlined, kit.ok, 'Excel', t('ارفع الملف النموذجي', 'Upload the template file'), onExcel),
     ]);
   }
 }

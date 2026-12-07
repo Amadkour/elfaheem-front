@@ -16,10 +16,11 @@ import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_all.dart' show NewExamPlace;
-import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dart' show SetupChoiceTile;
-import 'package:flutter_education_app/features/exams/hub/create/exam_create_parts.dart' show CreateWhereBody;
+import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzDashedBox;
+import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
 import 'package:flutter_education_app/features/exams/hub/grade/essay_run_entry.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 
 /// Opens the chooser, then the run picked. [initialCourseId]: the course the hub is filtered to, preselected.
 Future<void> openGradePapers(BuildContext context, {required List<NewExamPlace> courses, Map<int, String> orgNames = const {}, int? initialCourseId}) async {
@@ -27,7 +28,7 @@ Future<void> openGradePapers(BuildContext context, {required List<NewExamPlace> 
   if (kinds.isEmpty) return;
   final pick = await showAppSheet<(NewExamPlace, GradeKind)>(
       context,
-      (ctx) => AppSheetContent(title: t('تصحيح أوراق', 'Grade papers'), children: [
+      (ctx) => T2Scope(child: AppSheetContent(icon: Icons.document_scanner_outlined, title: t('تصحيح أوراق', 'Grade papers'), children: [
             GradePapersBody(
               courses: courses,
               orgNames: orgNames,
@@ -35,7 +36,7 @@ Future<void> openGradePapers(BuildContext context, {required List<NewExamPlace> 
               initial: courses.where((p) => p.courseId == initialCourseId).firstOrNull ?? (courses.length == 1 ? courses.first : null),
               onPick: (p, k) => Navigator.pop(ctx, (p, k)),
             ),
-          ]));
+          ])));
   if (pick == null || !context.mounted) return;
   final (place, kind) = pick;
   switch (kind) {
@@ -48,11 +49,12 @@ Future<void> openGradePapers(BuildContext context, {required List<NewExamPlace> 
 }
 
 IconData gradeKindIcon(GradeKind k) => switch (k) {
-      GradeKind.bubble => Icons.grid_on_rounded,
-      GradeKind.essay => Icons.history_edu_rounded,
+      GradeKind.bubble => Icons.adjust_rounded,
+      GradeKind.essay => Icons.edit_outlined,
     };
 
-/// The course first (one tap, then it folds to a line with Change), then the kind of papers.
+/// Tea2Exams papers: the course, how the papers were answered, the capture box and Start; nothing opens until Start (or
+/// the box) is pressed.
 class GradePapersBody extends StatefulWidget {
   const GradePapersBody({super.key, required this.courses, required this.kinds, required this.onPick, this.orgNames = const {}, this.initial});
   final List<NewExamPlace> courses;
@@ -69,30 +71,23 @@ class GradePapersBody extends StatefulWidget {
 NewExamPlace gradeNoCoursePlace() => (courseId: null, orgId: null, name: t('طلاب بلا مقرر', 'Students in no course'));
 
 class _GradePapersBodyState extends State<GradePapersBody> {
-  late NewExamPlace? _course = widget.initial;
-
   bool get _noCourseOffered => widget.kinds.contains(GradeKind.bubble);
 
-  Widget _noCourseTile() => SetupChoiceTile(
-        key: const ValueKey('grade.noCourse'),
-        icon: Icons.groups_2_rounded,
-        title: t('طلاب بلا مقرر', 'Students in no course'),
-        subtitle: t('أوراق تظليل لطلاب غير مسجلين: من مركز أو مدرسة أخرى', 'Bubble sheets of students who are not enrolled: another centre or school'),
-        selected: false,
-        onTap: () => setState(() => _course = gradeNoCoursePlace()),
-      );
+  late NewExamPlace? _course = widget.initial ?? (widget.courses.isEmpty && _noCourseOffered ? gradeNoCoursePlace() : widget.courses.firstOrNull);
+  late GradeKind? _kind = widget.kinds.firstOrNull;
+
+  /// Students in no course shade bubble sheets only.
+  bool _fits(GradeKind k) => k == GradeKind.bubble || _course?.courseId != null;
+
+  String _label(NewExamPlace p) {
+    final org = p.orgId == null ? '' : widget.orgNames[p.orgId] ?? '';
+    return org.isEmpty ? p.name : '${p.name} · $org';
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (widget.courses.isEmpty && _course == null && _noCourseOffered) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(t('لا مقررات بعد', 'No courses yet'), style: AppType.section(context)),
-        AppSpace.gapSm,
-        _noCourseTile(),
-      ]);
-    }
-    if (widget.courses.isEmpty && _course == null) {
+    if (widget.courses.isEmpty && !_noCourseOffered) {
       return AppEmpty(
         icon: Icons.menu_book_outlined,
         title: t('لا مقررات بعد', 'No courses yet'),
@@ -101,42 +96,63 @@ class _GradePapersBodyState extends State<GradePapersBody> {
       );
     }
     final course = _course;
-    if (course == null) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(t('أي مقرر؟', 'Which course?'), style: AppType.section(context)),
-        AppSpace.gapSm,
-        CreateWhereBody(places: widget.courses, selected: null, orgNames: widget.orgNames, onPick: (p) => setState(() => _course = p)),
-        if (_noCourseOffered) ...[AppSpace.gapSm, _noCourseTile()],
-      ]);
-    }
-    final kinds = course.courseId == null ? [for (final k in widget.kinds) if (k == GradeKind.bubble) k] : widget.kinds;
+    final kind = _kind != null && _fits(_kind!) ? _kind : widget.kinds.where(_fits).firstOrNull;
+    final start = course == null || kind == null ? null : () => widget.onPick(course, kind);
+    final places = [...widget.courses, if (_noCourseOffered) gradeNoCoursePlace()];
+    final at = course == null ? -1 : places.indexWhere((p) => p.courseId == course.courseId && p.orgId == course.orgId);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SetupChoiceTile(
+      AppFieldLabel(t('أي مقرر؟', 'Which course?')),
+      AppDropdown<int>(
         key: const ValueKey('grade.course'),
-        icon: course.courseId == null ? Icons.groups_2_rounded : Icons.menu_book_rounded,
-        title: course.name,
-        subtitle: course.orgId == null ? null : widget.orgNames[course.orgId],
-        selected: true,
-        onTap: null,
-        trailing: widget.courses.length > 1 || (course.courseId == null && widget.courses.isNotEmpty) || (widget.courses.isNotEmpty && _noCourseOffered)
-            ? AppButton.ghost(key: const ValueKey('grade.change'), size: AppButtonSize.sm, label: t('تغيير', 'Change'), onPressed: () => setState(() => _course = null))
-            : null,
+        value: at < 0 ? null : at,
+        items: [for (var i = 0; i < places.length; i++) DropdownMenuItem<int>(value: i, child: Text(_label(places[i]), overflow: TextOverflow.ellipsis))],
+        onChanged: (i) => setState(() => _course = i == null ? null : places[i]),
       ),
-      AppSpace.gapLg,
-      Text(t('ماذا تصحّح؟', 'What are you grading?'), style: AppType.section(context)),
-      AppSpace.gapSm,
-      for (var i = 0; i < kinds.length; i++) ...[
-        if (i > 0) AppSpace.gapSm,
-        SetupChoiceTile(
-          key: ValueKey('grade.kind.${kinds[i].name}'),
-          icon: gradeKindIcon(kinds[i]),
-          title: gradeKindLabel(kinds[i]),
-          subtitle: gradeKindHint(kinds[i]),
-          selected: false,
-          trailing: Icon(Icons.chevron_right_rounded, color: c.textMedium),
-          onTap: () => widget.onPick(course, kinds[i]),
+      AppSpace.gapMd,
+      AppFieldLabel(t('ماذا تصحّح؟', 'What are you grading?')),
+      TeaGrid(min: 180, children: [
+        for (final k in widget.kinds)
+          TeaOption(
+            key: ValueKey('grade.kind.${k.name}'),
+            icon: gradeKindIcon(k),
+            tone: k == GradeKind.bubble ? AppAreaScope.of(context).tone : c.kit.warmTone,
+            title: gradeKindLabel(k),
+            hint: _fits(k) ? gradeKindHint(k) : t('تحتاج إلى مقرر', 'Needs a course'),
+            selected: kind == k,
+            onTap: _fits(k) ? () => setState(() => _kind = k) : null,
+          ),
+      ]),
+      AppSpace.gapMd,
+      Semantics(
+        button: true,
+        child: InkWell(
+          key: const ValueKey('grade.capture'),
+          onTap: start,
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          child: WzDashedBox(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.lg),
+              child: Column(children: [
+                Icon(Icons.photo_camera_outlined, size: AppIconSize.lg, color: c.textDark),
+                AppSpace.gapXs,
+                Text(t('صوّر الأوراق بهاتفك أو ارفعها', 'Photograph the papers or upload them'),
+                    textAlign: TextAlign.center, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: AppSpace.xxs),
+                Text(t('PDF من الماسح أو صور', 'A PDF from a scanner, or photos'), textAlign: TextAlign.center, style: AppType.meta(context)),
+              ]),
+            ),
+          ),
         ),
-      ],
+      ),
+      AppSpace.gapMd,
+      TeaNote(
+          text: t('يمكنك التوقف في أي وقت، وإكمال التصحيح لاحقاً من صفحة الاختبارات.', 'You can stop at any time and continue the grading later from the Exams page.')),
+      AppSpace.gapLg,
+      Row(children: [
+        Expanded(child: AppButton.primary(key: const ValueKey('grade.start'), label: t('ابدأ التصحيح', 'Start grading'), expand: true, onPressed: start)),
+        AppSpace.gapXs,
+        AppButton.secondary(label: t('إلغاء', 'Cancel'), onPressed: () => Navigator.maybePop(context)),
+      ]),
     ]);
   }
 }

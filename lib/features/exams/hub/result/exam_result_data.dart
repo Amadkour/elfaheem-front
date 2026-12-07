@@ -101,6 +101,28 @@ class ResultStats {
   /// null when no result says passed or failed.
   double? get passRate => passed + failed == 0 ? null : passed * 100 / (passed + failed);
 
+  static const _cuts = [0, 25, 40, 50, 60, 75, 85, 95];
+
+  /// Eight bands in marks of [max] (0-4, 5-7, 8-9, 10-11, 12-14 ... for 20), or in percent when [max] is null; `upTo`
+  /// is where the band ends in percent.
+  List<({String label, double upTo, int count})> bandsOf(double? max) {
+    final top = max ?? 100;
+    final c = List<int>.filled(_cuts.length, 0);
+    for (final p in _p) {
+      c[_cuts.lastIndexWhere((x) => p >= x).clamp(0, _cuts.length - 1)]++;
+    }
+    return [
+      for (var i = 0; i < _cuts.length; i++)
+        (
+          label: i == _cuts.length - 1
+              ? '${(_cuts[i] * top / 100).ceil()}–${top.round()}'
+              : '${(_cuts[i] * top / 100).ceil()}–${(_cuts[i + 1] * top / 100).ceil() - 1}',
+          upTo: i == _cuts.length - 1 ? 100.0 : _cuts[i + 1].toDouble(),
+          count: c[i],
+        ),
+    ];
+  }
+
   /// Ten bins, 0-9 ... 90-100.
   List<({int from, int to, int count})> get bins {
     final c = List<int>.filled(10, 0);

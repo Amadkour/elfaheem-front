@@ -59,29 +59,31 @@ class _Pick extends StatelessWidget {
       selected: selected,
       label: label,
       child: ExcludeSemantics(
-        child: Material(
-          color: selected ? set.a : c.cardBg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            side: BorderSide(color: selected ? set.a : c.kit.line, width: AppBorder.strong),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppTouch.min),
-              child: Padding(
+        // the pill is 38 high inside a full touch target
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+                decoration: BoxDecoration(
+                  color: selected ? set.a : c.cardBg,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(color: selected ? set.a : c.kit.line, width: AppBorder.strong),
+                ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: AppIconSize.sm, color: selected ? c.onHero : c.textMedium),
+                    const SizedBox(width: AppSpace.xs),
+                  ],
                   Flexible(
                     child: Text(label,
-                        style: AppType.label(context)
-                            .copyWith(color: selected ? c.onHero : c.textDark, fontWeight: FontWeight.w700)),
+                        style: AppType.label(context).copyWith(color: selected ? c.onHero : c.textDark, fontWeight: FontWeight.w700)),
                   ),
-                  if (icon != null) ...[
-                    const SizedBox(width: AppSpace.xs),
-                    Icon(icon, size: AppIconSize.sm, color: selected ? c.onHero : c.textMedium),
-                  ],
                 ]),
               ),
             ),
@@ -198,7 +200,7 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
       duration: AppMotion.of(context).fast,
       padding: AppSpace.card,
       decoration: BoxDecoration(
-        color: any ? set.tint : c.cardBg,
+        color: any ? Color.lerp(c.cardBg, set.tint, .5) : c.cardBg,
         borderRadius: BorderRadius.circular(AppRadius.tile),
         border: Border.all(color: any ? set.a.withValues(alpha: .35) : c.kit.line, width: AppBorder.strong),
       ),
@@ -209,7 +211,7 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
           spacing: AppSpace.sm,
           runSpacing: AppSpace.xs,
           children: [
-            Text(s.name, style: AppType.tileTitle(context)),
+            Text(s.name, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
             _Pick(
               label: _t('المرحلة كاملة', 'Whole stage'),
               icon: Icons.check_rounded,
@@ -219,8 +221,7 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
           ],
         ),
         if (s.hasGrades) ...[
-          const SizedBox(height: AppSpace.sm),
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          Wrap(spacing: AppSpace.xs, children: [
             for (final g in s.grades)
               _Pick(
                 label: g.name,
@@ -250,13 +251,18 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
           ]),
         ],
         const SizedBox(height: AppSpace.lg),
-        AppFieldLabel(_t('المادة', 'Subject'), trailing: Text(_t('اختياري', 'optional'), style: AppType.meta(context))),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.xs),
+          child: Text.rich(
+            TextSpan(text: _t('المادة', 'Subject'), children: [TextSpan(text: '  ${_t('اختياري', 'optional')}', style: AppType.meta(context))]),
+            style: AppType.label(context).copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
         if (widget.subjects.isEmpty)
           Text(_t('المواد غير متاحة الآن', 'Subjects are not available right now'), style: AppType.meta(context))
         else
           AppDropdown<int?>(
             value: widget.subjects.any((s) => s.id == widget.subjectId) ? widget.subjectId : null,
-            decoration: InputDecoration(labelText: _t('المادة (اختياري)', 'Subject (optional)')),
             items: [
               DropdownMenuItem<int?>(value: null, child: Text(_t('بدون مادة', 'No subject'))),
               for (final s in widget.subjects) DropdownMenuItem<int?>(value: s.id, child: Text(s.name)),
@@ -341,10 +347,10 @@ class _Mode extends StatelessWidget {
       selected: selected,
       inMutuallyExclusiveGroup: true,
       child: Material(
-        color: selected ? set.tint : c.cardBg,
+        color: selected ? Color.lerp(c.cardBg, set.tint, .5) : c.cardBg,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: BorderSide(color: selected ? set.a : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
+          side: BorderSide(color: selected ? set.a : c.kit.line, width: AppBorder.strong),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -353,11 +359,11 @@ class _Mode extends StatelessWidget {
             padding: AppSpace.card,
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
-                  size: AppIconSize.lg, color: selected ? set.ink : c.textLight),
+                  size: AppIconSize.lg, color: selected ? set.a : c.kit.line),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(title, style: AppType.tileTitle(context)),
+                  Text(title, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: AppSpace.xxs),
                   Text(subtitle, style: AppType.meta(context)),
                 ]),

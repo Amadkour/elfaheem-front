@@ -7,34 +7,149 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_quick.dart' show quickTypeLabel;
-import 'package:flutter_education_app/features/exams/exam_quick_screen.dart' show quickTypeIcon;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_logic.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_create_parts.dart' show CreateQuestionWay, QuestionWayCards;
+import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 
-/// "Add more questions": every source appends to the end of the one list.
+/// The sources above the list: every one appends to the end of the one list.
 class CreateSourceBar extends StatelessWidget {
-  const CreateSourceBar({super.key, this.onGenerate, this.onForms, this.onExcel});
+  const CreateSourceBar({super.key, this.onWrite, this.onGenerate, this.onForms, this.onExcel, this.bubble = false});
 
   /// Null = not offered here (no course, or its switch is off).
-  final VoidCallback? onGenerate, onForms, onExcel;
+  final VoidCallback? onWrite, onGenerate, onForms, onExcel;
+  final bool bubble;
 
   @override
   Widget build(BuildContext context) {
-    if (onGenerate == null && onForms == null && onExcel == null) return const SizedBox.shrink();
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(t('أضف أسئلة من مصدر آخر', 'Add questions from another source'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w600)),
-      const SizedBox(height: AppSpace.xxs),
-      Text(t('تُضاف في آخر القائمة، ويمكنك ترتيبها أو حذف أي منها', 'They go to the end of the list; you can reorder or remove any of them'), style: AppType.meta(context)),
-      const SizedBox(height: AppSpace.xs),
-      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        if (onGenerate != null) AppPill(key: const ValueKey('create.source.generate'), icon: Icons.auto_awesome_rounded, label: t('توليد تلقائي', 'Generate'), onTap: onGenerate!),
-        if (onForms != null) AppPill(key: const ValueKey('create.source.forms'), icon: Icons.dynamic_form_outlined, label: t('من Google Forms', 'From Google Forms'), onTap: onForms!),
-        if (onExcel != null) AppPill(key: const ValueKey('create.source.excel'), icon: Icons.table_chart_outlined, label: t('من ملف Excel', 'From an Excel file'), onTap: onExcel!),
+    if (onWrite == null && onGenerate == null && onForms == null && onExcel == null) return const SizedBox.shrink();
+    return QuestionWayCards(
+      keyOf: (w) => 'create.source.${w == CreateQuestionWay.automatic ? 'generate' : w.name}',
+      bubble: bubble,
+      onManual: onWrite,
+      onGenerate: onGenerate,
+      onForms: onForms,
+      onExcel: onExcel,
+    );
+  }
+}
+
+/// "Questions (12)" and what they add up to.
+class QuestionListHead extends StatelessWidget {
+  const QuestionListHead({super.key, required this.count, required this.total});
+  final int count;
+  final String total;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Expanded(
+          child: Semantics(
+              header: true,
+              child: Text(t('الأسئلة (${appNumber(count)})', 'Questions (${appNumber(count)})'), style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700))),
+        ),
+        Text(t('المجموع ${appDigits(total)}', 'Total ${appDigits(total)}'), style: AppType.meta(context)),
+      ]);
+}
+
+/// The tone of a question type's tag.
+KitTone questionTypeTone(BuildContext context, String type) {
+  final kit = context.colors.kit;
+  return switch (type) {
+    'true_false' => kit.primaryTone,
+    'essay' || 'short_answer' => kit.warmTone,
+    'fill_blank' || 'matching' => kit.accent(AppAccent.sun),
+    _ => AppAreaScope.of(context).tone,
+  };
+}
+
+/// One question of the list, closed: its number, its text, its type, its marks and where it came from; edit, and a menu
+/// that moves and removes it.
+class QuestionRowCard extends StatelessWidget {
+  const QuestionRowCard({
+    super.key,
+    required this.number,
+    required this.prompt,
+    required this.type,
+    required this.origin,
+    this.marks,
+    this.onEdit,
+    this.onUp,
+    this.onDown,
+    this.onRemove,
+    this.editKey,
+  });
+  final int number;
+  final String prompt, type;
+  final String? marks;
+  final QuestionOrigin origin;
+  final VoidCallback? onEdit, onUp, onDown, onRemove;
+  final Key? editKey;
+
+  static const double _number = 30;
+
+  /// The two round buttons stand close, each in a narrow slot.
+  static const double _slot = TeaRound.disc + AppSpace.xs;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final moves = [
+      if (onUp != null) (onUp!, Icons.arrow_upward_rounded, t('تحريك لأعلى', 'Move up')),
+      if (onDown != null) (onDown!, Icons.arrow_downward_rounded, t('تحريك لأسفل', 'Move down')),
+      if (onRemove != null) (onRemove!, Icons.delete_outline_rounded, t('حذف من الاختبار', 'Remove from the exam')),
+    ];
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.xs, AppSpace.sm),
+      decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.tile), border: Border.all(color: c.kit.line, width: AppBorder.strong)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: _number,
+          height: _number,
+          alignment: Alignment.center,
+          margin: const EdgeInsets.only(top: AppSpace.xxs),
+          decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.chip)),
+          child: Text(appNumber(number), style: AppType.meta(context).copyWith(color: set.ink, fontWeight: FontWeight.w700, height: 1.2)),
+        ),
+        AppSpace.gapSm,
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: AppSpace.xxs),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(prompt.trim().isEmpty ? t('سؤال بلا نص', 'A question with no text') : prompt.trim(),
+                  maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600)),
+              const SizedBox(height: AppSpace.xxs),
+              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                TeaTag(quickTypeLabel(type), tone: questionTypeTone(context, type)),
+                if (marks != null) TeaTag(appDigits(marks!)),
+                Text(questionOriginLabel(origin), style: AppType.meta(context)),
+              ]),
+            ]),
+          ),
+        ),
+        if (onEdit != null) SizedBox(width: _slot, child: TeaRound(key: editKey, icon: Icons.edit_outlined, tooltip: t('تعديل', 'Edit'), onTap: onEdit)),
+        if (moves.isNotEmpty)
+          SizedBox(
+            width: _slot,
+            child: PopupMenuButton<int>(
+              tooltip: t('تحريك أو حذف', 'Move or remove'),
+              padding: EdgeInsets.zero,
+              icon: TeaRound.face(context, Icons.drag_indicator_rounded),
+              onSelected: (i) => moves[i].$1(),
+              itemBuilder: (_) => [
+                for (var i = 0; i < moves.length; i++)
+                  PopupMenuItem<int>(
+                      value: i,
+                      child: Row(children: [Icon(moves[i].$2, size: AppIconSize.sm, color: c.textMedium), AppSpace.gapSm, Flexible(child: Text(moves[i].$3, style: AppType.row(context)))])),
+              ],
+            ),
+          ),
       ]),
-    ]);
+    );
   }
 }
 
@@ -86,13 +201,17 @@ class _MoveButtons extends StatelessWidget {
 
 /// Above a written question: where it came from, and moving it in the list.
 class CreateEntryStrip extends StatelessWidget {
-  const CreateEntryStrip({super.key, required this.origin, required this.onUp, required this.onDown});
+  const CreateEntryStrip({super.key, required this.origin, required this.onUp, required this.onDown, this.onDone});
   final QuestionOrigin origin;
   final VoidCallback? onUp, onDown;
+
+  /// Closes the editor to its row.
+  final VoidCallback? onDone;
 
   @override
   Widget build(BuildContext context) => Row(children: [
         Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: QuestionOriginTag(origin: origin))),
+        if (onDone != null) AppButton.ghost(label: t('تم', 'Done'), size: AppButtonSize.sm, icon: Icons.check_rounded, onPressed: onDone),
         _MoveButtons(onUp: onUp, onDown: onDown),
       ]);
 }
@@ -109,41 +228,18 @@ class HeldQuestionCard extends StatelessWidget {
   final String? marks;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final q = question;
-    return AppCard(
-      key: ValueKey('create.held.${q.placementId}'),
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.xs, AppSpace.sm),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Text('$number', style: AppType.headline(context).copyWith(height: 1, fontFeatures: const [FontFeature.liningFigures()])),
-          const SizedBox(width: AppSpace.sm),
-          Icon(quickTypeIcon(q.type), size: AppIconSize.sm, color: c.textMedium),
-          const SizedBox(width: AppSpace.xxs),
-          Expanded(child: Text(quickTypeLabel(q.type), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600))),
-          AppIconButton(icon: Icons.delete_outline_rounded, tooltip: t('حذف من الاختبار', 'Remove from the exam'), onPressed: onRemove),
-        ]),
-        Padding(
-          padding: const EdgeInsetsDirectional.only(end: AppSpace.sm),
-          child: Text(q.prompt.trim().isEmpty ? t('سؤال بلا نص', 'A question with no text') : q.prompt.trim(),
-              maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textDark)),
-        ),
-        const SizedBox(height: AppSpace.xs),
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(
-            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              QuestionOriginTag(origin: q.origin),
-              if (marks != null) Text(marks!, style: AppType.meta(context)),
-              if (onEdit != null)
-                AppButton.ghost(key: ValueKey('create.held.${q.placementId}.edit'), size: AppButtonSize.sm, icon: Icons.edit_outlined, label: t('تعديل في المحرر الكامل', 'Edit in the full editor'), onPressed: onEdit),
-            ]),
-          ),
-          _MoveButtons(onUp: onUp, onDown: onDown),
-        ]),
-      ]),
-    );
-  }
+  Widget build(BuildContext context) => QuestionRowCard(
+        number: number,
+        prompt: question.prompt,
+        type: question.type,
+        origin: question.origin,
+        marks: marks,
+        onUp: onUp,
+        onDown: onDown,
+        onRemove: onRemove,
+        onEdit: onEdit,
+        editKey: ValueKey('create.held.${question.placementId}.edit'),
+      );
 }
 
 /// The ready exam paper: a choice of its own, since the file prints as it is and cannot sit beside questions in the app.

@@ -13,6 +13,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase;
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_switch.dart';
+import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show wzSoft;
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
@@ -609,30 +610,34 @@ class CfCertificateDesignsLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppBlock(
-      tone: AppBlockTone.gold,
-      padding: AppSpace.card,
-      semanticLabel: 'cert_designs_link_title'.tr,
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => deferredCertificateDesigns())),
-      child: Builder(builder: (context) {
-        final b = AppBlock.colorsOf(context);
-        return Row(children: [
-          Container(
-            width: AppTouch.min - AppSpace.xxs,
-            height: AppTouch.min - AppSpace.xxs,
-            decoration: BoxDecoration(color: Color.lerp(b.surface, b.ink, 0.06), borderRadius: AppRadius.chipAll),
-            child: Icon(Icons.workspace_premium_rounded, color: b.accentInk(context.colors.accent2), size: AppIconSize.lg),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('cert_designs_link_title'.tr, style: AppType.bodyStrong(context).copyWith(color: b.ink)),
-              Text('cert_designs_link_sub'.tr, style: AppType.meta(context).copyWith(color: b.muted)),
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    return Semantics(
+      button: true,
+      child: Material(
+        color: wzSoft(context),
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => deferredCertificateDesigns())),
+          child: Padding(
+            padding: AppSpace.card,
+            child: Row(children: [
+              Icon(Icons.workspace_premium_outlined, color: set.ink, size: AppIconSize.md),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(text: 'cert_designs_link_title'.tr, children: [
+                    TextSpan(text: '${AppConfig.lang == 'ar' ? '، ' : ', '}${'cert_designs_link_sub'.tr}', style: const TextStyle(fontWeight: FontWeight.w500)),
+                  ]),
+                  style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700),
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: c.textMedium, size: AppIconSize.md),
             ]),
           ),
-          Icon(Icons.chevron_right_rounded, color: b.muted),
-        ]);
-      }),
+        ),
+      ),
     );
   }
 }

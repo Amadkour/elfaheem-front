@@ -15,6 +15,7 @@ import 'package:flutter_education_app/features/help/help_info_button.dart' show 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace;
@@ -22,6 +23,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, t;
 import 'package:flutter_education_app/features/rag/rag_learning.dart' show LearningApi, kRagLearningFeatureKey;
+import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart' show ExamEditorScreen, SessionLockPicker, pickEngineDateTime;
 import 'package:flutter_education_app/features/exams/exam_forms_import.dart' show GoogleFormsImportSheet, createExamForForm, kGoogleFormsImportFeatureKey;
@@ -1077,7 +1079,14 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
 
 /// The defaults, closed until opened (under the layout harness).
 class QuickAdvancedPanel extends StatefulWidget {
-  const QuickAdvancedPanel({super.key, required this.exam, required this.onChanged, this.onFullEditor, this.sessions = const []});
+  const QuickAdvancedPanel({super.key, required this.exam, required this.onChanged, this.onFullEditor, this.sessions = const [], this.open = false, this.totalText});
+
+  /// The wizard's Settings step (Tea2Exams settings): every field in the open, two to a row, the switches over dashed
+  /// rules. Closed (false): the quick builder's "Advanced" tile.
+  final bool open;
+
+  /// "20 marks", said beside the pass mark.
+  final String? totalText;
   final QuickExam exam;
 
   /// The course's sessions for "Lock the lessons after …" (empty hides the picker).
@@ -1124,6 +1133,77 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
     return parts.join(' · ');
   }
 
+  Widget _pickWhen(String label, DateTime? v, String hint, ValueChanged<DateTime?> set) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.sm),
+        child: TeaPick(
+          label: label,
+          icon: Icons.calendar_today_outlined,
+          value: v == null ? null : AppTime.dateTime(v),
+          hint: hint,
+          onClear: v == null ? null : () => _set(() => set(null)),
+          onTap: () async {
+            final d = await pickEngineDateTime(context, v);
+            if (d != null) _set(() => set(d));
+          },
+        ),
+      );
+
+  Widget _openPanel(BuildContext context, bool online) {
+    Widget field(Widget w) => Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: w);
+    final draws = online && !q.isFile;
+    Widget toggle(String title, String sub, bool value, ValueChanged<bool> on) => Column(mainAxisSize: MainAxisSize.min, children: [
+          AppSwitchTile(title: title, subtitle: sub, value: value, dense: true, onChanged: (v) => _set(() => on(v))),
+          const TeaDash(),
+        ]);
+    return Column(key: const ValueKey('quick.settings.open'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _fieldPair(
+        _pickWhen(t('يُفتح', 'Opens'), q.startsAt, t('فور النشر', 'When published'), (d) => q.startsAt = d),
+        _pickWhen(t('يُغلق', 'Closes'), q.endsAt, t('بلا موعد', 'No end'), (d) => q.endsAt = d),
+      ),
+      _fieldPair(
+        field(AppNumberField(controller: _duration, label: t('المدة (دقيقة)', 'Duration (min)'), min: 0, step: 5, onChanged: (v) => _set(() => q.durationMinutes = v?.toInt() ?? 0))),
+        field(AppNumberField(
+            controller: _passing,
+            label: widget.totalText == null ? t('نسبة النجاح %', 'Pass mark %') : t('نسبة النجاح % من ${appDigits(widget.totalText!)}', 'Pass mark % of ${widget.totalText!}'),
+            min: 0, max: 100, step: 5, decimals: 2, onChanged: (v) => _set(() => q.passingPercent = v?.toDouble() ?? 50))),
+      ),
+      _fieldPair(
+        field(AppNumberField(controller: _attempts, label: t('عدد المحاولات', 'Attempts'), hint: t('0 = بلا حد', '0 = unlimited'), min: 0, onChanged: (v) => _set(() => q.maxAttempts = v?.toInt() ?? 0))),
+        online ? AppField(controller: _passcode, label: t('رمز الدخول (اختياري)', 'Access code (optional)'), hint: t('بدون رمز', 'No code'), onChanged: (v) => q.passcode = v) : null,
+      ),
+      if (online) toggle(t('خلط ترتيب الأسئلة والخيارات', 'Shuffle questions and choices'), t('يرى كل طالب ترتيباً مختلفاً', 'Each student sees a different order'), q.shuffle, (v) => q.shuffle = v),
+      if (draws)
+        toggle(t('ورقة عشوائية', 'Random paper'), t('يُسحب لكل طالب عدد من الأسئلة', 'Each student gets a draw of the questions'), q.poolSize != null, (v) {
+          q.poolSize = v ? (q.questions.length > 1 ? q.questions.length - 1 : 1) : null;
+          _pool.text = q.poolSize?.toString() ?? '';
+        }),
+      if (draws && q.poolSize != null)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+          child: AppNumberField(controller: _pool, label: t('عدد الأسئلة لكل طالب', 'Questions per student'), min: 1, onChanged: (v) => _set(() => q.poolSize = v?.toInt() ?? 1)),
+        ),
+      toggle(t('أراجع كل درجة قبل اعتمادها', 'I approve every grade first'), t('للامتحانات المهمة: الدرجات الآلية تنتظر موافقتك', 'For important exams: automatic grades wait for you'), q.highStakes,
+          (v) => q.highStakes = v),
+      toggle(
+          t('اعرض النتيجة بعد التسليم', 'Show the result after handing in'),
+          q.resultsPolicy == 'after_submit' ? t('يراها الطالب فور تصحيحها', 'The student sees it as soon as it is graded') : t('تنشرها أنت يدوياً', 'You publish it yourself'),
+          q.resultsPolicy == 'after_submit',
+          (v) => q.resultsPolicy = v ? 'after_submit' : 'when_published'),
+      AppSpace.gapSm,
+      SessionLockPicker(sessions: widget.sessions, selected: q.sessionId, onChanged: (v) => _set(() => q.sessionId = v)),
+      AppField(controller: _description, label: t('وصف (اختياري)', 'Description (optional)'), maxLines: 2, onChanged: (v) => q.description = v),
+      if (widget.onFullEditor != null)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.ghost(
+              size: AppButtonSize.sm,
+              icon: Icons.open_in_new_rounded,
+              label: t('المحرر الكامل (أقسام، بنك أسئلة، مراقبة)', 'Full editor (sections, question bank, proctoring)'),
+              onPressed: widget.onFullEditor),
+        ),
+    ]);
+  }
+
   Widget _when(String label, DateTime? v, ValueChanged<DateTime?> set) {
     final c = context.colors;
     return Padding(
@@ -1148,6 +1228,7 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final online = q.mode != QuickMode.offline;
+    if (widget.open) return _openPanel(context, online);
     return AppCard(
       padding: EdgeInsets.zero,
       child: Theme(

@@ -765,7 +765,7 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
       error: _error,
       hint: ready ? null : _hint(),
       body: _body(),
-      primaryLabel: last ? (_plan.isElectronic ? t('انشر الاختبار', 'Publish the exam') : t('أنشئ وجهّز الطباعة', 'Create and print')) : t('متابعة', 'Continue'),
+      primaryLabel: last ? (_plan.isElectronic ? t('انشر الاختبار', 'Publish the exam') : t('أنشئ وجهّز الطباعة', 'Create and print')) : t('التالي', 'Next'),
       primaryIcon: last && _plan.isElectronic ? Icons.send_rounded : null,
       // the questions step takes the press even when not ready: it is what shows which question needs what
       onPrimary: _busy || !(ready || _step == CreateStep.questions) ? null : _next,
@@ -773,7 +773,8 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
       backLabel: i == 0 ? t('إغلاق', 'Close') : t('رجوع', 'Back'),
       onBack: _busy ? null : _back,
       onClose: _askLeave,
-      estimate: createEstimate(_plan),
+      // the questions and their marks have a line of their own once that step is done
+      estimate: i > steps.indexOf(CreateStep.questions) ? createEstimate(_plan).where((e) => e.$1 != questionsWord() && e.$1 != totalWord()).toList() : createEstimate(_plan),
     );
   }
 
@@ -781,9 +782,9 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
 
   (String, String?) _texts() => switch (_step) {
         CreateStep.where => (t('لأي مقرر هذا الاختبار؟', 'Where does this exam belong?'), t('يحدد المكان طلاب الاختبار', 'The place decides who the students are')),
-        CreateStep.answer => (t('كيف يُؤدّى الاختبار؟', 'How is the exam taken?'), t('على التطبيق أو ورقيًا', 'In the app, or on paper')),
-        CreateStep.questions => (t('الأسئلة', 'The questions'), null),
-        CreateStep.layout => (t('أين يجيب الطلاب؟', 'Where do students answer?'), t('اخترنا الأنسب لأسئلتك، ويمكنك تغييره', 'We picked the best fit for your questions; you can change it')),
+        CreateStep.answer => (t('كيف يُؤدّى الاختبار؟', 'How is the exam taken?'), null),
+        CreateStep.questions => (t('ما الأسئلة؟', 'What are the questions?'), null),
+        CreateStep.layout => (t('أين يجيب الطلاب؟', 'Where do students answer?'), null),
         CreateStep.template => (t('نموذج ورقة التظليل', 'The bubble form'), t('ورقة جاهزة، أو استورد ورقة لديك، أو صمّم ورقة جديدة', 'A ready sheet, one you already have, or a new design')),
         CreateStep.publish => (t('متى وكيف يفتح؟', 'When and how does it open?'), null),
         CreateStep.sheets => (t('كم نسخة تُطبع؟', 'Which copies are printed?'), t('نسخة عامة واحدة، أو نسخة باسم كل طالب', 'One generic copy, or one named for each student')),
@@ -808,7 +809,19 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
             formats: kCreateModes,
             value: _plan.answer == null ? null : createModeOf(_plan.answer!),
             lastUsed: _lastAnswer == null ? null : createModeOf(_lastAnswer!),
-            onPick: (v) => setState(() => _pickMode(v)),
+            onPick: (v) => setState(() {
+              // leaving the "exam file" card: back to questions in the app, the file stays for the way back
+              if (_plan.exam.isFile && _plan.isElectronic) _plan.exam.source = QuickSource.questions;
+              _pickMode(v);
+            }),
+            file: _plan.exam.isFile && _plan.isElectronic,
+            onFile: _plan.held.isNotEmpty
+                ? null
+                : () => setState(() {
+                      _plan.exam.source = QuickSource.file;
+                      _started = true;
+                      _pickMode(AnswerFormat.online);
+                    }),
           ),
         CreateStep.questions => _questionsBody(),
         CreateStep.layout => CreateLayoutBody(
@@ -1033,23 +1046,25 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
       ] else ...[
         if (_genNotice.isNotEmpty)
           Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: _genNotice)),
-        Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: QuestionSourcesSummary(counts: _plan.originCounts)),
-        ..._questionRows(perQ),
-        if (q.questions.isEmpty && _plan.held.isEmpty)
-          AppEmpty(icon: Icons.post_add_rounded, title: t('أضف أول سؤال', 'Add the first question'), message: t('اكتب سؤالًا من الأسفل، أو أضف أسئلة من مصدر آخر', 'Write one below, or add questions from another source')),
-        const SizedBox(height: AppSpace.xxs),
-        Text(t('اكتب سؤالًا', 'Write a question'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w600)),
-        const SizedBox(height: AppSpace.xs),
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          for (final ty in bubble ? [...kBubbleQuestionTypes, if (_plan.answerSheetOn) ...kWrittenQuestionTypes] : quickQuestionTypes)
-            AppPill(key: ValueKey('create.add.$ty'), icon: quickTypeIcon(ty), label: quickTypeLabel(ty), onTap: () => setState(() => q.questions.add(QuickQuestion.ofType(ty)))),
-        ]),
-        const SizedBox(height: AppSpace.md),
         CreateSourceBar(
+          bubble: bubble,
+          onWrite: _busy ? null : () => _addQuestion('mcq_single'),
           onGenerate: _plan.hasCourse && _canGenerate && !_busy ? _generate : null,
           onForms: quickFormsAvailable && !_busy ? _importForms : null,
           onExcel: _busy ? null : _importExcel,
         ),
+        const SizedBox(height: AppSpace.md),
+        QuestionListHead(count: _plan.questionCount, total: marksCountText(_plan.totalPoints)),
+        AppSpace.gapSm,
+        ..._questionRows(perQ),
+        if (q.questions.isEmpty && _plan.held.isEmpty)
+          AppEmpty(icon: Icons.post_add_rounded, title: t('أضف أول سؤال', 'Add the first question'), message: t('اكتب سؤالًا، أو أضف أسئلة من مصدر آخر', 'Write one, or add questions from another source')),
+        Text(t('أضف سؤالًا من نوع', 'Add a question of type'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w600)),
+        const SizedBox(height: AppSpace.xs),
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          for (final ty in bubble ? [...kBubbleQuestionTypes, if (_plan.answerSheetOn) ...kWrittenQuestionTypes] : quickQuestionTypes)
+            AppChip(key: ValueKey('create.add.$ty'), icon: quickTypeIcon(ty), label: quickTypeLabel(ty), onTap: () => _addQuestion(ty)),
+        ]),
         if (!bubble) ...[
           const SizedBox(height: AppSpace.md),
           CreatePaperFileChoice(usingFile: false, onTap: _busy ? null : () => _setSource(QuickSource.file)),
@@ -1066,7 +1081,18 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
     ]);
   }
 
-  /// The one list (D-717): written questions as editable cards, held ones (imports) as compact cards, each with where it
+  /// The written questions open for editing; the others are closed rows. A new one opens, one with a problem stays open.
+  final Set<QuickQuestion> _editing = Set.identity();
+
+  void _addQuestion(String type) => setState(() {
+        final x = QuickQuestion.ofType(type);
+        _plan.exam.questions.add(x);
+        _editing
+          ..clear()
+          ..add(x);
+      });
+
+  /// The one list (D-717): written questions as rows that open to their editor, held ones (imports) as compact cards, each with where it
   /// came from and up / down; numbered in the exam's order.
   List<Widget> _questionRows(Map<int, List<String>> perQ) {
     final q = _plan.exam;
@@ -1094,10 +1120,13 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
       }
       final x = e.local!;
       final i = q.questions.indexOf(x);
+      final hasProblem = (perQ[i] ?? const []).isNotEmpty;
+      if (x.prompt.trim().isEmpty || hasProblem) _editing.add(x); // stays open while it is typed into
+      final open = _editing.contains(x);
+      final remove = _reviewing(x) ? () => _reject(x) : () => setState(() => q.questions.remove(x));
       out.add(Padding(
         padding: const EdgeInsets.only(bottom: AppSpace.sm),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          CreateEntryStrip(key: ValueKey('create.entry.$k'), origin: _plan.originOf(x), onUp: up, onDown: down),
           if (_reviewing(x))
             GenReviewBar(
               key: ObjectKey(_review.of(x)),
@@ -1108,7 +1137,28 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
               meta: genMetaOf(x),
               onRegenerate: genMetaOf(x) == null ? null : () => _regenerate(x),
             ),
-          QuickQuestionCard(
+          if (!open)
+            QuestionRowCard(
+              key: ValueKey('create.entry.$k'),
+              number: k + 1,
+              prompt: x.prompt,
+              type: x.type,
+              origin: _plan.originOf(x),
+              marks: marksCountText(x.points),
+              onUp: up,
+              onDown: down,
+              onRemove: remove,
+              editKey: ValueKey('create.entry.$k.edit'),
+              onEdit: () => setState(() => _editing.add(x)),
+            )
+          else ...[
+            CreateEntryStrip(
+                key: ValueKey('create.entry.$k'),
+                origin: _plan.originOf(x),
+                onUp: up,
+                onDown: down,
+                onDone: hasProblem || x.prompt.trim().isEmpty ? null : () => setState(() => _editing.remove(x))),
+            QuickQuestionCard(
             key: ObjectKey(x),
             index: k,
             question: x,
@@ -1116,8 +1166,9 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
             courseId: q.courseId,
             errors: perQ[i] ?? const [],
             onChanged: () => setState(() {}),
-            onRemove: _reviewing(x) ? () => _reject(x) : () => setState(() => q.questions.remove(x)),
-          ),
+            onRemove: remove,
+            ),
+          ],
         ]),
       ));
     }
@@ -1137,7 +1188,7 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
         onVersions: (n) => setState(() => _plan.versions = n),
         onShuffleQuestions: (v) => setState(() => _plan.shuffleQuestions = v),
         onShuffleOptions: (v) => setState(() => _plan.shuffleOptions = v),
-        electronicDetail: QuickAdvancedPanel(exam: _plan.exam, sessions: _sessions, onChanged: () => setState(() {}), onFullEditor: _busy ? null : _openEditor),
+        electronicDetail: QuickAdvancedPanel(open: true, totalText: marksCountText(_plan.totalPoints), exam: _plan.exam, sessions: _sessions, onChanged: () => setState(() {}), onFullEditor: _busy ? null : _openEditor),
       ),
       if (errors.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),

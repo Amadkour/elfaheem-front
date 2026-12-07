@@ -136,8 +136,7 @@ void main() {
     await _settle(t);
     await t.tap(find.text('Python Basics').first);
     await _settle(t);
-    expect(panel.current?.id, 40);
-    expect(find.byKey(const ValueKey('md.inline')), findsOneWidget);
+    expect(find.byKey(const ValueKey('course.panel.open')), findsOneWidget);
     expect(api.calls.any((c) => c.path == '/api/v1/entities/courses/40'), isTrue);
   });
 

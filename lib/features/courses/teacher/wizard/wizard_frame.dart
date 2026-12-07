@@ -9,11 +9,13 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
-import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseCoverChip, courseSubjectIcon;
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon;
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzBand;
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
+import 'package:flutter_education_app/features/exams/hub/tea_kit.dart' show TeaTag;
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
 /// Below this width the wizard is a phone page: the band instead of the pills, one column, the short footer.
@@ -29,23 +31,34 @@ class WzHeroSteps extends StatelessWidget {
   /// Editing a course: every other step is already filled (ticked).
   final bool allDone;
 
+  /// The narrowest hero that takes the seven pills on one row, and the width of a pill beyond its word (in letters).
+  static const double _row = 1120;
+  static const int _base = 8;
+
   @override
   Widget build(BuildContext context) {
     if (wizardIsPhone(context)) return WzBand(step: step);
-    return Wrap(
+    _Pill pill(CourseWizardStep s) => _Pill(
+          key: ValueKey('wizard.step.${s.name}'),
+          step: s,
+          current: s == step,
+          done: s != step && (allDone || s.index < step.index),
+          onTap: () => onTap(s),
+        );
+    return LayoutBuilder(
       key: const ValueKey('wizard.steps'),
-      spacing: AppSpace.xs,
-      runSpacing: AppSpace.xs,
-      children: [
-        for (final s in CourseWizardStep.values)
-          _Pill(
-            key: ValueKey('wizard.step.${s.name}'),
-            step: s,
-            current: s == step,
-            done: s != step && (allDone || s.index < step.index),
-            onTap: () => onTap(s),
-          ),
-      ],
+      builder: (context, box) {
+        // one full row when the seven fit, as wide as their words; they wrap below that
+        if (box.maxWidth < _row || MediaQuery.textScalerOf(context).scale(1) > 1) {
+          return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [for (final s in CourseWizardStep.values) pill(s)]);
+        }
+        return Row(children: [
+          for (final s in CourseWizardStep.values) ...[
+            if (s.index > 0) const SizedBox(width: AppSpace.xs),
+            Expanded(flex: _base + s.label.length, child: pill(s)),
+          ],
+        ]);
+      },
     );
   }
 }
@@ -74,7 +87,7 @@ class _Pill extends StatelessWidget {
       child: done
           ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero)
           : Text(
-              '${step.index + 1}',
+              appNumber(step.index + 1),
               style: AppType.overline(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700),
             ),
     );
@@ -99,11 +112,12 @@ class _Pill extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 disc,
                 const SizedBox(width: AppSpace.xs),
-                Text(
-                  step.label,
-                  style: AppType.label(context).copyWith(
-                    color: current ? c.textDark : c.onHero,
-                    fontWeight: FontWeight.w700,
+                Flexible(
+                  child: Text(
+                    step.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.label(context).copyWith(color: current ? c.textDark : c.onHero, fontWeight: FontWeight.w700),
                   ),
                 ),
               ]),
@@ -112,6 +126,39 @@ class _Pill extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The trail over the hero's title: "My courses › New course". The first word leaves the form.
+class WzCrumb extends StatelessWidget {
+  const WzCrumb({super.key, required this.here, required this.onCourses});
+
+  final String here;
+  final VoidCallback onCourses;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final style = AppType.label(context).copyWith(color: c.onHeroMuted, fontWeight: FontWeight.w600);
+    return Row(children: [
+      Semantics(
+        button: true,
+        child: InkWell(
+          key: const ValueKey('wizard.crumb'),
+          borderRadius: BorderRadius.circular(AppRadius.chip),
+          onTap: onCourses,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            child: Center(widthFactor: 1, child: Text('t1_wz_crumb_courses'.tr, style: style)),
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+        child: ExcludeSemantics(child: Icon(Icons.chevron_right_rounded, size: AppIconSize.sm, color: c.onHeroMuted)),
+      ),
+      Flexible(child: Text(here, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+    ]);
   }
 }
 
@@ -165,6 +212,7 @@ class WzCoverBand extends StatelessWidget {
     this.url,
     this.height = WzCoverBand.formHeight,
     this.overlay,
+    this.glyphLow = false,
   });
 
   final String subjectKey;
@@ -172,6 +220,9 @@ class WzCoverBand extends StatelessWidget {
   final String? url;
   final double height;
   final Widget? overlay;
+
+  /// The subject's glyph at the foot (the preview, whose chips are at the top).
+  final bool glyphLow;
 
   /// The cover on the form's first step.
   static const double formHeight = 170;
@@ -201,13 +252,14 @@ class WzCoverBand extends StatelessWidget {
           ),
         ),
         child: Stack(clipBehavior: Clip.hardEdge, children: [
+          Positioned.fill(child: CustomPaint(painter: _Stripes(c.onHero.withValues(alpha: .07)))),
           PositionedDirectional(
             end: -height * .25,
             top: -height * .35,
             child: Container(
               width: height * 1.1,
               height: height * 1.1,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: s.fg.withValues(alpha: .08)),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: c.onHero.withValues(alpha: .12)),
             ),
           ),
         ]),
@@ -225,15 +277,36 @@ class WzCoverBand extends StatelessWidget {
             const _Shade(),
           if (!hasPicture)
             PositionedDirectional(
-              top: AppSpace.md,
+              top: glyphLow ? null : AppSpace.md,
+              bottom: glyphLow ? AppSpace.md : null,
               start: AppSpace.md,
-              child: ExcludeSemantics(child: Icon(icon, size: AppIconSize.xl, color: s.fg.withValues(alpha: .9))),
+              child: ExcludeSemantics(child: Icon(icon, size: AppIconSize.xl, color: c.onHero)),
             ),
           ?overlay,
         ]),
       ),
     );
   }
+}
+
+/// The fine slanted lines of a cover without a picture.
+class _Stripes extends CustomPainter {
+  _Stripes(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = AppBorder.focus;
+    for (double x = -size.height; x < size.width; x += AppSpace.md) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Stripes old) => old.color != color;
 }
 
 class _Shade extends StatelessWidget {
@@ -299,15 +372,16 @@ class WzCoverField extends StatelessWidget {
                 ),
             ]),
           ),
-          const Spacer(),
           if (title.trim().isNotEmpty)
-            Flexible(
-              flex: 4,
-              child: Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppType.headline(context).copyWith(color: c.onHero),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.bottomStart,
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.section(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700),
+                ),
               ),
             ),
         ]),
@@ -378,19 +452,20 @@ class WzPreviewCard extends StatelessWidget {
           bytes: bytes,
           url: url,
           height: WzCoverBand.previewHeight,
+          glyphLow: true,
           overlay: Padding(
             padding: const EdgeInsets.all(AppSpace.sm),
             child: Align(
-              alignment: AlignmentDirectional.topEnd,
+              alignment: AlignmentDirectional.topStart,
               child: Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
-                CourseCoverChip.type(context, live: live),
-                if (isPrivate) CourseCoverChip(label: 't1_wz_private_tag'.tr, icon: Icons.lock_outline_rounded),
+                _CoverTag(label: live ? 't1_wz_type_live'.tr : 't1_wz_type_rec'.tr, live: live),
+                if (isPrivate) _CoverTag(label: 't1_wz_private_tag'.tr, icon: Icons.lock_outline_rounded),
               ]),
             ),
           ),
         ),
         const SizedBox(height: AppSpace.sm),
-        Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+        Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
         if (teacher != null && teacher!.trim().isNotEmpty) ...[
           const SizedBox(height: AppSpace.xs),
           Row(children: [
@@ -410,8 +485,37 @@ class WzPreviewCard extends StatelessWidget {
               oldPrice!,
               style: AppType.meta(context).copyWith(decoration: TextDecoration.lineThrough),
             ),
-          if (price != null && discount != null) AppStatusBadge(label: discount!, tone: AppTone.danger, dense: true),
+          if (price != null && discount != null) TeaTag(discount!, tone: c.kit.error),
         ]),
+      ]),
+    );
+  }
+}
+
+/// A word on the preview's cover: live on its tint, the rest on a dark veil.
+class _CoverTag extends StatelessWidget {
+  const _CoverTag({required this.label, this.icon, this.live = false});
+
+  final String label;
+  final IconData? icon;
+  final bool live;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ink = live ? c.kit.error.ink : c.onHero;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.hair),
+      decoration: BoxDecoration(
+        color: live ? c.kit.error.tint : c.heroShade.withValues(alpha: .45),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[Icon(icon, size: AppIconSize.xs, color: ink), const SizedBox(width: AppSpace.xxs)],
+        Flexible(
+          child: Text(label,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
+        ),
       ]),
     );
   }
@@ -462,7 +566,7 @@ class WzReadyCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         _CardHead(
           title: 't1_wz_get_ready'.tr,
-          trailing: AppStatusBadge(label: ar ? '$n من ${items.length}' : '$n of ${items.length}', tone: AppTone.brand, dense: true),
+          trailing: AppStatusBadge(label: appDigits(ar ? '$n من ${items.length}' : '$n of ${items.length}'), tone: AppTone.brand, dense: true),
         ),
         const SizedBox(height: AppSpace.sm),
         AppProgressBar(value: n.toDouble(), max: items.length.toDouble(), height: AppSpace.xs),
@@ -486,7 +590,7 @@ class WzReadyCard extends StatelessWidget {
                   child: Text(
                     label,
                     style: AppType.label(context).copyWith(
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: done ? c.textLight : c.textDark,
                       decoration: done ? TextDecoration.lineThrough : null,
                     ),
@@ -505,12 +609,11 @@ class WzReadyCard extends StatelessWidget {
 /// The footer pinned under the scroll. Phone: [save] then the [primary] filling the row. Wide: [save] at the start,
 /// then [back], a [hint] and the [primary] at the end.
 class WzFoot extends StatelessWidget {
-  const WzFoot({super.key, required this.primary, this.save, this.back, this.next, this.hint});
+  const WzFoot({super.key, required this.primary, this.save, this.back, this.hint});
 
   final Widget primary;
 
-  /// [next]: a step forward beside the primary (editing, where the primary saves).
-  final Widget? save, back, next;
+  final Widget? save, back;
   final String? hint;
 
   @override
@@ -522,7 +625,6 @@ class WzFoot extends StatelessWidget {
     if (phone) {
       row = Row(children: [
         if (save != null) ...[save!, const SizedBox(width: AppSpace.sm)],
-        if (next != null) ...[next!, const SizedBox(width: AppSpace.sm)],
         Expanded(child: primary),
       ]);
     } else {
@@ -530,9 +632,11 @@ class WzFoot extends StatelessWidget {
         ?save,
         const Spacer(),
         if (back != null) ...[back!, const SizedBox(width: AppSpace.sm)],
-        if (next != null) ...[next!, const SizedBox(width: AppSpace.sm)],
         if (hint != null && hint!.isNotEmpty) ...[
-          Flexible(child: Text(hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppWidth.control / 2),
+            child: Text(hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+          ),
           const SizedBox(width: AppSpace.sm),
         ],
         primary,
