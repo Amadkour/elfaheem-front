@@ -51,6 +51,7 @@ import 'package:flutter_education_app/features/org/org_member_dashboard.dart';
 import 'package:flutter_education_app/features/parent/parent_overview_page.dart';
 import 'package:flutter_education_app/features/rag/rag_chat.dart';
 import 'package:flutter_education_app/features/rag/rag_chat_screen.dart';
+import 'package:flutter_education_app/features/home/student/home_hero.dart' show StudentHomeHero;
 import 'package:flutter_education_app/features/home/student/home_screen.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/teacher_stats.dart';
 import 'package:flutter_education_app/features/home/teacher/home_screen.dart';
@@ -192,6 +193,26 @@ void main() {
           'student',
           () => SingleChildScrollView(
               child: StudentHomeBody(data: StudentHomeData(home: student.full(), now: student.now, orgWaiting: 3), onTab: (_) {})));
+    });
+
+    // v11 P5: "Needs your attention" and "Today" as glass panels on the petrol hero (on-hero inks)
+    testWidgets('student hero panels', (tester) async {
+      await expectA11y(
+          tester,
+          'student hero panels',
+          () => AppAreaScope(
+                area: AppArea.home,
+                child: SingleChildScrollView(
+                  child: StudentHomeHero(
+                    name: 'Sara',
+                    home: student.full(),
+                    now: student.now,
+                    line: (title: 'Today', squiggle: null),
+                    panels: studentHeroPanelsOf(student.full(), student.now,
+                        onOpenTodoItem: (_) {}, onOpenTodo: () {}, onOpenEvent: (_) {}, onSchedule: () {}),
+                  ),
+                ),
+              ));
     });
 
     testWidgets('instructor', (tester) async {

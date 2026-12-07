@@ -3,7 +3,8 @@
 //   StudentHomeTopBar   phone only: the dark top band (the mark, "Home", the shell's icons as glass chips)
 //   StudentHomeHero     the area hero: the greeting kicker, ONE line that says what matters now (a live class, the
 //                       course to pick up, or a free day) with its squiggled word; on a wide window the day's line,
-//                       the four figures as glass stats and a countdown to the next class
+//                       the four figures as glass stats and a countdown to the next class; under them (every width)
+//                       [panels]: "Needs your attention" and "Today" as glass panels (v11 P5, home_hero_panels.dart)
 //   StudentContinueCard "Pick up where you left off": up to three courses as tiles (subject glyph, the next lesson,
 //                       a progress ring) and a row of small figures (courses · progress · finished)
 //   studentHeroLine()   the hero's line from plain values (tested)
@@ -127,6 +128,7 @@ class StudentHomeHero extends StatelessWidget {
     this.guestBooks = const [],
     this.onTab,
     this.surface = true,
+    this.panels,
   });
 
   final String name;
@@ -144,6 +146,9 @@ class StudentHomeHero extends StatelessWidget {
   /// A guest's hero books (wide): the first subjects' colours and names, from the public catalogue.
   final List<GuestBook> guestBooks;
   final ValueChanged<String>? onTab;
+
+  /// Under the figures, on every width (StudentHeroPanels): the day's two glass panels; null = none.
+  final Widget? panels;
 
   /// The next class or exam within two days (a countdown on a wide window).
   static CalEvent? nextEvent(MeHome? home, DateTime nowUtc) {
@@ -212,15 +217,9 @@ class StudentHomeHero extends StatelessWidget {
       // the phone's hero stays two lines (the 5-second rules): the day's line and the figures are the wide window's
       subtitle: guest ? (wide ? 'sa_home_guest_sub'.tr : null) : (wide ? daySummary : null),
       surface: surface,
-      // the figures sit under the title row on the full width (the countdown beside the title only)
-      bottom: !wide || stats.isEmpty
-          ? null
-          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (var i = 0; i < stats.length; i++) ...[
-                if (i > 0) const SizedBox(width: StuHome.statGap),
-                Expanded(child: stats[i]),
-              ],
-            ]),
+      // the figures sit under the title row on the full width (the countdown beside the title only), the day's
+      // panels under them
+      bottom: _bottom(wide ? stats : const []),
       trailing: guest
           ? (wide && guestBooks.isNotEmpty ? GuestBookTrio(books: guestBooks) : null)
           : next == null
@@ -234,6 +233,23 @@ class StudentHomeHero extends StatelessWidget {
               AppCountdown(until: next.start, onHero: true),
             ]),
     );
+  }
+
+  Widget? _bottom(List<Widget> stats) {
+    final figures = stats.isEmpty
+        ? null
+        : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var i = 0; i < stats.length; i++) ...[
+              if (i > 0) const SizedBox(width: StuHome.statGap),
+              Expanded(child: stats[i]),
+            ],
+          ]);
+    if (figures == null || panels == null) return figures ?? panels;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      figures,
+      const SizedBox(height: StuHome.statGap),
+      panels!,
+    ]);
   }
 
   static bool _on(String tab) => !AppConfig.disableList.contains('student_tab_$tab');

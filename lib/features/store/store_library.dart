@@ -16,7 +16,6 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseBookCover, courseSubjectKeyOf;
 import 'package:flutter_education_app/features/courses/student/details/course_detail_screen.dart';
 import 'package:flutter_education_app/features/courses/student/my_courses/my_courses_provider.dart';
@@ -67,18 +66,18 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
     super.initState();
     StoreLibraryBus.revision.addListener(_load);
     _load();
-    // the enrolled courses are on the shelf too: the app's own my-courses list. Asked AFTER the first frame: it
-    // notifies its listeners, which is not allowed while this page is still being built.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final mine = context.read<MyCoursesProvider>();
-      if (mine.allCourses.isEmpty && !mine.isLoading) mine.fetchMyEnrollments().catchError((Object _) {});
-    });
+    // the enrolled courses are on the shelf too (the owner, v11 P5: every one of them): a my-courses list of the
+    // library's own on "All" — the personal account and every organization — paged to the end with the provider's
+    // own paging. Not the app's list: that one follows the mode / the chip the student picked on My courses.
+    _mine.loadAll().catchError((Object _) {});
   }
+
+  final _mine = MyCoursesProvider(followMode: false);
 
   @override
   void dispose() {
     StoreLibraryBus.revision.removeListener(_load);
+    _mine.dispose();
     super.dispose();
   }
 
@@ -151,8 +150,10 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
       MaterialPageRoute(settings: RouteSettings(name: '/course-detail', arguments: c), builder: (_) => CourseDetailScreen(course: c)));
 
   @override
-  Widget build(BuildContext context) {
-    final enrolled = [for (final c in context.watch<MyCoursesProvider>().allCourses) if (c.status != CourseStatus.withdrawn) c];
+  Widget build(BuildContext context) => ListenableBuilder(listenable: _mine, builder: (context, _) => _page(context));
+
+  Widget _page(BuildContext context) {
+    final enrolled = [for (final c in _mine.allCourses) if (c.status != CourseStatus.withdrawn) c];
     final courses = [for (final c in enrolled) StoreLibraryCourse.of(c)];
     // owner 2026-12-07: My Library wears the petrol home colour, not the store's own tint
     return SdArea(area: AppArea.home, child: BasePage(

@@ -190,6 +190,15 @@ class MyCoursesProvider extends BaseProvider {
     await _loadPage();
   }
 
+  /// Every page of the shown side, one after the other (My Library lists all the enrolled courses, v11 P5). Stops at
+  /// a failed page; [maxPages] guards against a server that never says it is done.
+  Future<void> loadAll({int maxPages = 50}) async {
+    await fetchMyEnrollments();
+    for (var i = 0; i < maxPages && _hasMore && !_pageFailed; i++) {
+      await loadMore();
+    }
+  }
+
   /// The generation whose page request is in flight (-1 = none). `isLoading` alone is not enough: a dropped
   /// request of an older generation sets the state back to success while the new page is still loading, and
   /// the fill-the-viewport pager (wide screens) then asked for the same page again → every course twice (H4).
