@@ -164,6 +164,7 @@ class JoinFlowView extends StatelessWidget {
     this.onLinkChild,
     this.parentExtra,
     this.interestChoices = const [],
+    this.onPlace,
     this.onLogin,
     this.onLanguage,
   });
@@ -176,6 +177,9 @@ class JoinFlowView extends StatelessWidget {
 
   /// A student's interests chips on the delivery step (owner 2026-11-27); empty = none shown.
   final List<(int, String)> interestChoices;
+
+  /// A point confirmed on the map for the street address (the screen keeps the pin on the draft).
+  final ValueChanged<AppPlace>? onPlace;
 
   final JoinStep step;
   final JoinDraft draft;
@@ -463,6 +467,9 @@ class JoinFlowView extends StatelessWidget {
         level2: draft.area2,
         labels: catalog?.geoLabels ?? const EduGeoLabels(),
         address: address,
+        country: draft.country,
+        place: draft.lat != null && draft.lng != null ? AppPlace(lat: draft.lat!, lng: draft.lng!, address: address.text.trim()) : null,
+        onPlace: (p) => onPlace?.call(p),
         onChanged: (a1, a2) => onEdit(() {
           draft.area1 = a1;
           draft.area2 = a2;

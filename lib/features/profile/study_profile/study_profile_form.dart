@@ -271,6 +271,23 @@ class _StudyProfileFormState extends State<StudyProfileForm> {
           level1: _area1 ?? _areaFromProfile(v),
           level2: _area2,
           address: _address,
+          country: widget.edu!.country,
+          place: v.hasPin ? AppPlace(lat: v.lat!, lng: v.lng!, address: v.address ?? '', areaId: v.areaId) : null,
+          onPlace: (p) {
+            final placed = v.withPlace(lat: p.lat, lng: p.lng, address: p.address);
+            // the area the server matched is adopted only while none is chosen
+            widget.onChanged(v.areaId == null && p.areaId != null
+                ? placed.withEdu(
+                    countryCode: v.countryCode,
+                    stageId: v.stageId,
+                    gradeId: v.gradeId,
+                    track: v.track,
+                    areaId: p.areaId,
+                    gender: v.gender,
+                    stageKey: v.stage,
+                    gradeNumber: v.grade)
+                : placed);
+          },
           onChanged: (a1, a2) {
             _area1 = a1;
             _area2 = a2;

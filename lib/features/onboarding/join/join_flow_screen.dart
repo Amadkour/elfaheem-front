@@ -269,6 +269,12 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
       phone: _phone,
       childCode: _childCode,
       interestChoices: _interests,
+      onPlace: (p) => _edit(() {
+        _address.text = p.address;
+        _pinAddress = p.address.trim();
+        _d.lat = p.lat;
+        _d.lng = p.lng;
+      }),
       loadAreas: (parent) => country == null
           ? Future.value(const <EduArea>[])
           : EduCatalog.instance.areas(country, parentId: parent),
