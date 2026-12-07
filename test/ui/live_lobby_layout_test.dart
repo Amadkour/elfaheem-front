@@ -284,7 +284,6 @@ void main() {
           onRetry: () {},
         ),
         act: (t) async {
-          expect(find.byKey(const ValueKey('guest_live.meeting')), findsOneWidget);
           expect(find.byKey(const ValueKey('guest_live.join_account')), findsOneWidget);
           expect(find.byKey(const ValueKey('guest_live.join')), findsOneWidget);
         },

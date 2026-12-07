@@ -214,7 +214,7 @@ class AppStatusBadge extends StatelessWidget {
 }
 
 /// "99+" style text for a count.
-String appCountText(int n) => n > 99 ? '99+' : '$n';
+String appCountText(int n) => appDigits(n > 99 ? '99+' : '$n');
 
 /// A numeric count bubble; with a [child] it sits over the child's top-end corner.
 class AppCountBadge extends StatelessWidget {
