@@ -34,6 +34,7 @@ import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
@@ -1051,7 +1052,7 @@ class CourseSpaceTabBar extends StatelessWidget {
   static double _rowNeed(BuildContext context, CourseSpaceTab t) {
     var need = _rowPad.horizontal + 18 + 8 + _textW(context, t.label, _labelStyle(context, stacked: false, active: true)) + 2;
     if (t.live) need += 14;
-    if (t.count != null && t.count! > 0) need += 6 + _textW(context, '${t.count}', _countStyle(context));
+    if (t.count != null && t.count! > 0) need += 6 + _textW(context, appNumber(t.count!), _countStyle(context)) + (t.alert ? 8 : 0);
     return need;
   }
 
@@ -1225,16 +1226,30 @@ class _TabPill extends StatelessWidget {
     final fg = pill && active ? appInkOnFill(context, c.primary) : active ? c.textDark : c.textMedium;
     final iconColor = pill && active ? appInkOnFill(context, c.primary) : active ? c.textDark : c.textLight;
     final count = tab.count != null && tab.count! > 0
-        ? Text(
-            '${tab.count}',
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.fade,
-            style: CourseSpaceTabBar._countStyle(context).copyWith(
-              color: active ? c.textMedium : c.textLight,
-              height: stacked ? 1.0 : 1.4,
-            ),
-          )
+        ? (tab.alert && pill
+              ? Container(
+                  constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: c.danger, shape: BoxShape.circle),
+                  child: Text(
+                    appNumber(tab.count!),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: CourseSpaceTabBar._countStyle(context).copyWith(
+                        color: appInkOnFill(context, c.danger), height: 1.1, fontWeight: FontWeight.w700),
+                  ),
+                )
+              : Text(
+                  appNumber(tab.count!),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.fade,
+                  style: CourseSpaceTabBar._countStyle(context).copyWith(
+                    color: active ? c.textMedium : c.textLight,
+                    height: stacked ? 1.0 : 1.4,
+                  ),
+                ))
         : null;
     final label = Text(
       tab.label,

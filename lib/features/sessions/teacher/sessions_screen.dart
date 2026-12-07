@@ -32,6 +32,7 @@ import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyA
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart';
 import 'package:flutter_education_app/design/app_tokens.dart' show AppWidth;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -71,6 +72,8 @@ String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
 const _tabSessions = 'sessions';
 const _tabDetails = 'details';
+const _tabRules = 'rules';
+const _tabStudents = 'students';
 
 /// Opens one of the teacher's OWN courses (a course on this course's path — the backend guarantees it is
 /// this teacher's) in the normal course-management screen. Deliberately does NOT reuse the student-facing
@@ -237,7 +240,88 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
     _openingDone = true;
   });
 
+  /// Tea1Course's tab row also has "Rules and sections" and "Students" between Attendance and Team: the rules card with
+  /// the sections manager, and the enrolled list one tap away (it is a page of its own).
+  List<CourseSpaceTab> _withStaffTabs(List<CourseSpaceTab> tabs, {required CourseProfileHub hub, required TeacherCourse course}) {
+    final extra = [
+      CourseSpaceTab(
+        id: _tabRules,
+        label: _t('القواعد والسكاشن', 'Rules and sections'),
+        icon: Icons.gavel_rounded,
+        builder: (_) => CourseProfileTabBody(
+          hub: hub,
+          builder: (p) {
+            final page = p.page;
+            final canRules = p.caps.courseSettings && !p.closed;
+            final canSections = p.caps.manageSection && !p.closed;
+            return Padding(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (page != null) CourseRulesCard(rules: page.rules, staff: true, onEdit: canRules ? _openRules : null),
+                if (canSections) ...[
+                  const SizedBox(height: AppSpace.md),
+                  AppSectionCard(
+                    title: _t('السكاشن', 'Sections'),
+                    subtitle: _t('مجموعات الطلاب ومعيدو كل مجموعة', 'Student groups and each group’s assistant'),
+                    actions: [
+                      AppButton(
+                        label: _t('إدارة السكاشن', 'Manage sections'),
+                        onPressed: () => showCourseSectionsSheet(context, courseId: course.id, onChanged: hub.load),
+                        variant: AppButtonVariant.ghost,
+                        size: AppButtonSize.sm,
+                      ),
+                    ],
+                    child: Text(
+                      page == null || page.counts.sections == 0
+                          ? _t('لا سكاشن بعد.', 'No sections yet.')
+                          : countText(page.counts.sections, ar1: 'سكشن واحد', ar2: 'سكشنان', arFew: '{n} سكاشن', arMany: '{n} سكشنًا', en1: '1 section', en: '{n} sections'),
+                      style: AppType.meta(context).copyWith(color: context.colors.textLight),
+                    ),
+                  ),
+                ],
+              ]),
+            );
+          },
+        ),
+      ),
+      CourseSpaceTab(
+        id: _tabStudents,
+        label: _t('الطلاب', 'Students'),
+        icon: Icons.groups_rounded,
+        builder: (_) => Padding(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: AppSectionCard(
+            title: _t('الطلاب المسجّلون', 'Enrolled students'),
+            subtitle: countText(course.studentsCount, ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students'),
+            actions: [
+              AppButton(label: _t('فتح القائمة', 'Open the list'), onPressed: _openStudents, variant: AppButtonVariant.ghost, size: AppButtonSize.sm),
+            ],
+            child: Text(
+              _t('تقدّم كل طالب وحضوره وتنبيه من تأخّر، وشهادات الدورة.', 'Each student’s progress and attendance, a nudge for those falling behind, and the course certificates.'),
+              style: AppType.meta(context).copyWith(color: context.colors.textLight),
+            ),
+          ),
+        ),
+      ),
+    ];
+    final at = tabs.indexWhere((t) => t.id == kCpTabClass);
+    return [...tabs.take(at + 1), ...extra, ...tabs.skip(at + 1)];
+  }
+
   void _openAddSheet() => showSessionFormSheet(context);
+
+  /// The cover's "Preview" pill: the course's intro reel in a dialog.
+  void _previewReel(BuildContext context, String url, String poster) => showDialog<void>(
+    context: context,
+    builder: (_) => Dialog(
+      clipBehavior: Clip.antiAlias,
+      child: AppWidthBox(
+        width: AppWidth.content,
+        gutters: false,
+        child: CourseReelPlayer(url: url, posterUrl: poster.isNotEmpty ? poster : null),
+      ),
+    ),
+  );
 
   Future<void> _openEditCourse() async {
     final provider = _provider;
@@ -426,6 +510,18 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
 
     final showRefresh = kIsWeb || MediaQuery.sizeOf(context).width >= Breakpoints.desktop;
 
+    final askDocs = courseAskDocsAction(context, course.id, title);
+    final dataLab = _dataLab && !AppConfig.disableList.contains('data_lab.entry')
+        ? CourseSpaceTopAction(
+            icon: Icons.science_rounded,
+            tooltip: 'dl_title'.tr,
+            overflow: true,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => deferredDataLab(courseId: course.id, courseTitle: title)),
+            ),
+          )
+        : null;
     final topActions = <CourseSpaceTopAction>[
       if (helpAvailableForMenu(context, 'teacher.session'))
         CourseSpaceTopAction(
@@ -434,17 +530,8 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
           onTap: () => unawaited(showHelpForPage(context, 'teacher.session')),
         ),
       // rarer: the ⋮ menu (refresh is pull-to-refresh on phones)
-      courseAskDocsAction(context, course.id, title),
-      if (_dataLab && !AppConfig.disableList.contains('data_lab.entry'))
-        CourseSpaceTopAction(
-          icon: Icons.science_rounded,
-          tooltip: 'dl_title'.tr,
-          overflow: true,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => deferredDataLab(courseId: course.id, courseTitle: title)),
-          ),
-        ),
+      askDocs,
+      ?dataLab,
       // D-1110: the course's attendance switch (every session on, or off except the ones already taken)
       if (canEdit && courseAttendanceFlagAvailable && course.type != 'recorded')
         CourseSpaceTopAction(
@@ -479,6 +566,9 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
         secondary: cta.secondary,
         icons: cta.icons,
         menu: topActions,
+        ghosts: [?dataLab, askDocs],
+        previewLabel: hasReel ? _t('العرض الأولي', 'Preview') : null,
+        onPreview: hasReel ? () => _previewReel(context, reel, course.imageUrl) : null,
         notice: cta.caption,
         onBack: Navigator.of(context).canPop() ? () => Navigator.maybePop(context) : null,
       ),
@@ -628,17 +718,20 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
           id: _tabSessions,
           label: _t('الحصص', 'Classes'),
           icon: Icons.play_lesson_rounded,
-          count: d.sessionCount,
           live: d.liveId != -1,
           builder: (_) => TeacherSessionsBody(onAdd: _openAddSheet),
         ),
-        ...courseProfileTabs(
+        ..._withStaffTabs(
+          courseProfileTabs(
+            hub: hub,
+            staff: true,
+            org: course.org != null,
+            enrolled: false,
+            forced: _tab,
+            onOpenTab: (id) => _setTab(id == 'sessions' ? _tabSessions : id),
+          ),
           hub: hub,
-          staff: true,
-          org: course.org != null,
-          enrolled: false,
-          forced: _tab,
-          onOpenTab: (id) => _setTab(id == 'sessions' ? _tabSessions : id),
+          course: course,
         ),
         // the course roadmap of a personal course of a personal account (D-120): next courses, prerequisites, level
         if (course.org == null && roadmapAllowedHere(context))

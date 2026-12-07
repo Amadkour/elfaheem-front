@@ -267,6 +267,7 @@ List<CourseSpaceTab> courseProfileTabs({
         label: t('الإعلانات', 'Announcements'),
         icon: Icons.campaign_rounded,
         count: hub.unread > 0 ? hub.unread : null,
+        alert: true,
         builder: (_) => CourseProfileTabBody(
           hub: hub,
           builder: (p) => _AnnouncementsBody(hub: hub, profile: p),

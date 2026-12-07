@@ -18,6 +18,8 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber, appPercent;
+import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_page_models.dart';
@@ -425,22 +427,28 @@ class CourseNextCard extends StatelessWidget {
     return AppCard(
       highlight: true,
       onTap: onTap,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      child: LayoutBuilder(builder: (context, box) {
+        final wide = box.maxWidth >= AppWidth.form.max;
+        final head = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           FittedBox(fit: BoxFit.scaleDown, child: tile),
           const SizedBox(width: AppSpace.md),
           Expanded(child: text),
-        ]),
-        if (buttons.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.md),
-          Wrap(
-            alignment: WrapAlignment.end,
-            spacing: AppSpace.sm,
-            runSpacing: AppSpace.sm,
-            children: buttons,
-          ),
-        ],
-      ]),
+        ]);
+        final actions = Wrap(
+          alignment: WrapAlignment.end,
+          spacing: AppSpace.sm,
+          runSpacing: AppSpace.sm,
+          children: buttons,
+        );
+        // Tea1Course desktop: the time tile, the text and the two buttons on ONE row; a phone drops the buttons under
+        if (wide && buttons.isNotEmpty) {
+          return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: head), const SizedBox(width: AppSpace.md), actions]);
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          head,
+          if (buttons.isNotEmpty) ...[const SizedBox(height: AppSpace.md), actions],
+        ]);
+      }),
     );
   }
 }
@@ -726,7 +734,7 @@ class CourseAppointmentsCard extends StatelessWidget {
                 AppChoiceChip(label: _t('كل السكاشن', 'All sections'), selected: group == null, onTap: () => onGroup(null)),
                 for (final g in s.groups)
                   AppChoiceChip(
-                    label: g.students == null ? g.labelFor(AppConfig.lang == 'ar') : '${g.labelFor(AppConfig.lang == 'ar')} (${g.students})',
+                    label: g.students == null ? g.labelFor(AppConfig.lang == 'ar') : '${g.labelFor(AppConfig.lang == 'ar')} (${appNumber(g.students!)})',
                     selected: group == g.groupNo,
                     onTap: () => onGroup(group == g.groupNo ? null : g.groupNo),
                   ),
@@ -749,7 +757,7 @@ class CourseAppointmentsCard extends StatelessWidget {
     if (upcoming.length > perGroup) {
       children.add(_Note(
         icon: Icons.more_horiz_rounded,
-        text: _t('${upcoming.length - perGroup} أخرى', '${upcoming.length - perGroup} more'),
+        text: _t('${appNumber(upcoming.length - perGroup)} أخرى', '${appNumber(upcoming.length - perGroup)} more'),
         action: actions.onAllSessions == null ? null : _t('عرض الكل', 'View all'),
         onAction: actions.onAllSessions,
       ));
@@ -1323,7 +1331,7 @@ class CourseRulesCard extends StatelessWidget {
                       ),
                       const SizedBox(width: AppSpace.xxs),
                       Flexible(
-                        child: Text('${g.label} ${g.weight}%', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                        child: Text('${g.label} ${appPercent(g.weight)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
                       ),
                     ]),
                 ],
@@ -1347,7 +1355,7 @@ class CourseRulesCard extends StatelessWidget {
               for (final (i, it) in r.items.take(shownItems).indexed)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-                  child: Text('${i + 1}. ${it.text}', maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                  child: Text('${appNumber(i + 1)}. ${it.text}', maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
                 ),
               if (r.items.length > shownItems)
                 Text(_t('و${r.items.length - shownItems} أخرى', '+${r.items.length - shownItems} more'), style: AppType.meta(context).copyWith(color: c.primary)),
@@ -1428,17 +1436,23 @@ class CourseAttendanceCard extends StatelessWidget {
       );
     }
     final warn = staff ? (a?.atRisk ?? 0) > 0 : (a?.limit != null && (a?.absences ?? 0) > a!.limit!);
+    final recent = staff ? (a?.recent ?? const <CoursePageAttendancePoint>[]) : const <CoursePageAttendancePoint>[];
+    final ring = AppProgressRing(value: rate / 100, size: AppDashSize.ring + AppSpace.lg, stroke: AppSpace.xs + AppSpace.xxs, labelStyle: AppType.section(context));
     return AppSectionCard(
       title: _t('الحضور', 'Attendance'),
-      actions: open,
-      // the reference: the rate in a ring, the line under it
+      actions: onOpen == null ? const [] : [AppButton(label: MediaQuery.sizeOf(context).width < AppWidth.form.max ? _t('افتح', 'Open') : _t('افتح الحضور', 'Open attendance'), onPressed: onOpen, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)],
+      // Tea1Course: the last sessions as bars beside the ring (the bars appear when the server sends them), the line under both
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppProgressRing(value: rate / 100, size: AppDashSize.ring + AppSpace.lg, stroke: AppSpace.xs + AppSpace.xxs),
-          ),
+          if (recent.isEmpty)
+            Align(alignment: AlignmentDirectional.centerStart, child: ring)
+          else
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(child: _AttendanceBars(points: recent)),
+              const SizedBox(width: AppSpace.md),
+              ring,
+            ]),
           const SizedBox(height: AppSpace.sm),
           Text(
             staff
@@ -1560,7 +1574,7 @@ class CourseReviewsCard extends StatelessWidget {
                     SizedBox(
                       width: AppSpace.xl,
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text('${5 - i}', style: AppType.meta(context).copyWith(color: c.textLight)),
+                        Text(appNumber(5 - i), style: AppType.meta(context).copyWith(color: c.textLight)),
                         Icon(Icons.star_rounded, size: AppIconSize.xs, color: c.accent2),
                       ]),
                     ),
@@ -1617,5 +1631,42 @@ class CoursePathCard extends StatelessWidget {
               ],
             ),
     );
+  }
+}
+
+/// The last counted sessions as slim bars (height = the share present), each with its date under it (Tea1Course's
+/// attendance card).
+class _AttendanceBars extends StatelessWidget {
+  const _AttendanceBars({required this.points});
+
+  final List<CoursePageAttendancePoint> points;
+
+  static const double _max = AppDashSize.ring;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final shown = points.length > 6 ? points.sublist(points.length - 6) : points;
+    return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+      for (final p in shown)
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+            child: Semantics(
+              label: '${AppTime.date(p.at, pattern: 'd MMM')} ${appPercent(p.rate)}',
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: AppSpace.xl,
+                  height: (_max * (p.rate / 100).clamp(0.04, 1)).toDouble(),
+                  decoration: BoxDecoration(color: c.primaryLight, borderRadius: BorderRadius.circular(AppRadius.chip)),
+                ),
+                const SizedBox(height: AppSpace.xxs),
+                Text(AppTime.date(p.at, pattern: 'd/M'),
+                    maxLines: 1, overflow: TextOverflow.clip, softWrap: false, style: AppType.meta(context).copyWith(color: c.textLight)),
+              ]),
+            ),
+          ),
+        ),
+    ]);
   }
 }

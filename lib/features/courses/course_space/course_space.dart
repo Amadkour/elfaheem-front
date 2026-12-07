@@ -235,6 +235,7 @@ class CourseSpaceTab {
     required this.builder,
     this.count,
     this.live = false,
+    this.alert = false,
     this.featureKey,
   });
 
@@ -243,6 +244,9 @@ class CourseSpaceTab {
   final IconData icon;
   final WidgetBuilder builder;
   final int? count;
+
+  /// The [count] is something waiting for the person (unread): a red round badge on the pill row (Tea1Course).
+  final bool alert;
 
   /// A pulsing dot (a live session is running).
   final bool live;
