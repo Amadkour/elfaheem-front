@@ -52,7 +52,11 @@ class _FavouriteCoursesScreenState extends State<FavouriteCoursesScreen> {
         AppHero(
           kicker: 'sa_favs_kicker'.tr,
           title: 'sa_favs_title'.tr,
-          bottom: ParentComponent(
+        ),
+        // the design has no search: it stays, on its own row under the hero
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, 0),
+          child: ParentComponent(
             featureKey: 'favorites.search',
             child: MySearchBar(
               controller: _search,

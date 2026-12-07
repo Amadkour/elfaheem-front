@@ -83,7 +83,7 @@ String courseLessonsLabel(int n) {
 }
 
 /// "12 h".
-String courseHoursLabel(num h) => 'course_list_hours'.tr.replaceAll('{n}', h.round().toString());
+String courseHoursLabel(num h) => 'course_list_hours'.tr.replaceAll('{n}', appNumber(h.round()));
 
 /// The ONE letter a book cover carries: the first letter of the first word, after the Arabic article "ال" (every
 /// "ال…" title would draw the same alef). Empty for an empty title.
@@ -662,13 +662,13 @@ class CourseListCard extends StatelessWidget {
   }
 
   Widget _row(BuildContext context) {
-    // redesign (Stu1Discover): the text at the start, the subject cover full height on the end side (a Stack, not
+    // redesign (Stu1Discover): the subject cover full height on the start side (right in Arabic, as the reference draws it), the text beside it (a Stack, not
     // IntrinsicHeight: the meta line and the cover lay out with LayoutBuilders)
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: _thumb.height + AppSpace.xl),
       child: Stack(children: [
         Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.md, _thumb.width + AppSpace.sm, AppSpace.md),
+          padding: EdgeInsetsDirectional.fromSTEB(_thumb.width + AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: _title(context)),
@@ -681,7 +681,7 @@ class CourseListCard extends StatelessWidget {
           ]),
         ),
         PositionedDirectional(
-          end: 0,
+          start: 0,
           top: 0,
           bottom: 0,
           width: _thumb.width,

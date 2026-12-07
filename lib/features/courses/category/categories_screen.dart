@@ -18,7 +18,7 @@ library;
 import 'package:flutter_education_app/design/app_area.dart' show AppArea, AppAreaScope;
 import 'package:flutter_education_app/design/app_hero.dart' show AppHero, AppHeroOverlap;
 import 'package:flutter_education_app/design/app_infinite_scroll.dart';
-import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseCardSliver, CourseCardShape;
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseCardSliver, CourseCardShape, CourseSegment, CourseSegments;
 import 'package:flutter_education_app/features/courses/course_row.dart' show CourseCard;
 import 'package:flutter_education_app/utils/widget/paged_progress.dart' show PagedListFooter;
 import 'dart:math';
@@ -396,12 +396,32 @@ class _CategoriesBodyState extends State<_CategoriesBody> {
 
   /// ONE row: the search and "تصفية" (the course filter bar's sheet, D-1325: level, subject, delivery, area); the
   /// picked filters as removable chips under it. A card on a wide page (riding the hero's edge), plain on a phone.
-  Widget _controls() {
+  /// The hero's lower row (a phone): الكل · عن بعد · حضوري and "تصفية" with its count.
+  Widget _heroControls() {
+    String? d = widget.filters.delivery;
+    return Row(children: [
+      Expanded(
+        child: CourseSegments<String>(
+          selected: d ?? '',
+          onSelect: (v) => widget.onFilters(widget.filters.withDelivery(v.isEmpty ? null : v)),
+          segments: [
+            CourseSegment('', 'sa_cat_all'.tr),
+            CourseSegment('online', 'sa_guest_chip_online'.tr),
+            CourseSegment('in_person', 'sa_guest_chip_person'.tr),
+          ],
+        ),
+      ),
+      const SizedBox(width: AppSpace.sm),
+      _filterButton(),
+    ]);
+  }
+
+  Widget _controls({bool searchOnly = false}) {
     final row = Row(children: [
       Expanded(
         child: ParentComponent(featureKey: 'categories.search', child: _SearchField(controller: widget.searchCtrl)),
       ),
-      ParentComponent(
+      if (!searchOnly) ParentComponent(
         featureKey: kCourseFiltersKey,
         child: Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.sm), child: _filterButton()),
       ),
@@ -422,14 +442,17 @@ class _CategoriesBodyState extends State<_CategoriesBody> {
   Widget _head(CategoriesProvider p) {
     final cat = p.isSearching ? null : p.selectedCategory;
     // full bleed like Explore (Stu1Discover): the hero runs edge to edge and the controls card rides its lower edge
+    // a phone (Stu1Discover): the delivery segment and the filter button ride the hero's lower edge
+    final onHero = !widget.wide && !courseFiltersOff();
     final hero = AppHero(
         wipe: false,
+        bottom: onHero ? _heroControls() : null,
         overlap: widget.wide,
         kicker: cat == null ? 'sa_cat_kicker'.tr : 'sa_cat_kicker_of'.tr.replaceAll('{name}', _nameOf(cat)),
         title: cat == null ? 'sa_cat_title_all'.tr : 'sa_cat_title_of'.tr.replaceAll('{name}', _nameOf(cat)),
         subtitle: cat == null ? 'sa_cat_sub_all'.tr : null,
         icon: Icons.category_rounded,
-        leading: cat == null
+        leading: cat == null || !widget.wide
             ? null
             : _CategoryMark(category: cat, size: AppHero.leadingSize(widget.wide), radius: AppRadius.tile),
     );
@@ -437,7 +460,8 @@ class _CategoriesBodyState extends State<_CategoriesBody> {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         hero,
         const SizedBox(height: AppSpace.md),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: _controls()),
+        // the search stays (the design has none): its own row under the hero, with the picked filters
+        Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: _controls(searchOnly: onHero)),
       ]);
     }
     return AppHeroOverlap(
@@ -469,8 +493,9 @@ class _CategoriesBodyState extends State<_CategoriesBody> {
             padding: const EdgeInsets.only(top: AppSpace.sm),
             sliver: SliverToBoxAdapter(
               child: ParentComponent(
-                featureKey: widget.wide ? 'categories.side_list' : 'categories.chips',
-                child: _CategoryChipsRow(side: side, wrap: widget.wide),
+                featureKey: 'categories.side_list',
+                // a phone has no subject strip (the design has none): the subject lives in the filter sheet
+                child: widget.wide ? _CategoryChipsRow(side: side, wrap: true) : const SizedBox.shrink(),
               ),
             ),
           ),
