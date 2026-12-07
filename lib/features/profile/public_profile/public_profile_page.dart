@@ -173,15 +173,15 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     }
   }
 
-  Future<void> _save({bool? isPublic, Map<String, bool>? fields}) async {
+  Future<void> _save({bool? isPublic, Map<String, bool>? fields, bool? landingCard}) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final m = await PublicProfileApi.save(isPublic: isPublic, fields: fields);
+      final m = await PublicProfileApi.save(isPublic: isPublic, fields: fields, landingCard: landingCard);
       if (mounted && m != null) setState(() => _mine = m);
     } catch (e) {
       // 403 personal_off (UX v3 phase 3): the fix turns the personal account on, then publishes again
-      if (mounted) showAppError(context, e, text: ApiException.from(e).message, onRetry: () => _save(isPublic: isPublic, fields: fields));
+      if (mounted) showAppError(context, e, text: ApiException.from(e).message, onRetry: () => _save(isPublic: isPublic, fields: fields, landingCard: landingCard));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -250,11 +250,17 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         onOpenCourseId: (id) => AppNavigator.openCourse(id),
         ownerPanel: m == null
             ? null
-            : T3PublicLinksCard(
-                link: m.link != null && m.live ? m.link : null,
-                onDocuments: _documents(),
-                onAccount: () => Navigator.of(context).pushNamed('/profile'),
-              ),
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                if (m.landingCard != null) ...[
+                  ProfileLandingCard(value: m.landingCard!, onChanged: _busy ? null : (v) => _save(landingCard: v)),
+                  AppSpace.gapMd,
+                ],
+                T3PublicLinksCard(
+                  link: m.link != null && m.live ? m.link : null,
+                  onDocuments: _documents(),
+                  onAccount: () => Navigator.of(context).pushNamed('/profile'),
+                ),
+              ]),
       );
       return T2Scope(
         child: BasePage(
@@ -301,6 +307,28 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     // see it"), with Edit profile and Share on it; the page as visitors see it, then the who-sees-what panel
     return StudentMyProfileFrame(onEdit: _edit, onShare: share, view: view);
   }
+}
+
+/// A teacher's own choice to stand on the website's home page: a small card with the first name, the subject, the
+/// years of experience and the photo. Off until they turn it on ([MyPublicProfile.landingCard]).
+class ProfileLandingCard extends StatelessWidget {
+  const ProfileLandingCard({super.key, required this.value, this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        child: AppSwitchTile(
+          key: const ValueKey('profile.landing_card'),
+          icon: Icons.web_rounded,
+          title: t('أظهر بطاقتي في الصفحة الرئيسية للموقع', 'Show my card on the home page of the website'),
+          subtitle: t('يظهر للزوار اسمك الأول ومادتك وسنوات خبرتك وصورتك فقط، وذلك بعد توثيق حسابك.',
+              'Visitors see only your first name, subject, years of experience and photo, once your account is verified.'),
+          value: value,
+          onChanged: onChanged,
+        ),
+      );
 }
 
 /// The student's "My public profile" around the page as visitors see it ([view]): the header, then the hero with Edit

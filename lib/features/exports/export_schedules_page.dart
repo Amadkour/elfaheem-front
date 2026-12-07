@@ -18,12 +18,14 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/export/export_studio_api.dart';
 import 'package:flutter_education_app/design/export/export_studio_model.dart';
 import 'package:flutter_education_app/design/export/table_export_model.dart' show tx;
+import 'package:flutter_education_app/features/admin/adm_frame.dart' show AdmSquare;
 import 'package:flutter_education_app/features/admin/adm_kit.dart' show admRoleAny;
 import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_parts_f.dart' show supGrid;
@@ -55,7 +57,7 @@ String exportCadenceText({required String cadence, required int hour, required i
   final s = switch (cadence) {
     'daily' => tx('exs_cadence_daily_at', 'Every day at {t}', 'كل يوم الساعة {t}'),
     'monthly' => tx('exs_cadence_monthly_at', 'Every month on day {d} at {t}', 'كل شهر يوم {d} الساعة {t}')
-        .replaceAll('{d}', '${monthday ?? 1}'),
+        .replaceAll('{d}', appNumber(monthday ?? 1)),
     _ => tx('exs_cadence_weekly_at', 'Every {w} at {t}', 'كل {w} الساعة {t}').replaceAll('{w}', exportWeekdayName(weekday ?? 0)),
   };
   return s.replaceAll('{t}', at);
@@ -434,7 +436,7 @@ class ExportScheduleCard extends StatelessWidget {
     final known = const {'owner', 'failures', 'permission_revoked'}.contains(s.pauseReason);
     final next = s.paused
         ? (known ? '${tx('a2f_sch_stopped', 'Stopped', 'متوقف')}: ${exportPauseReasonText(s.pauseReason)}' : exportPauseReasonText(s.pauseReason))
-        : (s.nextRunAt == null ? null : tx('a2f_sch_next', 'Next: {t}', 'الجاي: {t}').replaceAll('{t}', AppTime.date(s.nextRunAt!, pattern: 'd MMMM')));
+        : (s.nextRunAt == null ? null : tx('a2f_sch_next', 'Next: {t}', 'القادم: {t}').replaceAll('{t}', AppTime.date(s.nextRunAt!, pattern: 'd MMMM')));
     final title = s.name.isEmpty ? (datasetTitle ?? s.dataset) : s.name;
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -445,8 +447,9 @@ class ExportScheduleCard extends StatelessWidget {
           ),
           const SizedBox(width: AppSpace.xs),
           AppStatusBadge(
-            label: s.paused ? tx('a2f_sch_off', 'Stopped', 'متوقف') : tx('a2f_sch_on', 'Running', 'شغال'),
+            label: s.paused ? tx('a2f_sch_off', 'Stopped', 'متوقف') : tx('a2f_sch_on', 'Running', 'تعمل'),
             tone: s.paused ? AppTone.danger : AppTone.success,
+            dense: true,
           ),
         ]),
         const SizedBox(height: AppSpace.xxs),
@@ -461,23 +464,21 @@ class ExportScheduleCard extends StatelessWidget {
               style: meta),
         const SizedBox(height: AppSpace.sm),
         Row(children: [
-          Flexible(
-            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          Expanded(
+            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
               AppButton.secondary(
-                label: tx('a2f_sch_run', 'Run now', 'شغّل الحين'),
+                label: tx('a2f_sch_run', 'Run now', 'شغّل الآن'),
                 icon: Icons.play_arrow_rounded,
                 size: AppButtonSize.sm,
                 onPressed: busy || onRunNow == null ? null : onRunNow,
               ),
               AppButton.secondary(label: tx('exs_files', 'Files', 'الملفات'), size: AppButtonSize.sm, onPressed: onRuns),
+              AdmSquare(
+                icon: s.paused ? Icons.play_circle_outline_rounded : Icons.pause_rounded,
+                label: s.paused ? tx('exs_resume', 'Resume', 'استئناف') : tx('exs_pause', 'Pause', 'إيقاف مؤقت'),
+                onTap: busy ? null : onToggle,
+              ),
             ]),
-          ),
-          const SizedBox(width: AppSpace.xxs),
-          AppIconButton(
-            icon: s.paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-            tooltip: s.paused ? tx('exs_resume', 'Resume', 'استئناف') : tx('exs_pause', 'Pause', 'إيقاف مؤقت'),
-            busy: busy,
-            onPressed: onToggle,
           ),
           if (onEdit != null || onDelete != null)
             PopupMenuButton<int>(

@@ -5,8 +5,8 @@
 //
 //   SupOption(title:, subtitle:, selected:, onTap:)   a choice card (`.su-opt` / `.ad-aud`): one of a few, no default
 //   SupInputBox(label:, value:, onTap:)              a tappable field that opens a picker (dates, targets)
-//   SupAdBanner(ad)                                  the ad's poster: its block tone (or its picture), the kind tag,
-//                                                    the title in the block's ink
+//   SupAdBanner(ad)                                  the ad's poster: its picture, or a gradient of two kit accents;
+//                                                    the kind tag and the title in light ink
 //   SupAdCard(ad:, …)                                one ad of the list (`.ad-card`): poster, owner + cost, status,
 //                                                    performance, Approve · Edit · Reject while it waits
 //   SupAdApproveView(…)                              "The ad costs X. Has the teacher paid?" (two options, no default)
@@ -17,7 +17,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/org/org_ui.dart' show orgFileUrl;
 
@@ -44,21 +46,30 @@ bool supAdEnded(Map<String, dynamic> a, [DateTime? now]) {
   return e != null && e.isBefore(now ?? DateTime.now());
 }
 
-/// A number without a trailing ".0".
+/// A number without a trailing ".0", as a field holds it.
 String supAdNum(Object? v) {
   if (v is! num) return '${v ?? ''}';
   return v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(2);
+}
+
+/// An amount as it reads: grouped digits, and the currency when the server sends one.
+String supAdMoney(num v, Object? currency) {
+  final s = appNumber(v, decimals: v == v.roundToDouble() ? 0 : 2);
+  final code = '${currency ?? ''}'.trim();
+  if (code.isEmpty) return s;
+  return '$s ${AppConfig.lang != 'ar' ? code : switch (code.toUpperCase()) { 'SAR' => 'ر.س', 'EGP' => 'ج.م', _ => code }}';
 }
 
 /// The cost line: "7 days × 15 = 105", "30 days × 15, paid", "No cost".
 String supAdCostLine(Map<String, dynamic> a) {
   final cost = a['cost'];
   if (cost is! num || cost <= 0) return 'a2e_ads_no_cost'.tr;
+  final cur = a['currency'];
   final days = supAdDays(a);
-  final base = days == null
-      ? supAdNum(cost)
-      : '${supAdDaysText(days)} × ${supAdNum(cost / days)} = ${supAdNum(cost)}';
-  return a['paid'] == true ? '$base${'a2e_ads_comma'.tr}${'a2e_ads_paid'.tr}' : base;
+  final paid = a['paid'] == true;
+  if (days == null) return paid ? '${supAdMoney(cost, cur)}${'a2e_ads_comma'.tr}${'a2e_ads_paid'.tr}' : supAdMoney(cost, cur);
+  final each = '${supAdDaysText(days)} × ${supAdMoney(cost / days, cur)}';
+  return paid ? '$each${'a2e_ads_comma'.tr}${'a2e_ads_paid'.tr}' : '$each = ${supAdMoney(cost, cur)}';
 }
 
 /// The kind of an ad: its label and mark.
@@ -89,7 +100,7 @@ String supAdOwner(Map<String, dynamic> a) {
 String supAdPerf(Map<String, dynamic> a) {
   final v = _int(a['impressions']), k = _int(a['clicks']);
   if (v == 0 && k == 0) return '—';
-  return '${appCompactNumber(v)} ${'a2e_ads_views_unit'.tr}${'a2e_ads_comma'.tr}${appCompactNumber(k)} ${'a2e_ads_taps_unit'.tr}';
+  return '${appNumber(v)} ${'a2e_ads_views_unit'.tr}${'a2e_ads_comma'.tr}${appNumber(k)} ${'a2e_ads_taps_unit'.tr}';
 }
 
 // ── pieces ──────────────────────────────────────────────────────────────────
@@ -204,6 +215,17 @@ class SupInputBox extends StatelessWidget {
   }
 }
 
+/// The two colours of a poster without a picture: one of the kit's accents into a partner, both deep enough for light
+/// text.
+List<Color> supAdGradient(BuildContext context, Map<String, dynamic> ad) {
+  final k = context.colors.kit;
+  const pairs = [(AppAccent.grape, AppAccent.pink), (AppAccent.sky, AppAccent.mint), (AppAccent.sun, AppAccent.pink), (AppAccent.mint, AppAccent.sky)];
+  final id = _int(ad['id']);
+  final (a, b) = pairs[(id == 0 ? '${ad['title'] ?? ''}'.length : id) % pairs.length];
+  Color deep(AppAccent x) => ensureContrast(k.accent(x).color, [context.colors.onHero], min: 3.6);
+  return [deep(a), deep(b)];
+}
+
 /// The ad's poster: its picture (when it has one), else its block tone with a quiet disc; the kind tag and the title
 /// at the bottom.
 class SupAdBanner extends StatelessWidget {
@@ -220,25 +242,23 @@ class SupAdBanner extends StatelessWidget {
     final c = context.colors;
     final media = '${ad['media_url'] ?? ''}';
     final picture = media.isNotEmpty && ad['media_type'] == 'image';
-    final block = AppBlockColors.of(context, AppBlockTone.forKey('ad-${ad['id'] ?? ad['title']}'));
     final ink = c.onHero; // a poster is always a dark ground with light text (the reference)
     final (kind, kindIcon) = supAdKind(ad);
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.tile),
-      child: LayoutBuilder(
-        // a narrow card (four to a row) is a tall poster, a phone's full-width card a wide one (the reference)
-        builder: (context, box) => AspectRatio(
-        aspectRatio: box.maxWidth < AppWidth.control ? 3 / 2 : 9 / 4,
+      child: SizedBox(
+        // the same poster height in every column (the reference's 150)
+        height: AppWidth.chip - AppSpace.xxs,
         child: Stack(fit: StackFit.expand, children: [
           if (picture)
-            ColoredBox(color: block.surface)
+            ColoredBox(color: c.kit.deep)
           else
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: AlignmentDirectional.topStart,
                   end: AlignmentDirectional.bottomEnd,
-                  colors: [c.kit.deep, Color.lerp(c.kit.deep, block.muted, .55)!],
+                  colors: supAdGradient(context, ad),
                 ),
               ),
             ),
@@ -249,8 +269,8 @@ class SupAdBanner extends StatelessWidget {
               top: -AppSpace.xxxl,
               start: -AppSpace.xxl,
               child: Container(
-                width: AppDashSize.courseTile * .7,
-                height: AppDashSize.courseTile * .7,
+                width: AppWidth.chip,
+                height: AppWidth.chip,
                 decoration: BoxDecoration(color: c.onHero.withValues(alpha: .14), shape: BoxShape.circle),
               ),
             ),
@@ -293,7 +313,6 @@ class SupAdBanner extends StatelessWidget {
             ]),
           ),
         ]),
-        ),
       ),
     );
   }
@@ -325,78 +344,66 @@ class SupAdCard extends StatelessWidget {
       onTap: onOpen,
       padding: const EdgeInsets.all(AppSpace.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        SupAdBanner(
-          ad: ad,
-          menu: onDelete == null
-              ? null
-              : PopupMenuButton<int>(
-                  tooltip: 'a2_more'.tr,
-                  icon: Container(
-                    width: AppIconSize.xl,
-                    height: AppIconSize.xl,
-                    decoration: BoxDecoration(color: c.cardBg.withValues(alpha: .8), shape: BoxShape.circle),
-                    child: Icon(Icons.more_horiz_rounded, size: AppIconSize.md, color: c.textDark),
-                  ),
-                  onSelected: (_) => onDelete!(),
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: 0,
-                      child: Row(children: [
-                        Icon(Icons.delete_outline_rounded, size: AppIconSize.md, color: c.danger),
-                        AppSpace.gapSm,
-                        Text('a2e_ads_delete'.tr),
-                      ]),
-                    ),
-                  ],
-                ),
-        ),
+        SupAdBanner(ad: ad),
         AppSpace.gapSm,
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
           Expanded(
+            flex: 4,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(supAdOwner(ad), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
               Text(supAdCostLine(ad), style: AppType.meta(context)),
             ]),
           ),
           AppSpace.gapXs,
-          Flexible(child: AppStatusBadge(label: status, tone: tone, dense: true)),
+          Flexible(flex: 3, child: Align(alignment: AlignmentDirectional.centerEnd, child: AppStatusBadge(label: status, tone: tone, dense: true))),
         ]),
-        AppSpace.gapXs,
-        Text(supAdPerf(ad), style: AppType.meta(context)),
+        Row(children: [
+          Expanded(child: Text(supAdPerf(ad), style: AppType.meta(context))),
+          if (onDelete != null)
+            PopupMenuButton<int>(
+              tooltip: 'a2_more'.tr,
+              icon: Icon(Icons.more_horiz_rounded, size: AppIconSize.md, color: c.textLight),
+              onSelected: (_) => onDelete!(),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 0,
+                  child: Row(children: [
+                    Icon(Icons.delete_outline_rounded, size: AppIconSize.md, color: c.danger),
+                    AppSpace.gapSm,
+                    Text('a2e_ads_delete'.tr),
+                  ]),
+                ),
+              ],
+            ),
+        ]),
         if ('${ad['review_note'] ?? ''}'.isNotEmpty && ad['status'] == 'rejected') ...[
           AppSpace.gapXs,
           Text('${ad['review_note']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.danger)),
         ],
         if (pending) ...[
-          AppSpace.gapSm,
-          LayoutBuilder(builder: (context, box) {
-            final approve = AppButton.primary(
-              key: ValueKey('sup_ad.${ad['id']}.approve'),
-              label: 'a2e_ads_approve'.tr,
-              size: AppButtonSize.sm,
-              busy: busy,
-              expand: true,
-              onPressed: busy ? null : onApprove,
-            );
-            final edit = AppButton.secondary(label: 'a2e_ads_edit'.tr, size: AppButtonSize.sm, expand: true, onPressed: busy ? null : onOpen);
-            final reject = AppButton.danger(
+          AppSpace.gapXs,
+          Row(children: [
+            Expanded(
+              child: AppButton.primary(
+                key: ValueKey('sup_ad.${ad['id']}.approve'),
+                label: 'a2e_ads_approve'.tr,
+                size: AppButtonSize.sm,
+                busy: busy,
+                expand: true,
+                onPressed: busy ? null : onApprove,
+              ),
+            ),
+            AppSpace.gapXs,
+            AppButton.secondary(label: 'a2e_ads_edit'.tr, size: AppButtonSize.sm, onPressed: busy ? null : onOpen),
+            AppSpace.gapXs,
+            AppButton.danger(
               key: ValueKey('sup_ad.${ad['id']}.reject'),
               label: 'a2e_ads_reject'.tr,
               size: AppButtonSize.sm,
               dangerOutline: true,
-              expand: true,
               onPressed: busy ? null : onReject,
-            );
-            // a narrow card (four to a row): Approve on its own line, Edit and Reject under it
-            if (box.maxWidth < AppWidth.control * .8) {
-              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                approve,
-                AppSpace.gapXs,
-                Row(children: [Expanded(child: edit), AppSpace.gapXs, Expanded(child: reject)]),
-              ]);
-            }
-            return Row(children: [Expanded(flex: 2, child: approve), AppSpace.gapXs, Expanded(child: edit), AppSpace.gapXs, Expanded(child: reject)]);
-          }),
+            ),
+          ]),
         ],
       ]),
     );
@@ -421,7 +428,7 @@ class SupAdApproveView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cost = supAdNum(ad['cost']);
+    final cost = supAdMoney(ad['cost'] is num ? ad['cost'] as num : 0, ad['currency']);
     final days = supAdDays(ad);
     final line = [
       supAdOwner(ad),
@@ -433,7 +440,7 @@ class SupAdApproveView extends StatelessWidget {
       title: 'a2e_ads_cost_q'.tr.replaceAll('{cost}', cost),
       message: line,
       confirmLabel: 'a2e_ads_approve_publish'.tr,
-      consequences: [SupConseq('a2e_ads_must_pick'.tr, tone: AppTone.info)],
+      consequences: [SupConseq('a2e_ads_must_pick'.tr, tone: AppTone.warning)],
       extra: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SupOption(
           key: const ValueKey('sup_ad.paid.yes'),
@@ -472,8 +479,12 @@ class SupAdSettingsView extends StatelessWidget {
     this.onChanged,
     this.priceError,
     this.daysError,
+    this.currency,
     this.busy = false,
   });
+
+  /// The currency the price is in, when the server sends one.
+  final String? currency;
 
   final bool enabled, approval, busy;
   final TextEditingController price, days;
@@ -488,13 +499,34 @@ class SupAdSettingsView extends StatelessWidget {
     final p = double.tryParse(price.text.trim()) ?? 0;
     final maxDays = int.tryParse(days.text.trim()) ?? 30;
     final sample = maxDays.clamp(1, 14);
+    Widget unit(String s) => Padding(
+          padding: const EdgeInsetsDirectional.only(end: AppSpace.md),
+          child: Center(widthFactor: 1, child: Text(s, style: AppType.label(context).copyWith(color: c.textMedium))),
+        );
+    final cur = currency == null || currency!.isEmpty ? null : supAdMoney(0, currency).split(' ').last;
     final fields = [
-      AppNumberField(controller: price, label: 'a2e_ads_price_day'.tr, min: 0, decimals: 2, helper: 'a2e_ads_price_help'.tr, onChanged: (_) => onChanged?.call()),
-      AppNumberField(controller: days, label: 'a2e_ads_max_days'.tr, min: 0, helper: 'a2e_ads_days_help'.tr, onChanged: (_) => onChanged?.call()),
+      AppField(
+        key: const ValueKey('sup_ads.set.price'),
+        controller: price,
+        label: 'a2e_ads_price_day'.tr,
+        helper: 'a2e_ads_price_help'.tr,
+        keyboard: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [AppNumberFormatter(decimals: 2, negative: false)],
+        suffix: cur == null ? null : unit(cur),
+        errorText: priceError,
+        onChanged: (_) => onChanged?.call(),
+      ),
+      AppField(
+        key: const ValueKey('sup_ads.set.days'),
+        controller: days,
+        label: 'a2e_ads_max_days'.tr,
+        helper: 'a2e_ads_days_help'.tr,
+        keyboard: TextInputType.number,
+        inputFormatters: [AppNumberFormatter(decimals: 0, negative: false)],
+        errorText: daysError,
+        onChanged: (_) => onChanged?.call(),
+      ),
     ];
-    Widget err(String? e) => e == null
-        ? const SizedBox.shrink()
-        : Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: Text(e, style: AppType.meta(context).copyWith(color: c.danger)));
     return Padding(
       padding: const EdgeInsets.all(AppSpace.lg),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -529,47 +561,32 @@ class SupAdSettingsView extends StatelessWidget {
           ]),
         ),
         AppSpace.gapMd,
-        LayoutBuilder(builder: (context, box) {
-          if (box.maxWidth < AppWidth.control * 1.4) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              fields[0], err(priceError), AppSpace.gapSm, fields[1], err(daysError),
-            ]);
-          }
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [fields[0], err(priceError)])),
-            AppSpace.gapSm,
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [fields[1], err(daysError)])),
-          ]);
-        }),
+        SupFields(fields, cols: 2),
         AppSpace.gapMd,
         Container(
           padding: const EdgeInsets.all(AppSpace.md),
-          decoration: BoxDecoration(color: c.primaryWash, borderRadius: BorderRadius.circular(AppRadius.tile)),
+          decoration: BoxDecoration(color: supTone(context, AppTone.gold).tint.withValues(alpha: .6), borderRadius: BorderRadius.circular(AppRadius.tile)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('a2e_ads_teacher_sees'.tr, style: AppType.meta(context)),
             const SizedBox(height: AppSpace.xxs),
             Text(
               p <= 0
                   ? 'a2e_ads_no_cost'.tr
-                  : '${supAdDaysText(sample)} × ${supAdNum(p)} = ${supAdNum(sample * p)}',
+                  : '${supAdDaysText(sample)} × ${supAdMoney(p, currency)} = ${supAdMoney(sample * p, currency)}',
               style: AppType.bodyStrong(context).copyWith(color: c.textDark),
             ),
           ]),
         ),
         AppSpace.gapLg,
-        Row(children: [
-          Expanded(
-            child: AppButton.primary(
-              key: const ValueKey('sup_ads.set.save'),
-              label: 'save'.tr,
-              icon: Icons.check_rounded,
-              busy: busy,
-              expand: true,
-              onPressed: busy ? null : onSave,
-            ),
+        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
+          AppButton.primary(
+            key: const ValueKey('sup_ads.set.save'),
+            label: 'save'.tr,
+            icon: Icons.check_rounded,
+            busy: busy,
+            onPressed: busy ? null : onSave,
           ),
-          AppSpace.gapSm,
-          Expanded(child: AppButton.ghost(label: 'cancel'.tr, expand: true, onPressed: onCancel)),
+          AppButton.secondary(label: 'cancel'.tr, onPressed: onCancel),
         ]),
       ]),
     );

@@ -24,8 +24,11 @@ class CourseTrashApi {
 
   Future<TrashDetail> detail(int courseId) async => TrashDetail.fromJson(await _api.get('$_base/$courseId'));
 
-  Future<TrashRestoreResult> restore(int courseId, {String? reason}) async => TrashRestoreResult.fromJson(
-      await _api.post('$_base/$courseId/restore', body: {if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim()}));
+  Future<TrashRestoreResult> restore(int courseId, {String? reason, bool withStudents = true}) async => TrashRestoreResult.fromJson(
+      await _api.post('$_base/$courseId/restore', body: {
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+        if (!withStudents) 'with_students': false,
+      }));
 
   Future<TrashPurgeSummary> purge(int courseId, {required String reason, required String confirm}) async =>
       TrashPurgeSummary.fromJson(await _api.post('$_base/$courseId/purge', body: {'reason': reason.trim(), 'confirm': confirm.trim()}));

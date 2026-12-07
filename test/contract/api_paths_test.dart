@@ -29,11 +29,13 @@ const knownMissing = <String, String>{
   'POST /api/v1/admin/subscription-plans': 'new plan (admin_subscriptions_page.dart), hidden until the server offers it',
   // org_inst_notify.dart: the phone-push setting and "Message this department"
   // the admin's figures and live sessions, asked of the server in need_adm.md (§1, §5); a 404 hides the part
-  'GET /api/v1/admin/hub/{}': 'hub figures: built on the server, the snapshot follows with its merge',
   'GET /api/v1/admin/sessions': 'live sessions page (ref 047): the server part is next',
   'GET /api/v1/admin/sessions/alerts': 'live sessions page (ref 047): the server part is next',
   'DELETE /api/v1/admin/sessions/{}': 'live sessions page (ref 047): the server part is next',
   'POST /api/v1/admin/sessions/end': 'live sessions page (ref 047): the server part is next',
+  // need_sup3.md §1, §6: both sit behind a field the server does not send yet (content, can_end_others)
+  'PUT /api/v1/admin/landing/content': 'landing page content editor: hidden until GET /admin/landing carries `content`',
+  'DELETE /api/v1/auth/me/sessions/others': 'sign out the other devices: hidden until the sessions answer says can_end_others',
 };
 
 void main() {

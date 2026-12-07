@@ -14,9 +14,12 @@ import 'admin_page.dart';
 import 'admin_models.dart';
 import 'admin_providers.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppListSkeleton, AppRefresh, AppButton, AppButtonSize, AppRoleAccent, AppIconButton, AppCard, AppSpace, AppType, AppStatusBadge, AppTone, AppErrorState, AppUnsavedGuard, AppTouch, AppRadius, AppGrid, AppBorder, AppIconSize, appInk, appFieldDecoration, appFieldTextStyle;
+    show AppField, AppListSkeleton, AppRefresh, AppButton, AppButtonSize, AppRoleAccent, AppCard, AppSpace, AppType, AppStatusBadge, AppTone, AppErrorState, AppUnsavedGuard, AppTouch, AppRadius, AppWidth, AppBorder, AppIconSize, appInk, appFieldDecoration, appFieldTextStyle;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal, AppTilt;
+import 'adm_frame.dart' show AdmLink, AdmSquare;
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_e.dart' show SupBox, SupFields, SupFooted;
+import 'sup/sup_parts_f.dart' show supGrid;
 
 Color? _parseHex(String s) {
   final h = s.trim().replaceFirst('#', '');
@@ -63,29 +66,47 @@ class _View extends StatelessWidget {
 
 /// The theme presets as the reference's cards (four to a row on wide windows): reads the [AdminThemesProvider] above
 /// it. The website home page's "Theme" tab shows it too ([showAdd]: its own "Custom theme" button under the cards).
-class AdminThemesPanel extends StatelessWidget {
+class AdminThemesPanel extends StatefulWidget {
   const AdminThemesPanel({super.key, this.showAdd = true});
 
   final bool showAdd;
 
-  /// A preset card is never narrower than this: its swatches and three actions stay readable.
-  static const double _cardMinWidth = AppSpace.xxxl * 3 + AppSpace.lg;
+  @override
+  State<AdminThemesPanel> createState() => _AdminThemesPanelState();
+}
+
+class _AdminThemesPanelState extends State<AdminThemesPanel> {
+  /// The custom theme whose name and main colours are edited under the cards; the first custom one until one is chosen.
+  int? _editing;
 
   @override
   Widget build(BuildContext context) {
     final p = context.watch<AdminThemesProvider>();
     if (p.items.isEmpty && p.isLoading) return const AppListSkeleton(padding: EdgeInsets.zero);
     if (p.items.isEmpty) return AppErrorState(message: p.error ?? 'admin_could_not_load_data'.tr, onRetry: p.load);
+    final own = p.items.where((x) => !x.isBuiltin).toList();
+    final edited = own.where((x) => x.id == _editing).firstOrNull ?? own.firstOrNull;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppGrid(
-        minTile: _cardMinWidth,
-        padding: EdgeInsets.zero,
-        children: [
-          for (final (i, th) in p.items.indexed)
-            AppReveal(index: i, group: 'admin_themes', child: _ThemeCard(th, active: th.key == p.activeKey)),
-        ],
+      LayoutBuilder(
+        builder: (context, box) => supGrid(
+          box.maxWidth,
+          [
+            for (final (i, th) in p.items.indexed)
+              AppReveal(
+                index: i,
+                group: 'admin_themes',
+                child: _ThemeCard(th, active: th.key == p.activeKey, onEdit: th.isBuiltin ? null : () => setState(() => _editing = th.id)),
+              ),
+          ],
+          cell: AppWidth.chip,
+          max: 4,
+        ),
       ),
-      if (showAdd) ...[
+      if (edited != null) ...[
+        AppSpace.gapMd,
+        _QuickEdit(key: ValueKey('theme_quick_${edited.id}'), theme: edited, provider: p),
+      ],
+      if (widget.showAdd) ...[
         AppSpace.gapMd,
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -93,18 +114,128 @@ class AdminThemesPanel extends StatelessWidget {
             key: const ValueKey('theme_add'),
             label: 'admin_custom_theme'.tr,
             icon: Icons.palette_rounded,
+            size: AppButtonSize.sm,
             onPressed: () => _openEditor(context, p),
           ),
         ),
       ],
-      AppSpace.gapSm,
-      Text('admin_all_other_colours_success_danger_dark'.tr, style: AppType.meta(context)),
     ]);
   }
 }
 
+/// A custom theme's name and two main colours, edited in place; "All colours" opens the whole editor.
+class _QuickEdit extends StatefulWidget {
+  const _QuickEdit({super.key, required this.theme, required this.provider});
+
+  final ThemePresetModel theme;
+  final AdminThemesProvider provider;
+
+  @override
+  State<_QuickEdit> createState() => _QuickEditState();
+}
+
+class _QuickEditState extends State<_QuickEdit> {
+  static const _keys = ['primary_hex', 'accent1_hex'];
+  late final _name = TextEditingController(text: widget.theme.nameAr);
+  late final _hex = {for (final k in _keys) k: TextEditingController(text: widget.theme.colors[k] ?? '')};
+  bool _busy = false;
+
+  bool get _dirty =>
+      _name.text.trim() != widget.theme.nameAr ||
+      _hex.entries.any((e) => e.value.text.trim().toUpperCase() != (widget.theme.colors[e.key] ?? '').toUpperCase());
+
+  @override
+  void dispose() {
+    _name.dispose();
+    for (final c in _hex.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_name.text.trim().isEmpty || _hex.values.any((c) => !_validHex(c.text))) {
+      toast(_name.text.trim().isEmpty ? 'admin_enter_the_theme_name_in_both_languages'.tr : 'admin_use_rrggbb'.tr, error: true);
+      return;
+    }
+    setState(() => _busy = true);
+    await widget.provider.save(
+      id: widget.theme.id,
+      nameAr: _name.text.trim(),
+      nameEn: widget.theme.nameEn,
+      colors: {...widget.theme.colors, for (final e in _hex.entries) e.key: e.value.text.trim().toUpperCase()},
+    );
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Widget _colour(String key, String label) {
+    final c = context.colors;
+    final ctl = _hex[key]!;
+    return AppField(
+      key: ValueKey('theme_quick_$key'),
+      controller: ctl,
+      label: label,
+      ltr: true,
+      errorText: _validHex(ctl.text) ? null : 'admin_use_rrggbb'.tr,
+      onChanged: (_) => setState(() {}),
+      suffix: Semantics(
+        button: true,
+        label: 'admin_pick_a_colour'.tr,
+        child: InkWell(
+          borderRadius: AppRadius.controlAll,
+          onTap: () async {
+            final v = await _pickColour(context);
+            if (v != null && mounted) setState(() => ctl.text = _hexOf(v));
+          },
+          child: SizedBox.square(
+            dimension: AppTouch.min,
+            child: Center(
+              child: Container(
+                width: AppIconSize.md,
+                height: AppIconSize.md,
+                decoration: BoxDecoration(
+                  color: _parseHex(ctl.text) ?? c.textLight,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.divider, width: AppBorder.hairline),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fields = [
+      AppField(key: const ValueKey('theme_quick_name'), controller: _name, label: 'admin_arabic_name_2'.tr, onChanged: (_) => setState(() {})),
+      _colour('primary_hex', t('اللون الأساسي', 'Main colour')),
+      _colour('accent1_hex', t('اللون الثانوي', 'Second colour')),
+    ];
+    return SupBox(
+      title: t('تعديل: ${widget.theme.name}', 'Edit: ${widget.theme.name}'),
+      trailing: AdmLink(label: t('كل الألوان', 'All colours'), onTap: () => _openEditor(context, widget.provider, base: widget.theme, edit: true)),
+      children: [
+        SupFields(fields),
+        Text(t('تُحسب باقي الألوان تلقائيًا ليبقى النص واضحًا.', 'The other colours are worked out so the text stays readable.'), style: AppType.meta(context)),
+        if (_dirty || _busy) ...[
+          AppSpace.gapSm,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.primary(key: const ValueKey('theme_quick_save'), label: 'save'.tr, size: AppButtonSize.sm, busy: _busy, onPressed: _busy ? null : _save),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _ThemeCard extends StatelessWidget {
-  const _ThemeCard(this.th, {required this.active});
+  const _ThemeCard(this.th, {required this.active, this.onEdit});
+
+  /// Edits it under the cards (custom themes).
+  final VoidCallback? onEdit;
 
   final ThemePresetModel th;
   final bool active;
@@ -124,8 +255,43 @@ class _ThemeCard extends StatelessWidget {
         border: active ? Border.all(color: c.kit.role(AppRoleAccent.superAdmin).mark, width: AppBorder.strong) : null,
       ),
       child: AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      padding: const EdgeInsets.all(AppSpace.sm + AppSpace.hair),
+      child: SupFooted(
+        footer: Wrap(
+            spacing: AppSpace.xxs,
+            runSpacing: AppSpace.xxs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (!active)
+                AppButton.secondary(
+                  size: AppButtonSize.sm,
+                  label: 'admin_activate'.tr,
+                  onPressed: () async {
+                    final ok = await confirm(
+                      context,
+                      message: trp('admin_activate_for_all_users', {'name': th.name}),
+                    );
+                    if (ok) await p.activate(th.id);
+                  },
+                ),
+              AdmSquare(icon: Icons.copy_rounded, label: 'admin_copy'.tr, onTap: () => _openEditor(context, p, base: th, edit: false)),
+              if (onEdit != null) AdmSquare(icon: Icons.edit_outlined, label: 'btn_edit'.tr, onTap: onEdit),
+              if (!th.isBuiltin && !active)
+                AdmSquare(
+                  icon: Icons.delete_outline_rounded,
+                  label: t('حذف', 'Delete'),
+                  danger: true,
+                  onTap: () async {
+                    final ok = await confirm(
+                      context,
+                      message: 'admin_delete_this_theme'.tr,
+                      danger: true,
+                    );
+                    if (ok) await p.remove(th.id);
+                  },
+                ),
+            ],
+          ),
         children: [
           ExcludeSemantics(
             child: ClipRRect(
@@ -140,58 +306,13 @@ class _ThemeCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(th.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+                child: Text(th.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
               ),
               if (active) AppStatusBadge(label: 'admin_active_2'.tr, tone: AppTone.success, dense: true),
             ],
           ),
           Text(th.isBuiltin ? 'a2e_site_theme_builtin'.tr : 'admin_custom'.tr, style: AppType.meta(context)),
           AppSpace.gapSm,
-          // wraps: three actions never overflow a 320 px phone
-          Wrap(
-            spacing: AppSpace.xs,
-            runSpacing: AppSpace.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              AppButton.secondary(
-                size: AppButtonSize.sm,
-                label: active ? 'admin_currently_active'.tr : 'admin_activate'.tr,
-                onPressed: active
-                    ? null
-                    : () async {
-                        final ok = await confirm(
-                          context,
-                          message: trp('admin_activate_for_all_users', {'name': th.name}),
-                        );
-                        if (ok) await p.activate(th.id);
-                      },
-              ),
-              AppIconButton(
-                tooltip: 'admin_copy'.tr,
-                icon: Icons.copy_rounded,
-                onPressed: () => _openEditor(context, p, base: th, edit: false),
-              ),
-              if (!th.isBuiltin)
-                AppIconButton(
-                  tooltip: 'btn_edit'.tr,
-                  icon: Icons.edit_rounded,
-                  onPressed: () => _openEditor(context, p, base: th, edit: true),
-                ),
-              if (!th.isBuiltin && !active)
-                AppIconButton(
-                  tooltip: t('حذف', 'Delete'),
-                  icon: Icons.delete_outline_rounded,
-                  onPressed: () async {
-                    final ok = await confirm(
-                      context,
-                      message: 'admin_delete_this_theme'.tr,
-                      danger: true,
-                    );
-                    if (ok) await p.remove(th.id);
-                  },
-                ),
-            ],
-          ),
         ],
       ),
     ));
@@ -607,31 +728,38 @@ class _EditorState extends State<_Editor> {
     );
   }
 
-  static const _swatches = <Color>[
-    Color(0xFF24B1B1),
-    Color(0xFF2F3E9E),
-    Color(0xFF0E5E6B),
-    Color(0xFF7A1F3D),
-    Color(0xFF22306B),
-    Color(0xFFF4C542),
-    Color(0xFFFF8A2B),
-    Color(0xFF8B6FFF),
-    Color(0xFF34C270),
-    Color(0xFFFF3B5C),
-    Color(0xFF1A1A1A),
-    Color(0xFF2E2E2E),
-    Color(0xFFFFFFFF),
-    Color(0xFFF8F4EF),
-    Color(0xFFD4FEFD),
-    Color(0xFFFAF4EE),
-    Color(0xFFF2F4FF),
-    Color(0xFF0F1224),
-    Color(0xFF071417),
-    Color(0xFF1A0F13),
-  ];
-
   Future<void> _pickPalette(String key) async {
-    final r = await showDialog<Color>(
+    final r = await _pickColour(context);
+    if (r != null && mounted) setState(() => _ctrls[key]!.text = _hexOf(r));
+  }
+}
+
+const _swatches = <Color>[
+  Color(0xFF24B1B1),
+  Color(0xFF2F3E9E),
+  Color(0xFF0E5E6B),
+  Color(0xFF7A1F3D),
+  Color(0xFF22306B),
+  Color(0xFFF4C542),
+  Color(0xFFFF8A2B),
+  Color(0xFF8B6FFF),
+  Color(0xFF34C270),
+  Color(0xFFFF3B5C),
+  Color(0xFF1A1A1A),
+  Color(0xFF2E2E2E),
+  Color(0xFFFFFFFF),
+  Color(0xFFF8F4EF),
+  Color(0xFFD4FEFD),
+  Color(0xFFFAF4EE),
+  Color(0xFFF2F4FF),
+  Color(0xFF0F1224),
+  Color(0xFF071417),
+  Color(0xFF1A0F13),
+];
+
+/// One of the swatches, or null.
+Future<Color?> _pickColour(BuildContext context) =>
+    showDialog<Color>(
       context: context,
       builder: (ctx) => Directionality(
         textDirection: dir,
@@ -665,10 +793,3 @@ class _EditorState extends State<_Editor> {
         ),
       ),
     );
-    if (r != null) {
-      final hex =
-          '#${(r.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
-      setState(() => _ctrls[key]!.text = hex);
-    }
-  }
-}

@@ -249,14 +249,15 @@ class _ExportsCenterPageState extends State<ExportsCenterPage> {
       title: exportsCenterTitle(),
       kicker: exportsCenterTitle(),
       headline: log
-          ? tx('a2f_exs_head', 'Who exported what and when, and reports that reach you on their own', 'مين صدّر وش ومتى، وتقارير توصلك لحالها')
+          ? tx('a2f_exs_head', 'Who exported what and when, and reports that reach you on their own', 'من صدّر ماذا ومتى، وتقارير تصلك تلقائيًا')
           : tx('a1_exs_center_head', 'Your scheduled files and shared links', 'ملفاتك المجدولة وروابط المشاركة'),
       line: log
           ? tx('a2f_exs_line', 'The log keeps every export from anywhere: from the app, through a shared link or on a schedule.',
               'السجل يحفظ كل تصدير من أي مكان: من التطبيق أو برابط مشاركة أو مجدول.')
           : tx('a2f_exs_line_user', 'Schedule reports that reach you by e-mail, and share a file with a link that expires.',
-              'جدول تقارير توصلك بالبريد، وشارك ملف برابط ينتهي.'),
+              'جدول تقارير تصلك بالبريد الإلكتروني، وشارك ملفًا برابط ينتهي.'),
       width: AppWidth.wide,
+      ride: true,
       actions: [
         if (sch)
           SupHeroButton(
@@ -272,7 +273,7 @@ class _ExportsCenterPageState extends State<ExportsCenterPage> {
           ),
       ],
       stats: [
-        if (_month != null) AppHeroStat(value: supNumber(_month!), label: tx('a2f_dc_month_exports', 'Exports this month', 'تصدير هالشهر')),
+        if (_month != null) AppHeroStat(value: supNumber(_month!), label: tx('a2f_dc_month_exports', 'Exports this month', 'تصدير هذا الشهر')),
         if (schedules != null) AppHeroStat(value: supNumber(schedules.length), label: tx('a2f_exs_scheduled', 'Scheduled reports', 'تقارير مجدولة')),
         if (linkItems != null)
           AppHeroStat(value: supNumber(linkItems.where((l) => l.activeAt(now)).length), label: tx('a2f_exs_active_links', 'Active links', 'رابط نشط')),

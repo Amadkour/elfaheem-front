@@ -26,6 +26,7 @@ import '../../core/version_check_service.dart' show UpdateDialog;
 import '../../core/plural.dart';
 import '../../core/app_digits.dart';
 import '../../design/app_kit.dart';
+import 'adm_frame.dart' show AdmLink;
 import 'admin_common.dart';
 import 'admin_providers.dart' show AdminVersionsProvider;
 import 'admin_update_policy.dart';
@@ -33,6 +34,7 @@ import 'admin_versions_page.dart';
 import 'app_releases/app_releases_page.dart' show AppReleasesPage, kAppReleasesFeatureKey;
 import 'sup/sup_kit.dart';
 import 'sup/sup_parts_e.dart';
+import 'sup/sup_parts_f.dart' show supGrid;
 
 class AdminAppVersionsPage extends StatefulWidget {
   const AdminAppVersionsPage({super.key, this.provider});
@@ -92,6 +94,7 @@ class _AdminAppVersionsPageState extends State<AdminAppVersionsPage> {
               headline: 'a2e_rel_head'.tr,
               line: 'a2e_rel_line'.tr,
               width: AppWidth.wide,
+              ride: true,
               title: t('إصدارات التطبيق', 'App versions'),
               onRefresh: p.load,
               stats: updatePolicyStats(p.items),
@@ -147,7 +150,7 @@ List<AppHeroStat> updatePolicyStats(List<UpdatePolicy> items) {
     return [
       AppHeroStat(value: appNumber(items.length), label: t('منصات', 'Platforms')),
       AppHeroStat(value: appPercent(avg((p) => p.latestPct)), label: t('على آخر إصدار', 'On the latest version')),
-      AppHeroStat(value: appPercent(avg((p) => p.blockedPct)), label: t('محجوبون لين يحدّثون', 'Blocked until they update')),
+      AppHeroStat(value: appPercent(avg((p) => p.blockedPct)), label: t('محجوبون حتى يحدّثوا', 'Blocked until they update')),
       AppHeroStat(value: appNumber(items.where((p) => p.suggestion != null).length), label: t('بناء جاهز للنشر', 'Build ready to publish')),
     ];
   }
@@ -197,7 +200,7 @@ class UpdatePolicyOverview extends StatelessWidget {
           SupNote(
             key: const ValueKey('update_policy.newer'),
             lead: '${updatePlatformName(newer.platform)}:',
-            text: t('فيه بناء منشور (${newer.suggestion!.latest}) أحدث من اللي تطلبه الرسالة (${newer.latest}).',
+            text: t('هناك بناء منشور (${newer.suggestion!.latest}) أحدث مما تطلبه الرسالة (${newer.latest}).',
                 'A live build (${newer.suggestion!.latest}) is newer than the version the prompt asks for (${newer.latest}).'),
             action: onUseSuggestion == null
                 ? null
@@ -211,14 +214,14 @@ class UpdatePolicyOverview extends StatelessWidget {
           AppSpace.gapMd,
         ],
         LayoutBuilder(
-          builder: (context, box) => supGridOf(box.maxWidth, [
+          builder: (context, box) => supGrid(box.maxWidth, [
             for (final p in items)
               UpdatePolicyCard(
                 policy: p,
                 onEdit: () => onEdit(p),
                 onUseSuggestion: onUseSuggestion == null ? null : () => onUseSuggestion!(p),
               ),
-          ], min: AppWidth.control - AppSpace.xxl, max: 3),
+          ], cell: AppWidth.control - AppSpace.xxl),
         ),
       ],
     );
@@ -250,15 +253,32 @@ class UpdatePolicyCard extends StatelessWidget {
                 : (t('متوقف', 'Off'), AppTone.neutral);
     final latest = web && !on ? t('دائمًا الأحدث', 'Always the newest') : (p.latest ?? '—');
     final minimum = web && !on ? '—' : (p.minimum ?? (on ? t('بدون حد أدنى', 'No minimum') : '—'));
+    final actions = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          AppButton.secondary(
+            key: ValueKey('update_policy.${p.platform}.edit'),
+            icon: Icons.edit_outlined,
+            label: t('تعديل السياسة', 'Edit the policy'),
+            size: AppButtonSize.sm,
+            onPressed: onEdit,
+          ),
+          if (sug != null && onUseSuggestion != null)
+            AppButton.ghost(
+              key: ValueKey('update_policy.${p.platform}.use'),
+              label: t('اعتمده', 'Use it'),
+              size: AppButtonSize.sm,
+              tooltip: t('يُملأ رقمه وملاحظاته', 'Its version and notes are filled in'),
+              onPressed: onUseSuggestion,
+            ),
+        ]);
     return AppCard(
       key: ValueKey('update_policy.${p.platform}'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: SupFooted(footer: actions, children: [
         Row(children: [
           SupGlyph(updatePlatformIcon(p.platform), tone: AppTone.neutral),
           AppSpace.gapSm,
           Expanded(
             child: Text(updatePlatformName(p.platform),
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w700)),
           ),
           AppSpace.gapXs,
           Flexible(child: AppStatusBadge(label: tag, tone: tone, dense: true)),
@@ -271,14 +291,15 @@ class UpdatePolicyCard extends StatelessWidget {
         ]),
         if (web) ...[
           AppSpace.gapXs,
-          Text(t('الويب يحمّل آخر نسخة دائمًا، وما يحتاج رسالة تحديث.', 'The web always loads the newest build, so it needs no update prompt.'),
+          Text(t('الويب يحمّل آخر نسخة دائمًا، ولا يحتاج إلى رسالة تحديث.', 'The web always loads the newest build, so it needs no update prompt.'),
               style: AppType.meta(context)),
         ],
         if (on && p.latestPct != null) ...[
           AppSpace.gapSm,
           UpdateAdoptionBar(latestPct: p.latestPct!, blockedPct: p.blockedPct ?? 0),
-        ],
-        if (on) ...[
+          AppSpace.gapSm,
+          UpdateAdoptionLegend(latestPct: p.latestPct!, blockedPct: p.blockedPct ?? 0),
+        ] else if (on) ...[
           AppSpace.gapSm,
           UpdateBandLegend(
             bands: updateBands(latest: p.latest, minimum: p.minimum, legacyForce: p.legacyForce, legacyRecommend: p.legacyRecommend),
@@ -301,29 +322,8 @@ class UpdatePolicyCard extends StatelessWidget {
         ],
         if (sug != null && onUseSuggestion != null) ...[
           AppSpace.gapSm,
-          SupNote(
-            dense: true,
-            text: t('فيه بناء أحدث منشور ${sug.latest}.', 'A newer live build: ${sug.latest}.'),
-            action: AppButton.ghost(
-              key: ValueKey('update_policy.${p.platform}.use'),
-              label: t('اعتمده', 'Use it'),
-              size: AppButtonSize.sm,
-              tooltip: t('يُملأ رقمه وملاحظاته', 'Its version and notes are filled in'),
-              onPressed: onUseSuggestion,
-            ),
-          ),
+          SupNote(dense: true, text: t('هناك بناء أحدث منشور ${sug.latest}.', 'A newer live build: ${sug.latest}.')),
         ],
-        AppSpace.gapSm,
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppButton.secondary(
-            key: ValueKey('update_policy.${p.platform}.edit'),
-            icon: Icons.edit_outlined,
-            label: t('تعديل السياسة', 'Edit the policy'),
-            size: AppButtonSize.sm,
-            onPressed: onEdit,
-          ),
-        ),
       ]),
     );
   }
@@ -336,31 +336,65 @@ Color updateAskColor(BuildContext context, UpdateAsk a) => appKitTone(context, s
       UpdateAsk.none => AppTone.success,
     }).color;
 
-/// The share of devices on the latest build (green), still allowed (amber) and blocked (red), as one bar.
+/// The three shares of a platform's devices: blocked, asked and on the latest build.
+List<(UpdateAsk, double)> _shares(double latestPct, double blockedPct) {
+  final green = latestPct.clamp(0, 100).toDouble();
+  final red = blockedPct.clamp(0, 100 - green).toDouble();
+  return [(UpdateAsk.blocking, red), (UpdateAsk.dismissible, 100 - green - red), (UpdateAsk.none, green)];
+}
+
+/// The share of devices blocked (red), asked and still allowed (amber) and on the latest build (green), as one bar.
 class UpdateAdoptionBar extends StatelessWidget {
   const UpdateAdoptionBar({super.key, required this.latestPct, required this.blockedPct});
 
   final double latestPct, blockedPct;
 
   @override
-  Widget build(BuildContext context) {
-    final green = latestPct.clamp(0, 100).toDouble();
-    final red = blockedPct.clamp(0, 100 - green).toDouble();
-    final amber = 100 - green - red;
-    Widget seg(double v, AppTone tone) => v <= 0
-        ? const SizedBox.shrink()
-        : Expanded(flex: (v * 10).round().clamp(1, 1000), child: ColoredBox(color: appKitTone(context, tone).color, child: const SizedBox(height: AppSpace.xs)));
-    return Semantics(
-      label: '${appPercent(green)} / ${appPercent(amber)} / ${appPercent(red)}',
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        child: Row(children: [seg(green, AppTone.success), seg(amber, AppTone.warning), seg(red, AppTone.danger)]),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: Row(children: [
+            for (final (ask, v) in _shares(latestPct, blockedPct))
+              if (v > 0)
+                Expanded(
+                  flex: (v * 10).round().clamp(1, 1000),
+                  child: ColoredBox(color: updateAskColor(context, ask), child: const SizedBox(height: AppSpace.sm)),
+                ),
+          ]),
+        ),
+      );
 }
 
-/// "Who sees what" as the card's legend: a dot per band, the range and what they see.
+/// The bar's legend: what each share sees, and how large it is.
+class UpdateAdoptionLegend extends StatelessWidget {
+  const UpdateAdoptionLegend({super.key, required this.latestPct, required this.blockedPct});
+
+  final double latestPct, blockedPct;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final (ask, v) in _shares(latestPct, blockedPct))
+          _legendLine(context, ask,
+              '${ask == UpdateAsk.none ? t('على آخر إصدار', 'On the latest version') : updateAskLabel(ask)}${t('،', ',')} ${appPercent(v)}'),
+      ]);
+}
+
+Widget _legendLine(BuildContext context, UpdateAsk ask, String text) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.hair),
+      child: Row(children: [
+        Container(
+          width: AppSpace.xs,
+          height: AppSpace.xs,
+          decoration: BoxDecoration(color: updateAskColor(context, ask), borderRadius: BorderRadius.circular(AppSpace.hair)),
+        ),
+        AppSpace.gapXs,
+        Expanded(
+          child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: context.colors.textDark)),
+        ),
+      ]),
+    );
+
+/// "Who sees what" as the card's legend while the shares are unknown: a dot per band, the range and what they see.
 class UpdateBandLegend extends StatelessWidget {
   const UpdateBandLegend({super.key, required this.bands});
 
@@ -368,22 +402,7 @@ class UpdateBandLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final b in bands)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs / 2),
-            child: Row(children: [
-              Container(
-                width: AppSpace.xs,
-                height: AppSpace.xs,
-                decoration: BoxDecoration(color: updateAskColor(context, b.ask), borderRadius: BorderRadius.circular(AppRadius.pill)),
-              ),
-              AppSpace.gapXs,
-              Expanded(
-                child: Text('${updateAskLabel(b.ask)}، ${b.range}',
-                    maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: context.colors.textDark)),
-              ),
-            ]),
-          ),
+        for (final b in bands) _legendLine(context, b.ask, '${updateAskLabel(b.ask)}${t('،', ',')} ${b.range}'),
       ]);
 }
 
@@ -487,6 +506,7 @@ class _UpdatePolicyEditorPageState extends State<UpdatePolicyEditorPage> {
       kicker: 'a2e_prompt_kicker'.tr,
       headline: 'a2e_prompt_head'.tr,
       line: 'a2e_prompt_line'.tr,
+      ride: true,
       title: t('رسالة التحديث', 'Update prompt'),
       tabs: tabs.length > 1 && widget.onSaveFor != null ? [for (final x in tabs) AppTabItem(updatePlatformName(x.platform))] : null,
       tab: tabs.indexWhere((x) => x.platform == p.platform).clamp(0, tabs.isEmpty ? 0 : tabs.length - 1),
@@ -588,17 +608,21 @@ class _UpdatePolicyEditorState extends State<UpdatePolicyEditor> {
       icon: Icons.lock_outline_rounded,
       danger: true,
       title: saving
-          ? t('ترفع أقل إصدار مسموح لـ $v؟', 'Raise the minimum to $v?')
-          : t('تخلي $v إصدار إجباري؟', 'Make $v required?'),
-      message: t('كل من على $name بإصدار أقدم بيتوقف التطبيق عنده لين يحدّث.',
+          ? t('ترفع أقل إصدار مسموح إلى $v؟', 'Raise the minimum to $v?')
+          : t('تجعل $v إصدارًا إجباريًا؟', 'Make $v required?'),
+      message: t('يتوقف التطبيق عند كل من يستخدم إصدارًا أقدم على $name حتى يحدّث.',
           'Everyone on $name with an older version is stopped until they update.'),
       consequences: [
-        SupConseq(t('اللي على إصدار أقدم من $v بيتحجبون أول ما يفتحون التطبيق', 'Anyone older than $v is blocked the next time they open the app'),
+        SupConseq(
+            widget.policy.latestPct == null || saving
+                ? t('يُحجب من يستخدم إصدارًا أقدم من $v عند أول فتح للتطبيق', 'Anyone older than $v is blocked the next time they open the app')
+                : t('يُحجب ${appPercent(100 - widget.policy.latestPct!)} من مستخدمي $name عند أول فتح للتطبيق',
+                    '${appPercent(100 - widget.policy.latestPct!)} of the people on $name are blocked the next time they open the app'),
             tone: AppTone.danger),
-        SupConseq(t('ما يقدرون يأجلون الرسالة، لازم يحدّثون', 'They cannot choose Later; they must update')),
-        SupConseq(t('الأفضل تسويه بعد آخر حصة في اليوم', 'Best done after the last class of the day'), tone: AppTone.success),
+        SupConseq(t('لا يمكنهم تأجيل الرسالة، وعليهم التحديث', 'They cannot choose Later; they must update')),
+        SupConseq(t('الأفضل أن تفعله بعد آخر حصة في اليوم', 'Best done after the last class of the day'), tone: AppTone.success),
       ],
-      confirmLabel: saving ? t('إيه، احفظ', 'Yes, save') : t('إيه، خله إجباري', 'Yes, make it required'),
+      confirmLabel: saving ? t('نعم، احفظ', 'Yes, save') : t('نعم، اجعله إجباريًا', 'Yes, make it required'),
     );
     if (r == null || !mounted) return false;
     _forceOk = v;
@@ -682,51 +706,38 @@ class _UpdatePolicyEditorState extends State<UpdatePolicyEditor> {
       hint: '2.1.0',
       ltr: true,
       errorText: errs['latest_version'],
+      suffix: sug == null || sug.latest == _latest.text.trim()
+          ? null
+          : AdmLink(
+              key: const ValueKey('update_policy.use_live'),
+              label: t('استخدم المنشور', 'Use the live build'),
+              onTap: () {
+                _latest.text = sug.latest;
+                if (sug.minimum.isNotEmpty && _min.text.trim().isEmpty) _min.text = sug.minimum;
+                _changed();
+              },
+            ),
       onChanged: _changed,
     );
-    final latestLinks = Wrap(spacing: AppSpace.xs, children: [
-      if (sug != null && sug.latest != _latest.text.trim())
-        AppButton.ghost(
-          key: const ValueKey('update_policy.use_live'),
-          icon: Icons.auto_awesome_rounded,
-          label: t('استخدم المنشور ${sug.latest}', 'Use the live build ${sug.latest}'),
-          size: AppButtonSize.sm,
-          onPressed: () {
-            _latest.text = sug.latest;
-            if (sug.minimum.isNotEmpty && _min.text.trim().isEmpty) _min.text = sug.minimum;
-            _changed();
-          },
-        ),
-    ]);
     final minimum = AppField(
       controller: _min,
       label: t('أقل إصدار مسموح', 'Minimum allowed'),
       hint: '1.5.0',
       ltr: true,
       errorText: errs['min_supported'],
+      suffix: validUpdateVersion(_latest.text) && _min.text.trim() != _latest.text.trim()
+          ? AdmLink(key: const ValueKey('update_policy.require'), label: t('اجعل الأحدث إجباريًا', 'Require the latest'), onTap: _require)
+          : _min.text.trim().isEmpty
+              ? null
+              : AdmLink(label: t('بدون حد أدنى', 'No minimum'), onTap: () => _set(_min, '')),
       onChanged: _changed,
     );
-    final minLinks = Wrap(spacing: AppSpace.xs, children: [
-      AppButton.ghost(
-        key: const ValueKey('update_policy.require'),
-        icon: Icons.lock_rounded,
-        label: t('اجعل الأحدث إجباري', 'Require the latest'),
-        size: AppButtonSize.sm,
-        onPressed: validUpdateVersion(_latest.text) && _min.text.trim() != _latest.text.trim() ? _require : null,
-      ),
-      AppButton.ghost(
-        icon: Icons.lock_open_rounded,
-        label: t('بدون حد أدنى', 'No minimum'),
-        size: AppButtonSize.sm,
-        onPressed: _min.text.trim().isEmpty ? null : () => _set(_min, ''),
-      ),
-    ]);
     return SupBox(
       title: t('سياسة ${updatePlatformName(p.platform)}', '${updatePlatformName(p.platform)} policy'),
       children: [
         AppSwitchTile(
           title: t('اطلب من المستخدمين التحديث', 'Ask users to update'),
-          subtitle: t('إذا قفلته، ما تظهر أي رسالة حتى للإصدارات القديمة', 'When off, no prompt shows, not even to old versions'),
+          subtitle: t('عند إيقافه لا تظهر أي رسالة، حتى للإصدارات القديمة', 'When off, no prompt shows, not even to old versions'),
           value: _enabled,
           onChanged: (v) {
             setState(() => _enabled = v);
@@ -739,38 +750,25 @@ class _UpdatePolicyEditorState extends State<UpdatePolicyEditor> {
                 'Without a version here, ${updatePlatformName(p.platform)} follows its live build from Build a version.'),
             style: AppType.meta(context),
           ),
-        const Divider(height: AppSpace.lg),
-        LayoutBuilder(builder: (context, box) {
-          if (box.maxWidth < AppWidth.strip) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              latest, latestLinks, AppSpace.gapSm, minimum, minLinks,
-            ]);
-          }
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [latest, latestLinks])),
-            AppSpace.gapSm,
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [minimum, minLinks])),
-          ]);
-        }),
         AppSpace.gapSm,
-        AppField(controller: _msgAr, label: t('نص الرسالة (عربي)', 'Message (Arabic)'), maxLines: 3, onChanged: _changed),
+        SupFields([latest, minimum]),
         AppSpace.gapSm,
-        AppField(controller: _msgEn, label: t('نص الرسالة (English)', 'Message (English)'), maxLines: 3, ltr: true, onChanged: _changed),
-        Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text(t('تقدر تاخذه من ملاحظات الإصدار', 'You can take it from the release notes'), style: AppType.meta(context)),
-          if (relNotes)
-            AppButton.ghost(
+        AppField(controller: _msgAr, label: t('نص الرسالة (عربي)', 'Message (Arabic)'), maxLines: 2, onChanged: _changed),
+        AppSpace.gapSm,
+        AppField(controller: _msgEn, label: t('نص الرسالة (English)', 'Message (English)'), maxLines: 2, ltr: true, onChanged: _changed),
+        if (relNotes)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AdmLink(
               key: const ValueKey('update_policy.use_notes'),
-              icon: Icons.notes_rounded,
-              label: t('من ملاحظات الإصدار', 'From release notes'),
-              size: AppButtonSize.sm,
-              onPressed: () {
+              label: t('خذه من ملاحظات الإصدار', 'Take it from the release notes'),
+              onTap: () {
                 if ((rel?.notesAr ?? '').isNotEmpty) _msgAr.text = rel!.notesAr!;
                 if ((rel?.notesEn ?? '').isNotEmpty) _msgEn.text = rel!.notesEn!;
                 _changed();
               },
             ),
-        ]),
+          ),
         if (updateNeedsLink(p.platform)) ...[
           AppSpace.gapSm,
           AppField(
@@ -835,10 +833,9 @@ class _UpdatePromptHistoryCardState extends State<UpdatePromptHistoryCard> {
     final shown = rows.take(4).toList();
     return SupBox(
       title: t('سجل رسائل التحديث', 'Update prompt history'),
-      trailing: AppButton.ghost(
+      trailing: AdmLink(
         label: t('الكل', 'All'),
-        size: AppButtonSize.sm,
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminVersionsPage())),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminVersionsPage())),
       ),
       children: [
         for (var i = 0; i < shown.length; i++) _row(context, shown[i], last: i == shown.length - 1),
@@ -950,7 +947,7 @@ class _UpdatePromptPreviewState extends State<UpdatePromptPreview> {
           UpdateBandsView(bands: bands, dense: true),
           if (widget.tryController != null) ...[
             AppSpace.gapMd,
-            AppField(controller: widget.tryController!, label: t('جرّب إصدار', 'Try a version'), hint: '1.4.0', ltr: true, onChanged: widget.onTry),
+            AppField(controller: widget.tryController!, label: t('جرّب إصدارًا', 'Try a version'), hint: '1.4.0', ltr: true, onChanged: widget.onTry),
             if (tried != null) ...[
               AppSpace.gapSm,
               SupNote(
@@ -963,9 +960,9 @@ class _UpdatePromptPreviewState extends State<UpdatePromptPreview> {
                 },
                 text: validUpdateVersion(tryV)
                     ? switch (tried) {
-                        UpdateAsk.blocking => t('$tryV بيتحجب لين يحدّث.', '$tryV is blocked until it updates.'),
-                        UpdateAsk.dismissible => t('$tryV بيشوف رسالة ويقدر يأجّلها ٣ أيام.', '$tryV sees a prompt it can put off for 3 days.'),
-                        UpdateAsk.none => t('$tryV ما يشوف شي.', '$tryV sees nothing.'),
+                        UpdateAsk.blocking => t('$tryV محجوب حتى يحدّث.', '$tryV is blocked until it updates.'),
+                        UpdateAsk.dismissible => t('يرى $tryV رسالة يمكنه تأجيلها ٣ أيام.', '$tryV sees a prompt it can put off for 3 days.'),
+                        UpdateAsk.none => t('لا يظهر شيء لـ $tryV.', '$tryV sees nothing.'),
                       }
                     : t('رقم غير صالح', 'Not a valid version'),
               ),
@@ -992,7 +989,7 @@ class UpdatePhoneFrame extends StatelessWidget {
         );
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppWidth.control - AppSpace.xl),
+        constraints: const BoxConstraints(maxWidth: AppWidth.control - AppWidth.chip + AppSpace.xxl),
         child: Container(
           padding: const EdgeInsets.all(AppSpace.xs),
           decoration: BoxDecoration(color: c.textDark, borderRadius: BorderRadius.circular(AppRadius.hero + AppSpace.xs)),

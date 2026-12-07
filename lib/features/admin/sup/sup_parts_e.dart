@@ -12,13 +12,17 @@
 //                                           `password: true` it resolves to the typed password, else to 'ok'
 //   SupSplit(main:, side:)                  the page body's two columns on wide windows (`.su-s360`): the main
 //                                           column at the start, a fixed side column at the end; stacked on phones
+//   SupNumberBox(label:, value:, unit:)     a whole number in a plain well, its unit at the end
 //   supGridOf(width, children)              equal cards, as many per row as fit
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+
+import '../admin_common.dart' show t;
 
 /// The kit tone of a reference tone name.
 KitTone supTone(BuildContext context, AppTone tone) => appKitTone(context, tone);
@@ -112,18 +116,22 @@ class SupNote extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: dense ? AppSpace.sm : AppSpace.md, vertical: dense ? AppSpace.xs : AppSpace.sm),
       decoration: BoxDecoration(
-        color: k.tint.withValues(alpha: .6),
+        color: Color.alphaBlend(k.tint.withValues(alpha: .6), c.cardBg),
         borderRadius: BorderRadius.circular(AppRadius.tile),
         border: Border.all(color: k.color.withValues(alpha: .35), width: AppBorder.hairline),
       ),
-      child: LayoutBuilder(builder: (context, box) {
-        final a = action;
-        if (a == null || box.maxWidth >= (dense ? AppWidth.chip * 1.5 : AppWidth.strip)) {
+      // without a button no width is needed, so a card in an equal-height row can hold it
+      child: action == null
+          ? Row(children: [mark, AppSpace.gapSm, Expanded(child: label)])
+          : LayoutBuilder(builder: (context, box) {
+        final a = action!;
+        if (box.maxWidth >= (dense ? AppWidth.chip * 1.5 : AppWidth.strip)) {
           return Row(children: [
             mark,
             AppSpace.gapSm,
             Expanded(child: label),
-            if (a != null) ...[AppSpace.gapSm, a],
+            AppSpace.gapSm,
+            a,
           ]);
         }
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -189,7 +197,7 @@ class SupConseqBox extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) AppSpace.gapSm,
+          if (i > 0) AppSpace.gapXs,
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(
               switch (items[i].tone) {
@@ -201,7 +209,7 @@ class SupConseqBox extends StatelessWidget {
               color: supTone(context, items[i].tone).ink,
             ),
             AppSpace.gapSm,
-            Expanded(child: Text(items[i].text, style: AppType.body(context).copyWith(color: c.textDark))),
+            Expanded(child: Text(items[i].text, style: AppType.label(context).copyWith(color: c.textDark, height: 1.6))),
           ]),
         ],
       ]),
@@ -226,7 +234,11 @@ class SupConfirmView extends StatelessWidget {
     this.passwordFirst = true,
     this.extra,
     this.busy = false,
+    this.enabled = true,
   });
+
+  /// The confirm button is on (false: something must be picked or typed first).
+  final bool enabled;
 
   final IconData icon;
   final String title, confirmLabel;
@@ -254,8 +266,8 @@ class SupConfirmView extends StatelessWidget {
     final k = supTone(context, tone ?? (danger ? AppTone.danger : AppTone.warning));
     final pw = password == null ? null : AppPasswordField(controller: password!, label: 'a2e_password'.tr, required: false);
     final confirm = danger
-        ? AppButton.danger(key: const ValueKey('sup_confirm.ok'), label: confirmLabel, busy: busy, expand: true, onPressed: busy ? null : onConfirm)
-        : AppButton.primary(key: const ValueKey('sup_confirm.ok'), label: confirmLabel, busy: busy, expand: true, onPressed: busy ? null : onConfirm);
+        ? AppButton.danger(key: const ValueKey('sup_confirm.ok'), label: confirmLabel, busy: busy, expand: true, onPressed: busy || !enabled ? null : onConfirm)
+        : AppButton.primary(key: const ValueKey('sup_confirm.ok'), label: confirmLabel, busy: busy, expand: true, onPressed: busy || !enabled ? null : onConfirm);
     final cancel = AppButton.secondary(key: const ValueKey('sup_confirm.cancel'), label: 'cancel'.tr, expand: true, onPressed: onCancel);
     return Padding(
       padding: const EdgeInsets.all(AppSpace.lg),
@@ -270,7 +282,7 @@ class SupConfirmView extends StatelessWidget {
           ),
         ),
         AppSpace.gapMd,
-        Text(title, style: AppType.headline(context).copyWith(color: c.textDark)),
+        Text(title, style: AppType.pageTitle(context).copyWith(color: c.textDark)),
         if (message != null && message!.isNotEmpty) ...[
           AppSpace.gapXs,
           Text(message!, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.6)),
@@ -368,6 +380,116 @@ Widget supGridOf(double width, List<Widget> children, {double min = AppWidth.chi
   return Wrap(spacing: gap, runSpacing: gap, children: [for (final x in children) SizedBox(width: w, child: x)]);
 }
 
+/// Labelled fields in equal columns while each stays a comfortable width, else under each other (`.su-fg`).
+class SupFields extends StatelessWidget {
+  const SupFields(this.children, {super.key, this.cols = 3, this.min = AppWidth.chip});
+
+  final List<Widget> children;
+  final int cols;
+  final double min;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        var per = ((box.maxWidth + AppSpace.sm) / (min + AppSpace.sm)).floor().clamp(1, cols);
+        if (per > children.length) per = children.length;
+        // a phone card keeps one field to a row
+        if (box.maxWidth < AppWidth.strip) per = 1;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < children.length; i += per) ...[
+            if (i > 0) AppSpace.gapSm,
+            if (per == 1)
+              children[i]
+            else
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (var j = i; j < i + per; j++) ...[
+                  if (j > i) AppSpace.gapSm,
+                  Expanded(child: j < children.length ? children[j] : const SizedBox.shrink()),
+                ],
+              ]),
+          ],
+        ]);
+      });
+}
+
+/// A card's content with its actions held at the card's end when a row of cards gives it more height.
+class SupFooted extends StatelessWidget {
+  const SupFooted({super.key, required this.children, required this.footer});
+
+  final List<Widget> children;
+  final Widget footer;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: Align(alignment: AlignmentDirectional.centerStart, heightFactor: 1, child: footer),
+          ),
+        ],
+      );
+}
+
+/// A whole number in a plain well (the reference's `.k-in` with its unit after the figure): no steppers. [onChanged]
+/// hears only values inside [min]–[max].
+class SupNumberBox extends StatefulWidget {
+  const SupNumberBox({super.key, required this.label, required this.value, required this.min, required this.max, required this.onChanged, this.unit, this.helper, this.enabled = true});
+
+  final String label;
+  final int value, min, max;
+  final ValueChanged<int> onChanged;
+  final String? unit, helper;
+  final bool enabled;
+
+  @override
+  State<SupNumberBox> createState() => _SupNumberBoxState();
+}
+
+class _SupNumberBoxState extends State<SupNumberBox> {
+  late final _ctl = TextEditingController(text: '${widget.value}');
+
+  @override
+  void didUpdateWidget(SupNumberBox old) {
+    super.didUpdateWidget(old);
+    // a value set from outside (a discard, a reload); what is being typed stays
+    if (old.value != widget.value && int.tryParse(_ctl.text) != widget.value) _ctl.text = '${widget.value}';
+  }
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = int.tryParse(_ctl.text);
+    final ok = v != null && v >= widget.min && v <= widget.max;
+    return AppField(
+      controller: _ctl,
+      label: widget.label,
+      keyboard: TextInputType.number,
+      inputFormatters: [AppNumberFormatter(decimals: 0, negative: false)],
+      enabled: widget.enabled,
+      helper: widget.helper,
+      errorText: ok || !widget.enabled ? null : appDigits(t('اكتب رقمًا بين ${widget.min} و${widget.max}', 'Type a number between ${widget.min} and ${widget.max}')),
+      suffix: widget.unit == null
+          ? null
+          : Padding(
+              padding: const EdgeInsetsDirectional.only(end: AppSpace.md),
+              child: Align(widthFactor: 1, child: Text(widget.unit!, style: AppType.label(context))),
+            ),
+      onChanged: (s) {
+        setState(() {});
+        final n = int.tryParse(s);
+        if (n != null && n >= widget.min && n <= widget.max) widget.onChanged(n);
+      },
+    );
+  }
+}
+
 /// A card's title row: the title in the section face, an optional thing at the end.
 class SupCardHead extends StatelessWidget {
   const SupCardHead(this.title, {super.key, this.trailing, this.icon, this.step});
@@ -380,15 +502,33 @@ class SupCardHead extends StatelessWidget {
   final int? step;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.sm),
-        child: Row(children: [
-          if (icon != null) ...[SupGlyph(icon!), AppSpace.gapSm],
-          if (step != null) ...[SupStep(step!), AppSpace.gapSm],
-          Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
-          if (trailing != null) ...[AppSpace.gapSm, Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: trailing!))],
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final head = Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context));
+    final lead = icon == null && step == null
+        ? head
+        : Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[SupGlyph(icon!), AppSpace.gapSm],
+            if (step != null) ...[SupStep(step!), AppSpace.gapSm],
+            Flexible(child: head),
+          ]);
+    final end = trailing;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.sm),
+      // the reference's `.k-ch`: the title at the start, the rest at the card's end, under the title when it does not fit
+      child: end == null
+          ? Align(alignment: AlignmentDirectional.centerStart, child: lead)
+          : SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpace.sm,
+                runSpacing: AppSpace.xs,
+                children: [lead, end],
+              ),
+            ),
+    );
+  }
 }
 
 /// A plain card with a [SupCardHead] (no icon well, the reference's `.k-card` + `.k-ch`).

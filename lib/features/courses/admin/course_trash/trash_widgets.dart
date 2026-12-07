@@ -9,7 +9,12 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/admin/adm_table.dart' show AdmBook;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/admin/sup/sup_parts_e.dart' show SupConfirmView, SupConseq;
+import 'package:flutter_education_app/features/admin/sup/sup_parts_e_ads.dart' show SupOption;
+import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzDashedBox;
 import 'package:flutter_education_app/features/courses/admin/course_trash/trash_models.dart';
 
 String _when(DateTime? d) => d == null ? '-' : AppTime.dateTime(d);
@@ -114,16 +119,21 @@ class TrashImpactStrip extends StatelessWidget {
 String trashStudentsText(TrashItem it) {
   if (it.students == 0) return t('بدون طلاب', 'No students');
   return countText(it.students,
-      ar1: 'طالب واحد كان مسجلًا', ar2: 'طالبان كانا مسجلين', arFew: '{n} طلاب كانوا مسجلين', arMany: '{n} طالب كانوا مسجلين',
+      ar1: 'طالب واحد كان مسجلًا', ar2: 'طالبان كانا مسجلين', arFew: '{n} طلاب كانوا مسجلين', arMany: '{n} طالبًا كانوا مسجلين',
       en1: '1 student was enrolled', en: '{n} students were enrolled');
 }
 
-/// How long a course has been in the trash ("in the trash 4 days").
-String trashAgeText(DateTime? deletedAt, DateTime now) {
+/// How long a course has left ("erased for good in 26 days") when the server empties the trash, else how long it has
+/// been there.
+String trashAgeText(DateTime? deletedAt, DateTime now, {DateTime? purgeAt}) {
+  if (purgeAt != null) {
+    final left = purgeAt.difference(now).inDays;
+    return left < 1 ? t('يُحذف نهائيًا اليوم', 'Erased for good today') : t('يُحذف نهائيًا بعد ${daysText(left)}', 'Erased for good in ${daysText(left)}');
+  }
   if (deletedAt == null) return '';
   final d = now.difference(deletedAt).inDays;
-  if (d < 1) return t('في السلة من اليوم', 'In the trash since today');
-  return '${t('في السلة من', 'In the trash for')} ${daysText(d)}';
+  if (d < 1) return t('في السلة منذ اليوم', 'In the trash since today');
+  return '${t('في السلة منذ', 'In the trash for')} ${daysText(d)}';
 }
 
 /// A course in the trash (the reference's `.da-tr`): the cover, the name, the teacher and who deleted it when, the
@@ -145,7 +155,8 @@ class TrashCourseCard extends StatelessWidget {
         '${t('حذفها', 'deleted by')} $by${it.deletedAt == null ? '' : ' ${t('يوم', 'on')} ${AppTime.date(it.deletedAt!, pattern: 'd MMMM')}'}',
     ].join('، ');
     final info = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      TrashAvatar(name: it.name, imageUrl: it.imageUrl, size: AppDashSize.avatarSm),
+      // a book on its way out: the cover, faded
+      Opacity(opacity: .72, child: AdmBook(seed: it.courseId, url: it.imageUrl, height: AppSpace.xxxl + AppSpace.lg)),
       const SizedBox(width: AppSpace.sm),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -156,9 +167,8 @@ class TrashCourseCard extends StatelessWidget {
           ],
           const SizedBox(height: AppSpace.xs),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            AppStatusBadge(label: trashStudentsText(it), tone: AppTone.neutral),
-            if (it.deletedAt != null) AppStatusBadge(label: trashAgeText(it.deletedAt, DateTime.now().toUtc()), tone: AppTone.danger),
-            if (it.wasPublished) AppStatusBadge(label: t('كان منشوراً', 'Was published'), tone: AppTone.success),
+            AppStatusBadge(label: trashStudentsText(it), tone: AppTone.neutral, dense: true),
+            if (it.deletedAt != null) AppStatusBadge(label: trashAgeText(it.deletedAt, DateTime.now().toUtc(), purgeAt: it.purgeAt), tone: AppTone.danger, dense: true),
             if (it.legacy) const TrashLegacyChip(),
           ]),
           if (it.reason != null) _Line(Icons.notes_rounded, it.reason!),
@@ -168,7 +178,7 @@ class TrashCourseCard extends StatelessWidget {
     final actions = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
       if (onRestore != null) AppButton.primary(label: t('استرجاع', 'Restore'), icon: Icons.undo_rounded, size: AppButtonSize.sm, onPressed: onRestore),
       if (onPurge != null)
-        AppButton(label: t('حذف نهائي', 'Delete permanently'), variant: AppButtonVariant.danger, size: AppButtonSize.sm, onPressed: onPurge),
+        AppButton.danger(label: t('حذف نهائي', 'Delete permanently'), size: AppButtonSize.sm, dangerOutline: true, onPressed: onPurge),
     ]);
     final hasActions = onRestore != null || onPurge != null;
     return Material(
@@ -208,9 +218,10 @@ class TrashPurgedCard extends StatelessWidget {
     final erased = [
       if (item.purgedBy != null) item.purgedBy!.name,
       s.files > 0
-          ? countText(s.files, ar1: 'انمسح ملف واحد', ar2: 'انمسح ملفان', arFew: 'انمسح {n} ملفات', arMany: 'انمسح {n} ملف',
+          ? countText(s.files, ar1: 'مُسح ملف واحد', ar2: 'مُسح ملفان', arFew: 'مُسحت {n} ملفات', arMany: 'مُسح {n} ملفًا',
               en1: '1 file erased', en: '{n} files erased')
-          : t('${s.rowsRemoved} سجل مُسح', '${s.rowsRemoved} records removed'),
+          : t('${appNumber(s.rowsRemoved)} سجل مُسح', '${appNumber(s.rowsRemoved)} records removed'),
+      if (!item.erased) t('بقيت مدفوعاته', 'its payments are kept'),
     ].join('، ');
     return Container(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
@@ -221,20 +232,11 @@ class TrashPurgedCard extends StatelessWidget {
           child: Text(item.purgedAt == null ? '-' : AppTime.date(item.purgedAt!, pattern: 'd MMMM'),
               style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
         ),
-        Container(
-          width: AppSpace.xs,
-          height: AppSpace.xs,
-          margin: const EdgeInsets.only(top: AppSpace.xxs, left: AppSpace.sm, right: AppSpace.sm),
-          decoration: BoxDecoration(color: item.erased ? c.danger : c.warning, shape: BoxShape.circle),
-        ),
+        AppSpace.gapSm,
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
             Text(erased, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-            const SizedBox(height: AppSpace.xxs),
-            item.erased
-                ? AppStatusBadge(label: t('مُسح بالكامل', 'Erased'), tone: AppTone.danger)
-                : AppStatusBadge(label: t('محفوظ كسجل مالي', 'Kept as a financial record'), tone: AppTone.warning),
             if (item.purgeReason != null) _Line(Icons.notes_rounded, item.purgeReason!),
           ]),
         ),
@@ -452,68 +454,12 @@ class TrashDetailBody extends StatelessWidget {
   }
 }
 
-/// One option of a decision dialog (the reference's `.su-opt`): a bold line and its explanation, on a tinted panel
-/// when chosen.
-class _Option extends StatelessWidget {
-  const _Option({required this.title, required this.text});
-  final String title, text;
-
-  /// The dialog offers one way back today (the server restores the students with the course): it shows chosen.
-  bool get on => true;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.sm),
-      decoration: BoxDecoration(
-        color: on ? c.primaryTint.withValues(alpha: .5) : c.cardBg,
-        borderRadius: BorderRadius.circular(AppRadius.tile),
-        border: Border.all(color: on ? c.primary : c.divider, width: on ? AppBorder.strong : AppBorder.hairline),
-      ),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(on ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, size: AppIconSize.md, color: on ? c.primary : c.textLight),
-        const SizedBox(width: AppSpace.sm),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(title, style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
-            Text(text, style: AppType.meta(context)),
-          ]),
-        ),
-      ]),
-    );
-  }
-}
-
-/// The two buttons of a decision dialog, side by side and equal (Cancel, then the action).
-Widget _dialogButtons({required VoidCallback onCancel, required Widget action}) => Padding(
-      padding: const EdgeInsets.only(top: AppSpace.md),
-      child: Row(children: [
-        // not an AppButton: the form's one AppButton is its action
-        Expanded(
-          child: Builder(
-            builder: (context) => OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(AppTouch.min),
-                shape: const StadiumBorder(),
-                side: BorderSide(color: context.colors.divider),
-              ),
-              onPressed: onCancel,
-              child: Text(t('إلغاء', 'Cancel'), style: AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpace.sm),
-        Expanded(child: action),
-      ]),
-    );
-
 /// Body of the restore dialog (the reference's 103): what comes back, an optional reason, Cancel and Restore.
 class TrashRestoreForm extends StatefulWidget {
   const TrashRestoreForm({super.key, required this.item, required this.onCancel, required this.onConfirm});
   final TrashItem item;
   final VoidCallback onCancel;
-  final ValueChanged<String> onConfirm;
+  final void Function(String reason, bool withStudents) onConfirm;
 
   @override
   State<TrashRestoreForm> createState() => _TrashRestoreFormState();
@@ -521,6 +467,7 @@ class TrashRestoreForm extends StatefulWidget {
 
 class _TrashRestoreFormState extends State<TrashRestoreForm> {
   final _reason = TextEditingController();
+  late bool _students = !widget.item.legacy && widget.item.students > 0;
 
   @override
   void dispose() {
@@ -532,30 +479,51 @@ class _TrashRestoreFormState extends State<TrashRestoreForm> {
   Widget build(BuildContext context) {
     final it = widget.item;
     final teacher = it.teacher?.name;
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (teacher != null)
-        Text(t('ترجع الدورة عند $teacher بحالة نشرها السابقة.', 'The course comes back to $teacher with its previous published state.'),
-            style: AppType.body(context)),
-      const SizedBox(height: AppSpace.sm),
-      it.legacy || it.students == 0
-          ? _Option(
-              title: t('رجّعها بدون طلاب', 'Bring it back without students'),
-              text: it.legacy
-                  ? t('المحتوى فقط: حُذفت قبل وجود سلة المحذوفات.', 'The content only: it was deleted before the trash existed.')
-                  : t('المحتوى فقط', 'The content only'),
-            )
-          : _Option(
-              title: t('رجّعها مع الطلاب', 'Bring it back with its students'),
-              text: '${countText(it.students, ar1: 'طالب واحد يرجع له الوصول', ar2: 'طالبان يرجع لهما الوصول', arFew: '{n} طلاب يرجع لهم الوصول', arMany: '{n} طالب يرجع لهم الوصول', en1: '1 student gets access back', en: '{n} students get access back')}. '
-                  '${t('الاشتراكات اللي انتهت وهي في السلة تبقى منتهية ويمكن تمديدها.', 'Subscriptions that ended while it was in the trash stay ended and can be extended.')}',
-            ),
-      const SizedBox(height: AppSpace.sm),
-      AppField(controller: _reason, label: t('السبب (اختياري)', 'Reason (optional)'), maxLines: 2),
-      _dialogButtons(
-        onCancel: widget.onCancel,
-        action: AppButton.primary(label: t('استرجاع', 'Restore'), icon: Icons.undo_rounded, expand: true, onPressed: () => widget.onConfirm(_reason.text)),
-      ),
-    ]);
+    final has = !it.legacy && it.students > 0;
+    final ended = it.expiredStudents > 0
+        ? countText(it.expiredStudents,
+            ar1: 'انتهى اشتراك طالب منهم وهي في السلة',
+            ar2: 'انتهى اشتراك طالبين منهم وهي في السلة',
+            arFew: 'انتهى اشتراك {n} منهم وهي في السلة',
+            arMany: 'انتهى اشتراك {n} منهم وهي في السلة',
+            en1: 'One subscription ended while it was in the trash',
+            en: '{n} subscriptions ended while it was in the trash')
+        : t('الاشتراكات التي انتهت وهي في السلة تبقى منتهية ويمكن تمديدها', 'Subscriptions that ended while it was in the trash stay ended and can be extended');
+    return SupConfirmView(
+      icon: Icons.undo_rounded,
+      tone: AppTone.success,
+      title: t('ترجع «${it.name}»؟', 'Bring back "${it.name}"?'),
+      message: teacher == null
+          ? null
+          : t('تعود الدورة إلى $teacher بحالة نشرها السابقة.', 'The course comes back to $teacher with its previous published state.'),
+      confirmLabel: t('استرجاع', 'Restore'),
+      onCancel: widget.onCancel,
+      onConfirm: () => widget.onConfirm(_reason.text, _students || !it.canSkipStudents),
+      extra: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (has)
+          SupOption(
+            key: const ValueKey('trash.with_students'),
+            title: t('استرجاعها مع الطلاب', 'Bring it back with its students'),
+            subtitle:
+                '${countText(it.students, ar1: 'يعود الوصول لطالب واحد', ar2: 'يعود الوصول لطالبين', arFew: 'يعود الوصول لـ {n} طلاب', arMany: 'يعود الوصول لـ {n} طالبًا', en1: '1 student gets access back', en: '{n} students get access back')}. $ended',
+            selected: _students,
+            onTap: () => setState(() => _students = true),
+          ),
+        if (has && it.canSkipStudents) AppSpace.gapSm,
+        if (!has || it.canSkipStudents)
+          SupOption(
+            key: const ValueKey('trash.without_students'),
+            title: t('استرجاعها بدون طلاب', 'Bring it back without students'),
+            subtitle: it.legacy
+                ? t('المحتوى فقط: حُذفت قبل وجود سلة المحذوفات.', 'The content only: it was deleted before the trash existed.')
+                : t('المحتوى فقط', 'The content only'),
+            selected: !_students,
+            onTap: () => setState(() => _students = false),
+          ),
+        AppSpace.gapMd,
+        AppField(controller: _reason, label: t('السبب (اختياري)', 'Reason (optional)')),
+      ]),
+    );
   }
 }
 
@@ -596,66 +564,64 @@ class _TrashPurgeFormState extends State<TrashPurgeForm> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final p = widget.plan;
     final named = (widget.name ?? '').trim().isNotEmpty;
-    Widget line(bool ok, String text) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(ok ? Icons.check_rounded : Icons.warning_amber_rounded, size: AppIconSize.sm, color: ok ? c.success : c.danger),
-            const SizedBox(width: AppSpace.xs),
-            Expanded(child: Text(text, style: AppType.meta(context).copyWith(color: c.textDark))),
-          ]),
-        );
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Flexible(
-        child: SingleChildScrollView(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (p.blocked)
-              TrashPurgePlanView(p)
-            else ...[
-              Text(t('هذا الحذف ما يرجع.', 'This cannot be undone.'), style: AppType.body(context)),
-              const SizedBox(height: AppSpace.sm),
-              Container(
-                padding: const EdgeInsets.all(AppSpace.sm),
-                decoration: BoxDecoration(
-                  color: c.inputBg,
-                  borderRadius: BorderRadius.circular(AppRadius.tile),
-                  border: Border.all(color: c.divider, width: AppBorder.hairline),
-                ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  for (final e in p.removed.byTable.entries.where((x) => x.value > 0))
-                    line(false, t('تنمسح: ${trashTableLabel(e.key)} (${e.value})', 'Erased: ${trashTableLabel(e.key)} (${e.value})')),
-                  if (p.erased && p.removed.isEmpty) line(false, t('تنمسح الدورة وكل محتواها', 'The course and all of its content are erased')),
-                  for (final e in p.kept.byTable.entries.where((x) => x.value > 0))
-                    line(true, t('تبقى: ${trashTableLabel(e.key)} (${e.value})', 'Kept: ${trashTableLabel(e.key)} (${e.value})')),
-                ]),
-              ),
-              const SizedBox(height: AppSpace.md),
-              AppField(controller: _reason, label: t('السبب (5 أحرف على الأقل)', 'Reason (at least 5 characters)'), maxLines: 2, onChanged: (_) => setState(() {})),
-              AppField(
-                controller: _confirm,
-                label: named
-                    ? t('اكتب اسم الدورة للتأكيد', 'Type the course name to confirm')
-                    : t('اكتب رقم الدورة ${widget.courseId} للتأكيد', 'Type the course id ${widget.courseId} to confirm'),
-                hint: named ? widget.name : '${widget.courseId}',
-                ltr: !named,
-                keyboard: named ? null : TextInputType.number,
-                onChanged: (_) => setState(() {}),
-              ),
+    return SupConfirmView(
+      icon: Icons.delete_outline_rounded,
+      danger: true,
+      title: named
+          ? t('تحذف «${widget.name}» نهائيًا؟', 'Delete "${widget.name}" for good?')
+          : t('تحذف الدورة ${widget.courseId} نهائيًا؟', 'Delete course ${widget.courseId} for good?'),
+      message: p.blocked ? null : t('لا يمكن التراجع عن هذا الحذف.', 'This cannot be undone.'),
+      consequences: p.blocked
+          ? const []
+          : [
+              for (final e in p.removed.byTable.entries.where((x) => x.value > 0))
+                SupConseq(t('تُمسح: ${trashTableLabel(e.key)} (${appNumber(e.value)})', 'Erased: ${trashTableLabel(e.key)} (${appNumber(e.value)})'),
+                    tone: AppTone.danger),
+              if (p.erased && p.removed.isEmpty) SupConseq(t('تُمسح الدورة وكل محتواها', 'The course and all of its content are erased'), tone: AppTone.danger),
+              for (final e in p.kept.byTable.entries.where((x) => x.value > 0))
+                SupConseq(t('تبقى: ${trashTableLabel(e.key)} (${appNumber(e.value)})', 'Kept: ${trashTableLabel(e.key)} (${appNumber(e.value)})'),
+                    tone: AppTone.success),
             ],
-          ]),
-        ),
-      ),
-      _dialogButtons(
-        onCancel: widget.onCancel,
-        action: AppButton(
-          label: t('حذف نهائي', 'Delete permanently'),
-          variant: AppButtonVariant.danger,
-          expand: true,
-          onPressed: _ready ? () => widget.onConfirm(_reason.text) : null,
-        ),
-      ),
-    ]);
+      confirmLabel: t('حذف نهائي', 'Delete permanently'),
+      enabled: _ready,
+      onCancel: widget.onCancel,
+      onConfirm: () => widget.onConfirm(_reason.text),
+      extra: p.blocked
+          ? TrashPurgePlanView(p)
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              AppField(controller: _reason, label: t('السبب (٥ أحرف على الأقل)', 'Reason (at least 5 characters)'), onChanged: (_) => setState(() {})),
+              AppFieldLabel(named
+                  ? t('اكتب اسم الدورة للتأكيد', 'Type the course name to confirm')
+                  : t('اكتب رقم الدورة ${widget.courseId} للتأكيد', 'Type the course id ${widget.courseId} to confirm')),
+              // the reference's dashed red box: typing here is the last step before the delete
+              WzDashedBox(
+                color: context.colors.kit.error.color.withValues(alpha: .6),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: context.colors.kit.error.tint.withValues(alpha: .35),
+                    borderRadius: BorderRadius.circular(AppRadius.tile),
+                  ),
+                  child: TextField(
+                    controller: _confirm,
+                    textDirection: named ? null : TextDirection.ltr,
+                    keyboardType: named ? null : TextInputType.number,
+                    onChanged: (_) => setState(() {}),
+                    style: AppType.bodyStrong(context).copyWith(color: context.colors.kit.error.ink),
+                    decoration: InputDecoration(
+                      hintText: named ? widget.name : '${widget.courseId}',
+                      hintStyle: AppType.body(context).copyWith(color: context.colors.textLight),
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+                    ),
+                  ),
+                ),
+              ),
+            ]),
+    );
   }
 }

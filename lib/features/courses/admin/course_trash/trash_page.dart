@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal;
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
@@ -25,20 +26,23 @@ String _err(Object e) {
 
 /// Restore [item] (the reference's 103): the dialog, then the call; true when it came back.
 Future<bool> trashRestoreFlow(BuildContext context, CourseTrashApi api, TrashItem item) async {
-  final reason = await showAppDialog<String>(
+  final picked = await showAppSheet<({String reason, bool withStudents})>(
     context,
-    title: t('ترجع «${item.name}»؟', 'Bring back "${item.name}"?'),
-    icon: Icons.undo_rounded,
-    body: Builder(
-      builder: (ctx) => TrashRestoreForm(item: item, onCancel: () => Navigator.pop(ctx), onConfirm: (r) => Navigator.pop(ctx, r)),
+    (ctx) => SingleChildScrollView(
+      child: TrashRestoreForm(
+        item: item,
+        onCancel: () => Navigator.pop(ctx),
+        onConfirm: (reason, withStudents) => Navigator.pop(ctx, (reason: reason, withStudents: withStudents)),
+      ),
     ),
+    width: AppConfirmDialog.maxWidth + AppSpace.xxl,
   );
-  if (reason == null || !context.mounted) return false;
+  if (picked == null || !context.mounted) return false;
   try {
-    final r = await api.restore(item.courseId, reason: reason);
-    var text = r.legacy
+    final r = await api.restore(item.courseId, reason: picked.reason, withStudents: picked.withStudents);
+    var text = r.legacy || !picked.withStudents
         ? t('تم استرجاع الدورة (دون طلابها)', 'The course was restored (without its students)')
-        : t('تم استرجاع الدورة و${r.studentsRestored} طالب', 'The course was restored with ${r.studentsRestored} students');
+        : t('تم استرجاع الدورة و${countText(r.studentsRestored, ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students')}', 'The course was restored with ${r.studentsRestored} students');
     if (r.expiredMeanwhile > 0) {
       text += t('. انتهى اشتراك ${r.expiredMeanwhile} طالب أثناء حذف الدورة ويمكن تمديده من «الدورات والطلاب».',
           '. ${r.expiredMeanwhile} subscriptions ended while the course was deleted; they can be extended from Courses & students.');
@@ -53,13 +57,10 @@ Future<bool> trashRestoreFlow(BuildContext context, CourseTrashApi api, TrashIte
 
 /// Delete [d]'s course for good (the reference's 104): the dialog with the plan, then the call; true when done.
 Future<bool> trashPurgeFlow(BuildContext context, CourseTrashApi api, TrashDetail d) async {
-  final reason = await showAppDialog<String>(
+  final reason = await showAppSheet<String>(
     context,
-    title: t('تحذف «${d.item.name}» نهائيًا؟', 'Delete "${d.item.name}" for good?'),
-    icon: Icons.delete_outline_rounded,
-    danger: true,
-    body: Builder(
-      builder: (ctx) => TrashPurgeForm(
+    (ctx) => SingleChildScrollView(
+      child: TrashPurgeForm(
         courseId: d.item.courseId,
         name: d.item.name,
         plan: d.plan,
@@ -67,6 +68,7 @@ Future<bool> trashPurgeFlow(BuildContext context, CourseTrashApi api, TrashDetai
         onConfirm: (r) => Navigator.pop(ctx, r),
       ),
     ),
+    width: AppConfirmDialog.maxWidth + AppSpace.xxl,
   );
   if (reason == null || !context.mounted) return false;
   try {
@@ -200,17 +202,26 @@ class _CourseTrashPageState extends State<CourseTrashPage> {
     final total = _tab == 0 ? _trash : _purged;
     final students = _trash.items.fold<int>(0, (s, it) => s + it.students);
     final paid = _trash.items.fold<int>(0, (s, it) => s + it.payments);
+    final nearest = _trash.items.map((it) => it.purgeAt).nonNulls.fold<DateTime?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
+    final keep = _trash.retentionDays;
     return SupPage(
       title: t('سلة الدورات', 'Course trash'),
       kicker: 'a2_trash_kicker'.tr,
-      headline: 'a2_trash_head'.tr,
+      headline: keep == null ? 'a2_trash_head'.tr : t('الدورات المحذوفة تنتظر هنا ${daysText(keep)}', 'Deleted courses wait here for ${daysText(keep)}'),
+      ride: true,
       line: 'a2_trash_line'.tr,
       onRefresh: _load,
       stats: [
         AppHeroStat(value: supNumber(_trash.total), label: 'a2_trash_in'.tr),
         AppHeroStat(value: supNumber(students), label: 'a2f_trash_students'.tr),
-        AppHeroStat(value: supNumber(paid), label: 'a2f_trash_payments'.tr),
-        if (_purgedTotal != null) AppHeroStat(value: supNumber(_purgedTotal!), label: 'a2f_trash_gone'.tr),
+        nearest == null
+            ? AppHeroStat(value: supNumber(paid), label: 'a2f_trash_payments'.tr)
+            : AppHeroStat(
+                value: daysText(nearest.difference(DateTime.now().toUtc()).inDays.clamp(0, 9999)),
+                label: t('أقرب حذف نهائي', 'Until the next final deletion')),
+        if (_trash.purgedThisYear != null)
+          AppHeroStat(value: supNumber(_trash.purgedThisYear!), label: t('محذوفة نهائيًا هذه السنة', 'Deleted for good this year'))
+        else if (_purgedTotal != null) AppHeroStat(value: supNumber(_purgedTotal!), label: 'a2f_trash_gone'.tr),
       ],
       tabs: [
         supTab(t('في السلة', 'In the trash'), count: _trash.total),
@@ -227,14 +238,17 @@ class _CourseTrashPageState extends State<CourseTrashPage> {
                 Text(t('محذوفة نهائيًا', 'Permanently deleted'), style: AppType.section(context)),
                 AppSpace.gapSm,
               ],
-              AppSearchField(
-                controller: _search,
-                dense: true,
-                hint: 'a2f_trash_search'.tr,
-                onChanged: (v) => _delay.run(() => _setSearch(v)),
-                onSubmitted: (v) => _delay.flush(() => _setSearch(v)),
-              ),
-              const SizedBox(height: AppSpace.sm),
+              // a short record needs no search
+              if (_tab == 0 || _q.isNotEmpty || _purged.pages > 1) ...[
+                AppSearchField(
+                  controller: _search,
+                  dense: true,
+                  hint: 'a2f_trash_search'.tr,
+                  onChanged: (v) => _delay.run(() => _setSearch(v)),
+                  onSubmitted: (v) => _delay.flush(() => _setSearch(v)),
+                ),
+                const SizedBox(height: AppSpace.sm),
+              ],
               CsAsyncBody(
                 loading: _loading,
                 error: _error,
@@ -259,7 +273,7 @@ class _CourseTrashPageState extends State<CourseTrashPage> {
                       )
                   else
                     for (final (i, it) in _purged.items.indexed) TrashPurgedCard(item: it, divider: i < _purged.items.length - 1),
-                  CsPager(page: total.page, pages: total.pages, total: total.total, onPage: _setPage),
+                  if (total.pages > 1) CsPager(page: total.page, pages: total.pages, total: total.total, onPage: _setPage),
                 ]),
               ),
             ]),

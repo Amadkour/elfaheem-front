@@ -102,7 +102,7 @@ void main() {
       () => ListView(children: [
         for (final it in items) TrashCourseCard(item: it, onTap: () {}, onRestore: () {}, onPurge: () {}),
         for (final it in purged) TrashPurgedCard(item: it, divider: true),
-        TrashRestoreForm(item: d.item, onCancel: () {}, onConfirm: (_) {}),
+        TrashRestoreForm(item: d.item, onCancel: () {}, onConfirm: (_, _) {}),
         TrashPurgeForm(courseId: 41, name: _long, plan: d.plan, onCancel: () {}, onConfirm: (_) {}),
       ]),
     );

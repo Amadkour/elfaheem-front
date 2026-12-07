@@ -200,7 +200,10 @@ class SupCol {
 /// The reference's table (`.su-t`): on a wide card a header row then hairline rows; under [AppWidth.strip] every row
 /// becomes a small block (its name in bold, then "label: value" for each other column).
 class SupTable extends StatelessWidget {
-  const SupTable({super.key, required this.columns, required this.rows, required this.cell, this.onTap});
+  const SupTable({super.key, required this.columns, required this.rows, required this.cell, this.onTap, this.boxed = false});
+
+  /// On a phone each row is its own bordered card with dashed lines between its values (the reference's `.su-tbl`).
+  final bool boxed;
 
   final List<SupCol> columns;
   final int rows;
@@ -264,6 +267,45 @@ class SupTable extends StatelessWidget {
         ]);
       }
       final main = columns.indexWhere((x) => x.primary);
+      if (boxed) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          for (var r = 0; r < rows; r++) ...[
+            if (r > 0) AppSpace.gapSm,
+            wrap(
+              r,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.tile),
+                  border: Border.all(color: c.kit.line, width: AppBorder.strong),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                  if (main >= 0) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: styled(context, r, main)),
+                  for (final (n, i) in [for (var i = 0; i < columns.length; i++) if (i != main) i].indexed)
+                    CustomPaint(
+                      painter: n == 0 && main < 0 ? null : _RowDashes(c.kit.line),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs + AppSpace.hair),
+                        child: Row(children: [
+                          if (columns[i].label.isNotEmpty) ...[Text(columns[i].label, style: AppType.meta(context)), AppSpace.gapSm],
+                          Expanded(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: columns[i].ltr
+                                  ? Directionality(textDirection: TextDirection.ltr, child: DefaultTextStyle.merge(style: AppType.label(context).copyWith(color: c.textDark), child: cell(context, r, i)))
+                                  : DefaultTextStyle.merge(
+                                      style: AppType.label(context).copyWith(color: c.textDark), textAlign: TextAlign.end, child: cell(context, r, i)),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
+          ],
+        ]);
+      }
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         for (var r = 0; r < rows; r++)
           wrap(
@@ -291,6 +333,26 @@ class SupTable extends StatelessWidget {
       ]);
     });
   }
+}
+
+/// A dashed line over a row's value.
+class _RowDashes extends CustomPainter {
+  const _RowDashes(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = AppBorder.hairline;
+    for (double x = 0; x < size.width; x += AppSpace.xxs * 2) {
+      canvas.drawLine(Offset(x, 0), Offset((x + AppSpace.xxs).clamp(0, size.width), 0), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RowDashes old) => old.color != color;
 }
 
 /// The reference's list row (`.su-row`): a glyph, the title with its meta line, then the row's end (a tag, a button).
