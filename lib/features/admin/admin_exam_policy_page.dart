@@ -512,7 +512,7 @@ class _AdminExamPolicyPageState extends State<AdminExamPolicyPage> {
             label: 'a2e_sys_ex_hub'.tr,
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => deferredExamHub())),
           ),
-        if (d != null) cfgSaveButton(dirty: _dirty, busy: _saving, onSave: _save),
+        if (d != null && (_dirty || _saving)) cfgSaveButton(dirty: _dirty, busy: _saving, onSave: _save),
       ],
     );
   }

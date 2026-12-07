@@ -146,7 +146,12 @@ class SupPage extends StatelessWidget {
         Row(children: [
           for (var i = 0; i < heroActions.length; i++) ...[
             if (i > 0) AppSpace.gapXs,
-            heroActions[i] is SupMoreButton ? heroActions[i] : Expanded(child: heroActions[i]),
+            heroActions[i] is SupMoreButton
+                ? heroActions[i]
+                // two buttons size to their words (the reference), so a long label is never cut short
+                : heroActions.length > 1
+                    ? Flexible(child: heroActions[i])
+                    : Expanded(child: heroActions[i]),
           ],
         ]),
       if (phoneStats) supHeroStatGrid(stats, 2),

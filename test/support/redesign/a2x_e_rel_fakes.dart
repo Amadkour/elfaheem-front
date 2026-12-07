@@ -17,6 +17,7 @@ Map<String, dynamic> a2eRelPolicy() => {
           'store_url': 'https://play.google.com/store/apps/details?id=com.doubley.nextbrain',
           'link_ok': true,
           'history_count': 4,
+          'adoption': {'latest_pct': 74, 'blocked_pct': 4, 'devices': 3200},
           'release': {'version': '3.8.0', 'build_number': 412, 'notes_ar': 'دفتر أسرع', 'channel': 'store', 'source': 'google_play'},
         },
         {
