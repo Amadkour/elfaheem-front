@@ -1140,6 +1140,12 @@ class AdminPayoutRequestsProvider extends AdminPagedProvider {
   String? status = 'pending'; // null = all
   final Set<int> busy = {};
 
+  /// Narrows the approved rows to one transfer state ('failed' | 'unknown'): the design's two extra status chips.
+  String? stateFilter;
+
+  /// The request the details panel / hero's "approve selected" refers to.
+  int? selectedId;
+
   /// Teacher name / e-mail typed in the search box. The server has no search on this route, so it narrows the
   /// rows already loaded (and, while it is set, the remaining pages are loaded so nothing is missed).
   String query = '';
@@ -1150,6 +1156,12 @@ class AdminPayoutRequestsProvider extends AdminPagedProvider {
   /// Money waiting for the admin, per currency ('' = a withdrawal without a payout currency).
   Map<String, double> pendingMoney = {};
   int pendingCount = 0;
+
+  /// The oldest waiting request (the hero's "oldest from N days"), the approved transfers that failed / are
+  /// unconfirmed, and the money paid out this month per currency (read quietly with the pending summary).
+  DateTime? oldestPending;
+  int failedCount = 0, unknownCount = 0;
+  Map<String, double> paidThisMonth = {};
 
   int _reqGen = 0; // a slower answer for an older status / reload is dropped
   bool _gone = false;
@@ -1166,7 +1178,7 @@ class AdminPayoutRequestsProvider extends AdminPagedProvider {
   /// [items] narrowed by [query] (teacher name or e-mail, or "#id").
   List<Withdrawal> get visible {
     final q = query.trim().toLowerCase();
-    final all = items;
+    final all = stateFilter == null ? items : items.where((w) => w.state == stateFilter).toList();
     if (q.isEmpty) return all;
     return all
         .where((w) =>
@@ -1186,8 +1198,9 @@ class AdminPayoutRequestsProvider extends AdminPagedProvider {
     super.dispose();
   }
 
-  Future<void> setStatus(String? s) {
+  Future<void> setStatus(String? s, {String? state}) {
     status = s;
+    stateFilter = state;
     _statusChanged = true;
     return refresh();
   }
@@ -1272,6 +1285,36 @@ class AdminPayoutRequestsProvider extends AdminPagedProvider {
           queryParams: {'status': 'pending', 'skip': 0, 'limit': 200});
       if (_gone || r is! Map) return;
       _sumPending(asMapList(r['items']), asInt(r['total']));
+      final dates = [
+        for (final w in asMapList(r['items'])) DateTime.tryParse(asStr(w['requested_at']))
+      ].whereType<DateTime>().toList()..sort();
+      oldestPending = dates.firstOrNull;
+      notifyListeners();
+      await _loadTransferCounts();
+    } catch (_) {}
+  }
+
+  /// Failed / unconfirmed automatic transfers (among the approved) and this month's paid total (both quiet).
+  Future<void> _loadTransferCounts() async {
+    try {
+      final a = await api.get('$_base/withdrawals', queryParams: {'status': 'approved', 'skip': 0, 'limit': 200});
+      final p = await api.get('$_base/withdrawals', queryParams: {'status': 'paid', 'skip': 0, 'limit': 200});
+      if (_gone) return;
+      if (a is Map) {
+        final ws = asMapList(a['items']).map(Withdrawal.new).toList();
+        failedCount = ws.where((w) => w.state == 'failed').length;
+        unknownCount = ws.where((w) => w.state == 'unknown').length;
+      }
+      if (p is Map) {
+        final now = DateTime.now();
+        final m = <String, double>{};
+        for (final w in asMapList(p['items']).map(Withdrawal.new)) {
+          final at = DateTime.tryParse(w.processedAt ?? '');
+          if (at == null || at.toLocal().year != now.year || at.toLocal().month != now.month) continue;
+          m[w.currency ?? ''] = (m[w.currency ?? ''] ?? 0) + w.amount;
+        }
+        paidThisMonth = m;
+      }
       notifyListeners();
     } catch (_) {}
   }

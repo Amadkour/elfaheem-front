@@ -11,6 +11,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart' show EntityKind;
@@ -60,6 +61,19 @@ class _AdminPayoutsPageState extends State<AdminPayoutsPage> {
     super.dispose();
   }
 
+  /// The request the hero's "approve selected" acts on: the selected one while it is still pending, else the first
+  /// pending request on screen (the same confirmation as the row's tick).
+  Withdrawal? _selectedPending() {
+    final p = _requests;
+    final pend = p.visible.where((w) => w.status == 'pending').toList();
+    return pend.where((w) => w.id == p.selectedId).firstOrNull ?? pend.firstOrNull;
+  }
+
+  Future<void> _approveSelected() async {
+    final w = _selectedPending();
+    if (w != null) await _approve(context, _requests, w);
+  }
+
   void _go(int i) {
     if (i == _tab) return;
     setState(() {
@@ -101,6 +115,10 @@ class _AdminPayoutsPageState extends State<AdminPayoutsPage> {
         builder: (context, _) {
           final waiting = _requests.pendingCount;
           final money0 = (_requests.pendingMoney.entries.toList()..sort((a, b) => a.key.compareTo(b.key))).firstOrNull;
+          final paid0 = (_requests.paidThisMonth.entries.toList()..sort((a, b) => a.key.compareTo(b.key))).firstOrNull;
+          final oldest = _requests.oldestPending;
+          final age = oldest == null ? 0 : DateTime.now().difference(oldest).inDays;
+          final settle = _requests.failedCount + _requests.unknownCount;
           return SupPage(
             title: 'admin_teacher_payouts'.tr,
             kicker: 'admin_teacher_payouts'.tr,
@@ -111,7 +129,16 @@ class _AdminPayoutsPageState extends State<AdminPayoutsPage> {
                     arFew: '{n} طلبات سحب تنتظرك',
                     arMany: '{n} طلب سحب ينتظرك',
                     en1: 'One withdrawal request is waiting for you',
-                    en: '{n} withdrawal requests are waiting for you')
+                    en: '{n} withdrawal requests are waiting for you') +
+                (age > 0
+                    ? countText(age,
+                        ar1: '، أقدمها من يوم',
+                        ar2: '، أقدمها من يومين',
+                        arFew: '، أقدمها من {n} أيام',
+                        arMany: '، أقدمها من {n} يومًا',
+                        en1: ', the oldest from a day ago',
+                        en: ', the oldest from {n} days ago')
+                    : '')
                 : 'a2_payouts_head_none'.tr,
             line: 'a2_payouts_line'.tr,
             onRefresh: () async => _load(_tab),
@@ -122,10 +149,20 @@ class _AdminPayoutsPageState extends State<AdminPayoutsPage> {
                 icon: Icons.download_rounded,
                 onTap: _tab == 0 && _requests.loaded && _requests.rows.isNotEmpty ? _export : null,
               ),
+              if (_tab == 0 && _selectedPending() != null)
+                AppButton.primary(label: 'a2f_approve_selected'.tr, icon: Icons.check_rounded, onPressed: _approveSelected),
             ],
             stats: [
-              AppHeroStat(value: '$waiting', label: 'a2_payouts_waiting'.tr, onTap: () => _go(0)),
-              if (money0 != null) AppHeroStat(value: money(money0.value, money0.key), label: 'a2_payouts_money'.tr),
+              AppHeroStat(
+                  value: money0 == null ? '0' : money(money0.value, money0.key),
+                  label: 'a2f_awaiting_n'.tr.replaceAll('{n}', appNumber(waiting)),
+                  onTap: () => _go(0)),
+              AppHeroStat(value: appNumber(settle), label: 'a2f_need_settlement'.tr, onTap: () => _go(0)),
+              AppHeroStat(
+                  value: appNumber(_requests.unknownCount),
+                  label: 'a2f_unconfirmed_transfer'.tr,
+                  delta: _requests.unknownCount > 0 ? 'a2f_needs_settlement'.tr : null),
+              AppHeroStat(value: paid0 == null ? '0' : money(paid0.value, paid0.key), label: 'a2f_paid_this_month'.tr),
             ],
             tabs: [
               supTab('admin_requests'.tr, count: waiting),
@@ -213,9 +250,15 @@ class _RequestsViewState extends State<_RequestsView> {
     final chips = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
       for (final st in _statuses)
         AppChoiceChip(
-          label: st == 'pending' && p.pendingCount > 0 ? '${_statusText(st)} ${p.pendingCount}' : _statusText(st),
-          selected: p.status == st,
+          label: st == 'pending' && p.pendingCount > 0 ? '${_statusText(st)} ${appNumber(p.pendingCount)}' : _statusText(st),
+          selected: p.status == st && p.stateFilter == null,
           onTap: () => p.setStatus(st),
+        ),
+      for (final (st, n) in [('failed', p.failedCount), ('unknown', p.unknownCount)])
+        AppChoiceChip(
+          label: n > 0 ? '${_stateLabel(st)} ${appNumber(n)}' : _stateLabel(st),
+          selected: p.status == 'approved' && p.stateFilter == st,
+          onTap: () => p.setStatus('approved', state: st),
         ),
       AppChoiceChip(label: 'a2a_po_all'.tr, selected: p.status == null, onTap: () => p.setStatus(null)),
     ]);
@@ -249,12 +292,22 @@ class _RequestsViewState extends State<_RequestsView> {
           _RequestRow(
             w: w,
             selected: wide && sel?.id == w.id,
-            onTap: () => wide ? setState(() => _selected = w.id) : _showDetails(context, w),
+            onTap: () {
+              p.selectedId = w.id;
+              if (wide) {
+                setState(() => _selected = w.id);
+              } else {
+                _showDetails(context, w);
+              }
+            },
           ),
       ]);
     } else {
       list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final w in rows) ...[_RequestCard(w: w, onTap: () => _showDetails(context, w)), AppSpace.gapSm],
+        for (final w in rows) ...[_RequestCard(w: w, onTap: () {
+          p.selectedId = w.id;
+          _showDetails(context, w);
+        }), AppSpace.gapSm],
       ]);
     }
     final more = p.hasMore
@@ -400,7 +453,8 @@ class _RequestRow extends StatelessWidget {
   }
 }
 
-/// One request on a phone: who, how much, how and when, the status, then its actions.
+/// One request on a phone (the reference's tinted key-value card): the teacher with the approve / reject / more
+/// icon buttons, then the amount, the method, the status and the requested date as rows; amber while pending.
 class _RequestCard extends StatelessWidget {
   const _RequestCard({required this.w, required this.onTap});
   final Withdrawal w;
@@ -410,37 +464,93 @@ class _RequestCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = context.watch<AdminPayoutRequestsProvider>();
-    return AppCard(
-      onTap: onTap,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          _initial(context, w),
-          AppSpace.gapSm,
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_who(w), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
-              Text('${payoutMethodLabel(w.method)} · ${AppTime.date(DateTime.tryParse(w.requestedAt ?? '') ?? DateTime.now())}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-            ]),
-          ),
-          AppSpace.gapXs,
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: AppWidth.chip * .75),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(_amountText(w), textDirection: TextDirection.ltr, style: AppType.figure(context).copyWith(color: c.textDark)),
+    final pending = w.status == 'pending';
+    final actions = _actionsFor(context, p, w);
+    final approve = pending ? actions.where((a) => a.icon == Icons.check_rounded).firstOrNull : null;
+    final reject = pending ? actions.where((a) => a.danger).firstOrNull : null;
+    final rest = [for (final a in actions) if (a != approve && a != reject) a];
+    Widget square(AppRowAction<Withdrawal>? a, Color ink, {Color? border}) => a == null
+        ? const SizedBox.shrink()
+        : IconButton(
+            tooltip: a.label,
+            onPressed: () => a.onTap(),
+            icon: Icon(a.icon, size: AppIconSize.sm, color: ink),
+            style: IconButton.styleFrom(
+              backgroundColor: c.cardBg,
+              minimumSize: const Size.square(AppTouch.min),
+              side: BorderSide(color: border ?? c.divider, width: AppBorder.hairline),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
             ),
-          ),
-        ]),
-        AppSpace.gapSm,
-        Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
-          AppStatusBadge(label: tp.statusLabel(w.status), tone: _statusTone(w.status), dense: true),
-          if (w.state != 'none' && _stateLabel(w.state).isNotEmpty)
-            AppStatusBadge(label: _stateLabel(w.state), tone: _stateTone(w.state), dense: true),
-          if (p.busy.contains(w.id)) AppStatusBadge(label: t('جارٍ التنفيذ…', 'Working…'), tone: AppTone.info, dense: true),
-        ]),
-        _ActionButtons(w: w),
-      ]),
+          );
+    Widget row(String label, Widget value) => Container(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+          child: Row(children: [
+            Expanded(child: Text(label, style: AppType.meta(context))),
+            Flexible(child: value),
+          ]),
+        );
+    final date = AppTime.date(DateTime.tryParse(w.requestedAt ?? '') ?? DateTime.now());
+    return Material(
+      color: pending ? c.kit.warmTone.tint : c.cardBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: pending ? c.kit.warmTone.color.withValues(alpha: .35) : c.divider, width: AppBorder.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              _initial(context, w),
+              AppSpace.gapSm,
+              Expanded(
+                child: Text(_who(w), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+              ),
+              if (p.busy.contains(w.id))
+                const AppBusySpinner()
+              else ...[
+                square(approve, c.success),
+                if (reject != null) ...[const SizedBox(width: AppSpace.xxs), square(reject, c.danger, border: c.danger.withValues(alpha: .4))],
+                if (rest.isNotEmpty) ...[
+                  const SizedBox(width: AppSpace.xxs),
+                  PopupMenuButton<int>(
+                    tooltip: 'a2_more'.tr,
+                    icon: Icon(Icons.more_vert_rounded, size: AppIconSize.sm, color: c.textMedium),
+                    onSelected: (i) => rest[i].onTap(),
+                    itemBuilder: (_) => [
+                      for (var i = 0; i < rest.length; i++)
+                        PopupMenuItem(
+                          value: i,
+                          child: Row(children: [
+                            Icon(rest[i].icon, size: AppIconSize.md, color: rest[i].danger ? c.danger : null),
+                            AppSpace.gapSm,
+                            Flexible(child: Text(rest[i].label)),
+                          ]),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ]),
+            AppSpace.gapSm,
+            row(t('المبلغ', 'Amount'),
+                Text(_amountText(w), textDirection: TextDirection.ltr, style: AppType.figure(context).copyWith(color: c.textDark))),
+            row(t('الطريقة', 'Method'), Text(payoutMethodLabel(w.method), textAlign: TextAlign.end, style: AppType.body(context))),
+            row(
+                t('الحالة', 'Status'),
+                Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, alignment: WrapAlignment.end, children: [
+                  AppStatusBadge(label: tp.statusLabel(w.status), tone: _statusTone(w.status), dense: true),
+                  if (w.state != 'none' && _stateLabel(w.state).isNotEmpty)
+                    AppStatusBadge(label: _stateLabel(w.state), tone: _stateTone(w.state), dense: true),
+                ])),
+            row(t('تاريخ الطلب', 'Requested'), Text(date, style: AppType.body(context))),
+            if (!pending) _ActionButtons(w: w),
+          ]),
+        ),
+      ),
     );
   }
 }

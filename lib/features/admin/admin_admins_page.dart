@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:provider/provider.dart';
@@ -346,11 +347,24 @@ class _AdminsViewState extends State<_AdminsView> {
     final supers = rows.where((u) => u.role == 'super-admin').length;
     final never = rows.where((u) => u.lastLogin == null).toList();
     final off = rows.where((u) => !asBool(u.j['is_active'], true)).length;
+    // two-step and custom roles are optional server fields (need_finance.md): the design's tiles show while the list
+    // carries them, the older pair (never signed in / inactive) otherwise
+    final hasMfa = rows.any((u) => u.j.containsKey('mfa_enabled'));
+    final withoutMfa = rows.where((u) => u.j.containsKey('mfa_enabled') && !asBool(u.j['mfa_enabled'])).toList();
+    final custom = rows.where((u) => asStrOrNull(u.j['custom_role_name']) != null).length;
     return [
-      AppHeroStat(value: '$supers', label: 'admin_role_super_admin'.tr),
-      AppHeroStat(value: '${rows.length - supers}', label: 'admin_role_admin'.tr),
-      AppHeroStat(value: '${never.length}', label: 'a2i_adm_stat_never'.tr),
-      AppHeroStat(value: '$off', label: 'admin_inactive'.tr),
+      AppHeroStat(value: appNumber(supers), label: 'admin_role_super_admin'.tr),
+      AppHeroStat(value: appNumber(rows.length - supers), label: 'admin_role_admin'.tr),
+      if (hasMfa) ...[
+        AppHeroStat(value: appNumber(custom), label: 'a2f_custom_roles'.tr),
+        AppHeroStat(
+            value: appNumber(withoutMfa.length),
+            label: 'a2f_without_two_step'.tr,
+            delta: withoutMfa.length == 1 ? withoutMfa.first.name : null),
+      ] else ...[
+        AppHeroStat(value: appNumber(never.length), label: 'a2i_adm_stat_never'.tr),
+        AppHeroStat(value: appNumber(off), label: 'admin_inactive'.tr),
+      ],
     ];
   }
 
@@ -427,6 +441,30 @@ class _AdminsViewState extends State<_AdminsView> {
             ),
           ),
         ),
+        AppTableColumn<AdminUser>(
+          key: 'permissions',
+          label: 'a2f_permissions'.tr,
+          flex: 3,
+          cell: (ctx, u) => Text(
+              u.role == 'super-admin' ? 'a2f_whole_platform'.tr : (asStrOrNull(u.j['permissions_label']) ?? 'a2f_by_role'.tr),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.row(ctx)),
+        ),
+        if (rows.any((u) => u.j.containsKey('mfa_enabled')))
+          AppTableColumn<AdminUser>(
+            key: 'mfa',
+            label: 'a2f_two_step'.tr,
+            flex: 2,
+            cell: (ctx, u) => Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppStatusBadge(
+                label: asBool(u.j['mfa_enabled']) ? 'a2f_on'.tr : 'a2f_off'.tr,
+                tone: asBool(u.j['mfa_enabled']) ? AppTone.success : AppTone.danger,
+                dense: true,
+              ),
+            ),
+          ),
         AppTableColumn<AdminUser>(
           key: 'joined',
           label: 'admin_joined'.tr,
@@ -543,8 +581,8 @@ class _AdminsViewState extends State<_AdminsView> {
       ),
         actions: [AppButton.hot(
         key: const ValueKey('admins_add'),
-        label: 'admin_add_admin'.tr,
-        icon: Icons.admin_panel_settings_rounded,
+        label: 'a2f_invite_admin'.tr,
+        icon: Icons.add_rounded,
         onPressed: () => _openAdminForm(context, p),
       )],
       );

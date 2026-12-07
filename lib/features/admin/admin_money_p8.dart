@@ -482,6 +482,26 @@ class _AdminMoneyPageState extends State<AdminMoneyPage> {
   final _policyKey = GlobalKey<FeePolicyTabState>();
   final _orgsKey = GlobalKey<_OrgFeesTabState>();
   final _ledgerKey = GlobalKey<_LedgerTabState>();
+  LedgerReport? _report;
+
+  /// The design's money screen is the ledger alone; the fee tabs show only when the Fees page opens them.
+  bool get _ledgerOnly => widget.initialTab == 2;
+
+  /// The four hero figures, from the first currency of the report: collected, teachers' net, the platform's
+  /// share, teacher balances not yet paid. (Month-over-month deltas wait for the server: need_finance.md.)
+  List<AppHeroStat> _stats() {
+    final r = _report;
+    if (r == null || r.totals.isEmpty) return const [];
+    final e = r.totals.entries.first;
+    final v = e.value;
+    String fig(String m) => '${e.key} ${supMoney((v[m] ?? 0).round())}';
+    return [
+      AppHeroStat(value: fig('collected'), label: 'a2f_collected'.tr),
+      AppHeroStat(value: fig('teacher_net'), label: 'a2f_net_teachers'.tr),
+      AppHeroStat(value: fig('platform'), label: 'a2f_platform_share'.tr),
+      AppHeroStat(value: fig('teacher_balance'), label: 'a2f_unpaid_balances'.tr),
+    ];
+  }
 
   Future<void> _refresh() async {
     await switch (_tab) {
@@ -500,19 +520,23 @@ class _AdminMoneyPageState extends State<AdminMoneyPage> {
       // the kill switch (a super admin can switch the fee screens off)
       key: const ValueKey('admin.fee_policy'),
       child: SupPage(
-        title: t('الرسوم والتقارير المالية', 'Fees & financial reports'),
+        title: _ledgerOnly ? 'a2_money_kicker'.tr : t('الرسوم والتقارير المالية', 'Fees & financial reports'),
         kicker: 'a2_money_kicker'.tr,
-        headline: 'a2_money_head'.tr,
-        line: 'a2_money_line'.tr,
+        headline: _ledgerOnly ? 'a2f_head'.tr : 'a2_money_head'.tr,
+        line: _ledgerOnly ? 'a2f_line'.tr : 'a2_money_line'.tr,
         onRefresh: _refresh,
+        stats: _ledgerOnly ? _stats() : const [],
         actions: [
-          SupHeroButton(
-            label: t('معالجة استرداد معلّق', 'Resolve a pending refund'),
-            icon: Icons.sync_alt_rounded,
-            onTap: () => showRefundResolveSheet(context),
-          ),
+          if (_ledgerOnly)
+            SupHeroButton(label: 'a2a_led_csv'.tr, icon: Icons.file_download_outlined, onTap: () => _ledgerKey.currentState?._csv())
+          else
+            SupHeroButton(
+              label: t('معالجة استرداد معلّق', 'Resolve a pending refund'),
+              icon: Icons.sync_alt_rounded,
+              onTap: () => showRefundResolveSheet(context),
+            ),
         ],
-        tabs: [for (final x in tabs) supTab(x)],
+        tabs: _ledgerOnly ? null : [for (final x in tabs) supTab(x)],
         tab: _tab,
         onTab: (i) => setState(() => _tab = i),
         body: Column(children: [
@@ -522,7 +546,11 @@ class _AdminMoneyPageState extends State<AdminMoneyPage> {
               child: AppBanner(icon: Icons.lock_outline_rounded, text: t('عرض فقط — تعديل الرسوم للمشرف العام', 'Read-only — only the super admin can change fees')),
             ),
           Expanded(
-            child: SupTabStack(index: _tab, children: [
+            child: _ledgerOnly
+                ? _LedgerTab(key: _ledgerKey, onReport: (r) {
+                    if (mounted) setState(() => _report = r);
+                  })
+                : SupTabStack(index: _tab, children: [
               FeePolicyTab(key: _policyKey, superAdmin: sup),
               if (sup) _OrgFeesTab(key: _orgsKey, superAdmin: sup) else AppEmpty(icon: Icons.lock_outline_rounded, title: t('رسوم المؤسسات للمشرف العام فقط', 'Organization fees are for the super admin only')),
               _LedgerTab(key: _ledgerKey),
@@ -1428,7 +1456,10 @@ class _RefundResolveSheetState extends State<RefundResolveSheet> {
 // ── ledger ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 class _LedgerTab extends StatefulWidget {
-  const _LedgerTab({super.key});
+  const _LedgerTab({super.key, this.onReport});
+
+  /// Told each time a report loads (the page draws its hero figures from it).
+  final ValueChanged<LedgerReport>? onReport;
   @override
   State<_LedgerTab> createState() => _LedgerTabState();
 }
@@ -1447,20 +1478,10 @@ class _LedgerTabState extends State<_LedgerTab> {
     _run();
   }
 
-  Timer? _curTimer;
-
   @override
   void dispose() {
-    _curTimer?.cancel();
     _cur.dispose();
     super.dispose();
-  }
-
-  /// A complete code (three letters) or an emptied field applies after a short pause; Enter applies at once.
-  void _currencyChanged(String v) {
-    _curTimer?.cancel();
-    final s = v.trim();
-    if (s.isEmpty || s.length == 3) _curTimer = Timer(const Duration(milliseconds: 400), _run);
   }
 
   LedgerQuery _query({String? groupBy, DateTime? from, DateTime? to, bool clearFrom = false, bool clearTo = false}) => LedgerQuery(
@@ -1486,6 +1507,7 @@ class _LedgerTabState extends State<_LedgerTab> {
       _loading = false;
       if (r.ok) {
         _report = LedgerReport.fromJson(r.map);
+        widget.onReport?.call(_report!);
       } else {
         _error = r.unavailable ? t('التقرير غير متاح على هذا الخادم بعد', 'The report is not available on this server yet') : feeCodeText(r.code, r.message);
       }
@@ -1493,6 +1515,7 @@ class _LedgerTabState extends State<_LedgerTab> {
   }
 
   Future<void> _csv() async {
+    if (_saving) return;
     setState(() => _saving = true);
     try {
       final bytes = await _api.ledgerCsv(_q);
@@ -1524,6 +1547,27 @@ class _LedgerTabState extends State<_LedgerTab> {
     _run();
   }
 
+  /// The currency filter: a chip, and a small dialog with the three-letter code (empty = every currency).
+  Future<void> _pickCurrency() async {
+    final ctl = TextEditingController(text: _cur.text);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t('العملة', 'Currency')),
+        content: AppField(controller: ctl, label: t('العملة (اختياري)', 'Currency (optional)'), ltr: true),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('إلغاء', 'Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('تطبيق', 'Apply'))),
+        ],
+      ),
+    );
+    final v = ctl.text;
+    ctl.dispose();
+    if (ok != true || !mounted) return;
+    setState(() => _cur.text = v.trim());
+    _run();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -1551,27 +1595,19 @@ class _LedgerTabState extends State<_LedgerTab> {
               _run();
             },
             child: Text(t('مسح التواريخ', 'Clear dates'))),
-      SizedBox(
-        width: AppWidth.chip,
-        child: AppField(
-            controller: _cur,
-            label: t('العملة (اختياري)', 'Currency (optional)'),
-            ltr: true,
-            onChanged: _currencyChanged,
-            onSubmitted: (_) {
-              _curTimer?.cancel();
-              _run();
-            }),
+      ActionChip(
+        avatar: const Icon(Icons.payments_outlined, size: AppIconSize.sm),
+        label: Text(_cur.text.trim().isEmpty ? 'a2f_all_currencies'.tr : _cur.text.trim().toUpperCase()),
+        onPressed: _pickCurrency,
       ),
     ]);
     final ledger = AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text(t('دفتر الأستاذ', 'Ledger'), style: AppType.section(context))),
-          TextButton.icon(
-            onPressed: _saving ? null : _csv,
-            icon: const Icon(Icons.download_rounded, size: AppIconSize.sm),
-            label: Text('a2a_led_csv'.tr),
+          Expanded(child: Text('a2f_teacher_ledger'.tr, style: AppType.section(context))),
+          TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminPayoutsPage())),
+            child: Text('a2f_all_teachers'.tr),
           ),
         ]),
         AppSpace.gapSm,

@@ -13,6 +13,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:provider/provider.dart';
 
@@ -75,11 +76,23 @@ class _ViewState extends State<_View> {
     final gw = p.items.where((m) => m['group'] == 'card').toList();
     final avg = gw.isEmpty ? 0.0 : gw.map((m) => d(m['percent'])).reduce((a, b) => a + b) / gw.length;
     final custom = [...p.items, p.platform, p.vat, p.teacherVat].where((m) => m.isNotEmpty && m['is_default'] != true).length;
+    // the last edit (date, and who made it in the label) is an optional server field: need_finance.md
+    final edits = [
+      for (final m in [...p.items, p.platform, p.vat, p.teacherVat])
+        if (DateTime.tryParse('${m['updated_at'] ?? ''}') != null) m
+    ]..sort((a, b) => '${b['updated_at']}'.compareTo('${a['updated_at']}'));
+    final last = edits.firstOrNull;
+    final by = asStrOrNull(last?['updated_by_name']);
     return [
       AppHeroStat(value: '${supRate(d(p.platform['percent']))}%', label: 'a2i_stat_platform'.tr),
       AppHeroStat(value: '${supRate(d(p.vat['percent']))}%', label: 'a2i_student_vat'.tr),
       AppHeroStat(value: '${supRate(double.parse(avg.toStringAsFixed(1)))}%', label: 'a2i_stat_gw_avg'.tr),
-      AppHeroStat(value: '$custom', label: 'a2i_stat_custom'.tr),
+      if (last != null)
+        AppHeroStat(
+            value: AppTime.date(DateTime.parse('${last['updated_at']}').toUtc()),
+            label: by == null ? 'a2f_last_edit'.tr : '${'a2f_last_edit'.tr} · $by')
+      else
+        AppHeroStat(value: appNumber(custom), label: 'a2i_stat_custom'.tr),
     ];
   }
 
@@ -92,7 +105,7 @@ class _ViewState extends State<_View> {
     final rates = context.watch<AdminFeeRatesProvider>();
 
     return SupPage(
-      title: t('الرسوم', 'Fees'),
+      title: 'a2f_fees_title'.tr,
       kicker: 'a2_fees_kicker'.tr,
       headline: 'a2_fees_head'.tr,
       line: 'a2_fees_line'.tr,
