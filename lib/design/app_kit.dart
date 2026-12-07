@@ -371,6 +371,15 @@ class AppCard extends StatelessWidget {
     return AppAsyncTap(onTap: onTap, busy: busy, builder: (b, run) => _card(context, b, run));
   }
 
+  /// The action on the card's end edge (`.k-ch`: space-between), whatever room its share of the row leaves.
+  static Widget _headAction(Widget a) {
+    if (a is Flexible && a.fit == FlexFit.tight) return a;
+    return Flexible(
+      flex: a is Flexible ? a.flex : 1,
+      child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: a is Flexible ? a.child : a),
+    );
+  }
+
   Widget _card(BuildContext context, bool busy, VoidCallback? tap) {
     final c = context.colors;
     final kit = c.kit;
@@ -395,7 +404,7 @@ class AppCard extends StatelessWidget {
           else
             const Spacer(),
           // Flexible: a long action shrinks on a 320 px phone instead of overflowing; a short one keeps its size.
-          if (action != null) ...[AppSpace.gapSm, action is Flexible ? action! : Flexible(child: action!)],
+          if (action != null) ...[AppSpace.gapSm, _headAction(action!)],
         ]),
         const SizedBox(height: StuHome.cardInnerGap),
         child,

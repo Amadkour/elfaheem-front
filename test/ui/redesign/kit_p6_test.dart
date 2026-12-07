@@ -5,7 +5,9 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_avatar_fill.dart';
+import 'package:flutter_education_app/design/app_overlays.dart';
 import 'package:flutter_education_app/design/app_hero.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/edu_pickers.dart';
@@ -209,6 +211,69 @@ void main() {
     final ctx = tester.element(find.byType(AppAvatar).first);
     expect(appAvatarFill(ctx, 'سارة'), appAvatarFill(ctx, ' سارة '));
     expect({for (final n in ['a', 'b', 'c', 'd', 'e']) appAvatarFill(ctx, n).fill.colors.first}, hasLength(5));
+  });
+
+  testWidgets("a card's head action sits on the end edge", (tester) async {
+    Widget card(Widget a) => SizedBox(width: 600, child: AppCard(title: 'T', action: a, padding: EdgeInsets.zero, child: const Text('body')));
+    for (final wrap in [false, true]) {
+      const a = Text('All', key: ValueKey('a'));
+      await tester.pumpWidget(kitHost(card(wrap ? const Flexible(child: a) : a), dir: TextDirection.ltr));
+      expect(tester.getRect(find.byKey(const ValueKey('a'))).right, moreOrLessEquals(tester.getRect(find.byType(AppCard)).right, epsilon: 1));
+    }
+    await expectNoLayoutErrors(tester, () => AppCard(title: 'A long title ' * 4, action: AppButton.ghost(label: 'A long action label', onPressed: () {}), child: const Text('b')));
+  });
+
+  test('countText groups thousands', () {
+    String n(int v) => countText(v, ar1: 'طالب', arFew: '{n} طلاب', arMany: '{n} طالب', en1: '1 student', en: '{n} students');
+    expect(n(12500), '١٢٬٥٠٠ طالب');
+    AppConfig.lang = 'en';
+    expect((n(12500), n(950)), ('12,500 students', '950 students'));
+  });
+
+  group('drawer and dialog', () {
+    Widget opener(void Function(BuildContext) open) => Builder(builder: (c) => TextButton(onPressed: () => open(c), child: const Text('open')));
+    void drawer(BuildContext c) => showAppDrawer<void>(c,
+        title: 'Parent',
+        icon: Icons.person_rounded,
+        footer: AppButton.primary(label: 'Save', expand: true, onPressed: () {}),
+        builder: (_) => Column(children: [for (var i = 0; i < 20; i++) ListTile(title: Text('Row $i'))]));
+    void dialog(BuildContext c, {bool? close, List<Widget> actions = const []}) =>
+        showAppDialog<void>(c, title: 'A title that is long enough to wrap', icon: Icons.info_outline, body: const Text('b'), closeButton: close, actions: actions);
+
+    testWidgets('lay out', (tester) async {
+      await expectNoLayoutErrors(tester, () => opener(drawer), act: (t) => t.tap(find.text('open')));
+      await expectNoLayoutErrors(tester, () => opener(dialog), act: (t) => t.tap(find.text('open')));
+    });
+
+    testWidgets('the footer takes the whole width; the dialog closes', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1360, 900);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(kitHost(opener(drawer), reduce: true));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.person_rounded), findsOneWidget);
+      expect(tester.getSize(find.byType(AppButton)).width, greaterThan(420));
+      await tester.tap(find.byKey(const ValueKey('app.overlay.close')));
+      await tester.pumpAndSettle();
+      expect(find.text('Parent'), findsNothing);
+
+      final close = find.byKey(const ValueKey('app.overlay.close'));
+      for (final (shown, open) in <(bool, void Function(BuildContext))>[
+        (true, dialog),
+        (false, (c) => dialog(c, close: false)),
+        (false, (c) => dialog(c, actions: [const Text('x')])),
+        (true, (c) => dialog(c, close: true, actions: [const Text('x')])),
+      ]) {
+        await tester.pumpWidget(kitHost(KeyedSubtree(key: UniqueKey(), child: opener(open)), reduce: true));
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(close, shown ? findsOneWidget : findsNothing);
+        shown ? await tester.tap(close) : Navigator.of(tester.element(find.text('b'))).pop();
+        await tester.pumpAndSettle();
+        expect(find.text('b'), findsNothing);
+      }
+    });
   });
 
   group('area picker in two fields', () {

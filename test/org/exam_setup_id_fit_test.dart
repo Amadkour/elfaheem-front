@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
@@ -37,6 +38,8 @@ List<OmrTemplateItem> _templates() => [for (final m in (_p('templates')['items']
 List<Object?> _shape(IdZoneFit f) => [f.status, f.reason, f.zoneKind, f.zoneDigits, f.kind, f.minLen, f.maxLen, f.tooLong, f.nonDigit, f.missing, f.longest];
 
 void main() {
+  setUp(() => AppDigits.mode = 'latin'); // the texts are checked in Latin digits (D-2020)
+  tearDown(() => AppDigits.mode = AppDigits.productDefault);
   setUp(() {
     AppConfig.lang = 'en';
     AppConfig.disableList = [];

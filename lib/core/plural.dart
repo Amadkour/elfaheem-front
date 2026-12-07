@@ -3,7 +3,7 @@
 //   countText(n, ar1: 'طلب واحد', ar2: 'طلبان', arFew: '{n} طلبات', arMany: '{n} طلبًا',
 //       en1: '1 request', en: '{n} requests')
 //
-// `{n}` in a form is replaced by the number. Arabic picks: 1 → ar1, 2 → ar2 (else arFew), n % 100 in 3..10 → arFew,
+// `{n}` in a form is replaced by the number (grouped: 1,200). Arabic picks: 1 → ar1, 2 → ar2 (else arFew), n % 100 in 3..10 → arFew,
 // anything else (0, 11–99, 100, …) → arMany (else ar1, the singular form Arabic uses after those numbers).
 // English: 1 → en1, else en. [ar0] / [en0]: an optional form for 0 ("لا محاولات" / "No attempts"), where Arabic's
 // "0 محاولة" reads as a figure, not a sentence; without them 0 takes arMany / en like any other number.
@@ -21,7 +21,8 @@ String arabicPluralForm(int n) {
   return 'many';
 }
 
-/// [n] with the right noun form for [lang] (default: the app's language).
+/// [n] with the right noun form for [lang] (default: the app's language). [number]: how `{n}` is written, when it is not
+/// the plain grouped number (a compact "1.3K").
 String countText(
   int n, {
   required String ar1,
@@ -33,6 +34,7 @@ String countText(
   String? ar0,
   String? en0,
   String? lang,
+  String? number,
 }) {
   final ar = (lang ?? AppConfig.lang) == 'ar';
   final String form;
@@ -48,7 +50,7 @@ String countText(
   } else {
     form = n.abs() == 1 ? en1 : en;
   }
-  return appDigits(form.replaceAll('{n}', '$n'));
+  return appDigits(form.replaceAll('{n}', number ?? appNumber(n)));
 }
 
 /// "n days" in the current language.
