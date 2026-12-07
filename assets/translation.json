@@ -29648,5 +29648,6 @@
   "more_cat_account_sub": {"en": "Your details, password and messages", "ar": "بياناتك وكلمة المرور ورسائلك"},
   "more_cat_settings_sub": {"en": "Language, display, dark mode and support", "ar": "اللغة والعرض والوضع الداكن والدعم"},
   "more_cat_prefs_sub": {"en": "Language, display and dark mode", "ar": "اللغة والعرض والوضع الداكن"},
-  "more_cat_legal_sub": {"en": "Privacy policy and terms of use", "ar": "سياسة الخصوصية وشروط الاستخدام"}
+  "more_cat_legal_sub": {"en": "Privacy policy and terms of use", "ar": "سياسة الخصوصية وشروط الاستخدام"},
+  "sa_share_pass_on": {"en": "Share the course", "ar": "شارك الدورة"}
 }
