@@ -182,24 +182,24 @@ String hubSpeed(double bps) {
 /// "2 min left" / "35 s left" / "1 h 5 min left".
 String hubEta(int? seconds) {
   if (seconds == null || seconds < 0) return '';
-  if (seconds < 60) return t('بقي $seconds ث', '$seconds s left');
+  if (seconds < 60) return t('بقي ${appNumber(seconds)} ث', '$seconds s left');
   final m = (seconds / 60).ceil();
-  if (m < 60) return t('بقي $m د', '$m min left');
+  if (m < 60) return t('بقي ${appNumber(m)} د', '$m min left');
   final h = m ~/ 60, r = m % 60;
-  return r == 0 ? t('بقي $h س', '$h h left') : t('بقي $h س $r د', '$h h $r min left');
+  return r == 0 ? t('بقي ${appNumber(h)} س', '$h h left') : t('بقي ${appNumber(h)} س ${appNumber(r)} د', '$h h $r min left');
 }
 
 /// An estimate rounded the way a person says it: under 10 s as is, under a minute to 5 s, under 90 s to 10 s, then to
 /// the nearest minute (128 s is "2 min", not the "3 min" rounding up gave), and past an hour hours + minutes.
 String _roundedSpan(int seconds) {
   final s = seconds < 0 ? 0 : seconds;
-  if (s < 10) return t('${s < 1 ? 1 : s} ث', '${s < 1 ? 1 : s} s');
-  if (s < 60) return t('${(s / 5).round() * 5} ث', '${(s / 5).round() * 5} s');
-  if (s < 90) return t('${(s / 10).round() * 10} ث', '${(s / 10).round() * 10} s');
+  if (s < 10) return t('${appNumber(s < 1 ? 1 : s)} ث', '${s < 1 ? 1 : s} s');
+  if (s < 60) return t('${appNumber((s / 5).round() * 5)} ث', '${(s / 5).round() * 5} s');
+  if (s < 90) return t('${appNumber((s / 10).round() * 10)} ث', '${(s / 10).round() * 10} s');
   final m = (s / 60).round();
-  if (m < 60) return t('$m د', '$m min');
+  if (m < 60) return t('${appNumber(m)} د', '$m min');
   final h = m ~/ 60, r = m % 60;
-  return r == 0 ? t('$h س', '$h h') : t('$h س $r د', '$h h $r min');
+  return r == 0 ? t('${appNumber(h)} س', '$h h') : t('${appNumber(h)} س ${appNumber(r)} د', '$h h $r min');
 }
 
 /// "about 2 min" for an estimate in seconds (rounded as [_roundedSpan]).

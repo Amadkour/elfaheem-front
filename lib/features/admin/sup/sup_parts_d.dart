@@ -28,7 +28,6 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode, appSheetIsSide;
 import '../admin_common.dart' show t;
 import 'sup_kit.dart' show SupHeroButton;
 

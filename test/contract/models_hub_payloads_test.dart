@@ -113,7 +113,7 @@ void main() {
     expect(hubDownloadLine(d), 'Downloading… 18% · 259 KB/s · 19 s left');
     AppConfig.lang = 'ar';
     String iso(String s) => '${String.fromCharCode(0x2066)}$s${String.fromCharCode(0x2069)}';
-    expect(hubDownloadLine(d), 'جارٍ التنزيل… ${iso('18%')} · ${iso('259 KB/s')} · بقي 19 ث');
+    expect(hubDownloadLine(d), 'جارٍ التنزيل… ${iso('١٨٪')} · ${iso('٢٥٩ KB/s')} · بقي ١٩ ث');
     AppConfig.lang = 'en';
 
     final paused = HubDownload.fromJson(((hub('downloads_paused') as Map)['downloads'] as List).first)!;
@@ -242,8 +242,8 @@ void main() {
     expect(reindexEstimateText(measured), '1230 items (1200 chunks + 30 saved answers) · about 10 min (measured on this model\'s last rebuild here)');
 
     AppConfig.lang = 'ar';
-    expect(reindexEstimateText(part), 'يلزم بناء 200 عنصرًا من أصل 1230 (200 مقطعًا + 0 إجابة محفوظة) · المدة غير معروفة بعد: تُقاس عند أول إعادة بناء بهذا النموذج هنا');
-    expect(reindexTimeText(measured), 'نحو 10 د (حسب آخر إعادة بناء لهذا النموذج هنا)');
+    expect(reindexEstimateText(part), 'يلزم بناء ٢٠٠ عنصرًا من أصل ١٬٢٣٠ (٢٠٠ مقطعًا + ٠ إجابة محفوظة) · المدة غير معروفة بعد: تُقاس عند أول إعادة بناء بهذا النموذج هنا');
+    expect(reindexTimeText(measured), 'نحو ١٠ د (حسب آخر إعادة بناء لهذا النموذج هنا)');
   });
 
   test('errors: the server\'s own words by language, and the extra fields', () {

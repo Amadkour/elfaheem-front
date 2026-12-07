@@ -1,6 +1,8 @@
 // Group A2 split d: the new super-admin pieces (sup_parts_d, the feature side sheet, the channel check, the tax
 // panel) through the layout harness: 320x640 and 1400x900, Arabic and English, text scale 1.3.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/design/app_number_field.dart';
 import 'package:flutter_education_app/features/admin/admin_auth_settings_page.dart';
 import 'package:flutter_education_app/features/admin/admin_features_page.dart';
 import 'package:flutter_education_app/features/admin/edu/edu_admin_api.dart';
@@ -118,5 +120,46 @@ void main() {
         ),
       );
     }
+  });
+
+  testWidgets('segment, dark panel, consequences, tags, number with a unit', (tester) async {
+    await expectNoLayoutErrors(
+      tester,
+      () => SingleChildScrollView(
+        child: Column(children: [
+          SupSegment<int>(options: const {12: '١٢ ساعة (٥:٣٠ م)', 24: '٢٤ ساعة (١٧:٣٠)'}, value: 12, onChanged: (_) {}),
+          const SupDarkPanel(child: Text('الوقت الآن في المنصة')),
+          const SupConsequenceBox([
+            SupConsequence('يدفع المعلّم الجديد الرسوم ثم ينتظر موافقة الإدارة على حسابه'),
+            SupConsequence('المعلمون الذين في منتصف التسجيل سيُطلب منهم الدفع', warn: true),
+          ]),
+          const SupTag('من إعدادات المنصة'),
+          const AppNumberField.plain(label: 'الأيام بين تغيير الأجهزة', initialValue: 30, unit: 'يوم', min: 1, max: 365, helper: 'من ١ إلى ٣٦٥'),
+        ]),
+      ),
+    );
+  });
+
+  testWidgets('sheet with two buttons', (tester) async {
+    await expectNoLayoutErrors(
+      tester,
+      () => SupSheet(
+        title: 'إضافة نموذج بالاسم',
+        subtitle: 'يُنزَّل في الخلفية وتستطيع متابعة عملك',
+        footer: [for (final l in ['تنزيل', 'إلغاء']) FilledButton(onPressed: () {}, child: Text(l))],
+        children: const [Text('—')],
+      ),
+    );
+  });
+
+  testWidgets('a plain number shows Arabic digits and gives its controller Latin ones', (tester) async {
+    AppConfig.lang = 'ar';
+    final ctrl = TextEditingController(text: '30');
+    addTearDown(ctrl.dispose);
+    num? got;
+    await tester.pumpWidget(layoutHost(AppNumberField.plain(controller: ctrl, unit: 'يوم', onChanged: (v) => got = v)));
+    expect(find.text('٣٠'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), '٤٥');
+    expect((got, ctrl.text), (45, '45'));
   });
 }

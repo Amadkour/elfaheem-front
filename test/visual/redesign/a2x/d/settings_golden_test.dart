@@ -11,6 +11,7 @@ import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_platform_settings_page.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_home_body.dart' show supMoney;
 import 'package:flutter_education_app/features/admin/sup/sup_parts_d.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -53,7 +54,7 @@ void main() {
                 message: 'a2d_save_acc_msg'.tr,
                 confirmLabel: 'a2d_save'.tr,
                 consequences: [
-                  SupConsequence('a2d_new_paid_approval'.tr.replaceAll('{who}', 'a2d_who_teacher'.tr).replaceAll('{fee}', '200 EGP')),
+                  SupConsequence('a2d_new_paid_approval'.tr.replaceAll('{who}', 'a2d_who_teacher'.tr).replaceAll('{fee}', supMoney(200, 'EGP'))),
                   SupConsequence('a2d_existing_kept'.tr),
                   SupConsequence('a2d_mid_signup_pay'.tr.replaceAll('{who}', 'a2d_whos_teacher'.tr), warn: true),
                 ],

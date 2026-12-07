@@ -90,14 +90,14 @@ void main() {
         );
       },
       act: (tester) async {
-        await tester.ensureVisible(find.text('H.264').first);
+        await tester.ensureVisible(find.byKey(const ValueKey('live.codec.h264'), skipOffstage: false));
         await tester.pump();
-        await tester.tap(find.text('H.264').first);
+        await tester.tap(find.byKey(const ValueKey('live.codec.h264')));
         await tester.pump();
-        tester.widget<AppPicker<int>>(find.byKey(const ValueKey('live.cam_fps'))).onChanged(30);
+        tester.widget<AppPicker<int>>(find.byKey(const ValueKey('live.cam_fps'), skipOffstage: false)).onChanged(30);
         await tester.pump();
         // the host's own rate (D-1643)
-        tester.widget<AppPicker<int>>(find.byKey(const ValueKey('live.cam_fps_host'))).onChanged(24);
+        tester.widget<AppPicker<int>>(find.byKey(const ValueKey('live.cam_fps_host'), skipOffstage: false)).onChanged(24);
         await tester.pump();
       },
     );

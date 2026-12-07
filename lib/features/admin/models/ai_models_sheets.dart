@@ -12,6 +12,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../../config/theme/theme_config_provider.dart';
+import '../../../core/app_digits.dart' show appNumber;
 import '../../../core/models_hub/hub_activation.dart' show HubRamCheck;
 import '../../../core/models_hub/models_hub_api.dart';
 import '../../../core/plural.dart';
@@ -45,7 +46,7 @@ String reindexEstimateText(HubReindex r) {
   final total = r.chunks + r.qa;
   final parts = '${_chunks(r.missingChunks)} + ${_answers(r.missingQa)}';
   final what = r.items < total
-      ? t('يلزم بناء ${_items(r.items)} من أصل $total ($parts)', '${_items(r.items)} of $total still need vectors ($parts)')
+      ? t('يلزم بناء ${_items(r.items)} من أصل ${appNumber(total)} ($parts)', '${_items(r.items)} of $total still need vectors ($parts)')
       : '${_items(total)} ($parts)';
   final time = reindexTimeText(r);
   return time.isEmpty ? what : '$what · $time';

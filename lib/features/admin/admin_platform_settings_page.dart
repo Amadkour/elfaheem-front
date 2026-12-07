@@ -636,6 +636,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
                     AbsorbPointer(
                       absorbing: !_canEdit,
                       child: AppNumberField.plain(
+                          key: const ValueKey('platform.org_fee'),
                           controller: _amount,
                           label: t('المبلغ', 'Amount'),
                           min: 0,
@@ -667,7 +668,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
                     icon: Icons.receipt_long_rounded,
                     title: t('إيصالات الرسوم', 'Fee receipts'),
                     subtitle: awaiting > 0
-                        ? t('$awaiting بانتظار المراجعة', '$awaiting waiting for review')
+                        ? t('${appNumber(awaiting)} بانتظار المراجعة', '$awaiting waiting for review')
                         : t('كل المدفوعات والتحويلات', 'Every payment and transfer'),
                     color: awaiting > 0 ? c.warning : c.primary,
                     onTap: () => _openReceipts('org'),

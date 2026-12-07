@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppPrimaryButton;
-import 'package:flutter_education_app/design/app_inputs.dart' show AppField;
 import 'package:flutter_education_app/design/app_search_field.dart';
 import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/features/admin/admin_data_lab_page.dart';
@@ -48,24 +47,20 @@ void main() {
   AppButton primary(WidgetTester tester) =>
       tester.widgetList<AppButton>(find.byType(AppButton)).firstWhere((b) => b.variant == AppButtonVariant.primary);
 
-  // an AppField draws its label ABOVE the well (app_inputs.dart), so the TextField is found through its AppField
-  Finder field(String label) => find.descendant(
-      of: find.ancestor(of: find.text(label), matching: find.byType(AppField)), matching: find.byType(TextField));
+  final orgFee = find.descendant(of: find.byKey(const ValueKey('platform.org_fee')), matching: find.byType(EditableText));
 
-  testWidgets('Platform settings: an invalid fee shows an error and blocks Save; a valid one saves', (tester) async {
+  testWidgets('Platform settings: letters never reach the fee; a valid one saves', (tester) async {
     await open(tester, const AdminPlatformSettingsPage());
     final save = find.byKey(const ValueKey('sup.save_bar.save'));
     expect(save, findsNothing, reason: 'clean form: no unsaved-changes bar');
 
-    await tester.enterText(field('Amount (0 = free)'), 'abc');
+    await tester.enterText(orgFee, 'abc');
     await cfgPump(tester, 3);
-    expect(find.textContaining('Enter a valid amount'), findsOneWidget);
-    expect(tester.widget<AppButton>(save).onPressed, isNull, reason: 'an invalid amount never becomes 0 = free');
+    expect(save, findsNothing, reason: 'the field refuses letters: the stored fee stays, it never becomes 0 = free');
     expect(cfgSent['PUT /api/v1/admin/platform-settings'], isNull);
 
-    await tester.enterText(field('Amount (0 = free)'), '750');
+    await tester.enterText(orgFee, '750');
     await cfgPump(tester, 3);
-    expect(find.textContaining('Enter a valid amount'), findsNothing);
     expect(tester.widget<AppButton>(save).onPressed, isNotNull);
     tester.widget<AppButton>(save).onPressed!();
     await cfgPump(tester);
@@ -76,7 +71,7 @@ void main() {
 
   testWidgets('Platform settings: leaving with unsaved changes asks first', (tester) async {
     await open(tester, const AdminPlatformSettingsPage());
-    await tester.enterText(field('Amount (0 = free)'), '900');
+    await tester.enterText(orgFee, '900');
     await cfgPump(tester, 3);
     final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
     // the page is the root route here: the guard is a PopScope that blocks the pop

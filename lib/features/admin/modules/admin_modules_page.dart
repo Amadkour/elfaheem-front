@@ -938,7 +938,10 @@ class _ModuleSettingsCardState extends State<ModuleSettingsCard> {
                     style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
               ),
               AppSpace.gapXs,
-              SupTag(tag, tone: source == ModuleSource.here ? supRoleTone(context) : null),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AppWidth.chip - AppSpace.lg),
+                child: SupTag(tag, tone: source == ModuleSource.here ? supRoleTone(context) : null),
+              ),
             ]),
           ),
         ),
