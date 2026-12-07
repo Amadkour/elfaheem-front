@@ -29649,5 +29649,11 @@
   "more_cat_settings_sub": {"en": "Language, display, dark mode and support", "ar": "اللغة والعرض والوضع الداكن والدعم"},
   "more_cat_prefs_sub": {"en": "Language, display and dark mode", "ar": "اللغة والعرض والوضع الداكن"},
   "more_cat_legal_sub": {"en": "Privacy policy and terms of use", "ar": "سياسة الخصوصية وشروط الاستخدام"},
-  "sa_share_pass_on": {"en": "Share the course", "ar": "شارك الدورة"}
+  "sa_share_pass_on": {"en": "Share the course", "ar": "شارك الدورة"},
+  "sa_step_last": {"en": "Last step", "ar": "الخطوة الأخيرة"},
+  "sa_step_skip": {"en": "Skip", "ar": "تخطَّ"},
+  "sa_register_more": {"en": "More details (optional)", "ar": "تفاصيل أخرى (اختيارية)"},
+  "sa_register_less": {"en": "Fewer details", "ar": "إخفاء التفاصيل"},
+  "admin_cat_stages": {"en": "Offered at these stages", "ar": "تُعرض لهذه المراحل"},
+  "admin_cat_stages_hint": {"en": "Leave all unselected to offer it at every stage.", "ar": "اترك الكل بلا تحديد لتُعرض في كل المراحل."}
 }
