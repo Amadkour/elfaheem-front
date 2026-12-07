@@ -404,6 +404,9 @@ class FinPair extends StatelessWidget {
       : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [a, AppSpace.gapMd, b]);
 }
 
+/// A small phone at a large text size: a row's tags go under the name.
+bool finTight(BuildContext context) => MediaQuery.sizeOf(context).width < MediaQuery.textScalerOf(context).scale(AppWidth.control - AppSpace.lg);
+
 /// A person in a row: the avatar, the name (with an optional [badge] beside it) and one line.
 class FinPerson extends StatelessWidget {
   const FinPerson({super.key, required this.name, this.line, this.url, this.badge, this.ltr = false, this.size = AppDashSize.glyph - AppSpace.xxs});
@@ -422,12 +425,11 @@ class FinPerson extends StatelessWidget {
       const SizedBox(width: AppSpace.sm - AppSpace.hair),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Row(children: [
-            Flexible(
-              child: Text(name.isEmpty ? '—' : name,
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
-            ),
-            if (badge != null) ...[AppSpace.gapXs, badge!],
+          // the badge goes under a name that fills the line
+          Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text(name.isEmpty ? '—' : name,
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+            ?badge,
           ]),
           if (line != null && line!.isNotEmpty)
             Text(line!,
@@ -538,7 +540,7 @@ class FinTable extends StatelessWidget {
                           child: Align(alignment: AlignmentDirectional.centerStart, child: styled(cell(context, r, i) ?? const Text('—'), columns[i])),
                         ),
                       ),
-                    if (actions != null) SizedBox(width: _slot * actionSlots, child: Align(alignment: AlignmentDirectional.centerEnd, child: buttons(r))),
+                    if (actions != null) SizedBox(width: _slot * actionSlots, child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerEnd, child: buttons(r))),
                   ]),
                 ),
               ),

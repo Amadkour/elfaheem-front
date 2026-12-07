@@ -33,7 +33,7 @@ class RoleReachMark extends StatelessWidget {
     final (tone, icon) = switch (reach) {
       RoleReach.full => (c.kit.ok, Icons.check_rounded),
       RoleReach.part => (c.kit.accent(AppAccent.sky), Icons.visibility_outlined),
-      RoleReach.none => (KitTone(c.kit.line, c.kit.well, c.textLight), Icons.close_rounded),
+      RoleReach.none => (KitTone(c.kit.line, c.kit.line.withValues(alpha: c.kit.line.a * .6), c.textLight), Icons.close_rounded),
     };
     final solid = reach == RoleReach.full;
     final side = small ? AppSpace.md + AppSpace.hair : AppSpace.lg;

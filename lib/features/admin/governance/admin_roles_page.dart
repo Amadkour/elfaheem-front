@@ -200,7 +200,7 @@ class _AdminRolesPageState extends State<AdminRolesPage> {
                       key: ValueKey('roles.assign.${a.id}'),
                       value: a.roleId,
                       enabled: _assigning == null,
-                      decoration: InputDecoration(labelText: 'ow_ro_role'.tr),
+                      hint: Text('ow_ro_role'.tr),
                       items: [for (final r in choices) DropdownMenuItem(value: r.id, child: Text(r.name))],
                       onChanged: (v) {
                         if (v == null || v == a.roleId) return;
@@ -427,7 +427,7 @@ class _AdminRoleSheetState extends State<AdminRoleSheet> {
         AppField(key: const ValueKey('roles.name_ar'), controller: _ar, label: t('اسم الدور', 'Role name (Arabic)'), required: true),
         AppSpace.gapMd,
         if (widget.descriptions) ...[
-          AppField(key: const ValueKey('roles.about'), controller: _about, label: t('الوصف', 'Description')),
+          AppField(key: const ValueKey('roles.about'), controller: _about, label: t('الوصف', 'Description'), maxLines: 2),
           AppSpace.gapMd,
         ],
         AppFieldLabel(t('الصلاحيات', 'Permissions')),
@@ -534,7 +534,8 @@ class RolesMatrix extends StatelessWidget {
         ]),
         AppSpace.gapXs,
         LayoutBuilder(builder: (context, box) {
-          final need = _areaWidth + roles.length * _roleWidth + AppSpace.lg;
+          // on a phone two roles show whole beside the areas, the rest scroll
+          final need = (box.maxWidth - 2 * _roleWidth).clamp(_areaWidth * .8, _areaWidth) + roles.length * _roleWidth;
           if (box.maxWidth >= need) return table(box.maxWidth);
           return AppHScroll(child: table(need));
         }),

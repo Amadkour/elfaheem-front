@@ -201,6 +201,9 @@ class _AdminViewAsPageState extends State<AdminViewAsPage> {
   Widget _row(BuildContext context, Map<String, dynamic> u) {
     final role = '${u['role']}';
     final off = u['is_active'] == false;
+    final tight = finTight(context);
+    final tag = FinRoleTag(role: role, label: _roleName(role));
+    final offTag = off ? AppStatusBadge(label: 'admin_inactive'.tr, tone: AppTone.warning, dense: true) : null;
     final view = AppButton.secondary(
       key: ValueKey('viewas.open.${u['id']}'),
       label: 'a2i_va_open'.tr,
@@ -220,11 +223,10 @@ class _AdminViewAsPageState extends State<AdminViewAsPage> {
               url: '${u['image_url'] ?? ''}',
               line: '${u['gmail'] ?? ''}',
               ltr: true,
-              badge: off ? AppStatusBadge(label: 'admin_inactive'.tr, tone: AppTone.warning, dense: true) : null,
+              badge: tight ? Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [tag, ?offTag]) : offTag,
             ),
           ),
-          AppSpace.gapXs,
-          FinRoleTag(role: role, label: _roleName(role)),
+          if (!tight) ...[AppSpace.gapXs, tag],
           AppSpace.gapSm,
           view,
         ]),
@@ -255,7 +257,7 @@ class _AdminViewAsPageState extends State<AdminViewAsPage> {
         AppSpace.gapMd,
         AppSearchField(
           key: const ValueKey('viewas.search'),
-          hint: 'admin_search_by_name_or_e_mail'.tr,
+          hint: t('الاسم أو البريد الإلكتروني', 'Name or email'),
           onChanged: (v) {
             final q = v.trim();
             if (q == _search) return;

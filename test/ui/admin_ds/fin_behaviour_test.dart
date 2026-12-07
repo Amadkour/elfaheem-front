@@ -192,13 +192,13 @@ void main() {
       final auth = await finSetUp(api);
       await tester.pumpWidget(layoutHost(finProviders(auth, const AdminPayoutsPage()), scaffold: false));
       await finFrames(tester, 10);
-      expect(find.textContaining('ج.م'), findsWidgets, reason: 'every amount carries its currency');
+      expect(find.textContaining('EGP'), findsWidgets, reason: 'every amount carries its currency');
 
       await tester.tap(find.byIcon(Icons.check_rounded).first);
       await finFrames(tester, 6);
       // teacher · amount + currency · method (the first row is an automatic Moyasar payout)
       expect(find.textContaining('سارة أحمد'), findsWidgets);
-      expect(find.textContaining('ج.م'), findsWidgets);
+      expect(find.textContaining('EGP'), findsWidgets);
       expect(find.textContaining('Moyasar'), findsWidgets);
       expect(find.byKey(const ValueKey('sup_confirm.ok')), findsOneWidget);
       // Cancel: nothing is sent

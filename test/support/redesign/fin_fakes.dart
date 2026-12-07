@@ -347,7 +347,7 @@ Map<String, FakeHandler> finAdminRoutes() => {
               ]
             : [
                 _log(1, 'هند عبد الله', 'publish_queue.approve', '2026-11-24T08:50:00', 'POST', target: 'الفيزياء: قوانين نيوتن'),
-                _log(2, 'بدر حسين', 'certificate_queue.issue', '2026-11-24T06:50:00', 'POST'),
+                _log(2, 'بدر حسين', 'publish_queue.reject', '2026-11-24T06:50:00', 'POST'),
                 _log(3, 'فهد القاضي', 'roles.assign', '2026-11-24T03:42:00', 'PUT', target: 'نورا سالم'),
                 _log(4, 'عبد الرحمن غانم', 'roles.update', '2026-11-23T09:00:00', 'PUT', target: 'المالية'),
                 _log(5, 'م. سلطان مراد', 'roles.create', '2026-11-23T08:00:00', 'POST', target: 'الدعم'),

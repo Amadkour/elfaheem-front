@@ -511,9 +511,10 @@ class _FeeRateSheetState extends State<FeeRateSheet> {
           AppSpace.gapSm,
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: AppButton.ghost(
-              label: '${'a2i_back_default'.tr} (${_defaultText()})',
+            child: TextButton(
               onPressed: _busy ? null : _reset,
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(AppTouch.min, AppTouch.min)),
+              child: Text('${'a2i_back_default'.tr} (${_defaultText()})', style: AppType.label(context).copyWith(color: supRoleInk(context), fontWeight: FontWeight.w700)),
             ),
           ),
         ],

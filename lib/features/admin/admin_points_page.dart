@@ -20,7 +20,7 @@ import 'dart:math' as math;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_username.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
@@ -897,7 +897,7 @@ class _PointsSettingsFormState extends State<PointsSettingsForm> {
         AppSpace.gapMd,
         FinPair(
           _num(_free, t('دقائق مشمولة لكل اجتماع', 'Included minutes per meeting')),
-          _num(_daily, t('دقائق مشمولة في اليوم', 'Included minutes per day'), helper: t('0 = بلا حد', '0 = no limit')),
+          _num(_daily, t('دقائق مشمولة في اليوم', 'Included minutes per day'), helper: appDigits(t('0 = بلا حد', '0 = no limit'))),
         ),
         AppSpace.gapMd,
         FinPair(

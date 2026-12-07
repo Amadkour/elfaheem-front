@@ -2004,7 +2004,17 @@ class LedgerReportView extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppSpace.xs, horizontal: AppSpace.xxs),
         child: Row(children: [
           Expanded(flex: 25, child: Text(ledgerGroupText(report.groupBy), style: head)),
-          for (final m in cols) Expanded(flex: 10, child: Text(ledgerMetricText(m), maxLines: 2, style: head)),
+          for (final m in cols)
+            Expanded(
+                flex: 10,
+                child: Text(
+                    switch (m) {
+                      'paid_out' when report.groupBy == 'teacher' => t('المدفوع له', 'Paid out'),
+                      'teacher_balance' when report.groupBy == 'teacher' => t('رصيده', 'Balance'),
+                      _ => ledgerMetricText(m),
+                    },
+                    maxLines: 2,
+                    style: head)),
         ]),
       ),
       for (final r in report.rows)

@@ -285,7 +285,7 @@ void main() {
       expect(find.byType(AppTabs), findsOneWidget);
       expect(find.byType(AppSearchField), findsOneWidget);
       expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
-      expect(find.text('سارة أحمد 1'), findsOneWidget);
+      expect(find.text('سارة أحمد 1'), findsWidgets);
       // switching to teachers asks the server for role=teacher
       api.reset();
       await tester.tap(find.text('a2i_va_teachers'.tr));

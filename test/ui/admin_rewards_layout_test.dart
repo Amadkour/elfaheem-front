@@ -100,36 +100,24 @@ void main() {
   });
 
   testWidgets('champions: list, detail, empty', (tester) async {
-    await expectNoLayoutErrors(
-        tester,
-        () => _scroll(Column(children: [
-              AdminChampionsView(items: _champions, flagged: true, status: 'pending', onOpen: (_) {}),
-              AdminChampionDetail(champion: _champions.first, rules: _rules.where((r) => r.isChampion).toList(), onAward: (_) {}, onRevoke: () {}, onVoid: () {}),
-            ])));
+    await expectNoLayoutErrors(tester, () => AdminChampionsView(items: _champions, flagged: true, status: 'pending', onOpen: (_) {}));
+    await expectNoLayoutErrors(tester, () => _scroll(AdminChampionDetail(champion: _champions.first, rules: _rules.where((r) => r.isChampion).toList(), onAward: (_) {}, onRevoke: () {}, onVoid: () {})));
     await expectNoLayoutErrors(tester, () => _scroll(AdminChampionDetail(champion: _champions[1], onRevoke: () {}, onVoid: () {})));
     await expectNoLayoutErrors(tester, () => const AdminChampionsView(items: []));
     await expectNoLayoutErrors(tester, () => const AdminChampionsView(items: [], loading: true));
   });
 
   testWidgets('coupons: list, detail, give form, empty', (tester) async {
-    await expectNoLayoutErrors(
-        tester,
-        () => _scroll(Column(children: [
-              AdminCouponsView(items: _coupons, total: 1234, status: 'active', onGive: () {}),
-              AdminCouponDetail(coupon: _coupons.first, onRevoke: () {}),
-            ])));
+    await expectNoLayoutErrors(tester, () => AdminCouponsView(items: _coupons, total: 1234, status: 'active', onGive: () {}));
+    await expectNoLayoutErrors(tester, () => _scroll(AdminCouponDetail(coupon: _coupons.first, onRevoke: () {})));
     await expectNoLayoutErrors(tester, () => _scroll(AdminCouponDetail(coupon: _coupons[1])));
     await expectNoLayoutErrors(tester, () => _scroll(RewardsGiveCouponForm(onSubmit: (_) async {}, searchUsers: (_) async => const [_longUser])));
     await expectNoLayoutErrors(tester, () => AdminCouponsView(items: const [], onGive: () {}));
   });
 
   testWidgets('referrals: list, detail, empty', (tester) async {
-    await expectNoLayoutErrors(
-        tester,
-        () => _scroll(Column(children: [
-              AdminReferralsView(items: _referrals),
-              AdminReferralDetail(referral: _referrals.first, onApprove: () {}, onReject: () {}),
-            ])));
+    await expectNoLayoutErrors(tester, () => AdminReferralsView(items: _referrals));
+    await expectNoLayoutErrors(tester, () => _scroll(AdminReferralDetail(referral: _referrals.first, onApprove: () {}, onReject: () {})));
     await expectNoLayoutErrors(tester, () => _scroll(AdminReferralDetail(referral: _referrals[1])));
     await expectNoLayoutErrors(tester, () => const AdminReferralsView(items: []));
   });

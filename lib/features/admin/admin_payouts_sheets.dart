@@ -216,6 +216,7 @@ class PayoutTeacherRow extends StatelessWidget {
         ? 'a2k_po_t_noacc'.tr
         : countText(accounts,
             ar1: 'حساب واحد', ar2: 'حسابان', arFew: '{n} حسابات', arMany: '{n} حسابًا', en1: 'one account', en: '{n} accounts');
+    final tight = finTight(context);
     final line = methods.isEmpty ? acc : '${methods.join(t('، ', ', '))}${t('، ', ', ')}$acc';
     final badge = AppStatusBadge(
       label: permission == null ? 'admin_follows_global'.tr : (permission! ? 'admin_allowed'.tr : 'admin_blocked'.tr),
@@ -230,9 +231,8 @@ class PayoutTeacherRow extends StatelessWidget {
           border: last ? null : Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline)),
         ),
         child: Row(children: [
-          Expanded(child: FinPerson(name: name, line: line)),
-          AppSpace.gapXs,
-          badge,
+          Expanded(child: FinPerson(name: name, line: line, badge: tight ? badge : null)),
+          if (!tight) ...[AppSpace.gapXs, badge],
           AppSpace.gapXs,
           FinSquare(icon: Icons.edit_outlined, tooltip: 'a2k_edit'.tr, onTap: onEdit),
         ]),

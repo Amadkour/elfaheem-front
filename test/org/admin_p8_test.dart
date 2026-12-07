@@ -169,7 +169,7 @@ void main() {
       expect(x.nothingLeft, isFalse);
       expect(x.text('SAR'), allOf(contains('30 SAR'), contains('70 SAR'), contains('Nothing of your request was refunded')));
       AppConfig.lang = 'ar';
-      expect(x.text('SAR'), allOf(contains('30 SAR'), contains('70 SAR'), contains('لم يُسترد شيء')));
+      expect(x.text('SAR'), allOf(contains('٣٠ ر.س'), contains('٧٠ ر.س'), contains('لم يُسترد شيء')));
       AppConfig.lang = 'en';
       final none = RefundExternalRecorded.from(EngineResult.fail(409, 'refund_external_recorded', '', {'recorded': '12.5', 'remaining': 0}))!;
       expect(none.nothingLeft, isTrue);

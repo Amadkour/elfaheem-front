@@ -23,6 +23,8 @@ const knownMissing = <String, String>{
   // fallback for an older backend: tried only after GET /api/v1/my-enrolled-courses answers 404
   'GET /api/v1/my-enrollments': 'legacy fallback route (student_analytics_api.dart fetchMyEnrollments)',
   // the paper exam flow (D-697 over the back's OFFLINE_FLOW_CONTRACT.md §2 / §3, branch of/b)
+  // asked of the server in need_finance.md item 13; the button shows only with `can_create: true`
+  'POST /api/v1/admin/subscription-plans': 'new plan (admin_subscriptions_page.dart), hidden until the server offers it',
   // org_inst_notify.dart: the phone-push setting and "Message this department"
 };
 
