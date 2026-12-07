@@ -24,6 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/payments/points/points_card_checkout.dart' show openPointsPaymentPage;
 import 'package:flutter_education_app/features/rewards/coupon_field.dart';
@@ -1002,7 +1003,7 @@ class PackageView extends StatelessWidget {
       context,
       (ctx) => AppSheetContent(
         title: waiting ? t('تريد الخروج من قائمة الانتظار؟', 'Leave the waiting list?') : t('تريد مغادرة الباقة؟', 'Leave the package?'),
-        icon: Icons.logout_rounded,
+        icon: DirIcons.logout,
         tone: AppTone.danger,
         children: [
           Text(
