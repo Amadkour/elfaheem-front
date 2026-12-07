@@ -15,6 +15,7 @@ import 'package:flutter_education_app/design/app_charts.dart' show appInk;
 import 'package:flutter_education_app/design/app_area.dart' show AppAreaScope;
 import 'package:flutter_education_app/features/auth/world_phone_field.dart';
 import 'package:flutter_education_app/features/auth/auth_shell.dart' show AuthLayout, AuthLangButton;
+import 'package:flutter_education_app/features/auth/auth_step_progress.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -240,37 +241,7 @@ class JoinFlowView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(children: [
-              Expanded(
-                child: Semantics(
-                  label: _t('الخطوة ${at + 1} من ${steps.length}', 'Step ${at + 1} of ${steps.length}'),
-                  child: ExcludeSemantics(
-                    child: Row(children: [
-                      for (var i = 0; i < steps.length; i++) ...[
-                        if (i > 0) const SizedBox(width: AppSpace.xs),
-                        Expanded(
-                          child: AnimatedContainer(
-                            duration: AppMotion.of(context).base,
-                            height: AppSpace.xs - 2,
-                            decoration: BoxDecoration(
-                              color: i <= at ? AppAreaScope.of(context).a : c.kit.track,
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ]),
-                  ),
-                ),
-              ),
-              AppSpace.gapMd,
-              Flexible(
-                child: Text(appDigits(_t('خطوة ${at + 1} من ${steps.length}', 'Step ${at + 1} of ${steps.length}')),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
-              ),
-            ]),
+            AuthStepProgress(step: at + 1, of: steps.length),
             AppSpace.gapLg,
             Semantics(header: true, child: Text(title, style: AppType.pageTitle(context))),
             if (subtitle.isNotEmpty) ...[
@@ -314,7 +285,7 @@ class JoinFlowView extends StatelessWidget {
     return switch (step) {
       JoinStep.role => (
           _t('أهلًا بك! من أنت؟', 'Welcome! Who are you?'),
-          _t('نجهّز لك ما يناسبك في أقل من دقيقة.', 'We set things up for you in under a minute.'),
+          '',
         ),
       JoinStep.country => (
           d.isTeacher ? _t('أين تدرّس؟', 'Where do you teach?') : _t('في أي دولة؟', 'Which country?'),
@@ -355,7 +326,7 @@ class JoinFlowView extends StatelessWidget {
   }
 
   Widget _body(BuildContext context) => switch (step) {
-        JoinStep.role => _roleBody(),
+        JoinStep.role => _roleBody(context),
         JoinStep.country => _countryBody(context),
         JoinStep.levels => _levelsBody(context),
         JoinStep.delivery => _deliveryBody(),
@@ -371,15 +342,17 @@ class JoinFlowView extends StatelessWidget {
         ],
       );
 
-  Widget _roleBody() => _column([
-        for (final (role, icon, sub) in [
-          ('student', Icons.school_rounded, _t('أبحث عن دورات لصفّي', 'I look for courses for my grade')),
-          ('parent', Icons.family_restroom_rounded, _t('أتابع ابني أو ابنتي', 'I follow my child')),
-          ('teacher', Icons.co_present_rounded, _t('أدرّس وأنشر دوراتي', 'I teach and publish my courses')),
+  Widget _roleBody(BuildContext context) => _column([
+        // each role wears its own tile colour (the design: blue · green · purple)
+        for (final (role, icon, sub, tone) in [
+          ('student', Icons.school_rounded, _t('أبحث عن دورات لصفّي', 'I look for courses for my grade'), context.colors.kit.primaryTone),
+          ('parent', Icons.family_restroom_rounded, _t('أتابع ابني أو ابنتي', 'I follow my child'), context.colors.kit.ok),
+          ('teacher', Icons.co_present_rounded, _t('أدرّس وأنشر دوراتي', 'I teach and publish my courses'), context.colors.kit.partnerTone),
         ])
           JoinOptionCard(
             key: ValueKey('join.role.$role'),
             icon: icon,
+            tone: tone,
             title: joinRoleName(role),
             subtitle: sub,
             selected: draft.role == role,

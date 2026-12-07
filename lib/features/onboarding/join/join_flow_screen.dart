@@ -23,7 +23,7 @@ import 'package:flutter_education_app/features/onboarding/explore_launcher.dart'
 import 'package:flutter_education_app/features/parent/parent_consent.dart';
 import 'package:flutter_education_app/features/parent/parent_link_providers.dart';
 import 'package:flutter_education_app/features/parent/signup/pa_join_child_fields.dart';
-import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart' show loadStudyInterestChoices;
+import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart' show keepOffered, loadStudyInterestChoices;
 
 import 'join_draft.dart';
 import 'join_steps.dart';
@@ -62,10 +62,25 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
       _step = JoinStep.country;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
-    loadStudyInterestChoices().then((v) {
-      if (mounted) setState(() => _interests = v);
-    });
+    _loadInterests();
   }
+
+  int? _interestsFor;
+
+  /// The interest chips of the draft's stage and grade (D-2230); a pick the new stage no longer offers is dropped.
+  Future<void> _loadInterests() async {
+    final stage = _d.stageId, grade = _d.gradeId;
+    final v = await loadStudyInterestChoices(stageId: stage, gradeId: grade);
+    if (!mounted || stage != _d.stageId || grade != _d.gradeId) return;
+    setState(() {
+      _interests = v;
+      if (v.isNotEmpty) _d.interestIds = keepOffered(_d.interestIds, v);
+    });
+    _interestsFor = Object.hash(stage, grade);
+  }
+
+  /// The text the pin was picked with: typing another address drops the pin.
+  String? _pinAddress;
 
   @override
   void dispose() {
@@ -98,10 +113,12 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
       _countries = countries;
       _d.country ??= pickEduCountry(countries, null)?.code;
       _address.text = _d.address;
+      _pinAddress = _d.lat == null ? null : _d.address;
       _name.text = _d.name;
       _phone.text = _d.phone;
       _childCode.text = _d.childCode;
     });
+    _loadInterests();
     await _loadCatalog();
   }
 
@@ -122,9 +139,11 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
     setState(change);
     _persist();
     if (_d.country != before) _loadCatalog();
+    if (_interestsFor != Object.hash(_d.stageId, _d.gradeId)) _loadInterests();
   }
 
   void _persist() {
+    if (_d.lat != null && _address.text.trim() != _pinAddress) _d.lat = _d.lng = null;
     _d
       ..address = _address.text.trim()
       ..name = _name.text.trim()
@@ -157,6 +176,7 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
   void _skip() {
     if (_step == JoinStep.area) {
       _address.clear();
+      _d.lat = _d.lng = null;
       _d.area1 = _d.area2 = null;
     } else if (_step == JoinStep.contact) {
       _name.clear();

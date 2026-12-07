@@ -32,6 +32,7 @@ import '../../design/app_badges.dart' show AppTone, appKitTone;
 import '../../design/app_motion_kit.dart' show AppEase, AppSquiggle;
 import '../../design/app_responsive.dart' show Breakpoints;
 import '../../design/app_tokens.dart';
+import '../../design/app_kit.dart';
 import 'package:flutter_education_app/features/profile/legal/legal_links.dart' show LegalLinksRow;
 import 'auth_widgets.dart';
 
@@ -812,7 +813,7 @@ class AuthInfoBanner extends StatelessWidget {
 
 // ── Switches ─────────────────────────────────────────────────────────────────
 
-/// Language + theme, side by side.
+/// The design's "?" and the language, side by side; the theme toggle sits inside the "?" sheet.
 class AuthSwitches extends StatelessWidget {
   const AuthSwitches({super.key, this.onHero = true});
 
@@ -821,8 +822,65 @@ class AuthSwitches extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
-        children: [AuthLangSwitch(onHero: onHero), AuthThemeSwitch(onHero: onHero)],
+        children: [AuthHelpButton(onHero: onHero), AuthLangSwitch(onHero: onHero)],
       );
+}
+
+/// The "?" of every auth page (Stu1Auth): a short sheet of three answers and the dark-mode switch, which used to be
+/// a button of its own on the hero.
+class AuthHelpButton extends StatelessWidget {
+  const AuthHelpButton({super.key, this.onHero = true});
+
+  final bool onHero;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ar = AppConfig.lang == 'ar';
+    return _RoundButton(
+      tooltip: ar ? 'مساعدة' : 'Help',
+      onHero: onHero,
+      onTap: () => showAppSheet<void>(context, (_) => const AuthHelpSheet()),
+      child: Text('?', style: AppType.label(context).copyWith(color: onHero ? c.onHero : c.textDark, fontWeight: FontWeight.w800, height: 1.1)),
+    );
+  }
+}
+
+class AuthHelpSheet extends StatelessWidget {
+  const AuthHelpSheet({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final provider = context.watch<ProfileProvider>();
+    final ar = AppConfig.lang == 'ar';
+    Widget line(IconData icon, String ar_, String en) => Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.sm),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: AppIconSize.md, color: c.primary),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(child: Text(ar ? ar_ : en, style: AppType.body(context))),
+          ]),
+        );
+    return AppSheetContent(
+      title: ar ? 'تحتاج مساعدة؟' : 'Need a hand?',
+      children: [
+        line(Icons.login_rounded, 'سجّل دخولك ببريدك أو هاتفك أو اسم المستخدم، ثم كلمة المرور.',
+            'Sign in with your email, phone or username, then your password.'),
+        line(Icons.lock_reset_rounded, 'نسيت كلمة المرور؟ اضغط «نسيت كلمة المرور» وسنرسل لك رمزًا.',
+            'Forgot your password? Tap "Forgot password" and we will send you a code.'),
+        line(Icons.family_restroom_rounded, 'إن أنشأ لك ولي أمرك حسابًا، ادخل بالكود الذي أعطاك إياه.',
+            'If a parent made your account, sign in with the code they gave you.'),
+        AppSwitchTile(
+          key: const ValueKey('auth.help.dark'),
+          icon: Icons.dark_mode_rounded,
+          title: ar ? 'الوضع الداكن' : 'Dark mode',
+          value: provider.darkMode,
+          onChanged: (v) => provider.changeMode(v),
+        ),
+      ],
+    );
+  }
 }
 
 class AuthThemeSwitch extends StatelessWidget {

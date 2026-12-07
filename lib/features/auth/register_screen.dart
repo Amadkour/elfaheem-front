@@ -6,13 +6,15 @@
 // ─────────────────────────────────────────────────────────────────────────────
 library;
 
-import 'package:flutter_education_app/core/app_digits.dart';
 import 'world_phone_field.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
 import 'dart:async';
+import 'dart:typed_data';
+import 'auth_step_progress.dart';
+import 'signup_photo.dart';
 import 'package:flutter/material.dart';
 import 'kid_code/kid_code_api.dart' show kKidCodeFeature;
 import 'kid_code/kid_code_screen.dart';
@@ -98,6 +100,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
   /// step page shows.
   StudyProfile _study = StudyProfile.empty;
   final _busy = ValueNotifier<bool>(false);
+
+  /// The optional photo (D-2231): kept on the device until the first sign-in uploads it.
+  Uint8List? _photo;
+
+  /// The optional details (username, who invited me) are folded under one button.
+  bool _moreOpen = false;
 
   DateTime selectedDate = DateTime.now().subtract(
     const Duration(days: 360 * 20),
@@ -273,6 +281,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       invitedBy: _invitedByController.text,
     );
     _busy.value = false;
+    if (success && _photo != null) await PendingSignupPhoto.save(_emailController.text.trim(), _photo!);
     if (!mounted) return;
     // D-800: a refusal sent from the study step is about the form underneath (a taken username or e-mail, a weak
     // password): back to the form, where its inline error shows; the step's values are kept (onChanged)
@@ -348,31 +357,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(children: [
-              const Expanded(child: ProgressBar(currentStep: 0, totalSteps: 3)),
-              const SizedBox(width: AppSpace.sm),
-              Text(appDigits('s7l_step_of'.tr.replaceAll('{n}', '1').replaceAll('{m}', '3')),
-                  style: AppType.label(context).copyWith(color: c.textMedium)),
-            ]),
+            AuthStepProgress(step: 1, of: _stepsTotal(provider)),
             const SizedBox(height: AppSpace.lg),
             Semantics(header: true, child: Text('sa_register_title'.tr, style: AppType.pageTitle(context))),
             const SizedBox(height: AppSpace.xs),
             Text('sa_register_sub'.tr, style: AppType.body(context).copyWith(color: c.textMedium)),
             const SizedBox(height: AppSpace.lg),
 
-            // A child whose parent made the account signs in the first time with the parent's code (WP7, D-1922)
-            ParentComponent(
-              featureKey: kKidCodeFeature,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.lg),
-                child: KidCodeEntryTile(
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KidCodeScreen())),
-                ),
-              ),
-            ),
-
             // Join with Google: role sheet -> account created -> signed in
             const GoogleAuthSection(joining: true),
+
+            // the optional photo (students and parents; a teacher's photo goes with the documents)
+            if (provider.selectedRole?['text'] != 'teacher') ...[
+              SignupPhotoField(
+                value: _photo,
+                initial: _fullNameController.text.trim().isEmpty ? '' : _fullNameController.text.trim().characters.first,
+                onPick: () async {
+                  final b = await pickSignupPhoto(context);
+                  if (b != null && mounted) setState(() => _photo = b);
+                },
+                onClear: () => setState(() => _photo = null),
+              ),
+              gap,
+            ],
 
             // Full name
             IconTextField(
@@ -388,19 +395,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
             // Email
             AuthEmailField(controller: _emailController, label: 'email'.tr),
             gap,
-
-            // @username — optional, checked while typing (kill switch auth.username)
-            ParentComponent(
-              featureKey: kUsernameFeatureKey,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.md),
-                child: UsernameField(
-                  controller: _usernameController,
-                  error: _usernameError,
-                  onStatusChanged: (s) => setState(() => _usernameStatus = s),
-                ),
-              ),
-            ),
 
             // Phone — always shown when the admin verifies accounts by phone,
             // otherwise only if the 'register.phone' feature is enabled.
@@ -564,11 +558,41 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
             ),
 
-            // who invited me (optional, folded; the server ignores an unknown name)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.md),
-              child: InvitedByField(controller: _invitedByController),
+            // the optional details, folded: @username and who invited me
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton.ghost(
+                key: const ValueKey('register.more'),
+                label: _moreOpen ? 'sa_register_less'.tr : 'sa_register_more'.tr,
+                icon: _moreOpen ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                onPressed: () => setState(() => _moreOpen = !_moreOpen),
+              ),
             ),
+            AuthAnimatedSize(
+              duration: AppMotion.of(context).base,
+              curve: AppMotion.curve,
+              alignment: Alignment.topCenter,
+              child: !_moreOpen
+                  ? const SizedBox(width: double.infinity)
+                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      const SizedBox(height: AppSpace.sm),
+                      // @username — optional, checked while typing (kill switch auth.username)
+                      ParentComponent(
+                        featureKey: kUsernameFeatureKey,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpace.md),
+                          child: UsernameField(
+                            controller: _usernameController,
+                            error: _usernameError,
+                            onStatusChanged: (s) => setState(() => _usernameStatus = s),
+                          ),
+                        ),
+                      ),
+
+                      InvitedByField(controller: _invitedByController),
+                    ]),
+            ),
+            const SizedBox(height: AppSpace.md),
 
             // ── Terms acceptance row ─────────────────────────────────────
             AuthTermsRow(
@@ -607,11 +631,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 },
               ),
             ),
+
+            // A child whose parent made the account signs in the first time with the parent's code (WP7, D-1922)
+            ParentComponent(
+              featureKey: kKidCodeFeature,
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpace.lg),
+                child: KidCodeEntryTile(
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KidCodeScreen())),
+                ),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
+
+  /// The steps of this sign-up: the form, the student's study step when it is on, the verification.
+  int _stepsTotal(MyAuthProvider p) => _hasStudyStep(p) ? 3 : 2;
+
+  bool _hasStudyStep(MyAuthProvider p) =>
+      p.selectedRole?['text'] == 'student' &&
+      p.studySettings.signupStep &&
+      !AppConfig.disableList.contains(kStudyProfileFeatureKey);
 
   // ── Password helpers ──────────────────────────────────────────────────────
   bool get _reqMinLength => _passwordController.text.length >= 8;

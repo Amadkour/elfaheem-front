@@ -25,6 +25,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry, t;
 import 'package:flutter_education_app/features/auth/auth_shell.dart';
+import 'package:flutter_education_app/features/auth/auth_step_progress.dart';
 import 'package:flutter_education_app/features/auth/auth_widgets.dart' show AuthButton;
 import 'package:flutter_education_app/features/auth/register_levels_step.dart' show offerContactWhatsapp;
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
@@ -94,12 +95,18 @@ class _StudyProfileStepPageState extends State<StudyProfileStepPage> {
   void initState() {
     super.initState();
     _loadEdu(widget.initial.countryCode);
-    _loadInterests();
+    _loadInterests(stageId: widget.initial.stageId, gradeId: widget.initial.gradeId);
   }
 
-  Future<void> _loadInterests() async {
-    final v = await loadStudyInterestChoices();
-    if (mounted) setState(() => _interests = v);
+  /// The interests that fit the stage (D-2230); a pick the stage no longer offers is dropped.
+  Future<void> _loadInterests({int? stageId, int? gradeId}) async {
+    final v = await loadStudyInterestChoices(stageId: stageId, gradeId: gradeId);
+    if (!mounted) return;
+    setState(() {
+      _interests = v;
+      final ids = _value.interestIds;
+      if (ids != null && v.isNotEmpty) _value = _value.withInterests(keepOffered(ids, v));
+    });
   }
 
   Future<void> _loadEdu(String? country) async {
@@ -122,6 +129,31 @@ class _StudyProfileStepPageState extends State<StudyProfileStepPage> {
     if (!mounted) await offerContactWhatsapp(country, stage);
   }
 
+  /// "Skip": the account is made with the stage and grade only (what the server needs); the rest stays empty.
+  Future<void> _skip() async {
+    final v = StudyProfile(
+      stage: _value.stage,
+      grade: _value.grade,
+      track: _value.track,
+      countryCode: _value.countryCode,
+      stageId: _value.stageId,
+      gradeId: _value.gradeId,
+      gender: _value.gender,
+    );
+    if (v.missingIn(_edu?.stages, const []).isNotEmpty) {
+      setState(() => _showErrors = true);
+      showAppNotice(t('اختر مرحلتك وصفك أولًا', 'Pick your stage and grade first'), error: true);
+      return;
+    }
+    if (_required.isNotEmpty) {
+      setState(() => _showErrors = true);
+      showAppNotice(t('أكمل الحقول المطلوبة', 'Fill in the required fields'), error: true);
+      return;
+    }
+    setState(() => _value = v);
+    await _submit();
+  }
+
   @override
   Widget build(BuildContext context) {
     // redesign (Stu1Auth?screen=study, S-A row 16): the auth hero, the card's one question
@@ -136,6 +168,9 @@ class _StudyProfileStepPageState extends State<StudyProfileStepPage> {
       builder: (context, isWide) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // step 2 of 3 (the form is 1, the verification 3); "skip" sends the stage and grade alone
+          AuthStepProgress(step: 2, of: 3, onSkip: _skip),
+          AppSpace.gapLg,
           StudyProfileForm(
             value: _value,
             required: _required,
@@ -145,6 +180,7 @@ class _StudyProfileStepPageState extends State<StudyProfileStepPage> {
             edu: _edu,
             onCountry: _loadEdu,
             interestChoices: _interests,
+            onStage: (s, g) => _loadInterests(stageId: s, gradeId: g),
             onChanged: (v) {
               setState(() => _value = v);
               widget.onChanged?.call(v);
@@ -162,7 +198,7 @@ class _StudyProfileStepPageState extends State<StudyProfileStepPage> {
           ),
           AppSpace.gapSm,
           Text(
-            t('يمكنك تعديلها لاحقاً من صفحة الحساب.', 'You can change it later from your Account page.'),
+            t('يمكنك تعديلها لاحقًا من المزيد ‹ بيانات الدراسة.', 'You can change it later from More › Study details.'),
             textAlign: TextAlign.center,
             style: AppType.meta(context),
           ),
@@ -200,12 +236,16 @@ class _StudyProfilePageState extends State<StudyProfilePage> {
     StudyProfileSync.wireSync();
     StudyProfileSync.latest.addListener(_onSync);
     _load();
-    _loadInterests();
   }
 
-  Future<void> _loadInterests() async {
-    final v = await loadStudyInterestChoices();
-    if (mounted) setState(() => _interests = v);
+  Future<void> _loadInterests({int? stageId, int? gradeId}) async {
+    final v = await loadStudyInterestChoices(stageId: stageId, gradeId: gradeId);
+    if (!mounted) return;
+    setState(() {
+      _interests = v;
+      final ids = _value.interestIds;
+      if (ids != null && v.isNotEmpty) _value = _value.withInterests(keepOffered(ids, v));
+    });
   }
 
   @override
@@ -254,6 +294,7 @@ class _StudyProfilePageState extends State<StudyProfilePage> {
         _value = v.profile;
       });
       _loadEdu(v.profile.countryCode);
+      _loadInterests(stageId: v.profile.stageId, gradeId: v.profile.gradeId);
     } catch (e) {
       if (mounted) setState(() => _error = studyErrorText(e));
     }
@@ -314,6 +355,7 @@ class _StudyProfilePageState extends State<StudyProfilePage> {
           edu: _edu,
           onCountry: _loadEdu,
           interestChoices: _interests,
+          onStage: (s, g) => _loadInterests(stageId: s, gradeId: g),
           onChanged: (v) => setState(() => _value = v),
         ),
         AppSpace.gapLg,

@@ -40,6 +40,7 @@ import 'auth_widgets.dart';
 import '../../design/app_charts.dart' show appInk;
 import '../../design/app_tokens.dart';
 import 'username.dart' show IdentifierKind, identifierKindOf;
+import 'auth_step_progress.dart';
 import 'verify_way.dart';
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 
@@ -628,12 +629,8 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_isReg) ...[
-              // the sign-up's last step: every segment filled, "Last step" on the end
-              Row(children: [
-                const Expanded(child: ProgressBar(currentStep: 2, totalSteps: 3)),
-                const SizedBox(width: AppSpace.sm),
-                Text('s7l_verify_last'.tr, style: AppType.label(context).copyWith(color: context.colors.textMedium)),
-              ]),
+              // the sign-up's last step: every segment filled, "Last step" on the end (3 with the study step, else 2)
+              AuthStepProgress(step: _signupSteps, of: _signupSteps, last: true),
               const SizedBox(height: AppSpace.lg),
             ],
             _content(),
@@ -642,6 +639,10 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
       ),
     );
   }
+
+  /// The sign-up's step count: the form, the student's study step when it is on, this verification.
+  int get _signupSteps =>
+      widget.role == 'student' && _auth.studySettings.signupStep && !AppConfig.disableList.contains('profile.study') ? 3 : 2;
 
   /// Where the code goes / was sent to, for the selected way.
   String get _destination {

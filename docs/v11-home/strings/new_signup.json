@@ -1,0 +1,8 @@
+{
+  "sa_step_last": {"en": "Last step", "ar": "الخطوة الأخيرة"},
+  "sa_step_skip": {"en": "Skip", "ar": "تخطَّ"},
+  "sa_register_more": {"en": "More details (optional)", "ar": "تفاصيل أخرى (اختيارية)"},
+  "sa_register_less": {"en": "Fewer details", "ar": "إخفاء التفاصيل"},
+  "admin_cat_stages": {"en": "Offered at these stages", "ar": "تُعرض لهذه المراحل"},
+  "admin_cat_stages_hint": {"en": "Leave all unselected to offer it at every stage.", "ar": "اترك الكل بلا تحديد لتُعرض في كل المراحل."}
+}
