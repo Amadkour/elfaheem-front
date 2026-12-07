@@ -189,6 +189,30 @@ class QuranCourse {
   String get name => AppConfig.lang == 'ar' ? (nameAr.isNotEmpty ? nameAr : nameEn) : (nameEn.isNotEmpty ? nameEn : nameAr);
 }
 
+/// One student on the teacher's own page: where he stands (optional, see need_exams.md).
+class QuranStudentStanding {
+  const QuranStudentStanding({required this.id, this.name = '', this.imageUrl, this.courseId, this.fromSurah, this.toSurah, this.percent, this.grade, this.lastAt});
+
+  factory QuranStudentStanding.fromJson(Map<String, dynamic> j) => QuranStudentStanding(
+        id: _int(j['student_id']) ?? 0,
+        name: _str(j['name']),
+        imageUrl: _strOrNull(j['image_url']),
+        courseId: _int(j['course_id']),
+        fromSurah: _int(j['from_surah']),
+        toSurah: _int(j['to_surah']),
+        percent: j['percent'] == null ? null : _dbl(j['percent']).clamp(0.0, 100.0),
+        grade: _int(j['last_grade']),
+        lastAt: DateTime.tryParse('${j['last_at'] ?? ''}'),
+      );
+
+  final int id;
+  final String name;
+  final String? imageUrl;
+  final int? courseId, fromSurah, toSurah, grade;
+  final double? percent;
+  final DateTime? lastAt;
+}
+
 class QuranTeacher {
   const QuranTeacher({
     required this.userId,
@@ -207,6 +231,9 @@ class QuranTeacher {
     this.packagesCount = 0,
     this.riwaya,
     this.yearsExperience,
+    this.students = const [],
+    this.recitationsWeek,
+    this.juzDone,
   });
 
   factory QuranTeacher.fromJson(Object? body) {
@@ -228,11 +255,18 @@ class QuranTeacher {
       packagesCount: _int(j['packages_count']) ?? 0,
       riwaya: _strOrNull(j['riwaya']),
       yearsExperience: _int(j['years_experience']),
+      students: [for (final e in _maps(j['students'])) QuranStudentStanding.fromJson(e)],
+      recitationsWeek: _int(j['recitations_7d']),
+      juzDone: _int(j['juz_done']),
     );
   }
 
   final int userId;
   final String name;
+
+  /// The teacher's own page only, when the server sends them.
+  final List<QuranStudentStanding> students;
+  final int? recitationsWeek, juzDone;
   final String? avatarUrl, gender;
   final String bio;
   final String? ijazah;

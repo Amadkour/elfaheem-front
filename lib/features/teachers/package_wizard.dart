@@ -28,8 +28,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_image_cropper.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_picker.dart' show RecurrencePicker;
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show RecurrenceRule;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -37,6 +37,7 @@ import 'package:flutter_education_app/features/teachers/teachers_api.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
+import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// The package's repeat rule after the start date changes to [day] (D-1642): the series follows the rule's
@@ -396,6 +397,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           ),
           _gap(),
         ],
+        TeaGrid(min: 220, gap: AppSpace.md, children: [
         AppDropdown<String>(
           key: const ValueKey('package.subject'),
           decoration: InputDecoration(
@@ -406,6 +408,14 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           items: [for (final s in choices) DropdownMenuItem(value: s, child: Text(teacherSubjectLabel(s), overflow: TextOverflow.ellipsis))],
           onChanged: (v) => _set(() => _d.subject = v),
         ),
+        AppDropdown<String>(
+          key: const ValueKey('package.level'),
+          decoration: InputDecoration(labelText: t('المستوى', 'Level')),
+          value: kPackageLevels.contains(_d.level) ? _d.level : null,
+          items: [for (final l in kPackageLevels) DropdownMenuItem(value: l, child: Text(packageLevelLabel(l), overflow: TextOverflow.ellipsis))],
+          onChanged: (v) => _set(() => _d.level = v ?? _d.level),
+        ),
+        ]),
         _gap(),
         AppField(
           key: const ValueKey('package.title'),
@@ -438,22 +448,15 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           onChanged: (v) => _set(() => _d.goal = v),
         ),
         const SizedBox(height: AppSpace.sm),
-        TeachersChoiceRow(
-          label: t('المستوى', 'Level'),
-          keyPrefix: 'package.level',
-          values: kPackageLevels,
-          selected: (v) => _d.level == v,
-          labelOf: packageLevelLabel,
-          onTap: (v) => _set(() => _d.level = v),
-        ),
-        _gap(),
-        TeachersChoiceRow(
-          label: t('طريقة الحضور', 'Delivery'),
-          keyPrefix: 'package.delivery',
-          values: kPackageDeliveries,
-          selected: (v) => _d.delivery == v,
-          labelOf: packageDeliveryLabel,
-          onTap: (v) => _set(() => _d.delivery = v),
+        TeaLabeled(
+          t('طريقة التدريس', 'How you teach it'),
+          AppTabs(
+            key: const ValueKey('package.delivery'),
+            expand: true,
+            items: [for (final d in kPackageDeliveries) AppTabItem(packageDeliveryLabel(d))],
+            index: kPackageDeliveries.indexOf(_d.delivery),
+            onChanged: (i) => _set(() => _d.delivery = kPackageDeliveries[i]),
+          ),
         ),
         if (_d.needsLocation) ...[
           _gap(),
@@ -612,7 +615,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       // locked: the numbers fade like the Repeat section below, matching the banner (QA S5)
       Opacity(
         opacity: widget.locked ? kPackageLockedOpacity : 1,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        child: TeaGrid(min: 200, gap: AppSpace.md, children: [
           AppNumberField(
             key: const ValueKey('package.sessions'),
             initialValue: _d.sessionsCount,
@@ -627,7 +630,6 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
               _syncSchedule();
             }),
           ),
-          _gap(),
           AppNumberField(
             key: const ValueKey('package.minutes'),
             initialValue: _d.sessionMinutes,
@@ -646,12 +648,13 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         ]),
       ),
       _gap(),
-      AppFieldLabel(t('تاريخ البدء', 'Start date'), required: true),
-      AppButton.secondary(
+      TeaPick(
         key: const ValueKey('package.start'),
-        label: _d.startDate == null ? t('اختر التاريخ', 'Choose the date') : packageDayLabel(_d.startDate!),
-        icon: Icons.event_rounded,
-        onPressed: widget.locked ? null : _pickDate,
+        label: t('تبدأ', 'Starts'),
+        value: _d.startDate == null ? '' : packageDayLabel(_d.startDate!),
+        hint: t('اختر التاريخ', 'Choose the date'),
+        icon: Icons.calendar_today_outlined,
+        onTap: widget.locked ? null : _pickDate,
       ),
       if (_errs['start_date'] != null) ...[
         const SizedBox(height: AppSpace.xxs),
@@ -663,12 +666,18 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         ignoring: widget.locked,
         child: slot(context, _d.schedule, (r) => _set(() => _d.schedule = r)),
       ),
+      if (!widget.locked) ...[
+        _gap(),
+        TeaNote(
+            icon: Icons.lock_outline_rounded,
+            text: t('حين ينضم أول طالب يُقفل الجدول ولا يمكنك تغييره.', 'Once the first student joins, the schedule is locked and cannot change.')),
+      ],
     ]);
   }
 
   Widget _price(BuildContext context) {
-    final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      TeaGrid(min: 170, columns: 3, gap: AppSpace.md, children: [
       AppNumberField(
         key: const ValueKey('package.price'),
         initialValue: _d.price,
@@ -679,7 +688,6 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         helper: _errs['price'],
         onChanged: (v) => _set(() => _d.price = (v ?? 0).toDouble()),
       ),
-      _gap(),
       AppDropdown<String>(
         key: const ValueKey('package.currency'),
         decoration: InputDecoration(labelText: t('العملة', 'Currency')),
@@ -687,7 +695,6 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         items: [for (final cur in kPackageCurrencies) DropdownMenuItem(value: cur, child: Text(cur, overflow: TextOverflow.ellipsis))],
         onChanged: (v) => _set(() => _d.currency = v ?? 'EGP'),
       ),
-      _gap(),
       AppNumberField(
         key: const ValueKey('package.discount'),
         initialValue: _d.discountPercent,
@@ -698,7 +705,6 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         helper: _errs['discount_percent'],
         onChanged: (v) => _set(() => _d.discountPercent = (v ?? 0).toInt()),
       ),
-      _gap(),
       AppNumberField(
         key: const ValueKey('package.seats'),
         initialValue: _d.maxStudents,
@@ -709,30 +715,14 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         helper: _errs['max_students'],
         onChanged: (v) => _set(() => _d.maxStudents = (v ?? 0).toInt()),
       ),
+      ]),
       _gap(),
       AppFieldLabel(t('عند اكتمال المقاعد', 'When the seats are full')),
-      for (final o in kPackageOverbook)
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.xs),
-          child: AppCard(
-            key: ValueKey('package.overbook.$o'),
-            onTap: () => _set(() => _d.overbook = o),
-            child: Row(children: [
-              Icon(_d.overbook == o ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
-                  color: _d.overbook == o ? c.primary : c.textLight, size: AppIconSize.md),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Semantics(
-                  selected: _d.overbook == o,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(packageOverbookLabel(o), style: AppType.row(context).copyWith(color: c.textDark)),
-                    Text(packageOverbookHelp(o), style: AppType.meta(context).copyWith(color: c.textMedium)),
-                  ]),
-                ),
-              ),
-            ]),
-          ),
-        ),
+      TeaGrid(min: 170, columns: 3, children: [
+        for (final o in kPackageOverbook)
+          TeaOption(
+              key: ValueKey('package.overbook.$o'), title: packageOverbookLabel(o), hint: packageOverbookHelp(o), selected: _d.overbook == o, onTap: () => _set(() => _d.overbook = o)),
+      ]),
       if (_d.overbook == 'allow') ...[
         const SizedBox(height: AppSpace.xs),
         AppNumberField(
@@ -759,64 +749,57 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           const SizedBox(height: AppSpace.sm),
         ],
       AppCard(
-        child: switch (_step) {
-          PackageStep.basics => _basics(context),
-          PackageStep.cover => _cover(context),
-          PackageStep.outline => _outline(context),
-          PackageStep.schedule => _schedule(context),
-          PackageStep.price => _price(context),
-        },
-      ),
-      if (widget.error != null || _errs.isNotEmpty) ...[
-        const SizedBox(height: AppSpace.sm),
-        AppBanner(
-          key: const ValueKey('package.error'),
-          icon: Icons.error_outline_rounded,
-          color: c.danger,
-          text: widget.error ?? _errs.values.first,
-        ),
-      ],
-      const SizedBox(height: AppSpace.md),
-      AppButtonRow(
-        primary: _step == PackageStep.price
-            ? AppButton.primary(
-                key: const ValueKey('package.publish'),
-                label: packageSaveActionLabel(action, resubmit: widget.package?.reviewStatus == 'rejected'),
-                icon: switch (action) {
-                  PackageSaveAction.publish => Icons.public_rounded,
-                  PackageSaveAction.submit => Icons.send_rounded,
-                  _ => Icons.check_rounded,
-                },
-                busy: widget.busy,
-                onPressed: widget.busy ? null : () => _save(true),
-              )
-            : AppButton.primary(
-                key: const ValueKey('package.next'),
-                label: t('التالي', 'Next'),
-                icon: Icons.arrow_forward_rounded,
-                onPressed: () => _goTo(_step.index + 1),
-              ),
-        secondary: [
-          if (action == PackageSaveAction.publish || action == PackageSaveAction.submit)
-            AppButton.secondary(
-              key: const ValueKey('package.save_draft'),
-              label: t('احفظ كمسودة', 'Save as draft'),
-              onPressed: widget.busy ? null : () => _save(false),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          switch (_step) {
+            PackageStep.basics => _basics(context),
+            PackageStep.cover => _cover(context),
+            PackageStep.outline => _outline(context),
+            PackageStep.schedule => _schedule(context),
+            PackageStep.price => _price(context),
+          },
+          if (widget.error != null || _errs.isNotEmpty) ...[
+            AppSpace.gapSm,
+            AppBanner(
+              key: const ValueKey('package.error'),
+              icon: Icons.error_outline_rounded,
+              color: c.danger,
+              text: widget.error ?? _errs.values.first,
             ),
-          if (_step.index > 0)
-            AppButton.ghost(key: const ValueKey('package.back'), label: t('السابق', 'Back'), onPressed: () => _goTo(_step.index - 1)),
-        ],
+          ],
+          TeaFoot(
+            back: TeaFoot.backButton(
+                key: const ValueKey('package.back'), label: t('رجوع', 'Back'), onTap: widget.busy ? null : (_step.index > 0 ? () => _goTo(_step.index - 1) : () => Navigator.of(context).maybePop())),
+            quiet: action == PackageSaveAction.publish || action == PackageSaveAction.submit
+                ? AppButton.secondary(key: const ValueKey('package.save_draft'), label: t('احفظ كمسودة', 'Save as draft'), onPressed: widget.busy ? null : () => _save(false))
+                : null,
+            next: _step == PackageStep.price
+                ? AppButton.primary(
+                    key: const ValueKey('package.publish'),
+                    label: packageSaveActionLabel(action, resubmit: widget.package?.reviewStatus == 'rejected'),
+                    trailingIcon: Icons.chevron_right_rounded,
+                    busy: widget.busy,
+                    onPressed: widget.busy ? null : () => _save(true),
+                  )
+                : AppButton.primary(
+                    key: const ValueKey('package.next'),
+                    label: t('التالي', 'Next'),
+                    trailingIcon: Icons.chevron_right_rounded,
+                    onPressed: () => _goTo(_step.index + 1),
+                  ),
+          ),
+        ]),
       ),
     ]);
-    final steps = T2Steps(
+    final steps = TeaStepsBar(
       key: const ValueKey('package.steps'),
       labels: [for (final s in PackageStep.values) packageStepTitle(s)],
       index: _step.index,
       onTap: _goTo,
     );
-    final hero = AppHero(
+    final hero = TeaHero(
+      kicker: widget.package == null ? t('باقة جديدة', 'New package') : t('تعديل الباقة', 'Edit the package'),
       title: switch (_step) {
-        PackageStep.basics => t('وش الباقة؟', 'What is the package?'),
+        PackageStep.basics => t('ما الباقة؟', 'What is the package?'),
         PackageStep.cover => t('غلاف يعرّف بالباقة', 'A cover for the package'),
         PackageStep.outline => t('ماذا سيتعلم الطالب؟', 'What will the student learn?'),
         PackageStep.schedule => t('متى الحصص؟', 'When are the classes?'),
@@ -825,20 +808,61 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       subtitle: t('الباقة مجموعة حصص بعدد وسعر ثابت، يحجزها الطالب من ملفك.',
           'A package is a set number of classes at a fixed price that students book from your profile.'),
     );
-    return LayoutBuilder(builder: (context, box) {
-      final summary = PackageSummaryCard(draft: _d);
-      if (box.maxWidth >= Breakpoints.desktop) {
-        return T2HeroScroll(hero: hero, width: AppWidth.content, children: [
-          steps,
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(flex: 3, child: form),
-            const SizedBox(width: AppSpace.lg),
-            Expanded(flex: 2, child: summary),
+    return T2HeroScroll(hero: hero, children: [steps, TeaSplit(main: [form], aside: [_DarkSummary(draft: _d)])]);
+  }
+}
+
+/// The package as it stands, on the dark side card (Tea2Teach package).
+class _DarkSummary extends StatelessWidget {
+  const _DarkSummary({required this.draft});
+  final PackageDraft draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final d = draft;
+    Widget line(IconData icon, String text) => Padding(
+          padding: const EdgeInsets.only(top: AppSpace.xs),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: AppIconSize.sm, color: c.onHero),
+            AppSpace.gapXs,
+            Expanded(child: Text(text, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w400))),
           ]),
-        ]);
-      }
-      return T2HeroScroll(hero: hero, children: [steps, form, summary]);
-    });
+        );
+    final total = d.finalPrice;
+    final discounted = d.discountPercent > 0 && d.price > 0;
+    return AppCard(
+      key: const ValueKey('package.summary'),
+      variant: AppCardVariant.dark,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs + AppSpace.hair, vertical: AppSpace.hair),
+          decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.chip)),
+          child: Text(t('ملخص الباقة', 'Package summary'), style: AppType.meta(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+        ),
+        AppSpace.gapSm,
+        UserText(block: false, d.title.trim().isEmpty ? t('بلا عنوان بعد', 'No title yet') : d.title.trim(),
+            maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
+        line(Icons.schedule_rounded, t('${sessionsText(d.sessionsCount)}، ${minutesText(d.sessionMinutes)} لكل حصة', '${sessionsText(d.sessionsCount)}, ${minutesText(d.sessionMinutes)} each')),
+        line(Icons.calendar_today_outlined,
+            packageScheduleText(d.schedule, d.sessionsCount) ?? t('بلا جدول: تتفق على المواعيد مع طلابك', 'No schedule: you agree the times with your students')),
+        if (packageFirstDay(d.schedule, d.startDate) case final first?) line(Icons.event_outlined, packageStartsText(first)),
+        line(Icons.groups_outlined, '${studentsText(d.maxStudents)}، ${packageOverbookLabel(d.overbook)}'),
+        if (d.durationWeeks != null || d.outline.isNotEmpty)
+          line(Icons.view_agenda_outlined, [
+            if (d.durationWeeks case final w?) weeksText(w),
+            if (d.outline.isNotEmpty) outlinePartsText(d.outline.length),
+          ].join(t('، ', ', '))),
+        AppSpace.gapMd,
+        Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.end, children: [
+          Text(packagePriceLabel(total, d.currency), style: AppType.figure(context).copyWith(color: c.onHero)),
+          if (discounted) Text(t('بعد الخصم', 'after the discount'), style: AppType.label(context).copyWith(color: c.onHeroMuted)),
+        ]),
+        if (d.maxStudents > 0 && total > 0)
+          Text('${t('عند الاكتمال', 'When full')}: ${packagePriceLabel(packageFinalPrice(total * d.maxStudents, 0), d.currency)}',
+              style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+      ]),
+    );
   }
 }
 
@@ -1045,7 +1069,11 @@ class MyPackagesSection extends StatefulWidget {
     this.recurrenceSlot,
     this.onChanged,
     this.newButton = true,
+    this.heading,
   });
+
+  /// The section's title, drawn with the filter chips beside it.
+  final String? heading;
 
   final List<TeacherPackage> packages;
   final TeachersApi? api;
@@ -1079,6 +1107,12 @@ class _MyPackagesSectionState extends State<MyPackagesSection> {
   late final TeachersApi _api = widget.api ?? TeachersApi();
   int? _busy;
 
+  /// null = every package.
+  String? _filter;
+
+  /// The packages whose students are open in their card (the first one with people waiting starts open).
+  late final Set<int> _shown = {if (widget.packages.where((p) => p.waitlistCount > 0).firstOrNull case final p?) p.id};
+
   Future<void> _open([TeacherPackage? p]) async {
     final r = await openPackageWizard(context, api: _api, package: p, subjects: widget.subjects, recurrenceSlot: widget.recurrenceSlot);
     if (r != null) await widget.onChanged?.call();
@@ -1107,27 +1141,33 @@ class _MyPackagesSectionState extends State<MyPackagesSection> {
     await _run(p, () => _api.setPackageStatus(p.id, 'closed'), t('أُغلقت الباقة', 'The package is closed'));
   }
 
-  Future<void> _roster(TeacherPackage p) => showAppSheet<void>(
-        context,
-        (_) => AppSheetContent(
-          title: p.title,
-          icon: Icons.groups_rounded,
-          children: [PackageRosterList(load: () => _api.roster(p.id))],
-        ),
-      );
-
   @override
   Widget build(BuildContext context) {
     final l = widget.packages;
+    final title = widget.heading == null ? null : Text(widget.heading!, style: AppType.section(context));
     if (l.isEmpty) {
-      return AppEmpty(
+      final empty = AppEmpty(
         icon: Icons.inventory_2_outlined,
         title: t('لا باقات بعد', 'No packages yet'),
         message: t('أنشئ باقتك الأولى: عدد جلسات بسعر ومقاعد.', 'Create your first package: a number of sessions with a price and seats.'),
         actionLabel: t('باقة جديدة', 'New package'),
         onAction: () => _open(),
       );
+      return title == null ? empty : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [title, empty]);
     }
+    final counts = <String, int>{};
+    for (final p in l) {
+      counts[p.status] = (counts[p.status] ?? 0) + 1;
+    }
+    final shown = _filter == null || !counts.containsKey(_filter) ? l : [for (final p in l) if (p.status == _filter) p];
+    final chips = counts.length < 2
+        ? null
+        : Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            AppChip(key: const ValueKey('package.filter.all'), label: t('الكل ${appNumber(l.length)}', 'All ${l.length}'), selected: _filter == null, onTap: () => setState(() => _filter = null)),
+            for (final s in const ['published', 'paused', 'draft', 'closed'])
+              if (counts[s] case final n?)
+                AppChip(key: ValueKey('package.filter.$s'), label: '${packageStatusLabel(s)} ${appNumber(n)}', selected: _filter == s, onTap: () => setState(() => _filter = s)),
+          ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (widget.newButton) ...[
         Align(
@@ -1136,20 +1176,25 @@ class _MyPackagesSectionState extends State<MyPackagesSection> {
         ),
         const SizedBox(height: AppSpace.sm),
       ],
-      for (final p in l) ...[
-        MyPackageCard(
-          package: p,
-          busy: _busy == p.id,
-          onEdit: () => _open(p),
-          onDuplicate: () => _run(p, () => _api.duplicatePackage(p.id), t('أُنشئت نسخة مسودة', 'A draft copy was made')),
-          onSubmit: () => _run(p, () => _api.submitPackage(p.id), t('أُرسلت الباقة للمراجعة', 'The package was sent for review')),
-          reviewOn: !packagesReviewOff(),
-          onStatus: (s) => _run(p, () => _api.setPackageStatus(p.id, s), packageStatusLabel(s)),
-          onClose: () => _close(p),
-          onRoster: () => _roster(p),
-        ),
-        const SizedBox(height: AppSpace.sm),
+      if (title != null || chips != null) ...[
+        Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [?title, ?chips]),
+        AppSpace.gapSm,
       ],
+      TeaGrid(min: 290, gap: AppSpace.sm + AppSpace.hair, level: _shown.isEmpty, children: [
+        for (final p in shown)
+          MyPackageCard(
+            package: p,
+            busy: _busy == p.id,
+            onEdit: () => _open(p),
+            onDuplicate: () => _run(p, () => _api.duplicatePackage(p.id), t('أُنشئت نسخة مسودة', 'A draft copy was made')),
+            onSubmit: () => _run(p, () => _api.submitPackage(p.id), t('أُرسلت الباقة للمراجعة', 'The package was sent for review')),
+            reviewOn: !packagesReviewOff(),
+            onStatus: (s) => _run(p, () => _api.setPackageStatus(p.id, s), packageStatusLabel(s)),
+            onClose: () => _close(p),
+            onRoster: () => setState(() => _shown.contains(p.id) ? _shown.remove(p.id) : _shown.add(p.id)),
+            roster: _shown.contains(p.id) ? PackageRosterList(key: ValueKey('mypackage.students.${p.id}'), load: () => _api.roster(p.id)) : null,
+          ),
+      ]),
     ]);
   }
 }
@@ -1167,7 +1212,11 @@ class MyPackageCard extends StatelessWidget {
     this.onRoster,
     this.onSubmit,
     this.reviewOn = true,
+    this.roster,
   });
+
+  /// The students, open inside the card.
+  final Widget? roster;
 
   final TeacherPackage package;
   final bool busy;
@@ -1191,30 +1240,37 @@ class MyPackageCard extends StatelessWidget {
     final (String? next, String? nextLabel, IconData nextIcon) = switch (p.status) {
       _ when needsReview => (null, null, Icons.block_rounded),
       'draft' => ('published', t('انشر', 'Publish'), Icons.public_rounded),
-      'published' => ('paused', t('أوقف مؤقتاً', 'Pause'), Icons.pause_rounded),
-      'paused' => ('published', t('استأنف', 'Resume'), Icons.play_arrow_rounded),
+      'published' => ('paused', t('إيقاف', 'Pause'), Icons.schedule_rounded),
+      'paused' => ('published', t('استئناف', 'Resume'), Icons.repeat_rounded),
       _ => (null, null, Icons.block_rounded),
     };
-    return AppCard(
+    final status = TeaTag(packageStatusLabel(p.status), tone: switch (p.status) { 'published' => c.kit.ok, 'paused' => c.kit.accent(AppAccent.sun), 'closed' => c.kit.error, _ => null });
+    return Container(
       key: ValueKey('mypackage.${p.id}'),
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: c.kit.line, width: AppBorder.strong),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        // the reference's head: a tinted glyph box, the title and what it is, the status at the end
+        // the reference's head: a gradient glyph, the title and what it is, the status at the end
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AppIconBox(icon: _packageIcon(p.delivery), tone: _packageTone(context, p.id)),
-          const SizedBox(width: AppSpace.sm),
+          TeaGlyph(icon: _packageIcon(p), tone: _packageTone(context, p.id)),
+          AppSpace.gapSm,
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               UserText(block: false, p.title.isEmpty ? t('بلا عنوان', 'Untitled') : p.title,
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark)),
-              const SizedBox(height: AppSpace.xxs),
-              Text('${teacherSubjectLabel(p.subject)} · ${packageDeliveryLabel(p.delivery)} · ${sessionsText(p.sessionsCount)}',
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+              Text([teacherSubjectLabel(p.subject), sessionsText(p.sessionsCount), packageDeliveryLabel(p.delivery)].join(t('، ', ', ')),
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              if (teaTight(context)) status,
             ]),
           ),
-          const SizedBox(width: AppSpace.xs),
-          AppStatusBadge(label: packageStatusLabel(p.status), tone: packageStatusTone(p.status), dense: true),
+          if (!teaTight(context)) ...[AppSpace.gapXs, status],
         ]),
-        if (reviewOn) ...[
+        // a published package is an approved one: its status says so
+        if (reviewOn && !(p.status == 'published' && review == PackageReviewState.approved && !p.hasPendingChanges)) ...[
           const SizedBox(height: AppSpace.xs),
           Align(alignment: AlignmentDirectional.centerStart, child: PackageReviewChip(package: p)),
         ],
@@ -1231,13 +1287,21 @@ class MyPackageCard extends StatelessWidget {
           const SizedBox(width: AppSpace.md),
           Flexible(child: _SeatsBar(taken: p.seatsTaken, max: p.maxStudents)),
         ]),
-        if (p.waitlistCount > 0) ...[
+        if (p.waitlistCount > 0 && roster == null) ...[
           const SizedBox(height: AppSpace.xxs),
           Text(waitingText(p.waitlistCount), style: AppType.meta(context).copyWith(color: c.textMedium)),
         ],
         if (reviewOn && review != PackageReviewState.draft && !(review == PackageReviewState.approved && !p.hasPendingChanges && (p.reviewReason ?? '').isEmpty)) ...[
           const SizedBox(height: AppSpace.sm),
           PackageReviewPanel(package: p, onEditResubmit: closed || busy ? null : onEdit, showLive: false),
+        ],
+        if (roster != null) ...[
+          AppSpace.gapSm,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+            decoration: BoxDecoration(color: Color.lerp(c.cardBg, c.kit.well, .5), borderRadius: BorderRadius.circular(AppRadius.nav)),
+            child: roster,
+          ),
         ],
         const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -1262,23 +1326,25 @@ class MyPackageCard extends StatelessWidget {
               key: ValueKey('mypackage.duplicate.${p.id}'), label: t('نسخ', 'Duplicate'), icon: Icons.copy_rounded, size: AppButtonSize.sm, onPressed: busy ? null : onDuplicate),
           if (!closed)
             AppButton.secondary(
-                key: ValueKey('mypackage.close.${p.id}'), label: t('إغلاق', 'Close'), icon: Icons.block_rounded, size: AppButtonSize.sm, onPressed: busy ? null : onClose),
+                key: ValueKey('mypackage.close.${p.id}'), label: t('إغلاق', 'Close'), icon: Icons.close_rounded, size: AppButtonSize.sm, onPressed: busy ? null : onClose),
         ]),
       ]),
     );
   }
 }
 
-IconData _packageIcon(String delivery) => switch (delivery) {
-      'in_person' => Icons.bar_chart_rounded,
-      'both' => Icons.bolt_rounded,
-      _ => Icons.track_changes_rounded,
-    };
+IconData _packageIcon(TeacherPackage p) => p.maxStudents == 1
+    ? Icons.person_outline_rounded
+    : switch (p.delivery) {
+        'in_person' => Icons.bar_chart_rounded,
+        'both' => Icons.bolt_outlined,
+        _ => Icons.track_changes_rounded,
+      };
 
 /// One tone per package (the reference's coloured glyph boxes), steady for a package.
 KitTone _packageTone(BuildContext context, int id) {
   final k = context.colors.kit;
-  return [k.primaryTone, k.partnerTone, k.warmTone, k.hotTone][id % 4];
+  return [k.primaryTone, k.ok, k.warmTone, AppAreaScope.of(context).tone][id % 4];
 }
 
 /// "Seats 7/10" over a short bar (no bar when the package has no limit).
@@ -1299,7 +1365,7 @@ class _SeatsBar extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
             Expanded(child: Text(t('المقاعد', 'Seats'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
-            Text(max > 0 ? '$taken/$max' : '$taken', style: AppType.meta(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+            Text(max > 0 ? '${appNumber(taken)}/${appNumber(max)}' : appNumber(taken), style: AppType.meta(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
           ]),
           const SizedBox(height: AppSpace.xxs),
           ClipRRect(
@@ -1351,17 +1417,26 @@ class _PackageRosterListState extends State<PackageRosterList> {
           }
           final c = context.colors;
           return Column(mainAxisSize: MainAxisSize.min, children: [
-            for (final r in l)
-              ListTile(
+            for (final (i, r) in l.indexed)
+              Container(
                 key: ValueKey('roster.${r.studentId}'),
-                minTileHeight: AppTouch.min,
-                leading: AppAvatar(name: r.name.isEmpty ? '?' : r.name, url: r.avatarUrl, size: AppTouch.min - AppSpace.xs),
-                title: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
-                trailing: AppStatusBadge(
-                  label: r.status == 'waitlisted' && r.position != null ? '${packageEnrollmentStatusLabel(r.status)} · ${r.position}' : packageEnrollmentStatusLabel(r.status),
-                  tone: r.status == 'active' ? AppTone.success : AppTone.neutral,
-                  dense: true,
-                ),
+                constraints: const BoxConstraints(minHeight: AppTouch.min),
+                decoration: i == l.length - 1 ? null : BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
+                child: Row(children: [
+                  AppAvatar(name: r.name.isEmpty ? '?' : r.name, url: r.avatarUrl, size: AppIconSize.xl),
+                  AppSpace.gapSm,
+                  Expanded(child: UserText(block: false, r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600))),
+                  AppSpace.gapXs,
+                  TeaTag(
+                    r.status == 'waitlisted' && r.position != null ? '${packageEnrollmentStatusLabel(r.status)} ${appNumber(r.position!)}' : packageEnrollmentStatusLabel(r.status),
+                    tone: switch (r.status) {
+                      'active' => c.kit.ok,
+                      'pending_payment' => c.kit.accent(AppAccent.sun),
+                      'offered' => AppAreaScope.of(context).tone,
+                      _ => null,
+                    },
+                  ),
+                ]),
               ),
           ]);
         },
