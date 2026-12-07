@@ -198,16 +198,8 @@ class StudentProfileView extends StatelessWidget {
       if (shown.isNotEmpty) _ShortcutGrid(items: shown),
       const SizedBox(height: AppSpace.md),
       if (org != null && !orgProminent) ...[org!, const SizedBox(height: AppSpace.md)],
-      Align(
-        alignment: AlignmentDirectional.topStart,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: AppWidth.reading.max),
-          child: AppSettingsCategoryList(
-            groups: categories,
-            onOpen: onOpenCategory ?? (g) => openSettingsCategory(context, g),
-          ),
-        ),
-      ),
+      // as wide as the cards above it, so both edges line up
+      AppSettingsCategoryList(groups: categories, onOpen: onOpenCategory ?? (g) => openSettingsCategory(context, g)),
       // the shelf and the recommendations come after the settings
       ?extra,
       if (exits.isNotEmpty) ...[

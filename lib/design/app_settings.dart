@@ -773,19 +773,13 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                 if (drill)
                   Padding(
                     padding: side,
-                    child: Align(
-                      alignment: AlignmentDirectional.topStart,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: AppWidth.reading.max),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          AppSettingsCategoryList(
-                            groups: [for (final g in groups) if (!g.danger && g.id != null) g],
-                            onOpen: (g) => openSettingsCategory(context, g),
-                          ),
-                          for (final g in groups) if (g.danger || g.id == null) g,
-                        ]),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      AppSettingsCategoryList(
+                        groups: [for (final g in groups) if (!g.danger && g.id != null) g],
+                        onOpen: (g) => openSettingsCategory(context, g),
                       ),
-                    ),
+                      for (final g in groups) if (g.danger || g.id == null) g,
+                    ]),
                   )
                 else if (two)
                   Padding(

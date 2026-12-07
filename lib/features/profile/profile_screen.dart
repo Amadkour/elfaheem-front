@@ -698,14 +698,8 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 top,
                 const SizedBox(height: AppSpace.md),
-                // the categories (D-2220): one list at reading width, each row opens its rows on a page of its own
-                Align(
-                  alignment: AlignmentDirectional.topStart,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: AppWidth.reading.max),
-                    child: enter(1, AppSettingsCategoryList(groups: categories, onOpen: (g) => openSettingsCategory(context, g))),
-                  ),
-                ),
+                // the categories (D-2220): one list, each row opens its rows on a page of its own
+                enter(1, AppSettingsCategoryList(groups: categories, onOpen: (g) => openSettingsCategory(context, g))),
                 const SizedBox(height: AppSpace.lg),
                 const AppVersionLine(),
               ]),

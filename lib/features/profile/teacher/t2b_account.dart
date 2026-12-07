@@ -383,16 +383,10 @@ class T2bAccountPage extends StatelessWidget {
         ],
       ]);
     });
-    final body = Align(
-      alignment: AlignmentDirectional.topStart,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: AppWidth.reading.max),
-        child: Builder(
-          builder: (context) => AppSettingsCategoryList(
-            groups: categories,
-            onOpen: onOpenCategory ?? (g) => openSettingsCategory(context, g),
-          ),
-        ),
+    final body = Builder(
+      builder: (context) => AppSettingsCategoryList(
+        groups: categories,
+        onOpen: onOpenCategory ?? (g) => openSettingsCategory(context, g),
       ),
     );
     return T2HeroPage(
