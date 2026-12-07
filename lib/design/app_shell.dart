@@ -157,6 +157,7 @@ class DashboardItem {
     this.section,
     this.barAccessory,
     this.glyph,
+    this.titleKey,
   });
 
   /// Drawn on the wide top bar after the title while this tab's first page is open (the parent's child chips,
@@ -169,6 +170,12 @@ class DashboardItem {
   final String? glyph;
 
   final String label;
+
+  /// The drawn name when it differs from [label], which stays the tab's id, kill switch and help id.
+  final String? titleKey;
+
+  /// The name drawn for this tab.
+  String get title => (titleKey ?? label).tr;
 
   /// The sidebar's heading over this tab (a translation key, the reference's `.k-navg`): drawn where the section
   /// changes from the entry above; null = none (the tabs at the top of a role's list).
@@ -716,7 +723,7 @@ class _AppShellState extends State<AppShell> {
     final pins = _pins;
     if (pins == null) return;
     showShellTabsSheet(context, scope: pins, tabs: [
-      for (final it in widget.items) ShellTabEntry(tabId: it.colorKey, label: it.label.tr, icon: it.selectedIcon),
+      for (final it in widget.items) ShellTabEntry(tabId: it.colorKey, label: it.title, icon: it.selectedIcon),
     ]);
   }
 
@@ -2015,7 +2022,7 @@ class _SidebarTile extends StatelessWidget {
                       SizedBox(width: g ? StuHome.navRowGap : AppSpace.sm),
                       Expanded(
                         child: Text(
-                          item.label.tr,
+                          item.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: (dense ? AppType.label(context) : (g ? StuHomeType.navRow(context) : AppType.row(context)))
@@ -2201,7 +2208,7 @@ class _TopBar extends StatelessWidget {
       kicker = (item.section ?? items.first.label).tr;
     }
     return _TopBar(
-      title: item.label.tr,
+      title: item.title,
       kicker: kicker,
       accessory: item.barAccessory?.call(context),
       unread: unread,
@@ -2908,14 +2915,14 @@ class _RailTile extends StatelessWidget {
     final c = context.colors;
     final radius = AppRadius.controlAll;
     return Tooltip(
-      message: item.label.tr,
+      message: item.title,
       excludeFromSemantics: true,
       child: Padding(
         padding: const EdgeInsets.only(bottom: AppSpace.xxs),
         child: Semantics(
           button: true,
           selected: selected,
-          label: item.label.tr,
+          label: item.title,
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
@@ -3438,7 +3445,7 @@ class _GroupRow extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(item.label.tr,
+                          Text(item.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppType.row(context)
@@ -3557,7 +3564,7 @@ class _BottomTab extends StatelessWidget {
               ),
               SizedBox(height: c.kit.gradient ? StuHome.bottomLabelGap : AppSpace.xxs),
               Text(
-                item.label.tr,
+                item.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: (c.kit.gradient && !onField

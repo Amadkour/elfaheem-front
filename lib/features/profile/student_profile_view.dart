@@ -1,16 +1,14 @@
 // lib/features/profile/student_profile_view.dart
 //
-// The student's "حسابي" (redesign phase 2, Stu2Profile `screen=profile`): plain values in slots, no provider, so the
-// layout harness and the review renders draw it as it is. `ProfileScreen` fills the slots for a student; the other
-// roles keep their own page.
+// The student's "المزيد" hub (P5-M; it was "حسابي"): plain values in slots, no provider, so the layout harness and the
+// review renders draw it as it is. `ProfileScreen` fills the slots for a student; the other roles keep their own page.
 //
-//   hero          the identity band: the initial (never a photo for a student, RULES §2), the name, @username and
-//                 "عدّل"
+//   hero          the identity band: the initial (never a photo for a student, RULES §2), the name, the role and
+//                 @username pills, "عدّل", and (wide only) three quick figures
+//   org           the "join your university" card: prominent over the shortcuts, or a slim row after them
 //   shortcuts     four tinted cards riding up over the hero (grades, wallet, payments, favourites), dealt in (M5)
-//   menuA, menuB  two cards of rows (public profile, downloads, rewards, parent link · notifications, display,
-//                 security, help); side by side from 900 px
-//   advanced      "إعدادات متقدمة": one folded card with everything else the page keeps (study details, language,
-//                 dark mode, the assistant, data copy, certificate check, terms, privacy, about, accounts, …)
+//   groups        five titled cards of rows (my learning, messages, settings, account, help), two balanced columns
+//                 from 900 px; every row is visible (no folded "advanced" card)
 //   exits         sign out and delete the account, two quiet pill buttons centred at the end
 library;
 
@@ -41,10 +39,16 @@ class SdShortcut {
 
 /// The identity band of the student's account page.
 class StudentProfileHero extends StatelessWidget {
-  const StudentProfileHero({super.key, required this.name, this.username, this.onEdit});
+  const StudentProfileHero({super.key, required this.name, this.username, this.role, this.stats = const <AppHeroStat>[], this.onEdit});
 
   final String name;
   final String? username;
+
+  /// The role pill ("طالب"); null = none.
+  final String? role;
+
+  /// Quick figures, drawn on wide screens only.
+  final List<AppHeroStat> stats;
   final VoidCallback? onEdit;
 
   /// From this width "عدّل" shows its word beside the pencil.
@@ -57,7 +61,13 @@ class StudentProfileHero extends StatelessWidget {
     final user = username == null || username!.isEmpty ? null : '\u2066@$username\u2069';
     return AppHero(
       title: name.trim().isEmpty ? 'sd_profile_title'.tr : name,
-      subtitle: user,
+      belowTitle: role == null && user == null
+          ? null
+          : Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+              if (role != null) _Pill(text: role!),
+              if (user != null) _Pill(text: user),
+            ]),
+      stats: stats,
       leading: _Avatar(initial: initial, onEdit: onEdit),
       leadingWide: 96, // Stu2Profile `.pf-bigav`
       // Stu2Profile: "عدّل" stands on the hero's end side, level with the name, on a phone too
@@ -82,6 +92,23 @@ class StudentProfileHero extends StatelessWidget {
       icon: Icons.person_outline_rounded,
       // the shortcut cards are dealt in (M5): the screen's one hero move
       wipe: false,
+    );
+  }
+}
+
+/// A glass pill on the hero (the role, the @username).
+class _Pill extends StatelessWidget {
+  const _Pill({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+      decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.pill)),
+      child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHero)),
     );
   }
 }
@@ -132,49 +159,59 @@ class StudentProfileView extends StatelessWidget {
     super.key,
     required this.hero,
     required this.shortcuts,
-    required this.menuA,
-    required this.menuB,
-    required this.advanced,
+    this.org,
+    this.orgProminent = false,
+    required this.groups,
     this.exits = const [],
     this.footer,
     this.extra,
-    this.advancedOpen = false,
   });
 
   final Widget hero;
   final List<SdShortcut> shortcuts;
-  final List<Widget> menuA, menuB, advanced, exits;
 
-  /// Under the cards: recommendations (personal accounts) and the version line.
+  /// The join-your-university card: over the shortcuts when [orgProminent], else a slim row after them.
+  final Widget? org;
+  final bool orgProminent;
+
+  /// The titled cards with their weight (their row count), balanced into two columns from 900 px.
+  final List<(int, Widget)> groups;
+  final List<Widget> exits;
+
+  /// Under the cards: the version line.
   final Widget? footer;
 
-  /// Above the menus (the recommendations).
+  /// After the groups (the book shelf, the recommendations).
   final Widget? extra;
-
-  /// Starts with "إعدادات متقدمة" open (the review renders, `adv=1`).
-  final bool advancedOpen;
 
   @override
   Widget build(BuildContext context) {
     final shown = [for (final s in shortcuts) if (s.featureKey == null || !AppConfig.disableList.contains(s.featureKey)) s];
     return SdHeroList(hero: hero, width: AppWidth.content, children: [
+      if (org != null && orgProminent) ...[org!, const SizedBox(height: AppSpace.md)],
       if (shown.isNotEmpty) _ShortcutGrid(items: shown),
       const SizedBox(height: AppSpace.md),
+      if (org != null && !orgProminent) ...[org!, const SizedBox(height: AppSpace.md)],
       LayoutBuilder(builder: (context, box) {
-        final a = SdRowsCard(children: menuA);
-        final b = SdRowsCard(children: menuB);
-        if (box.maxWidth < _twoFrom) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: AppSpace.md), b]);
+        Widget column(List<Widget> items) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, w) in items.indexed) ...[if (i > 0) const SizedBox(height: AppSpace.md), w],
+            ]);
+        if (box.maxWidth < _twoFrom) return column([for (final g in groups) g.$2]);
+        // each group goes to the shorter column; its head is worth about a row and a half
+        final cols = [<Widget>[], <Widget>[]];
+        final heights = [0.0, 0.0];
+        for (final g in groups) {
+          final k = heights[1] < heights[0] ? 1 : 0;
+          cols[k].add(g.$2);
+          heights[k] += 1.5 + g.$1;
         }
         return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: a),
+          Expanded(child: column(cols[0])),
           const SizedBox(width: AppSpace.md),
-          Expanded(child: b),
+          Expanded(child: column(cols[1])),
         ]);
       }),
-      const SizedBox(height: AppSpace.md),
-      _AdvancedCard(initiallyOpen: advancedOpen, children: advanced),
-      // the shelf and the recommendations come after the settings (Stu2Profile has the cards and the rows first)
+      // the shelf and the recommendations come after the settings
       ?extra,
       if (exits.isNotEmpty) ...[
         const SizedBox(height: AppSpace.lg),
@@ -313,46 +350,52 @@ class SdAccentRow extends StatelessWidget {
       AppSettingsAccent(color: context.colors.kit.accent(accent).color, child: child);
 }
 
-/// "إعدادات متقدمة": folded by default, with one line of what is inside.
-class _AdvancedCard extends StatefulWidget {
-  const _AdvancedCard({required this.children, this.initiallyOpen = false});
+/// One titled card of rows: an accent icon box and a title (a header for a screen reader), a hairline, then the
+/// rows. The accent reaches every [AppSettingsTile] inside through [AppSettingsAccent].
+class SdMoreGroup extends StatelessWidget {
+  const SdMoreGroup({
+    super.key,
+    required this.id,
+    required this.title,
+    this.subtitle,
+    required this.icon,
+    required this.accent,
+    required this.rows,
+  });
 
-  final List<Widget> children;
-  final bool initiallyOpen;
+  final String id, title;
+  final String? subtitle;
+  final IconData icon;
+  final AppAccent accent;
+  final List<Widget> rows;
 
   @override
-  State<_AdvancedCard> createState() => _AdvancedCardState();
-}
-
-class _AdvancedCardState extends State<_AdvancedCard> {
-  late bool _open = widget.initiallyOpen;
-
-  @override
-  Widget build(BuildContext context) => AppCard(
+  Widget build(BuildContext context) {
+    final kit = context.colors.kit;
+    final tone = kit.accent(accent);
+    return AppSettingsAccent(
+      color: tone.color,
+      child: AppCard(
+        key: ValueKey('more.group.$id'),
         padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AppSettingsTile(
-            key: const ValueKey('profile.advanced'),
-            icon: Icons.tune_rounded,
-            label: 'sd_profile_advanced'.tr,
-            subtitle: 'sd_profile_advanced_sub'.tr,
-            trailing: AnimatedRotation(
-              turns: _open ? .5 : 0,
-              duration: AppMotion.of(context).base,
-              child: Icon(Icons.expand_more_rounded, color: context.colors.textLight),
-            ),
-            onTap: () => setState(() => _open = !_open),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.sm),
+            child: Row(children: [
+              AppIconBox(icon: icon, tone: tone),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Semantics(header: true, child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
+                  if (subtitle != null) Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                ]),
+              ),
+            ]),
           ),
-          AnimatedSize(
-            duration: AppMotion.of(context).base,
-            alignment: AlignmentDirectional.topCenter,
-            child: _open
-                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: context.colors.kit.line),
-                    ...widget.children,
-                  ])
-                : const SizedBox(width: double.infinity),
-          ),
+          Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: kit.line),
+          for (final (i, w) in rows.indexed) _Hairlined(last: i == rows.length - 1, child: w),
         ]),
-      );
+      ),
+    );
+  }
 }

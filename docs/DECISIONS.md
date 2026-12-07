@@ -6414,3 +6414,7 @@ grade match) and next_grade (the next grade of the stage in the catalog's sort o
 stage; none after the last), each with personal courses not enrolled in and store books not owned, a course / book
 only once. No grade or no interest = a soft "complete your study details" card; guests, the organization's space and
 a failed call show the catalogue alone. The whole catalogue (subjects, every course) stays under the sections.
+
+## D-2042 — The student's last tab is drawn "المزيد" and takes the join-your-university card · 2026-12-07 · accepted
+
+The student's `my_profile` tab keeps its label, which is its id, URL, kill switch (`student_tab_my_profile`), help id and the target of `AppNavigator.requestedTab`; only its drawn name changes, through the new optional `DashboardItem.titleKey` (`stu_more_title`, read by `DashboardItem.title`). The teacher's tab and the shell user menu are not renamed. The "join your university" card moved from the home to this page under the same switch (`student_home.org`): prominent over the shortcuts while the student has no membership or request, a slim row (member or pending) after them otherwise; its logic is `orgMoreOf` in `org_more_entry.dart`. The folded "إعدادات متقدمة" card is gone: five titled groups (my learning, messages and schedule, settings, account and security, help) show every row, in two balanced columns from 900 px. There is no search on this page (`AppSettingsPage` would drop the non-searchable rows).

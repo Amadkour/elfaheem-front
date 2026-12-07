@@ -1,7 +1,8 @@
-// The student's account page (redesign S-D, Stu2Profile): the plain-values view at 320x640 and 1400x900, Arabic and
-// English, text scale 1.3, folded and open "إعدادات متقدمة", and its motion parked under Reduce motion.
+// The student's More page (redesign S-D, P5-M): the plain-values view at 320x640 and 1400x900, Arabic and English,
+// text scale 1.3, with the join card in each state and five long groups, and its motion parked under Reduce motion.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/org/org_more_entry.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/profile/security_devices_card.dart';
 import 'package:flutter_education_app/features/profile/student_profile_view.dart';
@@ -14,39 +15,63 @@ const _longEn = 'A very long student name that tests the wrapping of the first c
 
 Widget _row(String label) => AppSettingsTile(icon: Icons.circle_outlined, label: label, subtitle: '$_longAr $_longEn', onTap: () {});
 
-Widget _view({bool open = false}) => SdArea(
+Widget _view({OrgMoreState state = OrgMoreState.none}) => SdArea(
       area: AppArea.me,
       child: StudentProfileView(
-        hero: StudentProfileHero(name: '$_longAr $_longEn', username: 'faisal.alanazi.long.username', onEdit: () {}),
+        hero: StudentProfileHero(
+          name: '$_longAr $_longEn',
+          username: 'faisal.alanazi.long.username',
+          role: 'طالب',
+          stats: [
+            AppHeroStat(icon: Icons.menu_book_outlined, value: '12', label: _longAr, onTap: () {}),
+            const AppHeroStat(icon: Icons.local_fire_department_outlined, value: '7', label: _longEn),
+            const AppHeroStat(icon: Icons.download_rounded, value: '30', label: 'دروس محفوظة'),
+          ],
+          onEdit: () {},
+        ),
         shortcuts: [
           for (final (i, a) in AppAccent.values.take(4).indexed)
             SdShortcut(id: '$i', accent: a, icon: Icons.star_outline_rounded, title: '$_longAr $i', meta: _longEn, onTap: () {}),
         ],
-        menuA: [for (var i = 0; i < 4; i++) _row('$_longAr $i')],
-        menuB: [for (var i = 0; i < 4; i++) _row('$_longEn $i')],
-        advanced: [for (var i = 0; i < 6; i++) _row('$_longAr $_longEn $i')],
+        org: OrgMoreCard(
+          state: state,
+          orgName: '$_longAr $_longEn',
+          orgCount: 3,
+          onTap: () {},
+        ),
+        orgProminent: state == OrgMoreState.none,
+        groups: [
+          for (var g = 0; g < 5; g++)
+            (
+              4,
+              SdMoreGroup(
+                id: 'g$g',
+                title: '$_longAr $_longEn $g',
+                subtitle: '$_longAr $_longEn',
+                icon: Icons.tune_rounded,
+                accent: AppAccent.values[g % AppAccent.values.length],
+                rows: [for (var i = 0; i < 4; i++) _row('$_longAr $g.$i')],
+              )
+            ),
+        ],
         exits: [_row('exit')],
-        advancedOpen: open,
       ),
     );
 
 void main() {
-  testWidgets('student profile view: no layout errors', (tester) async {
-    await expectNoLayoutErrors(tester, _view);
-  });
+  for (final st in OrgMoreState.values) {
+    testWidgets('student more view: no layout errors (org card ${st.name})', (tester) async {
+      await expectNoLayoutErrors(tester, () => _view(state: st));
+    });
+  }
 
-  testWidgets('student profile view: advanced open', (tester) async {
-    await expectNoLayoutErrors(tester, () => _view(open: true));
-  });
-
-  testWidgets('student profile view: the advanced card is folded unless asked', (tester) async {
+  testWidgets('student more view: every group\'s rows are on screen (no fold)', (tester) async {
     await tester.pumpWidget(layoutHost(_view(), scale: 1));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('$_longAr $_longEn 0'), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(layoutHost(_view(open: true), scale: 1));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('$_longAr $_longEn 0', skipOffstage: false), findsOneWidget);
+    for (var g = 0; g < 5; g++) {
+      expect(find.byKey(ValueKey('more.group.g$g'), skipOffstage: false), findsOneWidget);
+      expect(find.text('$_longAr $g.3', skipOffstage: false), findsOneWidget);
+    }
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -51,7 +51,7 @@ class AppConfig {
   /// the effective disable list, so each entry point disappears through the normal kill-switch mechanism.
   static const List<String> orgEntryKeys = [
     'register.organization', // "register an institution" on the login screen
-    'student_home.org', // join / my organizations card on the student home
+    'student_home.org', // join / my organizations card (on the student's More page since P5-M)
     'teacher_home_org', // same on the teacher home
     'home.org_tab', // "My organization" tab on the home screens (HomeTabsBar)
   ];
