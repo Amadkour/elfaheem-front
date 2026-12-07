@@ -57,6 +57,7 @@ void main() {
         act: (t) async {
           if (pill == 'guest_search.level') {
             await t.tap(find.byKey(const ValueKey('guest_search.subject')));
+            await t.pump();
             await t.pump(const Duration(milliseconds: 600));
             await t.tap(find.byKey(const ValueKey('guest_search.subject.1')));
             await t.tap(find.byKey(const ValueKey('guest_search.subject_done')));
@@ -96,6 +97,7 @@ void main() {
     // the sentence's mode pill opens its sheet; "remote" picks and closes it (redesign S-A2)
     await tester.ensureVisible(find.byKey(const ValueKey('guest_search.mode')));
     await tester.tap(find.byKey(const ValueKey('guest_search.mode')));
+    await tester.pump(); // the sheet's route starts, then slides in
     await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(find.byKey(const ValueKey('guest_search.mode.online')));
     await tester.pump(const Duration(milliseconds: 600));

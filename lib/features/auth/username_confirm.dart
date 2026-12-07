@@ -31,8 +31,7 @@ import '../../design/app_kit.dart' show showAppSheet;
 import '../../design/app_notice.dart';
 import '../../utils/widget/view_as_state.dart';
 import 'auth_provider.dart';
-import '../../design/app_blocks.dart';
-import '../../design/app_charts.dart' show appInk;
+import '../../design/app_area.dart' show AppAreaScope;
 import '../../design/app_tokens.dart';
 import 'auth_widgets.dart';
 import 'username.dart';
@@ -118,7 +117,7 @@ class UsernameConfirmContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
@@ -137,80 +136,70 @@ class UsernameConfirmContent extends StatelessWidget {
   Widget _choose(BuildContext context) {
     final c = context.colors;
     final idle = busy == null;
+    final ok = c.kit.ok;
+    const gap = SizedBox(height: AppSpace.md - AppSpace.hair);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const AuthMark(icon: Icons.alternate_email_rounded, size: AppTouch.min),
-            const Spacer(),
-            IconButton(
-              tooltip: 'username_confirm_later'.tr,
-              onPressed: idle ? onLater : null,
-              style: IconButton.styleFrom(
-                backgroundColor: c.cardBg,
-                side: BorderSide(color: c.divider, width: AppBorder.hairline),
-                shape: RoundedRectangleBorder(borderRadius: AppRadius.chipAll),
-              ),
-              icon: Icon(Icons.close_rounded, color: c.textDark, size: AppIconSize.md),
-            ),
-          ],
+        // the sheet's head: its name and a round close over a hairline
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.ml, AppSpace.xxs, AppSpace.sm, AppSpace.sm),
+          child: Row(children: [
+            Expanded(child: Text('username_label'.tr, style: AppType.heading(context, optical: 18, sans: 17))),
+            AuthSheetClose(onTap: idle ? (onLater ?? () {}) : () {}),
+          ]),
         ),
-        const SizedBox(height: AppSpace.sm),
-        Semantics(
-          header: true,
-          child: Text('username_confirm_title'.tr, style: AppType.pageTitle(context)),
-        ),
-        const SizedBox(height: AppSpace.sm),
-        Text('username_confirm_note'.tr, style: AppType.body(context).copyWith(height: 1.55)),
-        const SizedBox(height: AppSpace.md),
-        _HandleCard(username: username),
-        const SizedBox(height: AppSpace.md),
-        AuthButton(
-          label: 'username_confirm_keep'.tr,
-          icon: Icons.check_rounded,
-          iconBefore: true,
-          loading: busy == UsernameConfirmAction.keep,
-          enabled: idle,
-          onPressed: onKeep,
-        ),
-        const SizedBox(height: AppSpace.sm),
-        // the two other choices side by side, equal weight (each label may take two lines)
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: AuthTextAction(
-                  icon: Icons.edit_rounded,
-                  label: 'username_confirm_change'.tr,
-                  onTap: idle ? onChange : null,
+        Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.ml, AppSpace.lg, AppSpace.ml, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Center(
+              child: ExcludeSemantics(
+                child: Container(
+                  width: _mark,
+                  height: _mark,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: ok.tint),
+                  child: Icon(Icons.check_circle_outline_rounded, size: _mark * .8, color: ok.color),
                 ),
               ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(child: _RemoveAction(busy: busy == UsernameConfirmAction.remove, onTap: idle ? onRemove : null)),
-            ],
-          ),
-        ),
-        if (error != null) ...[const SizedBox(height: AppSpace.sm), _ErrorLine(error!)],
-        const SizedBox(height: AppSpace.xs),
-        Center(
-          child: TextButton(
-            onPressed: idle ? onLater : null,
-            style: TextButton.styleFrom(minimumSize: const Size(48, 44), foregroundColor: c.textMedium),
-            child: Text('username_confirm_later'.tr, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textMedium)),
-          ),
+            ),
+            gap,
+            Semantics(
+              header: true,
+              child: Text('username_confirm_title'.tr,
+                  textAlign: TextAlign.center, style: AppType.heading(context, optical: 22, sans: 20)),
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Text('username_confirm_note'.tr,
+                textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.6)),
+            gap,
+            _HandleCard(username: username),
+            gap,
+            AuthButton(
+              label: 'username_confirm_keep'.tr,
+              loading: busy == UsernameConfirmAction.keep,
+              enabled: idle,
+              onPressed: onKeep,
+            ),
+            if (error != null) ...[gap, AuthAlert(text: error!)],
+            const SizedBox(height: AppSpace.xxs),
+            AuthLinks(links: [
+              AuthLink(label: 'username_confirm_change'.tr, onTap: idle ? onChange : null),
+              AuthLink(label: 'username_confirm_remove'.tr, onTap: idle ? onRemove : null, color: c.textMedium),
+            ]),
+          ]),
         ),
       ],
     );
   }
 
+  static const double _mark = 96;
+
   Widget _change(BuildContext context) {
     final c = context.colors;
     final idle = busy == null;
-    return Column(
+    return Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.ml), child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -228,21 +217,20 @@ class UsernameConfirmContent extends StatelessWidget {
         ),
         const SizedBox(height: AppSpace.md),
         ?changeField,
-        if (error != null) ...[const SizedBox(height: AppSpace.sm), _ErrorLine(error!)],
+        if (error != null) ...[const SizedBox(height: AppSpace.sm), AuthAlert(text: error!)],
         const SizedBox(height: AppSpace.md),
         AuthButton(
           label: 'username_confirm_save'.tr,
-          icon: Icons.check_rounded,
-          iconBefore: true,
           loading: busy == UsernameConfirmAction.change,
           enabled: idle && canSave,
           onPressed: onSave,
         ),
       ],
-    );
+    ));
   }
 }
 
+/// The handle in a dashed box of the area's tint (`.a1-user`).
 class _HandleCard extends StatelessWidget {
   const _HandleCard({required this.username});
 
@@ -250,105 +238,21 @@ class _HandleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // the handle is the sheet's one memorable line: ink on the peach block tint (no brand wash)
-    final tone = AppBlockColors.of(context, AppBlockTone.peach);
-    final ink = tone.ink;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-      decoration: BoxDecoration(
-        color: tone.surface,
-        borderRadius: AppRadius.cardAll,
-        border: tone.border == null ? null : Border.all(color: tone.border!, width: AppBorder.hairline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('username_confirm_current'.tr, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: tone.muted)),
-          const SizedBox(height: AppSpace.xxs),
-          // a handle always reads left to right, also inside Arabic
-          Text(
-            '@$username',
-            textDirection: TextDirection.ltr,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppType.section(context).copyWith(color: ink),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RemoveAction extends StatelessWidget {
-  const _RemoveAction({required this.busy, this.onTap});
-
-  final bool busy;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    // the kit's danger outline: paper, a danger hairline, the danger's readable ink (a twin of AuthTextAction)
-    final ink = appInk(context, c.danger);
-    return Material(
-      color: c.cardBg,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.controlAll,
-        side: BorderSide(color: c.danger.withValues(alpha: 0.45), width: AppBorder.hairline),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppTouch.min),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (busy)
-                  SizedBox(width: AppIconSize.sm, height: AppIconSize.sm, child: CircularProgressIndicator(strokeWidth: 2, color: ink))
-                else
-                  Icon(Icons.person_remove_outlined, size: AppIconSize.sm, color: ink),
-                const SizedBox(width: AppSpace.xs),
-                Flexible(
-                  child: Text(
-                    'username_confirm_remove'.tr,
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: ink, height: 1.25),
-                  ),
-                ),
-              ],
-            ),
-          ),
+    final set = AppAreaScope.of(context);
+    return AuthDashedBox(
+      child: Container(
+        constraints: const BoxConstraints(minHeight: AppTouch.primary + AppSpace.xxs),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+        // a handle always reads left to right, also inside Arabic
+        child: Text(
+          '@$username',
+          textDirection: TextDirection.ltr,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppType.heading(context, optical: 21, sans: 20).copyWith(color: set.ink),
         ),
-      ),
-    );
-  }
-}
-
-class _ErrorLine extends StatelessWidget {
-  const _ErrorLine(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Semantics(
-      liveRegion: true,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Icon(Icons.error_outline_rounded, size: 16, color: c.danger),
-          ),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(child: Text(text, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.danger, height: 1.45))),
-        ],
       ),
     );
   }

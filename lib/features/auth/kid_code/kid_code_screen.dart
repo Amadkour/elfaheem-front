@@ -19,7 +19,6 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_area.dart';
-import 'package:flutter_education_app/design/app_charts.dart' show appInk;
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
@@ -136,7 +135,7 @@ class _KidCodeScreenState extends State<KidCodeScreen> {
   @override
   Widget build(BuildContext context) {
     final (title, sub, glyph, tone) = switch (_step) {
-      KidCodeStep.enter => ('sa_kid_enter_title'.tr, 'sa_kid_enter_sub'.tr, Icons.key_rounded, null),
+      KidCodeStep.enter => ('sa_kid_enter_title'.tr, 'sa_kid_enter_sub'.tr, Icons.key_outlined, null),
       KidCodeStep.found => ('sa_kid_found_title'.tr, 'sa_kid_found_sub'.tr, null, null),
       KidCodeStep.pass => (
           'sa_kid_pass_title'.tr,
@@ -155,6 +154,7 @@ class _KidCodeScreenState extends State<KidCodeScreen> {
         kicker: 'sa_kid_kicker'.tr,
         heroTitle: 'sa_kid_hero'.tr,
         squiggle: 'sa_kid_squiggle'.tr,
+        heroSubtitle: 'su_kid_hero_sub'.tr,
         title: title,
         subtitle: sub,
         glyph: glyph,
@@ -211,7 +211,7 @@ class KidCodeEnterView extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         boxes,
-        const SizedBox(height: AppSpace.md),
+        const SizedBox(height: AppSpace.sm),
         AnimatedSwitcher(
           duration: AppMotion.of(context).fast,
           child: Text(
@@ -220,11 +220,12 @@ class KidCodeEnterView extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppType.label(context).copyWith(
               color: error != null ? c.kit.error.ink : c.textMedium,
-              fontWeight: error != null ? FontWeight.w600 : null,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
-        const SizedBox(height: AppSpace.lg),
+        SizedBox(height: authGap(context)),
         ListenableBuilder(
           listenable: controller,
           builder: (context, _) => AuthButton(
@@ -234,34 +235,10 @@ class KidCodeEnterView extends StatelessWidget {
           ),
         ),
         if (onBack != null) ...[
-          const SizedBox(height: AppSpace.xs),
-          _CardLink(label: 'sa_kid_back_login'.tr, onTap: onBack!),
+          const SizedBox(height: AppSpace.xxs),
+          AuthLinks(links: [AuthLink(label: 'sa_kid_back_login'.tr, onTap: onBack)]),
         ],
       ],
-    );
-  }
-}
-
-/// A centred link in the area's ink (48 dp).
-class _CardLink extends StatelessWidget {
-  const _CardLink({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = appInk(context, AppAreaScope.of(context).ink);
-    return Center(
-      child: TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          minimumSize: const Size(AppTouch.min, AppTouch.min),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-          foregroundColor: ink,
-        ),
-        child: Text(label, textAlign: TextAlign.center, style: AppType.bodyStrong(context).copyWith(color: ink)),
-      ),
     );
   }
 }
@@ -269,7 +246,10 @@ class _CardLink extends StatelessWidget {
 /// Six digit boxes in two groups of three. One invisible field under them takes the typing (paste, autofill, the
 /// number pad); Arabic-Indic digits are accepted.
 class KidCodeBoxes extends StatefulWidget {
-  const KidCodeBoxes({super.key, required this.controller, this.error = false, this.onCompleted, this.autofocus = true});
+  const KidCodeBoxes({super.key, required this.controller, this.error = false, this.onCompleted, this.autofocus = true, this.split = true});
+
+  /// Two groups of three (the parent's code); false = six in one row (the authenticator's).
+  final bool split;
 
   final TextEditingController controller;
   final bool error;
@@ -301,10 +281,9 @@ class _KidCodeBoxesState extends State<KidCodeBoxes> {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
-      const gap = AppSpace.xs;
-      const groupGap = AppSpace.md;
-      final w = ((box.maxWidth - 4 * gap - groupGap) / 6).clamp(0.0, AppTouch.primary);
-      final h = AppTouch.primary + AppSpace.xxs;
+      final gap = AuthOtpBox.gapOf(context);
+      final groupGap = widget.split ? gap + AppSpace.md - AppSpace.hair : gap;
+      final w = ((box.maxWidth - 4 * gap - groupGap) / 6).clamp(0.0, AuthOtpBox.sizeOf(context).width);
       return ListenableBuilder(
         listenable: widget.controller,
         builder: (context, _) {
@@ -314,11 +293,10 @@ class _KidCodeBoxesState extends State<KidCodeBoxes> {
             textDirection: TextDirection.ltr,
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               for (var i = 0; i < 6; i++) ...[
-                if (i == 3) const SizedBox(width: groupGap) else if (i > 0) const SizedBox(width: gap),
+                if (i == 3) SizedBox(width: groupGap) else if (i > 0) SizedBox(width: gap),
                 SizedBox(
                   width: w,
                   child: AuthOtpBox(
-                    height: h,
                     error: widget.error,
                     filled: i < digits.length,
                     focused: _focus.hasFocus && i == digits.length.clamp(0, 5),
@@ -399,7 +377,7 @@ class KidCodeFoundView extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(AppSpace.md),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.cardWide),
+              borderRadius: BorderRadius.circular(AppRadius.card + AppSpace.hair),
               border: Border.all(color: set.a, width: AppBorder.focus),
               gradient: LinearGradient(
                 begin: AlignmentDirectional.centerStart,
@@ -410,8 +388,8 @@ class KidCodeFoundView extends StatelessWidget {
             child: Row(children: [
               ExcludeSemantics(
                 child: Container(
-                  width: AppTouch.primary + AppSpace.xs,
-                  height: AppTouch.primary + AppSpace.xs,
+                  width: AppTouch.primary + AppSpace.xxs + AppSpace.hair,
+                  height: AppTouch.primary + AppSpace.xxs + AppSpace.hair,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(shape: BoxShape.circle, gradient: set.button),
                   child: Text(account.initial, style: AppType.headline(context).copyWith(color: set.btnFg)),
@@ -420,7 +398,7 @@ class KidCodeFoundView extends StatelessWidget {
               const SizedBox(width: AppSpace.md),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(account.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+                  Text(account.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.heading(context, optical: 18, sans: 17)),
                   if (account.grade.isNotEmpty) ...[
                     const SizedBox(height: AppSpace.xxs),
                     Text(account.grade, style: AppType.label(context).copyWith(color: c.textMedium)),
@@ -445,19 +423,19 @@ class KidCodeFoundView extends StatelessWidget {
               const SizedBox(width: AppSpace.sm),
               ExcludeSemantics(
                 child: Container(
-                  width: AppIconSize.xl,
-                  height: AppIconSize.xl,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: set.ink),
-                  child: Icon(Icons.check_rounded, size: AppIconSize.md, color: c.cardBg),
+                  width: AppIconSize.lg + AppSpace.hair,
+                  height: AppIconSize.lg + AppSpace.hair,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: set.a),
+                  child: Icon(Icons.check_rounded, size: AppIconSize.sm, color: set.btnFg),
                 ),
               ),
             ]),
           ),
         ),
-        const SizedBox(height: AppSpace.lg),
+        SizedBox(height: authGap(context)),
         AuthButton(label: 'sa_kid_yes'.tr, onPressed: onYes),
-        const SizedBox(height: AppSpace.xs),
-        _CardLink(label: 'sa_kid_not_me'.tr, onTap: onNo),
+        const SizedBox(height: AppSpace.xxs),
+        AuthLinks(links: [AuthLink(label: 'sa_kid_not_me'.tr, onTap: onNo)]),
       ],
     );
   }
@@ -499,7 +477,7 @@ class KidCodePassView extends StatelessWidget {
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => onSubmit(),
           ),
-          const SizedBox(height: AppSpace.sm),
+          SizedBox(height: authGap(context)),
           ListenableBuilder(
             listenable: controller,
             builder: (context, _) {
@@ -518,10 +496,10 @@ class KidCodePassView extends StatelessWidget {
             },
           ),
           if (error != null) ...[
-            const SizedBox(height: AppSpace.sm),
-            Text(error!, style: AppType.label(context).copyWith(color: c.kit.error.ink, fontWeight: FontWeight.w600)),
+            SizedBox(height: authGap(context)),
+            AuthAlert(text: error!),
           ],
-          const SizedBox(height: AppSpace.lg),
+          SizedBox(height: authGap(context)),
           ListenableBuilder(
             listenable: controller,
             builder: (context, _) => AuthButton(
@@ -563,21 +541,21 @@ class KidCodeEntryTile extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
             child: Row(children: [
               Container(
-                width: AppTouch.min + AppSpace.xs,
-                height: AppTouch.min + AppSpace.xxs,
-                decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.nav)),
-                child: Icon(Icons.key_rounded, size: AppIconSize.lg, color: set.ink),
+                width: AppDashSize.glyph,
+                height: AppDashSize.glyph,
+                decoration: BoxDecoration(color: c.cardBg, borderRadius: AppRadius.controlAll),
+                child: Icon(Icons.key_outlined, size: AppIconSize.md, color: set.ink),
               ),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text('sa_kid_entry_title'.tr, style: AppType.tileTitle(context)),
-                  const SizedBox(height: AppSpace.xxs),
+                  Text('sa_kid_entry_title'.tr, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: AppSpace.hair),
                   Text('sa_kid_entry_sub'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
                 ]),
               ),
               const SizedBox(width: AppSpace.xs),
-              Icon(Icons.chevron_right_rounded, size: AppIconSize.lg, color: set.ink),
+              Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: set.ink),
             ]),
           ),
         ),

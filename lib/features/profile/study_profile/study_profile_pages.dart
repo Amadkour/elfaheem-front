@@ -160,18 +160,21 @@ class _StudyProfileStepPageState extends State<StudyProfileStepPage> {
     // redesign (Stu1Auth?screen=study, S-A row 16): the auth hero, the card's one question
     return AuthScaffold(
       kicker: t('خطوة صغيرة', 'One small step'),
-      heroTitle: t('خلّنا نعرفك أكثر', 'Let us get to know you'),
+      heroTitle: t('دعنا نعرفك أكثر', 'Let us get to know you'),
       squiggle: t('نعرفك', 'know'),
-      title: t('سؤالين ونرتّب لك', "Two questions and you're set"),
-      subtitle: null,
+      heroSubtitle: 'su_study_hero_sub'.tr,
+      title: 'su_study_title'.tr,
+      header: false, // the step bar sits above the heading
       pageKey: const ValueKey('register.study'),
-      maxWidth: 640,
+      maxWidth: kAuthCardWide,
       builder: (context, isWide) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // step 2 of 3 (the form is 1, the verification 3); "skip" sends the stage and grade alone
           AuthStepProgress(step: 2, of: 3, onSkip: _skip),
-          AppSpace.gapLg,
+          const SizedBox(height: AppSpace.xxs),
+          Semantics(header: true, child: Text('su_study_title'.tr, style: authTitle(context))),
+          SizedBox(height: authGap(context)),
           StudyProfileForm(
             value: _value,
             required: _required,
@@ -187,7 +190,7 @@ class _StudyProfileStepPageState extends State<StudyProfileStepPage> {
               widget.onChanged?.call(v);
             },
           ),
-          AppSpace.gapLg,
+          SizedBox(height: authGap(context)),
           ValueListenableBuilder<bool>(
             valueListenable: widget.busy,
             builder: (context, busy, _) => AuthButton(

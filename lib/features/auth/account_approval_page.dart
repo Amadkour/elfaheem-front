@@ -31,7 +31,7 @@ import '../profile/about/about_and_terms_screen.dart' show AboutScreen;
 import 'account_fee_page.dart' show AccountFeePage;
 import 'auth_provider.dart';
 import 'auth_shell.dart';
-import 'auth_widgets.dart' show AuthButton;
+import 'auth_widgets.dart' show AuthAlert, AuthButton, AuthLink, AuthLinks, IconTextField;
 
 class AccountApprovalPage extends StatefulWidget {
   const AccountApprovalPage({super.key});
@@ -52,6 +52,10 @@ class _AccountApprovalPageState extends State<AccountApprovalPage> with WidgetsB
   bool _left = false;
   StreamSubscription<LiveEvent>? _sub;
 
+  /// When the account was made and when it was turned down; null while the server does not say.
+  DateTime? _signedAt, _decidedAt;
+  final _name = TextEditingController(), _phone = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -68,6 +72,8 @@ class _AccountApprovalPageState extends State<AccountApprovalPage> with WidgetsB
     WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
     LiveEventsClient.instance.release();
+    _name.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
@@ -90,6 +96,10 @@ class _AccountApprovalPageState extends State<AccountApprovalPage> with WidgetsB
     if (state != 'pending' && state != 'rejected') return _goHome();
     setState(() {
       _s = a;
+      _signedAt = DateTime.tryParse('${a['signed_at'] ?? me['created_at'] ?? ''}');
+      _decidedAt = DateTime.tryParse('${a['decided_at'] ?? ''}');
+      _name.text = '${me['name'] ?? ''}';
+      _phone.text = '${me['phone'] ?? ''}';
       _error = null;
     });
   }
@@ -122,6 +132,26 @@ class _AccountApprovalPageState extends State<AccountApprovalPage> with WidgetsB
     nav.pushNamedAndRemoveUntil('/login', (_) => false);
   }
 
+  /// A server that takes corrected details again says so (`can_resubmit`): the name and the phone, then back to waiting.
+  Future<void> _edit() async {
+    final sent = await showAppSheet<bool>(
+      context,
+      (ctx) => ApprovalEditSheet(
+        name: _name,
+        phone: _phone,
+        onSend: () async {
+          final r = await orgCall(
+              () => ApiClient().post('/api/v1/auth/me/resubmit', body: {'name': _name.text.trim(), 'phone': _phone.text.trim()}),
+              quiet: true);
+          if (!r.ok) return orgErrorText(r.error!);
+          if (ctx.mounted) Navigator.of(ctx).pop(true);
+          return null;
+        },
+      ),
+    );
+    if (sent == true && mounted) _load();
+  }
+
   void _contact() =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen(canAsk: false)));
 
@@ -136,10 +166,12 @@ class _AccountApprovalPageState extends State<AccountApprovalPage> with WidgetsB
           kicker: rejected ? 'sa_appr_kicker_rejected'.tr : 'sa_appr_kicker'.tr,
           heroTitle: rejected ? 'sa_appr_hero_rejected'.tr : 'sa_appr_hero'.tr,
           squiggle: rejected ? 'sa_appr_squiggle_rejected'.tr : 'sa_appr_squiggle'.tr,
-          glyph: rejected ? Icons.edit_note_rounded : Icons.hourglass_top_rounded,
-          glyphTone: rejected ? context.colors.kit.accent(AppAccent.pink) : null,
+          heroSubtitle: 'su_appr_hero_sub'.tr,
+          glyph: rejected ? Icons.edit_outlined : Icons.hourglass_empty_rounded,
+          glyphTone: rejected ? context.colors.kit.live : null,
+          glyphTo: rejected ? Color.lerp(context.colors.kit.live.color, context.colors.kit.live.ink, .35) : null,
           title: rejected ? 'sa_appr_title_rejected'.tr : 'sa_appr_title'.tr,
-          subtitle: rejected ? 'sa_appr_sub_rejected'.tr : 'sa_appr_sub'.tr,
+          subtitle: rejected ? (_s?['can_resubmit'] == true ? 'su_appr_sub_edit' : 'sa_appr_sub_rejected').tr : 'sa_appr_sub'.tr,
           actions: (onHero) => AuthSwitches(onHero: onHero),
           body: (context, wide) => _s == null
               ? (_error != null
@@ -154,6 +186,9 @@ class _AccountApprovalPageState extends State<AccountApprovalPage> with WidgetsB
                   reason: _s!['reason'] as String?,
                   paidFirst: _s!['mode'] == 'paid_approval',
                   checking: _checking,
+                  signedAt: _signedAt,
+                  decidedAt: _decidedAt,
+                  onEdit: rejected && _s!['can_resubmit'] == true ? _edit : null,
                   onCheck: _load,
                   onContact: _contact,
                   onSignOut: _signOut,
@@ -181,6 +216,12 @@ class AccountApprovalView extends StatelessWidget {
   /// Browse the courses while waiting; null = no link.
   final VoidCallback? onBrowse;
 
+  /// Correct the details and send them again (turned down); null = the server takes no second try, so "contact us" leads.
+  final VoidCallback? onEdit;
+
+  /// When the account was made / turned down, under its step; null = no date line.
+  final DateTime? signedAt, decidedAt;
+
   const AccountApprovalView({
     super.key,
     required this.rejected,
@@ -191,67 +232,109 @@ class AccountApprovalView extends StatelessWidget {
     required this.onContact,
     required this.onSignOut,
     this.onBrowse,
+    this.onEdit,
+    this.signedAt,
+    this.decidedAt,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final why = (reason ?? '').trim();
-    final ink = AppAreaScope.of(context).ink;
-    Widget link(String key, String label, VoidCallback? onTap, Color color) => TextButton(
-          key: ValueKey(key),
-          onPressed: onTap,
-          style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), foregroundColor: color),
-          child: Text(label, style: AppType.bodyStrong(context).copyWith(color: color)),
-        );
+    final gap = SizedBox(height: authGap(context));
+    String? day(DateTime? d) => d == null ? null : AppTime.date(d, pattern: 'EEEE d MMMM');
+    final (key, label, act) = rejected
+        ? (onEdit != null
+            ? ('account_approval.edit', 'su_appr_edit'.tr, onEdit)
+            : ('account_approval.contact', 'sa_appr_contact'.tr, onContact))
+        : (onBrowse != null
+            ? ('account_approval.browse', 'sa_appr_browse'.tr, onBrowse)
+            : ('account_approval.check', 'sa_appr_check'.tr, onCheck));
     return Column(
       key: const ValueKey('account_approval.card'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         if (rejected && why.isNotEmpty) ...[
-          AppBanner(
-            key: const ValueKey('account_approval.reason'),
-            icon: Icons.info_outline_rounded,
-            color: c.danger,
-            text: t('السبب: $why', 'Reason: $why'),
-          ),
-          AppSpace.gapMd,
+          AuthAlert(key: const ValueKey('account_approval.reason'), text: why),
+          gap,
         ],
         // the steps as one quiet path (Stu1Auth approval): done in green, now in gold with a halo, soon in grey
         Column(mainAxisSize: MainAxisSize.min, children: [
           if (paidFirst) ApprovalStep(title: 'sa_appr_step_paid'.tr, state: ApprovalStepState.done),
-          ApprovalStep(title: 'sa_appr_step_signed'.tr, state: ApprovalStepState.done),
+          ApprovalStep(title: 'sa_appr_step_signed'.tr, subtitle: day(signedAt), state: ApprovalStepState.done),
           ApprovalStep(
-            title: rejected ? 'sa_appr_step_fix'.tr : 'sa_appr_step_review'.tr,
-            subtitle: 'sa_appr_now'.tr,
+            title: rejected ? 'su_appr_step_reviewed'.tr : 'sa_appr_step_review'.tr,
+            subtitle: rejected ? day(decidedAt) : 'sa_appr_now'.tr,
             state: rejected ? ApprovalStepState.warn : ApprovalStepState.now,
           ),
-          ApprovalStep(title: 'sa_appr_step_open'.tr, subtitle: 'sa_appr_soon'.tr, last: true),
+          ApprovalStep(title: 'sa_appr_step_open'.tr, subtitle: rejected ? 'su_appr_after_fix'.tr : 'sa_appr_soon'.tr, last: true),
         ]),
-        AppSpace.gapLg,
-        // ONE button: browse the courses while waiting (the design); "check now" when there is nothing to browse
-        if (onBrowse != null)
-          KeyedSubtree(
-            key: const ValueKey('account_approval.browse'),
-            child: AuthButton(label: 'sa_appr_browse'.tr, onPressed: onBrowse),
-          )
-        else
-          KeyedSubtree(
-            key: const ValueKey('account_approval.check'),
-            child: AuthButton(label: 'sa_appr_check'.tr, loading: checking, onPressed: onCheck),
-          ),
-        AppSpace.gapXs,
-        Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          if (onBrowse != null) ...[
-            link('account_approval.check', checking ? 'sa_appr_checking'.tr : 'sa_appr_check'.tr, checking ? null : onCheck, ink),
-            ExcludeSemantics(child: Text('•', style: AppType.meta(context).copyWith(color: c.textLight))),
-          ],
-          link('account_approval.contact', 'sa_appr_contact'.tr, onContact, ink),
-          ExcludeSemantics(child: Text('•', style: AppType.meta(context).copyWith(color: c.textLight))),
-          link('account_approval.sign_out', 'sa_appr_sign_out'.tr, onSignOut, c.kit.error.ink),
+        gap,
+        KeyedSubtree(
+          key: ValueKey(key),
+          child: AuthButton(label: label, loading: key == 'account_approval.check' && checking, onPressed: act),
+        ),
+        const SizedBox(height: AppSpace.xxs),
+        AuthLinks(links: [
+          if (key != 'account_approval.check')
+            AuthLink(
+                key: const ValueKey('account_approval.check'),
+                label: checking ? 'sa_appr_checking'.tr : 'sa_appr_check'.tr,
+                onTap: checking ? null : onCheck),
+          if (key != 'account_approval.contact')
+            AuthLink(key: const ValueKey('account_approval.contact'), label: 'sa_appr_contact'.tr, onTap: onContact),
+          AuthLink(
+              key: const ValueKey('account_approval.sign_out'),
+              label: 'sa_appr_sign_out'.tr,
+              onTap: onSignOut,
+              color: c.kit.error.ink),
         ]),
       ],
+    );
+  }
+}
+
+/// The turned-down account's details to correct: the name and the phone. [onSend] answers an error text or null.
+class ApprovalEditSheet extends StatefulWidget {
+  const ApprovalEditSheet({super.key, required this.name, required this.phone, required this.onSend});
+
+  final TextEditingController name, phone;
+  final Future<String?> Function() onSend;
+
+  @override
+  State<ApprovalEditSheet> createState() => _ApprovalEditSheetState();
+}
+
+class _ApprovalEditSheetState extends State<ApprovalEditSheet> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _send() async {
+    setState(() => _busy = true);
+    final e = await widget.onSend();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = e;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gap = SizedBox(height: authGap(context));
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(AppSpace.ml, AppSpace.xs, AppSpace.ml, AppSpace.lg),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        AppSheetHeader('su_appr_edit'.tr),
+        IconTextField(controller: widget.name, label: 'full_name'.tr, icon: Icons.person_outline_rounded),
+        gap,
+        IconTextField(
+            controller: widget.phone, label: 'phone'.tr, icon: Icons.phone_outlined, keyboard: TextInputType.phone),
+        if (_error != null) ...[gap, AuthAlert(text: _error!)],
+        gap,
+        AuthButton(label: 'su_appr_resend'.tr, loading: _busy, onPressed: _send),
+      ]),
     );
   }
 }
@@ -270,6 +353,8 @@ class ApprovalStep extends StatelessWidget {
   /// The last step draws no line under it.
   final bool last;
 
+  static const double _marker = 30;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -281,19 +366,19 @@ class ApprovalStep extends StatelessWidget {
     };
     final lit = state != ApprovalStepState.soon;
     final dot = Container(
-      width: AppTouch.min - AppSpace.sm,
-      height: AppTouch.min - AppSpace.sm,
+      width: _marker,
+      height: _marker,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: lit ? k.color : c.divider,
+        color: lit ? k.color : c.kit.fieldEdge,
         shape: BoxShape.circle,
-        border: state == ApprovalStepState.now || state == ApprovalStepState.warn
+        border: state == ApprovalStepState.now
             ? Border.all(color: k.tint, width: AppSpace.xxs + AppBorder.hairline, strokeAlign: BorderSide.strokeAlignOutside)
             : null,
       ),
       child: switch (state) {
         ApprovalStepState.done => Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero),
-        ApprovalStepState.warn => Icon(Icons.priority_high_rounded, size: AppIconSize.sm, color: c.onHero),
+        ApprovalStepState.warn => Icon(Icons.close_rounded, size: AppIconSize.sm, color: c.onHero),
         _ => null,
       },
     );
@@ -302,21 +387,18 @@ class ApprovalStep extends StatelessWidget {
       child: ExcludeSemantics(
         child: ConstrainedBox(
           // a step is never shorter than its marker and a visible stretch of line
-          constraints: BoxConstraints(minHeight: last ? 0 : AppTouch.min + AppSpace.lg),
+          constraints: BoxConstraints(minHeight: last ? 0 : AppTouch.primary + AppSpace.xxs),
           child: IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SizedBox(
-              width: AppTouch.min,
+              width: _marker,
               child: Column(children: [
                 dot,
                 if (!last)
                   Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-                      child: Container(
-                        width: AppBorder.strong,
-                        color: state == ApprovalStepState.done ? k.color : c.divider,
-                      ),
+                    child: Container(
+                      width: AppBorder.focus,
+                      color: state == ApprovalStepState.done ? k.color : c.kit.fieldEdge,
                     ),
                   ),
               ]),
@@ -324,11 +406,10 @@ class ApprovalStep extends StatelessWidget {
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Padding(
-                padding: EdgeInsets.only(bottom: last ? 0 : AppSpace.md),
+                padding: EdgeInsets.only(bottom: last ? 0 : AppSpace.xs),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(title, style: AppType.bodyStrong(context)),
+                  Text(title, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700, height: 1.4)),
                   if (subtitle != null) ...[
-                    const SizedBox(height: AppSpace.xxs),
                     Text(subtitle!, style: AppType.meta(context).copyWith(color: c.textMedium)),
                   ],
                 ]),

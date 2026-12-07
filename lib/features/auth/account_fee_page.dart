@@ -25,10 +25,20 @@ import 'package:provider/provider.dart';
 
 import '../admin/admin_common.dart' show asMap, asMapList, t;
 import '../../core/app_digits.dart';
+import '../../core/app_time.dart';
 import '../org/org_creation_fee.dart' show money, showFeeTransferSheet;
 import '../org/org_v3.dart' show OrgCall, orgCall, orgErrorText;
 import 'auth_provider.dart';
+import 'auth_gate.dart';
 import 'auth_shell.dart';
+import 'auth_widgets.dart' show AuthAlert, AuthGhostButton, AuthLink, AuthLinks;
+
+/// The currency as the reader says it ("جنيه"), the code in English.
+String _currency(Object? code) {
+  final c = '${code ?? ''}'.trim().toUpperCase();
+  if (AppConfig.lang != 'ar') return c;
+  return switch (c) { 'EGP' => 'جنيه', 'SAR' => 'ريال', 'AED' => 'درهم', _ => c };
+}
 
 const accountFeePath = '/api/v1/account-fee';
 
@@ -138,6 +148,24 @@ class _AccountFeePageState extends State<AccountFeePage> with WidgetsBindingObse
 
   @override
   Widget build(BuildContext context) {
+    final gate = _s == null ? context.read<MyAuthProvider>().isParent : '${_s!['role']}' == 'parent';
+    if (gate) {
+      return PopScope(
+        canPop: false,
+        child: BasePage(
+          child: AuthGateLayout(
+            showBack: false,
+            barTitle: 'su_pfee_bar'.tr,
+            barLine: 'su_pfee_line'.tr,
+            kicker: 'su_pfee_kicker'.tr,
+            title: 'sa_fee_title'.tr,
+            subtitle: 'su_pfee_hero_sub'.tr,
+            actions: const AuthSwitches(onHero: false),
+            body: (context, wide) => _content(gate: true),
+          ),
+        ),
+      );
+    }
     return PopScope(
       canPop: false,
       child: BasePage(
@@ -146,31 +174,32 @@ class _AccountFeePageState extends State<AccountFeePage> with WidgetsBindingObse
           kicker: 'sa_fee_kicker'.tr,
           heroTitle: 'sa_fee_hero'.tr,
           squiggle: 'sa_fee_squiggle'.tr,
+          heroSubtitle: 'su_fee_hero_sub'.tr,
           title: 'sa_fee_title'.tr,
           subtitle: 'sa_fee_sub'.tr,
           actions: (onHero) => AuthSwitches(onHero: onHero),
-          body: (context, wide) => _s == null
-              ? (_error != null
-                  ? AppErrorState(
-                      title: t('تعذّر تحميل رسوم الحساب', 'Could not load the account fee'),
-                      message: _error,
-                      onRetry: _load,
-                      compact: true)
-                  : const AppListSkeleton(items: 2))
-              : AccountFeeView(
-                  status: _s!,
-                  method: _method,
-                  busy: _busy,
-                  onMethod: (m) => setState(() => _method = m),
-                  onPayCard: _payCard,
-                  onPayTransfer: _payTransfer,
-                  onCheck: _load,
-                  onSignOut: _signOut,
-                ),
+          body: (context, wide) => _content(),
         ),
       ),
     );
   }
+
+  Widget _content({bool gate = false}) => _s == null
+      ? (_error != null
+          ? AppErrorState(
+              title: t('تعذّر تحميل رسوم الحساب', 'Could not load the account fee'), message: _error, onRetry: _load, compact: true)
+          : const AppListSkeleton(items: 2))
+      : AccountFeeView(
+          gate: gate,
+          status: _s!,
+          method: _method,
+          busy: _busy,
+          onMethod: (m) => setState(() => _method = m),
+          onPayCard: _payCard,
+          onPayTransfer: _payTransfer,
+          onCheck: _load,
+          onSignOut: _signOut,
+        );
 }
 
 /// The page's content from plain values (what the layout harness tests): the price on the area's dark card with
@@ -182,8 +211,12 @@ class AccountFeeView extends StatelessWidget {
   final ValueChanged<String> onMethod;
   final VoidCallback onPayCard, onPayTransfer, onCheck, onSignOut;
 
+  /// The parent's page (Pa2Gate `screen=fee` / `feepending`): the price with what it opens, the ways as glyph tiles.
+  final bool gate;
+
   const AccountFeeView({
     super.key,
+    this.gate = false,
     required this.status,
     required this.method,
     required this.busy,
@@ -197,99 +230,357 @@ class AccountFeeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final price = appDigits(money(status['amount'], '${status['currency'] ?? ''}'));
+    final price = appDigits(money(status['amount'], _currency(status['currency'])));
     final p = asMap(status['payment']);
     final st = '${p['status'] ?? ''}';
     final methods = asMapList(status['methods']);
     final isCard = methods.any((m) => m['id'] == method && m['kind'] == 'card');
-    final ink = AppAreaScope.of(context).ink;
-    Widget link(String key, String label, VoidCallback onTap, Color color) => TextButton(
-          key: ValueKey(key),
-          onPressed: onTap,
-          style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), foregroundColor: color),
-          child: Text(label, style: AppType.bodyStrong(context).copyWith(color: color)),
-        );
+    final gap = SizedBox(height: authGap(context));
+    if (gate) return _gateView(context, price, p, st, methods, isCard);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       // the price on the area's dark card, the "one time" tag slapped on it
-      AppCard(
-        variant: AppCardVariant.dark,
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('sa_fee_label'.tr, style: AppType.label(context).copyWith(color: c.onHeroMuted)),
-              const SizedBox(height: AppSpace.xs),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(price,
-                    key: const ValueKey('account_fee.price'), style: AppType.display(context).copyWith(color: c.onHero)),
-              ),
-            ]),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          AppSlap(child: AppStatusBadge(label: 'sa_fee_once'.tr, accent: AppAccent.sun)),
-        ]),
-      ),
-      AppSpace.gapMd,
+      _PriceCard(amount: status['amount'], currency: _currency(status['currency'])),
+      gap,
       if (st == 'review')
-        AppBanner(
-            icon: Icons.hourglass_top_rounded,
-            color: c.warning,
+        AuthAlert(
+            icon: Icons.schedule_rounded,
+            tone: c.kit.warn,
             text: t('استلمنا إيصال التحويل وهو قيد المراجعة. سيفتح حسابك فور اعتماده.',
                 'We received your receipt and it is being reviewed. Your account opens once it is approved.'))
       else ...[
         if (st == 'rejected' || st == 'failed')
           Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.sm),
-            child: AppBanner(
-                icon: Icons.info_outline_rounded,
-                color: c.danger,
+            padding: EdgeInsets.only(bottom: authGap(context)),
+            child: AuthAlert(
                 text: st == 'rejected'
                     ? t('لم يُقبل الإيصال السابق${p['review_note'] != null ? ': ${p['review_note']}' : ''} — جرّب مرة أخرى.',
                         'The previous receipt was not accepted${p['review_note'] != null ? ': ${p['review_note']}' : ''} — please try again.')
                     : t('لم تكتمل عملية الدفع السابقة — جرّب مرة أخرى.', 'The previous payment did not go through — please try again.')),
           ),
         if (methods.isEmpty)
-          AppBanner(
+          AuthAlert(
               icon: Icons.info_outline_rounded,
+              tone: c.kit.primaryTone,
               text: t('لا توجد طريقة دفع متاحة الآن — تواصل مع إدارة المنصة.',
                   'No payment method is available right now — please contact the platform team.'))
         else ...[
-          // the methods the server offers for this country, as tiles (the chosen one ticked)
-          LayoutBuilder(builder: (context, box) {
-            final cols = box.maxWidth >= 300 ? 3 : 2; // three across on a phone (Stu1Auth fee)
-            final w = (box.maxWidth - AppSpace.xs * (cols - 1)) / cols;
-            return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              for (final m in methods)
-                SizedBox(
-                  width: w,
-                  child: _MethodTile(
-                    key: ValueKey('account_fee.method.${m['id']}'),
-                    label: t('${m['label_ar']}', '${m['label_en']}'),
-                    selected: method == m['id'],
-                    onTap: () => onMethod('${m['id']}'),
-                  ),
-                ),
-            ]);
-          }),
-          AppSpace.gapLg,
-          AppButton.hot(
+          _FeeMethods(methods: methods, method: method, onMethod: onMethod),
+          gap,
+          SizedBox(
+            height: AppTouch.min + AppSpace.xxs,
+            child: AppButton.hot(
+              key: const ValueKey('account_fee.pay'),
+              expand: true,
+              label: isCard ? 'sa_fee_pay'.tr.replaceAll('{price}', price) : t('أرسل إيصال التحويل', 'Send the transfer receipt'),
+              busy: busy,
+              onPressed: busy || method == null ? null : (isCard ? onPayCard : onPayTransfer),
+            ),
+          ),
+        ],
+      ],
+      const SizedBox(height: AppSpace.xxs),
+      AuthLinks(links: [
+        AuthLink(key: const ValueKey('account_fee.check'), label: 'sa_fee_check'.tr, onTap: onCheck),
+        AuthLink(
+            key: const ValueKey('account_fee.sign_out'), label: 'sa_appr_sign_out'.tr, onTap: onSignOut, color: c.kit.error.ink),
+      ]),
+    ]);
+  }
+}
+
+extension on AccountFeeView {
+  Widget _gateView(BuildContext context, String price, Map<String, dynamic> p, String st, List<Map<String, dynamic>> methods, bool isCard) {
+    final c = context.colors;
+    const gap = SizedBox(height: AppSpace.md);
+    final review = st == 'review';
+    final sentBy = '${p['method'] ?? ''}';
+    final shown = review && methods.any((m) => m['id'] == sentBy) ? sentBy : method;
+    final details = asMap(status['transfer_details']);
+    final transfer = methods.any((m) => m['id'] == shown && m['kind'] != 'card');
+    final sentAt = DateTime.tryParse('${p['created_at'] ?? ''}');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      _GatePrice(amount: status['amount'], currency: _currency(status['currency'])),
+      gap,
+      if (review) ...[
+        AuthAlert(icon: Icons.schedule_rounded, tone: c.kit.warn, edge: true, title: 'su_pfee_review'.tr, text: 'su_pfee_review_sub'.tr),
+        gap,
+      ],
+      if (st == 'rejected' || st == 'failed') ...[
+        AuthAlert(
+            text: st == 'rejected'
+                ? t('لم يُقبل الإيصال السابق${p['review_note'] != null ? ': ${p['review_note']}' : ''}. جرّب مرة أخرى.',
+                    'The previous receipt was not accepted${p['review_note'] != null ? ': ${p['review_note']}' : ''}. Please try again.')
+                : t('لم تكتمل عملية الدفع السابقة. جرّب مرة أخرى.', 'The previous payment did not go through. Please try again.')),
+        gap,
+      ],
+      if (methods.isEmpty)
+        AuthAlert(
+            icon: Icons.info_outline_rounded,
+            tone: c.kit.primaryTone,
+            text: t('لا توجد طريقة دفع متاحة الآن. تواصل مع إدارة المنصة.',
+                'No payment method is available right now. Please contact the platform team.'))
+      else ...[
+        Semantics(header: true, child: Text('su_pfee_pick'.tr, style: gateSection(context))),
+        gap,
+        GateTiles(columns: methods.length.clamp(1, 3), children: [
+          for (final m in methods)
+            GateTile(
+              key: ValueKey('account_fee.method.${m['id']}'),
+              compact: true,
+              icon: switch ('${m['id']}') {
+                'bank_transfer' => Icons.receipt_long_outlined,
+                'instapay' => Icons.phone_iphone_rounded,
+                _ => Icons.credit_card_rounded,
+              },
+              tone: switch ('${m['id']}') {
+                'bank_transfer' => c.kit.accent(AppAccent.sun),
+                'instapay' => c.kit.partnerTone,
+                _ => c.kit.primaryTone,
+              },
+              title: t('${m['label_ar']}', '${m['label_en']}'),
+              selected: shown == m['id'],
+              onTap: review ? () {} : () => onMethod('${m['id']}'),
+            ),
+        ]),
+        if (transfer && details.isNotEmpty) ...[gap, _TransferTo(details: details, bank: shown != 'instapay')],
+        if (review) ...[
+          gap,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.hair, vertical: AppSpace.sm),
+            decoration: BoxDecoration(
+              color: AppAreaScope.of(context).tint.withValues(alpha: .35),
+              borderRadius: BorderRadius.circular(AppRadius.nav),
+              border: Border.all(color: AppAreaScope.of(context).tint, width: AppBorder.strong),
+            ),
+            child: Row(children: [
+              Icon(Icons.check_rounded, size: AppIconSize.md, color: c.kit.ok.ink),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Text(
+                    sentAt == null
+                        ? 'su_pfee_receipt'.tr
+                        : 'su_pfee_receipt_on'.tr.replaceAll('{date}', AppTime.date(sentAt, pattern: 'd MMMM')),
+                    style: AppType.row(context)),
+              ),
+            ]),
+          ),
+        ],
+      ],
+      gap,
+      GateActions(children: [
+        if (!review && methods.isNotEmpty)
+          AppButton.primary(
             key: const ValueKey('account_fee.pay'),
             expand: true,
-            size: AppButtonSize.lg,
             label: isCard ? 'sa_fee_pay'.tr.replaceAll('{price}', price) : t('أرسل إيصال التحويل', 'Send the transfer receipt'),
             busy: busy,
             onPressed: busy || method == null ? null : (isCard ? onPayCard : onPayTransfer),
           ),
-        ],
-      ],
-      AppSpace.gapXs,
-      Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        link('account_fee.check', 'sa_fee_check'.tr, onCheck, ink),
-        ExcludeSemantics(child: Text('•', style: AppType.meta(context).copyWith(color: c.textLight))),
-        link('account_fee.sign_out', 'sa_appr_sign_out'.tr, onSignOut, c.kit.error.ink),
+        AuthGhostButton(key: const ValueKey('account_fee.check'), accent: true, label: 'sa_fee_check'.tr, onPressed: onCheck),
       ]),
+      const SizedBox(height: AppSpace.xs),
+      Center(child: AuthLink(key: const ValueKey('account_fee.sign_out'), label: 'sa_appr_sign_out'.tr, onTap: onSignOut, color: c.textDark)),
+    ]);
+  }
+}
+
+/// The parent's price card: the amount with its green tag, and what the account opens beside it (under it on a phone).
+class _GatePrice extends StatelessWidget {
+  const _GatePrice({required this.amount, required this.currency});
+
+  final dynamic amount;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final wide = gateWide(context);
+    final price = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text('su_pfee_label'.tr, style: AppType.meta(context)),
+      FeeAmount(amount: amount, currency: currency, color: c.textDark, size: 44),
+      const SizedBox(height: AppSpace.xxs),
+      AppStatusBadge(label: 'su_pfee_once'.tr, tone: AppTone.success),
+    ]);
+    final opens = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      for (final (i, k) in const ['su_pfee_b1', 'su_pfee_b2', 'su_pfee_b3', 'su_pfee_b4'].indexed) ...[
+        if (i > 0) const SizedBox(height: AppSpace.xs),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.check_rounded, size: AppIconSize.md - AppSpace.hair, color: c.kit.ok.ink),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(child: Text(k.tr, style: AppType.row(context).copyWith(fontSize: 14.5))),
+        ]),
+      ],
+    ]);
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.ml),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.card + AppSpace.hair),
+        border: Border.all(color: Color.lerp(set.tint, set.a, .25)!, width: AppBorder.strong),
+        gradient: RadialGradient(
+            center: AlignmentDirectional.topStart.resolve(Directionality.of(context)), radius: 1.4, colors: [set.tint, c.cardBg]),
+      ),
+      child: wide
+          ? Row(children: [
+              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 260), child: price),
+              const SizedBox(width: AppSpace.xxl),
+              Expanded(child: opens),
+            ])
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [price, const SizedBox(height: AppSpace.ml), opens]),
+    );
+  }
+}
+
+/// Where the transfer goes: the account's name and its number, exactly as the server sends them.
+class _TransferTo extends StatelessWidget {
+  const _TransferTo({required this.details, required this.bank});
+
+  final Map<String, dynamic> details;
+  final bool bank;
+
+  @override
+  Widget build(BuildContext context) {
+    String v(String k) => '${details[k] ?? ''}'.trim();
+    final who = [if (bank) ...[v('account_name'), v('bank_name')]].where((s) => s.isNotEmpty).join(t('، ', ', '));
+    final number = bank ? v('iban') : v('instapay_id');
+    final note = bank ? v('bank_instructions') : v('instapay_instructions');
+    if (who.isEmpty && number.isEmpty && note.isEmpty) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md - AppSpace.hair),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.nav),
+        border: Border.all(color: context.colors.kit.line, width: AppBorder.strong),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('su_pfee_to'.tr, style: AppType.meta(context)),
+        if (who.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Text(who, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
+        ],
+        if (number.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.xxs),
+          SelectableText(number, textDirection: TextDirection.ltr, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
+        ],
+        if (note.isNotEmpty) ...[const SizedBox(height: AppSpace.xxs), Text(note, style: AppType.meta(context).copyWith(height: 1.6))],
+      ]),
+    );
+  }
+}
+
+/// "49 EGP" with the currency smaller than the number (`.a1-price b small`).
+class FeeAmount extends StatelessWidget {
+  const FeeAmount({super.key, required this.amount, required this.currency, required this.color, this.size = 34});
+
+  final dynamic amount;
+  final String currency;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppType.heading(context, optical: size, sans: size - 2).copyWith(color: color, height: 1.2);
+    final n = money(amount, '').trim();
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Text.rich(
+        TextSpan(text: appDigits(n), style: style, children: [
+          TextSpan(text: ' $currency', style: style.copyWith(fontSize: size / 2)),
+        ]),
+        key: const ValueKey('account_fee.price'),
+      ),
+    );
+  }
+}
+
+class _PriceCard extends StatelessWidget {
+  const _PriceCard({required this.amount, required this.currency});
+
+  final dynamic amount;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final sun = c.kit.accent(AppAccent.sun);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md + AppSpace.hair, vertical: AppSpace.md),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.card + AppSpace.hair),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [set.heroA, set.heroMid, set.heroEnd],
+        ),
+      ),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('sa_fee_label'.tr, style: AppType.label(context).copyWith(color: c.onHeroMuted)),
+            FeeAmount(amount: amount, currency: currency, color: c.onHero),
+          ]),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        // the tag sits a little crooked, like a sticker
+        AppSlap(
+          child: Transform.rotate(
+            angle: -.05,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+              decoration: BoxDecoration(color: sun.color, borderRadius: BorderRadius.circular(AppRadius.pill)),
+              child: Text('sa_fee_once'.tr,
+                  style: AppType.meta(context).copyWith(color: sun.ink, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Three tiles across; with more methods the rest open under "other ways" (the chosen one is always shown).
+class _FeeMethods extends StatefulWidget {
+  const _FeeMethods({required this.methods, required this.method, required this.onMethod});
+
+  final List<Map<String, dynamic>> methods;
+  final String? method;
+  final ValueChanged<String> onMethod;
+
+  @override
+  State<_FeeMethods> createState() => _FeeMethodsState();
+}
+
+class _FeeMethodsState extends State<_FeeMethods> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final fold = widget.methods.length > 3 && !_all && !widget.methods.skip(3).any((m) => m['id'] == widget.method);
+    final shown = fold ? widget.methods.take(3) : widget.methods;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      LayoutBuilder(builder: (context, box) {
+        final cols = shown.length.clamp(1, box.maxWidth >= 270 ? 3 : 2);
+        final w = (box.maxWidth - (AppSpace.xs + AppSpace.hair) * (cols - 1)) / cols;
+        return Wrap(spacing: AppSpace.xs + AppSpace.hair, runSpacing: AppSpace.xs + AppSpace.hair, children: [
+          for (final m in shown)
+            SizedBox(
+              width: w,
+              child: _MethodTile(
+                key: ValueKey('account_fee.method.${m['id']}'),
+                label: t('${m['label_ar']}', '${m['label_en']}'),
+                selected: widget.method == m['id'],
+                onTap: () => widget.onMethod('${m['id']}'),
+              ),
+            ),
+        ]);
+      }),
+      if (fold)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AuthLink(key: const ValueKey('account_fee.more'), label: 'su_fee_more'.tr, onTap: () => setState(() => _all = true)),
+        ),
     ]);
   }
 }
@@ -317,7 +608,7 @@ class _MethodTile extends StatelessWidget {
           color: c.cardBg,
           shape: RoundedRectangleBorder(
             borderRadius: radius,
-            side: BorderSide(color: selected ? set.a : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
+            side: BorderSide(color: selected ? set.a : c.kit.line, width: AppBorder.focus),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -327,25 +618,33 @@ class _MethodTile extends StatelessWidget {
                   ? BoxDecoration(gradient: LinearGradient(colors: [c.cardBg, set.tint]))
                   : null,
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.sm),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
+              // a phone's tile has the mark over the name, a wide one beside it
+              child: Flex(
+                  direction: gateWide(context) ? Axis.horizontal : Axis.vertical,
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
                 ExcludeSemantics(
                   child: Container(
-                    width: AppIconSize.lg,
-                    height: AppIconSize.lg,
+                    width: AppIconSize.md + AppSpace.hair,
+                    height: AppIconSize.md + AppSpace.hair,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: selected ? set.ink : null,
+                      color: selected ? set.a : null,
                       border: selected ? null : Border.all(color: c.kit.fieldEdge, width: AppBorder.strong),
                     ),
-                    child: selected ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.cardBg) : null,
+                    child: selected ? Icon(Icons.check_rounded, size: AppIconSize.xs, color: set.btnFg) : null,
                   ),
                 ),
-                const SizedBox(height: AppSpace.xs),
-                Text(label,
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark)),
+                const SizedBox(height: AppSpace.xs, width: AppSpace.xs),
+                Flexible(
+                  fit: FlexFit.loose,
+                  child: Text(label,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.label(context).copyWith(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.textDark)),
+                ),
               ]),
             ),
           ),

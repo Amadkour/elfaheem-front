@@ -16,7 +16,9 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
+import 'package:flutter_education_app/features/auth/auth_gate.dart';
+import 'package:flutter_education_app/features/auth/auth_widgets.dart' show AuthDashedBox, AuthGhostButton, AuthLink;
+import 'package:flutter_education_app/features/auth/verify_way.dart' show VerifyWay, VerifyWayButton;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import '../../../config/app_config.dart';
@@ -48,104 +50,82 @@ class ParentChildCodePage extends StatelessWidget {
     final wide = paWide(context);
     final name = parentName?.trim() ?? '';
     final hours = code.hours > 0 ? code.hours : 48;
-    final hero = PaHero(
-      kicker: 'pa_done'.tr,
-      title: name.isEmpty ? 'pa_done_title'.tr : paFmt('pa_welcome_name', {'name': name}),
-      subtitle: paFmt(fresh ? 'pa_code_sub_new' : 'pa_code_sub_again', {'name': child.firstName}),
-    );
-    final whatsapp = AppButton.primary(
-      key: const ValueKey('pa.code.whatsapp'),
-      label: 'pa_send_whatsapp'.tr,
-      icon: Icons.chat_rounded,
-      expand: true,
-      onPressed: _whatsapp,
-    );
-    final today = AppButton.secondary(
-      key: const ValueKey('pa.code.done'),
-      label: 'pa_go_today'.tr,
-      expand: true,
-      onPressed: () => Navigator.of(context).pop(),
-    );
-    final card = AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Center(
-          child: Container(
-            width: AppDashSize.ring * 1.2,
-            height: AppDashSize.ring * 1.2,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: kit.ok.color),
-            child: Icon(Icons.check_rounded, color: c.onHero, size: AppIconSize.hero),
-          ),
+    // the parent's frame with the green tick, the child and the code in one bordered card, then the two ways on
+    final set = c.kit.role(AppRoleAccent.parent);
+    final card = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      GateDoneHead(title: paFmt('pa_child_ready', {'name': child.firstName}), subtitle: fresh ? 'pa_child_ready_sub'.tr : 'pa_code_new_sub'.tr),
+      Container(
+        padding: const EdgeInsets.all(AppSpace.sm),
+        decoration: BoxDecoration(
+          color: c.cardBg,
+          borderRadius: BorderRadius.circular(AppRadius.card + AppSpace.hair),
+          border: Border.all(color: kit.line, width: AppBorder.hairline),
+          boxShadow: AppShadow.card(context),
         ),
-        const SizedBox(height: AppSpace.sm),
-        Text(paFmt('pa_child_ready', {'name': child.firstName}), textAlign: TextAlign.center, style: AppType.pageTitle(context)),
-        Text(fresh ? 'pa_child_ready_sub'.tr : 'pa_code_new_sub'.tr, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.textMedium)),
-        const SizedBox(height: AppSpace.md),
-        AppTile(
-          leading: PaKidAvatar(id: child.id, name: child.name, size: AppDashSize.glyph),
-          title: child.name,
-          subtitle: child.grade.isEmpty ? null : child.grade,
-          trailing: AppStatusBadge(label: 'pa_linked'.tr, tone: AppTone.success),
-        ),
-        const SizedBox(height: AppSpace.sm),
-        Container(
-          padding: const EdgeInsets.all(AppSpace.md),
-          decoration: BoxDecoration(
-            color: kit.well,
-            borderRadius: BorderRadius.circular(AppRadius.tile),
-            border: Border.all(color: kit.line, width: AppBorder.strong),
-          ),
-          child: Column(children: [
-            Text(paFmt('pa_code_label', {'name': child.firstName}), style: AppType.meta(context)),
-            const SizedBox(height: AppSpace.xs),
-            Semantics(
-              label: paFmt('pa_code_label', {'name': child.firstName}),
-              value: code.code.split('').join(' '),
-              child: ExcludeSemantics(
-                child: FittedBox(
-                  child: Text(
-                    appDigits(code.display),
-                    key: const ValueKey('pa.code.value'),
-                    textDirection: TextDirection.ltr,
-                    style: AppType.figureLarge(context).copyWith(fontSize: AppIconSize.hero, letterSpacing: AppSpace.xxs, color: c.textDark),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          GateChildRow(
+              avatar: PaKidAvatar(id: child.id, name: child.name, size: AppSpace.xxxl),
+              name: child.name,
+              grade: child.grade,
+              tag: 'pa_linked'.tr),
+          const SizedBox(height: AppSpace.sm),
+          AuthDashedBox(
+            fill: set.tint.withValues(alpha: .35),
+            edge: set.a.withValues(alpha: .35),
+            stroke: AppBorder.hairline,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.md),
+              child: Column(children: [
+                Text(paFmt('pa_code_label', {'name': child.firstName}), style: AppType.label(context).copyWith(color: c.textMedium)),
+                const SizedBox(height: AppSpace.xxs),
+                Semantics(
+                  label: paFmt('pa_code_label', {'name': child.firstName}),
+                  value: code.code.split('').join(' '),
+                  child: ExcludeSemantics(
+                    child: FittedBox(
+                      child: Text(
+                        // the mark keeps the two halves in reading order: Arabic-Indic groups swap places without it
+                        appDigits(code.display).replaceAll(' ', '${String.fromCharCode(0x200E)} '),
+                        key: const ValueKey('pa.code.value'),
+                        textDirection: TextDirection.ltr,
+                        style: AppType.heading(context, optical: wide ? 46 : 38, sans: wide ? 44 : 36)
+                            .copyWith(letterSpacing: AppSpace.xxs, height: 1.3, wordSpacing: AppSpace.xs),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                const SizedBox(height: AppSpace.xxs),
+                Text(paFmt('pa_code_send_hint', {'name': child.firstName}), textAlign: TextAlign.center, style: AppType.row(context)),
+                AuthLink(
+                  label: 'pa_copy'.tr,
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: code.code));
+                    showAppNotice('pa_copied'.tr);
+                  },
+                ),
+              ]),
             ),
-            const SizedBox(height: AppSpace.xs),
-            Text(paFmt('pa_code_send_hint', {'name': child.firstName}), textAlign: TextAlign.center, style: AppType.row(context)),
-            AppButton.ghost(
-              label: 'pa_copy'.tr,
-              icon: Icons.copy_rounded,
-              size: AppButtonSize.sm,
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: code.code));
-                showAppNotice('pa_copied'.tr);
-              },
-            ),
-          ]),
-        ),
-        const SizedBox(height: AppSpace.sm),
-        PaNote(icon: Icons.schedule_rounded, text: paFmt('pa_code_once', {'h': appDigits('$hours')})),
-        const SizedBox(height: AppSpace.md),
-        // Pa2Gate `done&kid=new`: Send on WhatsApp and Go to Today side by side on a wide page, one under the other
-        // on a phone
-        if (wide)
-          Row(children: [
-            Expanded(child: whatsapp),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(child: today),
-          ])
-        else ...[
-          whatsapp,
-          const SizedBox(height: AppSpace.xs),
-          today,
-        ],
+          ),
+        ]),
+      ),
+      const SizedBox(height: AppSpace.md),
+      GateHint(icon: Icons.schedule_rounded, text: paFmt('pa_code_once', {'h': appDigits('$hours')})),
+      const SizedBox(height: AppSpace.md),
+      GateActions(children: [
+        VerifyWayButton(key: const ValueKey('pa.code.whatsapp'), way: VerifyWay.whatsapp, label: 'pa_send_whatsapp'.tr, onPressed: _whatsapp),
+        AuthGhostButton(
+            key: const ValueKey('pa.code.done'), accent: true, label: 'pa_go_today'.tr, onPressed: () => Navigator.of(context).pop()),
       ]),
+    ]);
+    return BasePage(
+      child: AuthGateLayout(
+        barTitle: fresh ? 'pa_signup_done'.tr : 'pa_code_title'.tr,
+        kicker: 'pa_done'.tr,
+        title: name.isEmpty ? 'pa_done_title'.tr : paFmt('pa_welcome_name', {'name': name}),
+        subtitle: paFmt(fresh ? 'pa_code_sub_new' : 'pa_code_sub_again', {'name': child.firstName}),
+        body: (context, wide) => card,
+      ),
     );
-    return paRole(BasePage(
-      appBar: ScreenAppBar(title: fresh ? 'pa_signup_done'.tr : 'pa_code_title'.tr),
-      child: PaHeroPage(hero: hero, width: wide ? AppWidth.content : AppWidth.full, body: card),
-    ));
   }
 }
 

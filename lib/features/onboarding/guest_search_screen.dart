@@ -13,12 +13,11 @@ import '../../config/app_config.dart';
 import '../../config/theme/theme_config_provider.dart';
 import '../../core/plural.dart';
 import '../../design/app_area.dart' show AppAreaScope;
-import '../../design/app_charts.dart' show appInk;
 import '../../design/app_kit.dart';
 import '../../design/app_language_switch.dart' show switchAppLanguage;
 import '../../design/motion/motion.dart' show AppJelly;
-import '../auth/auth_shell.dart' show AuthLayout, AuthLangButton;
-import '../auth/auth_widgets.dart' show AuthButton;
+import '../auth/auth_shell.dart' show AuthHelpButton, AuthLangButton, AuthLayout, authGap, kAuthCardWide, kAuthWideBreakpoint;
+import '../auth/auth_widgets.dart' show AuthButton, AuthLink, AuthLinks;
 import 'explore_launcher.dart';
 import 'landing_api.dart';
 import 'onboarding_store.dart';
@@ -133,29 +132,33 @@ class _GuestSearchScreenState extends State<GuestSearchScreen> {
     final levels = _current?.levels ?? const <LandingLevel>[];
     final level = levels.where((l) => l.id == _level).firstOrNull;
     final n = _count?.courses;
-    final words = AppType.section(context).copyWith(color: c.textDark);
+    final words = AppType.section(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700, height: 1.4);
     // redesign (Stu1Auth?screen=guestsearch): the sign-in pages' chrome (the hero band with the brand and the
     // language, "try first, sign up when you are sure"), the card asks "what do you want to learn?" and holds ONE
     // sentence, each choice a coloured pill that opens its sheet; the count rides on the one button as a pill
     return Scaffold(
       backgroundColor: c.background,
       body: AuthLayout(
-        maxWidth: AppWidth.strip + AppSpace.xxl,
+        maxWidth: kAuthCardWide,
         kicker: 's7a_gs_kicker'.tr,
         heroTitle: 's7a_gs_hero'.tr,
         squiggle: 's7a_gs_squiggle'.tr,
+        heroSubtitle: 'su_gs_hero_sub'.tr,
         title: 'sa_gs_title'.tr,
         subtitle: 'sa_gs_sub'.tr,
-        actions: (onHero) => AuthLangButton(
-          arabic: AppConfig.lang == 'ar',
-          onHero: onHero,
-          onTap: () => switchAppLanguage(context, AppConfig.lang == 'ar' ? 'en' : 'ar'),
-        ),
+        actions: (onHero) => Row(mainAxisSize: MainAxisSize.min, children: [
+          AuthLangButton(
+            arabic: AppConfig.lang == 'ar',
+            onHero: onHero,
+            onTap: () => switchAppLanguage(context, AppConfig.lang == 'ar' ? 'en' : 'ar'),
+          ),
+          AuthHelpButton(onHero: onHero),
+        ]),
         body: (context, wide) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpace.xs,
-            runSpacing: AppSpace.sm,
+            spacing: AppSpace.xxs + AppSpace.hair,
+            runSpacing: AppSpace.hair,
             children: [
               Text('sa_gs_i_want'.tr, style: words),
               _SentencePill(
@@ -180,7 +183,7 @@ class _GuestSearchScreenState extends State<GuestSearchScreen> {
               ),
             ],
           ),
-          AppSpace.gapLg,
+          SizedBox(height: authGap(context)),
           KeyedSubtree(
             key: const ValueKey('guest_search.show'),
             child: AuthButton(
@@ -189,35 +192,14 @@ class _GuestSearchScreenState extends State<GuestSearchScreen> {
               onPressed: _show,
             ),
           ),
-          AppSpace.gapSm,
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpace.xxs,
-            children: [
-              Text('sa_gs_have'.tr, style: AppType.label(context).copyWith(color: c.textMedium)),
-              _textLink(context, const ValueKey('guest_search.login'), 'sa_gs_login'.tr, () => _go('/login', widget.onLogin)),
-              ExcludeSemantics(child: Text('•', style: AppType.meta(context).copyWith(color: c.textLight))),
-              _textLink(context, const ValueKey('guest_search.register'), 'sa_gs_create'.tr, () => _go('/register', widget.onRegister)),
-            ],
-          ),
+          const SizedBox(height: AppSpace.xxs),
+          AuthLinks(text: 'sa_gs_have'.tr, links: [
+            AuthLink(key: const ValueKey('guest_search.login'), label: 'sa_gs_login'.tr, onTap: () => _go('/login', widget.onLogin)),
+            AuthLink(
+                key: const ValueKey('guest_search.register'), label: 'sa_gs_create'.tr, onTap: () => _go('/register', widget.onRegister)),
+          ]),
         ]),
       ),
-    );
-  }
-
-  /// The design's plain link: the area's ink, bold, no outline.
-  Widget _textLink(BuildContext context, Key key, String label, VoidCallback onTap) {
-    final ink = appInk(context, AppAreaScope.of(context).ink);
-    return TextButton(
-      key: key,
-      onPressed: onTap,
-      style: TextButton.styleFrom(
-        minimumSize: const Size(AppTouch.min, AppTouch.min),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-        foregroundColor: ink,
-      ),
-      child: Text(label, style: AppType.bodyStrong(context).copyWith(color: ink)),
     );
   }
 
@@ -246,22 +228,27 @@ class _SentencePill extends StatelessWidget {
       child: Opacity(
         opacity: onTap == null ? 0.6 : 1,
         child: AppJelly(
-          child: Material(
-            color: tone.tint,
-            shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: tone.color, width: AppBorder.focus)),
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: radius,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: AppTouch.min),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            // 48 to tap, the pill 40 inside it
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
+                decoration: BoxDecoration(
+                  color: tone.tint,
+                  borderRadius: radius,
+                  border: Border.all(color: tone.color, width: AppBorder.focus),
+                ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(
                       child: Text(label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppType.section(context).copyWith(color: tone.ink)),
+                          style: AppType.tileTitle(context).copyWith(fontSize: 15.5, fontWeight: FontWeight.w700, color: tone.ink)),
                     ),
                     const SizedBox(width: AppSpace.xxs),
                     Icon(Icons.keyboard_arrow_down_rounded, size: AppIconSize.md, color: tone.ink),
@@ -339,10 +326,11 @@ class _SubjectSheetState extends State<_SubjectSheet> {
           selected: _picked == id,
           onTap: () => setState(() => _picked = id),
         );
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final wide = MediaQuery.sizeOf(context).width >= kAuthWideBreakpoint; // the side panel: "Done" at its foot
+    return Column(mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppSheetHeader('sa_gs_subject_sheet'.tr),
       Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.sm),
+        padding: const EdgeInsets.fromLTRB(AppSpace.ml, AppSpace.md, AppSpace.ml, AppSpace.sm),
         child: TextField(
           onChanged: (v) => setState(() => _q = v),
           textInputAction: TextInputAction.search,
@@ -351,18 +339,22 @@ class _SubjectSheetState extends State<_SubjectSheet> {
         ),
       ),
       Flexible(
+        fit: wide ? FlexFit.tight : FlexFit.loose,
         child: shown.isEmpty && q.isNotEmpty
             ? Padding(
                 padding: const EdgeInsets.all(AppSpace.lg),
                 child: Text('sa_gs_none'.tr, textAlign: TextAlign.center, style: AppType.meta(context)),
               )
-            : GridView.extent(
+            : GridView(
                 shrinkWrap: true,
-                maxCrossAxisExtent: AppDashSize.sidebar / 2,
-                childAspectRatio: _SubjectTile.aspect,
-                mainAxisSpacing: AppSpace.sm,
-                crossAxisSpacing: AppSpace.sm,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  // the glyph, then a name of up to two lines, also at large text
+                  mainAxisExtent: AppTouch.min + AppSpace.lg + AppSpace.xxs + MediaQuery.textScalerOf(context).scale(42),
+                  mainAxisSpacing: AppSpace.xs + AppSpace.hair,
+                  crossAxisSpacing: AppSpace.xs + AppSpace.hair,
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.ml),
                 children: [
                   if (q.isEmpty) tile(id: 0, name: 'sa_gs_any_subject'.tr, tone: kit.warmTone, icon: Icons.apps_rounded),
                   for (final s in shown)
@@ -372,10 +364,9 @@ class _SubjectSheetState extends State<_SubjectSheet> {
       ),
       Padding(
         padding: const EdgeInsets.all(AppSpace.md),
-        child: AppButton.primary(
+        child: AuthButton(
           key: const ValueKey('guest_search.subject_done'),
           label: 'sa_gs_done'.tr,
-          expand: true,
           onPressed: () => Navigator.of(context).pop(_picked),
         ),
       ),
@@ -385,9 +376,6 @@ class _SubjectSheetState extends State<_SubjectSheet> {
 
 class _SubjectTile extends StatelessWidget {
   const _SubjectTile({super.key, required this.name, required this.tone, required this.icon, required this.selected, required this.onTap});
-
-  /// A little taller than wide: the glyph, then a name of up to two lines at large text.
-  static const double aspect = 0.68;
 
   final String name;
   final KitTone tone;
@@ -410,35 +398,38 @@ class _SubjectTile extends StatelessWidget {
           color: selected ? tone.tint : c.cardBg,
           shape: RoundedRectangleBorder(
             borderRadius: radius,
-            side: BorderSide(color: selected ? tone.color : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
+            side: BorderSide(color: selected ? tone.color : c.kit.line, width: AppBorder.focus),
           ),
           child: InkWell(
             onTap: onTap,
             borderRadius: radius,
-            child: Padding(
+            child: Stack(fit: StackFit.expand, children: [
+              if (selected)
+                // the tick in the far top corner of the tile
+                PositionedDirectional(
+                  top: AppSpace.xs,
+                  end: AppSpace.xs,
+                  child: Container(
+                    width: AppIconSize.md,
+                    height: AppIconSize.md,
+                    decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle),
+                    child: Icon(Icons.check_rounded, size: AppIconSize.xs, color: c.onHero),
+                  ),
+                ),
+              Padding(
               padding: const EdgeInsets.all(AppSpace.xs),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Stack(clipBehavior: Clip.none, children: [
                   Container(
                     width: AppTouch.min,
                     height: AppTouch.min,
                     decoration: BoxDecoration(color: tone.color, borderRadius: BorderRadius.circular(AppRadius.glyph)),
                     child: Icon(icon, size: AppIconSize.lg, color: c.onHero),
                   ),
-                  if (selected)
-                    PositionedDirectional(
-                      top: -AppSpace.xs,
-                      start: -AppSpace.xs,
-                      child: Container(
-                        decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle, border: Border.all(color: c.cardBg, width: AppBorder.focus)),
-                        child: Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero),
-                      ),
-                    ),
-                ]),
                 AppSpace.gapXs,
-                Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
               ]),
-            ),
+              ),
+            ]),
           ),
         ),
       ),

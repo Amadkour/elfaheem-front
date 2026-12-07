@@ -17,10 +17,12 @@ import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/core/edu/edu_countries.dart';
 import 'package:flutter_education_app/design/app_language_switch.dart' show refreshWholeUi, switchAppLanguage;
 import 'package:flutter_education_app/design/app_notice.dart';
+import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/auth/register_screen.dart';
 import 'package:flutter_education_app/features/onboarding/explore_launcher.dart';
 import 'package:flutter_education_app/features/parent/parent_consent.dart';
+import 'package:flutter_education_app/features/parent/pa_kit.dart' show PaKidAvatar;
 import 'package:flutter_education_app/features/parent/parent_link_providers.dart';
 import 'package:flutter_education_app/features/parent/signup/pa_join_child_fields.dart';
 import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart' show keepOffered, loadStudyInterestChoices;
@@ -61,11 +63,18 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
       _d.role = widget.role!;
       _step = JoinStep.levels;
     }
+    _gate = _d.isParent;
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
     _loadInterests();
   }
 
   int? _interestsFor;
+
+  /// The parent's frame: set when a step opens, never by the tap that picks the role.
+  bool _gate = false;
+
+  /// The child linked by its code on this page.
+  ({Widget avatar, String name, String grade})? _linked;
 
   /// The interest chips of the draft's stage and grade (D-2230); a pick the new stage no longer offers is dropped.
   Future<void> _loadInterests() async {
@@ -110,6 +119,7 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
           _d = saved;
         }
       }
+      if (_step != JoinStep.role) _gate = _d.isParent;
       _countries = countries;
       _d.country ??= pickEduCountry(countries, null)?.code;
       _address.text = _d.address;
@@ -160,7 +170,10 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
     final i = steps.indexOf(_step) + delta;
     if (i < 0) return _leave();
     if (i >= steps.length) return;
-    setState(() => _step = steps[i]);
+    setState(() {
+      _step = steps[i];
+      _gate = _d.isParent;
+    });
   }
 
   /// Back from the first step: the page under it, else the old guest search.
@@ -239,6 +252,19 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
       if (p.lastErrorCode != 'consent_required') showAppNotice(p.errorMessage ?? _t('تعذّر الربط', 'Could not link'), error: true);
       return;
     }
+    if (r['status'] == 'approved') {
+      final id = (r['student_id'] as num?)?.toInt();
+      final kids = p.children;
+      final kid = kids.where((k) => k['id'] == id).firstOrNull ?? (kids.length == 1 ? kids.first : null);
+      final name = '${kid?['name'] ?? r['student_name'] ?? ''}'.trim();
+      if (name.isNotEmpty) {
+        setState(() => _linked = (
+              avatar: PaKidAvatar(id: id ?? 0, name: name, size: AppSpace.xxxl),
+              name: name,
+              grade: '${kid?['grade_name'] ?? ''}',
+            ));
+      }
+    }
     // the child is linked: the parent's name / phone and the child's code are not kept on the device (D-1326)
     _childCode.clear();
     _name.clear();
@@ -279,6 +305,9 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
       onNext: _step == JoinStep.confirm ? _primary : () => _go(1),
       onSkip: _skip,
       onGoTo: (s) => setState(() => _step = s),
+      gate: _gate,
+      linked: _linked,
+      onToday: auth.isAuthenticated ? () => Navigator.of(context).pushNamedAndRemoveUntil(auth.homeRoute, (_) => false) : null,
       onSecondary: _d.isTeacher ? _explore : (auth.isAuthenticated ? null : _register),
       onLinkChild: _d.isParent && auth.isAuthenticated && auth.isParent && _childCode.text.trim().isNotEmpty
           ? _linkChild

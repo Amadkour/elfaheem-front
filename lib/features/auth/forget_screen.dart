@@ -65,7 +65,8 @@ class _ForgetScreenState extends State<ForgetScreen> {
       kicker: 'sa_forgot_kicker'.tr,
       heroTitle: 'sa_forgot_hero'.tr,
       squiggle: 'sa_forgot_squiggle'.tr,
-      glyph: Icons.vpn_key_rounded,
+      heroSubtitle: 'su_forgot_hero_sub'.tr,
+      glyph: Icons.key_outlined,
       title: 'sa_forgot_title'.tr,
       subtitle: 'sa_forgot_sub'.tr,
       builder: (context, isWide) => _buildForm(),
@@ -101,7 +102,7 @@ class _ForgetScreenState extends State<ForgetScreen> {
                 );
               },
             ),
-            const SizedBox(height: AppSpace.lg),
+            SizedBox(height: authGap(context)),
 
             // ── Send ───────────────────────────────────────────────────────
             AuthButton(
@@ -109,21 +110,22 @@ class _ForgetScreenState extends State<ForgetScreen> {
               label: 's7l_forgot_send'.tr,
               onPressed: _submit,
             ),
-            const SizedBox(height: AppSpace.md),
+            const SizedBox(height: AppSpace.xxs),
 
             // ── Remembered it? Back to sign-in (Stu1Auth forgot); a page opened on its own replaces itself with it ─
-            LinkRow(
-              message: 's7l_forgot_remember'.tr,
-              linkText: 's7l_forgot_back'.tr,
-              onTap: () {
-                final nav = Navigator.of(context);
-                if (nav.canPop()) {
-                  nav.pop();
-                } else {
-                  nav.pushReplacementNamed('/login');
-                }
-              },
-            ),
+            AuthLinks(links: [
+              AuthLink(
+                label: 'su_forgot_back'.tr,
+                onTap: () {
+                  final nav = Navigator.of(context);
+                  if (nav.canPop()) {
+                    nav.pop();
+                  } else {
+                    nav.pushReplacementNamed('/login');
+                  }
+                },
+              ),
+            ]),
           ],
         ),
       ),
