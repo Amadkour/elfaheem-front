@@ -109,6 +109,8 @@ Map<String, String> _codeTexts() => {
       'feature_not_org_manageable': t('هذه الميزة لا تُدار من المؤسسة', 'This feature isn\'t managed by organizations'),
       'feature_locked_by_parent': t('أوقفتها المؤسسة الأم — تُدار من هناك', 'Switched off by the parent organization — managed there'),
       'bad_timezone': t('منطقة زمنية غير معروفة', 'Unknown timezone'),
+      'bad_maps_web_key': t('مفتاح الخرائط غير صالح', 'This Maps key is not valid'),
+      'bad_map_center': t('مركز الخريطة غير صالح: خط العرض، خط الطول، التقريب', 'The map centre is not valid: latitude, longitude, zoom'),
       // organization review / access
       'org_not_approved': t('هذه المؤسسة غير متاحة الآن — بانتظار اعتماد المنصة أو موقوفة أو محذوفة', 'This organization is not available now — it is waiting for approval, suspended or deleted'),
       'org_forbidden': t('لا تملك صلاحية لهذا الإجراء في هذه المؤسسة', 'You don\'t have the right to do this in this organization'),

@@ -40,6 +40,7 @@ import 'theme_config_model.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_canvas.dart';
 import 'package:flutter_education_app/design/app_contrast.dart';
+import 'package:flutter_education_app/design/map_picker/maps_config.dart';
 import 'package:flutter_education_app/features/courses/course_filters.dart' show CourseFilterStore;
 
 // v2: drops palettes cached before the new default theme, so offline users
@@ -1678,6 +1679,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
     );
     AppConfig.setOrgsEnabled(p['orgs_enabled'] != false);
     AppDigits.configure(p['digits']);
+    MapsConfig.instance.configure(p['maps']); // the address map picker (D-2230)
   }
 }
 

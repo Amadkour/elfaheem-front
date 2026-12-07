@@ -3,7 +3,8 @@
 // fake data and degrade to a short muted note when the catalog is empty.
 //   EduStageGradePicker  stage chips, then the grade chips of that stage (+ the track chips when a grade has tracks)
 //   EduAreaPicker        one tile that opens a searchable sheet: level 1 (governorate) then level 2 (city), with an
-//                        optional street-address field under it
+//                        optional street-address field under it and, with `onPlace`, a button in that field that
+//                        chooses the address on a map (drawn only while `MapsConfig.available`)
 //   EduCountryPicker     the country dropdown (AppDropdown)
 library;
 
@@ -12,7 +13,8 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/map_picker/app_place.dart';
+import 'package:flutter_education_app/design/map_picker/app_map_picker.dart';
+import 'package:flutter_education_app/design/map_picker/maps_config.dart';
 
 export 'package:flutter_education_app/design/map_picker/app_place.dart';
 
@@ -196,10 +198,29 @@ class EduAreaPicker extends StatelessWidget {
     if (r != null) onChanged(r.$1, r.$2);
   }
 
+  String? get _areaName =>
+      level1 == null ? null : [if (level2 != null) level2!.name, level1!.name].join(_t('، ', ', '));
+
+  Future<void> _openMap(BuildContext context) async {
+    final r = await showAppMapPicker(context,
+        initial: place, areaName: _areaName, country: country, typed: address!.text);
+    if (r == null || !context.mounted) return; // closed, or the form is gone (its controller may be disposed)
+    address!.text = r.address;
+    onPlace!(r);
+  }
+
+  Widget _mapButton(BuildContext context) => IconButton(
+        key: const ValueKey('edu.area.map'),
+        tooltip: _t('اختر من الخريطة', 'Choose on the map'),
+        constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+        onPressed: () => _openMap(context),
+        icon: Icon(Icons.map_outlined, size: AppIconSize.md, color: context.colors.primary),
+      );
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final text = level1 == null ? null : [if (level2 != null) level2!.name, level1!.name].join(_t('، ', ', '));
+    final text = _areaName;
     final title = label ?? '${labels.level1} / ${labels.level2}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,10 +263,14 @@ class EduAreaPicker extends StatelessWidget {
         ),
         if (address != null) ...[
           const SizedBox(height: AppSpace.md),
-          AppField(
-            controller: address!,
-            label: _t('العنوان بالتفصيل (اختياري)', 'Street address (optional)'),
-            icon: Icons.signpost_outlined,
+          ListenableBuilder(
+            listenable: Listenable.merge([MapsConfig.instance, AppConfig.disableListVersion]),
+            builder: (context, _) => AppField(
+              controller: address!,
+              label: _t('العنوان بالتفصيل (اختياري)', 'Street address (optional)'),
+              icon: Icons.signpost_outlined,
+              suffix: onPlace != null && MapsConfig.instance.available ? _mapButton(context) : null,
+            ),
           ),
         ],
       ],

@@ -155,6 +155,7 @@ workflows:
         script: |
           set -euo pipefail
           flutter build appbundle --release --obfuscate --split-debug-info="$NB_SYMBOLS/android" \
+            --dart-define=GOOGLE_MAPS_KEY_ANDROID="${GOOGLE_MAPS_KEY_ANDROID:-}" \
             --build-name="$NB_BUILD_NAME" --build-number="$NB_BUILD_NUMBER"
       - *store_release_notes
       - *zip_symbols
@@ -208,6 +209,7 @@ workflows:
             echo "==> $abi"
             flutter build apk --release ${target:+--target-platform=$target} \
               --obfuscate --split-debug-info="$NB_SYMBOLS/android-$abi" \
+              --dart-define=GOOGLE_MAPS_KEY_ANDROID="${GOOGLE_MAPS_KEY_ANDROID:-}" \
               --build-name="$NB_BUILD_NAME" --build-number="$NB_BUILD_NUMBER"
             cp build/app/outputs/flutter-apk/app-release.apk "build/nb-upload/${name}-${abi}.apk"
           done
@@ -252,6 +254,7 @@ workflows:
         script: |
           set -euo pipefail
           flutter build ipa --release --obfuscate --split-debug-info="$NB_SYMBOLS/ios" \
+            --dart-define=GOOGLE_MAPS_KEY_IOS="${GOOGLE_MAPS_KEY_IOS:-}" \
             --build-name="$NB_BUILD_NAME" --build-number="$NB_BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist
       - *store_release_notes
@@ -306,6 +309,7 @@ workflows:
         script: |
           set -euo pipefail
           flutter build ipa --release --obfuscate --split-debug-info="$NB_SYMBOLS/ios" \
+            --dart-define=GOOGLE_MAPS_KEY_IOS="${GOOGLE_MAPS_KEY_IOS:-}" \
             --build-name="$NB_BUILD_NAME" --build-number="$NB_BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist
       - *store_release_notes
