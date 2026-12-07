@@ -24,6 +24,7 @@ import '../../config/theme/theme_config_provider.dart';
 import '../../core/routing/deferred_screens.dart';
 import '../../core/version_check_service.dart' show UpdateDialog;
 import '../../core/plural.dart';
+import '../../core/app_digits.dart';
 import '../../design/app_kit.dart';
 import 'admin_common.dart';
 import 'admin_providers.dart' show AdminVersionsProvider;
@@ -137,6 +138,19 @@ bool updatePolicyNeedsCare(UpdatePolicy p) =>
 /// The hero's four figures: platforms, asking to update, to look at, prompts on record.
 List<AppHeroStat> updatePolicyStats(List<UpdatePolicy> items) {
   if (items.isEmpty) return const [];
+  final counted = items.where((p) => p.latestPct != null).toList();
+  if (counted.isNotEmpty) {
+    // the reference's four: platforms, on the latest, blocked until they update, builds ready to publish
+    int w(UpdatePolicy p) => p.sessions > 0 ? p.sessions : 1;
+    final devices = counted.fold<int>(0, (s, p) => s + w(p));
+    double avg(double? Function(UpdatePolicy) f) => counted.fold<double>(0, (s, p) => s + (f(p) ?? 0) * w(p)) / devices;
+    return [
+      AppHeroStat(value: appNumber(items.length), label: t('منصات', 'Platforms')),
+      AppHeroStat(value: appPercent(avg((p) => p.latestPct)), label: t('على آخر إصدار', 'On the latest version')),
+      AppHeroStat(value: appPercent(avg((p) => p.blockedPct)), label: t('محجوبون لين يحدّثون', 'Blocked until they update')),
+      AppHeroStat(value: appNumber(items.where((p) => p.suggestion != null).length), label: t('بناء جاهز للنشر', 'Build ready to publish')),
+    ];
+  }
   return [
     AppHeroStat(value: '${items.length}', label: t('منصات', 'Platforms')),
     AppHeroStat(value: '${items.where((p) => p.enabled).length}', label: t('تطلب التحديث', 'Asking to update')),
@@ -260,6 +274,10 @@ class UpdatePolicyCard extends StatelessWidget {
           Text(t('الويب يحمّل آخر نسخة دائمًا، وما يحتاج رسالة تحديث.', 'The web always loads the newest build, so it needs no update prompt.'),
               style: AppType.meta(context)),
         ],
+        if (on && p.latestPct != null) ...[
+          AppSpace.gapSm,
+          UpdateAdoptionBar(latestPct: p.latestPct!, blockedPct: p.blockedPct ?? 0),
+        ],
         if (on) ...[
           AppSpace.gapSm,
           UpdateBandLegend(
@@ -317,6 +335,30 @@ Color updateAskColor(BuildContext context, UpdateAsk a) => appKitTone(context, s
       UpdateAsk.dismissible => AppTone.warning,
       UpdateAsk.none => AppTone.success,
     }).color;
+
+/// The share of devices on the latest build (green), still allowed (amber) and blocked (red), as one bar.
+class UpdateAdoptionBar extends StatelessWidget {
+  const UpdateAdoptionBar({super.key, required this.latestPct, required this.blockedPct});
+
+  final double latestPct, blockedPct;
+
+  @override
+  Widget build(BuildContext context) {
+    final green = latestPct.clamp(0, 100).toDouble();
+    final red = blockedPct.clamp(0, 100 - green).toDouble();
+    final amber = 100 - green - red;
+    Widget seg(double v, AppTone tone) => v <= 0
+        ? const SizedBox.shrink()
+        : Expanded(flex: (v * 10).round().clamp(1, 1000), child: ColoredBox(color: appKitTone(context, tone).color, child: const SizedBox(height: AppSpace.xs)));
+    return Semantics(
+      label: '${appPercent(green)} / ${appPercent(amber)} / ${appPercent(red)}',
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: Row(children: [seg(green, AppTone.success), seg(amber, AppTone.warning), seg(red, AppTone.danger)]),
+      ),
+    );
+  }
+}
 
 /// "Who sees what" as the card's legend: a dot per band, the range and what they see.
 class UpdateBandLegend extends StatelessWidget {

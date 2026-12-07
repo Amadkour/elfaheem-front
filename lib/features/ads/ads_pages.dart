@@ -879,7 +879,7 @@ class _AdminAdsViewState extends State<_AdminAdsView> {
                 label: 'a2e_ads_s_wait'.tr,
                 delta: waitingPaid > 0 ? 'a2e_ads_s_paid'.tr.replaceAll('{n}', appCompactNumber(waitingPaid)) : null,
               ),
-              AppHeroStat(value: appCompactNumber(views), label: 'a2e_ads_s_views'.tr),
+              AppHeroStat(value: appNumber(views), label: 'a2e_ads_s_views'.tr),
               AppHeroStat(value: supAdNum(income), label: 'a2e_ads_s_income'.tr),
             ],
       tabs: [
