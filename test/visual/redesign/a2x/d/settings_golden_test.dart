@@ -34,6 +34,12 @@ void main() {
   }
 
   testWidgets('accounts', (t) => render(t, 'settings_acc', () => const AdminPlatformSettingsPage(), langs: ['ar', 'en']));
+  testWidgets('unsaved', (t) => render(t, 'settings_dirty', grow: false, () => const AdminPlatformSettingsPage(), act: (t) async {
+        final chip = find.byKey(const ValueKey('account_fee.parent.approval'));
+        if (chip.evaluate().isEmpty) return;
+        await t.ensureVisible(chip);
+        await t.tap(chip);
+      }));
   // the sheet opens in the root overlay, outside the captured page: its panel is rendered on its own
   testWidgets('save sheet', (t) => render(t, 'settings_save', grow: false, () => Builder(
         builder: (context) => Center(

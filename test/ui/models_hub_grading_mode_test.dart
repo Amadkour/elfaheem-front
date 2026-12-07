@@ -130,6 +130,11 @@ void main() {
 
     await tester.pumpWidget(_app(AiModelsPage(downloads: dl, stream: _stream())));
     await _settle(tester);
+    final card = find.byKey(const ValueKey('role_exam_grading'));
+    await tester.ensureVisible(card);
+    await _settle(tester, 3);
+    await tester.tapAt(tester.getTopLeft(card) + const Offset(60, 24));
+    await _settle(tester);
     final box = find.byKey(const ValueKey('grading_mode'));
     await tester.ensureVisible(box);
     await _settle(tester, 3);

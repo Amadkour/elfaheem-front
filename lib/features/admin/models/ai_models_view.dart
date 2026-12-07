@@ -10,12 +10,15 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../../config/theme/theme_config_provider.dart';
+import '../../../core/app_digits.dart';
 import '../../../core/models_hub/models_hub_api.dart';
+import '../../../core/plural.dart' show countText;
 import '../../../design/app_bidi.dart';
 import '../../../design/app_kit.dart';
 import '../../../design/app_motion_kit.dart' show AppCountUp, AppReveal;
 import '../../../design/app_tokens.dart';
 import '../admin_common.dart' show dirArrow, t;
+import '../sup/sup_parts_d.dart';
 import 'models_hub_text.dart';
 
 /// Wide enough for the table (below: cards).
@@ -139,7 +142,7 @@ class AiModelsView extends StatelessWidget {
         ]),
         for (final (i, a) in alerts.indexed) ...[
           if (showSystem || i > 0) const SizedBox(height: AppSpace.sm),
-          AppBanner(icon: Icons.warning_amber_rounded, color: context.colors.warning, text: _alertText(a)),
+          AppBanner(icon: Icons.warning_amber_rounded, color: context.colors.warning, text: hubAlertText(a)),
         ],
         // per-task roles first (an older hub has none); the Exam grading task's roles sit together under its banner (D-252)
         if (tasks.isNotEmpty) ...[
@@ -173,22 +176,23 @@ class AiModelsView extends StatelessWidget {
       ]);
     });
   }
+}
 
-  String _alertText(HubAlert a) {
-    final role = a.role == null ? '' : '${hubRoleName(a.role!)}: ';
-    final d = a.detail;
-    // the refs and the server's error keep their own (English) order inside the Arabic sentence
-    String ref(Object? v) => bidiIsolate('${v ?? ''}');
-    final err = d['error'] == null ? '' : ' (${bidiIsolate('${d['error']}')})';
-    return switch (a.kind) {
-      'model_fallback' => role +
-          t('يعمل النموذج الاحتياطي ${ref(d['fallback'])} لأن ${ref(d['active'])} تعذّر$err',
-              'the fallback ${ref(d['fallback'])} is serving because ${ref(d['active'])} failed$err'),
-      'health_failed' => role + t('فشل اختبار السلامة لـ ${ref(d['ref'])}$err', 'the health test of ${ref(d['ref'])} failed$err'),
-      'download_failed' => t('فشل تنزيل ${ref(d['ref'])}$err', 'The download of ${ref(d['ref'])} failed$err'),
-      _ => '$role${a.key}',
-    };
-  }
+/// An alert of the hub in words.
+String hubAlertText(HubAlert a) {
+  final role = a.role == null ? '' : '${hubRoleName(a.role!)}: ';
+  final d = a.detail;
+  // the refs and the server's error keep their own (English) order inside the Arabic sentence
+  String ref(Object? v) => bidiIsolate('${v ?? ''}');
+  final err = d['error'] == null ? '' : ' (${bidiIsolate('${d['error']}')})';
+  return switch (a.kind) {
+    'model_fallback' => role +
+        t('يعمل النموذج الاحتياطي ${ref(d['fallback'])} لأن ${ref(d['active'])} تعذّر$err',
+            'the fallback ${ref(d['fallback'])} is serving because ${ref(d['active'])} failed$err'),
+    'health_failed' => role + t('فشل اختبار السلامة لـ ${ref(d['ref'])}$err', 'the health test of ${ref(d['ref'])} failed$err'),
+    'download_failed' => t('فشل تنزيل ${ref(d['ref'])}$err', 'The download of ${ref(d['ref'])} failed$err'),
+    _ => '$role${a.key}',
+  };
 }
 
 /// "Models by task": what each task runs on, with the two shortcuts.
@@ -236,8 +240,11 @@ class HubRoleCard extends StatelessWidget {
     this.downloads = const {},
     this.busy = const {},
     this.actions = const AiModelsActions(),
+    this.inSheet = false,
   });
 
+  /// Inside the task's sheet: no card, no title and no rollback (the sheet's header and the board's card have them).
+  final bool inSheet;
   final HubRole role;
   final bool wide;
   final Map<int, HubDownload> downloads;
@@ -250,9 +257,22 @@ class HubRoleCard extends StatelessWidget {
     final r = role;
     final l = r.limits;
     final hint = hubRoleHint(r.role);
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpace.lg),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (inSheet)
+          if (actions.onLimits != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton.secondary(
+                key: ValueKey('limits_${r.role}'),
+                icon: Icons.tune_rounded,
+                label: t('الموارد', 'Limits'),
+                size: AppButtonSize.sm,
+                onPressed: () => actions.onLimits!(r),
+              ),
+            )
+          else
+            const SizedBox.shrink()
+        else
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -301,7 +321,7 @@ class HubRoleCard extends StatelessWidget {
           if (r.previous != null)
             AppBadgePill('${t('السابق', 'Previous')}: ${hubModelLabel(r.previousModel, role: r, ref: r.previous)}', color: c.textMedium, icon: Icons.history_rounded),
           AppBadgePill(
-            '${l.threads == 1 ? t('خيط واحد', '1 thread') : t('${l.threads} خيوط', '${l.threads} threads')} · ${t('${l.maxConcurrency} في آنٍ واحد', '${l.maxConcurrency} at a time')} · ${hubPriorityLabel(l.priority)}',
+            '${hubLoadText(l)} · ${hubPriorityLabel(l.priority)}',
             color: c.textMedium,
             icon: Icons.speed_rounded,
           ),
@@ -328,8 +348,8 @@ class HubRoleCard extends StatelessWidget {
             Divider(height: AppSpace.md, color: c.divider),
             _ModelCard(role: r, model: m, download: downloads[m.id], busy: busy.contains(m.id), actions: actions),
           ],
-      ]),
-    );
+      ]);
+    return inSheet ? body : AppCard(padding: const EdgeInsets.all(AppSpace.lg), child: body);
   }
 }
 
@@ -503,7 +523,7 @@ class _PendingStrip extends StatelessWidget {
         if (p.stage == 'reindexing' && p.reindex?.total != null && p.reindex!.total! > 0)
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.xs),
-            child: AppProgressBar(value: (p.reindex!.done ?? 0).toDouble(), max: p.reindex!.total!.toDouble()),
+            child: HubBar(value: (p.reindex!.done ?? 0) / p.reindex!.total!),
           ),
         Wrap(children: [
           if (p.readyToConfirm && actions.onReview != null)
@@ -553,6 +573,9 @@ class _RowActions {
   bool get _pending => role.pending?.modelId == m.id;
   bool get _activeHere => role.isActiveHere(m);
   String get _status => role.statusOf(m);
+
+  /// Serves some task already (the models tab lists a model once, whatever its task).
+  bool activeAnywhere(HubOverview ov) => ov.roles.any((r) => r.activeId == m.id);
   void _activate() => a.onActivateRole != null ? a.onActivateRole!(role, m) : a.onActivate?.call(m);
   bool get _canActivate => a.onActivateRole != null || a.onActivate != null;
 
@@ -809,94 +832,6 @@ class _ModelCard extends StatelessWidget {
   }
 }
 
-/// The change log: who changed what, when.
-class AiModelsHistory extends StatelessWidget {
-  const AiModelsHistory({super.key, required this.audit, this.overview, this.me});
-
-  final List<HubAudit> audit;
-  final HubOverview? overview;
-  final int? me;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    if (audit.isEmpty) {
-      return AppEmpty(icon: Icons.history_rounded, title: t('لا تغييرات بعد', 'No changes yet'));
-    }
-    // the reference's timeline: the time at the start, a dot on the line, what changed and who did it
-    return AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(t('سجل التغييرات', 'Change log'), style: AppType.section(context)),
-        const SizedBox(height: AppSpace.sm),
-        for (final (i, a) in audit.indexed)
-          IntrinsicHeight(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(
-                width: AppWidth.chip * .7,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.xxs),
-                  child: Text(a.at == null ? '' : AppTime.dateTime(a.at!), maxLines: 2, style: AppType.meta(context)),
-                ),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Column(children: [
-                const SizedBox(height: AppSpace.xs),
-                Container(
-                  width: AppSpace.sm,
-                  height: AppSpace.sm,
-                  decoration: BoxDecoration(
-                    color: i == 0 ? c.kit.warn.color : c.cardBg,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: i == 0 ? c.kit.warn.color : c.divider, width: AppBorder.focus),
-                  ),
-                ),
-                if (i < audit.length - 1)
-                  Expanded(child: Container(width: AppBorder.focus, color: c.divider)),
-              ]),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.md),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(
-                      [hubAuditAction(a.action), if (a.role != null) hubRoleName(a.role!)].join(' · '),
-                      style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark),
-                    ),
-                    if (_what(a).isNotEmpty) Text(_what(a), style: AppType.meta(context).copyWith(color: c.textMedium, height: 1.4)),
-                    Text(hubActor(a.actor, me), style: AppType.meta(context)),
-                  ]),
-                ),
-              ),
-            ]),
-          ),
-      ]),
-    );
-  }
-
-  /// The model and the change, in a few words.
-  String _what(HubAudit a) {
-    final ov = overview;
-    String ref(Object? id) => ov?.model(id is int ? id : int.tryParse('${id ?? ''}'))?.ref ?? (id == null ? '—' : '#$id');
-    final n = a.next ?? const {};
-    final o = a.old ?? const {};
-    // the change of a fallback names both models itself; a deleted row is gone from the library: its ref is in `old`
-    final model = a.modelId == null || a.action == 'set_fallback'
-        ? null
-        : (ov?.model(a.modelId) == null && o['ref'] != null ? '${o['ref']}' : ref(a.modelId));
-    final change = switch (a.action) {
-      'activate' || 'seed_active' => n['ref'] ?? n['active'],
-      'rollback' => n['ref'] ?? n['active'],
-      'set_fallback' => '${o['fallback_id'] == null ? '—' : ref(o['fallback_id'])} $dirArrow ${n['fallback_id'] == null ? '—' : ref(n['fallback_id'])}',
-      'set_limits' => [for (final e in n.entries) if (!e.key.startsWith('_') && o[e.key] != e.value) '${e.key}: ${o[e.key] ?? '—'} $dirArrow ${e.value}'].join(', '),
-      'health_test' => n['ok'] == true ? t('نجح', 'passed') : '${t('فشل', 'failed')}${n['error'] == null ? '' : ': ${bidiIsolate('${n['error']}')}'}',
-      'delete' => n['freed_bytes'] is num ? t('حُرّر ${hubBytes((n['freed_bytes'] as num).toInt())}', 'freed ${hubBytes((n['freed_bytes'] as num).toInt())}') : null,
-      'fallback' => '${o['active'] ?? ''} $dirArrow ${n['served_by'] ?? ''}',
-      _ => null,
-    };
-    return [?model, if (change != null && '$change'.isNotEmpty && '$change' != model) '$change', if (a.detail != null) a.detail!].join(' · ');
-  }
-}
-
 /// The per-task facts of a model under its row: currently used / recommended badges, RAM needed, speed measured on
 /// this server, accuracy for the role (score, dataset, date). Draws nothing when the server sent none of them (an
 /// older server).
@@ -940,8 +875,304 @@ class ModelFacts extends StatelessWidget {
   }
 }
 
-/// The tasks tab's side card (the reference's "الخادم"): disk, memory and processor of the model server as bars, and
-/// "Use the recommended models".
+/// A thin filled track from 0 to 1 in [tone]'s gradient. It measures nothing (no LayoutBuilder), so it also sits in an
+/// equal-height SupGrid row.
+class HubBar extends StatelessWidget {
+  const HubBar({super.key, required this.value, this.tone});
+
+  final double value;
+
+  /// The role's accent by default.
+  final KitTone? tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = tone ?? supRoleTone(context);
+    final r = BorderRadius.circular(AppRadius.pill);
+    return Container(
+      height: AppSpace.xs,
+      decoration: BoxDecoration(color: c.kit.track, borderRadius: r),
+      alignment: AlignmentDirectional.centerStart,
+      child: FractionallySizedBox(
+        widthFactor: value.clamp(0.0, 1.0),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: r,
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.centerEnd,
+              end: AlignmentDirectional.centerStart,
+              colors: [k.color, Color.lerp(k.color, c.cardBg, .35)!],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The mark of a role's card.
+IconData hubRoleIcon(String role) => switch (role) {
+      'generation.chat' || 'generation' => Icons.forum_outlined,
+      'generation.exam' => Icons.assignment_turned_in_outlined,
+      'grading' || 'exam_grading' => Icons.check_rounded,
+      'embedding' => Icons.search_rounded,
+      'reranker' => Icons.sort_rounded,
+      'nli' => Icons.rule_rounded,
+      'vision_language' => Icons.image_search_rounded,
+      'handwriting_en' => Icons.draw_outlined,
+      'digits' => Icons.pin_outlined,
+      _ => Icons.document_scanner_outlined,
+    };
+
+/// "8 threads, 4 requests at a time" (one request at a time goes without saying).
+String hubLoadText(HubLimits l) {
+  final threads = countText(l.threads,
+      ar1: 'خيط واحد', ar2: 'خيطان', arFew: '{n} خيوط', arMany: '{n} خيطًا', en1: '1 thread', en: '{n} threads');
+  if (l.maxConcurrency <= 1) return threads;
+  final at = countText(l.maxConcurrency,
+      ar1: 'طلب واحد', ar2: 'طلبان معًا', arFew: '{n} طلبات معًا', arMany: '{n} طلبًا معًا', en1: '1 request', en: '{n} at a time');
+  return '$threads${t('، ', ', ')}$at';
+}
+
+/// "today" / "yesterday" / "20 Nov".
+String hubDay(DateTime at) {
+  final d = AppTime.toZone(at), now = AppTime.toZone(DateTime.now().toUtc());
+  final days = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(d.year, d.month, d.day)).inDays;
+  if (days == 0) return t('اليوم', 'today');
+  if (days == 1) return t('أمس', 'yesterday');
+  return AppTime.date(at, pattern: d.year == now.year ? 'd MMMM' : 'd MMM y');
+}
+
+/// The tasks tab: a card per task (active, fallback and previous model), then the supporting roles. A card opens its
+/// task's sheet ([onOpen]): every model, the limits and the model source.
+class HubTasksBoard extends StatelessWidget {
+  const HubTasksBoard({
+    super.key,
+    required this.overview,
+    this.downloads = const {},
+    this.alerts = const [],
+    this.actions = const AiModelsActions(),
+    this.onOpen,
+  });
+
+  final HubOverview overview;
+  final Map<int, HubDownload> downloads;
+  final List<HubAlert> alerts;
+  final AiModelsActions actions;
+  final void Function(HubRole r)? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = overview.roles;
+    final hasTasks = roles.any((r) => r.isTask);
+    bool main(HubRole r) => r.isTask || r.role == 'embedding' || (!hasTasks && (r.role == 'generation' || r.role == 'exam_grading'));
+    final first = [...roles.where((r) => main(r) && r.role != 'embedding'), ...roles.where((r) => r.role == 'embedding')];
+    final rest = [for (final r in roles) if (!main(r)) r];
+    Widget grid(List<HubRole> list) => SupGrid(
+          gap: AppSpace.md + AppSpace.hair,
+          children: [
+            for (final r in list)
+              HubTaskCard(
+                key: ValueKey('role_${r.role}'),
+                role: r,
+                download: _downloadOf(r),
+                actions: actions,
+                onOpen: onOpen == null ? null : () => onOpen!(r),
+              ),
+          ],
+        );
+    final line = hubTaskLine(overview.task('exam_grading'));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      for (final a in alerts) ...[
+        SupBanner(tone: SupBannerTone.warn, text: hubAlertText(a)),
+        AppSpace.gapMd,
+      ],
+      grid(first),
+      if (rest.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.lg),
+        AppSectionTitle(t('نماذج داعمة', 'Supporting models')),
+        if (line != null) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Text(line, key: const ValueKey('models.task.exam_grading'), style: AppType.meta(context)),
+        ],
+        AppSpace.gapSm,
+        grid(rest),
+      ],
+    ]);
+  }
+
+  /// The download this role waits for: its pending model's, else one of a model made for it alone.
+  (HubModel, HubDownload)? _downloadOf(HubRole r) {
+    for (final m in r.models) {
+      final d = downloads[m.id];
+      if (d != null && (r.pending?.modelId == m.id || m.role == r.role)) return (m, d);
+    }
+    return null;
+  }
+}
+
+/// One task: its mark and name, its load, the three model slots, a running download and an activation in progress.
+class HubTaskCard extends StatelessWidget {
+  const HubTaskCard({super.key, required this.role, this.download, this.actions = const AiModelsActions(), this.onOpen});
+
+  final HubRole role;
+  final (HubModel, HubDownload)? download;
+  final AiModelsActions actions;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final r = role;
+    final shared = r.mode == 'shared';
+    final active = r.mode == 'off'
+        ? null
+        : shared
+            ? (r.sharedActive == null ? null : hubRefLabel(r.sharedActive!))
+            : r.active == null
+                ? null
+                : hubModelLabel(r.activeModel, role: r, ref: r.active);
+    Widget slot(String label, KitTone? tone, String? name, {Widget? end}) => Container(
+          constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm - AppSpace.hair, AppSpace.xxs, AppSpace.xxs, AppSpace.xxs),
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(c.kit.track.withValues(alpha: .35), c.cardBg),
+            borderRadius: BorderRadius.circular(AppRadius.control),
+          ),
+          child: Row(children: [
+            SupTag(label, tone: tone),
+            AppSpace.gapSm,
+            Expanded(
+              child: Text(name == null ? '—' : bidiIsolate(name),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+            ),
+            ?end,
+          ]),
+        );
+    final d = download;
+    final pending = r.pending;
+    return AppCard(
+      onTap: onOpen,
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          SupGlyph(hubRoleIcon(r.role), supRoleTone(context)),
+          AppSpace.gapSm,
+          Expanded(
+            child: Text(hubRoleName(r.role), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+          ),
+          AppSpace.gapXs,
+          ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppWidth.chip - AppSpace.lg), child: SupTag(hubLoadText(r.limits))),
+        ]),
+        AppSpace.gapSm,
+        slot(
+          r.mode == 'off'
+              ? t('متوقف', 'Off')
+              : shared
+                  ? t('مشترك', 'Shared')
+                  : t('المُفعّل', 'Active'),
+          r.mode == 'off' ? null : c.kit.ok,
+          active,
+        ),
+        AppSpace.gapSm,
+        slot(t('الاحتياطي', 'Fallback'), c.kit.accent(AppAccent.sky),
+            r.fallback == null ? null : hubModelLabel(r.byId(r.fallbackId), role: r, ref: r.fallback)),
+        AppSpace.gapSm,
+        slot(
+          t('السابق', 'Previous'),
+          null,
+          r.previous == null ? null : hubModelLabel(r.previousModel, role: r, ref: r.previous),
+          end: r.previousId == null || actions.onRollback == null
+              ? null
+              : HubIconButton(
+                  key: ValueKey('rollback_${r.role}'),
+                  icon: Icons.history_rounded,
+                  tooltip: t('رجوع', 'Roll back'),
+                  plain: true,
+                  onTap: () => actions.onRollback!(r),
+                ),
+        ),
+        if (d != null) ...[
+          AppSpace.gapSm,
+          Row(children: [
+            Expanded(
+              child: Text(
+                  '${d.$2.paused ? t('التنزيل متوقف', 'Paused') : t('يُنزَّل الآن', 'Downloading')}: ${bidiIsolate(hubModelLabel(d.$1, role: r))}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.meta(context)),
+            ),
+            AppSpace.gapXs,
+            Text(d.$2.fraction == null ? '' : appPercent((d.$2.fraction! * 100).floor()),
+                style: AppType.meta(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+          ]),
+          AppSpace.gapXs,
+          HubBar(value: d.$2.fraction ?? 0),
+        ],
+        // a download shows its own bar; every other step of an activation says what it waits for
+        if (pending != null && !(pending.stage == 'downloading' && d != null)) ...[
+          AppSpace.gapSm,
+          _PendingStrip(role: r, actions: actions),
+        ],
+      ]),
+    );
+  }
+}
+
+/// A small bordered icon button of a model's row ([danger]: the red one, [plain]: no edge); 48 px to touch on a phone's
+/// height, 34 px to look at.
+class HubIconButton extends StatelessWidget {
+  const HubIconButton({super.key, required this.icon, required this.tooltip, required this.onTap, this.danger = false, this.plain = false});
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+  final bool danger, plain;
+
+  static const double _size = AppSpace.xl + AppSpace.hair;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ink = danger ? c.kit.error.ink : c.textMedium;
+    return Tooltip(
+      message: tooltip,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        excludeSemantics: true,
+        child: InkResponse(
+          onTap: onTap,
+          radius: AppTouch.min / 2,
+          child: SizedBox(
+            width: _size + AppSpace.xs,
+            height: plain ? _size : AppTouch.min,
+            child: Center(
+              child: Container(
+                width: _size,
+                height: _size,
+                decoration: plain
+                    ? null
+                    : BoxDecoration(
+                        color: c.cardBg,
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
+                        border: Border.all(color: danger ? c.kit.error.color.withValues(alpha: .35) : c.divider, width: AppBorder.strong),
+                      ),
+                child: Icon(icon, size: AppIconSize.sm, color: ink),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The tasks tab's side card: disk, memory and processor of the model server as bars, and "Use the recommended models".
 class HubServerCard extends StatelessWidget {
   const HubServerCard({super.key, required this.system, this.onApplyDefaults});
 
@@ -952,40 +1183,53 @@ class HubServerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final s = system;
-    Widget bar(String label, String value, double? used, Color color) => Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.sm),
+    Widget bar(String label, String value, double? used, KitTone? tone) => Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.md - AppSpace.hair),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Expanded(child: Text(label, style: AppType.row(context))),
-              Flexible(child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+              Text(label, style: AppType.bodyStrong(context)),
+              AppSpace.gapXs,
+              Expanded(child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: AppType.meta(context))),
             ]),
-            const SizedBox(height: AppSpace.xxs),
-            AppProgressBar(value: ((used ?? 0) * 100).clamp(0, 100).toDouble(), height: AppSpace.xs, color: color),
+            if (used != null) ...[
+              AppSpace.gapXs,
+              HubBar(value: used, tone: tone),
+            ],
           ]),
         );
     double? share(int? free, int? total) => free == null || total == null || total <= 0 ? null : 1 - free / total;
+    String gb(int mb) => appNumber(mb / 1000, decimals: mb < 100000 && mb % 1000 != 0 ? 1 : 0);
     String of(int? free, int? total) => free == null
         ? '—'
-        : (total == null ? t('${hubMb(free)} متاح', '${hubMb(free)} free') : t('${hubMb(total - free)} من ${hubMb(total)}', '${hubMb(total - free)} of ${hubMb(total)}'));
+        : total == null
+            ? t('${hubMb(free)} متاحة', '${hubMb(free)} free')
+            : t('${gb(total - free)} من ${gb(total)} GB', '${gb(total - free)} of ${gb(total)} GB');
+    final cpu = s?.cpuPct;
     return AppCard(
+      padding: const EdgeInsets.all(SupPanel.pad),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Text(t('الخادم', 'Server'), style: AppType.section(context)),
-        const SizedBox(height: AppSpace.sm),
-        bar(t('القرص', 'Disk'), of(s?.diskFreeMb, s?.diskTotalMb), share(s?.diskFreeMb, s?.diskTotalMb), c.kit.warn.color),
-        bar(t('الذاكرة', 'Memory'), of(s?.ramAvailableMb, s?.ramTotalMb), share(s?.ramAvailableMb, s?.ramTotalMb), c.kit.accent(AppAccent.sky).color),
+        AppSpace.gapSm,
+        bar(t('القرص', 'Disk'), of(s?.diskFreeMb, s?.diskTotalMb), share(s?.diskFreeMb, s?.diskTotalMb), null),
+        bar(t('الذاكرة', 'Memory'), of(s?.ramAvailableMb, s?.ramTotalMb), share(s?.ramAvailableMb, s?.ramTotalMb), c.kit.accent(AppAccent.sky)),
         if (s?.cpuCount != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.sm),
-            child: Row(children: [
-              Expanded(child: Text(t('المعالج', 'Processor'), style: AppType.row(context))),
-              Text(t('${s!.cpuCount} نواة', '${s.cpuCount} cores'), style: AppType.meta(context)),
-            ]),
+          bar(
+            t('المعالج', 'Processor'),
+            [
+              countText(s!.cpuCount!,
+                  ar1: 'نواة واحدة', ar2: 'نواتان', arFew: '{n} أنوية', arMany: '{n} نواة', en1: '1 core', en: '{n} cores'),
+              if (cpu != null) t('ضغط ${appPercent(cpu)}', '${appPercent(cpu)} busy'),
+            ].join(t('، ', ', ')),
+            cpu == null ? null : cpu / 100,
+            c.kit.ok,
           ),
         if (onApplyDefaults != null)
           AppButton.secondary(
             key: const ValueKey('server_apply_defaults'),
             icon: Icons.check_rounded,
-            label: t('استخدم النماذج المستحسنة', 'Use the recommended models'),
+            label: t('استخدام النماذج الموصى بها', 'Use the recommended models'),
+            size: AppButtonSize.sm,
+            expand: true,
             onPressed: onApplyDefaults,
           ),
       ]),
@@ -993,8 +1237,8 @@ class HubServerCard extends StatelessWidget {
   }
 }
 
-/// The models tab (the reference's table): every model on the hub once, its size, source, status and last test, with
-/// Activate (for the first role it serves), the health test and Delete; a card per model on a phone.
+/// The models tab: every model on the hub once, its size, source, status and last test, with its next step (Activate,
+/// Download, Pause), the health test and Delete; a bordered card per model on a phone.
 class AiModelsFlatList extends StatelessWidget {
   const AiModelsFlatList({super.key, required this.overview, this.downloads = const {}, this.busy = const {}, this.actions = const AiModelsActions()});
 
@@ -1002,6 +1246,87 @@ class AiModelsFlatList extends StatelessWidget {
   final Map<int, HubDownload> downloads;
   final Set<int> busy;
   final AiModelsActions actions;
+
+  String _status(HubRole r, HubModel m) {
+    final d = downloads[m.id];
+    if (d != null) return d.paused ? 'paused' : 'downloading';
+    if (overview.roles.any((x) => x.activeId == m.id)) return 'active';
+    if (m.isFallback || overview.roles.any((x) => x.fallbackId == m.id)) return 'fallback';
+    return r.statusOf(m);
+  }
+
+  Widget _badge(BuildContext context, HubRole r, HubModel m) {
+    final k = context.colors.kit;
+    final st = _status(r, m);
+    final f = downloads[m.id]?.fraction;
+    final label = switch (st) {
+      'downloading' => t('يُنزَّل', 'Downloading'),
+      'fallback' => t('احتياطي', 'Fallback'),
+      _ => hubStatusLabel(st),
+    };
+    return SupTag(
+      [label, if (f != null) appPercent((f * 100).floor())].join(' '),
+      tone: switch (st) {
+        'active' => k.ok,
+        'fallback' => k.accent(AppAccent.sky),
+        'downloading' || 'paused' => k.warn,
+        'failed' => k.error,
+        _ => null,
+      },
+    );
+  }
+
+  static String _source(HubModel m) => m.recommendedFor.isNotEmpty
+      ? t('موصى به', 'Recommended')
+      : m.source == 'ollama'
+          ? t('مضاف بالاسم', 'Added by name')
+          : hubSourceLabel(m.source);
+
+  static String _test(HubModel m) {
+    final x = m.lastTest;
+    if (x == null) return '—';
+    final ok = x.ok ? t('سليم', 'Healthy') : t('لم ينجح', 'Failed');
+    return x.at == null ? ok : '$ok${t('، ', ', ')}${hubDay(x.at!)}';
+  }
+
+  Widget _acts(BuildContext context, HubRole r, HubModel m) {
+    final x = _RowActions(r, m, downloads[m.id], actions, busy.contains(m.id));
+    final p = x.primary;
+    final d = x.d;
+    // in use: deleting it is the server's to refuse, with its own words
+    final rest = x.menu.where((e) => e.$1 == 'fallback' || e.$1 == 'activate').toList();
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (x.busy)
+        const SizedBox(
+            width: AppTouch.min,
+            height: AppTouch.min,
+            child: Center(child: SizedBox(width: AppIconSize.md, height: AppIconSize.md, child: CircularProgressIndicator(strokeWidth: AppBorder.focus))))
+      else if (p != null && d == null && !x.activeAnywhere(overview))
+        Flexible(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: AppSpace.hair),
+            child: AppButton.secondary(key: ValueKey('flat_${p.$4}'), label: p.$1, size: AppButtonSize.sm, onPressed: p.$3),
+          ),
+        )
+      else if (p != null && d != null)
+        HubIconButton(key: ValueKey('flat_${p.$4}'), icon: p.$2, tooltip: p.$1, onTap: p.$3),
+      if (d != null && actions.onCancelDownload != null)
+        HubIconButton(
+            icon: Icons.close_rounded, tooltip: t('إلغاء التنزيل', 'Cancel download'), danger: true, onTap: () => actions.onCancelDownload!(d)),
+      if (d == null && m.onDisk && actions.onTest != null)
+        HubIconButton(icon: Icons.shield_outlined, tooltip: t('اختبار السلامة', 'Run health test'), onTap: () => actions.onTest!(m)),
+      if (d == null && m.onDisk && actions.onDelete != null)
+        HubIconButton(icon: Icons.delete_outline_rounded, tooltip: t('حذف', 'Delete'), danger: true, onTap: () => actions.onDelete!(m)),
+      if (rest.isNotEmpty)
+        PopupMenuButton<String>(
+          tooltip: t('المزيد', 'More'),
+          padding: EdgeInsets.zero,
+          icon: Icon(Icons.more_vert_rounded, size: AppIconSize.md, color: context.colors.textMedium),
+          onSelected: x.run,
+          itemBuilder: (_) => [for (final e in rest) PopupMenuItem(value: e.$1, child: Text(e.$2))],
+        ),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1015,109 +1340,202 @@ class AiModelsFlatList extends StatelessWidget {
     }
     if (rows.isEmpty) return AppEmpty(icon: Icons.memory_rounded, title: t('لا نماذج بعد', 'No models yet'));
     final list = rows.values.toList();
-    String status(HubRole r, HubModel m) {
-      final d = downloads[m.id];
-      if (d != null) return d.paused ? 'paused' : 'downloading';
-      if (overview.roles.any((x) => x.activeId == m.id)) return 'active';
-      return r.statusOf(m);
-    }
+    final name = AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700);
+    final cellText = AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w500);
 
-    Widget badge(HubRole r, HubModel m) {
-      final st = status(r, m);
-      final d = downloads[m.id];
-      final label = st == 'downloading' && d?.fraction != null ? '${hubStatusLabel(st)} ${((d!.fraction ?? 0) * 100).round()}%' : hubStatusLabel(st);
-      final tone = switch (st) {
-        'active' => AppTone.success,
-        'downloading' || 'paused' => AppTone.warning,
-        'failed' => AppTone.danger,
-        _ => m.isFallback ? AppTone.info : AppTone.neutral,
-      };
-      return AppStatusBadge(label: m.isFallback && st != 'active' ? t('احتياطي', 'Fallback') : label, tone: tone, dense: true);
-    }
-
-    String lastTest(HubModel m) {
-      final x = m.lastTest;
-      if (x == null) return '—';
-      return x.at == null ? hubTestLine(x) : '${x.ok ? t('سليم', 'Healthy') : t('فشل', 'Failed')}، ${AppTime.date(x.at!)}';
-    }
-
-    Widget acts(HubRole r, HubModel m) {
-      final st = status(r, m);
-      final canActivate = st == 'ready' && (actions.onActivateRole != null || actions.onActivate != null);
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        if (busy.contains(m.id))
-          const SizedBox(
-              width: AppTouch.min,
-              height: AppTouch.min,
-              child: Center(child: SizedBox(width: AppIconSize.md, height: AppIconSize.md, child: CircularProgressIndicator(strokeWidth: AppBorder.focus))))
-        else if (canActivate)
-          AppButton.secondary(
-            key: ValueKey('flat_activate_${m.id}'),
-            label: t('تفعيل', 'Activate'),
-            size: AppButtonSize.sm,
-            onPressed: () => actions.onActivateRole != null ? actions.onActivateRole!(r, m) : actions.onActivate!(m),
-          ),
-        if (m.onDisk && actions.onTest != null)
-          AppIconButton(icon: Icons.health_and_safety_outlined, tooltip: t('اختبار السلامة', 'Run health test'), onPressed: () => actions.onTest!(m)),
-        if (m.onDisk && actions.onDelete != null)
-          AppIconButton(icon: Icons.delete_outline_rounded, tooltip: t('حذف', 'Delete'), onPressed: () => actions.onDelete!(m)),
-      ]);
-    }
-
-    final mono = AppType.bodyStrong(context).copyWith(color: c.textDark, fontFeatures: const [FontFeature.tabularFigures()]);
     return AppCard(
+      padding: const EdgeInsets.all(AppSpace.md),
       child: LayoutBuilder(builder: (context, box) {
         if (box.maxWidth < AppWidth.reading.max) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final (i, (r, m)) in list.indexed)
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-                decoration: BoxDecoration(
-                    border: i == list.length - 1 ? null : Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(children: [
-                    Expanded(child: Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, textAlign: TextAlign.start, style: mono)),
-                    AppSpace.gapXs,
-                    badge(r, m),
+          Widget line(String label, Widget value, {bool last = false}) => Column(children: [
+                const SupDashedLine(),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: AppSpace.xl),
+                  child: Row(children: [
+                    Text(label, style: AppType.meta(context)),
+                    AppSpace.gapSm,
+                    Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: value)),
                   ]),
-                  const SizedBox(height: AppSpace.xxs),
-                  Text([hubSizeUnit(hubBytes(m.sizeBytes)), hubSourceLabel(m.source), lastTest(m)].join(' · '), style: AppType.meta(context)),
-                  Align(alignment: AlignmentDirectional.centerEnd, child: acts(r, m)),
+                ),
+              ]);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, (r, m)) in list.indexed) ...[
+              if (i > 0) AppSpace.gapSm,
+              Container(
+                key: ValueKey('flat_row_${m.id}'),
+                padding: const EdgeInsets.fromLTRB(AppSpace.md - AppSpace.hair, AppSpace.xs, AppSpace.md - AppSpace.hair, AppSpace.xxs),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(color: c.divider, width: AppBorder.strong),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: AppSpace.xl),
+                        child: Align(
+                          widthFactor: 1,
+                          heightFactor: 1,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(bidiIsolate(m.name), maxLines: 2, overflow: TextOverflow.ellipsis, style: name),
+                        ),
+                      ),
+                      _acts(context, r, m),
+                    ],
+                  ),
+                  line(t('الحجم', 'Size'), Text(hubSizeUnit(hubBytes(m.sizeBytes)), style: cellText)),
+                  line(t('المصدر', 'Source'), Text(_source(m), maxLines: 1, overflow: TextOverflow.ellipsis, style: cellText)),
+                  line(t('الحالة', 'Status'), _badge(context, r, m)),
+                  line(t('آخر اختبار', 'Last test'), Text(_test(m), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
                 ]),
               ),
+            ],
           ]);
         }
-        Widget head(String s) => Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600));
-        const flex = [5, 2, 3, 3, 3];
-        Widget cell(int i, Widget w) => Expanded(flex: flex[i], child: Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.sm), child: w));
+        Widget head(String s) =>
+            Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600));
+        const flex = [27, 11, 14, 14, 16];
+        Widget cell(int i, Widget w) =>
+            Expanded(flex: flex[i], child: Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.sm), child: w));
+        const endWidth = AppWidth.chip + AppSpace.xxl;
+        const side = EdgeInsetsDirectional.only(start: AppSpace.sm, end: AppSpace.xs);
+        final edge = Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline));
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.xs),
+          Container(
+            padding: side.add(const EdgeInsets.symmetric(vertical: AppSpace.sm)),
+            decoration: BoxDecoration(border: edge),
             child: Row(children: [
               cell(0, head(t('النموذج', 'Model'))),
               cell(1, head(t('الحجم', 'Size'))),
               cell(2, head(t('المصدر', 'Source'))),
               cell(3, head(t('الحالة', 'Status'))),
               cell(4, head(t('آخر اختبار', 'Last test'))),
-              const SizedBox(width: AppWidth.chip + AppSpace.xxl),
+              const SizedBox(width: endWidth),
             ]),
           ),
           for (final (r, m) in list)
             Container(
               key: ValueKey('flat_row_${m.id}'),
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+              padding: side.add(const EdgeInsets.symmetric(vertical: AppSpace.xxs)),
+              decoration: BoxDecoration(border: edge),
               child: Row(children: [
-                cell(0, Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono)),
-                cell(1, Text(hubSizeUnit(hubBytes(m.sizeBytes)), style: AppType.row(context))),
-                cell(2, Text(hubSourceLabel(m.source), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
-                cell(3, Align(alignment: AlignmentDirectional.centerStart, child: badge(r, m))),
-                cell(4, Text(lastTest(m), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
-                SizedBox(width: AppWidth.chip + AppSpace.xxl, child: Align(alignment: AlignmentDirectional.centerEnd, child: acts(r, m))),
+                cell(0, Text(bidiIsolate(m.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: name)),
+                cell(1, Text(hubSizeUnit(hubBytes(m.sizeBytes)), maxLines: 1, style: cellText)),
+                cell(2, Text(_source(m), maxLines: 1, overflow: TextOverflow.ellipsis, style: cellText)),
+                cell(3, Align(alignment: AlignmentDirectional.centerStart, child: _badge(context, r, m))),
+                cell(4, Text(_test(m), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+                SizedBox(width: endWidth, child: Align(alignment: AlignmentDirectional.centerEnd, child: _acts(context, r, m))),
               ]),
             ),
         ]);
       }),
     );
   }
+}
+
+/// The change log: when, what changed and who did it; dashed lines between the rows. [trailing] sits at the end of the
+/// title (the task filter).
+class AiModelsHistory extends StatelessWidget {
+  const AiModelsHistory({super.key, required this.audit, this.overview, this.me, this.trailing});
+
+  final List<HubAudit> audit;
+  final HubOverview? overview;
+  final int? me;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return SupPanel(title: t('سجل التغييرات', 'Change log'), trailing: trailing, children: [
+      if (audit.isEmpty)
+        AppEmpty(icon: Icons.history_rounded, title: t('لا تغييرات بعد', 'No changes yet'))
+      else
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, a) in audit.indexed) ...[
+            if (i > 0) const SupDashedLine(),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(
+                  width: AppSpace.xxxl + AppSpace.md,
+                  child: Text(a.at == null ? '' : _when(a.at!), maxLines: 2, style: AppType.meta(context)),
+                ),
+                AppSpace.gapSm,
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(_title(a), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+                    if (_more(a) case final more when more.isNotEmpty) ...[
+                      const SizedBox(height: AppSpace.hair),
+                      Text(more, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                    ],
+                    const SizedBox(height: AppSpace.hair),
+                    Text(a.actorName ?? hubActor(a.actor, me), style: AppType.meta(context)),
+                  ]),
+                ),
+              ]),
+            ),
+          ],
+        ]),
+    ]);
+  }
+
+  /// Today and yesterday with the time, an older day alone.
+  String _when(DateTime at) {
+    final d = hubDay(at);
+    return d == t('اليوم', 'today') || d == t('أمس', 'yesterday') ? '$d ${AppTime.time(at)}' : d;
+  }
+
+  String _ref(Object? id) {
+    final m = overview?.model(id is int ? id : int.tryParse('${id ?? ''}'));
+    return m == null ? (id == null ? '—' : '#$id') : hubRefLabel(m.ref);
+  }
+
+  /// The model of a row; a deleted one is gone from the library: its ref is in `old`.
+  String? _model(HubAudit a) {
+    if (a.modelId == null) return null;
+    final old = a.old ?? const {};
+    final gone = overview?.model(a.modelId) == null ? old['ref'] : null;
+    return gone == null ? _ref(a.modelId) : hubRefLabel('$gone');
+  }
+
+  String _title(HubAudit a) {
+    final n = a.next ?? const {}, o = a.old ?? const {};
+    final role = a.role == null ? null : hubRoleName(a.role!);
+    String name(Object v) => bidiIsolate(hubRefLabel('$v'));
+    final now = n['ref'] ?? n['active'], was = o['ref'] ?? o['active'];
+    if (const {'activate', 'seed_active', 'rollback'}.contains(a.action) && role != null && (now != null || a.modelId != null)) {
+      final to = now == null ? bidiIsolate(_model(a)!) : name(now);
+      final from = was == null || was == now ? null : name(was);
+      return a.action == 'rollback'
+          ? t('رجوع «$role» إلى $to${from == null ? '' : ' بدل $from'}', '$role rolled back to $to${from == null ? '' : ' from $from'}')
+          : t('تفعيل $to لمهمة «$role»${from == null ? '' : ' بدل $from'}', '$to activated for $role${from == null ? '' : ' instead of $from'}');
+    }
+    if (a.action == 'set_fallback' && role != null) {
+      return n['fallback_id'] == null
+          ? t('إزالة النموذج الاحتياطي لمهمة «$role»', 'Fallback of $role removed')
+          : t('${bidiIsolate(_ref(n['fallback_id']))} احتياطي لمهمة «$role»', '${bidiIsolate(_ref(n['fallback_id']))} set as the fallback of $role');
+    }
+    final model = _model(a);
+    return [hubAuditAction(a.action), if (model != null) bidiIsolate(model) else ?role].join(': ');
+  }
+
+  /// What the title leaves out: the limits that changed, why a test failed, the room a delete gave back.
+  String _more(HubAudit a) {
+    final n = a.next ?? const {}, o = a.old ?? const {};
+    final change = switch (a.action) {
+      'set_limits' => [
+          for (final e in n.entries)
+            if (!e.key.startsWith('_') && o[e.key] != e.value) '${hubLimitName(e.key)}: ${_value(o[e.key])} $dirArrow ${_value(e.value)}',
+        ].join(t('، ', ', ')),
+      'health_test' => n['ok'] == true ? t('نجح', 'passed') : '${t('لم ينجح', 'failed')}${n['error'] == null ? '' : ': ${bidiIsolate('${n['error']}')}'}',
+      'delete' => n['freed_bytes'] is num ? t('حُرّر ${hubBytes((n['freed_bytes'] as num).toInt())}', 'freed ${hubBytes((n['freed_bytes'] as num).toInt())}') : null,
+      'fallback' => '${o['active'] ?? ''} $dirArrow ${n['served_by'] ?? ''}',
+      _ => null,
+    };
+    return [if (change != null && change.isNotEmpty) change, ?a.detail].join(' · ');
+  }
+
+  static String _value(Object? v) => v == null ? '—' : v is num ? appNumber(v) : hubPriorityLabel('$v');
 }

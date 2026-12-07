@@ -13,6 +13,10 @@
 //   SupGrid(children:, columns:)             cards or fields side by side on a wide body, stacked on a phone
 //   SupBanner(tone:, lead:, text:)           a tinted notice (`.su-banner`)
 //   SupOptionCard(title:, subtitle:, …)      one choice of several (`.su-opt`)
+//   SupSegment(options:, value:, …)         two or three values in one track (`.su-seg`)
+//   SupDarkPanel(child:)                     a dark card in the hero's gradient
+//   SupTag(label, tone:)                     a short tag (`.k-tag`)
+//   SupSheet(title:, children:, footer:)     a sheet with a footer that stays in sight (`.k-drawer`)
 //   SupStatusDot(label:, color:)             a dot and a status word (`.pl-st`)
 //   SupBox(text:, onTap:)                    a field-like box that opens a picker (`.k-in` with a chevron)
 //
@@ -24,6 +28,9 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode, appSheetIsSide;
+import '../admin_common.dart' show t;
+import 'sup_kit.dart' show SupHeroButton;
 
 /// A tinted glyph box: [icon] in the tone's ink on its tint.
 class SupGlyph extends StatelessWidget {
@@ -56,7 +63,9 @@ class SupGrid extends StatelessWidget {
     this.columns = 2,
     this.min = AppWidth.strip,
     this.gap = AppSpace.md,
+    this.runGap,
     this.stretch = true,
+    this.flex,
   });
 
   final List<Widget> children;
@@ -65,6 +74,12 @@ class SupGrid extends StatelessWidget {
   /// The width one row of [columns] needs; below it the children stack.
   final double min;
   final double gap;
+
+  /// The gap between rows ([gap] by default; fields that carry their own bottom room pass 0).
+  final double? runGap;
+
+  /// The share of each column, in order (equal by default).
+  final List<int>? flex;
 
   /// The children of a row share its height (cards); false keeps their own (fields).
   final bool stretch;
@@ -83,7 +98,7 @@ class SupGrid extends StatelessWidget {
     final cellWidth = (width - gap * (per - 1)) / per;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       for (var i = 0; i < children.length; i += per) ...[
-        if (i > 0) SizedBox(height: gap),
+        if (i > 0) SizedBox(height: runGap ?? gap),
         if (per == 1)
           _SupGridCell(width: cellWidth, child: children[i])
         else
@@ -92,13 +107,23 @@ class SupGrid extends StatelessWidget {
     ]);
   }
 
+  /// Column [k]'s width when the columns share unequally.
+  double _share(int k, double even, int n) {
+    final f = flex;
+    if (f == null) return even;
+    return even * n * f[k] / f.take(n).fold<int>(0, (a, b) => a + b);
+  }
+
   Widget _row(List<Widget?> items, double cellWidth) {
     final row = Row(
       crossAxisAlignment: stretch ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
       children: [
         for (var k = 0; k < items.length; k++) ...[
           if (k > 0) SizedBox(width: gap),
-          Expanded(child: _SupGridCell(width: cellWidth, child: items[k] ?? const SizedBox.shrink())),
+          Expanded(
+            flex: flex?[k] ?? 1,
+            child: _SupGridCell(width: _share(k, cellWidth, items.length), child: items[k] ?? const SizedBox.shrink()),
+          ),
         ],
       ],
     );
@@ -215,7 +240,7 @@ class SupField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Text(label, style: AppType.label(context).copyWith(color: context.colors.textMedium, fontWeight: FontWeight.w600)),
+        Text(label, style: AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w600)),
         const SizedBox(height: AppSpace.xxs + AppSpace.hair),
         child,
         if (helper != null && helper!.isNotEmpty) ...[
@@ -346,14 +371,26 @@ class SupBanner extends StatelessWidget {
 }
 
 /// One choice of several: a bordered card, the title and one line; the chosen one wears the role's edge, a soft
-/// wash and a check mark at its top end.
+/// wash, a ring and a check mark at its top end. [tag] follows the title, [points] are its gains and losses.
 class SupOptionCard extends StatelessWidget {
-  const SupOptionCard({super.key, required this.title, required this.selected, this.subtitle, this.onTap});
+  const SupOptionCard({
+    super.key,
+    required this.title,
+    required this.selected,
+    this.subtitle,
+    this.onTap,
+    this.tag,
+    this.points = const [],
+  });
 
   final String title;
   final String? subtitle;
   final bool selected;
   final VoidCallback? onTap;
+  final Widget? tag;
+
+  /// Short lines with a bullet: (text, true for a gain, false for a loss).
+  final List<(String, bool)> points;
 
   @override
   Widget build(BuildContext context) {
@@ -364,44 +401,212 @@ class SupOptionCard extends StatelessWidget {
       inMutuallyExclusiveGroup: true,
       checked: selected,
       button: true,
-      label: [title, ?subtitle].join('. '),
+      label: [title, ?subtitle, for (final p in points) p.$1].join('. '),
       excludeSemantics: true,
-      child: Material(
-        color: selected ? Color.alphaBlend(tone.tint.withValues(alpha: .55), c.cardBg) : c.cardBg,
-        shape: RoundedRectangleBorder(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
           borderRadius: radius,
-          side: BorderSide(color: selected ? tone.color : c.divider, width: AppBorder.strong),
+          boxShadow: selected ? [BoxShadow(color: tone.color.withValues(alpha: .18), spreadRadius: AppSpace.hair + 1)] : null,
         ),
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.md - AppSpace.hair),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(title, style: AppType.bodyStrong(context)),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: AppSpace.xxs),
-                    Text(subtitle!, style: AppType.meta(context)),
-                  ],
+        child: Material(
+          color: c.cardBg,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(color: selected ? tone.color : c.divider, width: AppBorder.strong),
+          ),
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: selected
+                  ? LinearGradient(
+                      begin: AlignmentDirectional.topStart,
+                      end: AlignmentDirectional.bottomEnd,
+                      stops: const [.4, 1],
+                      colors: [c.cardBg, Color.alphaBlend(tone.tint.withValues(alpha: .7), c.cardBg)],
+                    )
+                  : null,
+            ),
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.md - AppSpace.hair),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      if (tag == null)
+                        Text(title, style: AppType.bodyStrong(context))
+                      else
+                        Wrap(
+                          spacing: AppSpace.xs,
+                          runSpacing: AppSpace.xxs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [Text(title, style: AppType.bodyStrong(context)), tag!],
+                        ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: AppSpace.xxs),
+                        Text(subtitle!, style: AppType.meta(context)),
+                      ],
+                      for (final (text, gain) in points) ...[
+                        const SizedBox(height: AppSpace.xxs),
+                        _point(context, text, gain ? c.kit.ok.ink : c.kit.error.ink),
+                      ],
+                    ]),
+                  ),
+                  AppSpace.gapXs,
+                  AnimatedOpacity(
+                    opacity: selected ? 1 : 0,
+                    duration: AppMotion.of(context).fast,
+                    child: Container(
+                      width: AppIconSize.md,
+                      height: AppIconSize.md,
+                      decoration: BoxDecoration(color: tone.color, shape: BoxShape.circle),
+                      child: Icon(Icons.check_rounded, size: AppIconSize.xs, color: c.onHero),
+                    ),
+                  ),
                 ]),
               ),
-              AppSpace.gapXs,
-              AnimatedOpacity(
-                opacity: selected ? 1 : 0,
-                duration: AppMotion.of(context).fast,
-                child: Container(
-                  width: AppIconSize.md,
-                  height: AppIconSize.md,
-                  decoration: BoxDecoration(color: tone.color, shape: BoxShape.circle),
-                  child: Icon(Icons.check_rounded, size: AppIconSize.xs, color: c.onHero),
-                ),
-              ),
-            ]),
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _point(BuildContext context, String text, Color ink) =>
+      Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpace.xs, right: AppSpace.xxs, left: AppSpace.xxs),
+          child: Container(
+            width: AppSpace.xxs,
+            height: AppSpace.xxs,
+            decoration: BoxDecoration(color: ink, shape: BoxShape.circle),
+          ),
+        ),
+        AppSpace.gapXs,
+        Flexible(child: Text(text, style: AppType.meta(context).copyWith(color: ink))),
+      ]);
+}
+
+/// A small switch between two or three values (`.su-seg`): the pills sit in one track as wide as their words and go on
+/// a second line when they do not fit. It measures nothing, so it also sits inside an equal-height [SupGrid] row.
+/// [onHero]: the glass track of a hero.
+class SupSegment<T> extends StatelessWidget {
+  const SupSegment({super.key, required this.options, required this.value, required this.onChanged, this.onHero = false});
+
+  /// value → shown text, in order.
+  final Map<T, String> options;
+  final T value;
+  final ValueChanged<T>? onChanged;
+  final bool onHero;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(AppRadius.pill);
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.xxs),
+        decoration: BoxDecoration(
+          color: onHero ? c.heroGlass : c.kit.track,
+          borderRadius: BorderRadius.circular(AppRadius.sheet),
+          border: onHero ? Border.all(color: c.heroGlassBorder, width: AppBorder.hairline) : null,
+        ),
+        child: Wrap(spacing: AppSpace.hair, children: [
+          for (final e in options.entries)
+            Semantics(
+              button: true,
+              inMutuallyExclusiveGroup: true,
+              checked: e.key == value,
+              enabled: onChanged != null,
+              label: e.value,
+              excludeSemantics: true,
+              child: Material(
+                color: e.key == value ? c.cardBg : Colors.transparent,
+                elevation: e.key == value ? 1 : 0,
+                shadowColor: c.textDark.withValues(alpha: .25),
+                borderRadius: radius,
+                child: InkWell(
+                  borderRadius: radius,
+                  onTap: onChanged == null || e.key == value ? null : () => onChanged!(e.key),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+                      child: Center(
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Text(
+                          e.value,
+                          style: AppType.label(context).copyWith(
+                            color: e.key == value
+                                ? c.textDark
+                                : onHero
+                                    ? c.onHero
+                                    : c.textMedium,
+                            fontWeight: e.key == value ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A dark card in the hero's own gradient (the platform clock, what one live session uses).
+class SupDarkPanel extends StatelessWidget {
+  const SupDarkPanel({super.key, required this.child, this.padding = const EdgeInsets.all(AppSpace.lg)});
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppRadius.cardWide);
+    final set = AppAreaScope.of(context);
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        color: set.heroA,
+        gradient: RadialGradient(
+          center: const AlignmentDirectional(-.7, -1.2).resolve(Directionality.of(context)),
+          radius: 1.5,
+          colors: [set.heroStops.first, set.heroStops[set.heroStops.length ~/ 2], set.heroStops.last],
+          stops: const [0, .5, 1],
+        ),
+        boxShadow: AppElevation.of(context, 2),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// A short tag at the end of a label or a card's header (`.k-tag`): [tone] null = the quiet grey one.
+class SupTag extends StatelessWidget {
+  const SupTag(this.label, {super.key, this.tone});
+
+  final String label;
+  final KitTone? tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs + AppSpace.hair, vertical: AppSpace.hair + 1),
+      decoration: BoxDecoration(color: tone?.tint ?? c.kit.track, borderRadius: BorderRadius.circular(AppRadius.pill)),
+      child: Text(label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppType.meta(context).copyWith(color: tone?.ink ?? c.textMedium, fontWeight: FontWeight.w700)),
     );
   }
 }
@@ -432,10 +637,10 @@ class SupStatusDot extends StatelessWidget {
 
 /// "3 unsaved changes".
 String supUnsavedText(int n) => countText(n,
-    ar1: 'تعديل واحد ما انحفظ',
-    ar2: 'تعديلان ما انحفظت',
-    arFew: '{n} تعديلات ما انحفظت',
-    arMany: '{n} تعديلًا ما انحفظ',
+    ar1: 'تعديل واحد لم يُحفظ',
+    ar2: 'تعديلان لم يُحفظا',
+    arFew: '{n} تعديلات لم تُحفظ',
+    arMany: '{n} تعديلًا لم يُحفظ',
     en1: '1 unsaved change',
     en: '{n} unsaved changes');
 
@@ -462,16 +667,13 @@ class SupSaveBar extends StatelessWidget {
     ]);
     final undo = onUndo == null
         ? null
-        : AppButton.ghost(
-            label: 'a2d_undo'.tr,
-            size: AppButtonSize.sm,
-            onPressed: busy ? null : onUndo,
-          );
+        : SupHeroButton(label: 'a2d_undo'.tr, onTap: busy ? null : onUndo);
     final save = AppButton.primary(
       key: const ValueKey('sup.save_bar.save'),
       label: 'a2d_save'.tr,
       icon: Icons.check_rounded,
       size: AppButtonSize.sm,
+      expand: MediaQuery.sizeOf(context).width < AppWidth.strip,
       busy: busy,
       onPressed: busy ? null : onSave,
     );
@@ -485,19 +687,14 @@ class SupSaveBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.cardWide - AppSpace.xxs),
           boxShadow: AppElevation.of(context, 3),
         ),
-        child: Theme(
-          data: Theme.of(context).copyWith(
-            textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: c.onHero)),
-          ),
-          child: LayoutBuilder(builder: (context, box) {
+        child: LayoutBuilder(builder: (context, box) {
             final mark = Icon(Icons.warning_amber_rounded, size: AppIconSize.md, color: c.onHero);
-            final ghost = undo == null ? null : _OnHeroGhost(child: undo);
             if (box.maxWidth >= AppWidth.strip) {
               return Row(children: [
                 mark,
                 AppSpace.gapSm,
                 Expanded(child: text),
-                if (ghost != null) ...[AppSpace.gapXs, ghost],
+                if (undo != null) ...[AppSpace.gapXs, undo],
                 AppSpace.gapXs,
                 save,
               ]);
@@ -506,42 +703,11 @@ class SupSaveBar extends StatelessWidget {
               Row(children: [mark, AppSpace.gapSm, Expanded(child: text)]),
               AppSpace.gapSm,
               Row(children: [
-                if (ghost != null) ...[Expanded(child: ghost), AppSpace.gapXs],
+                if (undo != null) ...[Expanded(child: undo), AppSpace.gapXs],
                 Expanded(child: save),
               ]),
             ]);
           }),
-        ),
-      ),
-    );
-  }
-}
-
-/// A ghost button on the hero ink: the outline and label in the on-hero colours.
-class _OnHeroGhost extends StatelessWidget {
-  const _OnHeroGhost({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
-      ),
-      child: DefaultTextStyle.merge(
-        style: TextStyle(color: c.onHero),
-        child: IconTheme.merge(
-          data: IconThemeData(color: c.onHero),
-          child: Theme(
-            data: Theme.of(context).copyWith(
-              colorScheme: Theme.of(context).colorScheme.copyWith(primary: c.onHero, onSurface: c.onHero),
-            ),
-            child: child,
-          ),
-        ),
       ),
     );
   }
@@ -578,12 +744,50 @@ class SupSaveDock extends StatelessWidget {
   }
 }
 
+/// The confirm dialog's width on a wide window (`.su-modal`).
+const double supDialogWidth = AppWidth.strip + AppSpace.xxl - AppSpace.xs;
+
 /// One line of "what happens next" in a [showSupConfirm] sheet: a check, or a warning when [warn].
 class SupConsequence {
   const SupConsequence(this.text, {this.warn = false});
 
   final String text;
   final bool warn;
+}
+
+/// What happens next, line by line, in a soft box: a check, or a warning mark ([danger]: in the red ink).
+class SupConsequenceBox extends StatelessWidget {
+  const SupConsequenceBox(this.lines, {super.key, this.danger = false});
+
+  final List<SupConsequence> lines;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.hair, vertical: AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.kit.well,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: c.divider, width: AppBorder.strong),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        for (final (i, l) in lines.indexed) ...[
+          if (i > 0) AppSpace.gapXs,
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(
+              l.warn ? Icons.warning_amber_rounded : Icons.check_rounded,
+              size: AppIconSize.sm,
+              color: l.warn ? (danger ? c.kit.error.ink : c.kit.warn.ink) : c.kit.ok.ink,
+            ),
+            AppSpace.gapXs,
+            Expanded(child: Text(l.text, style: AppType.label(context).copyWith(color: c.textDark, height: 1.6))),
+          ]),
+        ],
+      ]),
+    );
+  }
 }
 
 /// The confirm sheet: a tinted mark, the question, one line, what happens next, an optional word to type (a
@@ -612,7 +816,8 @@ Future<bool> showSupConfirm(
       onCancel: () => Navigator.of(ctx).pop(false),
       onConfirm: () => Navigator.of(ctx).pop(true),
     ),
-    mode: AppSheetMode.auto,
+    mode: appSheetIsSide(context) ? AppSheetMode.dialog : AppSheetMode.bottom,
+    width: supDialogWidth,
   );
   return r == true;
 }
@@ -698,51 +903,32 @@ class _SupConfirmViewState extends State<SupConfirmView> {
         ],
         if (widget.consequences.isNotEmpty) ...[
           AppSpace.gapMd,
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.hair, vertical: AppSpace.sm),
-            decoration: BoxDecoration(
-              color: c.kit.well,
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: c.divider, width: AppBorder.strong),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              for (var i = 0; i < widget.consequences.length; i++) ...[
-                if (i > 0) AppSpace.gapXs,
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(
-                    widget.consequences[i].warn ? Icons.warning_amber_rounded : Icons.check_rounded,
-                    size: AppIconSize.sm,
-                    color: widget.consequences[i].warn ? c.kit.warn.ink : c.kit.ok.ink,
-                  ),
-                  AppSpace.gapXs,
-                  Expanded(child: Text(widget.consequences[i].text, style: AppType.label(context).copyWith(color: c.textDark, height: 1.6))),
-                ]),
-              ],
-            ]),
-          ),
+          SupConsequenceBox(widget.consequences, danger: widget.danger),
         ],
         if (word != null) ...[
           AppSpace.gapMd,
           Text('a2d_type_to_confirm'.tr.replaceAll('{w}', word),
               style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
           const SizedBox(height: AppSpace.xxs + AppSpace.hair),
-          TextField(
-            key: const ValueKey('sup.confirm.type'),
-            controller: _ctl,
-            onChanged: (_) => setState(() {}),
-            style: AppType.bodyStrong(context).copyWith(color: c.kit.error.ink),
-            decoration: InputDecoration(
-              isDense: true,
-              filled: true,
-              fillColor: c.kit.error.tint.withValues(alpha: .4),
-              hintText: word,
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.control),
-                borderSide: BorderSide(color: c.kit.error.color.withValues(alpha: .45), width: AppBorder.focus),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.control),
-                borderSide: BorderSide(color: c.kit.error.color, width: AppBorder.focus),
+          SupDashedBox(
+            color: c.kit.error.color.withValues(alpha: .5),
+            child: TextField(
+              key: const ValueKey('sup.confirm.type'),
+              controller: _ctl,
+              onChanged: (_) => setState(() {}),
+              style: AppType.bodyStrong(context).copyWith(color: c.kit.error.ink),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: c.kit.error.tint.withValues(alpha: .4),
+                hintText: word,
+                hintStyle: AppType.body(context).copyWith(color: c.textLight),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.hair, vertical: AppSpace.sm + AppSpace.hair),
+                enabledBorder: OutlineInputBorder(borderRadius: AppRadius.controlAll, borderSide: BorderSide.none),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: AppRadius.controlAll,
+                  borderSide: BorderSide(color: c.kit.error.color, width: AppBorder.focus),
+                ),
               ),
             ),
           ),
@@ -755,4 +941,136 @@ class _SupConfirmViewState extends State<SupConfirmView> {
       ]),
     );
   }
+}
+
+/// A side or bottom sheet's panel: the header, the scrolling fields and a footer that stays in sight (`.k-drawer`).
+class SupSheet extends StatelessWidget {
+  const SupSheet({super.key, required this.title, required this.children, this.subtitle, this.footer = const [], this.fill = false});
+
+  /// A side sheet: the footer stays at the panel's foot however short the fields are.
+  final bool fill;
+  final String title;
+  final String? subtitle;
+  final List<Widget> children;
+
+  /// The buttons, the main one first; they size to their words at the reading start.
+  final List<Widget> footer;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) => _panel(context, bounded: box.maxHeight.isFinite));
+  }
+
+  Widget _panel(BuildContext context, {required bool bounded}) {
+    final c = context.colors;
+    const pad = EdgeInsets.all(AppSheetHeader.kitPadH);
+    final fields = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children);
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppSheetHeader(title, subtitle: subtitle),
+      if (bounded)
+        Flexible(fit: fill ? FlexFit.tight : FlexFit.loose, child: SingleChildScrollView(padding: pad, child: fields))
+      else
+        Padding(padding: pad, child: fields),
+      if (footer.isNotEmpty)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSheetHeader.kitPadH, vertical: AppSpace.sm + AppSpace.hair),
+          decoration: BoxDecoration(
+            color: c.cardBg,
+            border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: footer),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// [child] inside a dashed, rounded edge (the word typed to confirm).
+class SupDashedBox extends StatelessWidget {
+  const SupDashedBox({super.key, required this.color, required this.child, this.radius = AppRadius.control});
+
+  final Color color;
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(foregroundPainter: _DashedRect(color, radius), child: child);
+}
+
+class _DashedRect extends CustomPainter {
+  _DashedRect(this.color, this.radius);
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(AppBorder.focus / 2), Radius.circular(radius)));
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.focus;
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += AppSpace.sm - AppSpace.hair) {
+        canvas.drawPath(m.extractPath(d, d + AppSpace.xxs + AppSpace.hair), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedRect old) => old.color != color || old.radius != radius;
+}
+
+/// A dashed hairline between the lines of a row card.
+class SupDashedLine extends StatelessWidget {
+  const SupDashedLine({super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: AppBorder.hairline,
+        width: double.infinity,
+        child: CustomPaint(painter: _DashedLine(context.colors.divider)),
+      );
+}
+
+class _DashedLine extends CustomPainter {
+  _DashedLine(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = AppBorder.hairline;
+    for (var x = 0.0; x < size.width; x += AppSpace.xs) {
+      canvas.drawLine(Offset(x, 0), Offset(x + AppSpace.xxs, 0), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedLine old) => old.color != color;
+}
+
+/// The currencies the platform's countries use: code → (Arabic, English).
+const supCurrencies = {
+  'EGP': ('جنيه مصري', 'Egyptian pound'),
+  'SAR': ('ريال سعودي', 'Saudi riyal'),
+  'AED': ('درهم إماراتي', 'UAE dirham'),
+  'KWD': ('دينار كويتي', 'Kuwaiti dinar'),
+  'QAR': ('ريال قطري', 'Qatari riyal'),
+  'BHD': ('دينار بحريني', 'Bahraini dinar'),
+  'OMR': ('ريال عُماني', 'Omani rial'),
+  'JOD': ('دينار أردني', 'Jordanian dinar'),
+  'USD': ('دولار أمريكي', 'US dollar'),
+  'EUR': ('يورو', 'Euro'),
+};
+
+/// "Egyptian pound"; a code outside the list shows as itself.
+String supCurrencyName(String code) {
+  final n = supCurrencies[code];
+  return n == null ? code : t(n.$1, n.$2);
 }

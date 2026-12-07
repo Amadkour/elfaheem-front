@@ -26,13 +26,6 @@ import '../../kit_golden_harness.dart';
 const _sizes = [Size(390, 844), Size(1100, 900)];
 final _dls = <ModelDownloads>[];
 
-// the related pages the services hub hands the exam settings page (their titles in Arabic, as on the hub)
-final _links = <(IconData, String, String, VoidCallback)>[
-  (Icons.family_restroom_rounded, 'رؤية أولياء الأمور للدرجات', 'دائماً، عند النشر، أو أبداً', () {}),
-  (Icons.grid_on_rounded, 'أنواع أوراق التظليل', 'مكتبة الأوراق واعتماد أوراق المعلمين', () {}),
-  (Icons.rate_review_rounded, 'بيانات تصحيح الامتحانات', 'تصحيحات المعلمين لتحسين التصحيح الآلي', () {}),
-];
-
 void main() {
   Future<void> render(
     WidgetTester tester,
@@ -41,6 +34,7 @@ void main() {
     bool en = false,
     Future<void> Function(WidgetTester)? act,
     bool grow = false,
+    bool root = false,
   }) async {
     final storage = await kitGoldenSetUp();
     await a1SignIn(role: 'super-admin');
@@ -54,6 +48,7 @@ void main() {
         modes: const [false],
         langs: en ? const ['ar', 'en'] : const ['ar'],
         grow: grow,
+        root: root,
         scaffold: false,
         act: act);
     for (final d in _dls) {
@@ -64,11 +59,23 @@ void main() {
     await tester.pump(const Duration(seconds: 30)); // the notices' and pollers' timers
   }
 
-  testWidgets('live', (t) => render(t, 'live', () => const LiveSettingsPage(api: A2xSysLiveApi()), en: true));
+  testWidgets('live', (t) => render(t, 'live', () => const LiveSettingsPage(api: A2xSysLiveApi()), en: true, grow: true));
+  testWidgets('live unsaved', (t) => render(t, 'live_dirty', () => const LiveSettingsPage(api: A2xSysLiveApi()), act: (t) async {
+        final h264 = find.byKey(const ValueKey('live.codec.h264'), skipOffstage: false);
+        await t.ensureVisible(h264);
+        await t.pump();
+        await t.tap(h264);
+      }));
 
   for (final (i, tab) in const ['def', 'lim', 'meth', 'more'].indexed) {
-    testWidgets('exams $tab', (t) => render(t, 'exams_$tab', () => AdminExamPolicyPage(initialTab: i, links: _links), en: i == 0));
+    testWidgets('exams $tab', (t) => render(t, 'exams_$tab', () => AdminExamPolicyPage(initialTab: i), en: i == 0, grow: true));
   }
+  testWidgets('exams unsaved', (t) => render(t, 'exams_dirty', () => const AdminExamPolicyPage(), act: (t) async {
+        final now = find.text('فورًا', skipOffstage: false);
+        await t.ensureVisible(now);
+        await t.pump();
+        await t.tap(now);
+      }));
 
   LiveStreamHandle stream() => LiveStreamHandle(connected: ValueNotifier(false), bind: () {}, release: () {});
   Widget ai() {
@@ -77,37 +84,45 @@ void main() {
     return AiModelsPage(downloads: dl, stream: stream());
   }
 
-  testWidgets('ai tasks', (t) => render(t, 'ai_tasks', ai, en: true));
-  testWidgets('ai models', (t) => render(t, 'ai_models', ai, act: (t) => t.tap(find.text('النماذج'))));
-  testWidgets('ai history', (t) => render(t, 'ai_history', ai, act: (t) => t.tap(find.text('السجل'))));
+  testWidgets('ai tasks', (t) => render(t, 'ai_tasks', ai, en: true, grow: true));
+  testWidgets('ai models', (t) => render(t, 'ai_models', ai, grow: true, act: (t) => t.tap(find.text('النماذج'))));
+  testWidgets('ai history', (t) => render(t, 'ai_history', ai, grow: true, act: (t) => t.tap(find.text('السجل'))));
 
-  // the sheets from plain values, as showAppSheet lays them out (a phone sheet, a centred dialog on the web)
-  Widget sheet(Widget child) => Builder(
-        builder: (context) => Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Material(color: Theme.of(context).colorScheme.surface, child: child),
-          ),
-        ),
-      );
+  // the sheets open over the page
+  testWidgets(
+      'ai task sheet',
+      (t) => render(t, 'ai_task_sheet', ai, root: true, act: (t) async {
+            await t.tap(find.text('التصحيح').first);
+          }));
+  testWidgets(
+      'ai add sheet',
+      (t) => render(t, 'ai_add', ai, root: true, act: (t) async {
+            await t.tap(find.byKey(const ValueKey('add_model')));
+            await t.pump(const Duration(milliseconds: 600));
+            await t.enterText(find.byType(TextField).first, 'qwen2-7b');
+          }));
+
+  // the confirm as its dialog lays it out
   testWidgets(
       'ai activate sheet',
       (t) => render(
           t,
           'ai_activate',
-          () => sheet(ActivatePrompt(
-                role: 'generation',
-                model: 'qwen2-7b',
-                current: 'qwen2.5-14b-instruct',
-                test: HubTest.fromJson({
-                  'ok': true,
-                  'speed': 42.0,
-                  'load_ms': 1800,
-                  'checks': [
-                    {'name': 'answer', 'ok': true},
-                    {'name': 'arabic', 'ok': true},
-                  ],
-                }),
-              ))));
-  testWidgets('ai add sheet', (t) => render(t, 'ai_add', () => sheet(const AddModelSheet(role: 'generation.chat', initialSource: 'ollama'))));
+          () => Builder(
+                builder: (context) => Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Material(
+                      color: Theme.of(context).colorScheme.surface,
+                      child: ActivatePrompt(
+                        role: 'generation.chat',
+                        model: 'qwen2-7b',
+                        current: 'qwen2.5-14b-instruct',
+                        smaller: true,
+                        test: HubTest.fromJson({'ok': true, 'speed': 42.0, 'load_ms': 1800, 'checks': <Object>[]}),
+                      ),
+                    ),
+                  ),
+                ),
+              )));
 }

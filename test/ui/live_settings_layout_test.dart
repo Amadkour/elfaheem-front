@@ -2,6 +2,7 @@
 // textScaler 1.3 — the recommended set, a far-from-recommended draft with unsaved changes (client recording, so the
 // engine cards are disabled), and a tap on a choice card / a segment / a switch.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_kit.dart' show AppPicker;
 import 'package:flutter_education_app/features/admin/live_settings/live_settings_page.dart';
 import 'package:flutter_education_app/features/admin/live_settings/live_settings_draft.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,7 +26,25 @@ const far = LiveSettingsDraft(
   serverRecordingTiers: 'all',
 );
 
+const _rules = [
+  LiveRule(titleAr: 'مدة الحصة', titleEn: 'Length', valueAr: '50 دقيقة', valueEn: '50 minutes', helpAr: 'لا يغيّرها المعلم', helpEn: 'The teacher cannot change it'),
+  LiveRule(titleAr: 'حجم المجموعة', titleEn: 'Group size', valueAr: 'من 5 إلى 10 طلاب', valueEn: '5 to 10 students'),
+];
+
 void main() {
+  testWidgets('a server with the newer settings and the fixed rules', (tester) async {
+    await expectNoLayoutErrors(
+      tester,
+      () => LiveSettingsView(
+        draft: LiveSettingsDraft.recommended.copyWith(screenMax: '1080p', audioKbps: 32, noiseSuppression: true),
+        saved: LiveSettingsDraft.recommended,
+        rules: _rules,
+        onChanged: (_) {},
+        onSave: () {},
+      ),
+    );
+  });
+
   testWidgets('recommended, nothing to save', (tester) async {
     await expectNoLayoutErrors(
       tester,
@@ -35,7 +54,6 @@ void main() {
         envRecordingMode: 'client',
         onChanged: (_) {},
         onSave: () {},
-        onReset: () {},
       ),
     );
   });
@@ -50,7 +68,6 @@ void main() {
         saving: true,
         onChanged: (_) {},
         onSave: () {},
-        onReset: () {},
         onDiscard: () {},
       ),
     );
@@ -68,27 +85,19 @@ void main() {
             saved: LiveSettingsDraft.recommended,
             onChanged: (d) => set(() => draft = d),
             onSave: () {},
-            onReset: () {},
             onDiscard: () => set(() => draft = LiveSettingsDraft.recommended),
           ),
         );
       },
       act: (tester) async {
-        final list = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
-        await tester.scrollUntilVisible(find.text('H.264'), 200, scrollable: list);
         await tester.ensureVisible(find.text('H.264').first);
         await tester.pump();
         await tester.tap(find.text('H.264').first);
         await tester.pump();
-        await tester.scrollUntilVisible(find.text('1080p'), 200, scrollable: list);
-        await tester.ensureVisible(find.text('30 fps').first);
+        tester.widget<AppPicker<int>>(find.byKey(const ValueKey('live.cam_fps'))).onChanged(30);
         await tester.pump();
-        await tester.tap(find.text('30 fps').first);
-        await tester.pump();
-        // the host's own rate (D-1643): the second row of rates
-        await tester.ensureVisible(find.text('24 fps').last);
-        await tester.pump();
-        await tester.tap(find.text('24 fps').last);
+        // the host's own rate (D-1643)
+        tester.widget<AppPicker<int>>(find.byKey(const ValueKey('live.cam_fps_host'))).onChanged(24);
         await tester.pump();
       },
     );

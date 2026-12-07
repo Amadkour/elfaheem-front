@@ -21,12 +21,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:provider/provider.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-import '../org/org_creation_fee.dart' show money;
 import '../org/org_v3.dart';
 import 'admin_common.dart' show asMap, asMapList, t;
 import 'admin_labels.dart' show disposeAfterRoute;
@@ -40,6 +40,7 @@ import 'admin_features_page.dart';
 import 'admin_feedback_settings.dart' show AdminFeedbackSettingsPage;
 import 'admin_account_fee_widgets.dart';
 import 'governance/audit_log_page.dart' show AdminAuditLogPage;
+import 'sup/sup_home_body.dart' show supMoney;
 import 'sup/sup_kit.dart';
 import 'sup/sup_parts_d.dart';
 import '../parent/parent_link_providers.dart' show AdminParentLinkProvider;
@@ -244,7 +245,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
   String _modeLine(String role) {
     final d = _acc[role]!;
     final v = d.value ?? 0;
-    final fee = '${v == v.roundToDouble() ? v.toInt() : v.toStringAsFixed(2)} ${d.currency}';
+    final fee = supMoney(v, d.currency);
     return 'a2d_new_${d.mode}'.tr.replaceAll('{who}', 'a2d_who_$role'.tr).replaceAll('{fee}', fee);
   }
 
@@ -339,10 +340,10 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
             ]),
           ],
           stats: [
-            AppHeroStat(value: '${accountFeeRoles.length}', label: 'a2d_stat_roles'.tr),
-            AppHeroStat(value: loaded ? '$accAwaiting' : '—', label: 'a2d_stat_receipts'.tr),
-            AppHeroStat(value: AppTime.zoneInfo(_zone).label, label: 'a2d_stat_zone'.tr),
-            AppHeroStat(value: dev.values.isEmpty ? '—' : '${dev.maxDevices}', label: 'a2d_stat_devices'.tr),
+            AppHeroStat(value: appNumber(accountFeeRoles.length), label: 'a2d_stat_roles'.tr),
+            AppHeroStat(value: loaded ? appNumber(accAwaiting) : '—', label: 'a2d_stat_receipts'.tr),
+            AppHeroStat(value: _zoneStat(_zone), label: 'a2d_stat_zone'.tr),
+            AppHeroStat(value: dev.values.isEmpty ? '—' : appNumber(dev.maxDevices), label: 'a2d_stat_devices'.tr),
           ],
           tabs: [
             supTab('a2d_tab_acc'.tr),
@@ -386,7 +387,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
               onSave: _amountError == null ? _save : null,
             )
           : null,
-      child: ListView(padding: SupPage.bodyPadding(context, fab: true), children: [
+      child: ListView(padding: SupPage.bodyPadding(context, fab: true, edge: true), children: [
         if (!_canEdit) ...[
           AppBanner(
               icon: Icons.visibility_rounded,
@@ -449,14 +450,12 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
           ),
           if (d.on && v != null && v > 0) ...[
             AppSpace.gapXs,
-            Flexible(
-              child: AppStatusBadge(
-                  label: 'a2d_fee_tag'.tr.replaceAll('{fee}', money(v, d.currency)), tone: AppTone.gold),
-            ),
+            Flexible(child: SupTag('a2d_fee_tag'.tr.replaceAll('{fee}', supMoney(v, d.currency)), tone: c.kit.warn)),
           ],
         ]),
-        AppSpace.gapMd,
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        AppSpace.gapXs,
+        // a chip's touch box already keeps two lines apart
+        Wrap(spacing: AppSpace.xs, children: [
           for (final m in registrationModes)
             AppChoiceChip(
               key: ValueKey('account_fee.$role.$m'),
@@ -468,7 +467,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
               },
             ),
         ]),
-        AppSpace.gapSm,
+        AppSpace.gapXs,
         Text(registrationModeHint(d.mode),
             key: ValueKey('account_fee.$role.hint'), style: AppType.meta(context).copyWith(color: c.textMedium)),
       ]),
@@ -483,15 +482,15 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
         if (_accMethods.contains('${m['id']}')) t('${m['label_ar']}', '${m['label_en']}'),
     ];
     return SupPanel(title: 'a2d_fee_title_$role'.tr, children: [
-      SupGrid(stretch: false, gap: AppSpace.sm, min: AppWidth.control, children: [
+      SupGrid(stretch: false, gap: AppSpace.sm, runGap: 0, min: AppWidth.control, children: [
         AbsorbPointer(
           absorbing: !enabled,
-          child: AppField(
+          child: AppNumberField.plain(
             key: ValueKey('account_fee.$role.amount'),
             controller: d.amount,
             label: 'a2d_amount'.tr,
-            keyboard: const TextInputType.numberWithOptions(decimal: true),
-            ltr: true,
+            min: 0,
+            decimals: 2,
             onChanged: (_) => setState(() {}),
           ),
         ),
@@ -500,7 +499,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
           child: AppPicker<String>(
             label: t('العملة', 'Currency'),
             value: d.currency,
-            options: {for (final x in currencies) x: x},
+            options: {for (final x in currencies) x: supCurrencyName(x)},
             onChanged: (x) => setState(() => d.currency = x ?? d.currency),
           ),
         ),
@@ -633,14 +632,14 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
                           'Paid before sending the request. 0 = free. One payment covers one request; if it is turned down, the payment stays valid for re-submitting it.'),
                       style: AppType.meta(context)),
                   AppSpace.gapSm,
-                  SupGrid(stretch: false, gap: AppSpace.sm, min: AppWidth.control, children: [
+                  SupGrid(stretch: false, gap: AppSpace.sm, runGap: 0, min: AppWidth.control, children: [
                     AbsorbPointer(
                       absorbing: !_canEdit,
-                      child: AppField(
+                      child: AppNumberField.plain(
                           controller: _amount,
-                          label: t('المبلغ (0 = مجاني)', 'Amount (0 = free)'),
-                          keyboard: const TextInputType.numberWithOptions(decimal: true),
-                          ltr: true,
+                          label: t('المبلغ', 'Amount'),
+                          min: 0,
+                          decimals: 2,
                           onChanged: (_) => setState(() {})),
                     ),
                     AbsorbPointer(
@@ -648,7 +647,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
                       child: AppPicker<String>(
                         label: t('العملة', 'Currency'),
                         value: _currency,
-                        options: {for (final x in currencies) x: x},
+                        options: {for (final x in currencies) x: supCurrencyName(x)},
                         onChanged: (v) => setState(() => _currency = v ?? _currency),
                       ),
                     ),
@@ -687,41 +686,34 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
     final hero = c.kit.role(AppAreaScope.roleOf(context) ?? AppRoleAccent.superAdmin);
     final now = DateTime.now().toUtc();
     return [
-      // the clock format's AppTabs measures itself (a LayoutBuilder): the two cards keep their own heights
-      SupGrid(stretch: false, children: [
+      SupGrid(children: [
         SupPanel(title: 'a2d_tab_region'.tr, children: [
-          AbsorbPointer(
-            absorbing: !_canEdit,
-            child: AppPicker<String>(
-              key: const ValueKey('platform.zone'),
-              label: t('المنطقة الزمنية', 'Timezone'),
-              value: _zone,
-              options: options,
-              onChanged: (v) => setState(() => _zone = v ?? _zone),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            AbsorbPointer(
+              absorbing: !_canEdit,
+              child: AppPicker<String>(
+                key: const ValueKey('platform.zone'),
+                label: t('المنطقة الزمنية', 'Timezone'),
+                value: _zone,
+                options: options,
+                onChanged: (v) => setState(() => _zone = v ?? _zone),
+              ),
             ),
-          ),
-          Text('a2d_zone_help'.tr, style: AppType.meta(context)),
+            Text('a2d_zone_help'.tr, style: AppType.meta(context)),
+          ]),
           AppSpace.gapXs,
           Text('a2d_clock_shape'.tr,
-              style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppTabs(
-              hug: true,
-              items: [
-                AppTabItem('a2d_clock_12'.tr.replaceAll('{t}', AppTime.clockMinutes(17 * 60 + 30, h24: false))),
-                AppTabItem('a2d_clock_24'.tr.replaceAll('{t}', AppTime.clockMinutes(17 * 60 + 30, h24: true))),
-              ],
-              index: _fmt == '24h' ? 1 : 0,
-              onChanged: (i) {
-                if (_canEdit) setState(() => _fmt = i == 1 ? '24h' : '12h');
-              },
-            ),
+              style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+          SupSegment<String>(
+            options: {
+              '12h': 'a2d_clock_12'.tr.replaceAll('{t}', AppTime.clockMinutes(17 * 60 + 30, h24: false)),
+              '24h': 'a2d_clock_24'.tr.replaceAll('{t}', AppTime.clockMinutes(17 * 60 + 30, h24: true)),
+            },
+            value: _fmt == '24h' ? '24h' : '12h',
+            onChanged: _canEdit ? (v) => setState(() => _fmt = v) : null,
           ),
         ]),
-        Container(
-          padding: const EdgeInsets.all(AppSpace.lg),
-          decoration: BoxDecoration(color: hero.heroA, borderRadius: BorderRadius.circular(AppRadius.cardWide)),
+        SupDarkPanel(
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Text('a2d_now_on_platform'.tr, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
             AppSpace.gapXs,
@@ -729,7 +721,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
               fit: BoxFit.scaleDown,
               child: Text(_clockIn(now, _zone, _fmt == '24h'),
                   key: const ValueKey('platform.clock'),
-                  style: AppType.display(context).copyWith(color: hero.b, fontWeight: FontWeight.w700)),
+                  style: AppType.display(context).copyWith(color: hero.b, fontSize: _clockSize, height: 1.15, fontWeight: FontWeight.w700)),
             ),
             const SizedBox(height: AppSpace.xxs),
             Text(_dateIn(now, _zone),
@@ -772,6 +764,16 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
           onChanged: (_) => setState(() {}),
         ),
       ]);
+
+  /// The platform clock's figures (the reference's 52 px).
+  static const double _clockSize = 52;
+
+  /// "Cairo +2": the zone's city and its offset, short enough for a hero figure.
+  static String _zoneStat(String zone) {
+    final label = AppTime.zoneInfo(zone).label;
+    final city = RegExp(r'\(([^)]+)\)').firstMatch(label)?.group(1) ?? label;
+    return appDigits('$city ${_gmt(zone).replaceFirst('GMT', '')}').trim();
+  }
 
   /// "GMT+3" of [zone] right now.
   static String _gmt(String zone) {
@@ -978,7 +980,7 @@ class _AdminOrgFeePaymentsPageState extends State<AdminOrgFeePaymentsPage> {
                               Align(alignment: AlignmentDirectional.centerStart, child: AppStatusBadge(label: filters[st] ?? st, tone: tone)),
                               const SizedBox(height: AppSpace.xs),
                               Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, children: [
-                                Text(money(p['amount'], '${p['currency']}'), style: AppType.label(context).copyWith(color: c.primary)),
+                                Text(supMoney(p['amount'], '${p['currency']}'), style: AppType.label(context).copyWith(color: c.primary)),
                                 Text('${p['method']}', style: AppType.meta(context)),
                                 if (p['email'] != null) Text('${p['email']}', style: AppType.meta(context)),
                                 if (p['transfer_reference'] != null) Text('#${p['transfer_reference']}', style: AppType.meta(context)),

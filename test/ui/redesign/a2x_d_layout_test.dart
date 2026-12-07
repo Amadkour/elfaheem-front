@@ -113,7 +113,7 @@ void main() {
         () => SingleChildScrollView(
           child: EduTaxPanel(
             country: EduCountryRow(code: 'EG', nameAr: 'مصر', nameEn: 'Egypt', currency: 'EGP', vatPercent: v, pricesIncludeVat: incl),
-            onEdit: () {},
+            onSave: (_) {},
           ),
         ),
       );

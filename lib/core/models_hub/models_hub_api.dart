@@ -545,7 +545,7 @@ class HubTask {
 
 /// `GET /api/v1/models`.
 class HubOverview {
-  const HubOverview(this.roles, {this.tasks = const []});
+  const HubOverview(this.roles, {this.tasks = const [], this.medianAnswerMs});
 
   factory HubOverview.fromJson(Object? v) => HubOverview(
         [for (final r in _maps(_map(v)['roles'])) HubRole.fromJson(r)],
@@ -554,9 +554,13 @@ class HubOverview {
           for (final t in _maps(_map(v)['tasks']))
             HubTask(_str(t['task']) ?? '', [for (final r in (t['roles'] is List ? t['roles'] as List : const [])) '$r']),
         ],
+        medianAnswerMs: _intOrNull(_map(_map(v)['stats'])['median_answer_ms']), // additive
       );
 
   final List<HubRole> roles;
+
+  /// The median time of an answer, in milliseconds; null when the hub does not measure it.
+  final int? medianAnswerMs;
 
   /// The roles grouped by task (`tasks`: `{task: "exam_grading", roles: ["exam_grading", "nli", "embedding"]}`).
   final List<HubTask> tasks;
@@ -658,12 +662,13 @@ class HubDownload {
 
 /// One audit row (`GET /audit`): actor null = the hub itself.
 class HubAudit {
-  const HubAudit({required this.id, required this.action, this.actor, this.role, this.modelId, this.old, this.next, this.detail, this.at});
+  const HubAudit({required this.id, required this.action, this.actor, this.actorName, this.role, this.modelId, this.old, this.next, this.detail, this.at});
 
   factory HubAudit.fromJson(Map<String, dynamic> j) => HubAudit(
         id: _int(j['id']),
         action: _str(j['action']) ?? '',
         actor: _intOrNull(j['actor']),
+        actorName: _str(j['actor_name']), // additive
         role: _str(j['role']),
         modelId: _intOrNull(j['model_id']),
         old: j['old'] is Map ? Map<String, dynamic>.from(j['old'] as Map) : null,
@@ -675,6 +680,9 @@ class HubAudit {
   final int id;
   final String action;
   final int? actor;
+
+  /// The person's name; null on a hub that sends only the id.
+  final String? actorName;
   final String? role;
   final int? modelId;
   final Map<String, dynamic>? old, next;
@@ -705,7 +713,7 @@ class HubAlert {
 
 /// `GET /api/v1/models/system` (the parts the page shows).
 class HubSystem {
-  const HubSystem({this.cpuCount, this.diskFreeMb, this.diskTotalMb, this.ramAvailableMb, this.ramTotalMb, this.providers = const {}});
+  const HubSystem({this.cpuCount, this.cpuPct, this.diskFreeMb, this.diskTotalMb, this.ramAvailableMb, this.ramTotalMb, this.providers = const {}});
 
   factory HubSystem.fromJson(Object? v) {
     final j = _map(v);
@@ -713,6 +721,7 @@ class HubSystem {
     final ram = _map(j['ram']);
     return HubSystem(
       cpuCount: _intOrNull(j['cpu_count']),
+      cpuPct: _dbl(j['cpu_pct']), // additive: an older hub does not measure it
       diskFreeMb: _intOrNull(disk['free_mb']),
       diskTotalMb: _intOrNull(disk['total_mb']),
       ramAvailableMb: _intOrNull(ram['available_mb']),
@@ -722,6 +731,9 @@ class HubSystem {
   }
 
   final int? cpuCount, diskFreeMb, diskTotalMb, ramAvailableMb, ramTotalMb;
+
+  /// How busy the processor is now (0-100); null when the hub does not say.
+  final double? cpuPct;
 
   /// provider → "available" or why it is off.
   final Map<String, String> providers;

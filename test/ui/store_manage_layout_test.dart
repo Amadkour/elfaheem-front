@@ -100,8 +100,10 @@ void main() {
 
   testWidgets('country VAT card and sheet', (tester) async {
     const eg = EduCountryRow(code: 'EG', nameAr: 'مصر', nameEn: 'Egypt', currency: 'EGP', vatPercent: 14, pricesIncludeVat: true);
-    await expectNoLayoutErrors(tester, () => EduTaxCard(country: eg, onEdit: () {}));
-    await expectNoLayoutErrors(tester, () => EduTaxCard(country: const EduCountryRow(code: 'XX', nameAr: 'س', nameEn: 'X'), onEdit: () {}));
-    await expectNoLayoutErrors(tester, () => const EduTaxSheet(country: eg));
+    await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: EduTaxPanel(country: eg, onSave: (_) {})));
+    await expectNoLayoutErrors(
+        tester,
+        () => SingleChildScrollView(
+            child: EduTaxPanel(country: const EduCountryRow(code: 'XX', nameAr: 'س', nameEn: 'X'), onSave: (_) {})));
   });
 }

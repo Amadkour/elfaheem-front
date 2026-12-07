@@ -48,19 +48,25 @@ void main() {
       );
 
   testWidgets('page', (t) => render(t, 'auth', () => const AdminAuthSettingsPage(), langs: ['ar', 'en']));
+
   testWidgets('check sheet', (t) => render(t, 'auth_check', grow: false, () => panel((_) => AuthChannelCheckView(
-        name: 'verify_way_whatsapp'.tr,
-        icon: Icons.chat_rounded,
+        name: 'verify_way_email'.tr,
+        icon: Icons.mail_outline_rounded,
         ready: true,
-        link: true,
+        link: false,
+        channels: {for (final w in const ['telegram', 'email', 'whatsapp', 'sms']) w: 'verify_way_$w'.tr},
+        channel: 'email',
+        onChannel: (_) {},
+        to: TextEditingController(text: 'admin@example.test'),
+        email: true,
+        onSend: () {},
         onClose: () {},
       ))));
   testWidgets('login confirm', (t) => render(t, 'auth_login_confirm', grow: false, () => panel((_) => SupConfirmView(
         title: 'a2d_auth_login_q'.tr,
         message: 'a2d_auth_login_note'.tr,
-        icon: Icons.login_rounded,
-        danger: true,
-        confirmLabel: 'save'.tr,
+        icon: Icons.key_rounded,
+        confirmLabel: 'تأكيد التغيير',
         consequences: [
           SupConsequence('a2d_auth_login_c1'.tr, warn: true),
           SupConsequence('a2d_auth_login_c2'.tr),
