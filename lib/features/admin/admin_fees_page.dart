@@ -22,7 +22,7 @@ import 'admin_fee_rates.dart';
 import 'admin_money_p8.dart';
 import 'governance/audit_log_page.dart' show AdminAuditLogPage;
 import 'sup/sup_kit.dart';
-import 'sup/sup_parts_i.dart' show supRate;
+import 'sup/sup_parts_fin.dart' show FinSide, finDay, finPct;
 
 class AdminFeesPage extends StatelessWidget {
   const AdminFeesPage({super.key, this.initialTab = 0, this.superAdmin});
@@ -84,12 +84,12 @@ class _ViewState extends State<_View> {
     final last = edits.firstOrNull;
     final by = asStrOrNull(last?['updated_by_name']);
     return [
-      AppHeroStat(value: '${supRate(d(p.platform['percent']))}%', label: 'a2i_stat_platform'.tr),
-      AppHeroStat(value: '${supRate(d(p.vat['percent']))}%', label: 'a2i_student_vat'.tr),
-      AppHeroStat(value: '${supRate(double.parse(avg.toStringAsFixed(1)))}%', label: 'a2i_stat_gw_avg'.tr),
+      AppHeroStat(value: finPct(d(p.platform['percent'])), label: 'a2i_stat_platform'.tr),
+      AppHeroStat(value: finPct(d(p.vat['percent'])), label: 'a2i_student_vat'.tr),
+      AppHeroStat(value: finPct(double.parse(avg.toStringAsFixed(1))), label: 'a2i_stat_gw_avg'.tr),
       if (last != null)
         AppHeroStat(
-            value: AppTime.date(DateTime.parse('${last['updated_at']}').toUtc()),
+            value: finDay('${last['updated_at']}'),
             label: by == null ? 'a2f_last_edit'.tr : '${'a2f_last_edit'.tr} · $by')
       else
         AppHeroStat(value: appNumber(custom), label: 'a2i_stat_custom'.tr),
@@ -174,24 +174,11 @@ class _RatesTab extends StatelessWidget {
         AppErrorState(message: p.errorMessage ?? 'admin_could_not_load'.tr, onRetry: p.load),
       ]);
     }
-    return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= AppWidth.reading.max;
-      return ListView(padding: SupPage.bodyPadding(context), children: [
-        const FeeRateCards(),
-        AppSpace.gapMd,
-        if (wide)
-          const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: FeeGatewayTable()),
-            AppSpace.gapMd,
-            SizedBox(width: AppWidth.control, child: FeeExampleCard()),
-          ])
-        else ...[
-          const FeeGatewayTable(),
-          AppSpace.gapMd,
-          const FeeExampleCard(),
-        ],
-      ]);
-    });
+    return ListView(padding: SupPage.bodyPadding(context), children: const [
+      FeeRateCards(),
+      AppSpace.gapMd,
+      FinSide(main: FeeGatewayTable(), side: FeeExampleCard()),
+    ]);
   }
 }
 

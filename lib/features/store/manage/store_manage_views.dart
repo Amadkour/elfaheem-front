@@ -9,7 +9,6 @@
 //   StoreItemForm          the create / edit form (titles, description, kind, category, country, stage / grade /
 //                          subject, price, points, VAT exempt, cover, file + preview upload with progress, publish)
 //   StoreReviewQueueBody   the super admin's pending items with Approve / Reject
-//   StoreRejectSheet       the reason of a rejection
 //   StoreOrdersBody        the super admin's orders table (cards on phones) with the status filter and Export
 library;
 
@@ -20,11 +19,16 @@ import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/core/share/external_link.dart';
+import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/edu_pickers.dart';
 
-import '../../admin/admin_common.dart' show t, money, shortDateTime;
+import '../../admin/admin_common.dart' show t, money;
 import '../../admin/sup/sup_parts_e.dart' show SupNote, supGridOf;
+import '../../admin/sup/sup_parts_fin.dart';
 import 'store_manage_api.dart';
 
 AppTone storeStatusTone(String status) => switch (status) {
@@ -654,7 +658,7 @@ class StoreReviewQueueBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // the redesign (SupFinance store review, reference row 022): what the queue is above the cards, three to a row
-    final note = SupNote(icon: Icons.help_outline_rounded, tone: AppTone.info, dense: true, text: 'a2k_store_review_note'.tr);
+    final note = SupNote(icon: Icons.help_outline_rounded, tone: AppTone.info, text: 'a2k_store_review_note'.tr);
     if (loading) return const AppListSkeleton(items: 3);
     if (items.isEmpty) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -681,7 +685,8 @@ class StoreReviewQueueBody extends StatelessWidget {
   }
 }
 
-/// One item waiting: the cover, the title, what it is, the price and preview chips, Approve and publish / Reject.
+/// One item waiting: the cover, the title, whose and what it is, the price and preview chips, Approve and publish /
+/// Preview / Reject.
 class _ReviewCard extends StatelessWidget {
   const _ReviewCard({required this.item, required this.busy, required this.onApprove, required this.onReject});
   final StoreManageItem item;
@@ -690,97 +695,62 @@ class _ReviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final desc = AppConfig.lang == 'ar' ? item.descriptionAr : item.descriptionEn;
     final meta = [
-      storeKindLabel(item.kind),
+      if ((item.ownerName ?? '').isNotEmpty) item.ownerName! else storeKindLabel(item.kind),
       if (item.fileName != null) item.fileName!.split('.').last.toUpperCase(),
-      if ((item.pages ?? 0) > 0) t('${item.pages} صفحة', '${item.pages} pages'),
-      if (item.updatedAt != null) shortDateTime(item.updatedAt),
+      if ((item.pages ?? 0) > 0)
+        countText(item.pages!, ar1: 'صفحة واحدة', ar2: 'صفحتان', arFew: '{n} صفحات', arMany: '{n} صفحة', en1: 'one page', en: '{n} pages'),
+      if ((item.gradeName ?? '').isNotEmpty) item.gradeName!,
     ].join(t('، ', ', '));
+    final price = finMoney(item.basePrice, item.currency);
     return AppCard(
+      padding: const EdgeInsets.all(AppSpace.md),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        StoreCoverThumb(url: item.coverUrl, width: AppTouch.min + AppSpace.lg),
+        if (item.coverUrl != null)
+          StoreCoverThumb(url: item.coverUrl, width: AppDashSize.disc)
+        else
+          FinBook(title: item.title, seed: item.id),
         AppSpace.gapSm,
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(item.title, style: AppType.row(context), maxLines: 2, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: AppSpace.xxs),
+            Tooltip(
+              message: desc,
+              child: Text(item.title, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
+            ),
+            const SizedBox(height: AppSpace.hair),
             Text(meta, style: AppType.meta(context), maxLines: 2, overflow: TextOverflow.ellipsis),
-            if (desc.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.xxs),
-              Text(desc, style: AppType.meta(context), maxLines: 2, overflow: TextOverflow.ellipsis),
-            ],
-            AppSpace.gapXs,
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-              AppStatusBadge(label: storePriceLine(item), tone: AppTone.warning, dense: true),
+            const SizedBox(height: AppSpace.xxs + AppSpace.hair),
+            Wrap(spacing: AppSpace.xxs + AppSpace.hair, runSpacing: AppSpace.xxs, children: [
+              AppStatusBadge(
+                  label: item.basePrice <= 0
+                      ? t('مجاني', 'Free')
+                      : item.pointsPrice == null
+                          ? price
+                          : t('$price أو ${appNumber(item.pointsPrice!)} نقطة', '$price or ${appNumber(item.pointsPrice!)} points'),
+                  tone: AppTone.warning,
+                  dense: true),
               if (item.hasPreview)
-                AppStatusBadge(label: t('فيه معاينة', 'Has a preview'), tone: AppTone.success, dense: true)
+                AppStatusBadge(label: t('بمعاينة', 'Has a preview'), tone: AppTone.success, dense: true)
               else
-                AppStatusBadge(label: t('بلا معاينة', 'No preview'), tone: AppTone.danger, dense: true),
+                AppStatusBadge(label: t('بلا معاينة', 'No preview'), tone: AppTone.warning, dense: true),
               if (!item.hasFile) AppStatusBadge(label: t('بلا ملف', 'No file'), tone: AppTone.danger, dense: true),
             ]),
-            AppSpace.gapSm,
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              AppButton.primary(
-                label: 'a2k_store_approve'.tr,
-                icon: Icons.check_rounded,
-                size: AppButtonSize.sm,
-                busy: busy,
-                onPressed: busy ? null : onApprove,
-              ),
-              AppButton.danger(
-                label: t('رفض', 'Reject'),
-                dangerOutline: true,
-                size: AppButtonSize.sm,
-                onPressed: busy ? null : onReject,
-              ),
+            AppSpace.gapXs,
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+              AppButton.primary(label: 'a2k_store_approve'.tr, size: AppButtonSize.sm, busy: busy, onPressed: busy ? null : onApprove),
+              if ((item.previewUrl ?? '').isNotEmpty)
+                AppButton.secondary(
+                  label: t('معاينة', 'Preview'),
+                  size: AppButtonSize.sm,
+                  onPressed: () => openExternalLink(item.previewUrl!, failText: t('تعذّر فتح المعاينة', 'The preview could not be opened')),
+                ),
+              AppButton.danger(label: t('رفض', 'Reject'), dangerOutline: true, size: AppButtonSize.sm, onPressed: busy ? null : onReject),
             ]),
           ]),
         ),
       ]),
-    );
-  }
-}
-
-/// The reason of a rejection (sent to the owner with the notice). Pops the text, or null.
-class StoreRejectSheet extends StatefulWidget {
-  const StoreRejectSheet({super.key, required this.title});
-  final String title;
-
-  @override
-  State<StoreRejectSheet> createState() => _StoreRejectSheetState();
-}
-
-class _StoreRejectSheetState extends State<StoreRejectSheet> {
-  final _ctl = TextEditingController();
-
-  @override
-  void dispose() {
-    _ctl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ready = _ctl.text.trim().isNotEmpty;
-    // the redesign (SupFinance reject item): the kit's danger-toned sheet head
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: AppSheetContent(
-        title: t('رفض «${widget.title}»', 'Reject "${widget.title}"'),
-        subtitle: t('يعود العنصر مسودةً ويصل السبب لصاحبه.', 'The item goes back to draft and its owner gets the reason.'),
-        icon: Icons.block_rounded,
-        tone: AppTone.danger,
-        children: [
-          AppField(controller: _ctl, label: t('السبب', 'Reason'), maxLines: 3, maxLength: 500, onChanged: (_) => setState(() {})),
-          AppSpace.gapMd,
-          Row(children: [
-            Expanded(child: AppButton.secondary(label: t('إلغاء', 'Cancel'), onPressed: () => Navigator.of(context).pop())),
-            AppSpace.gapSm,
-            Expanded(child: AppButton.danger(label: t('رفض', 'Reject'), onPressed: ready ? () => Navigator.of(context).pop(_ctl.text.trim()) : null)),
-          ]),
-        ],
-      ),
     );
   }
 }
@@ -804,7 +774,11 @@ class StoreOrdersBody extends StatefulWidget {
     this.loadingMore = false,
     this.onLoadMore,
     this.showExport = true,
+    this.onRefund,
   });
+
+  /// Opens the refund of an order whose payment the server names (null: no refund buttons).
+  final ValueChanged<StoreOrderRow>? onRefund;
 
   final List<StoreOrderRow> orders;
   final String? status;
@@ -835,142 +809,103 @@ class _StoreOrdersBodyState extends State<StoreOrdersBody> {
     return '#${o.id}'.contains(q) || '${o.id}' == q || o.userName.toLowerCase().contains(q) || (o.username ?? '').toLowerCase().contains(q);
   }
 
-  String _total(StoreOrderRow o) =>
-      o.method == 'points' && o.pointsSpent != null ? t('${o.pointsSpent} نقطة', '${o.pointsSpent} pts') : money(o.total, o.currency);
-
-  String _totalLine(StoreOrderRow o) => o.method == 'points'
-      ? 'a2k_store_by_points'.tr
-      : o.vatAmount > 0
-          ? '${'a2k_tr_vat'.tr} ${money(o.vatAmount, o.currency)}'
-          : '';
-
-  Widget _badges(StoreOrderRow o) => Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
-        AppStatusBadge(label: storeOrderStatusLabel(o.status), tone: storeOrderTone(o.status), dense: true),
-        if (o.needsRefund) AppStatusBadge(label: t('يحتاج استرداداً', 'Needs refund'), tone: AppTone.danger, icon: Icons.undo_rounded, dense: true),
-      ]);
+  /// One tag: an order that must be refunded says so, whatever its payment says.
+  Widget _badge(StoreOrderRow o) => o.needsRefund && o.status != 'refunded'
+      ? AppStatusBadge(label: 'a2k_store_needs_refund'.tr, tone: AppTone.danger, dense: true)
+      : AppStatusBadge(label: storeOrderStatusLabel(o.status), tone: storeOrderTone(o.status), dense: true);
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final table = MediaQuery.sizeOf(context).width >= 700;
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
     final rows = widget.orders.where(_match).toList();
     final refunds = widget.orders.where((o) => o.needsRefund).length;
+    Widget chip(String s) => AppChoiceChip(
+        label: storeOrderStatusLabel(s),
+        selected: widget.status == s && !_refundOnly,
+        onTap: () {
+          setState(() => _refundOnly = false);
+          widget.onStatus(s);
+        });
     final chips = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
       AppChoiceChip(label: 'a2k_all'.tr, selected: widget.status == null && !_refundOnly, onTap: () {
         setState(() => _refundOnly = false);
         if (widget.status != null) widget.onStatus(null);
       }),
-      for (final s in kStoreOrderStatuses)
-        AppChoiceChip(label: storeOrderStatusLabel(s), selected: widget.status == s && !_refundOnly, onTap: () {
-          setState(() => _refundOnly = false);
-          widget.onStatus(s);
-        }),
+      chip('paid'),
       AppChoiceChip(
-        label: refunds > 0 ? '${'a2k_store_needs_refund'.tr} $refunds' : 'a2k_store_needs_refund'.tr,
+        label: refunds > 0 ? '${'a2k_store_needs_refund'.tr} ${appNumber(refunds)}' : 'a2k_store_needs_refund'.tr,
         selected: _refundOnly,
         onTap: () => setState(() => _refundOnly = !_refundOnly),
       ),
+      chip('refunded'),
+      for (final s in const ['pending', 'failed', 'cancelled']) chip(s),
     ]);
-    final search = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: AppWidth.control),
-      child: AppSearchField(hint: 'a2k_store_search'.tr, onChanged: (v) => setState(() => _q = v)),
-    );
-    final head = table
-        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    final search = AppSearchField(hint: 'a2k_store_search'.tr, onChanged: (v) => setState(() => _q = v));
+    final export = AppButton.secondary(
+        label: t('تصدير', 'Export'), icon: Icons.ios_share_rounded, size: AppButtonSize.sm, onPressed: widget.orders.isEmpty ? null : widget.onExport);
+    final head = phone
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            chips,
+            AppSpace.gapSm,
+            search,
+            if (widget.showExport) ...[AppSpace.gapSm, Align(alignment: AlignmentDirectional.centerStart, child: export)],
+          ])
+        : Row(children: [
             Expanded(child: chips),
             AppSpace.gapSm,
-            Flexible(child: search),
-            if (widget.showExport) ...[
-              AppSpace.gapXs,
-              AppButton.secondary(label: t('تصدير', 'Export'), icon: Icons.ios_share_rounded, size: AppButtonSize.sm, onPressed: widget.orders.isEmpty ? null : widget.onExport),
-            ],
-          ])
-        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            search,
-            AppSpace.gapSm,
-            chips,
-            if (widget.showExport) ...[
-              AppSpace.gapSm,
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: AppButton.secondary(label: t('تصدير', 'Export'), icon: Icons.ios_share_rounded, size: AppButtonSize.sm, onPressed: widget.orders.isEmpty ? null : widget.onExport),
-              ),
-            ],
+            SizedBox(width: AppWidth.chip * 1.5, child: search),
+            if (widget.showExport) ...[AppSpace.gapXs, export],
           ]);
 
     Widget list;
     if (widget.state == AppTableState.loading) {
-      list = const AppListSkeleton(items: 4);
+      list = const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
     } else if (widget.state == AppTableState.error) {
       list = AppErrorState(onRetry: widget.onRetry);
     } else if (rows.isEmpty) {
       list = AppEmpty(icon: Icons.receipt_long_rounded, title: t('لا طلبات', 'No orders'), message: t('تظهر هنا مشتريات المتجر.', 'Store purchases show up here.'));
-    } else if (table) {
-      final hs = AppType.meta(context).copyWith(fontWeight: FontWeight.w700);
-      Widget cells(List<(int, Widget)> xs) => Row(children: [for (final (f, w) in xs) Expanded(flex: f, child: w)]);
-      list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-          child: cells([
-            (9, Text(t('رقم الطلب', 'Order'), style: hs)),
-            (14, Text(t('المشتري', 'Buyer'), style: hs)),
-            (20, Text(t('العناصر', 'Items'), style: hs)),
-            (12, Text(t('الإجمالي', 'Total'), style: hs)),
-            (11, Text(t('الطريقة', 'Method'), style: hs)),
-            (15, Text(t('الحالة', 'Status'), style: hs)),
-          ]),
-        ),
-        for (final o in rows)
-          Container(
-            constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.md),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
-            child: cells([
-              (9, Align(alignment: AlignmentDirectional.centerStart, child: Text('#${o.id}', textDirection: TextDirection.ltr, style: AppType.label(context).copyWith(color: c.textDark)))),
-              (
-                14,
-                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(o.userName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark)),
-                  if (o.username != null) Text('@${o.username}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                ]),
-              ),
-              (20, Text(o.items.join(AppConfig.lang == 'ar' ? '، ' : ', '), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark))),
-              (
-                12,
-                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(_total(o), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
-                  if (_totalLine(o).isNotEmpty) Text(_totalLine(o), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                ]),
-              ),
-              (11, Text(storeMethodLabel(o.method), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context))),
-              (15, _badges(o)),
-            ]),
-          ),
-      ]);
     } else {
-      list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final o in rows)
-          Container(
-            padding: const EdgeInsets.all(AppSpace.sm),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(child: Text(o.userName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
-                Text('#${o.id}', textDirection: TextDirection.ltr, style: AppType.meta(context)),
-              ]),
-              Text(o.items.join(AppConfig.lang == 'ar' ? '، ' : ', '), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-              AppSpace.gapXs,
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: _badges(o)),
-                AppSpace.gapXs,
-                Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                  Text(_total(o), style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
-                  Text(storeMethodLabel(o.method), style: AppType.meta(context)),
-                ]),
-              ]),
-            ]),
-          ),
-      ]);
+      final refundable = widget.onRefund != null && rows.any((o) => o.paymentId != null);
+      list = FinTable(
+        columns: [
+          FinCol(t('رقم الطلب', 'Order'), flex: 12, primary: true),
+          FinCol(t('المشتري', 'Buyer'), flex: 15),
+          FinCol(t('العناصر', 'Items'), flex: 20),
+          FinCol(t('الإجمالي', 'Total'), flex: 15),
+          FinCol(t('النقاط', 'Points'), flex: 8),
+          FinCol(t('الطريقة', 'Method'), flex: 11),
+          FinCol(t('الحالة', 'Status'), flex: 15),
+        ],
+        rows: rows.length,
+        actions: !refundable
+            ? null
+            : (context, r) => [
+                  FinSquare(
+                    icon: Icons.undo_rounded,
+                    tooltip: t('استرداد', 'Refund'),
+                    onTap: rows[r].paymentId == null || (rows[r].refundable ?? 1) <= 0 ? null : () => widget.onRefund!(rows[r]),
+                  ),
+                ],
+        cell: (context, r, c) {
+          final o = rows[r];
+          final points = o.method == 'points';
+          return switch (c) {
+            0 => Text(ltrIsolate('ST-${o.id}')),
+            1 => Tooltip(message: o.username == null ? '' : '@${o.username}', child: Text(o.userName)),
+            2 => Text(o.items.join(AppConfig.lang == 'ar' ? '، ' : ', ')),
+            3 => FinAmount(points ? 0 : o.total, o.currency,
+                stacked: !phone,
+                note: points
+                    ? 'a2k_store_by_points'.tr
+                    : o.vatAmount > 0
+                        ? '${'a2k_tr_vat'.tr} ${finNumber(o.vatAmount)}'
+                        : null),
+            4 => Text(o.pointsSpent == null ? '—' : appNumber(o.pointsSpent!)),
+            5 => Text(storeMethodLabel(o.method)),
+            _ => _badge(o),
+          };
+        },
+      );
     }
     final more = widget.hasMore
         ? Padding(
@@ -981,13 +916,8 @@ class _StoreOrdersBodyState extends State<StoreOrdersBody> {
           )
         : const SizedBox.shrink();
     return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.sm), child: head),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs), child: list),
-        more,
-        AppSpace.gapSm,
-      ]),
+      padding: EdgeInsets.all(phone ? AppSpace.sm + AppSpace.hair : AppSpace.lg - AppSpace.xxs),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [head, AppSpace.gapSm, list, more]),
     );
   }
 }

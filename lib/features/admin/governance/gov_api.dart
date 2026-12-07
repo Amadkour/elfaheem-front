@@ -305,11 +305,11 @@ class GovApi {
 
   Future<RolesOverview> roles() async => RolesOverview.fromJson(_m(await _api.get('/api/v1/admin/roles')));
 
-  Future<void> createRole(String nameAr, String nameEn, List<String> perms) =>
-      _api.post('/api/v1/admin/roles', body: {'name_ar': nameAr, 'name_en': nameEn, 'permissions': perms});
+  Future<void> createRole(String nameAr, String nameEn, List<String> perms, {String? description}) =>
+      _api.post('/api/v1/admin/roles', body: {'name_ar': nameAr, 'name_en': nameEn, 'permissions': perms, 'description': ?description});
 
-  Future<void> updateRole(int id, String nameAr, String nameEn, List<String> perms) =>
-      _api.put('/api/v1/admin/roles/$id', body: {'name_ar': nameAr, 'name_en': nameEn, 'permissions': perms});
+  Future<void> updateRole(int id, String nameAr, String nameEn, List<String> perms, {String? description}) =>
+      _api.put('/api/v1/admin/roles/$id', body: {'name_ar': nameAr, 'name_en': nameEn, 'permissions': perms, 'description': ?description});
 
   Future<void> deleteRole(int id) => _api.delete('/api/v1/admin/roles/$id');
 
@@ -375,6 +375,8 @@ class AuditRow {
     this.userAgent,
     this.summary,
     this.changes = const {},
+    this.targetName,
+    this.minutes,
   });
 
   factory AuditRow.fromJson(Map<String, dynamic> j) {
@@ -394,6 +396,8 @@ class AuditRow {
       userAgent: j['user_agent'] as String?,
       summary: j['summary'] as String?,
       changes: _m(j['changes']),
+      targetName: target['name'] as String?,
+      minutes: _i(j['minutes']),
     );
   }
 
@@ -401,6 +405,10 @@ class AuditRow {
   final String action, actorName, actorRole, method, path;
   final DateTime? at;
   final String? targetType, targetId, ip, userAgent, summary;
+
+  /// The target's name, and how long it lasted (a view-as session); null while the server sends neither.
+  final String? targetName;
+  final int? minutes;
   final Map<String, dynamic> changes;
 
   bool get ok => statusCode >= 200 && statusCode < 400;
@@ -433,6 +441,7 @@ class AdminRoleModel {
     this.builtin = false,
     this.permissions = const [],
     this.adminsCount = 0,
+    this.description,
   });
 
   factory AdminRoleModel.fromJson(Map<String, dynamic> j) => AdminRoleModel(
@@ -443,9 +452,13 @@ class AdminRoleModel {
         builtin: j['builtin'] == true,
         permissions: [for (final p in (j['permissions'] as List? ?? const [])) '$p'],
         adminsCount: _i(j['admins_count']) ?? 0,
+        description: j['description'] as String?,
       );
 
   final int id, adminsCount;
+
+  /// What the role is for (null = this server keeps no description).
+  final String? description;
   final String key, nameAr, nameEn;
   final bool builtin;
   final List<String> permissions;
@@ -479,11 +492,14 @@ class AdminPerson {
 }
 
 class RolesOverview {
-  const RolesOverview({this.roles = const [], this.catalog = const [], this.admins = const []});
+  const RolesOverview({this.roles = const [], this.catalog = const [], this.admins = const [], this.grantable = const ['admin'], this.invites = false, this.descriptions = false});
 
   factory RolesOverview.fromJson(Map<String, dynamic> j) => RolesOverview(
         roles: [for (final r in _l(j['roles'])) AdminRoleModel.fromJson(r)],
         catalog: [for (final g in _l(j['catalog'])) PermGroup.fromJson(g)],
+        grantable: j['grantable'] is List ? [for (final k in j['grantable'] as List) '$k'] : const ['admin'],
+        invites: j['invites'] == true,
+        descriptions: _l(j['roles']).any((r) => r.containsKey('description')),
         admins: [
           for (final a in _l(j['admins']))
             AdminPerson(id: _i(a['id']) ?? 0, name: _s(a['name']), role: _s(a['role']), roleId: _i(a['role_id'])),
@@ -493,4 +509,11 @@ class RolesOverview {
   final List<AdminRoleModel> roles;
   final List<PermGroup> catalog;
   final List<AdminPerson> admins;
+
+  /// The built-in roles a new account may start with (`super_admin`, `admin`, `developer`; only `admin` on a server that
+  /// does not say).
+  final List<String> grantable;
+
+  /// The server sends an invitation by email instead of taking a password; it keeps a description per role.
+  final bool invites, descriptions;
 }

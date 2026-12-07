@@ -1,11 +1,11 @@
 {
 "a2f_head": {
-"en": "Every riyal that came into the platform and where it went",
-"ar": "كل ريال دخل المنصة وأين ذهب"
+"en": "Every amount that came into the platform and where it went",
+"ar": "كل مبلغ دخل المنصة وأين ذهب"
 },
 "a2f_line": {
-"en": "The ledger gathers what was collected, refunded and each party's share; amounts include 15% VAT.",
-"ar": "الدفتر يجمع المحصَّل والمسترد وحصة كل طرف، والمبالغ شاملة ضريبة القيمة المضافة ١٥٪."
+"en": "The ledger gathers what was collected, refunded and each party's share; amounts include VAT.",
+"ar": "الدفتر يجمع المحصَّل والمسترد وحصة كل طرف، والمبالغ شاملة ضريبة القيمة المضافة."
 },
 "a2f_collected": {
 "en": "Collected",
@@ -24,8 +24,8 @@
 "ar": "أرصدة معلمين لم تُصرف"
 },
 "a2f_teacher_ledger": {
-"en": "Teacher ledger",
-"ar": "دفتر المعلمين"
+"en": "Ledger",
+"ar": "دفتر الأستاذ"
 },
 "a2f_all_teachers": {
 "en": "All teachers",

@@ -27,6 +27,7 @@ import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' sh
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/admin/approvals/admin_transfer_review.dart' show AdminTransferReview;
+import 'package:flutter_education_app/features/admin/sup/sup_parts_fin.dart' show finMoney;
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 
 class TeacherTransfersScreen extends StatefulWidget {
@@ -87,7 +88,7 @@ class _TransfersView extends StatelessWidget {
           stats: [
             if (p.hasLoaded) AppHeroStat(value: '${p.items.length}', label: 't1_hm_tr_waiting'.tr),
             if (p.hasLoaded && p.items.isNotEmpty && currencies.length == 1)
-              AppHeroStat(value: '${total.toStringAsFixed(total.truncateToDouble() == total ? 0 : 2)} ${currencies.first}', label: 't1_hm_tr_total'.tr),
+              AppHeroStat(value: finMoney(total, currencies.first), label: 't1_hm_tr_total'.tr),
           ],
         ),
         children: [
@@ -295,7 +296,7 @@ class _TransferCard extends StatelessWidget {
                       icon: Icons.sell_outlined,
                       label: 'transfer_course_price'.tr,
                       value:
-                          '${transfer.coursePrice!.toStringAsFixed(2)} ${transfer.currency}',
+                          finMoney(transfer.coursePrice!, transfer.currency),
                     ),
                   ],
                   if (transfer.fees != null) ...[
@@ -304,7 +305,7 @@ class _TransferCard extends StatelessWidget {
                       icon: Icons.receipt_long_outlined,
                       label: 'transfer_fees_total'.tr,
                       value:
-                          '${(transfer.fees!.platformFee + transfer.fees!.vatOnPlatform + transfer.fees!.gatewayFee).toStringAsFixed(2)} ${transfer.currency}',
+                          finMoney(transfer.fees!.platformFee + transfer.fees!.vatOnPlatform + transfer.fees!.gatewayFee, transfer.currency),
                     ),
                   ],
                   AppSpace.gapXs,
@@ -375,7 +376,7 @@ class _AmountPill extends StatelessWidget {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            '${amount.toStringAsFixed(2)} $currency',
+            finMoney(amount, currency),
             maxLines: 1,
             style: AppType.figure(context).copyWith(color: c.blockInk),
           ),

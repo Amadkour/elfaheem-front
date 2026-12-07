@@ -23,30 +23,27 @@ import '../../utils/widget/phone_field.dart';
 import 'admin_common.dart';
 import 'admin_filter_models.dart';
 import 'admin_filters.dart';
-import 'admin_list.dart' show AdminAvatar;
 import 'admin_models.dart' show AdminUser;
-import 'admin_page.dart';
+import 'admin_page.dart' show AdminRefreshScope;
 import 'admin_view_as_page.dart' show confirmViewAs;
 import 'admin_mfa_page.dart' show confirmResetUserMfa, mfaResetLabel;
 import '../auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/design/app_inputs.dart';
 import 'package:flutter_education_app/core/plural.dart';
-import 'package:flutter_education_app/design/app_badges.dart';
-import 'package:flutter_education_app/design/app_buttons.dart';
-import 'package:flutter_education_app/design/app_data_table.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppBanner, AppConfirmDialog, AppEmpty, AppHeroStat, AppWidth, showAppSheet;
-import 'package:flutter_education_app/design/app_tokens.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_username.dart';
 import '../auth/username.dart' show UsernameError;
 import '../auth/username_field.dart' show UsernameStatus;
 import 'admin_username_field.dart';
-import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode;
 import 'sup/sup_kit.dart';
-import 'sup/sup_parts_d.dart' show SupSwitchRow;
+import 'sup/sup_parts_d.dart' show SupOptionCard, supDialogMode;
 import 'sup/sup_parts_e.dart' show SupConfirmView, SupConseq, SupNote;
-import 'sup/sup_parts_e_ads.dart' show SupOption;
-import 'sup/sup_parts_i.dart' show SupSheetFrame;
-import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
+import 'sup/sup_parts_fin.dart';
+import 'sup/sup_parts_g.dart' show AdmFiltersChip;
+import 'governance/audit_log_page.dart' show AdminAuditLogPage, auditActionLabel;
+import 'governance/gov_api.dart' show AdminRoleModel, AuditFilter, AuditRow, GovApi, RolesOverview;
+import 'governance/role_reach.dart';
 
 class _AdminsApi {
   static const list = '/api/v1/admin/users';
@@ -110,6 +107,56 @@ class AdminAdminsProvider extends ChangeNotifier implements AdminQueryHost {
   String? sort;
   Timer? _debounce;
   bool _disposed = false;
+  /// The design's role chip: '' (all), super_admin, admin (both asked of the server), developer, custom (filtered here:
+  /// the server's list has no such filter, so the whole team is loaded at once).
+  String group = '';
+  bool get _local => group == 'developer' || group == 'custom';
+  int get _size => _local ? 100 : pageSize;
+
+  /// Everyone, as last counted without a filter.
+  int? everyone;
+
+  /// Two-step, the custom role and the permissions line of every admin, by id (GET /admin/admins); the roles and the
+  /// team's latest actions. Each is optional: the list works without them.
+  Map<int, Map<String, dynamic>> extra = {};
+  RolesOverview? roles;
+  List<AuditRow> activity = const [];
+
+  Future<void> loadSide() async {
+    Future<void> quiet(Future<void> Function() f) async {
+      try {
+        await f();
+      } catch (_) {}
+    }
+
+    await Future.wait([
+      quiet(() async {
+        final r = await _api.get('/api/v1/admin/admins', queryParams: {'limit': 100});
+        extra = {for (final m in _rows(r)) asInt(m['id']): m};
+      }),
+      quiet(() async => roles = await GovApi().roles()),
+      quiet(() async => activity = (await GovApi().audit(const AuditFilter(), size: 5)).items.take(5).toList()),
+    ]);
+    _notify();
+  }
+
+  /// The rows on screen, with what [loadSide] knows about them.
+  List<AdminUser> get shown {
+    final all = [for (final r in items) AdminUser({...?extra[asInt(r['id'])], ...r})];
+    return switch (group) {
+      'developer' => all.where((u) => u.role == 'developer').toList(),
+      'custom' => all.where((u) => asStrOrNull(u.j['custom_role_name']) != null).toList(),
+      _ => all,
+    };
+  }
+
+  Future<void> setGroup(String g) {
+    group = g;
+    adv.remove('admin_role');
+    if (g == 'super_admin' || g == 'admin') adv['admin_role'] = g;
+    return refresh();
+  }
+
   int _gen = 0; // drops stale responses when the search changes mid-flight
 
   @override
@@ -157,12 +204,19 @@ class AdminAdminsProvider extends ChangeNotifier implements AdminQueryHost {
           if (e.value != null) e.key: e.value,
       });
     sort = sortKey;
+    _syncGroup();
     return refresh();
+  }
+
+  /// The role filter of the filter sheet is the same thing as the role chips.
+  void _syncGroup() {
+    if (!_local || adv['admin_role'] != null) group = asStr(adv['admin_role']);
   }
 
   @override
   Future<void> removeAdv(Iterable<String> keys) {
     keys.forEach(adv.remove);
+    _syncGroup();
     return refresh();
   }
 
@@ -177,6 +231,7 @@ class AdminAdminsProvider extends ChangeNotifier implements AdminQueryHost {
     _debounce?.cancel();
     search = '';
     adv.clear();
+    group = '';
     sort = null;
     return refresh();
   }
@@ -206,12 +261,13 @@ class AdminAdminsProvider extends ChangeNotifier implements AdminQueryHost {
       final data = await _api.get(_AdminsApi.list, queryParams: {
         ..._query,
         'page': 1,
-        'size': pageSize,
+        'size': _size,
       });
       if (gen != _gen) return;
       items = _rows(data);
       _total = asInt(asMap(data)['total'], items.length);
       hasMore = items.length < _total;
+      if (!hasActiveQuery) everyone = _total;
     } catch (e) {
       if (gen != _gen) return;
       failed = true;
@@ -229,8 +285,8 @@ class AdminAdminsProvider extends ChangeNotifier implements AdminQueryHost {
     try {
       final data = await _api.get(_AdminsApi.list, queryParams: {
         ..._query,
-        'page': items.length ~/ pageSize + 1,
-        'size': pageSize,
+        'page': items.length ~/ _size + 1,
+        'size': _size,
       });
       if (gen != _gen) return; // a search / filter replaced the list meanwhile (refresh() reset loadingMore)
       final next = _rows(data);
@@ -246,11 +302,14 @@ class AdminAdminsProvider extends ChangeNotifier implements AdminQueryHost {
     _notify();
   }
 
-  Future<bool> create(Map<String, dynamic> body) async {
+  /// [roleId]: the custom role to give the new account (null = the built-in one).
+  Future<bool> create(Map<String, dynamic> body, {int? roleId}) async {
     try {
-      await _api.post(_AdminsApi.list, body: body);
-      toast('admin_admin_saved'.tr);
+      final made = asMap(await _api.post(_AdminsApi.list, body: body));
+      if (roleId != null && asInt(made['id']) > 0) await GovApi().assign(asInt(made['id']), roleId);
+      toast(body['invite'] == true ? t('أُرسلت الدعوة', 'The invitation is sent') : 'admin_admin_saved'.tr);
       await refresh();
+      unawaited(loadSide());
       return true;
     } catch (e) {
       toast(ApiException.from(e).message, error: true);
@@ -309,7 +368,9 @@ class AdminAdminsPage extends StatelessWidget {
       );
     }
     return ChangeNotifierProvider(
-      create: (_) => AdminAdminsProvider()..refresh(),
+      create: (_) => AdminAdminsProvider()
+        ..refresh()
+        ..loadSide(),
       child: _AdminsView(embedded: embedded),
     );
   }
@@ -332,260 +393,283 @@ class _AdminsViewState extends State<_AdminsView> {
     AdminRefreshScope.register(context, context.read<AdminAdminsProvider>().refresh);
   }
 
-  String? _sortKey(String? s) {
-    if (s == null) return null;
-    if (s.startsWith('name')) return 'name';
-    if (s == 'newest' || s == 'oldest') return 'joined';
-    if (s == 'last_login') return 'last_login';
-    return null;
-  }
-
   /// The figures of the loaded rows (the whole list while it fits in one page, which a team of admins does).
   List<AppHeroStat> _stats(AdminAdminsProvider p) {
-    if (p.items.isEmpty || p.hasActiveQuery) return const [];
-    final rows = [for (final r in p.items) AdminUser(r)];
+    if (p.items.isEmpty || p.hasActiveQuery || p.group.isNotEmpty) return _lastStats;
+    final rows = p.shown;
     final supers = rows.where((u) => u.role == 'super-admin').length;
-    final never = rows.where((u) => u.lastLogin == null).toList();
+    final never = rows.where((u) => u.lastLogin == null).length;
     final off = rows.where((u) => !asBool(u.j['is_active'], true)).length;
-    // two-step and custom roles are optional server fields (need_finance.md): the design's tiles show while the list
-    // carries them, the older pair (never signed in / inactive) otherwise
+    // two-step and custom roles come from a second call: the older pair (never signed in / inactive) until they do
     final hasMfa = rows.any((u) => u.j.containsKey('mfa_enabled'));
-    final withoutMfa = rows.where((u) => u.j.containsKey('mfa_enabled') && !asBool(u.j['mfa_enabled'])).toList();
+    final withoutMfa = _withoutTwoStep(rows);
     final custom = rows.where((u) => asStrOrNull(u.j['custom_role_name']) != null).length;
-    return [
+    final plain = rows.where((u) => u.role == 'admin' && asStrOrNull(u.j['custom_role_name']) == null).length;
+    return _lastStats = [
       AppHeroStat(value: appNumber(supers), label: 'admin_role_super_admin'.tr),
-      AppHeroStat(value: appNumber(rows.length - supers), label: 'admin_role_admin'.tr),
+      AppHeroStat(value: appNumber(plain), label: 'admin_role_admin'.tr),
       if (hasMfa) ...[
         AppHeroStat(value: appNumber(custom), label: 'a2f_custom_roles'.tr),
-        AppHeroStat(
-            value: appNumber(withoutMfa.length),
-            label: 'a2f_without_two_step'.tr,
-            delta: withoutMfa.length == 1 ? withoutMfa.first.name : null),
+        AppHeroStat(value: appNumber(withoutMfa.length), label: 'a2f_without_two_step'.tr, delta: withoutMfa.length == 1 ? withoutMfa.first.name : null),
       ] else ...[
-        AppHeroStat(value: appNumber(never.length), label: 'a2i_adm_stat_never'.tr),
+        AppHeroStat(value: appNumber(never), label: 'a2i_adm_stat_never'.tr),
         AppHeroStat(value: appNumber(off), label: 'admin_inactive'.tr),
       ],
     ];
+  }
+
+  List<AppHeroStat> _lastStats = const [];
+
+  /// Who has signed in without two-step verification (someone who never came in has nothing to switch on yet).
+  static List<AdminUser> _withoutTwoStep(List<AdminUser> rows) =>
+      rows.where((u) => u.j.containsKey('mfa_enabled') && !asBool(u.j['mfa_enabled']) && u.lastLogin != null).toList();
+
+  static ({String role, String label}) _roleOf(AdminUser u) {
+    final custom = asStrOrNull(u.j['custom_role_name']);
+    if (u.role == 'super-admin') return (role: 'super-admin', label: 'admin_role_super_admin'.tr);
+    if (custom != null) return (role: 'custom', label: custom);
+    if (u.role == 'developer') return (role: 'developer', label: t('مطوّر', 'Developer'));
+    return (role: 'admin', label: 'admin_role_admin'.tr);
+  }
+
+  Widget _toolbar(BuildContext context, AdminAdminsProvider p) {
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
+    // the provider waits for the typing itself
+    final search = AppSearchField(
+        key: const ValueKey('admins_search'), hint: t('الاسم أو البريد أو الجوال', 'Name, email or phone'), onChanged: p.setSearch, debounce: Duration.zero);
+    Widget chip(String key, String label) =>
+        AppChoiceChip(key: ValueKey('admins_chip.$key'), label: label, selected: p.group == key, onTap: () => p.setGroup(p.group == key ? '' : key));
+    final all = AppChoiceChip(
+      key: const ValueKey('admins_chip.all'),
+      label: '${t('الكل', 'All')}${p.everyone == null ? '' : ' ${appNumber(p.everyone!)}'}',
+      selected: p.group.isEmpty,
+      onTap: () => p.setGroup(''),
+    );
+    final customRoles = p.roles?.roles.any((r) => !r.builtin) ?? false;
+    final developers =
+        p.group == 'developer' || p.items.any((r) => asStr(r['role']) == 'developer') || (p.roles?.grantable.contains('developer') ?? false);
+    final rest = [
+      chip('super_admin', 'admin_role_super_admin'.tr),
+      chip('admin', 'admin_role_admin'.tr),
+      if (developers) chip('developer', t('مطوّر', 'Developer')),
+      if (customRoles || p.group == 'custom') chip('custom', 'a2f_custom_roles'.tr),
+      AdmFiltersChip(
+        label: t('فلاتر', 'Filters'),
+        count: activeFilterCount(p, _adminSpecs, const {'admin_role'}),
+        onTap: () => showAdminFilterSheet(context, host: p, specs: _adminSpecs, sort: _adminSort),
+      ),
+    ];
+    if (phone) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [Expanded(child: search), AppSpace.gapXs, all]),
+        AppSpace.gapXs,
+        Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: rest),
+      ]);
+    }
+    return LayoutBuilder(builder: (context, box) {
+      final chips = Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [all, ...rest]);
+      if (box.maxWidth < AppWidth.strip * 2) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [search, AppSpace.gapXs, chips]);
+      }
+      return Row(children: [Expanded(child: search), AppSpace.gapSm, ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .6), child: chips)]);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.watch<AdminAdminsProvider>();
     final me = context.read<MyAuthProvider>().currentUser?.id;
-    final rows = [for (final r in p.items) AdminUser(r)];
+    final rows = p.shown;
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
+    final hasMfa = rows.any((u) => u.j.containsKey('mfa_enabled'));
 
-    // a failed reload keeps the rows (a banner with Retry sits above them); only a first load can fail empty
-    final state = p.failed && p.items.isEmpty
-        ? AppTableState.error
-        : (p.loading && p.items.isEmpty ? AppTableState.loading : AppTableState.ready);
+    Widget list;
+    if (p.loading && p.items.isEmpty) {
+      list = const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
+    } else if (p.failed && p.items.isEmpty) {
+      // a failed reload keeps the rows (a banner with Retry sits above them); only a first load can fail empty
+      list = AppErrorState(message: p.errorMessage, onRetry: p.refresh);
+    } else if (rows.isEmpty) {
+      list = p.hasActiveQuery || p.group.isNotEmpty
+          ? AppEmpty(icon: Icons.search_off_rounded, title: 'admin_filter_no_results'.tr, actionLabel: 'ds_clear_filters'.tr, onAction: p.clearAll)
+          : AppEmpty(icon: Icons.shield_outlined, title: 'admin_no_admins_found'.tr);
+    } else {
+      list = FinTable(
+        minWidth: AppWidth.strip * 1.8,
+        columns: [
+          FinCol('a2i_adm_col_person'.tr, flex: 26, primary: true),
+          FinCol('a2i_adm_role'.tr, flex: 14),
+          FinCol('a2f_permissions'.tr, flex: 22),
+          if (hasMfa) FinCol('a2f_two_step'.tr, flex: 14),
+          FinCol('admin_last_login'.tr, flex: 15),
+          FinCol('status'.tr, flex: 13),
+        ],
+        rows: rows.length,
+        onTap: (r) => _openAdminForm(context, p, existing: rows[r].j, mine: me == rows[r].id),
+        actionSlots: 3,
+        actions: (context, r) {
+          final u = rows[r];
+          if (u.id == me) return const []; // your own row opens on a tap
+          final top = u.role == 'super-admin';
+          return [
+            // open this admin's dashboard, read only; never another super admin's (the server refuses)
+            if (!top)
+              FinSquare(icon: Icons.visibility_outlined, tooltip: 'view_as_user'.tr, onTap: () => confirmViewAs(context, id: u.id, name: u.name, role: 'admin')),
+            FinSquare(icon: Icons.edit_outlined, tooltip: 'btn_edit'.tr, onTap: () => _openAdminForm(context, p, existing: u.j)),
+            // a super admin can't be deleted from here (the server refuses)
+            if (!top)
+              FinSquare(
+                icon: Icons.delete_outline_rounded,
+                tooltip: 'delete'.tr,
+                tone: AppTone.danger,
+                onTap: () async {
+                  if (await confirmDeleteAdmin(context, u.name)) await p.remove(u.id);
+                },
+              ),
+          ];
+        },
+        cell: (context, r, col) {
+          final u = rows[r];
+          switch (!hasMfa && col >= 3 ? col + 1 : col) {
+            case 0:
+              final uname = usernameFrom(u.j);
+              return FinPerson(
+                name: u.name,
+                url: u.imageUrl,
+                line: u.gmail.isNotEmpty ? u.gmail : (uname == null ? null : '@$uname'),
+                ltr: true,
+                badge: u.id == me ? AppStatusBadge(label: 'a2i_adm_you'.tr, tone: AppTone.neutral, dense: true) : null,
+              );
+            case 1:
+              final role = _roleOf(u);
+              return FinRoleTag(role: role.role, label: role.label);
+            case 2:
+              return Text(u.role == 'super-admin' ? 'a2f_whole_platform'.tr : (asStrOrNull(u.j['permissions_label']) ?? 'a2f_by_role'.tr));
+            case 3:
+              final on = asBool(u.j['mfa_enabled']);
+              if (!on && u.lastLogin == null) return const AppStatusBadge(label: '—', tone: AppTone.neutral, dense: true);
+              return AppStatusBadge(label: on ? 'a2f_on'.tr : 'a2f_off'.tr, tone: on ? AppTone.success : AppTone.danger, dense: true);
+            case 4:
+              return Text(finAgo(u.lastLogin, empty: 'a2i_adm_never'.tr));
+            default:
+              final active = asBool(u.j['is_active'], true);
+              final invited = active && u.lastLogin == null;
+              return AppStatusBadge(
+                label: !active ? 'admin_inactive'.tr : (invited ? t('بانتظار الدخول', 'Not in yet') : 'exam_status_active'.tr),
+                tone: !active ? AppTone.neutral : (invited ? AppTone.warning : AppTone.success),
+                dense: true,
+              );
+          }
+        },
+      );
+    }
 
-    final table = AppDataTable<AdminUser>(
-      state: state,
-      errorText: p.errorMessage,
-      onRetry: p.refresh,
-      rows: rows,
-      rowId: (u) => u.id,
-      searchHint: 'admin_search_name_email_or_phone'.tr,
-      onSearch: p.setSearch,
-      toolbarTrailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        AdminFilterButton(host: p, specs: _adminSpecs, sort: _adminSort),
-      ]),
-      filters: [
-        AppTableFilter(
-          label: 'a2i_adm_role'.tr,
-          options: [('super_admin', 'admin_role_super_admin'.tr), ('admin', 'admin_role_admin'.tr)],
-          value: p.adv['admin_role'] as String?,
-          onChanged: (v) => v == null ? p.removeAdv(['admin_role']) : p.applyAdv({...p.adv, 'admin_role': v}, sortKey: p.sort),
-        ),
-      ],
-      columns: [
-        AppTableColumn<AdminUser>(
-          key: 'name',
-          label: 'a2i_adm_col_person'.tr,
-          primary: true,
-          sortable: true,
-          flex: 4,
-          cell: (ctx, u) {
-            final uname = usernameFrom(u.j);
-            final contact = [if (u.gmail.isNotEmpty) u.gmail, if (uname != null) '@$uname'].join(' · ');
-            return Row(children: [
-              AdminAvatar(name: u.name, url: u.imageUrl, size: AppDashSize.glyph),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Row(children: [
-                    Flexible(child: Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(ctx))),
-                    if (u.id == me) ...[
-                      const SizedBox(width: AppSpace.xs),
-                      AppStatusBadge(label: 'a2i_adm_you'.tr, tone: AppTone.neutral, dense: true),
-                    ],
-                  ]),
-                  if (contact.isNotEmpty)
-                    Text(contact,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(ctx)),
-                ]),
-              ),
-            ]);
-          },
-        ),
-        AppTableColumn<AdminUser>(
-          key: 'role',
-          label: 'a2i_adm_role'.tr,
-          flex: 2,
-          cell: (ctx, u) => Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppStatusBadge(
-              label: u.role == 'super-admin' ? 'admin_role_super_admin'.tr : 'admin_role_admin'.tr,
-              tone: u.role == 'super-admin' ? AppTone.brand : AppTone.info,
-              dense: true,
-            ),
-          ),
-        ),
-        AppTableColumn<AdminUser>(
-          key: 'permissions',
-          label: 'a2f_permissions'.tr,
-          flex: 3,
-          cell: (ctx, u) => Text(
-              u.role == 'super-admin' ? 'a2f_whole_platform'.tr : (asStrOrNull(u.j['permissions_label']) ?? 'a2f_by_role'.tr),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppType.row(ctx)),
-        ),
-        if (rows.any((u) => u.j.containsKey('mfa_enabled')))
-          AppTableColumn<AdminUser>(
-            key: 'mfa',
-            label: 'a2f_two_step'.tr,
-            flex: 2,
-            cell: (ctx, u) => Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppStatusBadge(
-                label: asBool(u.j['mfa_enabled']) ? 'a2f_on'.tr : 'a2f_off'.tr,
-                tone: asBool(u.j['mfa_enabled']) ? AppTone.success : AppTone.danger,
-                dense: true,
-              ),
-            ),
-          ),
-        AppTableColumn<AdminUser>(
-          key: 'joined',
-          label: 'admin_joined'.tr,
-          sortable: true,
-          flex: 2,
-          showOnPhone: false,
-          hideBelow: AppWidth.content.max,
-          cell: (ctx, u) => Text(shortDate(u.createdAt), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(ctx)),
-        ),
-        AppTableColumn<AdminUser>(
-          key: 'last_login',
-          label: 'admin_last_login'.tr,
-          sortable: true,
-          flex: 3,
-          cell: (ctx, u) => Text(u.lastLogin == null ? 'a2i_adm_never'.tr : shortDateTime(u.lastLogin),
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(ctx)),
-        ),
-        AppTableColumn<AdminUser>(
-          key: 'status',
-          label: 'status'.tr,
-          flex: 2,
-          cell: (ctx, u) {
-            final active = asBool(u.j['is_active'], true);
-            final invited = u.lastLogin == null;
-            return Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppStatusBadge(
-                label: !active ? 'admin_inactive'.tr : (invited ? 'a2i_adm_not_in'.tr : 'exam_status_active'.tr),
-                tone: !active ? AppTone.warning : (invited ? AppTone.info : AppTone.success),
-                dense: true,
-              ),
-            );
-          },
-        ),
-      ],
-      sortKey: _sortKey(p.sort),
-      sortAscending: p.sort == 'name_asc' || p.sort == 'oldest',
-      onSort: (k, asc) => p.setSort(switch (k) {
-        'name' => asc ? 'name_asc' : 'name_desc',
-        'joined' => asc ? 'oldest' : 'newest',
-        _ => 'last_login',
-      }),
-      onRowTap: (u) => _openAdminForm(context, p, existing: u.j),
-      rowActions: (u) {
-        final isSuperRow = u.role == 'super-admin';
-        return [
-          // Super-admin: open this admin's dashboard (read-only). Never another super-admin.
-          if (!isSuperRow)
-            AppRowAction<AdminUser>(
-              icon: Icons.visibility_rounded,
-              label: 'view_as_user'.tr,
-              onTap: () => confirmViewAs(context, id: u.id, name: u.name, role: 'admin'),
-            ),
-          AppRowAction<AdminUser>(
-            icon: Icons.edit_rounded,
-            label: 'btn_edit'.tr,
-            onTap: () => _openAdminForm(context, p, existing: u.j),
-          ),
-          // Lost phone AND recovery codes: remove their two-step verification (not your own: turn it off instead)
-          if (me != u.id)
-            AppRowAction<AdminUser>(
-              icon: Icons.phonelink_erase_rounded,
-              label: mfaResetLabel(),
-              onTap: () => confirmResetUserMfa(context, userId: u.id, name: u.name),
-            ),
-          // A super-admin row can't be deleted from here (server also refuses).
-          if (!isSuperRow)
-            AppRowAction<AdminUser>(
-              icon: Icons.delete_outline_rounded,
-              label: 'delete'.tr,
-              danger: true,
-              onTap: () async {
-                if (await confirmDeleteAdmin(context, u.name)) await p.remove(u.id);
-              },
-            ),
-        ];
-      },
-      empty: p.hasActiveQuery
-          ? AppEmpty(
-              icon: Icons.search_off_rounded,
-              title: 'admin_filter_no_results'.tr,
-              actionLabel: 'ds_clear_filters'.tr,
-              onAction: p.clearAll,
-            )
-          : AppEmpty(icon: Icons.shield_outlined, title: 'admin_no_admins_found'.tr),
-      onClearFilters: p.clearAll,
-      onLoadMore: p.loadMore,
-      hasMore: p.hasMore,
-      loadingMore: p.loadingMore,
-    );
+    final weak = _withoutTwoStep(rows).where((u) => u.id != me).toList();
+    final note = weak.isEmpty
+        ? null
+        : SupNote(
+            icon: Icons.lock_outline_rounded,
+            lead: weak.length == 1
+                ? t('${weak.first.name}: التحقق بخطوتين غير مفعّل.', '${weak.first.name}: two-step verification is off.')
+                : countText(weak.length,
+                    ar1: 'مشرف لم يفعّل التحقق بخطوتين.',
+                    ar2: 'مشرفان لم يفعّلا التحقق بخطوتين.',
+                    arFew: '{n} مشرفين لم يفعّلوا التحقق بخطوتين.',
+                    arMany: '{n} مشرفًا لم يفعّلوا التحقق بخطوتين.',
+                    en1: 'One admin has not turned on two-step verification.',
+                    en: '{n} admins have not turned on two-step verification.'),
+            text: t('يُطلب عند الدخول القادم إن كان الدور يتطلبه.', 'It is asked for at the next sign-in when the role requires it.'),
+            action: weak.length == 1
+                ? AppButton.secondary(
+                    label: t('إعادة ضبط', 'Reset'),
+                    size: AppButtonSize.sm,
+                    onPressed: () async {
+                      if (await confirmResetUserMfa(context, userId: weak.first.id, name: weak.first.name)) await p.loadSide();
+                    })
+                : null,
+          );
+    final activity = p.activity.isEmpty
+        ? null
+        : AppCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                Expanded(child: Text(t('آخر نشاط المشرفين', 'Latest admin activity'), style: AppType.section(context))),
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminAuditLogPage())),
+                  child: Text(t('السجل الكامل', 'Full log'), style: AppType.label(context).copyWith(color: supRoleInk(context), fontWeight: FontWeight.w700)),
+                ),
+              ]),
+              FinTimeline(items: [
+                for (final a in p.activity)
+                  (
+                    when: finAgo(a.at?.toUtc().toIso8601String()),
+                    title: [auditActionLabel(a.action), ?a.targetName].join(t('، ', ', ')),
+                    line: a.actorName,
+                    tone: !a.ok ? AppTone.danger : switch (a.method) { 'DELETE' => AppTone.warning, 'POST' => AppTone.success, _ => AppTone.info },
+                  ),
+              ]),
+            ]),
+          );
 
     return SupPage(
-        kicker: 'a2_people_kicker'.tr, headline: p.failed || p.loading ? 'a2_admins_head'.tr : countText(p.total, ar1: 'شخص واحد يقدر يدخل لوحة التحكم', ar2: 'شخصان يقدرون يدخلون لوحة التحكم', arFew: '{n} أشخاص يقدرون يدخلون لوحة التحكم', arMany: '{n} شخصًا يقدرون يدخلون لوحة التحكم', en1: 'One person can open the dashboard', en: '{n} people can open the dashboard'), line: 'a2_admins_line'.tr,
-        title: 'admin_admins'.tr,
-        showBack: !widget.embedded,
-        onRefresh: p.refresh,
-        stats: _stats(p),
-        body: Padding(
-        padding: AdminPage.bodyPadding(context),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (p.failed && p.items.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.xs),
-              child: AppBanner(
-                icon: Icons.error_outline_rounded,
-                text: p.errorMessage ?? 'admin_could_not_load_data'.tr,
-                color: context.colors.danger,
-                action: AppButton.ghost(label: 'retry'.tr, size: AppButtonSize.sm, onPressed: p.refresh),
-              ),
+      kicker: 'a2_people_kicker'.tr,
+      headline: p.everyone == null
+          ? 'a2_admins_head'.tr
+          : countText(p.everyone!,
+              ar1: 'شخص واحد يستطيع دخول لوحة التحكم',
+              ar2: 'شخصان يستطيعان دخول لوحة التحكم',
+              arFew: '{n} أشخاص يستطيعون دخول لوحة التحكم',
+              arMany: '{n} شخصًا يستطيعون دخول لوحة التحكم',
+              en1: 'One person can open the dashboard',
+              en: '{n} people can open the dashboard'),
+      line: 'a2_admins_line'.tr,
+      title: 'admin_admins'.tr,
+      showBack: !widget.embedded,
+      onRefresh: () async => Future.wait([p.refresh(), p.loadSide()]),
+      stats: _stats(p),
+      actions: [
+        AppButton.hot(key: const ValueKey('admins_add'), label: 'a2f_invite_admin'.tr, icon: Icons.add_rounded, onPressed: () => _openAdminForm(context, p)),
+      ],
+      body: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n.metrics.axis == Axis.vertical && n.metrics.pixels >= n.metrics.maxScrollExtent - 300 && n.metrics.pixels > 0) p.loadMore();
+          return false;
+        },
+        child: AppRefresh(
+          onRefresh: p.refresh,
+          child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: SupPage.bodyPadding(context), children: [
+            AppCard(
+              padding: EdgeInsets.all(phone ? AppSpace.sm + AppSpace.hair : AppSpace.lg - AppSpace.xxs),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (p.failed && p.items.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                    child: AppBanner(
+                      icon: Icons.error_outline_rounded,
+                      text: p.errorMessage ?? 'admin_could_not_load_data'.tr,
+                      color: context.colors.danger,
+                      action: AppButton.ghost(label: 'retry'.tr, size: AppButtonSize.sm, onPressed: p.refresh),
+                    ),
+                  ),
+                _toolbar(context, p),
+                AdminActiveFilterChips(host: p, specs: _adminSpecs, sort: _adminSort, quickKeys: const {'admin_role'}),
+                AppSpace.gapSm,
+                list,
+                if (p.hasMore && p.items.isNotEmpty && !p.loading)
+                  Center(child: AppButton.ghost(label: t('عرض المزيد', 'Show more'), busy: p.loadingMore, onPressed: p.loadingMore ? null : p.loadMore)),
+              ]),
             ),
-          AdminActiveFilterChips(host: p, specs: _adminSpecs, sort: _adminSort),
-          Expanded(child: table),
-        ]),
+            if (note != null || activity != null) ...[
+              AppSpace.gapMd,
+              if (phone || note == null || activity == null)
+                Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [?note, if (note != null && activity != null) AppSpace.gapMd, ?activity])
+              else
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 3, child: note), AppSpace.gapMd, Expanded(flex: 2, child: activity)]),
+            ],
+          ]),
+        ),
       ),
-        actions: [AppButton.hot(
-        key: const ValueKey('admins_add'),
-        label: 'a2f_invite_admin'.tr,
-        icon: Icons.add_rounded,
-        onPressed: () => _openAdminForm(context, p),
-      )],
-      );
+    );
   }
 }
 
@@ -605,6 +689,7 @@ Future<bool> confirmDeleteAdmin(BuildContext context, String name) async {
       }
       Navigator.of(ctx).pop(true);
     })),
+    mode: supDialogMode(context),
     width: AppConfirmDialog.maxWidth + AppSpace.xxl,
   );
   typed.dispose();
@@ -627,32 +712,28 @@ class AdminDeleteView extends StatelessWidget {
         message: 'a2k_adm_del_line'.tr,
         consequences: [
           SupConseq('a2k_adm_del_c1'.tr, tone: AppTone.danger),
-          SupConseq('a2k_adm_del_c2'.tr, tone: AppTone.info),
+          SupConseq(t('يبقى سجل نشاطه محفوظًا', 'Their activity log is kept'), tone: AppTone.success),
+          SupConseq('a2k_adm_del_c2'.tr, tone: AppTone.success),
         ],
-        extra: AppField(key: const ValueKey('admin_delete.name'), controller: typed, label: 'a2k_adm_del_type'.tr, hint: name),
+        extra: FinTypeName(fieldKey: const ValueKey('admin_delete.name'), controller: typed, label: 'a2k_adm_del_type'.tr, word: name),
         confirmLabel: 'a2k_adm_del_ok'.tr,
         onConfirm: onConfirm,
         onCancel: onCancel,
       );
 }
 
-Future<void> _openAdminForm(
-    BuildContext context,
-    AdminAdminsProvider p, {
-      Map<String, dynamic>? existing,
-    }) {
-  return showAdminSheet(
-    context, mode: AppSheetMode.side,
-        (ctx) => AdminForm(provider: p, existing: existing),
-  );
-}
+Future<void> _openAdminForm(BuildContext context, AdminAdminsProvider p, {Map<String, dynamic>? existing, bool mine = false}) =>
+    showFinSheet<void>(context, (ctx) => AdminForm(provider: p, existing: existing, mine: mine));
 
 /// Add (the reference's invite sheet) or edit an admin.
 class AdminForm extends StatefulWidget {
-  const AdminForm({super.key, required this.provider, this.existing});
+  const AdminForm({super.key, required this.provider, this.existing, this.mine = false});
 
   final AdminAdminsProvider provider;
   final Map<String, dynamic>? existing;
+
+  /// The signed-in person's own account (no two-step reset: they turn it off themselves).
+  final bool mine;
 
   @override
   State<AdminForm> createState() => _AdminFormState();
@@ -672,7 +753,16 @@ class _AdminFormState extends State<AdminForm> {
   UsernameStatus _usernameStatus = UsernameStatus.current;
   bool busy = false;
 
+  /// A new account's role: a built-in key (super_admin, admin, developer) or a custom role's id.
+  Object _role = 'admin';
+  bool _mustTwoStep = true;
+  int _days = 7;
+
   bool get editing => widget.existing != null;
+  RolesOverview? get _roles => widget.provider.roles;
+
+  /// The server sends an invitation (no password is typed here).
+  bool get _invites => !editing && (_roles?.invites ?? false);
 
   @override
   void dispose() {
@@ -713,99 +803,186 @@ class _AdminFormState extends State<AdminForm> {
       ok = await widget.provider.create({
         'name': _name.text.trim(),
         'gmail': _email.text.trim(),
-        'password': _password.text,
-        'role': 'admin',
+        if (_invites) ...{'invite': true, 'require_mfa': _mustTwoStep, 'invite_days': _days} else 'password': _password.text,
+        'role': switch (_role) { 'super_admin' => 'super-admin', 'developer' => 'developer', _ => 'admin' },
         'phone': phone.isEmpty ? null : phone,
         // no known dial code (or no phone): leave the stored country alone instead of throwing
         if (kPhoneCountries.where((e) => _phone.text.contains(e.dial)).firstOrNull case final pc?) 'country': pc.flag,
-      });
+      }, roleId: _role is int ? _role as int : null);
     }
     if (!mounted) return;
     setState(() => busy = false);
     if (ok) Navigator.pop(context);
   }
 
+  /// The roles a new account may take: the built-in ones this server grants, then the custom roles.
+  List<({Object id, String key, String label, String line})> _choices() {
+    final r = _roles;
+    String areas(AdminRoleModel m) {
+      final held = [for (final g in r!.catalog) if (reachOf(m.permissions, g) != RoleReach.none) g.title];
+      return held.isEmpty ? t('بلا صلاحيات', 'No permissions') : held.join(t('، ', ', '));
+    }
+
+    return [
+      for (final k in const ['super_admin', 'admin', 'developer'])
+        if (k == 'admin' || (r?.grantable.contains(k) ?? false))
+          (
+            id: k,
+            key: k,
+            label: switch (k) { 'super_admin' => 'admin_role_super_admin'.tr, 'developer' => t('مطوّر', 'Developer'), _ => 'admin_role_admin'.tr },
+            line: switch (k) {
+              'super_admin' => t('كل شيء، بما في ذلك المالية والإصدارات والمشرفون', 'Everything, with money, releases and admins'),
+              'developer' => t('النماذج والمساعد الذكي، دون المالية', 'Models and the assistant, no money'),
+              _ => t('المحتوى والمستخدمون والموافقات والدعم', 'Content, users, approvals and support'),
+            }
+          ),
+      for (final m in r?.roles ?? const <AdminRoleModel>[])
+        if (!m.builtin) (id: m.id, key: 'custom', label: m.name, line: '${t('دور مخصص', 'Custom role')}: ${m.description ?? areas(m)}'),
+    ];
+  }
+
+  Widget _roleCards() {
+    final all = _choices();
+    final cards = [
+      for (final o in all)
+        SupOptionCard(
+          key: ValueKey('admin_form.role.${o.id}'),
+          title: o.label,
+          tag: FinRoleTag(role: o.key, label: o.label),
+          subtitle: o.line,
+          selected: _role == o.id,
+          onTap: () => setState(() => _role = o.id),
+        ),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < cards.length; i += 2) ...[
+        if (i > 0) AppSpace.gapSm,
+        if (MediaQuery.sizeOf(context).width < Breakpoints.mobile) ...[
+          cards[i],
+          if (i + 1 < cards.length) ...[AppSpace.gapSm, cards[i + 1]],
+        ] else
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: cards[i]),
+              AppSpace.gapSm,
+              Expanded(child: i + 1 < cards.length ? cards[i + 1] : const SizedBox.shrink()),
+            ]),
+          ),
+      ],
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final name = Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        AppFieldLabel('name_label'.tr, required: true),
-        TextFormField(
-          key: const ValueKey('admin_form.name'),
-          controller: _name,
-          style: appFieldTextStyle(context),
-          decoration: appFieldDecoration(context, icon: Icons.person_outline_rounded),
-          textInputAction: TextInputAction.next,
-          validator: (v) => (v == null || v.trim().length < 2) ? 'admin_name_is_required'.tr : null,
-        ),
-      ]),
-    );
+    final c = context.colors;
+    final name = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      AppFieldLabel('name_label'.tr, required: true),
+      TextFormField(
+        key: const ValueKey('admin_form.name'),
+        controller: _name,
+        style: appFieldTextStyle(context),
+        decoration: appFieldDecoration(context),
+        textInputAction: TextInputAction.next,
+        validator: (v) => (v == null || v.trim().length < 2) ? 'admin_name_is_required'.tr : null,
+      ),
+    ]);
     final email = AppEmailField(controller: _email, label: 'admin_email'.tr);
-    return SupSheetFrame(
-      title: editing ? 'admin_edit_admin'.tr : 'a2k_adm_inv_title'.tr,
-      subtitle: editing ? 'a2k_adm_edit_sub'.tr : 'a2k_adm_inv_sub'.tr,
+    final phone = PhoneInputField(controller: _phone, label: 'admin_phone'.tr);
+    final password = AppPasswordField(
+        controller: _password, label: editing ? 'admin_new_password_optional'.tr : 'password'.tr, required: !editing);
+    final perms = _role is int
+        ? _roles?.roles.where((r) => r.id == _role).firstOrNull?.permissions
+        : _roles?.roles.where((r) => r.key == _role).firstOrNull?.permissions;
+    Widget boxed(Widget child) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.hair),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(AppRadius.cardWide), border: Border.all(color: c.kit.line, width: AppBorder.hairline)),
+          child: child,
+        );
+    return FinSheet(
+      title: editing ? 'admin_edit_admin'.tr : (_invites ? t('دعوة مشرف جديد', 'Invite a new admin') : 'a2k_adm_inv_title'.tr),
+      subtitle: editing ? 'a2k_adm_edit_sub'.tr : (_invites ? t('تصله رسالة على بريده يفعّل منها حسابه', 'They get an email to activate their account') : 'a2k_adm_inv_sub'.tr),
       body: Form(
         key: _form,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          LayoutBuilder(builder: (context, box) {
-            if (box.maxWidth >= AppWidth.control) {
-              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: name),
-                AppSpace.gapSm,
-                Expanded(child: email),
-              ]);
-            }
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [name, email]);
-          }),
-          PhoneInputField(controller: _phone, label: 'admin_phone'.tr),
-          if (editing)
+          FinPair(name, email),
+          if (editing) ...[
+            AppSpace.gapMd,
+            phone,
+            AppSpace.gapMd,
             AdminUsernameField(
               controller: _username,
               currentUsername: _currentUsername,
               error: _usernameError,
               onStatusChanged: (s) => setState(() => _usernameStatus = s),
             ),
-          AppPasswordField(
-              controller: _password, label: editing ? 'admin_new_password_optional'.tr : 'password'.tr, required: !editing),
-          if (!editing) ...[
             AppSpace.gapMd,
-            AppFieldLabel('a2k_adm_role'.tr),
-            SupOption(
-              title: 'admin_role_admin'.tr,
-              subtitle: 'a2k_adm_role_sub'.tr,
-              icon: Icons.admin_panel_settings_outlined,
-              selected: true,
-              onTap: null,
-            ),
-            AppSpace.gapSm,
-            SupNote(text: 'a2k_adm_role_note'.tr, icon: Icons.info_outline_rounded, dense: true),
-          ],
-          if (editing) ...[
-            AppSpace.gapSm,
-            SupSwitchRow(
+            password,
+            AppSpace.gapMd,
+            boxed(FinSwitchRow(
               title: 'exam_status_active'.tr,
               subtitle: 'a2k_adm_active_sub'.tr,
               value: _active,
               last: true,
               onChanged: (v) => setState(() => _active = v),
-            ),
+            )),
+            // lost phone AND recovery codes: remove their two-step verification
+            if (!widget.mine) ...[
+              AppSpace.gapMd,
+              AppButton.secondary(
+                label: mfaResetLabel(),
+                icon: Icons.phonelink_erase_rounded,
+                expand: true,
+                onPressed: () async {
+                  if (await confirmResetUserMfa(context, userId: asInt(widget.existing!['id']), name: _name.text.trim())) await widget.provider.loadSide();
+                },
+              ),
+            ],
+          ] else ...[
+            if (!_invites) ...[AppSpace.gapMd, password],
+            AppSpace.gapMd,
+            AppFieldLabel('a2k_adm_role'.tr),
+            _roleCards(),
+            if (perms != null && _roles!.catalog.isNotEmpty) ...[
+              AppSpace.gapMd,
+              RoleReachList(title: t('ما الذي يستطيع فعله', 'What they can do'), catalog: _roles!.catalog, permissions: perms),
+            ],
+            if (_invites) ...[
+              AppSpace.gapMd,
+              boxed(FinSwitchRow(
+                title: t('إلزام التحقق بخطوتين من أول دخول', 'Require two-step verification from the first sign-in'),
+                subtitle: t('مستحسن لكل المشرفين', 'Recommended for every admin'),
+                value: _mustTwoStep,
+                last: true,
+                onChanged: (v) => setState(() => _mustTwoStep = v),
+              )),
+              AppSpace.gapMd,
+              AppFieldLabel(t('مدة صلاحية الدعوة', 'The invitation lasts')),
+              AppDropdown<int>(
+                value: _days,
+                decoration: appFieldDecoration(context),
+                items: [
+                  for (final d in const [1, 3, 7, 14])
+                    DropdownMenuItem(
+                        value: d,
+                        child: Text(countText(d, ar1: 'يوم واحد', ar2: 'يومان', arFew: '{n} أيام', arMany: '{n} يومًا', en1: 'One day', en: '{n} days'))),
+                ],
+                onChanged: (v) => setState(() => _days = v ?? 7),
+              ),
+            ],
+            AppSpace.gapMd,
+            phone,
           ],
         ]),
       ),
       actions: [
-        Expanded(
-          flex: 3,
-          child: AppButton.primary(
-            key: const ValueKey('admin_form.save'),
-            label: editing ? 'save'.tr : 'admin_add_admin'.tr,
-            icon: editing ? Icons.check_rounded : Icons.person_add_alt_1_rounded,
-            busy: busy,
-            expand: true,
-            onPressed: busy ? null : _submit,
-          ),
+        AppButton.primary(
+          key: const ValueKey('admin_form.save'),
+          label: editing ? 'save'.tr : (_invites ? t('إرسال الدعوة', 'Send the invitation') : 'admin_add_admin'.tr),
+          icon: editing ? Icons.check_rounded : (_invites ? Icons.send_rounded : Icons.person_add_alt_1_rounded),
+          busy: busy,
+          onPressed: busy ? null : _submit,
         ),
-        Expanded(flex: 2, child: AppButton.secondary(label: 'cancel'.tr, expand: true, onPressed: () => Navigator.of(context).maybePop())),
+        AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.of(context).maybePop()),
       ],
     );
   }

@@ -43,6 +43,9 @@ class SupGlyph extends StatelessWidget {
 }
 
 /// The role accent's tone (the super admin's gold on a Super Admin page).
+/// A question is a centred dialog on a wide window (never the side drawer) and a bottom sheet on a phone.
+AppSheetMode supDialogMode(BuildContext context) => appSheetIsSide(context) ? AppSheetMode.dialog : AppSheetMode.bottom;
+
 KitTone supRoleTone(BuildContext context) {
   final r = context.colors.kit.role(AppAreaScope.roleOf(context) ?? AppRoleAccent.superAdmin);
   return KitTone(r.a, r.tint, r.ink);
@@ -348,12 +351,18 @@ class SupBanner extends StatelessWidget {
 /// One choice of several: a bordered card, the title and one line; the chosen one wears the role's edge, a soft
 /// wash and a check mark at its top end.
 class SupOptionCard extends StatelessWidget {
-  const SupOptionCard({super.key, required this.title, required this.selected, this.subtitle, this.onTap});
+  const SupOptionCard({super.key, required this.title, required this.selected, this.subtitle, this.onTap, this.leading, this.badge, this.tag});
 
   final String title;
   final String? subtitle;
   final bool selected;
   final VoidCallback? onTap;
+
+  /// A mark before the title (a gateway's initial, a role's glyph); a small tag beside the title.
+  final Widget? leading, badge;
+
+  /// Drawn in place of the title (a role's tag that already says the name).
+  final Widget? tag;
 
   @override
   Widget build(BuildContext context) {
@@ -378,9 +387,18 @@ class SupOptionCard extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(AppSpace.md - AppSpace.hair),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (leading != null) ...[leading!, AppSpace.gapSm],
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(title, style: AppType.bodyStrong(context)),
+                  if (tag != null)
+                    tag!
+                  else if (badge == null)
+                    Text(title, style: AppType.bodyStrong(context))
+                  else
+                    Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      Text(title, style: AppType.bodyStrong(context)),
+                      badge!,
+                    ]),
                   if (subtitle != null) ...[
                     const SizedBox(height: AppSpace.xxs),
                     Text(subtitle!, style: AppType.meta(context)),
@@ -432,10 +450,10 @@ class SupStatusDot extends StatelessWidget {
 
 /// "3 unsaved changes".
 String supUnsavedText(int n) => countText(n,
-    ar1: 'تعديل واحد ما انحفظ',
-    ar2: 'تعديلان ما انحفظت',
-    arFew: '{n} تعديلات ما انحفظت',
-    arMany: '{n} تعديلًا ما انحفظ',
+    ar1: 'تعديل واحد لم يُحفظ',
+    ar2: 'تعديلان لم يُحفظا',
+    arFew: '{n} تعديلات لم تُحفظ',
+    arMany: '{n} تعديلًا لم يُحفظ',
     en1: '1 unsaved change',
     en: '{n} unsaved changes');
 
@@ -612,7 +630,8 @@ Future<bool> showSupConfirm(
       onCancel: () => Navigator.of(ctx).pop(false),
       onConfirm: () => Navigator.of(ctx).pop(true),
     ),
-    mode: AppSheetMode.auto,
+    mode: supDialogMode(context),
+    width: AppConfirmDialog.maxWidth + AppSpace.xxl,
   );
   return r == true;
 }

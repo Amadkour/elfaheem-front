@@ -552,6 +552,39 @@ class AdminSubscriptionsProvider extends AdminPagedProvider {
   List<Plan> plans = [];
   bool settingsLoaded = false;
 
+  /// How many subscriptions are active / pending / expired / granted by an admin (from [loadCounts]).
+  Map<String, int> counts = {};
+  int get pending => counts['pending'] ?? total;
+
+  /// Optional server fields: students without a live subscription, and whether a plan can be added here.
+  int? studentsWithout;
+  bool canCreatePlan = false;
+
+  /// The Payments page's side card: one small page per state, only its total is read.
+  Future<void> loadCounts() async {
+    Future<int?> one(Map<String, dynamic> q) async {
+      try {
+        final r = await api.get(path, queryParams: {...q, 'page': 1, 'size': 1});
+        return r is Map ? asInt(r['total']) : null;
+      } catch (_) {
+        return null; // a figure is left out, the page stays
+      }
+    }
+
+    final r = await Future.wait([one({'status': 'active'}), one({'status': 'pending'}), one({'status': 'expired'}), one({'granted_by_admin': true})]);
+    counts = {
+      for (final (i, k) in const ['active', 'pending', 'expired', 'granted'].indexed)
+        if (r[i] != null) k: r[i]!,
+    };
+    notifyListeners();
+  }
+
+  Future<bool> addPlan(Map<String, dynamic> body) async {
+    final r = await call(() => api.post('$_base/subscription-plans', body: body), ok: 'admin_plan_saved'.tr);
+    if (r != null) await loadPlans();
+    return r != null;
+  }
+
   @override
   String get path => '$_base/subscriptions';
 
@@ -569,6 +602,8 @@ class AdminSubscriptionsProvider extends AdminPagedProvider {
     final r = await run(() => api.get('$_base/subscription-plans'), makLoading: false);
     if (r is Map) {
       required = asBool(r['required']);
+      studentsWithout = r['students_without_subscription'] == null ? null : asInt(r['students_without_subscription']);
+      canCreatePlan = r['can_create'] == true;
       plans = asMapList(r['items']).map(Plan.new).toList();
       settingsLoaded = true;
       notifyListeners();
@@ -1289,6 +1324,15 @@ class AdminPayoutRequestsProvider extends AdminPagedProvider {
         for (final w in asMapList(r['items'])) DateTime.tryParse(asStr(w['requested_at']))
       ].whereType<DateTime>().toList()..sort();
       oldestPending = dates.firstOrNull;
+      // a newer server counts by itself; an older one needs the two lists below
+      if (r['counts'] is Map) {
+        final counts = asMap(r['counts']);
+        failedCount = asInt(counts['failed']);
+        unknownCount = asInt(counts['unknown']);
+        paidThisMonth = {for (final e in asMap(r['paid_month']).entries) e.key: asDouble(e.value)};
+        notifyListeners();
+        return;
+      }
       notifyListeners();
       await _loadTransferCounts();
     } catch (_) {}

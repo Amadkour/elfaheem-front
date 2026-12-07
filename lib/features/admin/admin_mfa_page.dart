@@ -672,10 +672,10 @@ Future<bool> confirmResetUserMfa(BuildContext context,
         context,
         icon: Icons.lock_outline_rounded,
         tone: AppTone.info,
-        title: t('تعيد ضبط التحقق بخطوتين لـ "$name"؟', 'Reset two-step verification for "$name"?'),
-        message: t('التطبيق المربوط وأكواد الاسترداد هيتمسحوا وهيخرج من كل الأجهزة. ولو دوره محتاج التحقق، هيظبطه تاني في الدخول الجاي.',
+        title: t('هل تعيد ضبط التحقق بخطوتين لـ $name؟', 'Reset two-step verification for $name?'),
+        message: t('يُحذف التطبيق المرتبط ورموز الاسترداد ويخرج من كل الأجهزة، ثم يضبطه من جديد عند الدخول القادم إن كان دوره يتطلبه.',
             'Their authenticator app and recovery codes are removed and they are signed out on every device. If their role needs it, they set it up again at the next sign-in.'),
-        consequences: [SupConseq(t('اعملها بس بعد ما تتأكد من هويته بمكالمة أو وش لوش', 'Only do it after you have confirmed who they are, by a call or in person'))],
+        consequences: [SupConseq(t('لا تفعل ذلك إلا بعد التأكد من هويته بمكالمة أو حضوريًا', 'Only do it after you have confirmed who they are, by a call or in person'))],
         confirmLabel: t('إعادة الضبط', 'Reset'),
       ) !=
       null;

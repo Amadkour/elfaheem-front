@@ -6,17 +6,18 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_async.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppIconButton, AppLoadingShape, AppLoadingState, AppWidth;
+import 'package:flutter_education_app/design/app_kit.dart' show AppField, AppFieldLabel, AppLoadingShape, AppLoadingState, AppTabItem, AppTabs, AppWidth;
 import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_number_field.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart' show EntityKind;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/app_config.dart';
 import '../../design/app_switch.dart';
-import '../../utils/widget/primary_button.dart';
 import 'admin_common.dart';
 import 'admin_filter_models.dart';
 import 'admin_filters.dart';
@@ -26,9 +27,9 @@ import 'admin_table_export.dart' show adminSubscriptionsExport;
 import 'admin_models.dart';
 import 'admin_providers.dart';
 import 'sup/sup_kit.dart';
-import 'sup/sup_parts_d.dart' show SupConsequence, SupPanel, SupSwitchRow, showSupConfirm;
-import 'sup/sup_parts_f.dart' show SupCol, SupListRow, SupTable;
-import 'sup/sup_parts_i.dart' show SupCountTile, supRate;
+import 'sup/sup_parts_d.dart' show SupConsequence, SupGrid, SupPanel, showSupConfirm;
+import 'sup/sup_parts_fin.dart';
+import 'sup/sup_parts_i.dart' show SupCountTile;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 
 class AdminSubscriptionsPage extends StatelessWidget {
@@ -191,64 +192,88 @@ class _PlanRow extends StatelessWidget {
   }
 }
 
-/// The edit sheet of one plan (price, currency, duration): the requests page and the Payments page's subscriptions
-/// tab share it.
-Future<void> editSubscriptionPlan(BuildContext context, AdminSubscriptionsProvider p, Plan plan) {
-  final price = TextEditingController(text: plan.price == 0 ? '' : plan.price.toString());
-  final days = TextEditingController(text: plan.durationDays.toString());
-  String currency = plan.currency;
-  bool busy = false;
+/// The edit drawer of one plan (price, currency, duration), or of a new one ([plan] null, when the server can add one):
+/// the requests page and the Payments page's subscriptions tab share it.
+Future<void> editSubscriptionPlan(BuildContext context, AdminSubscriptionsProvider p, Plan? plan) =>
+    showFinSheet<void>(context, (_) => SubscriptionPlanSheet(provider: p, plan: plan));
 
-  return showAdminSheet(context, (ctx) {
-    return StatefulBuilder(builder: (ctx, setS) {
-      return Column(mainAxisSize: MainAxisSize.min, children: [
-        SheetHeader(plan.name),
-        Flexible(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xxs, AppSpace.md, AppSpace.lg),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                child: AppNumberField(controller: price, label: 'admin_price_empty_or_0_free'.tr, min: 0, decimals: 2),
-              ),
-              ChoiceRow<String>(
-                label: 'currency_label'.tr,
-                options: const {'EGP': 'EGP', 'SAR': 'SAR', 'USD': 'USD'},
-                value: currency,
-                onChanged: (v) => setS(() => currency = v),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                child: AppNumberField(controller: days, label: 'admin_duration_days'.tr, min: 0),
-              ),
-              PrimaryButton(
-                label: 'save'.tr,
-                isLoading: busy,
-                onPressed: () async {
-                  final pr = price.text.trim().isEmpty ? 0.0 : double.tryParse(price.text.trim());
-                  final d = int.tryParse(days.text.trim());
-                  if (pr == null || pr < 0) {
-                    toast('admin_invalid_price'.tr, error: true);
-                    return;
-                  }
-                  if (d == null || d < 1) {
-                    toast('admin_invalid_duration'.tr, error: true);
-                    return;
-                  }
-                  setS(() => busy = true);
-                  final ok = await p.savePlan(plan.code, {'price': pr, 'currency': currency, 'duration_days': d});
-                  if (ctx.mounted) {
-                    setS(() => busy = false);
-                    if (ok) Navigator.pop(ctx);
-                  }
-                },
-              ),
-            ]),
+class SubscriptionPlanSheet extends StatefulWidget {
+  const SubscriptionPlanSheet({super.key, required this.provider, this.plan});
+
+  final AdminSubscriptionsProvider provider;
+  final Plan? plan;
+
+  @override
+  State<SubscriptionPlanSheet> createState() => _SubscriptionPlanSheetState();
+}
+
+class _SubscriptionPlanSheetState extends State<SubscriptionPlanSheet> {
+  late final _price = TextEditingController(text: (widget.plan?.price ?? 0) == 0 ? '' : widget.plan!.price.toString());
+  late final _days = TextEditingController(text: '${widget.plan?.durationDays ?? 30}');
+  final _nameAr = TextEditingController(), _nameEn = TextEditingController();
+  late String _currency = widget.plan?.currency ?? widget.provider.plans.firstOrNull?.currency ?? 'EGP';
+  bool _busy = false;
+
+  static const _currencies = ['EGP', 'SAR', 'USD'];
+
+  @override
+  void dispose() {
+    for (final c in [_price, _days, _nameAr, _nameEn]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final pr = _price.text.trim().isEmpty ? 0.0 : double.tryParse(_price.text.trim());
+    final d = int.tryParse(_days.text.trim());
+    if (pr == null || pr < 0) return toast('admin_invalid_price'.tr, error: true);
+    if (d == null || d < 1) return toast('admin_invalid_duration'.tr, error: true);
+    if (widget.plan == null && _nameAr.text.trim().isEmpty) return toast(t('اكتب اسم الخطة', 'Enter the plan name'), error: true);
+    setState(() => _busy = true);
+    final body = {'price': pr, 'currency': _currency, 'duration_days': d};
+    final plan = widget.plan;
+    final ok = plan == null
+        ? await widget.provider.addPlan({...body, 'name_ar': _nameAr.text.trim(), 'name_en': _nameEn.text.trim().isEmpty ? _nameAr.text.trim() : _nameEn.text.trim()})
+        : await widget.provider.savePlan(plan.code, body);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final plan = widget.plan;
+    return FinSheet(
+      title: plan == null ? t('خطة جديدة', 'New plan') : t('تعديل خطة: ${plan.name}', 'Edit plan: ${plan.name}'),
+      subtitle: t('ينطبق السعر على الاشتراكات الجديدة', 'The price applies to new subscriptions'),
+      actions: [
+        AppButton.primary(label: 'save'.tr, icon: Icons.check_rounded, busy: _busy, onPressed: _busy ? null : _save),
+        AppButton.secondary(label: 'a2d_cancel'.tr, onPressed: _busy ? null : () => Navigator.of(context).maybePop()),
+      ],
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        if (plan == null) ...[
+          FinPair(
+            AppField(controller: _nameAr, label: t('الاسم بالعربية', 'Arabic name'), required: true),
+            AppField(controller: _nameEn, label: t('الاسم بالإنجليزية', 'English name'), ltr: true),
           ),
+          AppSpace.gapMd,
+        ],
+        FinPair(
+          AppNumberField(controller: _price, label: 'a2i_col_price'.tr, min: 0, decimals: 2, helper: 'admin_price_empty_or_0_free'.tr),
+          AppNumberField(controller: _days, label: 'admin_duration_days'.tr, min: 0),
         ),
-      ]);
-    });
-  }).whenComplete(() => disposeAfterRoute([price, days]));
+        AppSpace.gapMd,
+        AppFieldLabel('currency_label'.tr),
+        AppTabs(
+          hug: true,
+          items: [for (final c in _currencies) AppTabItem(finCurrency(c))],
+          index: _currencies.indexOf(_currency).clamp(0, _currencies.length - 1),
+          onChanged: (i) => setState(() => _currency = _currencies[i]),
+        ),
+      ]),
+    );
+  }
 }
 
 class _SubTile extends StatelessWidget {
@@ -421,13 +446,22 @@ Future<void> confirmSubscriptionRequired(BuildContext context, AdminSubscription
   final ok = await showSupConfirm(
     context,
     title: v ? 'a2i_subs_on_title'.tr : 'a2i_subs_off_title'.tr,
-    message: v ? 'admin_require_subscriptions_unsubscribed'.tr : 'admin_make_the_app_free_for_everyone'.tr,
-    icon: Icons.card_membership_rounded,
-    danger: v,
+    message: v ? t('هذا يغيّر تجربة كل طالب في المنصة.', 'This changes the platform for every student.') : 'admin_make_the_app_free_for_everyone'.tr,
+    icon: v ? Icons.lock_outline_rounded : Icons.lock_open_rounded,
     confirmLabel: v ? 'a2i_subs_on_ok'.tr : 'a2i_subs_off_ok'.tr,
     consequences: [
-      if (v) SupConsequence('a2i_subs_on_warn'.tr, warn: true) else SupConsequence('a2i_subs_off_ok_line'.tr),
-      SupConsequence('a2i_subs_current_kept'.tr),
+      if (v) ...[
+        SupConsequence(
+            p.studentsWithout == null
+                ? 'a2i_subs_on_warn'.tr
+                : t('${appNumber(p.studentsWithout!)} طالب بلا اشتراك لن يصلوا إلى الدورات دون رسوم', '${appNumber(p.studentsWithout!)} students without a subscription lose the free courses'),
+            warn: true),
+        SupConsequence('a2i_subs_current_kept'.tr),
+        SupConsequence(t('يمكنك إعادته اختياريًا بالطريقة نفسها', 'You can make it optional again the same way')),
+      ] else ...[
+        SupConsequence('a2i_subs_off_ok_line'.tr),
+        SupConsequence('a2i_subs_current_kept'.tr),
+      ],
     ],
   );
   if (ok) await p.setRequired(v);
@@ -447,8 +481,8 @@ class AdminSubscriptionsSettings extends StatelessWidget {
     if (!p.settingsLoaded && p.isLoading) return const AppLoadingState(shape: AppLoadingShape.cards, items: 3);
     final plans = p.plans;
     final main = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      SupPanel(title: 'a2i_subs_general'.tr, children: [
-        SupSwitchRow(
+      SupPanel(title: 'a2i_subs_general'.tr, gap: AppSpace.xxs, children: [
+        FinSwitchRow(
           title: 'a2i_subs_required'.tr,
           subtitle: '${'a2i_subs_required_line'.tr} ${p.required ? 'a2i_subs_now_required'.tr : 'a2i_subs_now_optional'.tr}',
           value: p.required,
@@ -459,69 +493,55 @@ class AdminSubscriptionsSettings extends StatelessWidget {
       AppSpace.gapMd,
       SupPanel(
         title: 'a2i_subs_plans'.tr,
+        trailing: p.canCreatePlan
+            ? AppButton.secondary(label: t('خطة جديدة', 'New plan'), icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: () => editSubscriptionPlan(context, p, null))
+            : null,
         children: [
           if (plans.isEmpty)
             Text('a2i_subs_no_plans'.tr, style: AppType.meta(context))
           else
-            LayoutBuilder(
-              builder: (context, box) => box.maxWidth >= AppWidth.strip * 1.4
-                  ? SupTable(
-                      columns: [
-                        SupCol('a2i_col_plan'.tr, flex: 12, primary: true),
-                        SupCol('a2i_col_price'.tr, flex: 8),
-                        SupCol('currency_label'.tr, flex: 7),
-                        SupCol('a2i_col_duration'.tr, flex: 8),
-                        const SupCol('', flex: 9),
-                      ],
-                      rows: plans.length,
-                      cell: (context, r, col) {
-                        final plan = plans[r];
-                        return switch (col) {
-                          0 => Text(plan.name),
-                          1 => Text(plan.price <= 0 ? 'admin_free'.tr : supRate(plan.price)),
-                          2 => Text(plan.currency),
-                          3 => Text('${plan.durationDays} ${'admin_days'.tr}'),
-                          _ => _PlanActions(plan: plan),
-                        };
-                      },
-                    )
-                  : Column(mainAxisSize: MainAxisSize.min, children: [
-                      for (var i = 0; i < plans.length; i++)
-                        SupListRow(
-                          title: plans[i].name,
-                          meta: plans[i].price <= 0
-                              ? 'admin_free'.tr
-                              : '${money(plans[i].price, plans[i].currency)} · ${plans[i].durationDays} ${'admin_days'.tr}',
-                          end: _PlanActions(plan: plans[i]),
-                          divider: i < plans.length - 1,
-                        ),
-                    ]),
+            FinTable(
+              columns: [
+                FinCol('a2i_col_plan'.tr, flex: 12, primary: true),
+                FinCol('a2i_col_price'.tr, flex: 9),
+                FinCol('currency_label'.tr, flex: 8),
+                FinCol('a2i_col_duration'.tr, flex: 9),
+              ],
+              rows: plans.length,
+              actionSlots: 3,
+              actions: (context, r) => [_PlanActions(plan: plans[r])],
+              cell: (context, r, col) {
+                final plan = plans[r];
+                return switch (col) {
+                  0 => Text(plan.name),
+                  1 => Text(plan.price <= 0 ? 'admin_free'.tr : finNumber(plan.price)),
+                  2 => Text(finCurrency(plan.currency)),
+                  _ => Text(countText(plan.durationDays, ar1: 'يوم واحد', ar2: 'يومان', arFew: '{n} أيام', arMany: '{n} يومًا', en1: '1 day', en: '{n} days')),
+                };
+              },
             ),
           Text('a2i_subs_hide_hint'.tr, style: AppType.meta(context)),
         ],
       ),
     ]);
+    final n = p.counts;
+    final tiles = <(String, String, Color?)>[
+      if (n['active'] != null) (appNumber(n['active']!), t('نشط', 'Active'), null),
+      (appNumber(p.pending), t('قيد الانتظار', 'Waiting'), p.pending > 0 ? c.kit.warn.ink : null),
+      if (n['expired'] != null) (appNumber(n['expired']!), t('منتهٍ', 'Expired'), null),
+      if (n['granted'] != null) (appNumber(n['granted']!), t('منحة من الإدارة', 'Given by admins'), null),
+    ];
     final side = SupPanel(
       title: 'a2i_subs_requests'.tr,
       children: [
-        Row(children: [
-          Expanded(child: SupCountTile(value: '${p.total}', label: 'a2i_subs_waiting'.tr, tone: p.total > 0 ? c.kit.warn.ink : null)),
-          AppSpace.gapSm,
-          Expanded(child: SupCountTile(value: '${plans.where((x) => x.isActive).length}', label: 'a2i_subs_active_plans'.tr)),
-        ]),
-        AppButton.secondary(label: 'a2i_subs_review'.tr, icon: Icons.fact_check_outlined, expand: true, onPressed: onOpenRequests),
+        for (var i = 0; i < tiles.length; i += 2)
+          SupGrid(columns: 2, min: 0, gap: AppSpace.sm, children: [
+            for (final (v, label, tone) in tiles.skip(i).take(2)) SupCountTile(value: v, label: label, tone: tone),
+          ]),
+        AppButton.secondary(label: 'a2i_subs_review'.tr, expand: true, size: AppButtonSize.sm, onPressed: onOpenRequests),
       ],
     );
-    return LayoutBuilder(builder: (context, box) {
-      if (box.maxWidth >= AppWidth.reading.max) {
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: main),
-          AppSpace.gapMd,
-          SizedBox(width: AppWidth.control * .9, child: side),
-        ]);
-      }
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [main, AppSpace.gapMd, side]);
-    });
+    return FinSide(main: main, side: side, width: AppWidth.control * .9);
   }
 }
 
@@ -538,7 +558,7 @@ class _PlanActions extends StatelessWidget {
         onChanged: (v) => p.savePlan(plan.code, {'is_active': v}),
         semanticLabel: plan.name,
       ),
-      AppIconButton(icon: Icons.edit_outlined, tooltip: '${t('تعديل', 'Edit')} ${plan.name}', onPressed: () => editSubscriptionPlan(context, p, plan)),
+      FinSquare(icon: Icons.edit_outlined, tooltip: '${t('تعديل', 'Edit')} ${plan.name}', onTap: () => editSubscriptionPlan(context, p, plan)),
     ]);
   }
 }

@@ -1,6 +1,6 @@
 // features/admin/admin_view_as_page.dart  (SUPER-ADMIN only)
 //
-// Pick a student / teacher → the app switches to that user's own dashboard, read-only.
+// Pick a student / teacher / admin → the app switches to that user's own dashboard, read-only.
 // The server enforces everything (see services/view_as.py); this page only starts the mode.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -11,17 +11,14 @@ import 'package:provider/provider.dart';
 import '../../config/app_config.dart';
 import '../../utils/widget/view_as_state.dart';
 import 'admin_common.dart';
-import 'admin_list.dart' show AdminAvatar;
-import 'admin_page.dart';
-import 'package:flutter_education_app/design/app_badges.dart';
-import 'package:flutter_education_app/design/app_data_table.dart';
-import 'package:flutter_education_app/design/app_buttons.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppEmpty, AppHeroStat;
+import 'admin_page.dart' show AdminRefreshScope;
+import 'governance/gov_api.dart' show AuditFilter, AuditRow, GovApi;
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
+import 'package:flutter_education_app/core/plural.dart' show countText;
+import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_states.dart' show appErrorMessage;
-import 'package:flutter_education_app/design/app_tabs.dart';
-import 'package:flutter_education_app/design/app_tokens.dart';
-import 'package:flutter_education_app/design/app_username.dart';
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_fin.dart';
 import 'sup/sup_parts_e.dart' show SupConseq, showSupConfirm;
 
 /// Starts view-as for [id] and lands on that user's own home. ONE place for every entry point
@@ -51,7 +48,11 @@ Future<void> confirmViewAs(BuildContext context, {required int id, required Stri
     tone: AppTone.warning,
     title: 'a2k_va_title'.tr.replaceAll('{name}', name),
     message: 'a2k_va_line'.tr,
-    consequences: [SupConseq('a2k_va_c1'.tr, tone: AppTone.success), SupConseq('a2k_va_c2'.tr)],
+    consequences: [
+      SupConseq('a2k_va_c1'.tr, tone: AppTone.success),
+      SupConseq(t('تُحفظ الجلسة في سجل المشرفين باسمك', 'The session is kept in the admin log under your name'), tone: AppTone.success),
+      SupConseq('a2k_va_c2'.tr),
+    ],
     confirmLabel: 'a2k_va_ok'.tr.replaceAll('{name}', first.isEmpty ? name : first),
   );
   if (ok != null) startViewAs(nav, id: id, name: name, role: role);
@@ -66,11 +67,14 @@ class AdminViewAsPage extends StatefulWidget {
 
 class _AdminViewAsPageState extends State<AdminViewAsPage> {
   static const _pageSize = 20;
-  static const _roles = ['student', 'teacher', 'admin'];
+
+  /// '' = everyone: the first few of each role (the server lists one role at a time).
+  static const _roles = ['', 'student', 'teacher', 'admin'];
+  static const _perRole = 4;
 
   final _api = ApiClient();
 
-  String _role = 'student';
+  String _role = '';
   String _search = '';
   List<Map<String, dynamic>> _items = [];
   int _page = 0; // last page received
@@ -81,12 +85,16 @@ class _AdminViewAsPageState extends State<AdminViewAsPage> {
   String? _error;
   int _req = 0; // ignores out-of-order responses (older reply must not overwrite a newer one)
 
-  bool get _hasMore => _received < _total;
+  /// The latest view-as sessions of the admin log (empty on a server that does not write them there).
+  List<AuditRow> _sessions = const [];
+
+  bool get _hasMore => _role.isNotEmpty && _received < _total;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadSessions();
   }
 
   @override
@@ -95,13 +103,20 @@ class _AdminViewAsPageState extends State<AdminViewAsPage> {
     AdminRefreshScope.register(context, _load);
   }
 
-  Future<({List<Map<String, dynamic>> rows, int received, int total})> _fetch(int page) async {
+  Future<void> _loadSessions() async {
+    try {
+      final r = await GovApi().audit(const AuditFilter(action: 'view_as'), size: 50);
+      if (mounted) setState(() => _sessions = [for (final s in r.items) if (s.action == 'view_as') s]);
+    } catch (_) {} // optional
+  }
+
+  Future<({List<Map<String, dynamic>> rows, int received, int total})> _fetch(String role, int page, {int size = _pageSize}) async {
     final r = await _api.get(
       '/api/v1/admin/users',
       queryParams: {
-        'role': _role,
+        'role': role,
         'page': page,
-        'size': _pageSize,
+        'size': size,
         if (_search.isNotEmpty) 'search': _search,
       },
     );
@@ -111,9 +126,15 @@ class _AdminViewAsPageState extends State<AdminViewAsPage> {
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
     // role=admin also returns super-admins, and the server refuses to view those.
-    final rows = _role == 'admin' ? all.where((u) => '${u['role']}' != 'super-admin').toList() : all;
+    final rows = [for (final u in all) if ('${u['role']}' != 'super-admin') {...u, 'role': role}];
     final total = (map['total'] as num?)?.toInt() ?? all.length;
     return (rows: rows, received: all.length, total: total);
+  }
+
+  Future<({List<Map<String, dynamic>> rows, int received, int total})> _first() async {
+    if (_role.isNotEmpty) return _fetch(_role, 1);
+    final parts = await Future.wait([for (final r in _roles.skip(1)) _fetch(r, 1, size: r == 'admin' ? _pageSize : _perRole)]);
+    return (rows: [for (final p in parts) ...p.rows.take(_perRole)], received: 0, total: 0);
   }
 
   Future<void> _load({bool reset = false}) async {
@@ -125,7 +146,7 @@ class _AdminViewAsPageState extends State<AdminViewAsPage> {
       _error = null;
     });
     try {
-      final r = await _fetch(1);
+      final r = await _first();
       if (!mounted || req != _req) return;
       setState(() {
         _items = r.rows;
@@ -150,7 +171,7 @@ class _AdminViewAsPageState extends State<AdminViewAsPage> {
     final req = _req;
     setState(() => _loadingMore = true);
     try {
-      final r = await _fetch(_page + 1);
+      final r = await _fetch(_role, _page + 1);
       if (!mounted || req != _req) return;
       final known = _items.map((e) => e['id']).toSet();
       setState(() {
@@ -171,8 +192,115 @@ class _AdminViewAsPageState extends State<AdminViewAsPage> {
         context,
         id: (u['id'] as num).toInt(),
         name: '${u['name']}',
-        role: _role,
+        role: '${u['role']}',
       );
+
+  static String _roleName(String role) =>
+      switch (role) { 'teacher' => t('معلم', 'Teacher'), 'admin' => 'admin_role_admin'.tr, 'parent' => t('ولي أمر', 'Parent'), _ => t('طالب', 'Student') };
+
+  Widget _row(BuildContext context, Map<String, dynamic> u) {
+    final role = '${u['role']}';
+    final off = u['is_active'] == false;
+    final view = AppButton.secondary(
+      key: ValueKey('viewas.open.${u['id']}'),
+      label: 'a2i_va_open'.tr,
+      icon: Icons.visibility_outlined,
+      size: AppButtonSize.sm,
+      onPressed: () => _open(u),
+    );
+    return InkWell(
+      borderRadius: AppRadius.controlAll,
+      onTap: () => _open(u),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+        child: Row(children: [
+          Expanded(
+            child: FinPerson(
+              name: '${u['name'] ?? ''}'.trim(),
+              url: '${u['image_url'] ?? ''}',
+              line: '${u['gmail'] ?? ''}',
+              ltr: true,
+              badge: off ? AppStatusBadge(label: 'admin_inactive'.tr, tone: AppTone.warning, dense: true) : null,
+            ),
+          ),
+          AppSpace.gapXs,
+          FinRoleTag(role: role, label: _roleName(role)),
+          AppSpace.gapSm,
+          view,
+        ]),
+      ),
+    );
+  }
+
+  Widget _whom(BuildContext context) {
+    Widget list;
+    if (_error != null && _items.isEmpty) {
+      list = AppErrorState(message: _error, onRetry: _load);
+    } else if (_loading && _items.isEmpty) {
+      list = const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
+    } else if (_items.isEmpty) {
+      list = _search.isNotEmpty
+          ? AppEmpty(icon: Icons.search_off_rounded, title: 'ds_no_results'.tr)
+          : AppEmpty(icon: Icons.inbox_outlined, title: 'admin_nothing_here_yet'.tr);
+    } else {
+      list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 0; i < _items.length; i++) ...[if (i > 0) const FinDashLine(), _row(context, _items[i])],
+        if (_hasMore)
+          Center(child: AppButton.ghost(label: t('عرض المزيد', 'Show more'), busy: _loadingMore, onPressed: _loadingMore ? null : _loadMore)),
+      ]);
+    }
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Text(t('من تريد أن ترى؟', 'Whose app do you want to see?'), style: AppType.section(context)),
+        AppSpace.gapMd,
+        AppSearchField(
+          key: const ValueKey('viewas.search'),
+          hint: 'admin_search_by_name_or_e_mail'.tr,
+          onChanged: (v) {
+            final q = v.trim();
+            if (q == _search) return;
+            _search = q;
+            _load(reset: true);
+          },
+        ),
+        AppSpace.gapSm,
+        AppTabs(
+          hug: true,
+          items: [AppTabItem(t('الكل', 'All')), AppTabItem('a2i_va_students'.tr), AppTabItem('a2i_va_teachers'.tr), AppTabItem('a2i_va_admins'.tr)],
+          index: _roles.indexOf(_role),
+          onChanged: (i) {
+            if (_roles[i] == _role) return;
+            _role = _roles[i];
+            _load(reset: true);
+          },
+        ),
+        AppSpace.gapSm,
+        list,
+      ]),
+    );
+  }
+
+  Widget _latest(BuildContext context) => AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Text(t('آخر جلسات العرض', 'Latest sessions'), style: AppType.section(context)),
+          AppSpace.gapXs,
+          FinTimeline(items: [
+            for (final s in _sessions.take(5))
+              (
+                when: finAgo(s.at?.toUtc().toIso8601String()),
+                title: s.actorName,
+                line: [
+                  t('شاهد التطبيق بحساب ${s.targetName ?? '#${s.targetId}'}', 'Saw the app as ${s.targetName ?? '#${s.targetId}'}'),
+                  if (s.minutes != null) _minutes(s.minutes!),
+                ].join(t('، ', ', ')),
+                tone: null,
+              ),
+          ]),
+        ]),
+      );
+
+  static String _minutes(int n) =>
+      countText(n, ar1: 'دقيقة واحدة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: 'One minute', en: '{n} minutes');
 
   @override
   Widget build(BuildContext context) {
@@ -183,117 +311,131 @@ class _AdminViewAsPageState extends State<AdminViewAsPage> {
         body: Center(child: EmptyState('admin_super_admin_only'.tr, icon: Icons.lock_rounded)),
       );
     }
+    final today = AppTime.toZone(AppTime.now());
+    bool isToday(DateTime? d) {
+      if (d == null) return false;
+      final z = AppTime.toZone(d);
+      return z.year == today.year && z.month == today.month && z.day == today.day;
+    }
 
-    final state = _error != null && _items.isEmpty
-        ? AppTableState.error
-        : (_loading && _items.isEmpty ? AppTableState.loading : AppTableState.ready);
+    final timed = [for (final s in _sessions) ?s.minutes];
+    final preview = _items.where((u) => '${u['role']}' != 'admin').firstOrNull ?? _items.firstOrNull;
+    return SupPage(
+      kicker: 'view_as_user'.tr,
+      headline: 'a2_viewas_head'.tr,
+      line: 'a2_viewas_line'.tr,
+      title: 'view_as_user'.tr,
+      onRefresh: () async => Future.wait([_load(), _loadSessions()]),
+      stats: [
+        if (_sessions.isNotEmpty) AppHeroStat(value: appNumber(_sessions.where((s) => isToday(s.at)).length), label: t('جلسات العرض اليوم', 'Sessions today')),
+        if (timed.isNotEmpty)
+          AppHeroStat(value: t('${appNumber((timed.reduce((a, b) => a + b) / timed.length).round())} د', '${(timed.reduce((a, b) => a + b) / timed.length).round()} min'), label: t('متوسط الجلسة', 'Average session')),
+        AppHeroStat(value: 'a2i_va_read'.tr, label: 'a2i_va_read_line'.tr),
+        AppHeroStat(value: 'a2i_va_logged'.tr, label: 'a2i_va_logged_line'.tr),
+      ],
+      body: AppRefresh(
+        onRefresh: _load,
+        child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: SupPage.bodyPadding(context), children: [
+          FinSide(
+            main: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              _whom(context),
+              if (_sessions.isNotEmpty) ...[AppSpace.gapMd, _latest(context)],
+            ]),
+            side: ViewAsPreviewCard(name: preview == null ? '' : '${preview['name'] ?? ''}'),
+          ),
+        ]),
+      ),
+    );
+  }
+}
 
-    final table = AppDataTable<Map<String, dynamic>>(
-      state: state,
-      errorText: _error,
-      onRetry: _load,
-      rows: _items,
-      rowId: (u) => u['id'] as Object,
-      searchHint: 'admin_search_by_name_or_e_mail'.tr,
-      onSearch: (v) {
-        final q = v.trim();
-        if (q == _search) return;
-        _search = q;
-        _load(reset: true);
-      },
-      columns: [
-        AppTableColumn<Map<String, dynamic>>(
-          key: 'name',
-          label: 'name_label'.tr,
-          primary: true,
-          flex: 3,
-          cell: (ctx, u) {
-            final name = '${u['name'] ?? ''}'.trim();
-            return Row(children: [
-              AdminAvatar(name: name, url: '${u['image_url'] ?? ''}', size: 36),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(name.isEmpty ? '—' : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(ctx)),
-                  AppUsernameLine(usernameFrom(u)),
-                ]),
+/// "This is how it looks": a small phone with the view-only strip of [ViewAsBanner] over a home page in outline.
+class ViewAsPreviewCard extends StatelessWidget {
+  const ViewAsPreviewCard({super.key, required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = c.kit;
+    final hero = [k.field.first, k.heroEnd];
+    final first = finBareName(name).split(RegExp(r'\s+')).first;
+    Widget block(double h) => Container(
+          height: h,
+          margin: const EdgeInsets.only(bottom: AppSpace.xs),
+          decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.control), boxShadow: AppElevation.of(context, 1)),
+        );
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Text(t('هكذا سيبدو', 'This is how it looks'), style: AppType.section(context)),
+        AppSpace.gapMd,
+        ExcludeSemantics(
+          child: Center(
+            child: Container(
+              width: AppWidth.chip * 1.4,
+              padding: const EdgeInsets.all(AppSpace.xs + AppSpace.hair),
+              decoration: BoxDecoration(color: k.role(AppRoleAccent.superAdmin).heroEnd, borderRadius: BorderRadius.circular(AppRadius.hero + AppSpace.xs)),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.hero),
+                child: ColoredBox(
+                  color: c.background,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                    Container(
+                      padding: const EdgeInsets.all(AppSpace.sm - AppSpace.hair),
+                      decoration: BoxDecoration(gradient: LinearGradient(colors: [k.hotA, k.hotB])),
+                      child: Row(children: [
+                        Icon(Icons.visibility_outlined, size: AppIconSize.xs, color: k.hotFg),
+                        const SizedBox(width: AppSpace.xxs + AppSpace.hair),
+                        Expanded(
+                          child: Text(['admin_view_only'.tr, if (name.isNotEmpty) name].join(t('، ', ', ')),
+                              maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.overline(context).copyWith(color: k.hotFg, letterSpacing: 0, fontWeight: FontWeight.w700)),
+                        ),
+                        const SizedBox(width: AppSpace.xxs),
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                            decoration: BoxDecoration(color: hero.last, borderRadius: BorderRadius.circular(AppRadius.chip)),
+                            child: Text('admin_back_to_admin'.tr,
+                                maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.overline(context).copyWith(color: c.onHero, letterSpacing: 0)),
+                          ),
+                        ),
+                      ]),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.md, AppSpace.sm, AppSpace.xl + AppSpace.xs),
+                      decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: hero)),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text(first.isEmpty ? t('صباح الخير', 'Good morning') : t('صباح الخير يا $first', 'Good morning, $first'),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: k.warmOnDark)),
+                        const SizedBox(height: AppSpace.xxs),
+                        Text(t('لديك حصتان اليوم', 'You have two lessons today'),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                    Transform.translate(
+                      offset: const Offset(0, -AppSpace.lg),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm - AppSpace.hair),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          block(AppSpace.xxxl + AppSpace.md),
+                          block(AppSpace.xxxl * 2),
+                          block(AppSpace.xxxl + AppSpace.xl),
+                          block(AppSpace.xxl),
+                        ]),
+                      ),
+                    ),
+                  ]),
+                ),
               ),
-            ]);
-          },
-        ),
-        AppTableColumn<Map<String, dynamic>>.text(
-          key: 'email',
-          label: 'admin_email'.tr,
-          flex: 3,
-          text: (u) => '${u['gmail'] ?? ''}',
-        ),
-        AppTableColumn<Map<String, dynamic>>(
-          key: 'status',
-          label: 'status'.tr,
-          flex: 1,
-          showOnPhone: false,
-          cell: (ctx, u) => u['is_active'] == false
-              ? AppStatusBadge(label: 'admin_inactive'.tr, tone: AppTone.warning, dense: true)
-              : AppStatusBadge(label: 'exam_status_active'.tr, tone: AppTone.success, dense: true),
-        ),
-        AppTableColumn<Map<String, dynamic>>(
-          key: 'open',
-          label: '',
-          flex: 2,
-          cell: (ctx, u) => Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: AppButton.secondary(
-              key: ValueKey('viewas.open.${u['id']}'),
-              label: 'a2i_va_open'.tr,
-              icon: Icons.visibility_outlined,
-              size: AppButtonSize.sm,
-              onPressed: () => _open(u),
             ),
           ),
         ),
-      ],
-      onRowTap: _open,
-      empty: _search.isNotEmpty
-          ? AppEmpty(icon: Icons.search_off_rounded, title: 'ds_no_results'.tr)
-          : AppEmpty(icon: Icons.inbox_outlined, title: 'admin_nothing_here_yet'.tr),
-      onLoadMore: _loadMore,
-      hasMore: _hasMore,
-      loadingMore: _loadingMore,
+        AppSpace.gapSm,
+        Text(t('شريط ثابت فوق كل الشاشات، وزر يعيدك إلى لوحة التحكم.', 'A strip stays above every screen, with a button back to the dashboard.'),
+            textAlign: TextAlign.center, style: AppType.meta(context)),
+      ]),
     );
-
-    return SupPage(
-        kicker: 'a2_people_kicker'.tr, headline: 'a2_viewas_head'.tr, line: 'a2_viewas_line'.tr,
-        title: 'view_as_user'.tr,
-        onRefresh: _load,
-        stats: [
-          AppHeroStat(value: 'a2i_va_read'.tr, label: 'a2i_va_read_line'.tr),
-          AppHeroStat(value: 'a2i_va_logged'.tr, label: 'a2i_va_logged_line'.tr),
-          if (!_loading && _error == null && _search.isEmpty)
-            AppHeroStat(value: '$_total', label: switch (_role) { 'teacher' => 'a2i_va_teachers'.tr, 'admin' => 'a2i_va_admins'.tr, _ => 'a2i_va_students'.tr }),
-        ],
-        width: AppWidth.content,
-        body: Padding(
-        padding: AdminPage.bodyPadding(context),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AppTabs(
-            expand: true,
-            items: [
-              AppTabItem('student'.tr, icon: Icons.school_rounded),
-              AppTabItem('teacher'.tr, icon: Icons.person_pin_rounded),
-              AppTabItem('admin_role_admin'.tr, icon: Icons.admin_panel_settings_rounded),
-            ],
-            index: _roles.indexOf(_role),
-            onChanged: (i) {
-              if (_roles[i] == _role) return;
-              _role = _roles[i];
-              _load(reset: true);
-            },
-          ),
-          const SizedBox(height: AppSpace.sm),
-          Expanded(child: table),
-        ]),
-      ),
-      );
   }
 }
 
