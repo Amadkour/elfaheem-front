@@ -127,7 +127,7 @@ if (dart.library.html) 'package:flutter_education_app/features/live/room/widgets
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/live/room/student/student_live_api.dart';
-import 'package:flutter_education_app/features/live/room/student/student_room_view.dart' show StudentRoomView, showStudentAskSheet;
+import 'package:flutter_education_app/features/live/room/student/student_room_view.dart' show StudentRoomView, StudentTeacherTile, showStudentAskSheet;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Design System
@@ -3317,7 +3317,9 @@ class _RoomPageState extends State<RoomPage>
       },
       child: Scaffold(
         key: const ValueKey('live_room.student'),
-        backgroundColor: _bg,
+        // The class is a panel over the app, which stays painted under the room (D-059); pushed as a plain route it
+        // draws its own surface.
+        backgroundColor: scope == null || _studentFull ? _bg : Colors.transparent,
         body: ValueListenableBuilder<int>(
           valueListenable: _clockTick,
           builder: (_, _, _) {
@@ -3331,7 +3333,12 @@ class _RoomPageState extends State<RoomPage>
               teacherName: widget.hostName,
               liveFor: live == null ? null : appDigits(liveClock(live)),
               stage: _buildMainVideo(),
-              stageOverlays: [_buildPresenterCam()],
+              stageOverlays: [
+                _buildPresenterCam(),
+                // a share or a board without the teacher's camera: the initial and the name in its place
+                if (_stagePresenter != null && !_camPlan.any && !_videoParked) StudentTeacherTile(name: widget.hostName),
+              ],
+              overPage: scope != null,
               micOn: widget.room.localParticipant?.isMicrophoneEnabled() ?? false,
               micAllowed: _allowed.mic,
               handUp: _studentHandUp,
@@ -4230,7 +4237,10 @@ class _RoomPageState extends State<RoomPage>
     return Positioned.fill(
       child: PresenterCamLayer(
         key: const ValueKey('live_room.presenter_cam'),
-        prefs: _camPrefs,
+        // the student's panel: the teacher's tile starts in the top end corner, off the full screen button
+        prefs: _studentPrivate && _camPrefs.side == null
+            ? _camPrefs.copyWith(side: dir == TextDirection.rtl ? SelfViewSide.left : SelfViewSide.right, y: 0)
+            : _camPrefs,
         keepOut: keep,
         content: _presenterContent, // D-105: on the shared picture's / page's corner, not in the bars beside it
         rail: _boardRail, // D-109: beside the board's scrollbar, never on it

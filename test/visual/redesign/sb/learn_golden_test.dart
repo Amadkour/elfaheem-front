@@ -124,6 +124,10 @@ void main() {
     await kitRender(t, 'sb_player', () => sbPlayerPage(wide: true), storage: storage, modes: const [false], grow: false, scaffold: false);
   });
 
+  testWidgets('sb learn fullscreen', (t) async {
+    await kitRender(t, 'sb_player_full', () => sbFullPlayer(), storage: storage, modes: const [false], langs: const ['ar'], grow: false, scaffold: false);
+  });
+
   testWidgets('sb learn player end', (t) async {
     await kitRender(t, 'sb_player_end', () => sbPlayerPage(wide: true, stage: _countdownStage()),
         storage: storage, modes: const [false], langs: const ['ar'], grow: false, scaffold: false);

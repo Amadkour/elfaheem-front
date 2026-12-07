@@ -90,7 +90,10 @@ class StudentLiveAvatar extends StatelessWidget {
 }
 
 /// The look of a round control.
-enum StudentLiveTone { glass, warm, danger }
+///
+/// [glass] and [danger] sit on the dark prejoin page, [soft] on the white panel; [warm] is the hand, [raised] the hand
+/// while it is up.
+enum StudentLiveTone { glass, soft, warm, raised, danger }
 
 /// A round control (mic, camera, hand, ask) with an optional label under it. [onTap] null draws it disabled.
 class StudentLiveRoundButton extends StatelessWidget {
@@ -122,21 +125,26 @@ class StudentLiveRoundButton extends StatelessWidget {
     final enabled = onTap != null;
     final (Color fill, Color ink) = switch (tone) {
       StudentLiveTone.glass => (c.heroGlass, c.onHero),
+      StudentLiveTone.soft => (kit.track, c.textDark),
+      StudentLiveTone.raised => (kit.warmTone.color, kit.deep),
       StudentLiveTone.warm => (kit.warmTone.tint, kit.warmTone.ink),
       StudentLiveTone.danger => (kit.live.color, c.onHero),
     };
+    final glass = tone == StudentLiveTone.glass || tone == StudentLiveTone.danger;
     final disc = AppJelly(
       enabled: enabled,
       child: Material(
-        color: enabled ? fill : c.heroGlass,
-        shape: CircleBorder(side: BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline)),
+        color: enabled || !glass ? fill : c.heroGlass,
+        shape: CircleBorder(
+          side: glass ? BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline) : BorderSide.none,
+        ),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
           child: SizedBox(
             width: size,
             height: size,
-            child: Icon(icon, size: AppIconSize.lg, color: enabled ? ink : c.onHeroFaint),
+            child: Icon(icon, size: AppIconSize.md, color: enabled ? ink : (glass ? c.onHeroFaint : c.textMedium)),
           ),
         ),
       ),
@@ -164,6 +172,63 @@ class StudentLiveRoundButton extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The outlined glass pill on a dark bar or over a video ("صغّر", "صغّر الشاشة"): 44 px drawn in a 48 px target.
+class StudentLiveGlassPill extends StatelessWidget {
+  const StudentLiveGlassPill({super.key, required this.icon, required this.label, required this.onTap, this.overVideo = false});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  /// Over a moving picture the fill is a dark scrim, not a light wash.
+  final bool overVideo;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppTouch.min),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: AppDashSize.ringSm),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              decoration: BoxDecoration(
+                color: overVideo ? c.kit.deep.withValues(alpha: .55) : c.onHero.withValues(alpha: .08),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                border: Border.all(color: c.onHero.withValues(alpha: .25), width: AppBorder.hairline),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: AppIconSize.md, color: c.onHero),
+                  const SizedBox(width: AppSpace.xs),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
