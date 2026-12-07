@@ -37,7 +37,6 @@ import 'package:flutter_education_app/design/app_shell_nav.dart' show ShellChrom
 import 'package:flutter_education_app/features/help/help_info_button.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
-import '../adm_table.dart' show AdmTableMenu;
 
 /// The Super Admin page frame (see the file header).
 class SupPage extends StatelessWidget {
