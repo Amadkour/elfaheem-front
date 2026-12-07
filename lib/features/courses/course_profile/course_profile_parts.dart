@@ -752,7 +752,7 @@ class _CpAttendanceTabState extends State<CpAttendanceTab> {
     final p = widget.profile;
     final staff = p.isStaff;
     final sessions = a.filtered(_track);
-    final head = Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+    final head = Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
       if (staff) ...[
         ClFilterChip(label: t('الحصص', 'Classes'), selected: _view == 'sessions', onTap: () => setState(() => _view = 'sessions')),
         ClFilterChip(label: t('الطلاب', 'Students'), selected: _view == 'students', onTap: () => setState(() => _view = 'students')),

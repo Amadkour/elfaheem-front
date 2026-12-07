@@ -692,17 +692,26 @@ class ClFilterChip extends StatelessWidget {
     final c = context.colors;
     final set = AppAreaScope.of(context);
     final ink = selected ? set.btnFg : c.textDark;
-    return Semantics(
+    return Material(
+      type: MaterialType.transparency,
+      child: Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? set.btnA : c.cardBg,
-        shape: StadiumBorder(side: BorderSide(color: selected ? set.btnA : c.kit.line, width: AppBorder.strong)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+      // The chip is drawn small; the finger gets the full target around it.
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppTouch.min, minWidth: AppTouch.min),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Ink(
+              decoration: ShapeDecoration(
+                color: selected ? set.btnA : c.cardBg,
+                shape: StadiumBorder(side: BorderSide(color: selected ? set.btnA : c.kit.line, width: AppBorder.strong)),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (icon != null) ...[Icon(icon, size: AppIconSize.sm, color: ink), const SizedBox(width: AppSpace.xxs)],
               Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w700))),
@@ -711,8 +720,10 @@ class ClFilterChip extends StatelessWidget {
                 Text(appNumber(count!), style: AppType.label(context).copyWith(color: ink.withValues(alpha: .75))),
               ],
             ]),
+            ),
           ),
         ),
+      ),
       ),
     );
   }

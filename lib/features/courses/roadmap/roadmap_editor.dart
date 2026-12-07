@@ -451,8 +451,7 @@ class RoadmapLevelChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
+    spacing: AppSpace.xs,
     children: [
       for (final l in <String?>[null, ...roadmapLevels])
         ClFilterChip(label: roadmapLevelLabel(l), selected: value == l, onTap: () => onChanged(l)),

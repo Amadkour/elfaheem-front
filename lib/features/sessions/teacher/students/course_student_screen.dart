@@ -752,7 +752,7 @@ class CourseStudentsToolbar extends StatelessWidget {
           ],
         ]);
       }),
-      AppSpace.gapSm,
+      const SizedBox(height: AppSpace.xxs),
       AppHScroll(
         key: const ValueKey('course_students.filter'),
         thumbVisibility: false,

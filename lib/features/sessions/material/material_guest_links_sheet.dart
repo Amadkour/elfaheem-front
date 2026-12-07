@@ -395,7 +395,7 @@ class MaterialGuestLinksBody extends StatelessWidget {
       ],
       AppSpace.gapSm,
       ClLabel(t('صلاحية الرابط الجديد', 'A new link works for')),
-      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+      Wrap(spacing: AppSpace.xs, children: [
         for (final d in materialGuestExpiries)
           ClFilterChip(
             key: ValueKey('material_guest.expiry.${d ?? 'never'}'),

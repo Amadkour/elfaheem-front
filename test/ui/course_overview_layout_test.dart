@@ -3,6 +3,7 @@
 // for staff and a student, organization and personal courses.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/design/app_chips.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_page_models.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_overview.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -158,6 +159,9 @@ void main() {
     expect(find.text('All sections'), findsNothing);
     expect(find.textContaining('Your section: '), findsOneWidget);
     await tester.pumpWidget(layoutHost(_host(CourseOverview(page: CoursePage.fromJson(_page(level: 3)), staff: true, sessions: _rows(3)))));
+    // the group chips open under the Sections chip
+    await tester.tap(find.widgetWithText(AppChip, 'Sections'));
+    await tester.pump();
     expect(find.text('All sections'), findsOneWidget);
   });
 

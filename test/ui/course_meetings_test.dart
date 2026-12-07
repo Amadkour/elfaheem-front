@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_teacher_sessions.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_series_block.dart';
-import 'package:flutter_education_app/features/courses/course_space/course_sessions.dart';
 import 'package:flutter_education_app/features/guest/guest_live_api.dart';
 import 'package:flutter_education_app/features/guest/guest_live_page.dart';
 import 'package:flutter_education_app/features/live/live_lobby_sheets.dart';
