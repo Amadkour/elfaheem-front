@@ -7,7 +7,8 @@
    2. the brand kit (--k-*): hero field, buttons, accents, role colours and the always-light product mock-ups. The kit
       never changes with the live theme, only with this file.
    Functional colours shared by both products (subject pastels, course cover gradients, the bookshelf) stay in
-   persona.css. Nothing outside this file names a brand colour. */
+   the block below (--il-*). Nothing outside this file names a colour: white / black at an alpha is
+   color-mix(in srgb, var(--k-white) N%, transparent). */
 
 :root {
   /* 1. theme defaults */
@@ -55,6 +56,8 @@
   --k-btn-b: #137483;
   --k-on-dark-warm: #ffbd7a;
   --k-on-dark-cool: #9fd6de;
+  --k-on-dark-gold: #d0a66a; /* the chip / check tint under --k-on-dark-warm */
+  --k-shadow-deep: #021419; /* a shadow on the hero field */
   --k-track: #e6eff0;
   --k-field-edge: #cfe0e3;
   /* the hero field (the app's home hero: primary -> ink -> deep) and the dark bands */
@@ -109,6 +112,7 @@
   --il-coral-ink: #b23a2e;
   --il-cover-amber: #b7791f;
   --il-book-blue-edge: #c4d9e8;
+  --il-wood-shadow: #5a3714;
   --il-wood-dark: #c59a63;
   --il-wood: #cda470;
   --il-wood-light: #d6b384;
