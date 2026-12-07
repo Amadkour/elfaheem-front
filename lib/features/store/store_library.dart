@@ -154,7 +154,8 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
   Widget build(BuildContext context) {
     final enrolled = [for (final c in context.watch<MyCoursesProvider>().allCourses) if (c.status != CourseStatus.withdrawn) c];
     final courses = [for (final c in enrolled) StoreLibraryCourse.of(c)];
-    return SdArea(area: AppArea.store, child: BasePage(
+    // owner 2026-12-07: My Library wears the petrol home colour, not the store's own tint
+    return SdArea(area: AppArea.home, child: BasePage(
       width: AppWidth.reading,
       appBar: AppHeader(title: t('مكتبتي', 'My Library'), actions: const [HelpInfoButton(pageId: 'store.library')]),
       child: SafeArea(
