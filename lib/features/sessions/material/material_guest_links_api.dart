@@ -25,9 +25,9 @@ const kMaterialGuestLinkKey = 'materials.guest_link';
 const materialGuestExpiries = <int?>[1, 7, 30, null];
 
 String materialGuestExpiryLabel(int? days) => switch (days) {
-      1 => t('يوم واحد', '1 day'),
-      7 => t('7 أيام', '7 days'),
-      30 => t('30 يوماً', '30 days'),
+      1 => t('يوم', '1 day'),
+      7 => t('أسبوع', '7 days'),
+      30 => t('شهر', '30 days'),
       _ => t('بلا انتهاء', 'Never'),
     };
 

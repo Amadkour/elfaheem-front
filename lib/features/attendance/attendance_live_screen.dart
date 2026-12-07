@@ -21,6 +21,7 @@ import 'package:flutter_education_app/features/attendance/attendance_strings.dar
 import 'package:flutter_education_app/features/attendance/attendance_ui.dart' show AttLiveDot, AttView, attViewMode;
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter_education_app/features/attendance/teacher_attendance_controller.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppOdometer;
 
@@ -47,7 +48,7 @@ Future<void> openAttendanceLiveOn(NavigatorState nav) {
 String _mmss(Duration d) {
   final m = d.inMinutes.toString().padLeft(2, '0');
   final s = (d.inSeconds % 60).toString().padLeft(2, '0');
-  return '$m:$s';
+  return appDigits('$m:$s');
 }
 
 class AttendanceLiveScreen extends StatefulWidget {
@@ -110,6 +111,8 @@ class _AttendanceLiveScreenState extends State<AttendanceLiveScreen> {
           registrationLeft: t.registrationLeft,
           present: t.code?.presentCount ?? 0,
           lesson: t.lessonTitle,
+          expected: t.expected,
+          arrivals: t.arrivals,
           loading: t.loading,
           onMinimize: () => Navigator.of(context).maybePop(),
           onClose: () => _confirmClose(t),
@@ -145,6 +148,8 @@ class AttendanceProjectorView extends StatelessWidget {
     required this.onDone,
     this.lesson,
     this.loading = false,
+    this.expected,
+    this.arrivals = const [],
   });
 
   final AttView view;
@@ -157,17 +162,22 @@ class AttendanceProjectorView extends StatelessWidget {
   final Duration registrationLeft;
   final String? lesson;
   final bool loading;
+
+  /// How many students the lesson expects, and who came last (the course page opened it; else unknown).
+  final int? expected;
+  final List<AttArrival> arrivals;
   final VoidCallback onMinimize, onClose, onDone;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final set = c.kit.role(AppRoleAccent.teacher);
     final onHero = c.onHero;
     final closing = state == AttProjectorState.closing;
     final ended = state == AttProjectorState.ended;
     final warn = Color.lerp(c.warning, onHero, 0.45)!;
     final qr = view == AttView.qr && usesCode && code.length == 6;
-    final grouped = code.length == 6 ? '${code.substring(0, 3)} ${code.substring(3)}' : code;
+    final grouped = code.length == 6 ? '${code.substring(0, 3)}\u200E \u200E${code.substring(3)}' : code;
     // the two buttons are compact pills side by side in the middle (the reference), never two half-width slabs
     const pill = StadiumBorder();
     const pad = EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.sm);
@@ -180,8 +190,11 @@ class AttendanceProjectorView extends StatelessWidget {
         shape: pill);
     return Scaffold(
       // Projector mode: a deep shade of the app's OWN primary colour (follows the theme).
-      backgroundColor: Color.alphaBlend(c.heroShade.withValues(alpha: 0.82), c.primary),
-      body: SafeArea(
+      backgroundColor: c.heroShade,
+      body: DecoratedBox(
+        // the design's projector: the role's violet at the top centre falling into the deep shade
+        decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -1), radius: 1.3, colors: [Color.alphaBlend(set.heroA.withValues(alpha: .45), c.heroShade), c.heroShade])),
+        child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.lg),
           child: Column(children: [
@@ -198,6 +211,7 @@ class AttendanceProjectorView extends StatelessWidget {
               AppSpace.gapXs,
               if (!ended && !closing)
                 Flexible(
+                  flex: 0,
                   child: Padding(
                   padding: const EdgeInsets.only(top: AppSpace.xxs),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -206,7 +220,7 @@ class AttendanceProjectorView extends StatelessWidget {
                   ]),
                   ),
                 ),
-              const HelpInfoButton(pageId: 'attendance.checkin'),
+              IconTheme.merge(data: IconThemeData(color: onHero), child: const HelpInfoButton(pageId: 'attendance.checkin')),
             ]),
             Expanded(
               child: LayoutBuilder(builder: (context, box) {
@@ -220,7 +234,7 @@ class AttendanceProjectorView extends StatelessWidget {
                       if (ended)
                         _Status(icon: CupertinoIcons.lock_fill, text: attT('att_t_closed'), size: ring / 3)
                       else if (closing)
-                        _Status(icon: Icons.lock_clock_rounded, text: attT('att_t_closing', args: {'n': '$closingLeft'}), size: ring / 3)
+                        _Status(icon: Icons.lock_clock_rounded, text: attT('att_t_closing', args: {'n': appNumber(closingLeft)}), size: ring / 3)
                       else ...[
                         Text(attT(qr ? 't1_cl_qr_instruction' : 't1_cl_code_instruction'),
                             textAlign: TextAlign.center, style: AppType.row(context).copyWith(color: c.onHeroMuted)),
@@ -257,7 +271,7 @@ class AttendanceProjectorView extends StatelessWidget {
                                       excludeSemantics: true,
                                       child: Directionality(
                                         textDirection: TextDirection.ltr,
-                                        child: Text(grouped,
+                                        child: Text(appDigits(grouped),
                                             style: AppType.figureLarge(context).copyWith(color: onHero, letterSpacing: AppSpace.xxs)),
                                       ),
                                     ),
@@ -266,7 +280,7 @@ class AttendanceProjectorView extends StatelessWidget {
                                 SizedBox(height: ring / 24),
                                 SizedBox(
                                   width: ring * 0.64,
-                                  child: Text(attT('t1_cl_code_change', args: {'n': '$secondsLeft'}),
+                                  child: Text(attT('t1_cl_code_change', args: {'n': appNumber(secondsLeft)}),
                                       textAlign: TextAlign.center,
                                       maxLines: 2,
                                       style: AppType.label(context).copyWith(color: c.onHeroMuted)),
@@ -278,12 +292,16 @@ class AttendanceProjectorView extends StatelessWidget {
                           Icon(Icons.groups_rounded, size: ring / 2.5, color: c.onHeroMuted),
                         if (usesCode && qr) ...[
                           AppSpace.gapSm,
-                          Text(attT('t1_cl_code_change', args: {'n': '$secondsLeft'}),
+                          Text(attT('t1_cl_code_change', args: {'n': appNumber(secondsLeft)}),
                               textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.onHeroMuted)),
                         ],
                       ],
                       AppSpace.gapLg,
-                      _CountTile(value: present),
+                      _CountTile(value: present, expected: expected),
+                      if (arrivals.isNotEmpty) ...[
+                        AppSpace.gapMd,
+                        _Arrivals(arrivals: arrivals.take(6).toList()),
+                      ],
                       if (!ended && !closing) ...[
                         AppSpace.gapMd,
                         Row(mainAxisSize: MainAxisSize.min, children: [
@@ -330,6 +348,7 @@ class AttendanceProjectorView extends StatelessWidget {
           ]),
         ),
       ),
+      ),
     );
   }
 }
@@ -366,8 +385,9 @@ class _QrFrame extends StatelessWidget {
 
 /// The present count in a glass tile; the digits roll when a student checks in.
 class _CountTile extends StatelessWidget {
-  const _CountTile({required this.value});
+  const _CountTile({required this.value, this.expected});
   final int value;
+  final int? expected;
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -384,12 +404,35 @@ class _CountTile extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.groups_outlined, color: c.onHero, size: AppIconSize.lg),
           AppSpace.gapSm,
-          AppOdometer('$value', memoryKey: 'att_live_present', style: AppType.figureLarge(context).copyWith(color: c.onHero)),
+          AppOdometer(appNumber(value), memoryKey: 'att_live_present', style: AppType.figureLarge(context).copyWith(color: c.onHero)),
           AppSpace.gapXs,
-          Flexible(child: Text(attT('att_t_present'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHeroMuted))),
+          Flexible(child: Text(expected == null ? attT('att_t_present') : attT('t1_cl_present_of', args: {'t': appNumber(expected!)}), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHeroMuted))),
         ]),
       ),
     );
+  }
+}
+
+/// The last students who checked in, as small green pills.
+class _Arrivals extends StatelessWidget {
+  const _Arrivals({required this.arrivals});
+  final List<AttArrival> arrivals;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ink = Color.lerp(c.success, c.onHero, 0.6)!;
+    return Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+      for (final a in arrivals)
+        Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xxs, AppSpace.xxs, AppSpace.sm, AppSpace.xxs),
+          decoration: BoxDecoration(color: c.success.withValues(alpha: .18), borderRadius: BorderRadius.circular(AppRadius.pill)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            AppAvatar(name: a.name, url: a.imageUrl, size: AppIconSize.lg),
+            AppSpace.gapXs,
+            Flexible(child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w700))),
+          ]),
+        ),
+    ]);
   }
 }
 

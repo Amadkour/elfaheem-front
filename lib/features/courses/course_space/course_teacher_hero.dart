@@ -18,9 +18,10 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart'
-    show CourseSpaceBadge, CourseSpaceButton, CourseSpaceTopAction, CourseCover;
+    show CourseSpaceBadge, CourseSpaceButton, CourseSpaceTabBar, CourseSpaceTopAction, CourseCover;
 
 /// One figure of the pills row ("8 students", "24 sessions").
 class CourseTeacherPill {
@@ -103,19 +104,40 @@ class CourseTeacherCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final set = AppAreaScope.of(context);
     final radius = BorderRadius.circular(AppRadius.card);
     final Widget face = imageUrl.isNotEmpty
         ? CourseCover(imageUrl: imageUrl)
-        : DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: AlignmentDirectional.topStart,
-                end: AlignmentDirectional.bottomEnd,
-                colors: [c.primaryLight, c.primaryFill, c.accent],
+        // the reference's book: the role's gradient warming at one corner, a soft disc, the spine at the reading start
+        : Stack(fit: StackFit.expand, children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.topEnd,
+                  end: AlignmentDirectional.bottomStart,
+                  stops: const [0, .62, 1],
+                  colors: [set.btnB, set.btnA, c.kit.accent(AppAccent.sun).color],
+                ),
               ),
             ),
-            child: Center(child: Icon(icon, size: AppIconSize.xl, color: c.onHero)),
-          );
+            PositionedDirectional(
+              top: -AppSpace.xl,
+              end: -AppSpace.lg,
+              child: Container(
+                width: AppDashSize.ring + AppSpace.xl,
+                height: AppDashSize.ring + AppSpace.xl,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: c.heroGlass),
+              ),
+            ),
+            PositionedDirectional(
+              top: 0,
+              bottom: 0,
+              start: 0,
+              width: AppSpace.ml,
+              child: ColoredBox(color: c.textDark.withValues(alpha: .16)),
+            ),
+            Center(child: Icon(icon, size: AppIconSize.hero, color: c.onHero)),
+          ]);
     return ExcludeSemantics(
       child: AspectRatio(
         aspectRatio: 0.78,
@@ -158,14 +180,14 @@ class CourseTeacherHero extends StatelessWidget {
         final wide = w >= wideAt;
         final top = wide ? 0.0 : MediaQuery.paddingOf(context).top;
         final hero = AppHeroSurface(
-          borderRadius: wide ? BorderRadius.circular(AppRadius.block) : BorderRadius.zero,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(
-                AppSpace.md, top + AppSpace.xs, AppSpace.md, AppSpace.lg + (wide ? 0 : AppCarvedHead.roomOf(context, wide: false))),
+            // the hero runs on under the floating tab bar (CourseSpace)
+            padding: EdgeInsets.fromLTRB(AppSpace.md, top + (wide ? AppSpace.lg : AppSpace.xs), AppSpace.md,
+                AppSpace.lg + CourseSpaceTabBar.pillTail(context) + (wide ? 0 : AppCarvedHead.roomOf(context, wide: false))),
             child: wide ? _wide(context, w - AppSpace.md * 2) : _narrow(context, w - AppSpace.md * 2),
           ),
         );
-        // D-1900: the full-bleed phone band gets the carved S bottom (the wide card keeps its radius)
+        // D-1900: the phone band gets the carved S bottom
         return wide ? hero : AppCarvedHead(wide: false, child: hero);
       });
 
@@ -330,6 +352,8 @@ class CourseTeacherHero extends StatelessWidget {
             ],
             const SizedBox(height: AppSpace.sm),
             _teacher(context),
+            if (data.pills.isNotEmpty) ...[const SizedBox(height: AppSpace.md), _pills()],
+            if (data.notice != null && data.notice!.isNotEmpty) ...[const SizedBox(height: AppSpace.sm), IntrinsicWidth(child: _notice(context))],
           ]),
         ),
         const SizedBox(width: AppSpace.lg),
@@ -340,11 +364,9 @@ class CourseTeacherHero extends StatelessWidget {
             const SizedBox(height: AppSpace.xs),
             _secondaryRow(withMenu: true, wide: true),
             if (data.ghosts.isNotEmpty) ...[const SizedBox(height: AppSpace.xs), _ghosts()],
-            if (data.notice != null && data.notice!.isNotEmpty) ...[const SizedBox(height: AppSpace.sm), _notice(context)],
           ]),
         ),
       ]),
-      if (data.pills.isNotEmpty) ...[const SizedBox(height: AppSpace.md), _pills()],
     ]);
   }
 }
@@ -386,9 +408,9 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final radius = BorderRadius.circular(AppRadius.pill);
+    final radius = BorderRadius.circular(AppRadius.control);
     final body = Container(
-      constraints: const BoxConstraints(minHeight: AppTouch.min),
+      constraints: const BoxConstraints(minHeight: AppIconSize.hero),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
       decoration: BoxDecoration(
         color: c.heroGlass,
@@ -398,7 +420,7 @@ class _Pill extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(pill.icon, size: AppIconSize.sm, color: c.onHeroMuted),
         const SizedBox(width: AppSpace.xs),
-        Text(pill.value, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+        Text(appDigits(pill.value), style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
         const SizedBox(width: AppSpace.xxs),
         Flexible(
           child: Text(pill.label,
@@ -431,7 +453,7 @@ class _Avatar extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: c.primaryFill,
+        gradient: url == null || url.isEmpty ? AppAreaScope.of(context).button : null,
         image: url == null || url.isEmpty ? null : DecorationImage(image: NetworkImage(url), fit: BoxFit.cover),
       ),
       child: url == null || url.isEmpty

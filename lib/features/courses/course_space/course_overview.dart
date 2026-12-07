@@ -18,11 +18,12 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appNumber, appPercent;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber, appPercent;
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_page_models.dart';
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart' show ClColumns, ClDashRule, ClLink;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
@@ -107,6 +108,7 @@ class CourseOverview extends StatefulWidget {
     this.actions = const CourseOverviewActions(),
     this.now,
     this.shelf,
+    this.lead = const [],
     this.padding = const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.md),
   });
 
@@ -121,6 +123,9 @@ class CourseOverview extends StatefulWidget {
   /// The course's book shelf (D-1925: the owner loads it, e.g. `CourseBookShelf`), full width under the rules; a
   /// widget that has nothing to show draws `SizedBox.shrink()` and only leaves a gap.
   final Widget? shelf;
+
+  /// Staff (Tea1Course): the Next card, or the draft's "prepare your course", first in the main column.
+  final List<Widget> lead;
   final EdgeInsetsGeometry padding;
 
   /// From this width: two columns.
@@ -176,6 +181,33 @@ class _CourseOverviewState extends State<CourseOverview> {
       if (p.personal != null)
         CoursePathCard(path: p.personal!.path, staff: widget.staff, onOpen: a.onOpenPathCourse, onEdit: a.onEditPath),
     ];
+    if (widget.staff) {
+      final draft = widget.sessions.isEmpty && p.setup != null;
+      return Padding(
+        padding: widget.padding,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ClColumns(
+            main: [
+              ...widget.lead,
+              if (!draft) appts,
+              if (!draft || (a.examItems ?? const []).isNotEmpty) exams,
+              if (p.personal != null && (!draft || p.personal!.reviews > 0)) CourseReviewsCard(personal: p.personal!, onOpen: a.onReviews),
+            ],
+            // a draft (no class yet): its steps already say what is missing, so only "no classes yet" and the cards that
+            // have something. The team is the app's own card: after the reference's four
+            side: [
+              if (draft) appts,
+              if (!draft || p.week.isNotEmpty) week,
+              if (!draft) side[1],
+              if (!draft || !p.rules.isEmpty) rules,
+              if (p.personal != null && (!draft || p.personal!.path.isNotEmpty)) side.last,
+              if (!draft) CourseTeamCard(page: p, staff: true, onOpen: a.onTeam),
+            ],
+          ),
+          ?widget.shelf,
+        ]),
+      );
+    }
     return Padding(
       padding: widget.padding,
       child: LayoutBuilder(
@@ -254,11 +286,24 @@ class _Note extends StatelessWidget {
           Expanded(
             child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: color ?? c.textLight)),
           ),
-          if (action != null && onAction != null) AppButton(label: action!, onPressed: onAction, variant: AppButtonVariant.ghost, size: AppButtonSize.sm),
+          if (action != null && onAction != null) _HeadLink(label: action!, onPressed: onAction),
         ],
       ),
     );
   }
+}
+
+/// A card head's action: a text link on the teacher's page (Tea1Course), the outlined button elsewhere.
+class _HeadLink extends StatelessWidget {
+  const _HeadLink({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => AppAreaScope.of(context).role
+      ? ClLink(label: label, onPressed: onPressed)
+      : AppButton(label: label, onPressed: onPressed, variant: AppButtonVariant.ghost, size: AppButtonSize.sm);
 }
 
 /// A thin bar 0…1 (the absence meter, the setup bar).
@@ -304,21 +349,21 @@ String _dayName(String day) => switch (day) {
 
 String _groupLabel(CoursePage p, int? no) {
   final g = p.sections.group(no);
-  if (g != null) return g.labelFor(AppConfig.lang == 'ar');
-  return no == null ? _t('سكشن', 'Section') : _t('سكشن $no', 'Section $no');
+  if (g != null) return appDigits(g.labelFor(AppConfig.lang == 'ar'));
+  return no == null ? _t('سكشن', 'Section') : _t('سكشن ${appNumber(no)}', 'Section ${appNumber(no)}');
 }
 
 String _minutes(int m) => m < 60
     ? countText(m, ar1: 'دقيقة واحدة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 min', en: '{n} min')
-    : (m % 60 == 0 ? _t('${m ~/ 60} س', '${m ~/ 60} h') : _t('${m ~/ 60} س ${m % 60} د', '${m ~/ 60} h ${m % 60} min'));
+    : (m % 60 == 0 ? appDigits(_t('${m ~/ 60} س', '${m ~/ 60} h')) : appDigits(_t('${m ~/ 60} س ${m % 60} د', '${m ~/ 60} h ${m % 60} min')));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Next for you (the page's ONE highlighted card) and the setup bar
 // ═════════════════════════════════════════════════════════════════════════════
 
-/// The next class for the caller (Tea1Course overview): the time tile (time + day), "الحصة الجاية، بعد ساعتين", the
-/// title, one meta line, then the quiet action (Start attendance) and the hot one (Start the stream). The ONE
-/// highlighted card of the page (D-1081).
+/// The next class for the caller (Tea1Course overview): the time tile (time + day), "الحصة القادمة، بعد ساعتين", the
+/// title, one meta line, then the quiet action (Start attendance) and the live one (Start the stream, the kit's live
+/// role). The tinted card of the page.
 class CourseNextCard extends StatelessWidget {
   const CourseNextCard({
     super.key,
@@ -327,6 +372,7 @@ class CourseNextCard extends StatelessWidget {
     this.caption,
     this.section = false,
     this.live = false,
+    this.staff = false,
     this.at,
     this.minutes,
     this.actionLabel,
@@ -342,6 +388,9 @@ class CourseNextCard extends StatelessWidget {
   final String? caption;
   final bool section, live;
 
+  /// The teacher's card (Tea1Course): the role's soft tint instead of the highlighted edge.
+  final bool staff;
+
   /// The class's time (the time tile and "in 2 hours"); null keeps [when] as the meta line.
   final DateTime? at;
   final int? minutes;
@@ -351,7 +400,7 @@ class CourseNextCard extends StatelessWidget {
   final IconData? actionIcon;
   final VoidCallback? onAction;
 
-  /// The page's one hot button ("ابدأ البث"), after the quiet one.
+  /// The page's live button ("ابدأ البث"), after the quiet one.
   final String? hotLabel;
   final IconData? hotIcon;
   final VoidCallback? onHot;
@@ -382,7 +431,7 @@ class CourseNextCard extends StatelessWidget {
     final chip = live
         ? AppLiveTag(label: _t('مباشر الآن', 'Live now'))
         : AppStatusBadge(
-            label: until == null ? _t('الحصة الجاية', 'Next class') : _t('الحصة الجاية، $until', 'Next class, $until'),
+            label: until == null ? _t('الحصة القادمة', 'Next class') : _t('الحصة القادمة، $until', 'Next class, $until'),
             accent: AppAccent.sun,
           );
     final meta = [if (at == null) when, ?caption].where((s) => s.isNotEmpty).join(_t('، ', ', '));
@@ -414,7 +463,7 @@ class CourseNextCard extends StatelessWidget {
               boxShadow: AppElevation.of(context, 2),
             ),
             child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(AppTime.time(at), maxLines: 1, style: AppType.figure(context).copyWith(color: set.btnFg)),
+              Text(AppTime.time(at), maxLines: 1, style: AppType.section(context).copyWith(color: set.btnFg)),
               Text(courseDayWord(at), maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: AppType.meta(context).copyWith(color: set.btnFg)),
             ]),
@@ -422,10 +471,11 @@ class CourseNextCard extends StatelessWidget {
     final buttons = [
       if (actionLabel != null && onAction != null)
         AppButton.secondary(label: actionLabel!, icon: actionIcon, onPressed: onAction),
-      if (hotLabel != null && onHot != null) AppButton.hot(label: hotLabel!, icon: hotIcon, onPressed: onHot),
+      if (hotLabel != null && onHot != null) AppButton.live(label: hotLabel!, icon: hotIcon, onPressed: onHot),
     ];
     return AppCard(
-      highlight: true,
+      highlight: !staff,
+      variant: staff ? AppCardVariant.tint : AppCardVariant.raised,
       onTap: onTap,
       child: LayoutBuilder(builder: (context, box) {
         final wide = box.maxWidth >= AppWidth.form.max;
@@ -480,7 +530,7 @@ class CourseSetupBar extends StatelessWidget {
     'description' => _t('وصف الدورة', 'Description'),
     'schedule' => _t('الجدول الأسبوعي', 'Weekly schedule'),
     'rules' => _t('قواعد الدورة', 'Course rules'),
-    'first_exam' => _t('أول امتحان', 'First exam'),
+    'first_exam' => _t('أول اختبار', 'First exam'),
     _ => key,
   };
 
@@ -489,7 +539,7 @@ class CourseSetupBar extends StatelessWidget {
     'description' => _t('أضف الوصف', 'Add a description'),
     'schedule' => _t('أضف المواعيد', 'Add the times'),
     'rules' => _t('أضف القواعد', 'Add rules'),
-    'first_exam' => _t('أنشئ امتحانًا', 'Create an exam'),
+    'first_exam' => _t('أنشئ اختبارًا', 'Create an exam'),
     _ => key,
   };
 
@@ -516,7 +566,7 @@ class CourseSetupBar extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  _t('جهّز دورتك، $done من ${steps.length}', 'Get your course ready, $done of ${steps.length}'),
+                  _t('جهّز دورتك، ${appNumber(done)} من ${appNumber(steps.length)}', 'Get your course ready, ${appNumber(done)} of ${appNumber(steps.length)}'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppType.section(context),
@@ -529,11 +579,12 @@ class CourseSetupBar extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpace.sm),
-          CourseMeter(value: done / steps.length),
+          CourseMeter(value: done / steps.length, color: AppAreaScope.of(context).mark),
           const SizedBox(height: AppSpace.sm),
           for (final st in steps) ...[
             _SetupRow(
               step: st,
+              first: st == steps.firstWhere((x) => !x.done),
               onTap: onStep == null ? null : () => onStep!(st.key),
               ok: c.success,
             ),
@@ -549,7 +600,10 @@ class CourseSetupBar extends StatelessWidget {
 const double _kSetupInlineAction = 300;
 
 class _SetupRow extends StatelessWidget {
-  const _SetupRow({required this.step, required this.ok, this.onTap});
+  const _SetupRow({required this.step, required this.ok, this.onTap, this.first = false});
+
+  /// The next step: its button is the filled one.
+  final bool first;
 
   final CourseSetupStep step;
   final Color ok;
@@ -572,7 +626,7 @@ class _SetupRow extends StatelessWidget {
     return Semantics(
       button: !done && onTap != null,
       child: Material(
-        color: done ? appTintOn(context, ok, surface: c.cardBg) : c.cardBg,
+        color: done ? Color.lerp(c.cardBg, c.kit.ok.tint, .4) : c.cardBg,
         borderRadius: BorderRadius.circular(AppRadius.card),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.card),
@@ -582,7 +636,7 @@ class _SetupRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: done ? ok.withValues(alpha: 0.35) : c.divider, width: AppBorder.hairline),
+              border: Border.all(color: done ? c.kit.ok.tint : c.kit.line, width: AppBorder.strong),
             ),
             child: Row(
               children: [
@@ -591,12 +645,12 @@ class _SetupRow extends StatelessWidget {
                   height: AppDashSize.glyph - AppSpace.xs,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: done ? ok.withValues(alpha: 0.18) : c.primaryTint,
+                    color: done ? c.kit.ok.tint : AppAreaScope.of(context).tint,
                   ),
                   child: Icon(
                     done ? Icons.check_rounded : CourseSetupBar.stepIcon(step.key),
                     size: AppIconSize.md,
-                    color: done ? appInk(context, ok) : appInk(context, c.primary),
+                    color: done ? c.kit.ok.ink : AppAreaScope.of(context).ink,
                   ),
                 ),
                 const SizedBox(width: AppSpace.sm),
@@ -605,7 +659,9 @@ class _SetupRow extends StatelessWidget {
                   child: LayoutBuilder(builder: (context, box) {
                     final action = done || onTap == null
                         ? null
-                        : AppButton.primary(label: CourseSetupBar.stepAction(step.key), size: AppButtonSize.sm, onPressed: onTap);
+                        : first
+                            ? AppButton.primary(label: CourseSetupBar.stepAction(step.key), size: AppButtonSize.sm, onPressed: onTap)
+                            : AppButton.secondary(label: CourseSetupBar.stepAction(step.key), size: AppButtonSize.sm, onPressed: onTap);
                     if (action == null) return label;
                     if (box.maxWidth < _kSetupInlineAction) {
                       return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -666,15 +722,15 @@ class CourseAppointmentsCard extends StatelessWidget {
 
     if (sessions.isEmpty) {
       return AppSectionCard(
-        title: _t('المواعيد', 'Appointments'),
+        title: staff ? _t('الحصص', 'Classes') : _t('المواعيد', 'Appointments'),
         child: AppEmpty(
           icon: Icons.event_note_rounded,
           tone: AppBlockTone.sky,
-          title: _t('لا مواعيد بعد', 'No appointments yet'),
+          title: staff ? _t('لا حصص بعد', 'No classes yet') : _t('لا مواعيد بعد', 'No appointments yet'),
           message: staff
-              ? _t('أضف أول محاضرة أو سكشن.', 'Add the first lecture or section.')
+              ? _t('أضف أول حصة ليبدأ طلابك منها.', 'Add the first class for your students to start from.')
               : _t('تظهر هنا محاضراتك وسكشنك عندما يضيفها المحاضر.', 'Your lectures and your section appear here once the teacher adds them.'),
-          actionLabel: staff && actions.onNewSession != null ? _t('حصة جديدة', 'New class') : null,
+          actionLabel: staff && actions.onNewSession != null ? _t('أضف أول حصة', 'Add the first class') : null,
           onAction: staff ? actions.onNewSession : null,
         ),
       );
@@ -708,7 +764,13 @@ class CourseAppointmentsCard extends StatelessWidget {
       }
       children.add(const SizedBox(height: AppSpace.xs));
     }
-    if (hasSections) {
+    if (hasSections && staff) {
+      // the reference: three small chips
+      children.add(Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        for (final (id, label) in [('all', _t('الكل', 'All')), ('lecture', _t('المحاضرات', 'Lectures')), ('section', _t('السكاشن', 'Sections'))])
+          AppChip(label: label, selected: kind == id, onTap: () => onKind(id)),
+      ]));
+    } else if (hasSections) {
       children.add(Align(
         alignment: AlignmentDirectional.centerStart,
         child: AppTabs(
@@ -718,11 +780,13 @@ class CourseAppointmentsCard extends StatelessWidget {
           items: [
             AppTabItem(_t('الكل', 'All')),
             AppTabItem(_t('المحاضرات', 'Lectures'), count: lectures),
-            AppTabItem(staff ? _t('السكاشن', 'Sections') : _t('سكشني', 'My section'), count: sectionRows),
+            AppTabItem(_t('سكشني', 'My section'), count: sectionRows),
           ],
         ),
       ));
-      if (staff && s.groups.length > 1 && kind != 'lecture') {
+    }
+    if (hasSections) {
+      if (staff && s.groups.length > 1 && kind == 'section') {
         children.add(Padding(
           padding: const EdgeInsets.only(top: AppSpace.xs),
           child: ParentComponent(
@@ -751,7 +815,7 @@ class CourseAppointmentsCard extends StatelessWidget {
     // the reference: one list in time order (no week heads), [perGroup] rows, a line between rows
     final shown = upcoming.take(perGroup).toList();
     for (final (i, r) in shown.indexed) {
-      if (i > 0) children.add(Divider(height: AppSpace.xs, thickness: AppBorder.hairline, color: c.kit.line));
+      if (i > 0) children.add(staff ? const ClDashRule() : Divider(height: AppSpace.xs, thickness: AppBorder.hairline, color: c.kit.line));
       children.add(_ApptTile(row: r, page: page, staff: staff, next: r.id == page.next?.id, onTap: actions.onOpenSession));
     }
     if (upcoming.length > perGroup) {
@@ -777,12 +841,12 @@ class CourseAppointmentsCard extends StatelessWidget {
     }
 
     // managing the section groups: under the list (the head carries "All classes", the reference)
-    if (staff && actions.onManageSections != null && hasSections) {
+    if (staff && actions.onManageSections != null && hasSections && kind == 'section') {
       children.add(Align(
         alignment: AlignmentDirectional.centerEnd,
         child: ParentComponent(
           featureKey: 'course.sections',
-          child: AppButton(label: _t('السكاشن', 'Sections'), icon: Icons.tune_rounded, onPressed: actions.onManageSections, variant: AppButtonVariant.ghost, size: AppButtonSize.sm),
+          child: _HeadLink(label: _t('السكاشن', 'Sections'), onPressed: actions.onManageSections),
         ),
       ));
     }
@@ -790,7 +854,7 @@ class CourseAppointmentsCard extends StatelessWidget {
       title: _t('المواعيد القادمة', 'Coming up'),
       actions: [
         if (actions.onAllSessions != null)
-          AppButton(label: _t('كل الحصص', 'All classes'), onPressed: actions.onAllSessions, variant: AppButtonVariant.ghost, size: AppButtonSize.sm),
+          _HeadLink(label: _t('كل الحصص', 'All classes'), onPressed: actions.onAllSessions),
       ],
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
@@ -910,7 +974,7 @@ class _ApptTile extends StatelessWidget {
   }
 }
 
-/// "حصتين سابقتين بدون مواد. الطلاب يرجعون لها وقت المراجعة." with "أضف المواد" (staff; the reference's warm callout).
+/// "حصتان بلا مواد. يعود إليها الطلاب وقت المراجعة." with "أضف المواد" (staff; the reference's warm callout).
 class _NoMaterialCallout extends StatelessWidget {
   const _NoMaterialCallout({required this.count, this.onAdd});
 
@@ -921,16 +985,16 @@ class _NoMaterialCallout extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = context.colors.kit.accent(AppAccent.sun);
     final text = countText(count,
-        ar1: 'حصة بدون مواد.', ar2: 'حصتين بدون مواد.', arFew: '{n} حصص بدون مواد.', arMany: '{n} حصة بدون مواد.',
+        ar1: 'حصة واحدة بلا مواد.', ar2: 'حصتان بلا مواد.', arFew: '{n} حصص بلا مواد.', arMany: '{n} حصة بلا مواد.',
         en1: '1 class has no material.', en: '{n} classes have no material.');
     return Container(
       padding: const EdgeInsets.all(AppSpace.sm),
       decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Row(children: [
         Icon(Icons.attach_file_rounded, size: AppIconSize.sm, color: tone.ink),
         const SizedBox(width: AppSpace.xs),
         Expanded(
-          child: Text('$text ${_t('الطلاب يرجعون لها وقت المراجعة.', 'Students come back to it when they revise.')}',
+          child: Text('$text ${_t('يعود إليها الطلاب وقت المراجعة.', 'Students come back to it when they revise.')}',
               style: AppType.meta(context).copyWith(color: tone.ink)),
         ),
         if (onAdd != null) ...[
@@ -940,7 +1004,7 @@ class _NoMaterialCallout extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: AppTile.wideTrailing + AppSpace.lg),
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: AppButton(label: _t('أضف المواد', 'Add material'), onPressed: onAdd, variant: AppButtonVariant.ghost, size: AppButtonSize.sm),
+              child: _HeadLink(label: _t('أضف المواد', 'Add material'), onPressed: onAdd),
             ),
           ),
         ],
@@ -964,7 +1028,7 @@ class CourseWeekCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final slots = page.week;
     final edit = staff && onEdit != null && page.weekSource == 'course'
-        ? [AppButton(label: slots.isEmpty ? _t('إنشاء', 'Create') : _t('تعديل', 'Edit'), onPressed: onEdit, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)]
+        ? [_HeadLink(label: slots.isEmpty ? _t('إنشاء', 'Create') : _t('تعديل', 'Edit'), onPressed: onEdit)]
         : const <Widget>[];
     if (slots.isEmpty) {
       return AppSectionCard(
@@ -1000,6 +1064,7 @@ class CourseWeekCard extends StatelessWidget {
             if (i > 0) const SizedBox(height: AppSpace.sm),
             _WeekRow(
               day: _dayName(s.day),
+              staff: staff,
               time: AppTime.clockRange(s.start, s.end),
               kind: kinds ? (s.isSection ? _groupLabel(page, s.groupNo) : _t('محاضرة', 'Lecture')) : null,
             ),
@@ -1034,14 +1099,39 @@ class CourseWeekCard extends StatelessWidget {
 /// One weekly time (Tea1Course): the day as a tinted pill at the start, the time at the end (the kind under it on a
 /// course with sections).
 class _WeekRow extends StatelessWidget {
-  const _WeekRow({required this.day, required this.time, this.kind});
+  const _WeekRow({required this.day, required this.time, this.kind, this.staff = false});
 
+  /// The teacher's card: a fixed day pill with the time right after it.
+
+  final bool staff;
   final String day, time;
   final String? kind;
 
   @override
   Widget build(BuildContext context) {
     final set = AppAreaScope.of(context);
+    if (staff) {
+      return Row(children: [
+        Container(
+          constraints: const BoxConstraints(minWidth: AppDashSize.avatar),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          child: Text(day, maxLines: 1, style: AppType.meta(context).copyWith(color: set.ink, fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Text.rich(
+            TextSpan(children: [
+              TextSpan(text: time, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600)),
+              if (kind != null) TextSpan(text: '  $kind', style: AppType.meta(context).copyWith(color: context.colors.textLight)),
+            ]),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ]);
+    }
     return Row(
       children: [
         Container(
@@ -1089,7 +1179,7 @@ class CourseExamsCard extends StatelessWidget {
             // "مركز الاختبارات" (the reference) where the head has room; "الكل" on a narrow card with large text
             Builder(builder: (context) {
               final room = MediaQuery.sizeOf(context).width / MediaQuery.textScalerOf(context).scale(1) >= AppWidth.chip * 2 + AppSpace.xxl;
-              return AppButton(label: room ? _t('مركز الاختبارات', 'Exams centre') : _t('الكل', 'All'), onPressed: onOpen, variant: AppButtonVariant.ghost, size: AppButtonSize.sm);
+              return _HeadLink(label: room ? _t('مركز الاختبارات', 'Exams centre') : _t('الكل', 'All'), onPressed: onOpen);
             }),
           ];
     final list = items;
@@ -1143,7 +1233,7 @@ class CourseExamsCard extends StatelessWidget {
             ],
           ),
         ),
-      if (e.upcoming.isEmpty) _Note(icon: Icons.event_available_rounded, text: _t('لا امتحانات قادمة.', 'No upcoming exams.')),
+      if (e.upcoming.isEmpty) _Note(icon: Icons.event_available_rounded, text: _t('لا اختبارات قادمة.', 'No upcoming exams.')),
       if (staff && (e.toGrade ?? 0) > 0)
         _Note(
           icon: Icons.grading_rounded,
@@ -1260,7 +1350,7 @@ class CourseRulesCard extends StatelessWidget {
     final c = context.colors;
     final r = rules;
     final edit = staff && onEdit != null
-        ? [AppButton(label: r.isEmpty ? _t('إضافة', 'Add') : _t('تعديل', 'Edit'), icon: r.isEmpty ? Icons.add_rounded : null, onPressed: onEdit, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)]
+        ? [_HeadLink(label: r.isEmpty ? _t('إضافة', 'Add') : _t('تعديل', 'Edit'), onPressed: onEdit)]
         : const <Widget>[];
     if (r.isEmpty) {
       return AppSectionCard(
@@ -1279,6 +1369,7 @@ class CourseRulesCard extends StatelessWidget {
         ),
       );
     }
+    if (staff) return AppSectionCard(title: _t('قواعد الدورة', 'Course rules'), actions: edit, child: _StaffRules(rules: r));
     final blocks = <Widget>[
       if (r.absenceLimit != null)
         _RuleBlock(
@@ -1382,6 +1473,79 @@ class CourseRulesCard extends StatelessWidget {
   }
 }
 
+/// The teacher's card (Tea1Course): the limit and the late policy as quiet tags, one thick grade bar and one line.
+class _StaffRules extends StatelessWidget {
+  const _StaffRules({required this.rules});
+
+  final CourseRules rules;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = rules;
+    final c = context.colors;
+    Widget tag(String text) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+          decoration: BoxDecoration(color: c.kit.well, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: c.textMedium)),
+        );
+    final line = AppType.meta(context).copyWith(color: c.textLight);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        if (r.absenceLimit != null) tag(_t('حد الغياب ${appNumber(r.absenceLimit!)}', 'Absence limit ${appNumber(r.absenceLimit!)}')),
+        if (r.latePolicy != null) tag(r.latePolicy!),
+      ]),
+      if (r.grades.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.sm),
+        CourseGradeBar(grades: r.grades),
+        const SizedBox(height: AppSpace.xs),
+        Text([for (final g in r.grades) '${g.label} ${appNumber(g.weight)}'].join(_t('، ', ', ')), style: line),
+      ],
+      if (r.items.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.xs),
+        Text(
+          countText(r.items.length, ar1: 'قاعدة واحدة مكتوبة', ar2: 'قاعدتان مكتوبتان', arFew: '{n} قواعد مكتوبة', arMany: '{n} قاعدة مكتوبة', en1: '1 written rule', en: '{n} written rules'),
+          style: line,
+        ),
+      ],
+    ]);
+  }
+}
+
+/// The grade parts' colours, in order: the role's own, then the kit's accents.
+Color courseGradeColor(BuildContext context, int i) {
+  final kit = context.colors.kit;
+  return switch (i % 5) {
+    0 => AppAreaScope.of(context).mark,
+    1 => kit.accent(AppAccent.sky).color,
+    2 => kit.accent(AppAccent.sun).color,
+    3 => kit.accent(AppAccent.mint).color,
+    _ => kit.accent(AppAccent.pink).color,
+  };
+}
+
+/// The grade breakdown as one thick bar (14 px in the reference).
+class CourseGradeBar extends StatelessWidget {
+  const CourseGradeBar({super.key, required this.grades});
+
+  final List<CourseGradePart> grades;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: ColoredBox(
+          color: context.colors.kit.track,
+          child: SizedBox(
+            height: AppSpace.sm + AppBorder.focus,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, g) in grades.indexed)
+                if (g.weight > 0) Expanded(flex: g.weight, child: ColoredBox(color: courseGradeColor(context, i))),
+              if (grades.fold(0, (s, g) => s + g.weight) < 100) Expanded(flex: 100 - grades.fold(0, (s, g) => s + g.weight), child: const SizedBox()),
+            ]),
+          ),
+        ),
+      );
+}
+
 class _RuleBlock extends StatelessWidget {
   const _RuleBlock({required this.icon, required this.title, this.child});
 
@@ -1427,7 +1591,7 @@ class CourseAttendanceCard extends StatelessWidget {
     final c = context.colors;
     final a = attendance;
     final rate = staff ? a?.rate : a?.myRate;
-    final open = onOpen == null ? const <Widget>[] : [AppButton(label: _t('افتح', 'Open'), onPressed: onOpen, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)];
+    final open = onOpen == null ? const <Widget>[] : [_HeadLink(label: _t('افتح', 'Open'), onPressed: onOpen)];
     if (rate == null) {
       return AppSectionCard(
         title: _t('الحضور', 'Attendance'),
@@ -1440,7 +1604,7 @@ class CourseAttendanceCard extends StatelessWidget {
     final ring = AppProgressRing(value: rate / 100, size: AppDashSize.ring + AppSpace.lg, stroke: AppSpace.xs + AppSpace.xxs, labelStyle: AppType.section(context));
     return AppSectionCard(
       title: _t('الحضور', 'Attendance'),
-      actions: onOpen == null ? const [] : [AppButton(label: MediaQuery.sizeOf(context).width < AppWidth.form.max ? _t('افتح', 'Open') : _t('افتح الحضور', 'Open attendance'), onPressed: onOpen, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)],
+      actions: onOpen == null ? const [] : [_HeadLink(label: MediaQuery.sizeOf(context).width < AppWidth.form.max ? _t('افتح', 'Open') : _t('افتح الحضور', 'Open attendance'), onPressed: onOpen)],
       // Tea1Course: the last sessions as bars beside the ring (the bars appear when the server sends them), the line under both
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1449,9 +1613,9 @@ class CourseAttendanceCard extends StatelessWidget {
             Align(alignment: AlignmentDirectional.centerStart, child: ring)
           else
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Expanded(child: _AttendanceBars(points: recent)),
-              const SizedBox(width: AppSpace.md),
               ring,
+              const SizedBox(width: AppSpace.md),
+              Expanded(child: _AttendanceBars(points: recent)),
             ]),
           const SizedBox(height: AppSpace.sm),
           Text(
@@ -1459,7 +1623,10 @@ class CourseAttendanceCard extends StatelessWidget {
                 ? ((a?.atRisk ?? 0) > 0
                     ? countText(a!.atRisk!, ar1: 'طالب واحد قريب من حد الغياب', ar2: 'طالبان قريبان من حد الغياب', arFew: '{n} طلاب قريبون من حد الغياب', arMany: '{n} طالبًا قريبًا من حد الغياب',
                         en1: '1 student near the absence limit', en: '{n} students near the absence limit')
-                    : _t('متوسط حضور الدورة', "The course's attendance rate"))
+                    : recent.isEmpty
+                        ? _t('متوسط حضور الدورة', "The course's attendance rate")
+                        : countText(recent.length, ar1: 'متوسط الحضور في آخر حصة', ar2: 'متوسط الحضور في آخر حصتين', arFew: 'متوسط الحضور في آخر {n} حصص', arMany: 'متوسط الحضور في آخر {n} حصة',
+                            en1: 'The average of the last class', en: 'The average of the last {n} classes'))
                 : _t('حضرت ${a?.attended ?? 0} من ${a?.expected ?? 0}', 'You attended ${a?.attended ?? 0} of ${a?.expected ?? 0}'),
             style: AppType.meta(context).copyWith(color: warn ? c.danger : c.textLight),
           ),
@@ -1524,7 +1691,7 @@ class CourseTeamCard extends StatelessWidget {
     ];
     return AppSectionCard(
       title: _t('الفريق', 'Team'),
-      actions: onOpen == null ? const [] : [AppButton(label: _t('فتح', 'Open'), onPressed: onOpen, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)],
+      actions: onOpen == null ? const [] : [_HeadLink(label: _t('فتح', 'Open'), onPressed: onOpen)],
       child: people.isEmpty
           ? _Note(icon: Icons.groups_rounded, text: _t('المحاضر فقط حتى الآن.', 'Only the teacher so far.'))
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: people),
@@ -1541,8 +1708,9 @@ class CourseReviewsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final star = AppAreaScope.of(context).role ? c.kit.accent(AppAccent.sun).color : c.accent2;
     final p = personal;
-    final open = onOpen == null ? const <Widget>[] : [AppButton(label: _t('الكل', 'All'), onPressed: onOpen, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)];
+    final open = onOpen == null ? const <Widget>[] : [_HeadLink(label: _t('الكل', 'All'), onPressed: onOpen)];
     if (p.reviews == 0 || p.rating == null) {
       return AppSectionCard(
         title: _t('التقييمات', 'Reviews'),
@@ -1558,7 +1726,12 @@ class CourseReviewsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Column(children: [
-            Text(p.rating!.toStringAsFixed(1), style: AppType.figure(context).copyWith(color: c.accent2)),
+            Text(appNumber(p.rating!, decimals: 1), style: AppType.display(context).copyWith(height: 1.2)),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              for (var i = 1; i <= 5; i++)
+                Icon(p.rating! >= i - .25 ? Icons.star_rounded : p.rating! >= i - .75 ? Icons.star_half_rounded : Icons.star_outline_rounded,
+                    size: AppIconSize.sm, color: star),
+            ]),
             Text(
               countText(p.reviews, ar1: 'تقييم واحد', ar2: 'تقييمان', arFew: '{n} تقييمات', arMany: '{n} تقييمًا', en1: '1 review', en: '{n} reviews'),
               style: AppType.meta(context).copyWith(color: c.textLight),
@@ -1575,13 +1748,13 @@ class CourseReviewsCard extends StatelessWidget {
                       width: AppSpace.xl,
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         Text(appNumber(5 - i), style: AppType.meta(context).copyWith(color: c.textLight)),
-                        Icon(Icons.star_rounded, size: AppIconSize.xs, color: c.accent2),
+                        Icon(Icons.star_rounded, size: AppIconSize.xs, color: star),
                       ]),
                     ),
-                    Expanded(child: CourseMeter(value: peak == 0 ? 0 : n / peak, color: c.accent2)),
+                    Expanded(child: CourseMeter(value: peak == 0 ? 0 : n / peak, color: star)),
                     SizedBox(
                       width: AppSpace.xl,
-                      child: Text('$n', textAlign: TextAlign.end, style: AppType.meta(context).copyWith(color: c.textLight)),
+                      child: Text(appNumber(n), textAlign: TextAlign.end, style: AppType.meta(context).copyWith(color: c.textLight)),
                     ),
                   ]),
                 ),
@@ -1606,12 +1779,12 @@ class CoursePathCard extends StatelessWidget {
     final c = context.colors;
     final ar = AppConfig.lang == 'ar';
     final edit = staff && onEdit != null
-        ? [AppButton(label: _t('تعديل المسار', 'Edit path'), onPressed: onEdit, variant: AppButtonVariant.ghost, size: AppButtonSize.sm)]
+        ? [_HeadLink(label: _t('تعديل المسار', 'Edit path'), onPressed: onEdit)]
         : const <Widget>[];
     // Tea1Course: this course (the selected chip), then each next course, a chevron between them
     Widget arrow() => Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textMedium);
     return AppSectionCard(
-      title: _t('بعد هالدورة', 'After this course'),
+      title: _t('بعد هذه الدورة', 'After this course'),
       actions: edit,
       child: path.isEmpty
           ? _Note(
@@ -1623,7 +1796,7 @@ class CoursePathCard extends StatelessWidget {
               runSpacing: AppSpace.sm,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                AppChip(label: _t('هذي الدورة', 'This course'), selected: true),
+                AppChip(label: _t('هذه الدورة', 'This course'), selected: true),
                 for (final s in path) ...[
                   arrow(),
                   AppChip(label: s.name(ar), onTap: onOpen == null ? null : () => onOpen!(s.id)),
@@ -1641,11 +1814,12 @@ class _AttendanceBars extends StatelessWidget {
 
   final List<CoursePageAttendancePoint> points;
 
-  static const double _max = AppDashSize.ring;
+  static const double _max = AppDashSize.disc;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final set = AppAreaScope.of(context);
     final shown = points.length > 6 ? points.sublist(points.length - 6) : points;
     return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
       for (final p in shown)
@@ -1656,9 +1830,12 @@ class _AttendanceBars extends StatelessWidget {
               label: '${AppTime.date(p.at, pattern: 'd MMM')} ${appPercent(p.rate)}',
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Container(
-                  width: AppSpace.xl,
+                  constraints: const BoxConstraints(maxWidth: AppSpace.xl),
                   height: (_max * (p.rate / 100).clamp(0.04, 1)).toDouble(),
-                  decoration: BoxDecoration(color: c.primaryLight, borderRadius: BorderRadius.circular(AppRadius.chip)),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [set.btnB, Color.lerp(set.btnB, c.cardBg, .45)!]),
+                    borderRadius: BorderRadius.circular(AppRadius.chip / 2),
+                  ),
                 ),
                 const SizedBox(height: AppSpace.xxs),
                 Text(AppTime.date(p.at, pattern: 'd/M'),

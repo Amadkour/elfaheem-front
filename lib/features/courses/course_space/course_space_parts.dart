@@ -41,6 +41,7 @@ import 'package:flutter_education_app/design/app_display.dart' show syncMotionLo
 import 'package:flutter_education_app/design/motion/motion_budget.dart' show ScreenLoop;
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeCard;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/utils/helpers.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
@@ -1086,22 +1087,45 @@ class CourseSpaceTabBar extends StatelessWidget {
     return (16 + 3 + _rowPad.vertical + (line < 20 ? 20 : line)).ceilToDouble();
   }
 
+  /// The floating pill row: 8 around, 6 inside, tabs 40 high (a larger text grows them).
+  static double _pillTab(BuildContext context) {
+    final line = MediaQuery.textScalerOf(context).scale(_labelStyle(context, stacked: false).fontSize ?? 13) * 1.45 + AppSpace.xs;
+    return line < AppIconSize.hero ? AppIconSize.hero : line.ceilToDouble();
+  }
+
+  static const double _pillPad = 6;
+
+  static double pillHeight(BuildContext context) => _pillTab(context) + _pillPad * 2 + AppSpace.xs * 2;
+
+  /// How far the teacher's hero runs on under the pill row (and a little under the first cards).
+  static double pillTail(BuildContext context) => pillHeight(context) + AppSpace.sm;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final visible = _visible(tabs);
+    if (pill) {
+      final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+      final radius = BorderRadius.circular(wide ? AppRadius.cardWide : AppRadius.tile);
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: kCourseGutter, vertical: AppSpace.xs),
+        child: Container(
+          decoration: BoxDecoration(color: c.cardBg, borderRadius: radius, boxShadow: AppShadow.card(context)),
+          padding: const EdgeInsets.all(_pillPad),
+          clipBehavior: Clip.antiAlias,
+          alignment: AlignmentDirectional.centerStart,
+          child: _ScrollingTabs(active: active, children: {
+            for (final t in visible)
+              t.id: SizedBox(height: _pillTab(context), child: _TabPill(tab: t, active: t.id == active, pill: true, onTap: () => onTab(t.id))),
+          }),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.xs, kCourseGutter, AppSpace.xs),
       child: DecoratedBox(
-        // the warm hairline the open tab's rule sits on (the pill row: a rounded card)
-        decoration: pill
-            ? BoxDecoration(
-                color: c.cardBg,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                border: Border.all(color: c.divider, width: AppBorder.hairline),
-                boxShadow: AppShadow.card(context),
-              )
-            : BoxDecoration(border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
+        // the warm hairline the open tab's rule sits on
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(3, 3, 3, 0),
           child: LayoutBuilder(
@@ -1112,7 +1136,7 @@ class CourseSpaceTabBar extends StatelessWidget {
                   (box.maxWidth / visible.length >= _rowW &&
                       !visible.any((t) => _rowNeed(context, t) > box.maxWidth / visible.length));
               Widget item(CourseSpaceTab t) =>
-                  _TabPill(tab: t, active: t.id == active, stacked: stacked, pill: pill, onTap: () => onTab(t.id));
+                  _TabPill(tab: t, active: t.id == active, stacked: stacked, onTap: () => onTab(t.id));
               if (fits) {
                 return Row(children: [for (final t in visible) Expanded(child: item(t))]);
               }
@@ -1223,8 +1247,9 @@ class _TabPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final fg = pill && active ? appInkOnFill(context, c.primary) : active ? c.textDark : c.textMedium;
-    final iconColor = pill && active ? appInkOnFill(context, c.primary) : active ? c.textDark : c.textLight;
+    final set = AppAreaScope.of(context);
+    final fg = pill && active ? set.btnFg : active ? c.textDark : c.textMedium;
+    final iconColor = pill ? fg : active ? c.textDark : c.textLight;
     final count = tab.count != null && tab.count! > 0
         ? (tab.alert && pill
               ? Container(
@@ -1255,7 +1280,7 @@ class _TabPill extends StatelessWidget {
       tab.label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: CourseSpaceTabBar._labelStyle(context, stacked: stacked, active: active).copyWith(color: fg),
+      style: CourseSpaceTabBar._labelStyle(context, stacked: stacked, active: active).copyWith(color: fg, fontWeight: pill ? FontWeight.w700 : null),
     );
     final Widget content = stacked
         ? Column(
@@ -1294,13 +1319,17 @@ class _TabPill extends StatelessWidget {
       button: true,
       child: InkWell(
         onTap: onTap,
-        borderRadius: pill ? BorderRadius.circular(AppRadius.pill) : const BorderRadius.vertical(top: Radius.circular(AppRadius.chip)),
+        borderRadius: pill ? BorderRadius.circular(AppRadius.nav) : const BorderRadius.vertical(top: Radius.circular(AppRadius.chip)),
         child: AnimatedContainer(
           duration: motion.base,
           curve: AppEase.out,
-          padding: stacked ? CourseSpaceTabBar._stackPad : CourseSpaceTabBar._rowPad,
+          padding: pill ? const EdgeInsets.symmetric(horizontal: AppSpace.sm) : stacked ? CourseSpaceTabBar._stackPad : CourseSpaceTabBar._rowPad,
           decoration: pill
-              ? BoxDecoration(color: active ? c.primaryFill : null, borderRadius: BorderRadius.circular(AppRadius.pill))
+              ? BoxDecoration(
+                  gradient: active ? set.button : null,
+                  borderRadius: BorderRadius.circular(AppRadius.nav),
+                  boxShadow: active ? AppElevation.of(context, 1) : null,
+                )
               : null,
           foregroundDecoration: pill
               ? null

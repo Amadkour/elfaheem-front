@@ -4,6 +4,7 @@
 // repeating meeting. Laid out at 320x640 and 1400x900, ar + en, textScaler 1.3.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_teacher_sessions.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_series_block.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_sessions.dart';
 import 'package:flutter_education_app/features/guest/guest_live_api.dart';
@@ -35,25 +36,28 @@ Map<String, dynamic> _series({bool owner = true, String mode = 'online', bool li
 void main() {
   setUp(() => AppConfig.lang = 'en');
 
-  group('CourseMeetingActions', () {
-    testWidgets('both actions; a null callback hides its button; both null draw nothing', (tester) async {
+  group('CtSessionsCard', () {
+    Widget card({VoidCallback? now, VoidCallback? repeat, bool starting = false}) =>
+        SingleChildScrollView(child: CtSessionsCard(count: 12, onAdd: () {}, onMeetNow: now, onRepeating: repeat, starting: starting, child: const SizedBox(height: 40)));
+
+    testWidgets('meet now and repeating call back; a null callback hides its button', (tester) async {
       var now = 0, repeat = 0;
-      await tester.pumpWidget(layoutHost(CourseMeetingActions(onMeetNow: () => now++, onRepeating: () => repeat++)));
+      await tester.pumpWidget(layoutHost(card(now: () => now++, repeat: () => repeat++)));
       await tester.tap(find.byKey(const ValueKey('course_sessions.meet_now')));
       await tester.tap(find.byKey(const ValueKey('course_sessions.repeating_meeting')));
       expect((now, repeat), (1, 1));
 
-      await tester.pumpWidget(layoutHost(CourseMeetingActions(onMeetNow: null, onRepeating: () {})));
+      await tester.pumpWidget(layoutHost(card(repeat: () {})));
       expect(find.byKey(const ValueKey('course_sessions.meet_now')), findsNothing);
       expect(find.byKey(const ValueKey('course_sessions.repeating_meeting')), findsOneWidget);
 
-      await tester.pumpWidget(layoutHost(const CourseMeetingActions(onMeetNow: null, onRepeating: null)));
-      expect(find.byKey(const ValueKey('course_sessions.meetings')), findsNothing);
+      await tester.pumpWidget(layoutHost(card()));
+      expect(find.byKey(const ValueKey('course_sessions.repeating_meeting')), findsNothing);
     });
 
     testWidgets('no layout errors', (tester) async {
-      await expectNoLayoutErrors(tester, () => CourseMeetingActions(onMeetNow: () {}, onRepeating: () {}));
-      await expectNoLayoutErrors(tester, () => CourseMeetingActions(onMeetNow: () {}, onRepeating: () {}, starting: true));
+      await expectNoLayoutErrors(tester, () => card(now: () {}, repeat: () {}));
+      await expectNoLayoutErrors(tester, () => card(now: () {}, repeat: () {}, starting: true));
     });
   });
 

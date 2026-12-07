@@ -5,7 +5,7 @@
 //
 //   student   the path (what they took before · You are here · the next courses in order with their
 //             prerequisites) · "Enroll in the whole path" · the teacher's own picks, as a list of their own
-//   teacher   "Edit path" (roadmap_editor.dart) · the same path with drafts marked · an empty state that invites
+//   teacher   the path edited in place (roadmap_editor.dart); without the right to edit, or on a shared link, "Edit path" · the same path with drafts marked · an empty state that invites
 //             them to add the next courses
 //
 // Loaded when the tab is first built (GET /api/v1/roadmap/courses/{id}); [RoadmapTabContent] draws plain values.
@@ -110,6 +110,8 @@ class _CourseRoadmapBodyState extends State<CourseRoadmapBody> {
     }
   }
 
+  void _share() => shareAppLink(context, AppLink.roadmap(widget.courseId), title: _r?.course.name ?? '', subtitle: t('مسار تعلّم', 'Learning path'));
+
   Future<void> _edit() async {
     final r = _r;
     if (r == null) return;
@@ -127,14 +129,23 @@ class _CourseRoadmapBodyState extends State<CourseRoadmapBody> {
         title: t('المسار للحسابات الشخصية', 'Paths are for personal accounts'),
         message: t('لا يظهر المسار في حسابات المؤسسات ولا في مقرراتها.', 'Organization accounts and courses have no path.'),
       );
+    } else if (r != null && widget.staff && r.canEdit) {
+      // the teacher's own page edits the path in place (Tea1Class ?screen=path)
+      child = RoadmapEditorSheet(
+        inline: true,
+        courseId: widget.courseId,
+        roadmap: r,
+        api: widget.api,
+        onShare: roadmapOff(kShareLinksKey) ? null : _share,
+        onSaved: (saved) => setState(() => _r = saved),
+      );
     } else if (r != null) {
       child = RoadmapTabContent(
         roadmap: r,
         // the owner opening the public page (a share link) still gets the owner's path: their words, drafts, Edit
         staff: widget.staff || r.canEdit,
         onEdit: r.canEdit ? _edit : null,
-        onShare: () => shareAppLink(context, AppLink.roadmap(widget.courseId),
-            title: r.course.name, subtitle: t('مسار تعلم', 'Learning path')),
+        onShare: _share,
         onOpenCourse: widget.onOpenCourse,
         onEnrollAll: widget.onEnrollAll,
         teacherPicks: widget.teacherPicks,

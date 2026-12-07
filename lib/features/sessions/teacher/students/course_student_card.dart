@@ -9,19 +9,14 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/sessions/teacher/students/course_student_provider.dart';
-
-/// The progress tone: emerald when done or near, the brand on the way, amber when behind.
-Color courseStudentTone(BuildContext context, EnrolledStudent s) {
-  final c = context.colors;
-  if (s.state == 'completed' || s.progressPercentage >= 80) return c.success;
-  if (s.atRisk || s.progressPercentage < 40) return c.warning;
-  return c.primary;
-}
 
 class CourseStudentCard extends StatelessWidget {
   const CourseStudentCard({
@@ -36,7 +31,11 @@ class CourseStudentCard extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.onNudge,
+    this.onCheck,
   });
+
+  /// Ticks the student (the box in the card's corner); null: no box.
+  final VoidCallback? onCheck;
 
   final EnrolledStudent student;
   final DateTime now;
@@ -60,91 +59,149 @@ class CourseStudentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final kit = c.kit;
     final s = student;
-    final tone = courseStudentTone(context, s);
-    final meta = AppType.meta(context);
+    final set = AppAreaScope.of(context);
+    final warm = kit.accent(AppAccent.sun);
+    final done = s.state == 'completed';
+    final low = !done && (s.atRisk || s.progressPercentage < 40);
+    final meta = AppType.meta(context).copyWith(color: c.textLight);
     final lit = selected || checked;
     final facts = <String>[
       lastActiveText(s.lastActiveAt, now),
       if (lessonsText(s.lessonsDone, s.lessonsTotal).isNotEmpty) lessonsText(s.lessonsDone, s.lessonsTotal),
-      if (s.examAvg != null) t('الاختبارات ${s.examAvg!.round()}٪', 'Exams ${s.examAvg!.round()}%'),
+      if (s.examAvg != null) t('الاختبارات ${appPercent(s.examAvg!.round())}', 'Exams ${s.examAvg!.round()}%'),
     ];
+    final reason = s.atRisk && s.risk != null ? riskText(s.risk!) : null;
+    final bell = showNudge && !selecting;
+    final radius = BorderRadius.circular(AppRadius.nav + AppSpace.xxs);
     return AppPressScale(
-      child: Material(
-        color: lit ? Color.alphaBlend(c.primaryTint, c.cardBg) : c.cardBg,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.cardAll,
-          side: BorderSide(color: lit ? c.primary : c.divider, width: lit ? AppBorder.strong : AppBorder.hairline),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: lit ? [BoxShadow(color: set.mark.withValues(alpha: .14), spreadRadius: AppSpace.xxs)] : null,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: ValueKey('md.course_student.${s.id}'),
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.sm),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (selecting)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
-                  child: Icon(
-                    checked ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                    size: AppIconSize.md,
-                    color: checked ? c.primary : c.textLight,
-                    semanticLabel: checked ? t('محدد', 'Selected') : t('غير محدد', 'Not selected'),
-                  ),
-                ),
-              AppAvatar(name: s.name, url: s.imageUrl, size: 44),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                    Expanded(
-                      child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-                    ),
-                    const SizedBox(width: AppSpace.xs),
-                    Text(
-                      '${s.progressPercentage.round()}%',
-                      style: AppType.label(context).copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: appInk(context, tone),
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ]),
-                  if (s.username != null && s.username!.isNotEmpty)
-                    Text('@${s.username}', maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: meta),
-                  const SizedBox(height: AppSpace.xxs),
-                  Semantics(
-                    label: t('التقدم', 'Progress'),
-                    value: '${s.progressPercentage.round()}%',
-                    child: ExcludeSemantics(child: AppProgressBar(value: s.progressPercentage, color: tone, height: 6, marker: classAverage)),
-                  ),
-                  Text(facts.join('  ·  '), maxLines: 2, overflow: TextOverflow.ellipsis, style: meta.copyWith(color: c.textMedium)),
-                  if (s.atRisk && s.risk != null || s.lastNudgedAt != null || s.state == 'completed') ...[
-                    const SizedBox(height: AppSpace.xs),
-                    Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-                      if (s.state == 'completed') AppTag(t('أكمل المقرر', 'Completed'), c.success, icon: Icons.task_alt_rounded),
-                      if (s.atRisk && s.risk != null) AppTag(riskText(s.risk!), c.warning, icon: Icons.error_outline_rounded),
-                      if (s.lastNudgedAt != null) AppTag(nudgedText(s.lastNudgedAt!, now), c.primary, icon: Icons.notifications_none_rounded),
+        child: Material(
+          color: s.atRisk ? Color.alphaBlend(warm.tint.withValues(alpha: .28), c.cardBg) : c.cardBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(color: lit ? set.mark : kit.line, width: AppBorder.strong),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: ValueKey('md.course_student.${s.id}'),
+            onTap: onTap,
+            onLongPress: onLongPress,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.sm),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  AppAvatar(name: s.name, url: s.imageUrl, size: 44),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+                      Text(facts.join(t('، ', ', ')), maxLines: 2, overflow: TextOverflow.ellipsis, style: meta),
                     ]),
-                  ],
+                  ),
+                  const SizedBox(width: AppSpace.xs),
+                  Text(appPercent(s.progressPercentage.round()), style: AppType.tileTitle(context).copyWith(color: low ? kit.error.ink : c.textDark)),
+                  if (onCheck != null || selecting) ...[const SizedBox(width: AppSpace.xs), _check(context, set)],
                 ]),
-              ),
-              if (showNudge && !selecting) ...[
-                const SizedBox(width: AppSpace.xxs),
-                AppIconButton(
-                  key: ValueKey('course_student.nudge.${s.id}'),
-                  icon: Icons.notifications_active_outlined,
-                  tooltip: t('تذكير ${s.name}', 'Nudge ${s.name}'),
-                  variant: AppIconButtonVariant.tonal,
-                  onPressed: onNudge,
+                AppSpace.gapSm,
+                Semantics(
+                  label: t('التقدّم', 'Progress'),
+                  value: '${s.progressPercentage.round()}%',
+                  child: ExcludeSemantics(child: CourseStudentBar(value: s.progressPercentage, average: classAverage, low: low)),
                 ),
-              ],
-            ]),
+                if (reason != null || s.lastNudgedAt != null || done || bell) ...[
+                  AppSpace.gapXs,
+                  Row(children: [
+                    Expanded(
+                      child: Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                        if (done) ClTag(t('أتمّ الدورة', 'Completed'), kit.ok, icon: Icons.task_alt_rounded),
+                        if (reason != null)
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.error_outline_rounded, size: AppIconSize.sm, color: kit.warmTone.ink),
+                            const SizedBox(width: AppSpace.xxs),
+                            Flexible(child: Text(reason, maxLines: 2, overflow: TextOverflow.ellipsis, style: meta.copyWith(color: kit.warmTone.ink, fontWeight: FontWeight.w700))),
+                          ]),
+                        if (s.lastNudgedAt != null) Text(nudgedText(s.lastNudgedAt!, now), style: meta),
+                      ]),
+                    ),
+                    if (bell)
+                      AppIconButton(
+                        key: ValueKey('course_student.nudge.${s.id}'),
+                        icon: Icons.notifications_none_rounded,
+                        tooltip: t('تذكير ${s.name}', 'Nudge ${s.name}'),
+                        onPressed: onNudge,
+                      ),
+                  ]),
+                ],
+              ]),
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _check(BuildContext context, KitSet set) {
+    final c = context.colors;
+    return Semantics(
+      checked: checked,
+      label: checked ? t('محدد', 'Selected') : t('غير محدد', 'Not selected'),
+      child: GestureDetector(
+        key: ValueKey('course_student.check.${student.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onCheck,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: AppSpace.xs, bottom: AppSpace.xs),
+          child: Container(
+            width: AppIconSize.lg - AppBorder.focus,
+            height: AppIconSize.lg - AppBorder.focus,
+            decoration: BoxDecoration(
+              color: checked ? set.mark : c.cardBg,
+              borderRadius: BorderRadius.circular(AppSpace.xs),
+              border: Border.all(color: checked ? set.mark : c.kit.fieldEdge, width: AppBorder.focus),
+            ),
+            child: checked ? Icon(Icons.check_rounded, size: AppIconSize.xs, color: set.btnFg) : null,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A student's progress beside the class's: the gradient fill and the class average as a dark tick across it.
+class CourseStudentBar extends StatelessWidget {
+  const CourseStudentBar({super.key, required this.value, this.average, this.low = false});
+
+  final double value;
+  final double? average;
+  final bool low;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final colors = low ? [c.kit.error.color, c.kit.accent(AppAccent.sun).color] : [set.btnA, set.btnB];
+    Widget tube({Color? color, Gradient? gradient}) =>
+        Container(height: AppSpace.xs, decoration: BoxDecoration(color: color, gradient: gradient, borderRadius: BorderRadius.circular(AppRadius.pill)));
+    return SizedBox(
+      height: AppSpace.md,
+      child: Stack(alignment: AlignmentDirectional.centerStart, children: [
+        tube(color: c.kit.track),
+        FractionallySizedBox(
+          widthFactor: value.clamp(0, 100) / 100,
+          child: tube(gradient: LinearGradient(begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd, colors: colors)),
+        ),
+        if (average != null)
+          Align(
+            alignment: AlignmentDirectional(average!.clamp(0, 100) / 50 - 1, 0),
+            child: SizedBox(width: AppBorder.focus, height: AppSpace.md, child: ColoredBox(color: c.textDark)),
+          ),
+      ]),
     );
   }
 }

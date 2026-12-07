@@ -11,6 +11,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -28,13 +32,14 @@ Future<void> openNudgeSheet(
   final ready = allLow ? const <EnrolledStudent>[] : [for (final s in targets) if (s.canNudge) s];
   final count = allLow ? provider.summary.lowNudgeable : ready.length;
   if (count == 0) {
-    showAppNotice(t('تم تذكيرهم خلال آخر 24 ساعة. يمكنك التذكير مرة أخرى لاحقًا.', 'Already nudged in the last 24 h. You can nudge again later.'));
+    showAppNotice(t('تم تذكيرهم خلال آخر ٢٤ ساعة. يمكنك التذكير مرة أخرى لاحقًا.', 'Already nudged in the last 24 h. You can nudge again later.'));
     return;
   }
   final withParent = allLow ? provider.summary.lowWithParent : ready.where((s) => s.parentCount > 0).length;
   await showAppSheet<void>(
     context,
-    (ctx) => NudgeComposer(
+    (ctx) => T2Scope(
+        child: NudgeComposer(
       students: count,
       withParent: withParent,
       skipped: allLow ? 0 : targets.length - ready.length,
@@ -51,13 +56,13 @@ Future<void> openNudgeSheet(
           final ex = ApiException.from(e);
           showAppNotice(
               ex.code == 'nudged_recently'
-                  ? t('تم تذكيرهم خلال آخر 24 ساعة. يمكنك التذكير مرة أخرى لاحقًا.', 'Already nudged in the last 24 h. You can nudge again later.')
+                  ? t('تم تذكيرهم خلال آخر ٢٤ ساعة. يمكنك التذكير مرة أخرى لاحقًا.', 'Already nudged in the last 24 h. You can nudge again later.')
                   : ex.message,
               error: true);
           return false;
         }
       },
-    ),
+    )),
   );
 }
 
@@ -146,7 +151,7 @@ class _NudgeComposerState extends State<NudgeComposer> {
   List<InlineSpan> _previewSpans(BuildContext context, String message) {
     final c = context.colors;
     final style = AppType.body(context).copyWith(color: c.textMedium);
-    final mark = style.copyWith(color: appInk(context, c.primary), backgroundColor: c.primaryTint, fontWeight: FontWeight.w600);
+    final mark = style.copyWith(color: AppAreaScope.of(context).ink, backgroundColor: AppAreaScope.of(context).tint, fontWeight: FontWeight.w600);
     final first = widget.previewName.trim().split(RegExp(r'\s+')).first;
     return [
       TextSpan(
@@ -171,98 +176,100 @@ class _NudgeComposerState extends State<NudgeComposer> {
         ? t('لا يوجد ولي أمر مرتبط', 'No linked parent')
         : widget.students == 1
             ? t('لديه ولي أمر مرتبط', 'Has a linked parent')
-            : t('${widget.withParent} من ${widget.students} مربوطين بولي أمر', '${widget.withParent} of ${widget.students} have a linked parent');
+            : t('${appNumber(widget.withParent)} من ${appNumber(widget.students)} مرتبطون بولي أمر', '${widget.withParent} of ${widget.students} have a linked parent');
     final previewOf = widget.singleName ?? widget.previewName;
-    return AppSheetContent(
+    final set = AppAreaScope.of(context);
+    return ClSheet(
       title: _title,
-      icon: Icons.notifications_active_outlined,
       subtitle: widget.courseName,
+      footer: [
+        AppButton.primary(
+          key: const ValueKey('nudge.send'),
+          label: widget.students > 1 ? t('إرسال التذكير (${appNumber(widget.students)})', 'Send nudge (${widget.students})') : t('إرسال التذكير', 'Send nudge'),
+          icon: Icons.send_rounded,
+          expand: true,
+          busy: _busy,
+          onPressed: _send,
+        ),
+        AppButton.secondary(label: t('إلغاء', 'Cancel'), onPressed: _busy ? null : () => Navigator.of(context).maybePop()),
+      ],
       children: [
-        if (widget.skipped > 0) ...[
-          AppBanner(
-            icon: Icons.info_outline_rounded,
-            color: c.warning,
-            text: countText(widget.skipped,
-                ar1: 'سيتم تخطي طالب واحد تم تذكيره مؤخرًا.', ar2: 'سيتم تخطي طالبين تم تذكيرهما مؤخرًا.',
-                arFew: 'سيتم تخطي {n} طلاب تم تذكيرهم مؤخرًا.', arMany: 'سيتم تخطي {n} طالبًا تم تذكيرهم مؤخرًا.',
-                en1: '1 student nudged recently will be skipped.', en: '{n} students nudged recently will be skipped.'),
-          ),
-          AppSpace.gapSm,
-        ],
         AppField(
           key: const ValueKey('nudge.message'),
           controller: _text,
           label: t('الرسالة', 'Message'),
           maxLines: 4,
           maxLength: 500,
-          helper: t('يصلهم إشعار داخل التطبيق وتنبيه على الهاتف. تذكير واحد لكل طالب كل ${widget.cooldownHours} ساعة.',
+          helper: t('يصلهم إشعار داخل التطبيق وتنبيه على الهاتف، بحد تذكير واحد لكل طالب كل ${appNumber(widget.cooldownHours)} ساعة.',
               'They get an in-app notification and a push. One nudge per student every ${widget.cooldownHours} h.'),
         ),
         AppSpace.gapXs,
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          AppChoiceChip(label: '{name}', selected: false, onTap: () => _insert('{name}')),
-          AppChoiceChip(label: '{course}', selected: false, onTap: () => _insert('{course}')),
-          AppButton.ghost(
-            key: const ValueKey('nudge.reset'),
-            label: t('رجّع النص المقترح', 'Use the suggested text'),
-            icon: Icons.undo_rounded,
-            size: AppButtonSize.sm,
-            onPressed: message == nudgeTemplate().trim() ? null : () => _text.text = nudgeTemplate(),
-          ),
-        ]),
-        AppSpace.gapSm,
+        Wrap(
+          spacing: AppSpace.xs,
+          runSpacing: AppSpace.xs,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              for (final (i, k) in const ['{name}', '{course}'].indexed) ...[
+                if (i > 0) AppSpace.gapXs,
+                Material(
+                  color: set.tint,
+                  shape: const StadiumBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => _insert(k),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                      child: Text(k, textDirection: TextDirection.ltr, style: AppType.label(context).copyWith(color: set.ink, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ),
+              ],
+            ]),
+            ClLink(
+              key: const ValueKey('nudge.reset'),
+              label: t('استعادة النص المقترح', 'Use the suggested text'),
+              onPressed: message == nudgeTemplate().trim() ? null : () => _text.text = nudgeTemplate(),
+            ),
+          ],
+        ),
+        AppSpace.gapMd,
         Text(t('معاينة لـ $previewOf', 'Preview for $previewOf'), style: AppType.label(context)),
         AppSpace.gapXs,
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
-            color: Color.alphaBlend(c.blockSky, c.cardBg),
-            borderRadius: AppRadius.cardAll,
-            border: Border.all(color: c.divider, width: AppBorder.hairline),
+            color: c.kit.well,
+            borderRadius: BorderRadius.circular(AppRadius.nav),
+            border: Border.all(color: c.kit.line, width: AppBorder.strong),
           ),
           child: Text.rich(TextSpan(
             children: _previewSpans(context, message.isEmpty ? nudgeTemplate() : message),
           )),
         ),
         AppSpace.gapSm,
-        Container(
-          decoration: BoxDecoration(
-            color: c.cardBg,
-            borderRadius: AppRadius.cardAll,
-            border: Border.all(color: c.divider, width: AppBorder.hairline),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-          child: AppSwitchTile(
+        ClSettingsBox(children: [
+          AppSwitchTile(
             key: const ValueKey('nudge.parents'),
-            title: t('بلّغ ولي الأمر بعد', 'Also notify the parent'),
+            title: t('إبلاغ ولي الأمر أيضًا', 'Also notify the parent'),
             subtitle: parentsLine,
             value: parentsOn,
             onChanged: widget.withParent == 0 ? null : (v) => setState(() => _parents = v),
           ),
-        ),
-        AppSpace.gapMd,
-        Row(children: [
-          Expanded(
-            child: AppButton.secondary(
-              label: t('إلغاء', 'Cancel'),
-              expand: true,
-              onPressed: _busy ? null : () => Navigator.of(context).maybePop(),
-            ),
-          ),
-          AppSpace.gapSm,
-          Expanded(
-            flex: 2,
-            child: AppButton.primary(
-              key: const ValueKey('nudge.send'),
-              label: widget.students > 1 ? t('أرسل التذكير (${widget.students})', 'Send nudge (${widget.students})') : t('أرسل التذكير', 'Send nudge'),
-              icon: Icons.send_rounded,
-              expand: true,
-              busy: _busy,
-              onPressed: _send,
-            ),
-          ),
         ]),
+        if (widget.skipped > 0) ...[
+          AppSpace.gapSm,
+          ClCallout(
+            icon: Icons.info_outline_rounded,
+            accent: AppAccent.sun,
+            text: countText(widget.skipped,
+                ar1: 'سيتم تخطي طالب واحد تم تذكيره مؤخرًا.', ar2: 'سيتم تخطي طالبين تم تذكيرهما مؤخرًا.',
+                arFew: 'سيتم تخطي {n} طلاب تم تذكيرهم مؤخرًا.', arMany: 'سيتم تخطي {n} طالبًا تم تذكيرهم مؤخرًا.',
+                en1: '1 student nudged recently will be skipped.', en: '{n} students nudged recently will be skipped.'),
+          ),
+        ],
       ],
     );
   }

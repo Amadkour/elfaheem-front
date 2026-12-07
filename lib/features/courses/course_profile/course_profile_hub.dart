@@ -45,6 +45,7 @@ import 'package:flutter_education_app/features/courses/course_profile/course_pro
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_models.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_parts.dart';
 import 'package:flutter_education_app/features/store/store_shelf.dart' show CourseBookShelf;
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_attendance.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_screen.dart' show CourseProfileScreen, cpErrorMessage;
 
 /// Tab ids the profile adds to the course page.
@@ -265,7 +266,7 @@ List<CourseSpaceTab> courseProfileTabs({
       CourseSpaceTab(
         id: kCpTabAnnouncements,
         label: t('الإعلانات', 'Announcements'),
-        icon: Icons.campaign_rounded,
+        icon: staff ? Icons.campaign_outlined : Icons.campaign_rounded,
         count: hub.unread > 0 ? hub.unread : null,
         alert: true,
         builder: (_) => CourseProfileTabBody(
@@ -303,41 +304,24 @@ List<CourseSpaceTab> courseProfileTabs({
       CourseSpaceTab(
         id: kCpTabClass,
         label: t('الحضور', 'Attendance'),
-        icon: Icons.how_to_reg_rounded,
+        icon: staff ? Icons.fact_check_outlined : Icons.how_to_reg_rounded,
         builder: (_) => CourseProfileTabBody(
           hub: hub,
-          builder: (p) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              CpOverviewTab(profile: p, onOpenTab: open, onChanged: hub.load, merged: true),
-              if (p.caps.viewAttendance) ...[
-                AppSectionTitle(t('سجل الحضور', 'Attendance')),
-                const SizedBox(height: 8),
-                CpAttendanceTab(profile: p, onChanged: hub.load),
-              ],
-              if (p.certificates.isNotEmpty || p.caps.manageCertificates) ...[
-                const SizedBox(height: 12),
-                AppSectionTitle(t('الشهادات', 'Certificates'),
-                    subtitle: t('عن أي جزء تُمنح وكيف تُرسل', 'What each certifies and how it is sent')),
-                const SizedBox(height: 8),
-                CpCertificatesTab(profile: p, onChanged: hub.load),
-              ],
-            ],
-          ),
+          builder: (p) => ClassAttendancePage(profile: p, onChanged: hub.load),
         ),
       ),
     if (showTeam || forced == kCpTabTeam)
       CourseSpaceTab(
         id: kCpTabTeam,
         label: t('الفريق', 'Team'),
-        icon: Icons.groups_2_rounded,
+        icon: staff ? Icons.school_outlined : Icons.groups_2_rounded,
         builder: (_) => CourseProfileTabBody(hub: hub, builder: (p) => CpTeamTab(profile: p, onChanged: hub.load)),
       ),
     if (showArchive || forced == kCpTabArchive)
       CourseSpaceTab(
         id: kCpTabArchive,
         label: t('الأرشيف', 'Archive'),
-        icon: Icons.inventory_2_rounded,
+        icon: staff ? Icons.archive_outlined : Icons.inventory_2_rounded,
         builder: (_) => CourseProfileTabBody(hub: hub, builder: (p) => CpArchiveTab(profile: p, onChanged: hub.load)),
       ),
   ];
@@ -640,10 +624,11 @@ CourseSpaceTab courseOverviewTab({
   required CourseProfileHub hub,
   required bool staff,
   required CourseOverviewActions Function(CourseProfile p) actions,
+  List<Widget> Function(CourseProfile p)? lead,
 }) => CourseSpaceTab(
   id: kCpTabOverview,
   label: t('نظرة عامة', 'Overview'),
-  icon: Icons.space_dashboard_rounded,
+  icon: staff ? Icons.home_outlined : Icons.space_dashboard_rounded,
   builder: (_) => CourseProfileTabBody(
     hub: hub,
     builder: (p) {
@@ -662,6 +647,7 @@ CourseSpaceTab courseOverviewTab({
         staff: staff,
         sessions: courseApptRows(p),
         actions: actions(p),
+        lead: lead?.call(p) ?? const [],
         // the teacher's books for this course (D-1925): loaded here, nothing drawn until there is one
         shelf: CourseBookShelf(courseId: hub.courseId, padding: const EdgeInsets.only(top: AppSpace.md)),
         padding: EdgeInsets.zero,

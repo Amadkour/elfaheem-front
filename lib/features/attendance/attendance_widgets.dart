@@ -1018,7 +1018,7 @@ class _CodeDisplay extends StatelessWidget {
     final c = context.colors;
     final rot = p.window?.rotationSeconds ?? 45;
     final code = p.code?.code ?? '------';
-    final grouped = p.usesCode ? '${code.substring(0, 3)} ${code.substring(3)}' : '';
+    final grouped = p.usesCode ? '${code.substring(0, 3)}\u200E \u200E${code.substring(3)}' : '';
     final active = p.isOpen;
     final present = p.code?.presentCount ?? 0;
 
