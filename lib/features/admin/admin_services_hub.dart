@@ -76,6 +76,9 @@ import 'governance/gov_api.dart' show kCertQueueKey;
 import 'help/admin_help_page.dart' show AdminHelpPage;
 import 'package:flutter_education_app/features/profile/teacher/switch_device_requests/teacher_device_requests_screen.dart' show TeacherDeviceRequestsScreen;
 import 'admin_recents.dart';
+import 'admin_users_page.dart' show AdminUsersPage;
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
+import 'adm_hub.dart';
 import 'adm_kit.dart';
 import 'sup/sup_kit.dart';
 import 'consoles/admin_booking_page.dart' show AdminBookingPage, kAdminBookingKey;
@@ -1060,33 +1063,64 @@ class AdminServicesHub extends StatefulWidget {
 }
 
 class _AdminServicesHubState extends State<AdminServicesHub> {
+  AdmHubData? _data;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final d = await AdmHubData.fetch(widget.groupId);
+    if (mounted && d != null) setState(() => _data = d);
+  }
+
+  Future<void> _refresh() => Future.wait([_load(), ?widget.onRefresh?.call()]);
+
   @override
   Widget build(BuildContext context) {
     AdminPalette.attach(context);
     context.watch<LangProvider>(); // re-translate when the language changes
-    final group = adminServiceGroups(context).firstWhere((g) => g.id == widget.groupId);
-    final all = [
-      for (final s in group.visibleServices)
-        if (s.featureKey == null || !AppConfig.disableList.contains(s.featureKey)) s,
-    ];
-    final waiting = all.fold<int>(0, (a, s) => a + (s.badge ?? 0));
+    final groups = adminServiceGroups(context);
+    final group = groups.firstWhere((g) => g.id == widget.groupId);
+    bool on(AdminService s) => s.featureKey == null || !AppConfig.disableList.contains(s.featureKey);
+    final own = [for (final s in group.visibleServices) if (on(s)) s];
+    final everywhere = {for (final g in groups) for (final s in g.visibleServices) if (on(s)) s.labelKey: s, 'students': _students(context)};
+    final first = [for (final k in admHubOrder[group.id] ?? const <String>[]) ?everywhere[k]];
+    final all = [...first, for (final s in own) if (!first.any((f) => f.labelKey == s.labelKey)) s];
+    final waiting = own.fold<int>(0, (a, s) => a + (s.badge ?? 0));
     final copy = adminHubCopy(group.id, waiting);
     final open = adminHubPrimary(context, group.id);
+    final d = _data;
+    final stats = d?.stats() ?? const <AppHeroStat>[];
+    final panels = [
+      for (final e in (d?.panels ?? const <String, List<AdmHubItem>>{}).entries)
+        if (admHubPanels[e.key] case final spec? when e.value.isNotEmpty)
+          AdmHubPanel(
+            spec: spec,
+            items: e.value,
+            onOpen: everywhere[spec.service] == null ? null : () => admOpenService(everywhere[spec.service]!),
+          ),
+    ];
     return SupPage(
       role: admRole(context),
       showBack: false,
       title: group.titleKey.tr,
       kicker: group.titleKey.tr,
       headline: copy.$1,
-      line: copy.$2 ?? group.subtitleKey.tr,
-      onRefresh: widget.onRefresh,
+      line: (d == null ? null : admHubLine(group.id, d)) ?? copy.$2 ?? group.subtitleKey.tr,
+      onRefresh: _refresh,
+      ride: true,
       actions: [?open],
-      stats: [
-        if (waiting > 0) ...[
-          AppHeroStat(value: appCompactNumber(waiting), label: 'a1_waiting_decision'.tr),
-          AppHeroStat(value: '${all.length}', label: 'a1_services'.tr),
-        ],
-      ],
+      stats: stats.isNotEmpty
+          ? stats
+          : [
+              if (waiting > 0) ...[
+                AppHeroStat(value: appNumber(waiting), label: 'a1_waiting_decision'.tr),
+                AppHeroStat(value: appNumber(all.length), label: 'a1_services'.tr),
+              ],
+            ],
       body: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: SupPage.bodyPadding(context),
@@ -1094,11 +1128,36 @@ class _AdminServicesHubState extends State<AdminServicesHub> {
           AdmServiceGrid(
             title: 'a1_hub_services'.tr.replaceAll('{x}', group.titleKey.tr),
             services: all,
+            searchHint: 'ad6_search_in'.tr.replaceAll('{x}', group.titleKey.tr),
           ),
+          if (panels.isNotEmpty) ...[
+            const SizedBox(height: AdmSplit.gap),
+            LayoutBuilder(
+              builder: (context, box) => panels.length < 2
+                  ? panels.first
+                  : box.maxWidth < AppWidth.strip * 1.5
+                      ? Column(children: [panels[0], const SizedBox(height: AdmSplit.gap), panels[1]])
+                      : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Expanded(child: panels[0]),
+                          const SizedBox(width: AdmSplit.gap),
+                          Expanded(child: panels[1]),
+                        ]),
+            ),
+          ],
         ],
       ),
     );
   }
+
+  /// The students table is a tab of its own in the shell; the people hub also opens it (the design's eighth tile).
+  AdminService _students(BuildContext context) => AdminService(
+        labelKey: 'students',
+        label: 'ad6_students'.tr,
+        descKey: 'ad6_svc_students_d',
+        icon: Icons.people_outline_rounded,
+        colors: AdminPalette.blue,
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminUsersPage(role: 'student'))),
+      );
 }
 
 /// The hub's headline and line (the reference's AdmPeople / AdmApprovals / AdmContent / AdmSupport heroes).
@@ -1108,7 +1167,7 @@ class _AdminServicesHubState extends State<AdminServicesHub> {
           waiting > 0
               ? countText(waiting,
                   ar1: 'طلب واحد ينتظر قرارك',
-                  ar2: 'طلبين ينتظرون قرارك',
+                  ar2: 'طلبان ينتظران قرارك',
                   arFew: '{n} طلبات تنتظر قرارك',
                   arMany: '{n} طلب ينتظر قرارك',
                   en1: 'One request waits for your decision',
@@ -1127,8 +1186,8 @@ class _AdminServicesHubState extends State<AdminServicesHub> {
 Widget? adminHubPrimary(BuildContext context, String groupId) {
   Future<void> push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
   return switch (groupId) {
-    'people' => SupHeroButton(label: 'a1_new_message'.tr, icon: Icons.send_rounded, onTap: () => push(const AdminSendMessagePage())),
-    'approvals' => SupHeroButton(label: 'a1_open_inbox'.tr, icon: Icons.inbox_rounded, onTap: () => push(const AdminApprovalsInboxPage())),
+    'people' => SupHeroButton(hot: true, label: 'a1_new_message'.tr, icon: Icons.send_rounded, onTap: () => push(const AdminSendMessagePage())),
+    'approvals' => SupHeroButton(hot: true, label: 'a1_open_inbox'.tr, icon: Icons.inbox_rounded, onTap: () => push(const AdminApprovalsInboxPage())),
     _ => null,
   };
 }
