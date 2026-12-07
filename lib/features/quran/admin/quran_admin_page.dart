@@ -24,10 +24,11 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_bidi.dart' show AutoDirText;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/admin/adm_frame.dart';
 import 'package:flutter_education_app/features/admin/adm_kit.dart' show AdmPage;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry, t;
-import 'package:flutter_education_app/features/admin/sup/sup_kit.dart' show SupPage, supTab;
-import 'package:flutter_education_app/features/admin/sup/sup_parts_e.dart' show SupNote, supGridOf;
+import 'package:flutter_education_app/features/admin/sup/sup_parts_f.dart' show supGrid;
 import 'package:flutter_education_app/features/quran/quran_api.dart' show quranErrorText;
 import 'package:flutter_education_app/features/quran/quran_models.dart';
 import 'package:flutter_education_app/features/teachers/teacher_review_admin.dart' show TeacherReviewPage;
@@ -167,7 +168,7 @@ class _QuranAdminPageState extends State<QuranAdminPage> {
     } else {
       // the reference's three cards to a row on a wide window, one under the other on a phone
       list = LayoutBuilder(
-        builder: (context, box) => supGridOf(box.maxWidth, [
+        builder: (context, box) => supGrid(box.maxWidth, [
           for (final p in items)
             QuranAdminTeacherCard(
               key: ValueKey('quran.admin.${p.userId}'),
@@ -176,12 +177,13 @@ class _QuranAdminPageState extends State<QuranAdminPage> {
               onVerify: (v) => _act(p, v ? 'verify' : 'unverify'),
               onReview: p.status == 'pending' ? (approve) => _act(p, approve ? 'approve' : 'draft') : null,
             ),
-        ], min: AppWidth.chip * 1.8),
+        ], cell: AppWidth.chip * 1.8),
       );
     }
     final loaded = all != null;
     return AdmPage(
-      width: AppWidth.wide,
+      width: AppWidth.full,
+      ride: true,
       title: t('معلمو القرآن', 'Quran teachers'),
       kicker: t('معلمو القرآن', 'Quran teachers'),
       headline: loaded ? _headline() : t('معلمو القرآن', 'Quran teachers'),
@@ -189,52 +191,55 @@ class _QuranAdminPageState extends State<QuranAdminPage> {
       icon: Icons.verified_user_rounded,
       helpPageId: 'admin.quran',
       onRefresh: _load,
-      updatedAt: _loadedAt,
       // the four figures of the reference, all counted from the one list
       stats: loaded
           ? [
-              AppHeroStat(value: '${_count('pending')}', label: t('بانتظار المراجعة', 'Waiting for review')),
-              AppHeroStat(value: '${_count('published')}', label: t('منشورة', 'Published')),
-              AppHeroStat(value: '${all.where((p) => p.verified).length}', label: t('موثّق', 'Verified')),
-              AppHeroStat(value: '${_count('draft')}', label: t('مسودات', 'Drafts')),
+              AppHeroStat(value: appNumber(_count('pending')), label: t('بانتظار المراجعة', 'Waiting for review')),
+              AppHeroStat(value: appNumber(_count('published')), label: t('منشورة', 'Published')),
+              AppHeroStat(value: appNumber(all.where((p) => p.verified).length), label: t('موثّق', 'Verified')),
+              AppHeroStat(value: appNumber(_count('draft')), label: t('مسودات', 'Drafts')),
             ]
           : const [],
-      tabs: [
-        supTab(t('بانتظار المراجعة', 'Pending'), count: loaded ? _count('pending') : null),
-        supTab(t('منشورة', 'Published')),
-        supTab(t('مسودات', 'Drafts')),
-      ],
-      tab: _tab,
-      onTab: (i) {
-        if (i != _tab) setState(() => _tab = i);
-      },
-      body: ListView(padding: SupPage.bodyPadding(context), children: [
-        // one review for every teacher (D-1665): documents, approve and reject are on Teacher review; a card approved
-        // there shows here as published, and this page adds the Quran "verified" badge
-        if (!teacherOnboardingOff()) ...[
-          SupNote(
-            tone: AppTone.info,
-            dense: true,
-            icon: Icons.fact_check_outlined,
-            text: 'a2l_q_review_note'.tr,
-            action: AppButton.ghost(
-              key: const ValueKey('quran.admin.teacher_review'),
-              label: t('مراجعة المعلمين', 'Teacher review'),
-              size: AppButtonSize.sm,
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TeacherReviewPage())),
+      body: AdmSplit(
+        children: (context, _) => [
+          AdmListCard(children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.xs,
+              children: [
+                AppTabs(
+                  hug: true,
+                  index: _tab,
+                  onChanged: (i) => i == _tab ? null : setState(() => _tab = i),
+                  items: [
+                    AppTabItem('${t('بانتظار المراجعة', 'Pending')}${loaded && _count('pending') > 0 ? ' ${appNumber(_count('pending'))}' : ''}'),
+                    AppTabItem(t('منشورة', 'Published')),
+                    AppTabItem(t('مسودات', 'Drafts')),
+                  ],
+                ),
+                // one review for every teacher (D-1665): documents, approve and reject are on Teacher review; a card
+                // approved there shows here as published, and this page adds the Quran "verified" badge
+                if (!teacherOnboardingOff())
+                  AdmLink(
+                    key: const ValueKey('quran.admin.teacher_review'),
+                    label: 'a2l_q_review_note'.tr,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TeacherReviewPage())),
+                  ),
+              ],
             ),
-          ),
-          AppSpace.gapMd,
+            list,
+          ]),
         ],
-        list,
-      ]),
+      ),
     );
   }
 }
 
 /// "11 years teaching" (v9).
 String quranYearsText(int n) => countText(n,
-    ar1: 'سنة تدريس', ar2: 'سنتين تدريس', arFew: '{n} سنوات تدريس', arMany: '{n} سنة تدريس', en1: '1 year teaching', en: '{n} years teaching');
+    ar1: 'سنة تدريس', ar2: 'سنتا تدريس', arFew: '{n} سنوات تدريس', arMany: '{n} سنة تدريس', en1: '1 year teaching', en: '{n} years teaching');
 
 /// One teacher card with its actions (the reference's `.qcard`): the avatar, the name and who they teach, the
 /// verified badge; the ijazah in its own box; the goals as chips; Approve and publish (a pending card) and the
@@ -279,12 +284,17 @@ class QuranAdminTeacherCard extends StatelessWidget {
             busy: busy && onReview == null,
             onPressed: busy ? null : () => onVerify(true),
           );
-    return AppCard(
-      padding: AppSpace.card,
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: c.kit.line, width: AppBorder.strong),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           // the initial of the name, not of its title ("أ.", "د.")
-          AppAvatar(name: p.name.replaceFirst(RegExp(r'^\S{1,3}\.\s*'), ''), url: p.avatarUrl, size: AppTouch.min),
+          AdmAvatar(name: p.name.replaceFirst(RegExp(r'^\S{1,3}\.\s*'), ''), url: p.avatarUrl, seed: p.userId, size: AppTouch.min - AppSpace.xxs),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -307,14 +317,13 @@ class QuranAdminTeacherCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
             decoration: BoxDecoration(
-              color: c.inputBg,
-              borderRadius: BorderRadius.circular(AppRadius.tile),
+              color: c.kit.accent(AppAccent.sky).tint.withValues(alpha: .35),
+              borderRadius: BorderRadius.circular(AppRadius.control),
               border: Border.all(color: c.divider, width: AppBorder.hairline),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(t('الإجازة', 'Ijazah'), style: AppType.meta(context)),
-              const SizedBox(height: AppSpace.xxs),
-              AutoDirText(ijazah, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+              Text(t('الإجازة', 'Ijazah'), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
+              AutoDirText(ijazah, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
             ]),
           ),
         ],
@@ -324,7 +333,7 @@ class QuranAdminTeacherCard extends StatelessWidget {
             for (final g in p.goals) AppStatusBadge(label: quranGoalLabel(g), tone: AppTone.neutral, dense: true),
           ]),
         ],
-        AppSpace.gapMd,
+        AppSpace.gapSm,
         if (onReview == null)
           Align(alignment: AlignmentDirectional.centerStart, child: verify)
         else
@@ -333,7 +342,7 @@ class QuranAdminTeacherCard extends StatelessWidget {
               child: AppButton.primary(
                 key: ValueKey('quran.admin.approve.${p.userId}'),
                 label: t('اعتمد وانشر', 'Approve and publish'),
-                icon: Icons.check_rounded,
+                icon: MediaQuery.sizeOf(context).width < AppWidth.strip + AppWidth.chip ? null : Icons.check_rounded,
                 size: AppButtonSize.sm,
                 busy: busy,
                 expand: true,
@@ -341,7 +350,7 @@ class QuranAdminTeacherCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpace.xs),
-            Flexible(child: verify),
+            ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppWidth.chip * .7), child: verify),
             // the card back to its teacher as a draft: kept, one tap behind the card's menu
             PopupMenuButton<int>(
               key: ValueKey('quran.admin.more.${p.userId}'),

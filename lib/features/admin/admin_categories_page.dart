@@ -8,11 +8,16 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter_education_app/core/entities/entities_api.dart';
-import 'package:flutter_education_app/core/entities/entity_models.dart' show EntitySummary;
+import 'package:flutter_education_app/core/entities/entity_models.dart' show CourseRow, EntityListQuery, EntitySummary;
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/design/master_detail/entity_detail_view.dart' show EntityDetailPart, EntityDetailView;
+import 'package:flutter_education_app/design/master_detail/entity_panel.dart' show EntityPanelMode;
 import 'package:flutter_education_app/design/master_detail/entity_panel_controller.dart';
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon, courseSubjectKeyOf, courseToneKeyOf;
 import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show EntityThumb;
 import 'package:flutter_education_app/design/master_detail/master_detail_scaffold.dart';
 import 'package:provider/provider.dart';
@@ -24,7 +29,8 @@ import 'admin_filter_models.dart';
 import 'admin_filters.dart';
 import 'admin_models.dart';
 import 'admin_page.dart';
-import 'adm_kit.dart' show AdmPage;
+import 'adm_kit.dart';
+import 'sup/sup_kit.dart' show SupHeroButton;
 import 'admin_providers.dart';
 import 'admin_table_export.dart' show adminCategoriesExport, exportPagedList;
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -60,13 +66,10 @@ const _categorySpecs = <FilterSpec>[
 ];
 
 String _coursesText(int n) => countText(n,
-    ar1: 'كورس واحد', ar2: 'كورسان', arFew: '{n} كورسات', arMany: '{n} كورسًا', en1: '1 course', en: '{n} courses');
+    ar0: 'لا دورات', ar1: 'دورة واحدة', ar2: 'دورتان', arFew: '{n} دورات', arMany: '{n} دورة', en0: 'no courses', en1: '1 course', en: '{n} courses');
 
 String _totalText(int n) => countText(n,
-    ar1: 'تصنيف واحد', ar2: 'تصنيفان', arFew: '{n} تصنيفات', arMany: '{n} تصنيفًا', en1: '1 category', en: '{n} categories');
-
-/// A figure column: its header and sort arrow keep their width while a detail narrows the list.
-const double _figureWidth = 116;
+    ar0: 'لا أقسام', ar1: 'قسم واحد', ar2: 'قسمان', arFew: '{n} أقسام', arMany: '{n} قسمًا', en1: '1 category', en: '{n} categories');
 
 EntityRef _refOf(AdminCategory c) =>
     EntityRef(EntityKind.category, c.id, label: c.nameAr, labelEn: c.nameEn, imageUrl: c.imageUrl);
@@ -117,6 +120,8 @@ class _ViewState extends State<_View> {
   void dispose() {
     _panel.removeListener(_panelChanged);
     _panel.dispose();
+    _layout.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -173,8 +178,8 @@ class _ViewState extends State<_View> {
   Future<void> _bulkDelete(AdminCategoriesProvider p, List<AdminCategory> rows) async {
     final free = [for (final cat in rows) if (cat.coursesCount == 0) cat];
     if (free.isEmpty) {
-      showAppNotice(t('كل التصنيفات المحددة مرتبطة بكورسات — انقل الكورسات أولًا.',
-          'Every selected category is used by courses — move them first.'), error: true);
+      showAppNotice(t('كل الأقسام المحددة فيها دورات، انقل الدورات أولًا.',
+          'Every selected category holds courses. Move them first.'), error: true);
       return;
     }
     if (!await confirmAdminBulk(context, 'delete'.tr, free.length, danger: true) || !mounted) return;
@@ -188,13 +193,80 @@ class _ViewState extends State<_View> {
     setState(_picked.clear);
   }
 
-  List<Widget> _bulkActions(AdminCategoriesProvider p, List<AdminCategory> rows) {
+  List<AdmBulkAction> _bulkActions(AdminCategoriesProvider p, List<AdminCategory> rows) {
     final picked = _pickedRows(rows);
     return [
-      adminBulkButton('delete'.tr, Icons.delete_outline_rounded, () => _bulkDelete(p, picked)),
-      adminBulkButton('md_p8_export_selected'.tr, Icons.file_download_outlined,
-          () => showAppExportSheet(context, adminCategoriesExport([for (final cat in picked) cat.j]))),
+      AdmBulkAction(label: 'delete'.tr, icon: Icons.delete_outline_rounded, onTap: () => _bulkDelete(p, picked)),
+      AdmBulkAction(
+        label: 'md_p8_export_selected'.tr,
+        icon: Icons.file_download_outlined,
+        onTap: () => showAppExportSheet(context, adminCategoriesExport([for (final cat in picked) cat.j])),
+      ),
     ];
+  }
+
+  final _layout = AdmTableLayout('admin_categories');
+  final _search = TextEditingController();
+
+  /// The open category stands beside the list, not over it.
+  bool _beside = true;
+
+  List<AdmCol<AdminCategory>> _columns(AdminCategoriesProvider p) {
+    Widget figure(BuildContext context, int n) => Text(appNumber(n), style: AppType.row(context));
+    return [
+      AdmCol(id: 'name', label: 'ad6_cat'.tr, flex: 4, sortable: true, cell: (_, cat) => _NameCell(cat)),
+      AdmCol(
+        id: 'description',
+        label: 'description'.tr,
+        flex: 4,
+        whileOpen: false,
+        phone: false,
+        cell: (context, cat) => Text(cat.description.isEmpty ? '—' : cat.description,
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: context.colors.textMedium)),
+      ),
+      AdmCol(
+        id: 'courses',
+        label: 'md_stat_courses'.tr,
+        sortable: true,
+        beside: true,
+        cell: (context, cat) => Text.rich(
+          TextSpan(text: appNumber(cat.coursesCount), style: AppType.bodyStrong(context), children: [
+            TextSpan(text: ' ${'ad6_cat_course'.tr}', style: AppType.meta(context)),
+          ]),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      AdmCol(id: 'teachers', label: 'md_stat_teachers'.tr, sortable: true, whileOpen: false, phone: false, cell: (c, cat) => figure(c, cat.teachersCount)),
+      AdmCol(id: 'students', label: 'md_stat_students'.tr, sortable: true, whileOpen: false, phone: false, cell: (c, cat) => figure(c, cat.studentsCount)),
+      AdmCol(
+        label: '',
+        width: AppTouch.min + AppSpace.md,
+        phone: false,
+        whileOpen: false,
+        cell: (context, cat) => AdmRowMenu(items: [
+          AdmMenuItem(icon: Icons.edit_rounded, label: 'btn_edit'.tr, onTap: () => _edit(this.context, p, cat)),
+          AdmMenuItem(icon: Icons.delete_outline_rounded, label: 'delete'.tr, onTap: () => _deleteRow(this.context, p, cat)),
+        ]),
+      ),
+    ];
+  }
+
+  /// The open category: its own edit form, its courses, teachers and students, and the danger zone. A link followed
+  /// from it opens the standard detail.
+  Widget? _detail(BuildContext context, EntityRef ref, ScrollController? scroll) {
+    if (ref.kind != EntityKind.category || _panel.index != 0) return null;
+    final p = this.context.read<AdminCategoriesProvider>();
+    final cat = p.items.where((x) => x.id == ref.id).firstOrNull;
+    if (cat == null) return null;
+    return _CategoryPanel(
+      key: ValueKey('md.category.panel.${cat.id}'),
+      cat: cat,
+      panel: _panel,
+      scroll: scroll,
+      provider: p,
+      onDelete: () => _deleteRow(this.context, p, cat),
+    );
   }
 
   @override
@@ -204,129 +276,148 @@ class _ViewState extends State<_View> {
     final items = p.items;
     _panel.siblings = [for (final cat in items) _refOf(cat)]; // previous / next and the keyboard walk these rows
 
-    final table = AppDataTable<AdminCategory>(
-      state: p.error != null && p.rows.isEmpty
-          ? AppTableState.error
-          : (!p.loaded && p.isLoading ? AppTableState.loading : AppTableState.ready),
-      errorText: p.error,
-      onRetry: p.refresh,
-      rows: items,
-      rowId: (cat) => cat.id,
-      tableId: 'admin_categories',
-      columnMenu: true,
-      selectedRowId: _selected,
-      selectable: true,
-      selected: _picked,
-      onSelectionChanged: (s) => setState(() => _picked
-        ..clear()
-        ..addAll(s)),
-      bulkActions: (_) => _bulkActions(p, items),
-      onRowHover: (cat) => EntitiesApi.instance.prefetch(_refOf(cat)),
-      searchHint: 'admin_search_categories'.tr,
-      onSearch: p.setSearch,
-      toolbarTrailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        AdminFilterButton(host: p, specs: _categorySpecs, sort: _categorySort),
-        AppIconButton(
-          icon: Icons.ios_share_rounded,
-          tooltip: t('تصدير', 'Export'),
-          onPressed: p.rows.isEmpty ? null : () => exportPagedList(context, p, adminCategoriesExport),
-        ),
-      ]),
-      empty: p.hasActiveQuery
+    final Widget rows;
+    if (p.error != null && p.rows.isEmpty) {
+      rows = AppErrorState(message: p.error, onRetry: p.refresh);
+    } else if (!p.loaded) {
+      rows = const AppListSkeleton(items: 6);
+    } else if (items.isEmpty) {
+      rows = p.hasActiveQuery
           ? AppEmpty(
               icon: Icons.search_off_rounded,
               title: 'admin_filter_no_results'.tr,
               actionLabel: 'ds_clear_filters'.tr,
-              onAction: p.clearAll,
+              onAction: () {
+                _search.clear();
+                p.clearAll();
+              },
             )
-          : AppEmpty(icon: Icons.category_rounded, title: 'admin_no_categories_yet'.tr),
-      onClearFilters: p.clearAll,
-      onRowTap: (cat) => _panel.open(_refOf(cat)),
-      sortKey: _sortKey(p.sort),
-      sortAscending: p.sort == 'name_asc',
-      onSort: (k, asc) => _onSort(p, k, asc),
-      onLoadMore: p.loadMore,
-      hasMore: p.hasMore,
-      loadingMore: p.loadingMore,
-      columns: [
-        AppTableColumn<AdminCategory>(
-          key: 'name',
-          label: t('التصنيف', 'Category'),
-          primary: true,
-          sortable: true,
-          flex: 3,
-          cell: (context, cat) => _NameCell(cat),
-        ),
-        AppTableColumn<AdminCategory>.text(
-          key: 'description',
-          label: 'description'.tr,
-          flex: 3,
-          showOnPhone: false,
-          text: (cat) => cat.description.isEmpty ? '—' : cat.description,
-        ),
-        AppTableColumn<AdminCategory>.text(
-          key: 'courses',
-          label: 'md_stat_courses'.tr,
-          sortable: true,
-          numeric: true,
-          width: _figureWidth,
-          text: (cat) => '${cat.coursesCount}',
-        ),
-        AppTableColumn<AdminCategory>.text(
-          key: 'teachers',
-          label: 'md_stat_teachers'.tr,
-          sortable: true,
-          numeric: true,
-          width: _figureWidth,
-          text: (cat) => '${cat.teachersCount}',
-        ),
-        AppTableColumn<AdminCategory>.text(
-          key: 'students',
-          label: 'md_stat_students'.tr,
-          sortable: true,
-          numeric: true,
-          width: _figureWidth,
-          text: (cat) => '${cat.studentsCount}',
-        ),
-      ],
-      rowActions: (cat) => [
-        AppRowAction(icon: Icons.edit_rounded, label: t('تعديل', 'Edit'), onTap: () => _edit(context, p, cat)),
-        AppRowAction(icon: Icons.delete_outline_rounded, label: 'delete'.tr, danger: true, onTap: () => _deleteRow(context, p, cat)),
-      ],
-    );
+          : AppEmpty(icon: Icons.category_rounded, title: 'admin_no_categories_yet'.tr);
+    } else {
+      rows = AdmTable<AdminCategory>(
+        layout: _layout,
+        rows: items,
+        rowId: (cat) => cat.id,
+        columns: _columns(p),
+        open: _selected != null && _beside,
+        selected: (cat) => cat.id == _selected,
+        picked: _picked,
+        onPicked: (s) => setState(() => _picked
+          ..clear()
+          ..addAll(s)),
+        onHover: (cat) => EntitiesApi.instance.prefetch(_refOf(cat)),
+        onTap: (cat) => _panel.open(_refOf(cat)),
+        sort: _sortKey(p.sort),
+        ascending: p.sort == 'name_asc',
+        onSort: (k, asc) => _onSort(p, k, asc),
+      );
+    }
 
-    final page = AdmPage(
-      kicker: 'admin_group_learning'.tr,
-      title: 'categories'.tr,
-      headline: p.loaded ? _totalText(p.total) : 'categories'.tr,
-      subtitle: 'a1_cats_line'.tr,
-      // the figures of the whole list, only while every row is loaded and nothing narrows it (no extra request)
-      stats: p.loaded && !p.hasMore && !p.hasActiveQuery && items.isNotEmpty
-          ? [
-              AppHeroStat(value: '${items.length}', label: 'categories'.tr),
-              AppHeroStat(value: '${items.where((c) => c.coursesCount > 0).length}', label: 'a2k_cat_stat_used'.tr),
-              AppHeroStat(value: '${items.fold<int>(0, (n, c) => n + c.coursesCount)}', label: 'a2k_cat_stat_courses'.tr),
-            ]
-          : const [],
-      icon: Icons.category_rounded,
-      maxWidth: double.infinity,
-      onRefresh: p.isLoading ? null : () => _reload(p),
-      updatedAt: _loadedAt,
-      primaryAction: AppButton.primary(
-        label: 'admin_add_category'.tr,
-        icon: Icons.add_rounded,
-        onPressed: () => _form(context, p),
+    final used = p.adv['has_courses'] == true;
+    final card = AdmListCard(children: [
+      AdmToolbar(
+        search: AppSearchField(hint: 'admin_search_categories'.tr, controller: _search, onChanged: p.setSearch),
+        trailing: [
+          AdmFiltersChip(
+            key: const ValueKey('categories_used'),
+            label: 'a2k_cat_stat_used'.tr,
+            count: used ? 1 : 0,
+            onTap: () => p.setAdv('has_courses', used ? null : true),
+          ),
+          if (MediaQuery.sizeOf(context).width >= AppWidth.phoneMax)
+            AdmFiltersChip(
+              label: 'md_p5_export'.tr,
+              count: 0,
+              icon: Icons.file_download_outlined,
+              onTap: () => p.rows.isEmpty ? null : exportPagedList(context, p, adminCategoriesExport),
+            ),
+        ],
+        menu: AdmTableMenu(
+          layout: _layout,
+          columns: [for (final x in _columns(p).skip(1)) if (x.id != null) (x.id!, x.label)],
+          items: [
+            AdmMenuItem(
+              icon: Icons.tune_rounded,
+              label: 'a2h2_filters'.tr,
+              onTap: () => showAdminFilterSheet(context, host: p, specs: _categorySpecs, sort: _categorySort),
+            ),
+            AdmMenuItem(
+              icon: Icons.ios_share_rounded,
+              label: 'md_p5_export'.tr,
+              onTap: p.rows.isEmpty ? null : () => exportPagedList(context, p, adminCategoriesExport),
+            ),
+          ],
+        ),
       ),
-      body: Padding(
-        padding: AdminPage.bodyPadding(context),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AdminActiveFilterChips(host: p, specs: _categorySpecs, sort: _categorySort),
-          Expanded(child: table),
-        ]),
-      ),
-    );
+      AdminActiveFilterChips(host: p, specs: _categorySpecs, sort: _categorySort, quickKeys: const {'has_courses'}),
+      if (_picked.isNotEmpty) AdmBulkBar(count: _picked.length, onClear: () => setState(_picked.clear), actions: _bulkActions(p, items)),
+      rows,
+      if (p.loaded && p.pages > 1) AdmPager(page: p.page, pages: p.pages, total: p.total, size: p.pageSize, onPage: p.goToPage),
+    ]);
+
+    // the whole list's figures: the server's `totals` when it sends them, else summed while every row is loaded
+    final totals = p.extra['totals'] is Map ? p.extra['totals'] as Map : const {};
+    final whole = p.allLoaded && !p.hasActiveQuery && items.isNotEmpty;
+    int? total(String key, [int Function(AdminCategory c)? of]) =>
+        (totals[key] as num?)?.toInt() ?? (whole && of != null ? items.fold<int>(0, (n, c) => n + of(c)) : null);
+    final courses = total('courses', (c) => c.coursesCount);
+    final withCourses = total('used', (c) => c.coursesCount > 0 ? 1 : 0);
+    final teachers = total('teachers'), students = total('students');
+    final count = (totals['categories'] as num?)?.toInt() ?? (p.hasActiveQuery ? null : p.total);
+
+    Widget page(Widget? pane) => AdmPage(
+          kicker: 'categories'.tr,
+          title: 'categories'.tr,
+          width: AppWidth.full,
+          ride: true,
+          headline: !p.loaded || count == null
+              ? 'categories'.tr
+              : courses == null
+                  ? _totalText(count)
+                  : 'ad6_cat_head'.tr.replaceAll('{a}', _totalText(count)).replaceAll('{b}', _coursesText(courses)),
+          subtitle: 'a1_cats_line'.tr,
+          stats: !p.loaded || count == null
+              ? const []
+              : [
+                  AppHeroStat(value: appNumber(count), label: 'ad6_cat_n'.tr),
+                  if (withCourses != null) AppHeroStat(value: appNumber(withCourses), label: 'a2k_cat_stat_used'.tr),
+                  if (teachers != null)
+                    AppHeroStat(value: appNumber(teachers), label: 'ad6_cat_teacher'.tr)
+                  else if (courses != null)
+                    AppHeroStat(value: appNumber(courses), label: 'a2k_cat_stat_courses'.tr),
+                  if (students != null) AppHeroStat(value: appNumber(students), label: 'ad6_cat_student'.tr),
+                ],
+          icon: Icons.category_rounded,
+          onRefresh: p.isLoading ? null : () => _reload(p),
+          updatedAt: _loadedAt,
+          actions: [SupHeroButton(hot: true, label: 'admin_add_category'.tr, icon: Icons.add_rounded, onTap: () => _form(context, p))],
+          body: AdmSplit(fill: true, pane: pane, children: (context, split) => [card]),
+        );
     // no `?open=`: this page is pushed from the services hub and has no URL of its own; a shared detail is `/view/…`
-    return MasterDetailScaffold(controller: _panel, list: page, rootLabel: 'categories'.tr);
+    return LayoutBuilder(builder: (context, box) {
+      _beside = MasterDetailScaffold.modeFor(box.maxWidth) == EntityPanelMode.inline;
+      return MasterDetailScaffold(
+        controller: _panel,
+        pageBuilder: (context, pane) => page(pane),
+        rootLabel: 'categories'.tr,
+        detailBuilder: _detail,
+      );
+    });
+  }
+}
+
+/// A category's mark: its subject's glyph on its subject's tint.
+class _CatGlyph extends StatelessWidget {
+  const _CatGlyph(this.cat, {this.size = AppTouch.min - AppSpace.sm});
+
+  final AdminCategory cat;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    if ((cat.imageUrl ?? '').isNotEmpty) return EntityThumb(_refOf(cat), size: size);
+    final key = courseSubjectKeyOf('${cat.nameAr} ${cat.nameEn}');
+    return AdmGlyph(courseSubjectIcon(key), context.colors.kit.subject(courseToneKeyOf(key, seed: cat.nameAr + cat.nameEn)).tone, size: size);
   }
 }
 
@@ -339,15 +430,14 @@ class _NameCell extends StatelessWidget {
   Widget build(BuildContext context) {
     // the name in the app language first, the other language under it, each in its own direction
     final english = AppConfig.lang == 'en';
-    final other = english ? cat.nameAr : cat.nameEn;
     return Row(children: [
-      EntityThumb(_refOf(cat), size: 36),
+      _CatGlyph(cat),
       AppSpace.gapSm,
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text(cat.display, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
           if (cat.nameEn.isNotEmpty && cat.nameAr.isNotEmpty)
-            Text(other,
+            Text(english ? cat.nameAr : cat.nameEn,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textDirection: english ? TextDirection.rtl : TextDirection.ltr,
@@ -358,6 +448,178 @@ class _NameCell extends StatelessWidget {
   }
 }
 
+/// The open category beside the list.
+class _CategoryPanel extends StatefulWidget {
+  const _CategoryPanel({super.key, required this.cat, required this.panel, required this.provider, required this.onDelete, this.scroll});
+
+  final AdminCategory cat;
+  final EntityPanelController panel;
+  final AdminCategoriesProvider provider;
+  final ScrollController? scroll;
+  final VoidCallback onDelete;
+
+  @override
+  State<_CategoryPanel> createState() => _CategoryPanelState();
+}
+
+class _CategoryPanelState extends State<_CategoryPanel> {
+  late final _ar = TextEditingController(text: widget.cat.nameAr);
+  late final _en = TextEditingController(text: widget.cat.nameEn);
+  late final _desc = TextEditingController(text: widget.cat.description);
+  bool _busy = false;
+
+  /// The courses with most students; null while they load.
+  List<CourseRow>? _top;
+
+  /// Every course, teacher and student of the category, with search and filters, instead of the short list.
+  late bool _all = PageStorage.maybeOf(context)?.readState(context, identifier: _allId) == true;
+  String get _allId => 'md.category.all.${widget.cat.id}';
+
+  @override
+  void initState() {
+    super.initState();
+    EntitiesApi.instance
+        .page(_refOf(widget.cat), 'courses', query: const EntityListQuery(size: 4))
+        .then<void>((p) => mounted ? setState(() => _top = [for (final r in p.items) if (r is CourseRow) r]) : null)
+        .catchError((Object _) => mounted ? setState(() => _top = const []) : null);
+  }
+
+  void _showAll(bool v) {
+    PageStorage.maybeOf(context)?.writeState(context, v, identifier: _allId);
+    setState(() => _all = v);
+  }
+
+  Widget _courseLine(BuildContext context, CourseRow r, bool last) => InkWell(
+        onTap: () => widget.panel.push(r.course.ref),
+        child: AdmListLine(
+          title: r.course.ref.name,
+          line: [
+            ?r.course.teacher?.name,
+            countText(r.students, ar0: 'لا طلاب', ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en0: 'no students', en1: '1 student', en: '{n} students'),
+          ].join('، '),
+          leading: AdmBook(seed: r.course.ref.id, url: r.course.ref.imageUrl, height: AppTouch.min - AppSpace.sm),
+          last: last,
+        ),
+      );
+
+  @override
+  void dispose() {
+    _ar.dispose();
+    _en.dispose();
+    _desc.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final body = _categoryBody(_ar, _en, _desc);
+    if (_busy || body == null) return;
+    setState(() => _busy = true);
+    final ok = await widget.provider.save(id: widget.cat.id, body: body);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) return;
+    final ref = _refOf(widget.cat);
+    EntitiesApi.instance.invalidate(ref);
+    if (widget.panel.current == ref) widget.panel.reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cat = widget.cat;
+    final panel = widget.panel;
+    final used = cat.coursesCount > 0;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AdmPaneHead(
+        leading: _CatGlyph(cat, size: AppDashSize.ringSm - AppSpace.xxs),
+        title: cat.display,
+        subtitle: [
+          _coursesText(cat.coursesCount),
+          countText(cat.teachersCount,
+              ar0: 'لا معلمين', ar1: 'معلّم واحد', ar2: 'معلّمان', arFew: '{n} معلّمين', arMany: '{n} معلّمًا', en0: 'no teachers', en1: '1 teacher', en: '{n} teachers'),
+          countText(cat.studentsCount,
+              ar0: 'لا طلاب', ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en0: 'no students', en1: '1 student', en: '{n} students'),
+        ].join('، '),
+        onPrevious: panel.hasPrevious ? panel.previous : null,
+        onNext: panel.hasNext ? panel.next : null,
+        onClose: panel.close,
+        closeKey: const ValueKey('md.close'),
+      ),
+      Expanded(
+        child: EntityDetailView(
+          key: ValueKey('md.category.body.${cat.id}'),
+          entity: _refOf(cat),
+          controller: panel,
+          scrollController: widget.scroll,
+          parts: _all ? const {EntityDetailPart.sections} : const {},
+          padding: const EdgeInsets.all(AppSpace.ml),
+          lead: [
+            AdmSecHeading(title: 'admin_edit_category'.tr),
+            const SizedBox(height: AppSpace.sm),
+            LayoutBuilder(builder: (context, box) {
+              final ar = AppField(controller: _ar, label: 'admin_arabic_name'.tr);
+              final en = AppField(controller: _en, label: 'admin_english_name'.tr, ltr: true);
+              if (box.maxWidth < AppWidth.control) return Column(children: [ar, en]);
+              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: ar), AppSpace.gapSm, Expanded(child: en)]);
+            }),
+            AppField(controller: _desc, label: 'description'.tr, maxLines: 3),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton.primary(
+                key: const ValueKey('md.category_save'),
+                label: 'ad6_save_edit'.tr,
+                size: AppButtonSize.sm,
+                busy: _busy,
+                onPressed: _busy ? null : _save,
+              ),
+            ),
+            const SizedBox(height: AppSpace.md),
+            AdmSecHeading(title: 'ad6_cat_top'.tr, note: _coursesText(cat.coursesCount)),
+            if (!_all) ...[
+              if (_top == null)
+                const AppListSkeleton(items: 2, padding: EdgeInsets.zero)
+              else
+                for (var i = 0; i < _top!.length; i++) _courseLine(context, _top![i], i == _top!.length - 1),
+            ],
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AdmLink(key: const ValueKey('md.category_all'), label: (_all ? 'ad6_short_list' : 'ad6_cat_all').tr, onTap: () => _showAll(!_all)),
+            ),
+          ],
+          tail: [
+            const SizedBox(height: AppSpace.md),
+            AdmDangerZone(
+              title: 'ad6_cat_delete'.tr,
+              line: used
+                  ? 'ad6_cat_delete_used'.tr.replaceAll('{n}', _coursesText(cat.coursesCount))
+                  : 'ad6_cat_delete_free'.tr,
+              actions: [
+                AppButton.danger(
+                  key: const ValueKey('md.category_delete'),
+                  dangerOutline: true,
+                  label: 'delete'.tr,
+                  icon: Icons.delete_outline_rounded,
+                  size: AppButtonSize.sm,
+                  onPressed: used ? null : widget.onDelete,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ]);
+  }
+}
+
+/// What a category's form sends; null (and a notice) without a name.
+Map<String, dynamic>? _categoryBody(TextEditingController ar, TextEditingController en, TextEditingController desc) {
+  String? v(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+  if (v(ar) == null && v(en) == null) {
+    toast('admin_enter_a_category_name'.tr, error: true);
+    return null;
+  }
+  return {'name_ar': v(ar), 'name_en': v(en), 'description': v(desc)};
+}
+
 /// Deletes [cat] after asking; true when it is gone. [subcategories]: known to the detail; the list only learns it from
 /// the server's refusal.
 Future<bool> _delete(BuildContext context, AdminCategoriesProvider p, AdminCategory cat, {int subcategories = 0}) async {
@@ -365,23 +627,23 @@ Future<bool> _delete(BuildContext context, AdminCategoriesProvider p, AdminCateg
   if (cat.coursesCount > 0) {
     // the server refuses (409) while courses use the category: say why instead of a generic confirm
     showAppNotice(
-      t('«$name» مرتبط بـ ${_coursesText(cat.coursesCount)} — انقل الكورسات إلى تصنيف آخر أولًا ثم احذفه.',
-          '"$name" is used by ${_coursesText(cat.coursesCount)} — move them to another category first, then delete it.'),
+      t('في «$name» ${_coursesText(cat.coursesCount)}، انقل الدورات إلى قسم آخر أولًا ثم احذفه.',
+          '"$name" holds ${_coursesText(cat.coursesCount)}. Move them to another category first, then delete it.'),
       error: true,
     );
     return false;
   }
   if (subcategories > 0) {
     showAppNotice(
-      t('«$name» يحتوي على تصنيفات فرعية — انقلها أو احذفها أولًا.',
-          '"$name" has sub-categories — move or delete them first.'),
+      t('في «$name» أقسام فرعية، انقلها أو احذفها أولًا.',
+          '"$name" has sub-categories. Move or delete them first.'),
       error: true,
     );
     return false;
   }
   final ok = await appConfirm(
     context,
-    message: t('حذف التصنيف «$name»؟', 'Delete the category "$name"?'),
+    message: t('حذف القسم «$name»؟', 'Delete the category "$name"?'),
     danger: true,
   );
   return ok && await p.remove(cat.id);
@@ -479,17 +741,10 @@ class _CategoryFormState extends State<_CategoryForm> {
   }
 
   Future<void> _save() async {
-    if (busy) return;
-    if (ar.text.trim().isEmpty && en.text.trim().isEmpty) {
-      toast('admin_enter_a_category_name'.tr, error: true);
-      return;
-    }
+    final body = _categoryBody(ar, en, desc);
+    if (busy || body == null) return;
     setState(() => busy = true);
-    final ok = await widget.provider.save(id: widget.existing?.id, body: {
-      'name_ar': ar.text.trim().isEmpty ? null : ar.text.trim(),
-      'name_en': en.text.trim().isEmpty ? null : en.text.trim(),
-      'description': desc.text.trim().isEmpty ? null : desc.text.trim(),
-    });
+    final ok = await widget.provider.save(id: widget.existing?.id, body: body);
     if (mounted) {
       setState(() => busy = false);
       if (ok) Navigator.pop(context, true);
