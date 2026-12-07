@@ -20,6 +20,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
+import 'package:flutter_education_app/design/app_subject_colors.dart' show subjectKeyFor;
 
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/core/edu/edu_countries.dart';
@@ -244,6 +246,13 @@ class _StudyProfileFormState extends State<StudyProfileForm> {
     widget.onChanged(widget.value.withText('dob', iso));
   }
 
+  Widget _interests(StudyProfile v) => StudyInterestsPicker(
+        choices: widget.interestChoices,
+        picked: v.interestIds ?? const [],
+        compact: widget.compact,
+        onChanged: (ids) => widget.onChanged(widget.value.withInterests(ids)),
+      );
+
   @override
   Widget build(BuildContext context) {
     final v = widget.value;
@@ -360,14 +369,7 @@ class _StudyProfileFormState extends State<StudyProfileForm> {
           style: AppType.meta(context),
         ),
       ),
-      if (widget.interestChoices.isNotEmpty) ...[
-        AppSpace.gapSm,
-        StudyInterestsPicker(
-          choices: widget.interestChoices,
-          picked: v.interestIds ?? const [],
-          onChanged: (ids) => widget.onChanged(widget.value.withInterests(ids)),
-        ),
-      ],
+      if (widget.interestChoices.isNotEmpty && !widget.compact) ...[AppSpace.gapSm, _interests(v)],
     ];
 
     return Column(
@@ -386,8 +388,8 @@ class _StudyProfileFormState extends State<StudyProfileForm> {
                 : (missing.contains('grade') ? t('اختر صفك', 'Pick your grade') : null),
             onChanged: _eduChanged,
           ),
-          AppSpace.gapMd,
-          _gender(v),
+          // the sign-up asks it with the optional details
+          if (!widget.compact) ...[AppSpace.gapMd, _gender(v)],
         ] else ...[
         _ChipGroup(
             label: studyFieldLabel('stage'),
@@ -446,17 +448,21 @@ class _StudyProfileFormState extends State<StudyProfileForm> {
                   ),
           ),
         ],
-        AppSpace.gapXs,
-        if (_more)
-          ...optional
-        else
+        // the sign-up shows what the student wants to get better at right away (Stu1Auth study)
+        if (widget.compact && widget.interestChoices.isNotEmpty) ...[_interests(v), const SizedBox(height: AppSpace.xxs)],
+        if (!widget.compact) AppSpace.gapXs,
+        if (_more) ...[
+          if (widget.compact && widget.edu != null) _gender(v),
+          ...optional,
+        ] else
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: AppButton.ghost(
+            child: TextButton(
               key: const ValueKey('study.more'),
-              label: t('أضف المدرسة والمحافظة (اختياري)', 'Add school and governorate (optional)'),
-              icon: Icons.add_rounded,
               onPressed: () => setState(() => _more = true),
+              style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), padding: EdgeInsets.zero),
+              child: Text(t('أضف المدرسة والمحافظة (اختياري)', 'Add school and governorate (optional)'),
+                  style: AppType.label(context).copyWith(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppAreaScope.of(context).ink)),
             ),
           ),
       ],
@@ -619,25 +625,22 @@ class _StudyLevelsPickerState extends State<_StudyLevelsPicker> {
           padding: const EdgeInsets.only(bottom: AppSpace.md),
           child: Container(
             key: const ValueKey('study.grade_summary'),
-            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.xxs, AppSpace.xxs, AppSpace.xxs),
-            decoration: BoxDecoration(color: c.kit.primaryTone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+            padding: const EdgeInsetsDirectional.only(start: AppSpace.md - AppSpace.hair, end: AppSpace.xxs),
+            decoration: BoxDecoration(color: c.kit.primaryTone.tint, borderRadius: BorderRadius.circular(AppRadius.nav)),
             child: Row(children: [
               Icon(Icons.school_outlined, size: AppIconSize.md, color: c.kit.primaryTone.ink),
               const SizedBox(width: AppSpace.xs),
               Expanded(
                 child: Text('sa_study_grade_is'.tr.replaceAll('{grade}', grade.name),
-                    style: AppType.label(context).copyWith(color: c.kit.primaryTone.ink, fontWeight: FontWeight.w600)),
+                    style: AppType.label(context).copyWith(fontSize: 13.5, color: c.kit.primaryTone.ink, fontWeight: FontWeight.w700)),
               ),
-              Flexible(
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: AppButton.ghost(
-                    key: const ValueKey('study.grade_change'),
-                    label: 'sa_study_change'.tr,
-                    size: AppButtonSize.sm,
-                    onPressed: () => setState(() => _open = true),
-                  ),
-                ),
+              TextButton(
+                key: const ValueKey('study.grade_change'),
+                onPressed: () => setState(() => _open = true),
+                style: TextButton.styleFrom(
+                    minimumSize: const Size(AppTouch.min, AppTouch.min), padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs)),
+                child: Text('sa_study_change'.tr,
+                    style: AppType.label(context).copyWith(fontSize: 13.5, color: c.kit.primaryTone.ink, fontWeight: FontWeight.w700)),
               ),
             ]),
           ),
@@ -684,7 +687,11 @@ class _StudyLevelsPickerState extends State<_StudyLevelsPicker> {
 
 /// "اهتماماتك": the fields as chips, many picks (at most [max]); the roadmap's interests (owner 2026-11-27).
 class StudyInterestsPicker extends StatelessWidget {
-  const StudyInterestsPicker({super.key, required this.choices, required this.picked, required this.onChanged, this.max = 12});
+  const StudyInterestsPicker({super.key, required this.choices, required this.picked, required this.onChanged, this.max = 12, this.compact = false});
+
+  /// The sign-up's look: a question, then each subject in its own colour (a dot while free, filled with a tick when
+  /// chosen), without the explaining line.
+  final bool compact;
 
   final List<(int, String)> choices;
   final List<int> picked;
@@ -693,25 +700,98 @@ class StudyInterestsPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Text('ow_interests'.tr, style: AppType.tileTitle(context)),
-        const SizedBox(height: AppSpace.xxs),
-        Text('ow_interests_sub'.tr, style: AppType.meta(context)),
-        const SizedBox(height: AppSpace.xs),
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          for (final (id, name) in choices)
-            AppChip(
-              key: ValueKey('study.interest.$id'),
-              label: name,
-              selected: picked.contains(id),
-              onTap: () {
-                final next = [...picked];
-                if (!next.remove(id)) {
-                  if (next.length >= max) return;
-                  next.add(id);
-                }
-                onChanged(next);
-              },
-            ),
+        if (compact)
+          Text('su_study_better'.tr,
+              style: AppType.label(context).copyWith(fontSize: 13.5, fontWeight: FontWeight.w700, color: context.colors.textDark))
+        else ...[
+          Text('ow_interests'.tr, style: AppType.tileTitle(context)),
+          const SizedBox(height: AppSpace.xxs),
+          Text('ow_interests_sub'.tr, style: AppType.meta(context)),
+        ],
+        SizedBox(height: compact ? AppSpace.xxs : AppSpace.xs),
+        Wrap(spacing: AppSpace.xs, runSpacing: compact ? 0 : AppSpace.xs, children: [
+          for (final (i, (id, name)) in choices.indexed)
+            if (compact)
+              _SubjectChip(
+                key: ValueKey('study.interest.$id'),
+                name: name,
+                tone: _toneOf(context, name, i),
+                selected: picked.contains(id),
+                onTap: () => _toggle(id),
+              )
+            else
+              AppChip(
+                key: ValueKey('study.interest.$id'),
+                label: name,
+                selected: picked.contains(id),
+                onTap: () => _toggle(id),
+              ),
         ]),
       ]);
+
+  void _toggle(int id) {
+    final next = [...picked];
+    if (!next.remove(id)) {
+      if (next.length >= max) return;
+      next.add(id);
+    }
+    onChanged(next);
+  }
+
+  /// The subject's own colour, else the next accent.
+  static KitTone _toneOf(BuildContext context, String name, int i) {
+    final kit = context.colors.kit;
+    final key = subjectKeyFor(name);
+    return key == subjectKeyFor('') ? kit.accent(AppAccent.values[i % AppAccent.values.length]) : kit.subject(key).tone;
+  }
+}
+
+/// A subject of the sign-up's question (`.a1-subj`): 40 high in a 48 target.
+class _SubjectChip extends StatelessWidget {
+  const _SubjectChip({super.key, required this.name, required this.tone, required this.selected, required this.onTap});
+
+  final String name;
+  final KitTone tone;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final fill = ensureContrast(tone.color, [c.onHero], min: 4.5);
+    final ink = selected ? c.onHero : c.textDark;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+          child: AnimatedContainer(
+            duration: AppMotion.of(context).fast,
+            constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.hair),
+            decoration: BoxDecoration(
+              color: selected ? fill : c.cardBg,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(color: selected ? fill : c.kit.line, width: AppBorder.strong),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (selected)
+                Icon(Icons.check_rounded, size: AppIconSize.xs, color: ink)
+              else
+                Container(
+                  width: AppSpace.xs + AppSpace.hair,
+                  height: AppSpace.xs + AppSpace.hair,
+                  decoration: BoxDecoration(color: tone.color, shape: BoxShape.circle),
+                ),
+              const SizedBox(width: AppSpace.xs),
+              Flexible(child: Text(name, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: ink))),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }

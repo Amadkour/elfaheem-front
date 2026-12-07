@@ -50,6 +50,7 @@ void main() {
               busy: busy,
               onSignIn: () {},
               onForget: () {},
+              onPassword: () {},
             ),
           ),
         );
@@ -106,9 +107,9 @@ void main() {
       }
       expect(find.byType(BiometricQuickSignIn), findsOneWidget);
       expect(find.text('Welcome back, Ahmed'), findsOneWidget);
-      expect(find.text('Sign in with fingerprint'), findsOneWidget);
+      expect(find.byTooltip('Sign in with fingerprint'), findsOneWidget);
       expect(find.text(_rec.identifier!), findsOneWidget, reason: 'who signs in is shown; the field is not repeated');
-      expect(find.byType(TextField), findsOneWidget, reason: 'only the password field');
+      expect(find.byType(TextField), findsNothing, reason: 'the password opens from its link');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 1));
     });

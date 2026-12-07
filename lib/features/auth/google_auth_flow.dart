@@ -316,11 +316,15 @@ class GoogleAuthSection extends StatefulWidget {
     super.key,
     required this.joining,
     this.smallIcon=false,
+    this.bare = false,
     this.teacherStepBuilder,
   });
 
   final bool joining;
   final bool smallIcon;
+
+  /// The button alone, no "or" line (the parent's register puts it beside the main button).
+  final bool bare;
   final WidgetBuilder? teacherStepBuilder;
 
   @override
@@ -370,7 +374,13 @@ class _GoogleAuthSectionState extends State<GoogleAuthSection>
     if (AppConfig.disableList.contains('google_auth')) {
       return const SizedBox.shrink();
     }
-    final c = context.colors;
+    if (widget.bare) {
+      return ValueListenableBuilder<bool>(
+        valueListenable: _flow.busy,
+        builder: (_, busy, _) => GoogleAuthButton(
+            label: _t('continue_with_google_btn', 'Continue with Google', 'المتابعة عبر جوجل'), loading: busy, onPressed: _start),
+      );
+    }
 
     if (!widget.smallIcon) {
       return _Entrance(
@@ -388,12 +398,9 @@ class _GoogleAuthSectionState extends State<GoogleAuthSection>
                 onPressed: _start,
               ),
             ),
-            const SizedBox(height: AppSpace.lg),
-            AuthOrDivider(
-              label: _t('or_fill_form', 'or fill in the form',
-                  'أو املأ البيانات يدوياً'),
-            ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpace.md),
+            AuthOrDivider(label: 'su_or_details'.tr),
+            const SizedBox(height: AppSpace.md),
           ],
         ),
       );
@@ -404,10 +411,8 @@ class _GoogleAuthSectionState extends State<GoogleAuthSection>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AuthOrDivider(
-            label: _t('or_continue_with', 'or continue with', 'أو تابع باستخدام'),
-          ),
-          const SizedBox(height: 16),
+          AuthOrDivider(label: 'su_or'.tr),
+          const SizedBox(height: AppSpace.md),
           ValueListenableBuilder<bool>(
             valueListenable: _flow.busy,
             builder: (_, busy, __) => GoogleAuthButton(
@@ -416,25 +421,6 @@ class _GoogleAuthSectionState extends State<GoogleAuthSection>
               loading: busy,
               onPressed: _start,
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.verified_user_outlined, size: 14, color: c.success),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  _t(
-                    'google_login_hint',
-                    'Fast and secure. We never see your password.',
-                    'سريع وآمن. لا نطّلع على كلمة المرور أبداً.',
-                  ),
-                  textAlign: TextAlign.center,
-                  style: AppType.meta(context),
-                ),
-              ),
-            ],
           ),
         ],
       ),
@@ -472,7 +458,7 @@ class _GoogleAuthButtonState extends State<GoogleAuthButton> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final hairline = Color.lerp(c.divider, c.textDark, _down ? 0.6 : 0.35)!;
+    final hairline = _down ? c.textMedium : c.kit.fieldEdge;
     final fill = _down
         ? Color.lerp(c.cardBg, c.textDark, 0.06)!
         : _hover
@@ -489,8 +475,8 @@ class _GoogleAuthButtonState extends State<GoogleAuthButton> {
         child: Material(
           color: fill,
           shape: RoundedRectangleBorder(
-            borderRadius: AppRadius.controlAll,
-            side: BorderSide(color: hairline, width: AppBorder.hairline),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            side: BorderSide(color: hairline, width: AppBorder.strong),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -501,7 +487,7 @@ class _GoogleAuthButtonState extends State<GoogleAuthButton> {
             highlightColor: Colors.transparent,
             hoverColor: Colors.transparent,
             child: SizedBox(
-              height: AppTouch.min + AppSpace.xxs,
+              height: AppTouch.min,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
                 child: widget.loading
@@ -512,23 +498,20 @@ class _GoogleAuthButtonState extends State<GoogleAuthButton> {
                           child: CircularProgressIndicator(strokeWidth: 2.2, color: appInk(context, c.primary)),
                         ),
                       )
+                    // the mark and the label centred together (`.k-btn.gh`)
                     : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           const _GoogleG(size: AppIconSize.md),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-                              child: Text(
-                                widget.label,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppType.bodyStrong(context).copyWith(fontSize: 15, height: 1.2),
-                              ),
+                          const SizedBox(width: AppSpace.xs),
+                          Flexible(
+                            child: Text(
+                              widget.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700, height: 1.2),
                             ),
                           ),
-                          // balances the mark so the label is truly centred
-                          const SizedBox(width: AppIconSize.md),
                         ],
                       ),
               ),

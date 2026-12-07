@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
+import 'package:flutter_education_app/features/auth/auth_gate.dart' show GateSteps;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/core/edu/edu_countries.dart';
 import 'package:flutter_education_app/features/auth/register_levels_step.dart' show TeachingLevel;
@@ -73,6 +74,7 @@ Widget _view(JoinStep step, String role, {bool filled = true}) {
   final d = _draft(role, filled: filled);
   return JoinFlowView(
     step: step,
+    gate: role == 'parent', // the parent's own frame (Pa2Gate)
     draft: d,
     countries: _countries,
     catalog: _catalog,
@@ -99,6 +101,33 @@ void main() {
       });
     }
   }
+
+  testWidgets('join parent: the linked child on the last page, and the labelled steps', (tester) async {
+    await expectNoLayoutErrors(
+        tester,
+        () => JoinFlowView(
+              step: JoinStep.confirm,
+              gate: true,
+              linked: (avatar: const SizedBox.square(dimension: 56), name: 'عبد الرحمن محمد عبد الله الطويل', grade: 'الصف الثاني الثانوي'),
+              onToday: () {},
+              draft: _draft('parent', filled: true),
+              catalog: _catalog,
+              onEdit: (f) => f(),
+              onBack: () {},
+              onNext: () {},
+              loadAreas: (_) async => const [],
+              address: TextEditingController(),
+              name: TextEditingController(),
+              phone: TextEditingController(),
+              childCode: TextEditingController(),
+            ),
+        scaffold: false);
+    await tester.pumpWidget(layoutHost(_view(JoinStep.delivery, 'parent'), scale: 1));
+    expect(find.byType(GateSteps), findsOneWidget);
+    for (final s in JoinFlowView.gateSteps()) {
+      expect(find.textContaining(s), findsWidgets);
+    }
+  });
 
   testWidgets('join · empty answers and a loading catalog: no layout errors', (tester) async {
     await expectNoLayoutErrors(tester, () => _view(JoinStep.levels, 'student', filled: false), scaffold: false);

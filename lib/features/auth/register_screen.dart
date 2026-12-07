@@ -24,11 +24,12 @@ import 'package:provider/provider.dart';
 
 import '../../config/app_config.dart';
 import '../../config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/features/profile/legal/legal_links.dart' show openLegalPage;
+import 'package:flutter_education_app/features/profile/legal/legal_links.dart' show LegalLinksRow, openLegalPage;
 import 'package:flutter_education_app/features/profile/about/about_terms_model.dart';
 import 'package:flutter_education_app/features/profile/about/about_terms_provider.dart';
 import 'auth_provider.dart';
 import '../../utils/helpers.dart';
+import 'auth_gate.dart';
 import 'auth_shell.dart';
 import '../../design/app_tokens.dart';
 import 'auth_widgets.dart';
@@ -39,12 +40,13 @@ import 'username_field.dart';
 import 'package:flutter_education_app/features/rewards/invited_by_field.dart';
 import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart';
 import 'package:flutter_education_app/features/onboarding/join/join_draft.dart';
+import 'package:flutter_education_app/features/onboarding/join/join_steps.dart' show joinRoleName;
+import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/profile/study_profile/study_profile_pages.dart' show StudyProfileStepPage;
 import 'package:flutter_education_app/design/app_charts.dart' show appInk;
 import 'package:flutter_education_app/design/app_notice.dart';
-import 'package:flutter_education_app/design/app_blocks.dart';
-import 'package:flutter_education_app/design/app_buttons.dart' show AppButton, AppButtonSize;
-import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
+import 'package:flutter_education_app/design/app_area.dart' show AppAreaScope;
+import 'package:flutter_education_app/design/app_buttons.dart' show AppButton;
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  Register Screen
@@ -172,13 +174,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         child: const _TermsBottomSheet(),
       ),
     );
-    if (mounted &&
-            (context.read<AboutTermsProvider>().terms!.sections.every(
-              (e) => e.accept,
-            )) ||
-        accepted == true) {
-      setState(() => _termsAccepted = true);
-    }
+    if (mounted && accepted == true) setState(() => _termsAccepted = true);
   }
 
   // ── Submit ────────────────────────────────────────────────────────────────
@@ -325,16 +321,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     return Consumer<MyAuthProvider>(
       builder: (context, provider, _) {
+        if (widget.initialRole == 'parent') return _gatePage(provider);
         return AuthScaffold(
           kicker: 'sa_register_kicker'.tr,
           heroTitle: 'sa_register_hero'.tr,
           squiggle: 'sa_register_squiggle'.tr,
+          heroSubtitle: 'su_register_hero_sub'.tr,
           title: 'sa_register_title'.tr,
           subtitle: 'sa_register_sub'.tr,
           pageKey: const ValueKey('register'),
           header: false, // the step bar sits above the heading (Stu1Auth register)
-          // the longest form of the module: a wider card on desktop (phones are limited by the screen anyway)
-          maxWidth: 640,
+          maxWidth: kAuthCardWide,
+          // A child whose parent made the account signs in the first time with the parent's code (WP7, D-1922)
+          extras: ParentComponent(
+            featureKey: kKidCodeFeature,
+            child: KidCodeEntryTile(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KidCodeScreen())),
+            ),
+          ),
           builder: (context, isWide) => _buildForm(provider),
         );
       },
@@ -350,24 +354,58 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final selectedWay = ways.contains(_pickedWay)
         ? _pickedWay
         : (ways.isEmpty ? null : ways.first);
-    const gap = SizedBox(height: AppSpace.md);
-    return AutofillGroup(
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AuthStepProgress(step: 1, of: _stepsTotal(provider)),
-            const SizedBox(height: AppSpace.lg),
-            Semantics(header: true, child: Text('sa_register_title'.tr, style: AppType.pageTitle(context))),
-            const SizedBox(height: AppSpace.xs),
-            Text('sa_register_sub'.tr, style: AppType.body(context).copyWith(color: c.textMedium)),
-            const SizedBox(height: AppSpace.lg),
-
-            // Join with Google: role sheet -> account created -> signed in
-            const GoogleAuthSection(joining: true),
-
-            // the optional photo (students and parents; a teacher's photo goes with the documents)
+    final gap = SizedBox(height: authGap(context));
+    final gate = widget.initialRole == 'parent'; // the parent's pair of columns (Pa2Gate)
+    final nameField = IconTextField(
+          controller: _fullNameController,
+          label: 'full_name'.tr,
+          icon: Icons.person_outline_rounded,
+          autofillHints: const [AutofillHints.name],
+          textInputAction: TextInputAction.next,
+          textCapitalization: TextCapitalization.words,
+        );
+    final phoneField = Builder(
+          builder: (context) {
+            final needsPhone =
+                provider.verifyByPhone || (selectedWay?.isPhone ?? false);
+            final phoneField = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                WorldPhoneField(
+                  controller: _phoneController,
+                  onCountry: (k) => _phoneCountry = k.code,
+                  label: needsPhone
+                      ? 'phone_with_country_code'.tr
+                      : 'phone'.tr,
+                  required: needsPhone,
+                ),
+                if (!gate) gap,
+              ],
+            );
+            // shown whenever a phone way is allowed (required only when the picked way needs it)
+            return provider.hasPhoneWays
+                ? phoneField
+                : ParentComponent(
+                    featureKey: 'register.phone',
+                    child: phoneField,
+                  );
+          },
+        );
+    final passwordField = IconPasswordField(
+          controller: _passwordController,
+          label: 'password'.tr,
+          obscure: _obscurePassword,
+          autofillHints: const [AutofillHints.newPassword],
+          textInputAction: TextInputAction.next,
+          onChange: (v) {
+            setState(() {});
+          },
+          onToggle: () =>
+              setState(() => _obscurePassword = !_obscurePassword),
+        );
+    final emailField = AuthEmailField(controller: _emailController, label: 'email'.tr);
+    final photo = [
             if (provider.selectedRole?['text'] != 'teacher') ...[
               SignupPhotoField(
                 value: _photo,
@@ -380,61 +418,59 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               gap,
             ],
-
-            // Full name
-            IconTextField(
-              controller: _fullNameController,
-              label: 'full_name'.tr,
-              icon: Icons.person_outline_rounded,
-              autofillHints: const [AutofillHints.name],
-              textInputAction: TextInputAction.next,
-              textCapitalization: TextCapitalization.words,
-            ),
-            gap,
-
-            // Email
-            AuthEmailField(controller: _emailController, label: 'email'.tr),
-            gap,
-
-            // Phone — always shown when the admin verifies accounts by phone,
-            // otherwise only if the 'register.phone' feature is enabled.
-            Builder(
-              builder: (context) {
-                final needsPhone =
-                    provider.verifyByPhone || (selectedWay?.isPhone ?? false);
-                final phoneField = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    WorldPhoneField(
-                      controller: _phoneController,
-                      onCountry: (k) => _phoneCountry = k.code,
-                      label: needsPhone
-                          ? 'phone_with_country_code'.tr
-                          : 'phone'.tr,
-                      required: needsPhone,
+    ];
+    final passwordMore = AuthAnimatedSize(
+          duration: AppMotion.of(context).base,
+          curve: AppMotion.curve,
+          alignment: Alignment.topCenter,
+          child: _passwordController.text.isEmpty
+              ? const SizedBox(width: double.infinity)
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.xs),
+                    child: ParentComponent(
+                      featureKey: 'register.password_strength',
+                      child: AuthPasswordStrength(
+                        strength: _strength,
+                        color: _strengthColor(c),
+                        label: _strengthLabel(),
+                        title: 'pw_strength_title'.tr,
+                      ),
                     ),
-                    gap,
-                  ],
-                );
-                // shown whenever a phone way is allowed (required only when the picked way needs it)
-                return provider.hasPhoneWays
-                    ? phoneField
-                    : ParentComponent(
-                        featureKey: 'register.phone',
-                        child: phoneField,
-                      );
-              },
-            ),
-            // Date of birth
-            ParentComponent(
+                  ),
+                  gap,
+                  IconPasswordField(
+                    controller: _confirmedPasswordController,
+                    label: 'auth_confirm_password'.tr,
+                    obscure: _obscureConfirm,
+                    autofillHints: const [AutofillHints.newPassword],
+                    textInputAction: TextInputAction.done,
+                    onChange: (v) => setState(() {}),
+                    onToggle: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  ParentComponent(
+                    featureKey: 'register.password_requirements',
+                    child: Wrap(
+                      spacing: AppSpace.md,
+                      children: [
+                        AuthRequirement(met: _reqMinLength, label: 'pw_req_min8'.tr),
+                        AuthRequirement(met: _reqUppercase, label: 'pw_req_upper'.tr),
+                        AuthRequirement(met: _reqDigit, label: 'pw_req_digit'.tr),
+                        AuthRequirement(met: _reqMatch, label: 'pw_req_match'.tr),
+                      ],
+                    ),
+                  ),
+                ]),
+        );
+    final dobField = ParentComponent(
               featureKey: 'register.dob',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SectionLabel(label: 'dob'.tr),
-                  const SizedBox(height: AppSpace.xs),
+                  const SizedBox(height: AppSpace.xxs + AppSpace.hair),
                   AuthDateField(
                     onChange: (picked) => setState(() {
                       selectedDate = picked;
@@ -449,10 +485,50 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   gap,
                 ],
               ),
-            ),
-
-            // Role
-            ParentComponent(
+            );
+    final submit = AuthButton(
+          loading: provider.isLoadingRegistration,
+          label: 'auth_create_my_account'.tr,
+          onPressed: _register,
+          enabled: _canSubmit,
+        );
+    return AutofillGroup(
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (gate) ...[
+              Semantics(header: true, child: Text('su_reg_role'.tr, style: gateSection(context))),
+              gap,
+              _gateRoles(provider),
+              gap,
+              ...photo,
+              GatePair(first: nameField, second: phoneField),
+              gap,
+              GatePair(first: emailField, second: passwordField),
+              passwordMore,
+              gap,
+              dobField,
+            ] else ...[
+              AuthStepProgress(step: 1, of: _stepsTotal(provider)),
+              gap,
+              Semantics(header: true, child: Text('sa_register_title'.tr, style: authTitle(context))),
+              const SizedBox(height: AppSpace.xxs),
+              Text('sa_register_sub'.tr, style: authSubtitle(context)),
+              gap,
+              // Join with Google: role sheet -> account created -> signed in
+              const GoogleAuthSection(joining: true),
+              // the optional photo (students and parents; a teacher's photo goes with the documents)
+              ...photo,
+              nameField,
+              gap,
+              emailField,
+              gap,
+              phoneField,
+              dobField,
+            // Role: only when the page was not opened for one (the join flow asked it first)
+            if (widget.initialRole == null) ParentComponent(
               featureKey: 'register.role',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -461,111 +537,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   SectionLabel(label: 'auth_i_am'.tr),
                   const SizedBox(height: AppSpace.xs),
                   RolePicker(provider: provider, rolController: _rolController),
-                  const SizedBox(height: AppSpace.lg),
+                  gap,
                 ],
               ),
             ),
 
-            // Password
-            IconPasswordField(
-              controller: _passwordController,
-              label: 'password'.tr,
-              obscure: _obscurePassword,
-              autofillHints: const [AutofillHints.newPassword],
-              textInputAction: TextInputAction.next,
-              onChange: (v) {
-                setState(() {});
-              },
-              onToggle: () =>
-                  setState(() => _obscurePassword = !_obscurePassword),
-            ),
-            AuthAnimatedSize(
-              duration: AppMotion.of(context).base,
-              curve: AppMotion.curve,
-              alignment: Alignment.topCenter,
-              child: _passwordController.text.isEmpty
-                  ? const SizedBox(width: double.infinity)
-                  : Padding(
-                      padding: const EdgeInsets.only(top: AppSpace.sm),
-                      child: ParentComponent(
-                        featureKey: 'register.password_strength',
-                        child: AuthPasswordStrength(
-                          strength: _strength,
-                          color: _strengthColor(c),
-                          label: _strengthLabel(),
-                          title: 'pw_strength_title'.tr,
-                        ),
-                      ),
-                    ),
-            ),
-            gap,
+              passwordField,
+              // the strength, the confirmation and the rules open once a password is being typed
+              passwordMore,
+            ],
+            const SizedBox(height: AppSpace.xxs),
 
-            // Confirm password
-            IconPasswordField(
-              controller: _confirmedPasswordController,
-              label: 'auth_confirm_password'.tr,
-              obscure: _obscureConfirm,
-              autofillHints: const [AutofillHints.newPassword],
-              textInputAction: TextInputAction.done,
-              onChange: (v) {
-                setState(() {});
-              },
-              onToggle: () => setState(() => _obscureConfirm = !_obscureConfirm),
-            ),
-            const SizedBox(height: AppSpace.sm),
-            ParentComponent(
-              featureKey: 'register.password_requirements',
-              // a paper checklist with a warm hairline (the wells above are the input fill)
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xs),
-                decoration: BoxDecoration(
-                  color: c.cardBg,
-                  borderRadius: AppRadius.cardAll,
-                  border: Border.all(color: c.divider, width: AppBorder.hairline),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('pw_req_title'.tr, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600)),
-                    const SizedBox(height: AppSpace.xxs),
-                    AuthRequirement(met: _reqMinLength, label: 'pw_req_min8'.tr),
-                    AuthRequirement(met: _reqUppercase, label: 'pw_req_upper'.tr),
-                    AuthRequirement(met: _reqDigit, label: 'pw_req_digit'.tr),
-                    AuthRequirement(met: _reqMatch, label: 'pw_req_match'.tr),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpace.lg),
-
-            // Verification way — everything the admin allows; the student picks one here
-            // and can still switch on the verification page.
-            AuthAnimatedSize(
-              duration: AppMotion.of(context).slow,
-              curve: AppMotion.curve,
-              alignment: Alignment.topCenter,
-              child: ways.isEmpty
-                  ? const SizedBox(width: double.infinity)
-                  : Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpace.lg),
-                      child: VerifyWayPicker(
-                        ways: ways,
-                        selected: selectedWay,
-                        provider: provider,
-                        requireAll: provider.requireAll,
-                        onChanged: (w) => setState(() => _pickedWay = w),
-                      ),
-                    ),
-            ),
-
-            // the optional details, folded: @username and who invited me
+            // the optional details, folded: the way to verify (the next page can still switch it), @username, who invited me
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: AppButton.ghost(
+              child: AuthLink(
                 key: const ValueKey('register.more'),
                 label: _moreOpen ? 'sa_register_less'.tr : 'sa_register_more'.tr,
-                icon: _moreOpen ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                onPressed: () => setState(() => _moreOpen = !_moreOpen),
+                onTap: () => setState(() => _moreOpen = !_moreOpen),
               ),
             ),
             AuthAnimatedSize(
@@ -575,7 +564,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: !_moreOpen
                   ? const SizedBox(width: double.infinity)
                   : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      const SizedBox(height: AppSpace.sm),
+                      if (ways.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpace.md),
+                          child: VerifyWayPicker(
+                            ways: ways,
+                            selected: selectedWay,
+                            provider: provider,
+                            requireAll: provider.requireAll,
+                            onChanged: (w) => setState(() => _pickedWay = w),
+                          ),
+                        ),
                       // @username — optional, checked while typing (kill switch auth.username)
                       ParentComponent(
                         featureKey: kUsernameFeatureKey,
@@ -592,7 +591,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       InvitedByField(controller: _invitedByController),
                     ]),
             ),
-            const SizedBox(height: AppSpace.md),
 
             // ── Terms acceptance row ─────────────────────────────────────
             AuthTermsRow(
@@ -600,20 +598,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
               onReadTap: _openTerms,
               onPrivacyTap: () => openLegalPage(context, privacy: true),
               onCheckChanged: (v) {
-                // Only allow manual un-tick; tick only via reading the sheet
-                if (!v) setState(() => _termsAccepted = false);
+                // ticking opens the terms: the tick comes from reading them
+                if (v) {
+                  _openTerms();
+                } else {
+                  setState(() => _termsAccepted = false);
+                }
               },
             ),
-            const SizedBox(height: AppSpace.lg),
+            const SizedBox(height: AppSpace.xs),
 
-            // Submit
-            AuthButton(
-              loading: provider.isLoadingRegistration,
-              label: 'auth_create_my_account'.tr,
-              onPressed: _register,
-              enabled: _canSubmit,
-            ),
-            const SizedBox(height: AppSpace.sm),
+            if (gate) ...[
+              GateHint(icon: Icons.shield_outlined, text: 'su_reg_approval_hint'.tr),
+              gap,
+              GateActions(children: [
+                submit,
+                if (!AppConfig.disableList.contains('google_auth')) const GoogleAuthSection(joining: true, bare: true),
+              ]),
+            ] else
+              submit,
+            const SizedBox(height: AppSpace.xxs),
 
             ParentComponent(
               featureKey: 'register.login_link',
@@ -631,21 +635,48 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 },
               ),
             ),
-
-            // A child whose parent made the account signs in the first time with the parent's code (WP7, D-1922)
-            ParentComponent(
-              featureKey: kKidCodeFeature,
-              child: Padding(
-                padding: const EdgeInsets.only(top: AppSpace.lg),
-                child: KidCodeEntryTile(
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KidCodeScreen())),
-                ),
-              ),
-            ),
           ],
         ),
       ),
     );
+  }
+
+  /// The parent's register (Pa2Gate `screen=register`): the gate's bar and hero, the roles as tiles, fields in pairs.
+  Widget _gatePage(MyAuthProvider provider) => BasePage(
+        key: const ValueKey('register'),
+        child: AuthGateLayout(
+          barTitle: 'su_reg_bar'.tr,
+          kicker: 'su_reg_kicker'.tr,
+          title: 'su_reg_hero'.tr,
+          subtitle: 'su_reg_hero_sub'.tr,
+          actions: const AuthSwitches(onHero: false),
+          footer: const LegalLinksRow(),
+          body: (context, wide) => _buildForm(provider),
+        ),
+      );
+
+  Widget _gateRoles(MyAuthProvider provider) {
+    final kit = context.colors.kit;
+    return GateTiles(columns: 3, children: [
+      for (final (i, r) in provider.roles.indexed)
+        () {
+          final role = '${r['text']}';
+          return GateTile(
+            key: ValueKey('register.role.$role'),
+            compact: true,
+            icon: switch (role) {
+              'teacher' => Icons.edit_outlined,
+              'parent' => Icons.people_outline_rounded,
+              _ => Icons.school_outlined,
+            },
+            tone: switch (role) { 'teacher' => kit.partnerTone, 'parent' => kit.ok, _ => kit.primaryTone },
+            title: joinRoleName(role),
+            subtitle: 'su_reg_role_$role'.tr,
+            selected: provider.selectedRole == r,
+            onTap: () => setState(() => provider.selectedRole = provider.roles[i]),
+          );
+        }(),
+    ]);
   }
 
   /// The steps of this sign-up: the form, the student's study step when it is on, the verification.
@@ -720,21 +751,12 @@ class AuthTermsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final link = appInk(context, c.primary); // AA on the row and on the Read button's tint, both modes
-    final text = AppType.label(context).copyWith(height: 1.5);
-    return AnimatedContainer(
-      duration: AppMotion.of(context).base,
-      curve: AppMotion.curve,
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xxs, AppSpace.xs, AppSpace.xs, AppSpace.xs),
-      // accepted = done: the success tint and line (emerald means done, D-610); otherwise paper on a hairline
-      decoration: BoxDecoration(
-        color: accepted ? c.successTint : c.cardBg,
-        borderRadius: AppRadius.cardAll,
-        border: Border.all(
-          color: accepted ? c.success.withValues(alpha: 0.45) : c.divider,
-          width: AppBorder.hairline,
-        ),
-      ),
+    final link = appInk(context, AppAreaScope.of(context).ink);
+    final text = AppType.label(context).copyWith(fontSize: 13.5, color: c.textDark, height: 1.5);
+    final area = AppAreaScope.of(context);
+    // plain, no box (`.a1-chk`): the 24 px tick and the sentence
+    return Transform.translate(
+      offset: Offset(Directionality.of(context) == TextDirection.rtl ? AppSpace.sm : -AppSpace.sm, 0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -742,13 +764,19 @@ class AuthTermsRow extends StatelessWidget {
           MergeSemantics(
             child: Semantics(
               label: AppConfig.lang == 'ar' ? 'أوافق على الشروط والأحكام' : 'I agree to the terms and conditions',
-              child: Checkbox(
-                value: accepted,
-                onChanged: (v) => onCheckChanged(v ?? false),
-                activeColor: c.success,
-                checkColor: c.onHero,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSpace.xxs + 2)),
-                side: BorderSide(color: accepted ? c.success : c.textLight, width: AppBorder.strong),
+              child: SizedBox.square(
+                dimension: AppTouch.min,
+                child: Transform.scale(
+                  scale: 24 / 18, // Material's box is 18: the design's is 24
+                  child: Checkbox(
+                    value: accepted,
+                    onChanged: (v) => onCheckChanged(v ?? false),
+                    activeColor: area.a,
+                    checkColor: area.btnFg,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSpace.xxs + AppSpace.hair)),
+                    side: BorderSide(color: accepted ? area.a : c.kit.fieldEdge, width: AppBorder.strong),
+                  ),
+                ),
               ),
             ),
           ),
@@ -770,10 +798,8 @@ class AuthTermsRow extends StatelessWidget {
                         child: Text(
                           'terms_link'.tr,
                           style: text.copyWith(
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                             color: link,
-                            decoration: TextDecoration.underline,
-                            decorationColor: link,
                           ),
                         ),
                       ),
@@ -793,10 +819,8 @@ class AuthTermsRow extends StatelessWidget {
                           child: Text(
                             'privacy_policy'.tr,
                             style: text.copyWith(
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                               color: link,
-                              decoration: TextDecoration.underline,
-                              decorationColor: link,
                             ),
                           ),
                         ),
@@ -806,27 +830,6 @@ class AuthTermsRow extends StatelessWidget {
                 ],
               ),
             ),
-          ),
-          const SizedBox(width: AppSpace.xs),
-          // Read button
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 112),
-            child: TextButton(
-            onPressed: onReadTap,
-            style: TextButton.styleFrom(
-              minimumSize: const Size(AppTouch.min, AppTouch.min - AppSpace.xs),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-              backgroundColor: c.primaryTint,
-              foregroundColor: link,
-              shape: RoundedRectangleBorder(borderRadius: AppRadius.controlAll),
-            ),
-            child: Text(
-              accepted ? 'terms_read_again'.tr : 'terms_read_now'.tr,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: link, height: 1.2),
-            ),
-          ),
           ),
         ],
       ),
@@ -856,18 +859,20 @@ class _TermsBottomSheetState extends State<_TermsBottomSheet> {
   void initState() {
     super.initState();
     _scrollCtrl.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkFits());
   }
 
   void _onScroll() {
     if (_hasReadAll) return;
     final pos = _scrollCtrl.position;
     // Consider "read" when within 48 px of the bottom
-    if ((pos.pixels >= pos.maxScrollExtent - 48) ||
-        context.read<AboutTermsProvider>().terms!.sections.every(
-          (e) => e.accept,
-        )) {
-      setState(() => _hasReadAll = true);
-    }
+    if (pos.pixels >= pos.maxScrollExtent - 48) setState(() => _hasReadAll = true);
+  }
+
+  /// Terms that fit the sheet are read without a scroll.
+  void _checkFits() {
+    if (!mounted || _hasReadAll || !_scrollCtrl.hasClients) return;
+    if (_scrollCtrl.position.maxScrollExtent <= 48) setState(() => _hasReadAll = true);
   }
 
   @override
@@ -882,73 +887,39 @@ class _TermsBottomSheetState extends State<_TermsBottomSheet> {
     final p = context.watch<AboutTermsProvider>();
     final c = context.colors;
     final screenH = MediaQuery.of(context).size.height;
+    final updated = p.terms?.meta?.lastUpdated;
+    final wide = gateWide(context);
 
     return Directionality(
       textDirection: pageDirection,
-      child: SizedBox(
-        height: screenH * 0.88,
+      // a phone's sheet is as tall as the terms need, a wide panel is full height with the button at its foot
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: wide ? double.infinity : screenH * 0.88),
         child: Column(
+          mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
           children: [
-            const SizedBox(height: AppSpace.md),
-
             // ── Header ──────────────────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.ml, AppSpace.sm, AppSpace.sm, AppSpace.xs),
               child: Row(
                 children: [
-                  const AuthMark(icon: Icons.description_outlined, size: AppTouch.min - AppSpace.xxs),
-                  const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'terms_and_conditions'.tr,
-                          style: AppType.pageTitle(context),
-                        ),
-                        if (p.terms?.meta != null)
-                          Text(
-                            '${'terms_last_updated'.tr}: ${p.terms!.meta!.lastUpdated}',
-                            style: AppType.meta(context),
-                          ),
+                        Text('terms_and_conditions'.tr, style: AppType.heading(context, optical: 19, sans: 18)),
+                        if ((updated ?? '').isNotEmpty) Text('${'terms_last_updated'.tr}: $updated', style: AppType.meta(context)),
                       ],
                     ),
                   ),
-                  // Close
-                  IconButton(
-                    tooltip: 'close'.tr,
-                    onPressed: () => Navigator.pop(context, false),
-                    icon: Container(
-                      width: AppTouch.min - AppSpace.xs,
-                      height: AppTouch.min - AppSpace.xs,
-                      decoration: BoxDecoration(
-                        color: c.cardBg,
-                        borderRadius: AppRadius.chipAll,
-                        border: Border.all(color: c.divider, width: AppBorder.hairline),
-                      ),
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: AppIconSize.md,
-                        color: c.textDark,
-                      ),
-                    ),
-                  ),
+                  AuthSheetClose(onTap: () => Navigator.pop(context, false)),
                 ],
               ),
             ),
-            const SizedBox(height: AppSpace.xxs),
-
-            // ── "Scroll to read" hint ────────────────────────────────────
-            if (!_hasReadAll)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.lg, 0),
-                child: _ScrollHint(),
-              ),
-
-            Divider(color: c.divider, height: AppSpace.md, thickness: AppBorder.hairline),
+            Divider(color: c.kit.line, height: AppBorder.hairline, thickness: AppBorder.hairline),
 
             // ── Content ──────────────────────────────────────────────────
-            Expanded(child: _buildContent(p, c)),
+            Flexible(fit: wide ? FlexFit.tight : FlexFit.loose, child: _buildContent(p, c, wide)),
 
             // ── Bottom bar ───────────────────────────────────────────────
             _BottomBar(
@@ -962,14 +933,16 @@ class _TermsBottomSheetState extends State<_TermsBottomSheet> {
     );
   }
 
-  Widget _buildContent(AboutTermsProvider p, ThemeConfigProvider c) {
+  Widget _buildContent(AboutTermsProvider p, ThemeConfigProvider c, bool wide) {
+    const h = 1.4; // the waiting states keep a small height of their own on a phone
     // Loading
     if (p.isLoadingTerms) {
-      return const Center(child: AppLoadingIndicator());
+      return const Center(heightFactor: h, child: AppLoadingIndicator());
     }
     // Error
     if (p.termsError != null) {
       return Center(
+        heightFactor: h,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -993,6 +966,7 @@ class _TermsBottomSheetState extends State<_TermsBottomSheet> {
     // Empty
     if (p.terms == null || p.terms!.sections.isEmpty) {
       return Center(
+        heightFactor: 3,
         child: Text(
           'terms_empty'.tr,
           style: AppType.body(context),
@@ -1001,18 +975,14 @@ class _TermsBottomSheetState extends State<_TermsBottomSheet> {
     }
 
     return ListView.separated(
+      shrinkWrap: !wide,
       controller: _scrollCtrl,
-      padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xxs, AppSpace.lg, AppSpace.lg),
-      itemCount: p.terms!.sections.length,
-      separatorBuilder: (_, _) => const SizedBox(height: AppSpace.sm),
-      itemBuilder: (_, i) => _SectionCard(
-        section: p.terms!.sections[i],
-        index: i,
-        onTap: (TermsSectionModel t) {
-          t.toggle();
-          setState(() {});
-        },
-      ),
+      padding: const EdgeInsets.all(AppSpace.ml),
+      itemCount: p.terms!.sections.length + 1,
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpace.md),
+      itemBuilder: (_, i) => i == p.terms!.sections.length
+          ? AuthLinks(links: [AuthLink(label: 'su_terms_full'.tr, onTap: () => openLegalPage(context, privacy: false))])
+          : _SectionCard(section: p.terms!.sections[i]),
     );
   }
 
@@ -1030,13 +1000,9 @@ class _TermsBottomSheetState extends State<_TermsBottomSheet> {
 class _SectionCard extends StatelessWidget {
   const _SectionCard({
     required this.section,
-    required this.index,
-    required this.onTap,
   });
 
   final TermsSectionModel section;
-  final int index;
-  final void Function(TermsSectionModel t) onTap;
 
   // icon resolver
   static IconData _icon(String name) => _iconMap[name] ?? Icons.circle_outlined;
@@ -1057,150 +1023,34 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.md),
-      decoration: BoxDecoration(
-        color: c.background,
-        borderRadius: AppRadius.cardAll,
-        border: Border.all(color: c.divider, width: AppBorder.hairline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Row(
-            children: [
-              Container(
-                width: AppTouch.min - AppSpace.sm,
-                height: AppTouch.min - AppSpace.sm,
-                decoration: BoxDecoration(
-                  color: c.inputBg,
-                  borderRadius: AppRadius.chipAll,
-                ),
-                child: Icon(
-                  _icon(section.iconName),
-                  size: AppIconSize.sm,
-                  color: c.textDark,
-                ),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Text(section.title, style: AppType.bodyStrong(context)),
-              ),
-              InkWell(
-                onTap: () {
-                  onTap.call(section);
-                },
-                borderRadius: AppRadius.chipAll,
-                child: SizedBox(
-                  width: AppTouch.min,
-                  height: AppTouch.min,
-                  child: Icon(
-                    section.accept
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    size: AppIconSize.md,
-                    color: section.accept ? c.success : c.textLight,
-                  ),
-                ),
-              ),
-              // Section number
-            ],
-          ),
-          Divider(color: c.divider, height: AppSpace.md, thickness: AppBorder.hairline),
-          // Body
-          Text(
-            section.body,
-            style: AppType.body(context).copyWith(height: 1.75),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Scroll hint banner ────────────────────────────────────────────────────────
-
-class _ScrollHint extends StatefulWidget {
-  @override
-  State<_ScrollHint> createState() => _ScrollHintState();
-}
-
-class _ScrollHintState extends State<_ScrollHint>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _anim;
-  late final Animation<double> _bounce;
-
-  @override
-  void initState() {
-    super.initState();
-    _anim = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
-    _bounce = Tween<double>(
-      begin: 0,
-      end: 6,
-    ).animate(CurvedAnimation(parent: _anim, curve: Curves.easeInOut));
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    syncMotionLoop(context, _anim, reverse: true, rest: 0);
-  }
-
-  @override
-  void dispose() {
-    _anim.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = AppBlockColors.of(context, AppBlockTone.sky);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-      decoration: BoxDecoration(
-        color: tone.surface,
-        borderRadius: AppRadius.controlAll,
-        border: tone.border == null ? null : Border.all(color: tone.border!, width: AppBorder.hairline),
-      ),
-      child: Row(
-        children: [
-          AnimatedBuilder(
-            animation: _bounce,
-            builder: (_, _) => Transform.translate(
-              offset: Offset(0, _bounce.value),
-              child: Icon(
-                Icons.keyboard_double_arrow_down_rounded,
-                size: AppIconSize.md,
-                color: tone.ink,
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(
-            child: Text(
-              'terms_scroll_hint'.tr,
-              style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
+    final area = AppAreaScope.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: AppTouch.min - AppSpace.xs,
+          height: AppTouch.min - AppSpace.xs,
+          decoration: BoxDecoration(color: area.tint, borderRadius: BorderRadius.circular(AppRadius.glyph)),
+          child: Icon(_icon(section.iconName), size: AppIconSize.md, color: area.ink),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(section.title, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: AppSpace.hair),
+            Text(section.body, style: AppType.body(context).copyWith(color: context.colors.textMedium, height: 1.7)),
+          ]),
+        ),
+      ],
     );
   }
 }
 
 // ── Bottom bar ────────────────────────────────────────────────────────────────
 
+/// "Accept" once the terms were read to their end; "go to the end" before that.
 class _BottomBar extends StatelessWidget {
-  const _BottomBar({
-    required this.hasReadAll,
-    required this.onScrollToEnd,
-    required this.onAccept,
-  });
+  const _BottomBar({required this.hasReadAll, required this.onScrollToEnd, required this.onAccept});
 
   final bool hasReadAll;
   final VoidCallback onScrollToEnd;
@@ -1210,71 +1060,15 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final bottom = MediaQuery.of(context).padding.bottom;
-
     return Container(
-      padding: EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.sm + bottom),
-      // a warm hairline over the bar (tone first, no shadow)
+      padding: EdgeInsets.fromLTRB(AppSpace.ml, AppSpace.sm, AppSpace.ml, AppSpace.sm + bottom),
       decoration: BoxDecoration(
         color: c.cardBg,
-        border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline)),
+        border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
       ),
-      child:
-          hasReadAll ||
-              context.read<AboutTermsProvider>().terms!.sections.every(
-                (e) => e.accept,
-              )
-          // ── Unlocked: show accept button ─────────────────────────────
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Success hint
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.sm,
-                    vertical: AppSpace.xs,
-                  ),
-                  margin: const EdgeInsets.only(bottom: AppSpace.sm),
-                  decoration: BoxDecoration(
-                    color: c.successTint,
-                    borderRadius: AppRadius.controlAll,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.check_circle_outline_rounded,
-                        size: AppIconSize.md,
-                        color: c.success,
-                      ),
-                      const SizedBox(width: AppSpace.xs),
-                      Expanded(
-                        child: Text(
-                          'terms_read_all_done'.tr,
-                          style: AppType.label(context).copyWith(
-                            color: appInk(context, c.success),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Accept button: the sheet's one primary action
-                AuthButton(
-                  onPressed: onAccept,
-                  icon: Icons.verified_outlined,
-                  iconBefore: true,
-                  label: 'terms_accept_button'.tr,
-                ),
-              ],
-            )
-          // ── Locked: nudge user to scroll ─────────────────────────────
-          : AppButton.secondary(
-              onPressed: onScrollToEnd,
-              expand: true,
-              size: AppButtonSize.lg,
-              icon: Icons.keyboard_double_arrow_down_rounded,
-              label: 'terms_jump_to_end'.tr,
-            ),
+      child: hasReadAll
+          ? AuthButton(onPressed: onAccept, label: 'su_terms_agree'.tr)
+          : AuthGhostButton(onPressed: onScrollToEnd, icon: Icons.keyboard_double_arrow_down_rounded, label: 'terms_jump_to_end'.tr),
     );
   }
 }

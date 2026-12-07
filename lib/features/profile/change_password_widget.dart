@@ -11,7 +11,9 @@
 /// ─────────────────────────────────────────────────────────────────────────────
 library;
 
-import 'package:flutter_education_app/features/auth/auth_shell.dart' show AuthLayout;
+import 'package:flutter_education_app/features/auth/auth_shell.dart' show AuthLayout, AuthSwitches, authGap;
+import 'package:flutter_education_app/features/auth/auth_widgets.dart'
+    show AuthButton, AuthPasswordStrength, AuthRequirement, IconPasswordField;
 import 'package:flutter_education_app/design/app_area.dart' show AppAccent;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/auth/mfa_entry.dart' show MfaSettingsEntry;
@@ -186,35 +188,43 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           kicker: 'sa_forgot_kicker'.tr,
           heroTitle: 'sa_forgot_hero'.tr,
           squiggle: 'sa_forgot_squiggle'.tr,
+          heroSubtitle: 'su_forgot_hero_sub'.tr,
           glyph: Icons.lock_outline_rounded,
           glyphTone: c.kit.accent(AppAccent.mint),
           title: 'sa_newpw_title'.tr,
           subtitle: 'sa_newpw_sub'.tr,
-          body: (context, wide) => _PasswordCard(
-            p: p,
-            c: c,
-            oldCtrl: _oldCtrl,
-            newCtrl: _newCtrl,
-            confCtrl: _confCtrl,
-            obscureOld: _obscureOld,
-            obscureNew: _obscureNew,
-            obscureConf: _obscureConf,
-            onToggleOld: () { if (mounted) setState(() => _obscureOld = !_obscureOld); },
-            onToggleNew: () { if (mounted) setState(() => _obscureNew = !_obscureNew); },
-            onToggleConf: () { if (mounted) setState(() => _obscureConf = !_obscureConf); },
-            strength: _strength,
-            strengthColor: _strengthColor(c),
-            strengthLabel: _strengthLabel(),
-            reqMinLength: _reqMinLength,
-            reqUppercase: _reqUppercase,
-            reqDigit: _reqDigit,
-            reqDifferent: _reqDifferent,
-            reqMatch: _reqMatch,
-            canSubmit: _canSubmit && !_busy,
-            busy: _busy,
-            onSubmit: _submit,
-            onSubmitForget: _resetPassword,
-            fromProfile: widget.fromProfile,
+          actions: (onHero) => AuthSwitches(onHero: onHero),
+          body: (context, wide) => AutofillGroup(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              IconPasswordField(
+                controller: _newCtrl,
+                label: 'new_password'.tr,
+                autofillHints: const [AutofillHints.newPassword],
+                textInputAction: TextInputAction.next,
+              ),
+              // the strength, the confirmation and the rules open once a password is being typed
+              if (_new.isNotEmpty) ...[
+                SizedBox(height: authGap(context)),
+                AuthPasswordStrength(strength: _strength, color: _strengthColor(c), label: _strengthLabel()),
+                SizedBox(height: authGap(context)),
+                IconPasswordField(
+                  controller: _confCtrl,
+                  label: 'confirm_new_password'.tr,
+                  autofillHints: const [AutofillHints.newPassword],
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _resetPassword(),
+                ),
+                const SizedBox(height: AppSpace.xs),
+                Wrap(spacing: AppSpace.md, children: [
+                  AuthRequirement(met: _reqMinLength, label: 'req_min_length'.tr),
+                  AuthRequirement(met: _reqUppercase, label: 'req_uppercase'.tr),
+                  AuthRequirement(met: _reqDigit, label: 'req_digit'.tr),
+                  AuthRequirement(met: _reqMatch, label: 'req_match'.tr),
+                ]),
+              ],
+              SizedBox(height: authGap(context)),
+              AuthButton(label: 'su_newpw_save'.tr, loading: _busy, enabled: _canSubmit, onPressed: _canSubmit ? _resetPassword : null),
+            ]),
           ),
         ),
       );
@@ -398,206 +408,6 @@ class _PasswordRules extends StatelessWidget {
         ]);
       }),
     );
-  }
-}
-
-// ═════════════════════════════════════════════════════════════════════════════
-// _PasswordCard — the main form (used in both layouts)
-// ═════════════════════════════════════════════════════════════════════════════
-
-class _PasswordCard extends StatelessWidget {
-  final ProfileProvider p;
-  final ThemeConfigProvider c;
-  final TextEditingController oldCtrl;
-  final TextEditingController newCtrl;
-  final TextEditingController confCtrl;
-  final bool obscureOld;
-  final bool obscureNew;
-  final bool obscureConf;
-  final VoidCallback onToggleOld;
-  final VoidCallback onToggleNew;
-  final VoidCallback onToggleConf;
-  final int strength;
-  final Color strengthColor;
-  final String strengthLabel;
-  final bool reqMinLength;
-  final bool reqUppercase;
-  final bool reqDigit;
-  final bool reqDifferent;
-  final bool reqMatch;
-  final bool canSubmit;
-  final bool busy;
-  final Future<void> Function() onSubmit;
-  final Future<void> Function() onSubmitForget;
-  final bool fromProfile;
-
-  const _PasswordCard({
-    required this.p,
-    required this.c,
-    required this.oldCtrl,
-    required this.newCtrl,
-    required this.confCtrl,
-    required this.obscureOld,
-    required this.obscureNew,
-    required this.obscureConf,
-    required this.onToggleOld,
-    required this.onToggleNew,
-    required this.onToggleConf,
-    required this.strength,
-    required this.strengthColor,
-    required this.strengthLabel,
-    required this.reqMinLength,
-    required this.reqUppercase,
-    required this.reqDigit,
-    required this.reqDifferent,
-    required this.reqMatch,
-    required this.canSubmit,
-    this.busy = false,
-    required this.onSubmit,
-    this.fromProfile = true,
-    required this.onSubmitForget,
-  }) ;
-
-  @override
-  Widget build(BuildContext context) {
-    final allMet = reqMinLength && reqUppercase && reqDigit && (reqDifferent || !fromProfile) && reqMatch;
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpace.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // ── Section: Current password ─────────────────────────────────────
-          if (fromProfile) ...[
-            AppFieldLabel('current_password_section'.tr),
-            MyPasswordTextField(
-              controller: oldCtrl,
-              label: 'current_password'.tr,
-              obscurePassword: obscureOld,
-              onPressed: onToggleOld,
-            ),
-            const SizedBox(height: AppSpace.lg),
-          ],
-
-          // ── Section: New password ─────────────────────────────────────────
-          AppFieldLabel('new_password_section'.tr),
-          MyPasswordTextField(
-            controller: newCtrl,
-            label: 'new_password'.tr,
-            obscurePassword: obscureNew,
-            onPressed: onToggleNew,
-          ),
-
-          // ── Strength bar ──────────────────────────────────────────────────
-          if (newCtrl.text.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.sm),
-            StrengthBar(
-              strength: strength,
-              strengthColor: strengthColor,
-              strengthLabel: strengthLabel,
-              c: c,
-            ),
-          ],
-
-          const SizedBox(height: AppSpace.sm),
-          MyPasswordTextField(
-            controller: confCtrl,
-            label: 'confirm_new_password'.tr,
-            obscurePassword: obscureConf,
-            onPressed: onToggleConf,
-          ),
-
-          const SizedBox(height: AppSpace.lg),
-
-          // ── Requirements checklist: a sky block that turns emerald once every rule is met (the feedback) ──
-          AppBlock(
-            tone: allMet ? AppBlockTone.emerald : AppBlockTone.sky,
-            padding: const EdgeInsets.all(AppSpace.md),
-            child: Builder(builder: (context) {
-              final b = AppBlock.colorsOf(context);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('requirements_label'.tr, style: AppType.label(context).copyWith(color: b.ink)),
-                  const SizedBox(height: AppSpace.xs),
-                  PasswordReq(met: reqMinLength, label: 'req_min_length'.tr,  c: c),
-                  PasswordReq(met: reqUppercase, label: 'req_uppercase'.tr,   c: c),
-                  PasswordReq(met: reqDigit,     label: 'req_digit'.tr,       c: c),
-                  if (fromProfile)
-                    PasswordReq(met: reqDifferent, label: 'req_different'.tr, c: c),
-                  PasswordReq(met: reqMatch,     label: 'req_match'.tr,       c: c),
-                ],
-              );
-            }),
-          ),
-
-          const SizedBox(height: AppSpace.lg),
-
-          // ── Submit (the kit's disabled look until the rules are met) ─────────
-          AppButton.primary(
-            expand: true,
-            size: AppButtonSize.lg,
-            label: 'change_password'.tr,
-            busy: p.isLoading || busy,
-            onPressed: canSubmit ? (fromProfile ? onSubmit : onSubmitForget) : null,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ═════════════════════════════════════════════════════════════════════════════
-// StrengthBar
-// ═════════════════════════════════════════════════════════════════════════════
-
-class StrengthBar extends StatelessWidget {
-  final int strength;
-  final Color strengthColor;
-  final String strengthLabel;
-  final ThemeConfigProvider c;
-
-  const StrengthBar({
-    super.key,
-    required this.strength,
-    required this.strengthColor,
-    required this.strengthLabel,
-    required this.c,
-  });
-
-  /// The bar's thickness.
-  static const double _bar = AppSpace.xxs + AppSpace.xxs / 2;
-
-  @override
-  Widget build(BuildContext context) {
-    final motion = AppMotion.of(context);
-    return Row(children: [
-      Expanded(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          // the bar glides from where it is to the new strength (interruptible: driven from the current value)
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: strength / 4),
-            duration: motion.base,
-            curve: AppEase.out,
-            builder: (_, v, _) => LinearProgressIndicator(
-              value: v,
-              minHeight: _bar,
-              backgroundColor: c.divider,
-              color: strengthColor,
-            ),
-          ),
-        ),
-      ),
-      const SizedBox(width: AppSpace.sm),
-      AnimatedSwitcher(
-        duration: motion.fast,
-        child: Text(
-          strengthLabel,
-          key: ValueKey(strengthLabel),
-          style: AppType.label(context).copyWith(color: c.blockAccentInk(strengthColor, c.cardBg)),
-        ),
-      ),
-    ]);
   }
 }
 

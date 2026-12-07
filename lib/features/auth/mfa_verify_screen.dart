@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:provider/provider.dart';
 
@@ -63,7 +64,6 @@ class MfaCodeForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final ink = appInk(context, c.primary);
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -82,14 +82,8 @@ class MfaCodeForm extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
         ],
         if (embedded && !useRecovery) ...[
-          // the design: six boxes under one calm line (Stu1Auth mfa)
-          Text(
-            t('افتح تطبيق المصادقة واكتب الرمز المكوّن من 6 أرقام.', 'Open your authenticator app and type the 6-digit code.'),
-            textAlign: TextAlign.center,
-            style: AppType.body(context).copyWith(color: c.textMedium),
-          ),
-          const SizedBox(height: AppSpace.md),
-          KidCodeBoxes(controller: controller, error: error != null, onCompleted: dead || busy ? null : onSubmit),
+          // the design: six boxes under the card's one line (Stu1Auth mfa)
+          KidCodeBoxes(controller: controller, split: false, error: error != null, onCompleted: dead || busy ? null : onSubmit),
         ] else ...[
         AnimatedSwitcher(
             duration: AppMotion.of(context).base,
@@ -97,13 +91,6 @@ class MfaCodeForm extends StatelessWidget {
               key: ValueKey(useRecovery),
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (embedded) ...[
-                  AuthMark(
-                    icon: useRecovery ? Icons.key_rounded : Icons.phonelink_lock_rounded,
-                    size: AppTouch.min - AppSpace.xs,
-                  ),
-                  const SizedBox(width: AppSpace.sm),
-                ],
                 Expanded(
                   child: Text(
                     useRecovery
@@ -111,6 +98,7 @@ class MfaCodeForm extends StatelessWidget {
                             'Type one of the recovery codes you saved when you turned this on. Each code works once.')
                         : t('افتح تطبيق المصادقة (Google Authenticator أو Microsoft Authenticator أو غيرهما) واكتب الرمز المكوّن من 6 أرقام.',
                             'Open your authenticator app (Google Authenticator, Microsoft Authenticator, …) and type the 6-digit code.'),
+                    textAlign: embedded ? TextAlign.center : TextAlign.start,
                     style: AppType.body(context).copyWith(height: 1.55),
                   ),
                 ),
@@ -149,40 +137,32 @@ class MfaCodeForm extends StatelessWidget {
         ],
         if (error != null) ...[
           const SizedBox(height: AppSpace.sm),
-          AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+          AuthAlert(text: error!),
         ],
         if (!dead && attemptsLeft != null && attemptsLeft! < 5) ...[
           const SizedBox(height: AppSpace.xs),
-          Text(t('المحاولات المتبقية: $attemptsLeft', 'Attempts left: $attemptsLeft'),
+          Text(t('المحاولات المتبقية: ${appDigits('$attemptsLeft')}', 'Attempts left: $attemptsLeft'),
               textAlign: TextAlign.center,
               style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: appInk(context, c.warning))),
         ],
-        const SizedBox(height: AppSpace.md),
+        SizedBox(height: authGap(context)),
         if (dead)
           AuthButton(label: t('تسجيل الدخول مرة أخرى', 'Sign in again'), icon: DirIcons.login, onPressed: onRestart)
         else
           AuthButton(
-              label: t('تحقق', 'Verify'),
-              icon: Icons.verified_user_rounded,
-              iconBefore: true,
+              label: t('تأكيد', 'Confirm'),
               loading: busy,
               onPressed: busy ? null : onSubmit),
         if (!dead) ...[
-          const SizedBox(height: AppSpace.xs),
-          Align(
-            alignment: AlignmentDirectional.center,
-            child: TextButton(
-              onPressed: busy ? null : onToggleRecovery,
-              style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), foregroundColor: ink),
-              child: Text(
-                useRecovery
-                    ? t('استخدام رمز تطبيق المصادقة', 'Use the authenticator code')
-                    : t('لا أستطيع الوصول إلى التطبيق؟ استخدم رمز استرداد', 'No access to the app? Use a recovery code'),
-                textAlign: TextAlign.center,
-                style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: ink, height: 1.4),
-              ),
+          const SizedBox(height: AppSpace.xxs),
+          AuthLinks(links: [
+            AuthLink(
+              onTap: busy ? null : onToggleRecovery,
+              label: useRecovery
+                  ? t('استخدام رمز تطبيق المصادقة', 'Use the authenticator code')
+                  : t('لا أستطيع الوصول إلى التطبيق؟ استخدم رمز استرداد', 'No access to the app? Use a recovery code'),
             ),
-          ),
+          ]),
         ],
       ],
     );
@@ -238,10 +218,14 @@ class _MfaVerifyScreenState extends State<MfaVerifyScreen> {
       kicker: 'sa_mfa_kicker'.tr,
       heroTitle: 'sa_mfa_hero'.tr,
       squiggle: 'sa_mfa_squiggle'.tr,
-      glyph: Icons.verified_user_rounded,
+      heroSubtitle: 'su_mfa_hero_sub'.tr,
+      glyph: Icons.verified_user_outlined,
       glyphTone: context.colors.kit.accent(AppAccent.grape),
+      glyphTo: context.colors.kit.primaryTone.color,
       title: 'sa_mfa_title'.tr,
-      subtitle: t('خطوة أمان أخيرة قبل فتح حسابك.', 'One last security step before your account opens.'),
+      subtitle: _recovery
+          ? t('خطوة أمان أخيرة قبل فتح حسابك.', 'One last security step before your account opens.')
+          : t('افتح تطبيق المصادقة واكتب الرمز المكوّن من ${appDigits('6')} أرقام.', 'Open your authenticator app and type the 6-digit code.'),
       builder: (context, isWide) => MfaCodeForm(
         embedded: true,
         controller: _code,

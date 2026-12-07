@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/design/app_area.dart' show AppAreaScope;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase;
 import 'package:flutter_education_app/design/app_tokens.dart';
 
@@ -28,6 +29,7 @@ class AuthStepProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final area = AppAreaScope.of(context);
     final done = step.clamp(0, of);
     final counter = last
         ? 'sa_step_last'.tr
@@ -46,10 +48,17 @@ class AuthStepProgress extends StatelessWidget {
                       child: AnimatedContainer(
                         duration: AppMotion.of(context).slow,
                         curve: AppEase.out,
-                        margin: EdgeInsetsDirectional.only(end: i < of - 1 ? AppSpace.xs : 0),
+                        margin: EdgeInsetsDirectional.only(end: i < of - 1 ? AppSpace.xxs + AppSpace.hair : 0),
                         height: AppSpace.xxs + AppBorder.focus,
                         decoration: BoxDecoration(
-                          color: i < done ? c.primaryFill : c.kit.track,
+                          color: i < done ? null : c.kit.track,
+                          gradient: i < done
+                              ? LinearGradient(
+                                  begin: AlignmentDirectional.centerStart,
+                                  end: AlignmentDirectional.centerEnd,
+                                  colors: [area.a, area.b],
+                                )
+                              : null,
                           borderRadius: BorderRadius.circular(AppRadius.pill),
                         ),
                       ),
@@ -59,16 +68,19 @@ class AuthStepProgress extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpace.sm),
-          Flexible(
+          // the counter takes its own width, the bars take the rest
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 140),
             child: ExcludeSemantics(
               child: Text(counter,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w700)),
+                  style: AppType.meta(context).copyWith(fontSize: 12.5, color: c.textMedium, fontWeight: FontWeight.w700)),
             ),
           ),
           if (onSkip != null)
-            Flexible(
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 110),
               child: TextButton(
                 key: const ValueKey('auth.step_skip'),
                 onPressed: onSkip,
@@ -76,7 +88,7 @@ class AuthStepProgress extends StatelessWidget {
                 child: Text('sa_step_skip'.tr,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppType.meta(context).copyWith(color: c.primary, fontWeight: FontWeight.w700)),
+                    style: AppType.label(context).copyWith(color: area.ink, fontWeight: FontWeight.w700)),
               ),
             ),
         ],

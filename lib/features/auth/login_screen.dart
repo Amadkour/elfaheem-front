@@ -6,7 +6,7 @@ import '../../config/app_config.dart';
 import '../../config/theme/theme_config_provider.dart';
 import '../../design/app_charts.dart' show appInk;
 import '../../design/app_area.dart' show AppAreaScope;
-import '../../design/app_kit.dart' show AppBanner, appConfirm;
+import '../../design/app_kit.dart' show appConfirm;
 import '../../design/app_motion_kit.dart' show AppFeedback, AppFeedbackController;
 import '../../design/app_tokens.dart';
 import '../../design/app_notice.dart';
@@ -48,6 +48,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// The last failed sign-in's message, shown in the card above the fields until the next keystroke (Stu1Auth error).
   String? _error;
+
+  /// A remembered account signs in with the fingerprint; "use your password" opens the form instead.
+  bool _withPassword = false;
 
   void _clearError() {
     if (_error != null) setState(() => _error = null);
@@ -106,6 +109,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final ok = await appConfirm(context, message: 'bio_forget_body'.tr, confirmLabel: 'bio_forget'.tr);
     if (!ok || !mounted) return;
     await _bio.forget();
+    if (mounted) setState(() => _withPassword = false);
     _emailController.clear();
   }
 
@@ -164,24 +168,39 @@ class _LoginScreenState extends State<LoginScreen> {
       builder: (context, _) {
         final rec = _bio.available ? _bio.record : null;
         final first = rec?.firstName ?? '';
+        final quick = rec != null && !_withPassword;
         return AuthScaffold(
           kicker: 'sa_login_kicker'.tr,
           heroTitle: 'sa_login_hero'.tr,
           squiggle: 'sa_login_squiggle'.tr,
           heroSubtitle: 'sa_login_hero_sub'.tr,
+          // the remembered account's card says its own welcome, centred under the avatar
           title: first.isNotEmpty ? 'bio_welcome_name'.tr.replaceAll('{name}', first) : 'sa_login_title'.tr,
-          // the 5-second rule: no line under the welcome unless a remembered account needs one
-          subtitle: rec != null ? 'bio_login_sub'.tr : null,
-          builder: (context, isWide) => _buildForm(rec),
+          header: !quick,
+          subtitle: quick ? null : (_rememberedIdentifier(rec) ?? 'su_login_sub'.tr),
+          extras: _extras(),
+          builder: (context, isWide) => quick
+              ? BiometricQuickSignIn(
+                  name: rec.name,
+                  initials: rec.initials,
+                  identifier: rec.identifier,
+                  imageUrl: rec.imageUrl,
+                  kind: _bio.kind,
+                  busy: context.watch<MyAuthProvider>().isLoadingBiometric,
+                  onSignIn: _biometricLogin,
+                  onPassword: () => setState(() => _withPassword = true),
+                  onForget: _forgetBiometric,
+                )
+              : _buildForm(rec),
         );
       },
     );
   }
 
   Widget _buildForm(BiometricRecord? rec) {
-    final c = context.colors;
     // the readable ink of the primary on the card (the raw primary was 3:1 on it, light and dark)
-    final link = appInk(context, c.primary);
+    final link = appInk(context, AppAreaScope.of(context).ink);
+    final gap = SizedBox(height: authGap(context));
     final guestEnabled = !AppConfig.disableList.contains('guest_mode');
 
     return AutofillGroup(
@@ -191,30 +210,13 @@ class _LoginScreenState extends State<LoginScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // ── A remembered fingerprint / Face ID account (D-082) ─────────
-            if (rec != null)
-              BiometricQuickSignIn(
-                name: rec.name,
-                initials: rec.initials,
-                identifier: rec.identifier,
-                imageUrl: rec.imageUrl,
-                kind: _bio.kind,
-                busy: context.watch<MyAuthProvider>().isLoadingBiometric,
-                onSignIn: _biometricLogin,
-                onForget: _forgetBiometric,
-              ),
             // ── A failed sign-in says so in the card, above the fields ─────
             if (_error != null) ...[
               Semantics(
                 liveRegion: true,
-                child: AppBanner(
-                  key: const ValueKey('login.error'),
-                  icon: Icons.error_outline_rounded,
-                  color: c.danger,
-                  text: _error!,
-                ),
+                child: AuthAlert(key: const ValueKey('login.error'), text: _error!),
               ),
-              const SizedBox(height: AppSpace.md),
+              gap,
             ],
             // ── Email / phone / either (+ @username) — controlled by the admin ─
             // (a remembered account already shows who signs in: its identifier is used, "Not you?" brings the field back)
@@ -237,10 +239,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           autocorrect: false,
                           autofillHints: const [AutofillHints.username, AutofillHints.email],
                           textInputAction: TextInputAction.next,
+                          refused: _error != null,
                         );
                       },
                     ),
-                    const SizedBox(height: AppSpace.md),
+                    gap,
                   ],
 
                   // ── Password, "forgot it?" at the end of its label row ─────
@@ -250,12 +253,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       IconPasswordField(
                         controller: _passwordController,
                         label: 'password'.tr,
+                        refused: _error != null,
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _login(),
                       ),
                       PositionedDirectional(
                         end: 0,
-                        top: -AppSpace.sm,
+                        top: -(AppSpace.sm + AppSpace.hair),
                         child: TextButton(
                           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForgetScreen())),
                           style: TextButton.styleFrom(
@@ -263,7 +267,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
                             foregroundColor: link,
                           ),
-                          child: Text('sa_login_forgot'.tr, style: AppType.label(context).copyWith(color: link, fontWeight: FontWeight.w600)),
+                          child: Text('sa_login_forgot'.tr, style: AppType.label(context).copyWith(color: link, fontWeight: FontWeight.w700)),
                         ),
                       ),
                     ],
@@ -271,7 +275,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: AppSpace.lg),
+            gap,
 
             // ── Sign in ────────────────────────────────────────────────────
             AuthButton(
@@ -279,17 +283,17 @@ class _LoginScreenState extends State<LoginScreen> {
               label: 'sa_login_enter'.tr,
               onPressed: _login,
             ),
-            const SizedBox(height: AppSpace.lg),
+            gap,
 
             // ── or · Continue with Google ──────────────────────────────────
             const GoogleAuthSection(joining: true, smallIcon: true),
-            const SizedBox(height: AppSpace.md),
+            gap,
 
             // ── A child with the parent's code signs in the first time with it (kid entry, D-1922) ─
             ParentComponent(
               featureKey: kKidCodeFeature,
               child: Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.md),
+                padding: const EdgeInsets.only(bottom: AppSpace.xxs),
                 child: KidCodeEntryTile(
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KidCodeScreen())),
                 ),
@@ -297,67 +301,39 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
 
             // ── New here? Create an account (the child's parent code lives on the join page now, D-1922) ─
-            Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text('sa_login_new'.tr, style: AppType.body(context).copyWith(color: c.textMedium)),
-                _LoginLink(
-                  label: 'sa_login_create'.tr,
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
-                ),
-                if (guestEnabled) _QuietLink(label: 'sa_login_guest'.tr, onTap: () => startGuest(Navigator.of(context))),
-              ],
-            ),
-
-            // ── The quiet extras: ONE small line, text only (guest · verify a certificate · institutions apply) ─
-            const SizedBox(height: AppSpace.xxs),
-            Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                // the public check (D-420): no account, no authenticated call
-                ParentComponent(
-                  featureKey: kCertVerifyFeature,
-                  child: _QuietLink(label: 'cv_entry_title'.tr, onTap: () => openCertVerify(context)),
-                ),
-                // institutions apply here; the platform team approves them before any dashboard opens
-                ParentComponent(
-                  featureKey: 'register.organization',
-                  child: _QuietLink(
-                    label: 'register_organization'.tr,
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrgApplicationScreen())),
-                  ),
-                ),
-              ],
-            ),
+            AuthLinks(text: 'sa_login_new'.tr, links: [
+              AuthLink(
+                label: 'sa_login_create'.tr,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
+              ),
+              if (guestEnabled) AuthLink(label: 'sa_login_guest'.tr, onTap: () => startGuest(Navigator.of(context))),
+            ]),
           ],
         ),
       ),
     );
   }
-}
 
-/// A link of the login card's last row: the area's ink, 48 dp.
-class _LoginLink extends StatelessWidget {
-  const _LoginLink({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = appInk(context, AppAreaScope.of(context).ink);
-    return TextButton(
-      onPressed: onTap,
-      style: TextButton.styleFrom(
-        minimumSize: const Size(AppTouch.min, AppTouch.min),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-        foregroundColor: ink,
-      ),
-      child: Text(label, style: AppType.bodyStrong(context).copyWith(color: ink)),
-    );
-  }
+  /// Under the card, text only: verify a certificate · institutions apply.
+  Widget _extras() => Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          // the public check (D-420): no account, no authenticated call
+          ParentComponent(
+            featureKey: kCertVerifyFeature,
+            child: _QuietLink(label: 'cv_entry_title'.tr, onTap: () => openCertVerify(context)),
+          ),
+          // institutions apply here; the platform team approves them before any dashboard opens
+          ParentComponent(
+            featureKey: 'register.organization',
+            child: _QuietLink(
+              label: 'register_organization'.tr,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrgApplicationScreen())),
+            ),
+          ),
+        ],
+      );
 }
 
 /// One of the login card's quiet extras: a small text link in the medium ink, 48 dp.

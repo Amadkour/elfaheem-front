@@ -24,8 +24,9 @@ Map<String, dynamic> _status({String role = 'teacher', Map<String, dynamic>? pay
       'payment': payment,
     };
 
-Widget _view(Map<String, dynamic> s, {String? method = 'paymob', void Function(String)? onMethod}) => SingleChildScrollView(
+Widget _view(Map<String, dynamic> s, {String? method = 'paymob', void Function(String)? onMethod, bool gate = false}) => SingleChildScrollView(
       child: AccountFeeView(
+        gate: gate,
         status: s,
         method: method,
         busy: false,
@@ -43,10 +44,20 @@ void main() {
       _status(),
       _status(role: 'parent', methods: false),
       _status(payment: {'status': 'review'}),
+      {
+        ..._status(payment: {'status': 'review', 'method': 'bank_transfer', 'created_at': '2026-11-24T09:00:00'}),
+        'transfer_details': {
+          'account_name': 'A rather long account holder name for the platform',
+          'bank_name': 'National Bank of Egypt',
+          'iban': 'EG00 0000 0000 0000 0000 0000 0000 0',
+          'bank_instructions': 'اكتب اسمك في خانة الملاحظات عند التحويل حتى نراجع الإيصال أسرع',
+        },
+      },
       _status(payment: {'status': 'rejected', 'review_note': 'الصورة غير واضحة، أعد الإرسال بصورة أوضح للإيصال كاملاً'}),
       _status(payment: {'status': 'failed'}),
     ]) {
       await expectNoLayoutErrors(tester, () => _view(s));
+      await expectNoLayoutErrors(tester, () => _view(s, gate: true)); // the parent's page
     }
   });
 

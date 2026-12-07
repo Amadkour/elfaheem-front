@@ -8,7 +8,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/providers.dart';
+import 'package:flutter_education_app/design/app_area.dart' show AppAccent;
 import 'package:flutter_education_app/features/auth/auth_shell.dart';
 import 'package:flutter_education_app/features/auth/forget_screen.dart';
 import 'package:flutter_education_app/features/auth/kid_code/kid_code_api.dart';
@@ -29,29 +31,35 @@ Widget _providers(Widget child) =>
 
 /// The kid-code page at one step, from plain values (AuthLayout + the step's view).
 Widget kidStep(KidCodeStep step) {
-  final code = TextEditingController(text: step == KidCodeStep.enter ? '482917' : '');
+  final code = TextEditingController(text: step == KidCodeStep.enter ? '482' : '');
   final pass = TextEditingController(text: 'Faisal2026x');
   const account = KidCodeAccount(
       firstName: 'فيصل', lastName: 'العنزي', gradeAr: 'الثاني ثانوي', gradeEn: 'Grade 11', parentName: 'أحمد العنزي');
   final (title, sub, glyph) = switch (step) {
-    KidCodeStep.enter => ('sa_kid_enter_title'.tr, 'sa_kid_enter_sub'.tr, Icons.key_rounded),
+    KidCodeStep.enter => ('sa_kid_enter_title'.tr, 'sa_kid_enter_sub'.tr, Icons.key_outlined),
     KidCodeStep.found => ('sa_kid_found_title'.tr, 'sa_kid_found_sub'.tr, null),
     KidCodeStep.pass => ('sa_kid_pass_title'.tr, 'sa_kid_pass_sub'.tr, Icons.lock_outline_rounded),
   };
-  return AuthLayout(
+  return Builder(builder: (context) => AuthLayout(
+    centered: true,
+    heroSubtitle: 'su_kid_hero_sub'.tr,
+    glyphTone: step == KidCodeStep.pass ? context.colors.kit.accent(AppAccent.mint) : null,
     kicker: 'sa_kid_kicker'.tr,
     heroTitle: 'sa_kid_hero'.tr,
     squiggle: 'sa_kid_squiggle'.tr,
     title: title,
     subtitle: sub,
     glyph: glyph,
-    actions: (onHero) => AuthLangButton(arabic: AppConfig.lang == 'ar', onHero: onHero, onTap: () {}),
+    actions: (onHero) => Row(mainAxisSize: MainAxisSize.min, children: [
+      AuthLangButton(arabic: AppConfig.lang == 'ar', onHero: onHero, onTap: () {}),
+      AuthHelpButton(onHero: onHero),
+    ]),
     body: (context, wide) => switch (step) {
       KidCodeStep.enter => KidCodeEnterView(controller: code, onSubmit: () {}, onBack: () {}),
       KidCodeStep.found => KidCodeFoundView(account: account, onYes: () {}, onNo: () {}),
       KidCodeStep.pass => KidCodePassView(controller: pass, onSubmit: () {}),
     },
-  );
+  ));
 }
 
 void main() {
