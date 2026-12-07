@@ -14,6 +14,7 @@
 // get_app.banner, get_app.entry.
 library;
 
+import '../../design/app_settings_drill.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
@@ -366,7 +367,7 @@ class GetAppBannerView extends StatelessWidget {
 
 /// "Get the app" in a More / profile list: opens the sheet with every platform. Add it as
 /// `if (GetAppTile.available) const GetAppTile()` so a browser with nothing to offer leaves no empty row.
-class GetAppTile extends StatelessWidget implements AppSettingsSearchable {
+class GetAppTile extends StatelessWidget implements AppSettingsSearchable, AppSettingsVisibility {
   const GetAppTile({super.key, this.color});
 
   final Color? color;
@@ -376,6 +377,9 @@ class GetAppTile extends StatelessWidget implements AppSettingsSearchable {
 
   @override
   String get searchText => '${'get_app_entry'.tr} app download install apk تطبيق تنزيل تثبيت';
+
+  @override
+  bool get visibleNow => kIsWeb && GetAppService.instance.entryAvailable;
 
   @override
   Widget build(BuildContext context) {

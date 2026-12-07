@@ -89,9 +89,9 @@ void main() {
           for (final (i, a) in AppAccent.values.take(4).indexed)
             T2bShortcut(id: '$i', accent: a, icon: Icons.fact_check_outlined, title: _long, meta: _long, badge: i == 0 ? '3 طلبات' : null, onTap: () {}),
         ],
-        sections: [
+        categories: [
           for (var i = 0; i < 3; i++)
-            (2, AppSettingsGroup(title: _long, children: [AppSettingsTile(icon: Icons.person_outline, label: _long, onTap: () {})])),
+            AppSettingsGroup(id: 'c$i', title: _long, subtitle: _long, children: [AppSettingsTile(icon: Icons.person_outline, label: _long, onTap: () {})]),
         ],
         exits: T2bAccountExits(onLogout: () {}, onDelete: () {}),
       ),

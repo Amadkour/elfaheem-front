@@ -12,6 +12,7 @@
 //                          while /me/home says `study_prompt`, never a blocking wall)
 library;
 
+import '../../../design/app_settings_drill.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
@@ -347,10 +348,13 @@ class _StudyProfilePageState extends State<StudyProfilePage> {
 }
 
 /// The Account page's row into [StudyProfilePage] (students; kill switch `profile.study`).
-class StudyProfileTile extends StatelessWidget {
+class StudyProfileTile extends StatelessWidget implements AppSettingsVisibility {
   const StudyProfileTile({super.key, required this.onOpen});
 
   final VoidCallback onOpen;
+
+  @override
+  bool get visibleNow => !AppConfig.disableList.contains(kStudyProfileFeatureKey);
 
   @override
   Widget build(BuildContext context) => AppSettingsTile(

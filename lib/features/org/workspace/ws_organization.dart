@@ -18,7 +18,8 @@ import 'package:provider/provider.dart';
 
 import '../../admin/admin_common.dart' show t;
 import '../org_common.dart' show orgTypeLabels;
-import '../org_dashboard_settings.dart' show showOrgForm;
+import '../org_dashboard_settings.dart' show showOrgForm, orgGroupsWithIds;
+import 'package:flutter_education_app/design/app_settings_drill.dart';
 import '../org_providers.dart';
 import '../org_settings_groups.dart';
 
@@ -190,10 +191,10 @@ class WsOrganizationTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<OrgSession>();
     final org = s.current;
-    return AppSettingsPage(
+    final page = AppSettingsPage(
       gutter: AppSpace.md,
       searchThreshold: 40,
-      columns: true,
+      drill: true,
       header: OrgIdentityCard(
         name: s.name,
         type: orgTypeLabels()['${org?['type'] ?? ''}'] ?? '',
@@ -204,8 +205,9 @@ class WsOrganizationTab extends StatelessWidget {
         details: orgDetailsOf(org),
         onEdit: s.isOrgAdmin || s.can('organization', 'update') ? () => showOrgForm(context, edit: s.current) : null,
       ),
-      groups: orgOrganizationGroups(context, s),
+      groups: orgGroupsWithIds(orgOrganizationGroups(context, s)),
       footer: const OrgDangerFold(),
     );
+    return AppMoreCategoryHost(groups: () => page.groups, child: page);
   }
 }

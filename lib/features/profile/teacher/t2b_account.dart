@@ -2,10 +2,10 @@
 //
 // The teacher's "حسابي" (redesign T2b, Tea2Account `screen=account`): the identity hero (the avatar with its verified
 // mark, the name, the chips, Edit account, Share on wide screens, the figures), four shortcut cards riding up over
-// its lower edge, then the sections' cards (two columns on wide screens), the exits and the version line. Plain
+// its lower edge, then the category rows (one list at reading width; a row opens its rows on a page of its own, D-2220), the exits and the version line. Plain
 // values only: ProfileScreen builds every row (with its kill switch) and hands them in.
 //
-//   T2bAccountPage(hero: T2bAccountHero(...), shortcuts: [T2bShortcut(...)], sections: [(rows, AppSettingsGroup)],
+//   T2bAccountPage(hero: T2bAccountHero(...), shortcuts: [T2bShortcut(...)], categories: [AppSettingsGroup(id:, section:, …)],
 //                  exits: T2bAccountExits(onLogout:, onDelete:), footer: const AppVersionLine())
 library;
 
@@ -17,6 +17,7 @@ import 'package:flutter_education_app/design/listenable_selector.dart';
 import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/design/app_settings_drill.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
@@ -341,7 +342,8 @@ class T2bAccountPage extends StatelessWidget {
     super.key,
     required this.hero,
     required this.shortcuts,
-    required this.sections,
+    required this.categories,
+    this.onOpenCategory,
     this.exits,
     this.footer,
     this.title,
@@ -351,18 +353,21 @@ class T2bAccountPage extends StatelessWidget {
   final Widget hero;
   final List<T2bShortcut> shortcuts;
 
-  /// (row count, the section's card) in page order; the count balances the two columns.
-  final List<(int, Widget)> sections;
+  /// The category rows in page order (`AppSettingsGroup.id` / `section` / `featureKey`).
+  final List<AppSettingsGroup> categories;
+
+  /// Opens a category; null = [openSettingsCategory] (pushes `/more/<id>` in the current tab).
+  final void Function(AppSettingsGroup)? onOpenCategory;
   final Widget? exits, footer;
   final String? title;
   final Future<void> Function()? onRefresh;
 
-  static const double _twoColumnsFrom = 900;
+  static const double _wideFrom = 900;
 
   @override
   Widget build(BuildContext context) {
     final cards = LayoutBuilder(builder: (context, box) {
-      final perRow = box.maxWidth >= _twoColumnsFrom ? 4 : 2;
+      final perRow = box.maxWidth >= _wideFrom ? 4 : 2;
       final items = [for (final s in shortcuts) T2bShortcutCard(item: s)];
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var r = 0; r < items.length; r += perRow) ...[
@@ -378,24 +383,18 @@ class T2bAccountPage extends StatelessWidget {
         ],
       ]);
     });
-    final body = LayoutBuilder(builder: (context, box) {
-      final two = box.maxWidth >= _twoColumnsFrom;
-      if (!two) {
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final s in sections) s.$2]);
-      }
-      final cols = <List<Widget>>[[], []];
-      final h = [0.0, 0.0];
-      for (final s in sections) {
-        final k = h[0] <= h[1] ? 0 : 1;
-        cols[k].add(s.$2);
-        h[k] += 1.5 + s.$1;
-      }
-      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: cols[0])),
-        const SizedBox(width: AppSpace.lg),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: cols[1])),
-      ]);
-    });
+    final body = Align(
+      alignment: AlignmentDirectional.topStart,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: AppWidth.reading.max),
+        child: Builder(
+          builder: (context) => AppSettingsCategoryList(
+            groups: categories,
+            onOpen: onOpenCategory ?? (g) => openSettingsCategory(context, g),
+          ),
+        ),
+      ),
+    );
     return T2HeroPage(
       pageKey: const ValueKey('profile'),
       title: title,

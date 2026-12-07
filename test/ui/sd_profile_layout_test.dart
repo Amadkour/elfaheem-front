@@ -2,6 +2,7 @@
 // text scale 1.3, with the join card in each state and five long groups, and its motion parked under Reduce motion.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_settings_drill.dart';
 import 'package:flutter_education_app/features/org/org_more_entry.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/profile/security_devices_card.dart';
@@ -40,18 +41,16 @@ Widget _view({OrgMoreState state = OrgMoreState.none}) => SdArea(
           onTap: () {},
         ),
         orgProminent: state == OrgMoreState.none,
-        groups: [
+        categories: [
           for (var g = 0; g < 5; g++)
-            (
-              4,
-              SdMoreGroup(
-                id: 'g$g',
-                title: '$_longAr $_longEn $g',
-                subtitle: '$_longAr $_longEn',
-                icon: Icons.tune_rounded,
-                accent: AppAccent.values[g % AppAccent.values.length],
-                rows: [for (var i = 0; i < 4; i++) _row('$_longAr $g.$i')],
-              )
+            AppSettingsGroup(
+              id: 'g$g',
+              section: g < 3 ? 0 : 1,
+              badge: g == 1 ? 120 : 0,
+              title: '$_longAr $_longEn $g',
+              subtitle: '$_longAr $_longEn',
+              icon: Icons.tune_rounded,
+              children: [for (var i = 0; i < 4; i++) _row('$_longAr $g.$i')],
             ),
         ],
         exits: [_row('exit')],
@@ -65,13 +64,22 @@ void main() {
     });
   }
 
-  testWidgets('student more view: every group\'s rows are on screen (no fold)', (tester) async {
+  testWidgets('student more view: every category is listed and opens its rows on a page of its own', (tester) async {
     await tester.pumpWidget(layoutHost(_view(), scale: 1));
     await tester.pump(const Duration(milliseconds: 300));
     for (var g = 0; g < 5; g++) {
-      expect(find.byKey(ValueKey('more.group.g$g'), skipOffstage: false), findsOneWidget);
-      expect(find.text('$_longAr $g.3', skipOffstage: false), findsOneWidget);
+      expect(find.byKey(ValueKey('more.cat.g$g'), skipOffstage: false), findsOneWidget);
+      expect(find.text('$_longAr $g.3', skipOffstage: false), findsNothing); // the rows are behind the category
     }
+    await tester.ensureVisible(find.byKey(const ValueKey('more.cat.g2')));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.tap(find.byKey(const ValueKey('more.cat.g2')), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppSettingsCategoryPage), findsOneWidget);
+    expect(find.text('$_longAr 2.3'), findsOneWidget);
+    Navigator.of(tester.element(find.byType(AppSettingsCategoryPage))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('more.cat.g2')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
