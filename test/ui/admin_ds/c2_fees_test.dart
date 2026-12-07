@@ -121,14 +121,12 @@ void main() {
     expect(stackIndex(tester), 1);
   });
 
-  testWidgets('Payments & payouts: the Payouts tab is a link card with the pending count, opening the Payouts page',
+  testWidgets('Payments & payouts: the menu opens the Payouts page',
       (tester) async {
     await pump(tester, const AdminFinancePage(initialTab: 1));
-    await tester.tap(find.text('Payouts').first);
-    await finFrames(tester, 6);
-    expect(find.text('Teacher payouts are handled on the Payouts page.'), findsOneWidget);
-    expect(find.text('4 requests waiting'), findsOneWidget);
-    await tester.tap(find.text('Open the Payouts page'));
+    await tester.tap(find.byTooltip('a2_more'.tr));
+    await finFrames(tester, 4);
+    await tester.tap(find.text('Teacher payouts'));
     await finFrames(tester, 10);
     expect(find.byType(AdminPayoutsPage), findsOneWidget);
   });

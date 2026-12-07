@@ -5,8 +5,8 @@
 //   • Pending  — manual transfers waiting for review: receipt image, sender details,
 //                swipe (or buttons) to approve / reject
 //   • History  — every payment, with the receipt image when the student uploaded one
-//   • Payouts  — teacher withdrawals, with their transfer receipt
-//   • professional filters on History / Payouts: status, type, receipt, method, date range,
+//   • Payouts  — a link to the payouts page (in the ⋮ menu; the tab shows only when a link opens it)
+//   • professional filters on History: status, type, receipt, method, date range,
 //     amount range, sort, search (+ removable "active filter" chips and the filtered total)
 //
 // Opens in the admin "More" tab → Finance group.   Server: routers/admin_finance.py
@@ -17,7 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/core/entities/entity_ref.dart' show EntityKind;
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber, appPercent;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -27,12 +27,12 @@ import 'package:flutter_education_app/utils/widget/paged_progress.dart';
 // transfer / device-request screens already import).
 import 'package:flutter_education_app/utils/widget/swipe_request_card.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_education_app/core/share/external_link.dart'; // already used by complaint_attachement_widgets.dart
 
-import 'admin_bulk.dart';
 import 'admin_common.dart' hide StatusChip;
-import 'admin_page.dart';
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_e.dart' show SupNote;
+import 'sup/sup_parts_fin.dart';
+import 'sup/sup_parts_g.dart' show AdmFiltersChip;
 import 'sup/sup_parts_k.dart' show showSupReason, showSupReceipt;
 import 'admin_premium_widgets.dart' show AdminPalette;
 import 'admin_finance_provider.dart';
@@ -77,18 +77,15 @@ class _View extends StatelessWidget {
         if (f.statuses.isNotEmpty) t('الحالة', 'Status'): f.statuses.map(_statusLabel).join(', '),
         if (f.methods.isNotEmpty) t('الطريقة', 'Method'): f.methods.map(_methodLabel).join(', '),
         if (f.kind != 'all') t('النوع', 'Type'): f.kind,
-        if (f.range != null) t('الفترة', 'Period'): '${shortDate(f.range!.start.toIso8601String())} $dirArrow ${shortDate(f.range!.end.toIso8601String())}',
+        if (f.range != null) t('الفترة', 'Period'): '${shortDate(f.range!.start.toIso8601String())} – ${shortDate(f.range!.end.toIso8601String())}',
       },
     );
   }
 
-  /// The height the lists need on a short window.
-  static const double _listMin = 740;
-
   /// The first currency's figure, "+N" when the period holds more than one currency.
   static String _figure(dynamic agg) {
     final lines = _moneyLines(agg);
-    return lines.length > 1 ? '${ltrIsolate(lines.first)} ${ltrIsolate('+${lines.length - 1}')}' : ltrIsolate(lines.first);
+    return lines.length > 1 ? '${lines.first} ${ltrIsolate('+${appNumber(lines.length - 1)}')}' : lines.first;
   }
 
   @override
@@ -115,7 +112,7 @@ class _View extends StatelessWidget {
               ar1: 'تحويل واحد ينتظر مراجعتك',
               ar2: 'تحويلان ينتظران مراجعتك',
               arFew: '{n} تحويلات تنتظر مراجعتك',
-              arMany: '{n} تحويل ينتظر مراجعتك',
+              arMany: '{n} تحويلًا ينتظر مراجعتك',
               en1: 'One transfer is waiting for your review',
               en: '{n} transfers are waiting for your review')
           : 'a2_pay_head_none'.tr,
@@ -125,59 +122,76 @@ class _View extends StatelessWidget {
         p.load(p.tab, silent: p.list(p.tab).loaded);
       },
       actions: [
+        AppTabs(
+          hug: true,
+          index: switch (p.summaryDays) { 7 => 0, 30 => 1, _ => 2 },
+          onChanged: (i) => p.setSummaryDays(const [7, 30, 0][i]),
+          items: [AppTabItem(t('${appNumber(7)} أيام', '7 days')), AppTabItem(t('${appNumber(30)} يومًا', '30 days')), AppTabItem(t('الكل', 'All'))],
+        ),
         SupHeroButton(
           label: 'a2_export'.tr,
           icon: Icons.download_rounded,
-          onTap: p.tab == 1 && p.history.loaded && p.history.items.isNotEmpty ? () => _export(context, p) : null,
+          onTap: () => _export(context, p),
         ),
         SupMoreButton(items: [
+          if (p.tab == 0)
+            finItem(p.searchPending ? Icons.search_off_rounded : Icons.search_rounded,
+                p.searchPending ? t('إخفاء البحث والترتيب', 'Hide search and sort') : t('البحث والترتيب', 'Search and sort'), p.togglePendingSearch),
+          finItem(Icons.account_balance_wallet_rounded, t('طلبات سحب المعلمين', 'Teacher payouts'), () => openPayouts(context, p)),
           // the fee policy (Round C: it lives on the Fees page, Policy tab)
-          SupMenuItem(
-            label: t('الرسوم وسياسة الرسوم', 'Fees & fee policy'),
-            icon: Icons.account_balance_wallet_outlined,
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFeesPage(initialTab: 1))),
-          ),
-          SupMenuItem(
-            label: t('معالجة استرداد معلّق', 'Resolve a pending refund'),
-            icon: Icons.sync_alt_rounded,
-            onTap: () => showRefundResolveSheet(context),
-          ),
+          finItem(Icons.percent_rounded, t('الرسوم وسياسة الرسوم', 'Fees & fee policy'),
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFeesPage(initialTab: 1)))),
+          finItem(Icons.sync_alt_rounded, t('معالجة استرداد معلّق', 'Resolve a pending refund'), () => showRefundResolveSheet(context)),
         ]),
       ],
-      heroBottom: Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: AppTabs(
-          index: switch (p.summaryDays) { 7 => 0, 30 => 1, _ => 2 },
-          onChanged: (i) => p.setSummaryDays(const [7, 30, 0][i]),
-          items: [AppTabItem(t('7 أيام', '7d')), AppTabItem(t('30 يومًا', '30d')), AppTabItem(t('الكل', 'All'))],
-        ),
-      ),
       stats: [
         AppHeroStat(value: _figure(pay['completed']), label: 'a2_revenue'.tr, onTap: () => history('completed')),
-        AppHeroStat(value: _figure(pay['pending_transfers']), label: 'a2_awaiting_review'.tr, onTap: () => p.setTab(0)),
-        AppHeroStat(
-            value: _figure(out['pending']), label: 'a2_payout_requests'.tr, onTap: () => p.openPayoutsWithStatus('pending')),
-        AppHeroStat(value: _figure(pay['refunded']), label: 'a2_refunded'.tr, onTap: () => history('refunded')),
+        // instalments are an optional figure (an older server sends none): the payout requests keep the place
+        if (pay['instalments'] is Map)
+          AppHeroStat(value: _figure(pay['instalments']), label: t('التقسيط', 'Instalments'))
+        else
+          AppHeroStat(value: _figure(out['pending']), label: 'a2_payout_requests'.tr, onTap: () => openPayouts(context, p)),
+        AppHeroStat(value: appNumber(waiting), label: 'a2_awaiting_review'.tr, delta: _oldest(p), onTap: () => p.setTab(0)),
+        AppHeroStat(value: _figure(pay['refunded']), label: 'a2_refunded'.tr, delta: _refundShare(pay), onTap: () => history('refunded')),
       ],
       tabs: [
         supTab(t('بانتظار المراجعة', 'Pending'), count: badge(waiting)),
         supTab(t('السجل', 'History')),
-        supTab(t('السحوبات', 'Payouts'), count: badge(_countOf(out['pending']))),
+        if (p.tab == 2) supTab(t('السحوبات', 'Payouts'), count: badge(_countOf(out['pending']))),
       ],
       tab: p.tab,
       onTab: p.setTab,
-      // a short window (a phone) scrolls the page and gives the lists a fixed height, so the filters never squeeze
-      // a list to nothing
-      body: LayoutBuilder(builder: (context, box) {
-        final stack = SupTabStack(
-          index: p.tab,
-          children: const [_TabBody(tab: 0), _TabBody(tab: 1), _TabBody(tab: 2)],
-        );
-        if (box.maxHeight >= _listMin) return stack;
-        return SingleChildScrollView(child: SizedBox(height: _listMin, child: stack));
-      }),
+      body: SupTabStack(
+        index: p.tab,
+        children: [const _PendingTab(), const _HistoryTab(), if (p.tab == 2) const _PayoutsLink()],
+      ),
     );
   }
+
+  /// "the oldest from 2 days ago", from the queue's first row (it is sorted oldest first).
+  static String? _oldest(AdminFinanceProvider p) {
+    if (p.pendingFilters.sort != 'oldest' || p.pending.items.isEmpty) return null;
+    final d = finTime(asStrOrNull(p.pending.items.first['created_at']));
+    if (d == null) return null;
+    final days = AppTime.now().difference(d).inDays;
+    if (days < 1) return null;
+    return countText(days, ar1: 'أقدمها من يوم', ar2: 'أقدمها من يومين', arFew: 'أقدمها من {n} أيام', arMany: 'أقدمها من {n} يومًا', en1: 'the oldest is a day old', en: 'the oldest is {n} days old');
+  }
+
+  /// What was refunded as a share of the income, for a single-currency period.
+  static String? _refundShare(Map<String, dynamic> pay) {
+    final income = asMap(asMap(pay['completed'])['by_currency']), back = asMap(asMap(pay['refunded'])['by_currency']);
+    if (income.length != 1 || back.length != 1 || income.keys.first != back.keys.first) return null;
+    final a = asDouble(income.values.first), b = asDouble(back.values.first);
+    if (a <= 0 || b <= 0) return null;
+    return '${appPercent(b / a * 100, decimals: 1)} ${t('من الدخل', 'of the income')}';
+  }
+}
+
+/// Payouts are handled on their own page; the figures are read again on the way back.
+Future<void> openPayouts(BuildContext context, AdminFinanceProvider p) async {
+  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminPayoutsPage()));
+  p.loadSummary();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -238,7 +252,7 @@ IconData _methodIcon(String? m) => switch (m) {
 
 String _planLabel(String? p) => switch (p) {
   'monthly' => t('شهري', 'Monthly'),
-  'six_months' => t('6 شهور', '6 months'),
+  'six_months' => t('${appNumber(6)} شهور', '6 months'),
   'yearly' => t('سنوي', 'Yearly'),
   _ => p ?? '',
 };
@@ -259,7 +273,7 @@ List<String> _moneyLines(dynamic agg) {
   final by = asMap(asMap(agg)['by_currency']);
   if (by.isEmpty) return ['0'];
   return [
-    for (final e in by.entries) money(asDouble(e.value), _cur(e.key)),
+    for (final e in by.entries) finMoney(asDouble(e.value), _cur(e.key)),
   ];
 }
 
@@ -283,358 +297,364 @@ AppTone _statusTone(String s) => switch (s) {
   _ => AppTone.neutral,
 };
 
-class _TabBody extends StatelessWidget {
-  const _TabBody({required this.tab});
+/// The sort menu of a list (an icon square).
+class _SortMenu extends StatelessWidget {
+  const _SortMenu({required this.tab});
 
   final int tab;
 
   @override
   Widget build(BuildContext context) {
     final p = context.watch<AdminFinanceProvider>();
-    final l = p.list(tab);
-    final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
-
-    if (tab == 0) return _PendingTab(l: l);
-    if (tab == 2) return const _PayoutsLink();
-
-    // History (1) and Payouts (2): a real table on wide screens, cards on phones
-    final f = p.filters(tab);
-    final records = tab == 1;
-    final moreFailed = l.moreError != null;
-    final totals = l.totals.entries.map((e) => money(e.value, _cur(e.key))).join(' · ');
-
-    return Column(
-      children: [
-        _FilterBar(tab: tab, compact: true),
-        if (l.loaded && l.items.isNotEmpty)
-          Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(gutter, 0, gutter, AppSpace.xxs),
-            child: Row(
-              children: [
-                Text(
-                  countText(l.total,
-                      ar1: 'نتيجة واحدة', ar2: 'نتيجتان', arFew: '{n} نتائج', arMany: '{n} نتيجة', en1: '1 result', en: '{n} results'),
-                  style: AppType.meta(context),
-                ),
-                const Spacer(),
-                if (totals.isNotEmpty)
-                  Flexible(
-                    child: Text(
-                      '${t('الإجمالي', 'Total')}: $totals',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppType.bodyStrong(context),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        Expanded(
-          child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(gutter, AppSpace.xxs, gutter, moreFailed ? 0 : AppSpace.md),
-            child: AppDataTable<Map<String, dynamic>>(
-              state: l.loading && l.items.isEmpty
-                  ? AppTableState.loading
-                  : (l.error != null && l.items.isEmpty)
-                      ? AppTableState.error
-                      : AppTableState.ready,
-              errorText: l.error,
-              onRetry: () => p.load(tab),
-              rows: l.items,
-              rowId: (item) => asInt(item['id']),
-              // bulk (D-290 phase 8): export only; a refund asks an amount and a reason per payment, so it stays on the row
-              selectable: records,
-              bulkActions: (sel) => [
-                adminBulkButton('md_p8_export_selected'.tr, Icons.file_download_outlined,
-                    () => showAppExportSheet(context, adminPaymentsExport([
-                          for (final item in l.items)
-                            if (sel.contains(asInt(item['id']))) item,
-                        ]))),
-              ],
-              searchHint: records
-                  ? t('ابحث بالطالب أو الكورس أو المرجع أو الرقم', 'Search student, course, reference or #')
-                  : t('ابحث بالمعلم أو المرجع أو الرقم', 'Search teacher, reference or #'),
-              onSearch: (v) => p.setSearch(tab, v),
-              filters: [
-                AppTableFilter(
-                  label: t('الحالة', 'Status'),
-                  value: f.statuses.length == 1 ? f.statuses.first : null,
-                  options: [
-                    for (final s in records ? const ['pending', 'completed', 'failed', 'refunded'] : const ['pending', 'approved', 'paid', 'rejected'])
-                      (s, _statusLabel(s)),
-                  ],
-                  onChanged: (v) {
-                    f.statuses = v == null ? {} : {v};
-                    p.load(tab);
-                  },
-                ),
-              ],
-              onClearFilters: () => p.resetFilters(tab),
-              toolbarTrailing: _FilterBar.toolbarButtons(context, tab),
-              empty: AppEmpty(icon: Icons.search_off_rounded, title: t('لا توجد نتائج مطابقة', 'Nothing matches these filters')),
-              columns: records ? _paymentColumns() : _payoutColumns(),
-              onRowTap: (item) => _showDetails(context, p, tab, item),
-              rowActions: (item) => [
-                AppRowAction(
-                  icon: Icons.open_in_full_rounded,
-                  label: t('التفاصيل', 'Details'),
-                  onTap: () => _showDetails(context, p, tab, item),
-                ),
-              ],
-              onLoadMore: () => p.loadMore(tab),
-              hasMore: l.items.length < l.total && !moreFailed,
-              loadingMore: l.loadingMore,
-            ),
-          ),
-        ),
-        if (moreFailed)
-          Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(gutter, AppSpace.xs, gutter, AppSpace.md),
-            child: AppErrorState(
-              compact: true,
-              message: l.moreError,
-              onRetry: () => p.loadMore(tab),
-            ),
+    final c = context.colors;
+    return PopupMenuButton<String>(
+      tooltip: t('ترتيب', 'Sort'),
+      padding: EdgeInsets.zero,
+      onSelected: (v) => p.setSort(tab, v),
+      itemBuilder: (_) => [
+        for (final s in const ['newest', 'oldest', 'amount_desc', 'amount_asc'])
+          PopupMenuItem(
+            value: s,
+            child: Row(children: [
+              Icon(p.filters(tab).sort == s ? Icons.check_rounded : null, size: AppIconSize.md, color: c.primary),
+              AppSpace.gapXs,
+              Text(_sortLabel(s), style: AppType.row(context)),
+            ]),
           ),
       ],
+      child: SizedBox(
+        width: AppDashSize.glyph,
+        height: AppTouch.min,
+        child: Center(child: FinSquare.face(context, Icons.sort_rounded)),
+      ),
     );
   }
 }
 
-List<AppTableColumn<Map<String, dynamic>>> _paymentColumns() => [
-  AppTableColumn<Map<String, dynamic>>(
-    key: 'payer',
-    label: t('الدافع', 'Payer'),
-    primary: true,
-    flex: 3,
-    cell: (ctx, p) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        adminEntityCell(ctx, EntityKind.student, p['student']),
-      ],
-    ),
-  ),
-  AppTableColumn<Map<String, dynamic>>(
-    key: 'course',
-    label: t('الكورس', 'Course'),
-    flex: 3,
-    cell: (ctx, p) => adminEntityCell(ctx, EntityKind.course, p['course']),
-  ),
-  AppTableColumn<Map<String, dynamic>>(
-    key: 'amount',
-    label: t('المبلغ', 'Amount'),
-    numeric: true,
-    align: AppColAlignment.end,
-    cell: (ctx, p) => Text(money(asDouble(p['amount']), _cur(p['currency'])), style: AppType.figure(ctx), textDirection: TextDirection.ltr),
-  ),
-  AppTableColumn<Map<String, dynamic>>.text(
-    key: 'method',
-    label: t('الطريقة', 'Method'),
-    text: (p) => _methodLabel(asStrOrNull(p['method'])),
-  ),
-  AppTableColumn<Map<String, dynamic>>(
-    key: 'status',
-    label: t('الحالة', 'Status'),
-    cell: (ctx, p) => AppStatusBadge(label: _statusLabel(asStr(p['status'])), tone: _statusTone(asStr(p['status'])), dense: true),
-  ),
-  AppTableColumn<Map<String, dynamic>>.text(
-    key: 'date',
-    label: t('التاريخ', 'Date'),
-    text: (p) => shortDateTime(asStrOrNull(p['created_at'])),
-  ),
-];
+/// The History tab (SupFinance `tab=log`): one card with the search, the filters chip and the active filters as dark
+/// chips, then the payments table with a refund button per row and what the shown rows add up to.
+class _HistoryTab extends StatefulWidget {
+  const _HistoryTab();
 
-List<AppTableColumn<Map<String, dynamic>>> _payoutColumns() => [
-  AppTableColumn<Map<String, dynamic>>(
-    key: 'teacher',
-    label: t('المعلم', 'Teacher'),
-    primary: true,
-    flex: 3,
-    cell: (ctx, w) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        adminEntityCell(ctx, EntityKind.teacher, w['teacher']),
-        Text('${t('طلب سحب', 'Withdrawal')} #${w['id']}', style: AppType.meta(ctx)),
-      ],
-    ),
-  ),
-  AppTableColumn<Map<String, dynamic>>(
-    key: 'amount',
-    label: t('المبلغ', 'Amount'),
-    numeric: true,
-    align: AppColAlignment.end,
-    cell: (ctx, w) => Text(money(asDouble(w['amount']), _cur(w['currency'])), style: AppType.figure(ctx), textDirection: TextDirection.ltr),
-  ),
-  AppTableColumn<Map<String, dynamic>>.text(
-    key: 'method',
-    label: t('الطريقة', 'Method'),
-    text: (w) => _methodLabel(asStrOrNull(w['payout_method'])),
-  ),
-  AppTableColumn<Map<String, dynamic>>(
-    key: 'status',
-    label: t('الحالة', 'Status'),
-    cell: (ctx, w) => AppStatusBadge(label: _statusLabel(asStr(w['status'])), tone: _statusTone(asStr(w['status'])), dense: true),
-  ),
-  AppTableColumn<Map<String, dynamic>>.text(
-    key: 'requested',
-    label: t('تاريخ الطلب', 'Requested'),
-    text: (w) => shortDateTime(asStrOrNull(w['requested_at'])),
-  ),
-];
+  @override
+  State<_HistoryTab> createState() => _HistoryTabState();
+}
 
-/// One payment / payout in full (the existing card: receipt, fees, refund, copyable details) in a sheet.
-void _showDetails(BuildContext context, AdminFinanceProvider p, int tab, Map<String, dynamic> item) {
+class _HistoryTabState extends State<_HistoryTab> {
+  /// The payments picked for an export; null = not picking.
+  Set<int>? _picked;
+
+  /// The active filters, each with what removes it.
+  List<(String, VoidCallback)> _active(AdminFinanceProvider p) {
+    final f = p.historyFilters;
+    void drop(VoidCallback change) {
+      change();
+      p.load(1);
+    }
+
+    final now = AppTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final r = f.range;
+    final days = r == null ? 0 : r.end.difference(r.start).inDays + 1;
+    return [
+      for (final s in f.statuses) (_statusLabel(s), () => drop(() => f.statuses.remove(s))),
+      for (final m in f.methods) (_methodLabel(m), () => drop(() => f.methods.remove(m))),
+      if (f.kind != 'all') (f.kind == 'online' ? t('أونلاين', 'Online') : t('تحويل', 'Transfer'), () => drop(() => f.kind = 'all')),
+      if (f.hasAttachment != null)
+        (f.hasAttachment! ? t('بمرفق', 'With receipt') : t('بدون مرفق', 'No receipt'), () => drop(() => f.hasAttachment = null)),
+      if (r != null)
+        (
+          r.end.difference(today).inDays.abs() <= 1 && const [7, 30, 90].contains(days)
+              ? t('آخر ${appNumber(days)} يومًا', 'Last $days days')
+              : '${finDay(r.start.toIso8601String())} – ${finDay(r.end.toIso8601String())}',
+          () => drop(() => f.range = null)
+        ),
+      if (f.minAmount != null || f.maxAmount != null)
+        (
+          '${finNumber(f.minAmount ?? 0)} – ${f.maxAmount != null ? finNumber(f.maxAmount!) : '∞'}',
+          () => drop(() {
+                f.minAmount = null;
+                f.maxAmount = null;
+              })
+        ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<AdminFinanceProvider>();
+    final l = p.history;
+    final f = p.historyFilters;
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
+    final items = l.items;
+    final picked = _picked;
+
+    final search = AppSearchField(
+      hint: t('ابحث بالطالب أو الدورة أو المرجع أو الرقم', 'Search student, course, reference or #'),
+      onChanged: (v) => p.setSearch(1, v),
+    );
+    final chips = [
+      AdmFiltersChip(
+        label: t('الفلاتر', 'Filters'),
+        count: f.activeCount,
+        onTap: () => showFinSheet<void>(context, (ctx) => _FilterSheet(provider: p, tab: 1)),
+      ),
+      for (final (label, remove) in _active(p)) AppChoiceChip(label: '$label ×', selected: true, onTap: remove),
+    ];
+
+    Widget body;
+    if (l.loading && items.isEmpty) {
+      body = const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
+    } else if (l.error != null && items.isEmpty) {
+      body = AppErrorState(message: l.error, onRetry: () => p.load(1));
+    } else if (items.isEmpty) {
+      body = AppEmpty(
+        icon: Icons.search_off_rounded,
+        title: t('لا توجد نتائج مطابقة', 'Nothing matches these filters'),
+        actionLabel: f.activeCount > 0 || f.search.isNotEmpty ? t('مسح الفلاتر', 'Clear filters') : null,
+        onAction: () => p.resetFilters(1),
+      );
+    } else {
+      body = FinTable(
+        columns: [
+          FinCol(t('رقم العملية', 'Payment'), flex: 13, primary: true),
+          FinCol(t('الدافع', 'Payer'), flex: 18),
+          FinCol(t('الدورة', 'Course'), flex: 20),
+          FinCol(t('المبلغ', 'Amount'), flex: 16),
+          FinCol(t('الطريقة', 'Method'), flex: 14),
+          FinCol(t('الحالة', 'Status'), flex: 13),
+        ],
+        rows: items.length,
+        selected: (r) => picked?.contains(asInt(items[r]['id'])) ?? false,
+        onTap: (r) {
+          final id = asInt(items[r]['id']);
+          if (picked == null) {
+            _showDetails(context, p, items[r]);
+          } else {
+            setState(() => picked.contains(id) ? picked.remove(id) : picked.add(id));
+          }
+        },
+        actions: (context, r) {
+          final item = items[r];
+          final refunds = paymentRefundFigures(item);
+          final can = asStr(item['status']) == 'completed' && asInt(item['id']) > 0 && (item['refundable_amount'] == null || (refunds.refundable ?? 0) > 0.0001);
+          return [
+            FinSquare(icon: Icons.undo_rounded, tooltip: t('استرداد', 'Refund'), onTap: can ? () => _refund(context, p, item) : null),
+          ];
+        },
+        cell: (context, r, c) {
+          final item = items[r];
+          final id = asInt(item['id']);
+          return switch (c) {
+            0 => Row(mainAxisSize: MainAxisSize.min, children: [
+                if (picked != null) ...[
+                  Icon(picked.contains(id) ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, size: AppIconSize.md, color: context.colors.primary),
+                  AppSpace.gapXs,
+                ],
+                Flexible(child: Text(ltrIsolate('#$id'), maxLines: 1, overflow: TextOverflow.ellipsis)),
+              ]),
+            1 => Text(asStr(asMap(item['student'])['name'], '—')),
+            2 => Text(AppLangPick.name(asMap(item['course']))),
+            3 => FinAmount(asDouble(item['amount']), _cur(item['currency'])),
+            4 => Text(_methodLabel(asStrOrNull(item['method']))),
+            _ => AppStatusBadge(
+                label: _statusLabel(asStr(item['status'])),
+                tone: asStr(item['status']) == 'refunded' ? AppTone.neutral : _statusTone(asStr(item['status'])),
+                dense: true),
+          };
+        },
+      );
+    }
+
+    // what the shown rows add up to, per currency
+    final sums = <String, double>{};
+    for (final i in items) {
+      sums.update(_cur(i['currency']), (v) => v + asDouble(i['amount']), ifAbsent: () => asDouble(i['amount']));
+    }
+    final shown = sums.entries.map((e) => finMoney(e.value, e.key)).join(' + ');
+    final of = t('${appNumber(items.length)} من ${appNumber(l.total)}', '${items.length} of ${appNumber(l.total)}');
+    final all = l.totals.entries.map((e) => finMoney(e.value, e.key)).join(' + ');
+
+    return NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        if (n.metrics.axis == Axis.vertical && n.metrics.pixels >= n.metrics.maxScrollExtent - 300 && n.metrics.pixels > 0 && l.moreError == null) p.loadMore(1);
+        return false;
+      },
+      child: AppRefresh(
+        onRefresh: () => p.load(1),
+        child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: SupPage.bodyPadding(context), children: [
+          AppCard(
+            padding: EdgeInsets.all(phone ? AppSpace.sm + AppSpace.hair : AppSpace.lg - AppSpace.xxs),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (phone) ...[
+                search,
+                AppSpace.gapXs,
+                Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [...chips, const _SortMenu(tab: 1)]),
+              ] else
+                Row(children: [
+                  Expanded(child: search),
+                  AppSpace.gapSm,
+                  Flexible(child: Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: chips)),
+                  const _SortMenu(tab: 1),
+                ]),
+              AppSpace.gapSm,
+              body,
+              if (items.isNotEmpty) ...[
+                AppSpace.gapSm,
+                Wrap(
+                  spacing: AppSpace.sm,
+                  runSpacing: AppSpace.xxs,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      '${t('مجموع المعروض', 'Shown')}: $shown${t('، ', ', ')}$of${all.isNotEmpty && l.total > items.length ? '${t('، الإجمالي', ', total')} $all' : ''}',
+                      style: AppType.meta(context),
+                    ),
+                    if (picked == null)
+                      AppButton.ghost(label: t('تحديد للتصدير', 'Pick for export'), size: AppButtonSize.sm, onPressed: () => setState(() => _picked = {}))
+                    else
+                      Wrap(spacing: AppSpace.xs, children: [
+                        AppButton.secondary(
+                          label: '${'md_p8_export_selected'.tr} ${picked.isEmpty ? '' : appNumber(picked.length)}'.trim(),
+                          icon: Icons.file_download_outlined,
+                          size: AppButtonSize.sm,
+                          onPressed: picked.isEmpty
+                              ? null
+                              : () => showAppExportSheet(
+                                  context, adminPaymentsExport([for (final i in items) if (picked.contains(asInt(i['id']))) i])),
+                        ),
+                        AppButton.ghost(label: 'cancel'.tr, size: AppButtonSize.sm, onPressed: () => setState(() => _picked = null)),
+                      ]),
+                  ],
+                ),
+                if (l.moreError != null)
+                  AppErrorState(compact: true, message: l.moreError, onRetry: () => p.loadMore(1))
+                else if (l.loadingMore)
+                  const Center(child: Padding(padding: EdgeInsets.all(AppSpace.sm), child: AppBusySpinner()))
+                else if (l.hasMore)
+                  Center(child: AppButton.ghost(label: t('عرض المزيد', 'Show more'), size: AppButtonSize.sm, onPressed: () => p.loadMore(1))),
+              ],
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The refund sheet of one payment; the figures and the list are read again after a change.
+Future<void> _refund(BuildContext context, AdminFinanceProvider fin, Map<String, dynamic> item) async {
+  final r = paymentRefundFigures(item);
+  final changed = await showRefundSheet(
+    context,
+    paymentId: asInt(item['id']),
+    amount: item['amount'] == null ? null : asDouble(item['amount']),
+    refunded: r.refunded,
+    refundable: r.refundable,
+    currency: _cur(item['currency']),
+    payer: asStrOrNull(asMap(item['student'])['name']),
+    method: _methodLabel(asStrOrNull(item['method'])),
+  );
+  if (changed) {
+    fin.loadSummary();
+    fin.load(fin.tab, silent: true);
+  }
+}
+
+/// One payment in full (the receipt, fees, refund, copyable details) in a sheet.
+void _showDetails(BuildContext context, AdminFinanceProvider p, Map<String, dynamic> item) {
   showAppSheet<void>(
     context,
     (ctx) => AppSheetContent(
-      title: tab == 1 ? '${t('عملية دفع', 'Payment')} #${item['id']}' : '${t('طلب سحب', 'Withdrawal')} #${item['id']}',
-      children: [
-        ChangeNotifierProvider.value(
-          value: p,
-          child: tab == 1 ? _PaymentCard(item: item) : _PayoutCard(item: item),
-        ),
-      ],
+      title: '${t('عملية دفع', 'Payment')} #${item['id']}',
+      children: [ChangeNotifierProvider.value(value: p, child: _PaymentCard(item: item, open: true))],
     ),
   );
 }
 
 /// The Pending tab: manual transfers waiting for review, swipe (or buttons) to approve / reject.
 class _PendingTab extends StatelessWidget {
-  const _PendingTab({required this.l});
-
-  final FinanceList l;
+  const _PendingTab();
 
   @override
   Widget build(BuildContext context) {
     final p = context.watch<AdminFinanceProvider>();
+    final l = p.pending;
     final width = MediaQuery.sizeOf(context).width;
-    final gutter = AppSpace.gutter(width);
     final per = width >= Breakpoints.desktop ? 3 : (width >= Breakpoints.mobile ? 2 : 1);
+    final searching = p.pendingFilters.search.isNotEmpty;
 
-    Widget content;
-    if (l.loading && l.items.isEmpty) {
-      content = const AppLoadingState();
-    } else if (l.error != null && l.items.isEmpty) {
-      content = AppErrorState(message: l.error, onRetry: () => p.load(0));
-    } else if (l.items.isEmpty) {
-      content = AppRefresh(
-        onRefresh: () => p.load(0),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            SizedBox(
-              height: 300,
-              child: AppEmpty(
-                icon: p.filters(0).search.isEmpty ? Icons.task_alt_rounded : Icons.search_off_rounded,
-                title: p.filters(0).search.isEmpty
-                    ? t('لا توجد تحويلات بانتظار المراجعة', 'No transfers waiting for review')
-                    : t('لا توجد نتائج مطابقة', 'Nothing matches these filters'),
+    final rows = <Widget>[
+      if (p.searchPending)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.md),
+          child: AppCard(
+            padding: const EdgeInsets.all(AppSpace.sm),
+            child: Row(children: [
+              Expanded(
+                child: AppSearchField(
+                  hint: t('ابحث بالطالب أو الدورة أو المرجع أو الرقم', 'Search student, course, reference or #'),
+                  onChanged: (v) => p.setSearch(0, v),
+                ),
               ),
-            ),
-          ],
-        ),
-      );
-    } else {
-      content = NotificationListener<ScrollNotification>(
-        onNotification: (n) {
-          if (n.metrics.pixels >= n.metrics.maxScrollExtent - 300 && l.moreError == null) p.loadMore(0);
-          return false;
-        },
-        child: AppRefresh(
-          onRefresh: () => p.load(0),
-          child: ListView.builder(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsetsDirectional.fromSTEB(gutter, AppSpace.xxs, gutter, AppSpace.xxl + AppSpace.xl),
-            itemCount: (per > 1 ? (l.items.length / per).ceil() : l.items.length) + 1,
-            itemBuilder: (_, i) {
-              final rows = per > 1 ? (l.items.length / per).ceil() : l.items.length;
-              if (i < rows && per > 1) {
-                // the reference's grid of transfer cards: [per] to a row, top aligned
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.md),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    for (var j = i * per; j < i * per + per; j++) ...[
-                      if (j > i * per) AppSpace.gapMd,
-                      Expanded(child: j < l.items.length ? _pendingItem(l.items[j], grid: true) : const SizedBox.shrink()),
-                    ],
-                  ]),
-                );
-              }
-              if (i == rows) {
-                if (l.moreError != null) {
-                  return AppErrorState(compact: true, message: l.moreError, onRetry: () => p.loadMore(0));
-                }
-                return PagedListFooter(loadingMore: l.loadingMore, hasMore: l.items.length < l.total);
-              }
-              return _pendingItem(l.items[i]);
-            },
+              AppSpace.gapXs,
+              const _SortMenu(tab: 0),
+            ]),
           ),
         ),
-      );
+    ];
+    if (l.loading && l.items.isEmpty) {
+      rows.add(const AppListSkeleton(items: 3, padding: EdgeInsets.zero));
+    } else if (l.error != null && l.items.isEmpty) {
+      rows.add(AppErrorState(message: l.error, onRetry: () => p.load(0)));
+    } else if (l.items.isEmpty) {
+      rows.add(AppCard(
+        child: AppEmpty(
+          icon: searching ? Icons.search_off_rounded : Icons.task_alt_rounded,
+          title: searching ? t('لا توجد نتائج مطابقة', 'Nothing matches these filters') : t('لا توجد تحويلات بانتظار المراجعة', 'No transfers waiting for review'),
+        ),
+      ));
+    } else {
+      // the reference's grid of transfer cards: [per] to a row, top aligned
+      for (var i = 0; i < l.items.length; i += per) {
+        rows.add(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var j = i; j < i + per; j++) ...[
+            if (j > i) AppSpace.gapMd,
+            Expanded(child: j < l.items.length ? _pendingItem(l.items[j]) : const SizedBox.shrink()),
+          ],
+        ]));
+      }
+      if (l.moreError != null) {
+        rows.add(AppErrorState(compact: true, message: l.moreError, onRetry: () => p.loadMore(0)));
+      } else if (l.loadingMore || l.hasMore) {
+        rows.add(PagedListFooter(loadingMore: l.loadingMore, hasMore: l.items.length < l.total));
+      }
+      final rtl = Directionality.of(context) == TextDirection.rtl;
+      rows.add(SupNote(
+        tone: AppTone.info,
+        // approve = drag from the start edge towards the end edge (physically left in RTL)
+        text: rtl ? 'على الجوال يمكنك سحب البطاقة يسارًا للاعتماد ويمينًا للرفض.' : 'On a phone, swipe a card right to approve it and left to reject it.',
+      ));
     }
 
-    return Column(
-      children: [
-        const _FilterBar(tab: 0),
-        if (l.items.isNotEmpty) const _SwipeHint(),
-        if (l.loaded && l.items.isNotEmpty && l.total > 20)
-          Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(gutter, 0, gutter, AppSpace.xs),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                '${l.items.length} / ${l.total}',
-                style: AppType.meta(context),
-              ),
-            ),
-          ),
-        Expanded(child: content),
-      ],
-    );
-  }
-}
-
-/// One row of the Pending tab: a transfer waiting for review swipes (or uses its buttons); anything else is a plain card.
-Widget _pendingItem(Map<String, dynamic> item, {bool grid = false}) {
-  if (item['pending_review'] == true) return _SwipePending(item: item);
-  return Padding(
-    padding: EdgeInsets.only(bottom: grid ? 0 : AppSpace.sm),
-    child: _PaymentCard(item: item),
-  );
-}
-
-class _SwipeHint extends StatelessWidget {
-  const _SwipeHint();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    // approve = drag from the start edge towards the end edge (physically left in RTL)
-    final text = rtl
-        ? 'اسحب لليسار للموافقة · لليمين للرفض'
-        : 'Swipe right to approve · left to reject';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.xs),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-        decoration: BoxDecoration(
-          color: c.primaryWash,
-          borderRadius: BorderRadius.circular(AppRadius.control),
-          border: Border.all(color: c.primary.withValues(alpha: 0.18)),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.swipe_rounded, size: 18, color: c.primary),
-            const SizedBox(width: AppSpace.xs),
-            Expanded(child: Text(text, style: c.caption)),
-          ],
-        ),
+    return NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        if (n.metrics.axis == Axis.vertical && n.metrics.pixels > 0 && n.metrics.pixels >= n.metrics.maxScrollExtent - 300 && l.moreError == null) p.loadMore(0);
+        return false;
+      },
+      child: AppRefresh(
+        onRefresh: () => p.load(0),
+        child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: SupPage.bodyPadding(context), children: rows),
       ),
     );
   }
+}
+
+/// One card of the Pending tab: a transfer waiting for review swipes (or uses its buttons); anything else is a plain card.
+Widget _pendingItem(Map<String, dynamic> item) {
+  if (item['pending_review'] == true) return _SwipePending(item: item);
+  return Padding(padding: const EdgeInsets.only(bottom: AppSpace.md), child: _PaymentCard(item: item));
 }
 
 /// The Payouts tab: payouts are handled on the Payouts page, so this is a link, not a second copy of it.
@@ -647,7 +667,7 @@ class _PayoutsLink extends StatelessWidget {
     final p = context.watch<AdminFinanceProvider>();
     final pending = _countOf(asMap(p.summary['payouts'])['pending']);
     return ListView(
-      padding: AdminPage.bodyPadding(context),
+      padding: SupPage.bodyPadding(context),
       children: [
         AppCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -675,11 +695,7 @@ class _PayoutsLink extends StatelessWidget {
               child: AppButton.secondary(
                 label: t('فتح صفحة السحوبات', 'Open the Payouts page'),
                 icon: Icons.account_balance_wallet_rounded,
-                onPressed: () async {
-                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminPayoutsPage()));
-                  // approve / reject / mark paid happened in there
-                  p.loadSummary();
-                },
+                onPressed: () => openPayouts(context, p),
               ),
             ),
           ]),
@@ -687,185 +703,6 @@ class _PayoutsLink extends StatelessWidget {
       ],
     );
   }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Search + filter bar
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _FilterBar extends StatelessWidget {
-  const _FilterBar({required this.tab, this.compact = false});
-
-  final int tab;
-
-  /// History / Payouts: the table has its own search and status filter, so this only draws the active-filter chips.
-  final bool compact;
-
-  /// Sort + "More filters" for the table's toolbar.
-  static Widget toolbarButtons(BuildContext context, int tab) {
-    final p = context.watch<AdminFinanceProvider>();
-    final f = p.filters(tab);
-    final c = context.colors;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        PopupMenuButton<String>(
-          tooltip: t('ترتيب', 'Sort'),
-          icon: Icon(Icons.sort_rounded, color: c.textMedium),
-          onSelected: (v) => p.setSort(tab, v),
-          itemBuilder: (_) => [
-            for (final s in const ['newest', 'oldest', 'amount_desc', 'amount_asc'])
-              PopupMenuItem(
-                value: s,
-                child: Row(
-                  children: [
-                    Icon(f.sort == s ? Icons.check_rounded : null, size: AppIconSize.md, color: c.primary),
-                    AppSpace.gapXs,
-                    Text(_sortLabel(s), style: AppType.row(context)),
-                  ],
-                ),
-              ),
-          ],
-        ),
-        AppIconButton(
-          icon: Icons.tune_rounded,
-          tooltip: t('تصفية', 'Filters'),
-          badge: f.activeCount,
-          onPressed: () => showAdminSheet<void>(context, (ctx) => _FilterSheet(provider: p, tab: tab)),
-        ),
-      ],
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.watch<AdminFinanceProvider>();
-    final f = p.filters(tab);
-    final c = context.colors;
-    final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
-    final filterable = tab != 0; // the pending queue only needs search + sort
-
-    final chips = <_ActiveChip>[
-      // one status is the table's own filter chip; several (picked in the sheet) are listed here
-      if (filterable && (!compact || f.statuses.length > 1))
-        for (final s in f.statuses)
-          _ActiveChip(_statusLabel(s), () {
-            f.statuses.remove(s);
-            p.load(tab);
-          }),
-      for (final m in f.methods)
-        _ActiveChip(_methodLabel(m), () {
-          f.methods.remove(m);
-          p.load(tab);
-        }),
-      if (filterable && tab == 1 && f.kind != 'all')
-        _ActiveChip(f.kind == 'online' ? t('أونلاين', 'Online') : t('تحويل', 'Transfer'), () {
-          f.kind = 'all';
-          p.load(tab);
-        }),
-      if (tab == 1 && f.hasAttachment != null)
-        _ActiveChip(
-          f.hasAttachment! ? t('بمرفق', 'With receipt') : t('بدون مرفق', 'No receipt'),
-          () {
-            f.hasAttachment = null;
-            p.load(tab);
-          },
-        ),
-      if (tab == 2 && f.hasReceipt != null)
-        _ActiveChip(
-          f.hasReceipt! ? t('بإيصال', 'With receipt') : t('بدون إيصال', 'No receipt'),
-          () {
-            f.hasReceipt = null;
-            p.load(tab);
-          },
-        ),
-      if (f.range != null)
-        _ActiveChip('${shortDate(f.range!.start.toIso8601String())} $dirArrow ${shortDate(f.range!.end.toIso8601String())}', () {
-          f.range = null;
-          p.load(tab);
-        }),
-      if (f.minAmount != null || f.maxAmount != null)
-        _ActiveChip(
-          '${f.minAmount != null ? money(f.minAmount!) : '0'} – ${f.maxAmount != null ? money(f.maxAmount!) : '∞'}',
-          () {
-            f.minAmount = null;
-            f.maxAmount = null;
-            p.load(tab);
-          },
-        ),
-    ];
-
-    return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(gutter, 0, gutter, AppSpace.xs),
-      child: Column(
-        children: [
-          if (!compact)
-            Row(
-              children: [
-                Expanded(
-                  child: AppSearchField(
-                    hint: t('ابحث بالطالب أو الكورس أو المرجع أو الرقم', 'Search student, course, reference or #'),
-                    onChanged: (v) => p.setSearch(tab, v),
-                  ),
-                ),
-                AppSpace.gapXs,
-                PopupMenuButton<String>(
-                  tooltip: t('ترتيب', 'Sort'),
-                  icon: Icon(Icons.sort_rounded, color: c.textMedium),
-                  onSelected: (v) => p.setSort(tab, v),
-                  itemBuilder: (_) => [
-                    for (final s in const ['newest', 'oldest', 'amount_desc', 'amount_asc'])
-                      PopupMenuItem(
-                        value: s,
-                        child: Row(
-                          children: [
-                            Icon(f.sort == s ? Icons.check_rounded : null, size: AppIconSize.md, color: c.primary),
-                            AppSpace.gapXs,
-                            Text(_sortLabel(s), style: AppType.row(context)),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          if (chips.isNotEmpty)
-            SizedBox(
-              height: 40,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final ch in chips)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: AppSpace.xs, top: AppSpace.xs),
-                      child: InputChip(
-                        label: Text(ch.label, style: AppType.meta(context)),
-                        onDeleted: ch.onRemove,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(top: AppSpace.xs),
-                    child: ActionChip(
-                      label: Text(t('مسح الكل', 'Clear all'), style: AppType.meta(context).copyWith(color: c.danger)),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => p.resetFilters(tab),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ActiveChip {
-  const _ActiveChip(this.label, this.onRemove);
-
-  final String label;
-  final VoidCallback onRemove;
 }
 
 // ── The filter bottom sheet (works on a draft; Apply commits it) ─────────────
@@ -895,7 +732,7 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 
   void _quick(int days) {
-    final now = DateTime.now();
+    final now = AppTime.now();
     final today = DateTime(now.year, now.month, now.day);
     setState(() => _d.range = DateTimeRange(
       start: today.subtract(Duration(days: days == 0 ? 0 : days - 1)),
@@ -904,7 +741,7 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 
   Future<void> _custom() async {
-    final now = DateTime.now();
+    final now = AppTime.now();
     final r = await showDateRangePicker(
       context: context,
       firstDate: DateTime(now.year - 5),
@@ -925,7 +762,7 @@ class _FilterSheetState extends State<_FilterSheet> {
         ? const ['pending', 'approved', 'paid', 'rejected']
         : const ['pending', 'completed', 'failed', 'refunded'];
     final methods = _payouts ? p.payoutMethods : p.methods;
-    final now = DateTime.now();
+    final now = AppTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
     bool isQuick(int days) =>
@@ -1011,7 +848,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                     label: Text(
                       _d.range == null || [0, 7, 30, 90].any(isQuick)
                           ? t('مخصص…', 'Custom…')
-                          : '${shortDate(_d.range!.start.toIso8601String())} $dirArrow ${shortDate(_d.range!.end.toIso8601String())}',
+                          : '${shortDate(_d.range!.start.toIso8601String())} – ${shortDate(_d.range!.end.toIso8601String())}',
                       style: AppType.meta(context),
                     ),
                     onPressed: _custom,
@@ -1103,11 +940,6 @@ class _FilterSheetState extends State<_FilterSheet> {
 String _failText(String? reason) =>
     reason != null && reason.trim().isNotEmpty ? reason : t('تعذّر تنفيذ العملية', 'Action failed');
 
-/// Opens a link outside the app; a bad link or a device that cannot open it is a message, never an exception.
-Future<void> _openUrl(String url, {String? failText}) async {
-  await openExternalLink(url, failText: failText ?? t('تعذّر فتح الرابط', 'Could not open the link'));
-}
-
 class _SwipePending extends StatelessWidget {
   const _SwipePending({required this.item});
 
@@ -1195,7 +1027,10 @@ class _Avatar extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _PaymentCard extends StatefulWidget {
-  const _PaymentCard({required this.item, this.ctl});
+  const _PaymentCard({required this.item, this.ctl, this.open = false});
+
+  /// The full record starts open (the details sheet).
+  final bool open;
 
   final Map<String, dynamic> item;
 
@@ -1207,7 +1042,7 @@ class _PaymentCard extends StatefulWidget {
 }
 
 class _PaymentCardState extends State<_PaymentCard> {
-  bool _open = false;
+  late bool _open = widget.open;
 
   @override
   Widget build(BuildContext context) {
@@ -1227,7 +1062,7 @@ class _PaymentCardState extends State<_PaymentCard> {
     final canRefund = p['refundable_amount'] == null || (refunds.refundable ?? 0) > 0.0001;
     final details = _details(context, p, student, teacher, currency, fees);
     if (widget.ctl != null) {
-      return _transfer(context, p, student, courseName, proof, currency, details);
+      return _transfer(context, p, student, courseName, proof, currency, fees);
     }
 
     return RequestCardShell(
@@ -1260,7 +1095,7 @@ class _PaymentCardState extends State<_PaymentCard> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    money(asDouble(p['amount']), currency),
+                    finMoney(asDouble(p['amount']), currency),
                     style: AppType.figure(context).copyWith(color: c.textDark),
                   ),
                   const SizedBox(height: AppSpace.xxs),
@@ -1284,12 +1119,12 @@ class _PaymentCardState extends State<_PaymentCard> {
               ),
               if (asStr(p['plan']).isNotEmpty)
                 _miniChip(Icons.event_repeat_rounded, _planLabel(asStrOrNull(p['plan'])), AppTone.info),
-              _miniChip(Icons.schedule_rounded, shortDateTime(asStrOrNull(p['created_at'])), AppTone.neutral),
+              _miniChip(Icons.schedule_rounded, finAgo(asStrOrNull(p['created_at'])), AppTone.neutral),
               if (refunds.refunded > 0.0001)
-                _miniChip(Icons.undo_rounded, '${t('مسترد', 'Refunded')}: ${money(refunds.refunded, currency)}', AppTone.warning),
+                _miniChip(Icons.undo_rounded, '${t('مسترد', 'Refunded')}: ${finMoney(refunds.refunded, currency)}', AppTone.warning),
               if (refunds.refunded > 0.0001 && refunds.refundable != null && refunds.refundable! > 0.0001)
                 _miniChip(Icons.account_balance_wallet_outlined,
-                    '${t('قابل للاسترداد', 'Refundable')}: ${money(refunds.refundable!, currency)}', AppTone.neutral),
+                    '${t('قابل للاسترداد', 'Refundable')}: ${finMoney(refunds.refundable!, currency)}', AppTone.neutral),
             ],
           ),
 
@@ -1334,19 +1169,7 @@ class _PaymentCardState extends State<_PaymentCard> {
               child: AppButton.secondary(
                 label: t('استرداد', 'Refund'),
                 icon: Icons.undo_rounded,
-                onPressed: () async {
-                  final fin = context.read<AdminFinanceProvider>();
-                  final changed = await showRefundSheet(context,
-                      paymentId: asInt(p['id']),
-                      amount: p['amount'] == null ? null : asDouble(p['amount']),
-                      refunded: refunds.refunded,
-                      refundable: refunds.refundable,
-                      currency: currency);
-                  if (changed) {
-                    fin.loadSummary();
-                    fin.load(fin.tab, silent: true);
-                  }
-                },
+                onPressed: () => _refund(context, context.read<AdminFinanceProvider>(), p),
               ),
             ),
           ],
@@ -1394,11 +1217,11 @@ class _PaymentCardState extends State<_PaymentCard> {
                   _Kv(t('مرجع المعاملة', 'Transaction'), asStr(p['transaction_id']), copy: true),
                   _Kv(t('مزود الدفع', 'Provider'), asStr(p['provider'])),
                   if (p['price_paid'] != null)
-                    _Kv(t('سعر الكورس', 'Course price'), money(asDouble(p['price_paid']), currency)),
+                    _Kv(t('سعر الكورس', 'Course price'), finMoney(asDouble(p['price_paid']), currency)),
                   if (fees != null)
                     for (final e in fees.entries)
                       if (e.value is num && e.key != 'total')
-                        _Kv(e.key.replaceAll('_', ' '), money(asDouble(e.value), currency)),
+                        _Kv(e.key.replaceAll('_', ' '), finMoney(asDouble(e.value), currency)),
                   _Kv(t('تاريخ الدفع', 'Paid at'), shortDateTime(asStrOrNull(p['paid_at']))),
                   if (asStrOrNull(p['refunded_at']) != null)
                     _Kv(t('تاريخ الاسترداد', 'Refunded at'), shortDateTime(asStrOrNull(p['refunded_at']))),
@@ -1411,133 +1234,89 @@ class _PaymentCardState extends State<_PaymentCard> {
     ];
   }
 
-  /// A transfer waiting for review (the reference's card): who and which course with the time, the receipt with
-  /// the amount, amount / plan / sender / reference, then "approve and activate" and "reject".
+  /// A transfer waiting for review (the reference's card): who and which course with the time (a tap opens the full
+  /// record), the receipt with the amount, amount / plan / sender / reference, then "approve and activate" and "reject".
   Widget _transfer(BuildContext context, Map<String, dynamic> p, Map<String, dynamic> student, String courseName,
-      Map<String, dynamic>? proof, String currency, List<Widget> details) {
+      Map<String, dynamic>? proof, String currency, Map<String, dynamic>? fees) {
     final c = context.colors;
     final ctl = widget.ctl!;
-    final amount = money(asDouble(p['amount']), currency);
+    final value = asDouble(p['amount']);
+    final amount = finMoney(value, currency);
     final url = asStr(proof?['image_url']);
     final sender = [asStr(proof?['sender_name']), if (asStr(proof?['sender_phone']).isNotEmpty) ltrIsolate(asStr(proof?['sender_phone']))]
         .where((e) => e.isNotEmpty)
         .join(t('، ', ', '));
     final reference = asStr(proof?['transfer_reference']).isNotEmpty ? asStr(proof?['transfer_reference']) : asStr(p['transaction_id']);
+    // what the platform and the gateway add on top of the course price
+    final fee = fees == null ? 0.0 : asDouble(fees['platform_fee']) + asDouble(fees['vat_on_platform']) + asDouble(fees['gateway_fee']);
+    final plan = _planLabel(asStrOrNull(p['plan']));
+    final method = _methodLabel(asStrOrNull(p['method']));
+    final paper = '${t('إيصال', 'Receipt:')} $method';
     Widget kv(String label, Widget value) => Padding(
-          padding: const EdgeInsets.only(top: AppSpace.xs),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: AppSpace.xxxl + AppSpace.xs, child: Text(label, style: AppType.meta(context))),
+          padding: const EdgeInsets.only(top: AppSpace.xs + AppSpace.hair),
+          child: Row(children: [
+            SizedBox(width: AppSpace.xxxl, child: Text(label, style: AppType.meta(context))),
             AppSpace.gapXs,
-            Expanded(child: value),
+            Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: value)),
           ]),
         );
-    Text strong(String v, {bool big = false}) => Text(v.isEmpty ? '—' : v,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: (big ? AppType.bodyStrong(context) : AppType.label(context)).copyWith(color: c.textDark, fontWeight: big ? FontWeight.w800 : FontWeight.w600));
+    Text strong(String v, {FontWeight weight = FontWeight.w600}) => Text(v.isEmpty ? '—' : v,
+        maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: weight));
 
-    return RequestCardShell(
-      accent: c.cardBg,
-      busy: ctl.busy,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpace.md),
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: AnimatedOpacity(
+        duration: AppMotion.of(context).base,
+        opacity: ctl.busy ? .65 : 1,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           // ── who · course · when ──────────────────────────────────────────
-          Row(children: [
-            _Avatar(name: asStr(student['name']), url: asStrOrNull(student['image_url'])),
-            AppSpace.gapSm,
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(asStr(student['name'], '—'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-                Text(courseName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-              ]),
-            ),
-            AppSpace.gapXs,
-            Flexible(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-                decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                child: Text(shortDate(asStrOrNull(p['created_at'])), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-              ),
-            ),
-          ]),
-          AppSpace.gapSm,
-          // ── the receipt: its kind, the picture (tap to zoom) and the amount ──
-          Container(
-            padding: const EdgeInsets.all(AppSpace.sm),
-            decoration: BoxDecoration(
-              color: c.surface,
-              borderRadius: BorderRadius.circular(AppRadius.tile),
-              border: Border.all(color: c.divider, width: AppBorder.hairline),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              Text('${t('إيصال', 'Receipt')} ${_methodLabel(asStrOrNull(p['method']))}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+          InkWell(
+            borderRadius: AppRadius.controlAll,
+            onTap: () => _showDetails(context, context.read<AdminFinanceProvider>(), p),
+            child: Row(children: [
+              Expanded(child: FinPerson(name: asStr(student['name'], '—'), line: courseName, url: asStrOrNull(student['image_url']))),
               AppSpace.gapXs,
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.control),
-                child: SizedBox(
-                  height: AppSpace.xxxl + AppSpace.xl,
-                  child: url.isEmpty
-                      ? ColoredBox(color: c.inputBg, child: Icon(Icons.receipt_long_rounded, color: c.textLight))
-                      : Image.network(url, fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => ColoredBox(color: c.inputBg, child: Icon(Icons.broken_image_rounded, color: c.textLight))),
-                ),
-              ),
-              AppSpace.gapXs,
-              Row(children: [
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(amount, style: AppType.figure(context).copyWith(color: context.colors.kit.ok.ink)),
-                  ),
-                ),
-                AppSpace.gapXs,
-                IconButton.filled(
-                  tooltip: t('عرض الإيصال', 'View the receipt'),
-                  onPressed: url.isEmpty
-                      ? null
-                      : () => _showImage(context, url, [asStr(student['name']), if (reference.isNotEmpty) reference].join(t('، ', ', '))),
-                  icon: const Icon(Icons.search_rounded, size: AppIconSize.sm),
-                  style: IconButton.styleFrom(
-                    backgroundColor: c.heroShade,
-                    foregroundColor: c.onHero,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
-                  ),
-                ),
-              ]),
+              AppStatusBadge(label: finAgo(asStrOrNull(p['created_at'])), dense: true),
             ]),
           ),
+          AppSpace.gapSm,
+          FinReceipt(
+            title: paper,
+            amount: amount,
+            picture: url.isEmpty
+                ? null
+                : Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => Icon(Icons.broken_image_rounded, color: c.textLight)),
+            onZoom: () => _showImage(context, url, [asStr(student['name']), if (reference.isNotEmpty) reference].join(t('، ', ', ')), head: paper, amount: finMoney(value, currency, true)),
+          ),
           // ── amount · plan · sender · reference ───────────────────────────
-          kv(t('المبلغ', 'Amount'), strong(amount)),
-          if (asStr(p['plan']).isNotEmpty) kv(t('الخطة', 'Plan'), strong(_planLabel(asStrOrNull(p['plan'])))),
+          kv(t('المبلغ', 'Amount'), FinAmount(value, currency)),
+          if (plan.isNotEmpty) kv(t('الخطة', 'Plan'), strong(fee > 0 ? '$plan${t('، منها رسوم', ', fees included')} ${finMoney(fee, currency)}' : plan)),
           kv(t('المُرسِل', 'Sender'), strong(sender)),
-          kv(t('المرجع', 'Reference'), strong(reference, big: true)),
+          kv(t('المرجع', 'Reference'), strong(reference, weight: FontWeight.w800)),
           AppSpace.gapMd,
           // ── approve and activate · reject ────────────────────────────────
           LayoutBuilder(builder: (context, box) {
+            final tight = box.maxWidth < AppWidth.chip * 1.4;
             final approve = AppButton.primary(
               label: t('اعتمد وفعّل', 'Approve and activate'),
               icon: Icons.check_rounded,
+              size: AppButtonSize.sm,
               expand: true,
               onPressed: ctl.busy ? null : ctl.approve,
             );
             final reject = AppButton.danger(
               label: t('رفض', 'Reject'),
               dangerOutline: true,
-              expand: box.maxWidth < AppWidth.chip * 1.75,
+              size: AppButtonSize.sm,
+              expand: tight,
               onPressed: ctl.busy ? null : ctl.reject,
             );
             // a very narrow card (a small phone with large text) stacks the two
-            if (box.maxWidth < AppWidth.chip * 1.75) {
-              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [approve, AppSpace.gapXs, reject]);
-            }
+            if (tight) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [approve, AppSpace.gapXs, reject]);
             return Row(children: [Expanded(child: approve), AppSpace.gapSm, reject]);
           }),
-          ...details,
-        ],
+        ]),
       ),
     );
   }
@@ -1658,168 +1437,6 @@ class _ProofBlock extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Payout card
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _PayoutCard extends StatefulWidget {
-  const _PayoutCard({required this.item});
-
-  final Map<String, dynamic> item;
-
-  @override
-  State<_PayoutCard> createState() => _PayoutCardState();
-}
-
-class _PayoutCardState extends State<_PayoutCard> {
-  bool _busy = false;
-
-  Future<void> _openReceipt() async {
-    final p = context.read<AdminFinanceProvider>();
-    setState(() => _busy = true);
-    final link = await p.receiptLink(asInt(widget.item['id']));
-    if (!mounted) return;
-    setState(() => _busy = false);
-    final url = asStr(link?['url']);
-    if (url.isEmpty) {
-      toast(t('تعذّر فتح الإيصال', 'Could not open the receipt'), error: true);
-      return;
-    }
-    if (link!['kind'] == 'image') {
-      _showImage(context, url, '${t('إيصال سحب', 'Payout receipt')} #${widget.item['id']}');
-    } else {
-      await _openUrl(url, failText: t('تعذّر فتح الملف', 'Could not open the file'));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final w = widget.item;
-    final teacher = asMap(w['teacher']);
-    final status = asStr(w['status']);
-    final color = _statusColor(status);
-    final currency = _cur(w['currency']);
-    final dest = asMap(w['destination']);
-    final state = asStr(w['payout_state']);
-    final automatic = w['payout_automatic'] == true;
-
-    // the interesting bits of the account snapshot (any method), shown as small rows
-    const destKeys = [
-      'account_name', 'bank_name', 'iban', 'account_number', 'instapay_id', 'msisdn', 'issuer',
-      'bank_code', 'swift_code'
-    ];
-    final destRows = <MapEntry<String, String>>[
-      for (final k in destKeys)
-        if (asStr(dest[k]).isNotEmpty) MapEntry(k, asStr(dest[k])),
-    ];
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.md),
-      child: RequestCardShell(
-        accent: color,
-        busy: _busy,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                _Avatar(name: asStr(teacher['name']), url: asStrOrNull(teacher['image_url'])),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(asStr(teacher['name'], '—'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.bodyStrong(context)),
-                      const SizedBox(height: 2),
-                      Text('${t('طلب سحب', 'Withdrawal')} #${w['id']}', style: c.caption),
-                    ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      money(asDouble(w['amount']), currency),
-                      style: AppType.figure(context).copyWith(color: c.textDark),
-                    ),
-                    const SizedBox(height: AppSpace.xxs),
-                    AppStatusBadge(label: _statusLabel(status), tone: _statusTone(status), dense: true),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.sm),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                _miniChip(_methodIcon(asStrOrNull(w['payout_method'])),
-                    _methodLabel(asStrOrNull(w['payout_method'])), AppTone.brand),
-                if (automatic) _miniChip(Icons.bolt_rounded, t('تلقائي', 'Automatic'), AppTone.info),
-                if (automatic && state.isNotEmpty && state != 'none')
-                  _miniChip(
-                    state == 'paid' ? Icons.check_circle_rounded : (state == 'failed' ? Icons.error_rounded : Icons.sync_rounded),
-                    state,
-                    state == 'paid' ? AppTone.success : (state == 'failed' ? AppTone.danger : AppTone.warning),
-                  ),
-                _miniChip(Icons.schedule_rounded, shortDateTime(asStrOrNull(w['requested_at'])), AppTone.neutral),
-              ],
-            ),
-            if (destRows.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.sm),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppSpace.sm),
-                decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.control)),
-                child: Column(
-                  children: [
-                    for (final r in destRows.take(5))
-                      _Kv(r.key.replaceAll('_', ' '), r.value, copy: true, compact: true),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: AppSpace.xs),
-            if (asStr(w['bank_reference']).isNotEmpty)
-              _Kv(t('مرجع التحويل', 'Reference'), asStr(w['bank_reference']), copy: true),
-            if (asStrOrNull(w['processed_at']) != null)
-              _Kv(t('تمت المعالجة', 'Processed'),
-                  '${shortDateTime(asStrOrNull(w['processed_at']))}${asMap(w['admin']).isNotEmpty ? ' · ${asMap(w['admin'])['name']}' : ''}'),
-            if (asStr(w['note']).isNotEmpty) _Kv(t('ملاحظة المعلم', 'Teacher note'), asStr(w['note'])),
-            if (asStr(w['admin_note']).isNotEmpty) _Kv(t('ملاحظة الإدارة', 'Admin note'), asStr(w['admin_note'])),
-            if (asStr(w['rejected_reason']).isNotEmpty)
-              _Kv(t('سبب الرفض', 'Rejection reason'), asStr(w['rejected_reason']), danger: true),
-            if (asStr(w['payout_error']).isNotEmpty)
-              _Kv(t('خطأ التحويل', 'Transfer error'), asStr(w['payout_error']), danger: true),
-            if (w['has_receipt'] == true) ...[
-              const SizedBox(height: AppSpace.xs),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FilledButton.tonalIcon(
-                  onPressed: _busy ? null : _openReceipt,
-                  icon: const Icon(Icons.attach_file_rounded, size: 18),
-                  label: Text(
-                    asStr(w['receipt_name']).isNotEmpty
-                        ? asStr(w['receipt_name'])
-                        : t('عرض الإيصال', 'View receipt'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // Small shared pieces
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1872,7 +1489,7 @@ class _Kv extends StatelessWidget {
 // Full-screen image viewer (pinch to zoom)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// The receipt sheet (SupFinance receipt, reference row 019): zoom in place, Open in browser, Copy link, Rotate.
-void _showImage(BuildContext context, String url, String title) {
-  showSupReceipt(context, url: url, subtitle: title);
+/// The receipt sheet (SupFinance receipt, reference row 019): zoom in place, Open in browser, Rotate, Copy link.
+void _showImage(BuildContext context, String url, String title, {String? head, String? amount}) {
+  showSupReceipt(context, url: url, subtitle: title, head: head, amount: amount);
 }

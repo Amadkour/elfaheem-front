@@ -45,13 +45,10 @@ void main() {
     await layoutOf(tester, () => const AdminPayoutsPage(), extra: finRoutes(withdrawals: 0));
   });
 
-  testWidgets('Payments & payouts: pending, history and payouts tabs', (tester) async {
-    await layoutOf(tester, () => const AdminFinancePage(initialTab: 1), act: (t) async {
-      await tapTab(t, find.text(AppConfig.lang == 'ar' ? 'السحوبات' : 'Payouts').first);
-      await finFrames(t, 6);
-      await tapTab(t, find.text(AppConfig.lang == 'ar' ? 'بانتظار المراجعة' : 'Pending').first);
-      await finFrames(t, 6);
-    });
+  testWidgets('Payments & payouts: pending and history', (tester) async {
+    for (final tab in [0, 1]) {
+      await layoutOf(tester, () => AdminFinancePage(initialTab: tab));
+    }
   });
 
   testWidgets('Payments & payouts: a failed list shows the error, not a blank page', (tester) async {

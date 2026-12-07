@@ -144,6 +144,9 @@ class StoreManageItem {
     this.hasPreview = false,
     this.salesCount = 0,
     this.ownerId,
+    this.ownerName,
+    this.gradeName,
+    this.previewUrl,
     this.updatedAt,
   });
 
@@ -163,6 +166,10 @@ class StoreManageItem {
   final bool hasFile, hasPreview;
   final int salesCount;
   final int? ownerId;
+
+  /// Optional on the review queue (an older server sends none): the teacher, the grade's name and a short-lived link to
+  /// the preview (or the file) for the reviewer.
+  final String? ownerName, gradeName, previewUrl;
   final String? updatedAt;
 
   String get title {
@@ -201,6 +208,9 @@ class StoreManageItem {
         hasPreview: asBool(m['has_preview']),
         salesCount: asInt(m['sales_count']),
         ownerId: _id(m['owner_id']),
+        ownerName: asStrOrNull(m['owner_name']),
+        gradeName: asStrOrNull(m['grade_name']),
+        previewUrl: asStrOrNull(m['preview_url']),
         updatedAt: asStrOrNull(m['updated_at']),
       );
 }
@@ -225,6 +235,8 @@ class StoreOrderRow {
     this.username,
     this.items = const [],
     this.needsRefund = false,
+    this.paymentId,
+    this.refundable,
   });
 
   final int id;
@@ -243,6 +255,10 @@ class StoreOrderRow {
 
   /// The order charged an item the buyer already owned: an admin must refund it.
   final bool needsRefund;
+
+  /// The payment behind the order and what is still refundable of it (optional): with them the row offers the refund.
+  final int? paymentId;
+  final double? refundable;
 
   static StoreOrderRow from(Map<String, dynamic> m) {
     final u = asMap(m['user']);
@@ -264,13 +280,18 @@ class StoreOrderRow {
       username: asStrOrNull(u['username']),
       items: [for (final i in asMapList(m['items'])) asStr(i['title'])],
       needsRefund: asBool(m['needs_refund']),
+      paymentId: m['payment_id'] == null ? null : asInt(m['payment_id']),
+      refundable: m['refundable_amount'] == null ? null : asDouble(m['refundable_amount']),
     );
   }
 }
 
 /// A page of rows.
 class StorePage<T> {
-  const StorePage(this.items, this.total, this.hasMore);
+  const StorePage(this.items, this.total, this.hasMore, {this.summary = const {}});
+
+  /// The orders' figures (optional `summary`): orders_30d, sales {currency: amount}, points_spent, needs_refund.
+  final Map<String, dynamic> summary;
   final List<T> items;
   final int total;
   final bool hasMore;
@@ -414,7 +435,7 @@ class StoreManageApi {
     final r = await _call(() => ApiClient().get('$kStoreAdminPath/orders', queryParams: {'status': ?status, 'skip': skip, 'limit': limit}),
         quiet: true);
     if (!r.ok) return null;
-    return StorePage([for (final i in asMapList(r.map['items'])) StoreOrderRow.from(i)], asInt(r.map['total']), asBool(r.map['has_more']));
+    return StorePage([for (final i in asMapList(r.map['items'])) StoreOrderRow.from(i)], asInt(r.map['total']), asBool(r.map['has_more']), summary: asMap(r.map['summary']));
   }
 
   // ── form choices ─────────────────────────────────────────────────────────

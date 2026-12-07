@@ -9,11 +9,11 @@ import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 
-import 'sup/sup_parts_e.dart' show SupConfirmView, SupNote;
-import 'sup/sup_parts_e_ads.dart' show SupOption;
-import 'sup/sup_parts_i.dart' show SupSheetFrame;
+import 'admin_common.dart' show t;
+import 'sup/sup_parts_d.dart' show SupBox, SupOptionCard;
+import 'sup/sup_parts_e.dart' show SupConfirmView, SupConseq, SupConseqBox;
+import 'sup/sup_parts_fin.dart';
 
 /// Resolve a transfer the provider never confirmed: "yes, it left" (with the provider's reference) or "no".
 class PayoutResolveView extends StatefulWidget {
@@ -66,7 +66,7 @@ class _PayoutResolveViewState extends State<PayoutResolveView> {
       onCancel: widget.onCancel,
       onConfirm: _confirm,
       extra: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        SupOption(
+        SupOptionCard(
           key: const ValueKey('po_resolve.sent'),
           title: 'a2k_po_rs_yes'.tr,
           subtitle: 'a2k_po_rs_yes_sub'.tr,
@@ -74,7 +74,7 @@ class _PayoutResolveViewState extends State<PayoutResolveView> {
           onTap: () => setState(() => _sent = true),
         ),
         AppSpace.gapSm,
-        SupOption(
+        SupOptionCard(
           key: const ValueKey('po_resolve.not_sent'),
           title: 'a2k_po_rs_no'.tr,
           subtitle: 'a2k_po_rs_no_sub'.tr,
@@ -118,19 +118,12 @@ class PayoutMarkPaidView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final k = appKitTone(context, AppTone.warning);
     final dest = destination == null || destination!.isEmpty ? who : '$who، $destination';
-    return SupSheetFrame(
+    return FinSheet(
       title: 'a2k_po_paid_title'.tr,
       subtitle: 'a2k_po_paid_sub'.tr,
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          padding: const EdgeInsets.all(AppSpace.md),
-          decoration: BoxDecoration(
-            color: c.kit.well,
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(color: c.divider, width: AppBorder.hairline),
-          ),
+        FinTint(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(dest, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             AppSpace.gapXs,
@@ -139,17 +132,8 @@ class PayoutMarkPaidView extends StatelessWidget {
         ),
         AppSpace.gapMd,
         AppFieldLabel('a2k_po_method'.tr),
-        Container(
-          constraints: const BoxConstraints(minHeight: AppTouch.min),
-          alignment: AlignmentDirectional.centerStart,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-          decoration: BoxDecoration(
-            color: c.kit.well,
-            borderRadius: BorderRadius.circular(AppRadius.control),
-            border: Border.all(color: c.divider, width: AppBorder.hairline),
-          ),
-          child: Text(method, style: AppType.body(context).copyWith(color: c.textDark)),
-        ),
+        // the teacher's own account decides the method: shown, not chosen here
+        SupBox(text: method),
         AppSpace.gapMd,
         AppField(
           key: const ValueKey('po_paid.ref'),
@@ -161,72 +145,42 @@ class PayoutMarkPaidView extends StatelessWidget {
         ),
         AppSpace.gapMd,
         AppFieldLabel('a2k_po_receipt'.tr),
-        Semantics(
-          button: true,
-          label: fileName ?? 'a2k_po_drop'.tr,
-          child: InkWell(
-            key: const ValueKey('po_paid.pick'),
-            onTap: onPick,
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            child: Container(
-              padding: const EdgeInsets.all(AppSpace.lg),
-              decoration: BoxDecoration(
-                color: fileName == null ? k.tint : c.cardBg,
-                borderRadius: BorderRadius.circular(AppRadius.card),
-                border: Border.all(color: fileName == null ? k.color : c.divider, width: AppBorder.strong),
-              ),
-              child: fileName == null
-                  ? Column(mainAxisSize: MainAxisSize.min, children: [
-                      Container(
-                        width: AppDashSize.avatarSm,
-                        height: AppDashSize.avatarSm,
-                        decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.tile)),
-                        child: Icon(Icons.upload_rounded, color: k.ink),
-                      ),
-                      AppSpace.gapSm,
-                      Text('a2k_po_drop'.tr, textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.textDark)),
-                      Text('a2k_po_drop_hint'.tr, textAlign: TextAlign.center, style: AppType.meta(context)),
-                    ])
-                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                      Row(children: [
-                        Icon(isPdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded, color: c.primary),
-                        AppSpace.gapXs,
-                        Expanded(
-                          child: Text(fileName!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textDirection: TextDirection.ltr,
-                              style: AppType.label(context).copyWith(color: c.textDark)),
-                        ),
-                        AppSpace.gapXs,
-                        Flexible(child: Text('admin_change_receipt'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.primary))),
-                      ]),
-                      if (preview != null) ...[
-                        AppSpace.gapSm,
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(AppRadius.chip),
-                          child: SizedBox(height: AppDashSize.ring * 2, child: preview),
-                        ),
-                      ],
-                    ]),
-            ),
-          ),
+        FinDrop(
+          key: const ValueKey('po_paid.pick'),
+          title: fileName ?? 'a2k_po_drop'.tr,
+          hint: 'a2k_po_drop_hint'.tr,
+          onTap: onPick,
+          child: fileName == null
+              ? null
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                  Row(children: [
+                    Icon(isPdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded, color: c.primary),
+                    AppSpace.gapXs,
+                    Expanded(
+                      child: Text(fileName!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textDirection: TextDirection.ltr,
+                          style: AppType.label(context).copyWith(color: c.textDark)),
+                    ),
+                    AppSpace.gapXs,
+                    Flexible(child: Text('admin_change_receipt'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.primary))),
+                  ]),
+                  if (preview != null) ...[
+                    AppSpace.gapSm,
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      child: SizedBox(height: AppDashSize.ring * 2, child: preview),
+                    ),
+                  ],
+                ]),
         ),
         AppSpace.gapMd,
-        SupNote(text: 'a2k_po_paid_warn'.tr, tone: AppTone.warning, icon: Icons.warning_amber_rounded, dense: true),
+        SupConseqBox(items: [SupConseq('a2k_po_paid_warn'.tr)]),
       ]),
       actions: [
-        Expanded(
-          flex: 3,
-          child: AppButton.primary(
-            key: const ValueKey('po_paid.ok'),
-            label: 'admin_confirm_transfer'.tr,
-            icon: Icons.check_rounded,
-            expand: true,
-            onPressed: onSubmit,
-          ),
-        ),
-        Expanded(flex: 2, child: AppButton.secondary(label: 'cancel'.tr, expand: true, onPressed: onCancel)),
+        AppButton.primary(key: const ValueKey('po_paid.ok'), label: 'admin_confirm_transfer'.tr, icon: Icons.check_rounded, onPressed: onSubmit),
+        AppButton.secondary(label: 'cancel'.tr, onPressed: onCancel),
       ],
     );
   }
@@ -261,14 +215,14 @@ class PayoutTeacherRow extends StatelessWidget {
     final acc = accounts <= 0
         ? 'a2k_po_t_noacc'.tr
         : countText(accounts,
-            ar1: 'حساب واحد', ar2: 'حسابين', arFew: '{n} حسابات', arMany: '{n} حساب', en1: 'one account', en: '{n} accounts');
-    final line = '${methods.isEmpty ? 'a2k_po_t_nomethod'.tr : methods.join('، ')} · $acc';
+            ar1: 'حساب واحد', ar2: 'حسابان', arFew: '{n} حسابات', arMany: '{n} حسابًا', en1: 'one account', en: '{n} accounts');
+    final tight = finTight(context);
+    final line = methods.isEmpty ? acc : '${methods.join(t('، ', ', '))}${t('، ', ', ')}$acc';
     final badge = AppStatusBadge(
       label: permission == null ? 'admin_follows_global'.tr : (permission! ? 'admin_allowed'.tr : 'admin_blocked'.tr),
       tone: permission == null ? AppTone.neutral : (permission! ? AppTone.success : AppTone.danger),
       dense: true,
     );
-    final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
     return InkWell(
       onTap: onEdit,
       child: Container(
@@ -277,20 +231,10 @@ class PayoutTeacherRow extends StatelessWidget {
           border: last ? null : Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline)),
         ),
         child: Row(children: [
-          AppAvatar(name: name, size: AppDashSize.ringSm),
-          AppSpace.gapSm,
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark)),
-              Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-              if (!phone && email != null && email!.isNotEmpty)
-                Text(email!, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(context)),
-              if (phone) ...[AppSpace.gapXs, badge],
-            ]),
-          ),
-          if (!phone) ...[AppSpace.gapSm, badge],
+          Expanded(child: FinPerson(name: name, line: line, badge: tight ? badge : null)),
+          if (!tight) ...[AppSpace.gapXs, badge],
           AppSpace.gapXs,
-          AppIconButton(icon: Icons.edit_outlined, tooltip: 'a2k_edit'.tr, onPressed: onEdit),
+          FinSquare(icon: Icons.edit_outlined, tooltip: 'a2k_edit'.tr, onTap: onEdit),
         ]),
       ),
     );

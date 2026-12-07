@@ -25,6 +25,8 @@ const knownMissing = <String, String>{
   // only called when GET /admin/settings sends `test_send: true`, which the server will do once it has the route
   'POST /api/v1/admin/settings/test-message': 'the sign-in page, gated on `test_send` (design-match need_sup2)',
   // the paper exam flow (D-697 over the back's OFFLINE_FLOW_CONTRACT.md §2 / §3, branch of/b)
+  // asked of the server in need_finance.md item 13; the button shows only with `can_create: true`
+  'POST /api/v1/admin/subscription-plans': 'new plan (admin_subscriptions_page.dart), hidden until the server offers it',
   // org_inst_notify.dart: the phone-push setting and "Message this department"
 };
 

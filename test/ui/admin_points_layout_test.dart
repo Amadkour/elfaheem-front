@@ -1,6 +1,7 @@
 // Admin points page (live-rooms-spec §9): the plain-values tabs at 320x640 and 1400x900, Arabic + English,
 // textScaler 1.3.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_switch.dart' show AppSwitch;
 import 'package:flutter_education_app/features/admin/admin_points_page.dart';
 import 'package:flutter_education_app/features/payments/points/points_api.dart';
@@ -170,16 +171,17 @@ void main() {
       PointsSettings? saved;
       await expectNoLayoutErrors(
         tester,
-        () => PointsSettingsForm(
-            initial: const PointsSettings(freeMinutesDaily: 45, cardEnabled: true), save: (s) async => saved = s),
+        () => SingleChildScrollView(
+            child: PointsSettingsForm(initial: const PointsSettings(freeMinutesDaily: 45, cardEnabled: true), save: (s) async => saved = s)),
         act: (t) async {
-          await t.scrollUntilVisible(find.byKey(const ValueKey('points_settings.card')), 200, scrollable: find.byType(Scrollable).first);
           await t.ensureVisible(find.byKey(const ValueKey('points_settings.card')));
           await t.pump();
           await t.tap(find.byType(AppSwitch));
           await t.pump();
-          await t.scrollUntilVisible(find.byIcon(Icons.save_rounded), 200, scrollable: find.byType(Scrollable).first);
-          await t.tap(find.byIcon(Icons.save_rounded));
+          final save = find.text(AppConfig.lang == 'ar' ? 'حفظ' : 'Save');
+          await t.ensureVisible(save);
+          await t.pump();
+          await t.tap(save);
           await t.pump();
           expect(saved!.cardEnabled, isFalse);
           expect(saved!.freeMinutesDaily, 45);
@@ -192,12 +194,14 @@ void main() {
     testWidgets('form with a validation error', (tester) async {
       await expectNoLayoutErrors(
         tester,
-        () => PointsSettingsForm(initial: const PointsSettings(pointPrice: 1.25), save: (s) async => s),
+        () => SingleChildScrollView(child: PointsSettingsForm(initial: const PointsSettings(pointPrice: 1.25), save: (s) async => s)),
         act: (t) async {
           await t.enterText(find.byType(TextField).at(0), '0');
           await t.pump();
-          await t.scrollUntilVisible(find.byIcon(Icons.save_rounded), 200, scrollable: find.byType(Scrollable).first);
-          await t.tap(find.byIcon(Icons.save_rounded));
+          final save = find.text(AppConfig.lang == 'ar' ? 'حفظ' : 'Save');
+          await t.ensureVisible(save);
+          await t.pump();
+          await t.tap(save);
         },
       );
     });

@@ -328,6 +328,7 @@ Future<String?> showSupConfirm(
         },
       ),
     ),
+    mode: appSheetIsSide(context) ? AppSheetMode.dialog : AppSheetMode.bottom,
     width: AppConfirmDialog.maxWidth + AppSpace.xxl,
   );
   ctl?.dispose();

@@ -325,6 +325,9 @@ class Withdrawal {
   String? get providerReference => asStrOrNull(j['payout_reference']);
   String? get error => asStrOrNull(j['payout_error']);
 
+  /// The teacher's balance once this transfer leaves (optional: an older server does not send it).
+  double? get balanceAfter => j['balance_after'] == null ? null : asDouble(j['balance_after']);
+
   /// The currency the money is paid out in (the server's `payout_currency`); null on an older server or when no
   /// payout was prepared yet. Every amount shown for a withdrawal carries it.
   String? get currency {

@@ -8,8 +8,7 @@
 //   Coupons     search by code / name, a status filter, Give a coupon by hand, Revoke with a reason
 //   Referrals   the review queue (review first), Approve / Reject with an optional reason
 //
-// Master-detail: from Breakpoints.desktop the list and the chosen row's detail sit side by side; narrower the
-// detail opens in a sheet. The bodies take plain values (AdminRewardRulesView, AdminChampionsView,
+// Each list is one card with its filters (SupPricing 032-037); a row's full record opens in a drawer. The bodies take plain values (AdminRewardRulesView, AdminChampionsView,
 // AdminCouponsView, AdminReferralsView and their detail / form widgets) so test/ui/admin_rewards_layout_test.dart
 // pumps them without the network.
 library;
@@ -19,16 +18,19 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show PointsApi;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import '../admin_common.dart' show t;
-import '../admin_points_page.dart' show AdminPointsPage;
+import '../admin_points_page.dart' show AdminPointsPage, PointsSettingsLoader;
 import '../sup/sup_kit.dart';
 import '../sup/sup_parts_d.dart' show SupGlyph, SupGrid;
+import '../sup/sup_parts_fin.dart';
 import 'admin_rewards_api.dart';
 import 'reward_course_picker.dart';
 
@@ -84,14 +86,17 @@ String rewardAppliesName(String v) => switch (v) {
       _ => v,
     };
 
+/// A number for an input (plain digits).
 String _num(double v) => v == v.truncateToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
-/// "30 %" · "50 EGP" · "100 points".
+String get _comma => t('، ', ', ');
+
+/// "٣٠٪" · "٥٠ ج.م" · "١٠٠ نقطة".
 String rewardValueText({required String kind, required double value, String? currency}) => switch (kind) {
-      'coupon_percent' || 'percent' => '${_num(value)} %',
+      'coupon_percent' || 'percent' => finPct(value),
       'points' => countText(value.round(),
-          ar1: 'نقطة واحدة', ar2: 'نقطتان', arFew: '${value.round()} نقاط', arMany: '${value.round()} نقطة', en1: '1 point', en: '${value.round()} points'),
-      _ => '${_num(value)} ${currency ?? ''}'.trim(),
+          ar1: 'نقطة واحدة', ar2: 'نقطتان', arFew: '{n} نقاط', arMany: '{n} نقطة', en1: '1 point', en: '{n} points'),
+      _ => finMoney(value, currency),
     };
 
 String rewardStatusName(String v) => switch (v) {
@@ -116,8 +121,6 @@ String championFlagName(String v) => switch (v) {
       _ => v,
     };
 
-const kCouponStatuses = <String?>[null, 'locked', 'active', 'reserved', 'redeemed', 'expired', 'revoked'];
-
 String couponStatusName(String? v) => switch (v) {
       null => t('الكل', 'All'),
       'active' => t('نشطة', 'Active'),
@@ -138,8 +141,6 @@ AppTone couponStatusTone(String v) => switch (v) {
     };
 
 String couponSourceName(String v) => v == 'manual' ? t('يدوية', 'By hand') : rewardTriggerName(v);
-
-const kReferralStatuses = <String?>['review', 'pending', 'qualified', 'rejected', null];
 
 String referralStatusName(String? v) => switch (v) {
       null => t('الكل', 'All'),
@@ -166,12 +167,28 @@ String referralReasonName(String? v) => switch (v) {
       _ => '',
     };
 
-String _periodText(RewardsPeriod p) {
-  final kind = p.kind == 'weekly' ? t('أسبوع', 'Week') : t('يوم', 'Day');
-  final start = p.start == null ? '' : AppTime.date(p.start!);
-  final key = p.scopeKey == null ? '' : ' · ${p.scopeKey}';
-  return '$kind $start · ${rewardScopeName(p.scopeKind)}$key';
+String _dm(DateTime d) => AppTime.date(d, pattern: 'd MMMM');
+
+/// "أسبوع ١٧–٢٣ نوفمبر" / "يوم ٢٣ نوفمبر".
+String rewardsPeriodRange(RewardsPeriod p) {
+  final a = p.start, weekly = p.kind == 'weekly';
+  if (a == null) return weekly ? t('الأسبوع', 'the week') : t('اليوم', 'the day');
+  if (!weekly) return t('يوم ${_dm(a)}', _dm(a));
+  final z = (p.end ?? a.add(const Duration(days: 7))).subtract(const Duration(minutes: 1)); // the end is exclusive
+  final sameMonth = AppTime.toZone(a).month == AppTime.toZone(z).month;
+  final from = sameMonth ? AppTime.date(a, pattern: 'd') : _dm(a);
+  return t('الأسبوع $from–${_dm(z)}', 'the week $from–${_dm(z)}');
 }
+
+/// Who a period ranks: an age group, a category, an organization, or everyone.
+String rewardsScopeTag(RewardsPeriod p) {
+  final k = p.scopeKey;
+  if (k == null) return rewardScopeName(p.scopeKind);
+  if (p.scopeKind == 'age' && RegExp(r'^\d+-\d+$').hasMatch(k)) return t('${appDigits(k.replaceFirst('-', '–'))} سنة', 'Age ${k.replaceFirst('-', '–')}');
+  return k;
+}
+
+String _periodText(RewardsPeriod p) => [rewardsPeriodRange(p), rewardsScopeTag(p)].join(_comma);
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  Page
@@ -197,6 +214,7 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
 
   // the hero's figures: rules from the rules tab, the two counts from one small page each
   int? _rulesOn, _rulesAll, _couponsActive, _refsPending;
+  RewardsBudget? _budget;
 
   /// The tabs in the reference's order (SupPricing 032-037).
   static const _tRules = 0, _tCoupons = 1, _tChampions = 2, _tReferrals = 3;
@@ -209,7 +227,7 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
 
   Future<void> _counts() async {
     try {
-      final r = await Future.wait([_api.coupons(status: 'active', limit: 1), _api.referrals(status: 'pending', limit: 1)]);
+      final r = await Future.wait([_api.coupons(status: 'active', limit: 1), _api.referrals(status: 'review', limit: 1)]);
       if (!mounted) return;
       setState(() {
         _couponsActive = r[0].total;
@@ -259,9 +277,13 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
         ],
         stats: [
           if (on != null && all != null)
-            AppHeroStat(value: 'a2i_n_of_m'.tr.replaceAll('{n}', '$on').replaceAll('{m}', '$all'), label: 'a2i_rules_on'.tr),
-          if (coupons != null) AppHeroStat(value: '$coupons', label: 'a2i_coupons_active'.tr),
-          if (refs != null) AppHeroStat(value: '$refs', label: 'a2i_refs_review'.tr),
+            AppHeroStat(value: 'a2i_n_of_m'.tr.replaceAll('{n}', appNumber(on)).replaceAll('{m}', appNumber(all)), label: 'a2i_rules_on'.tr),
+          if (coupons != null) AppHeroStat(value: appNumber(coupons), label: 'a2i_coupons_active'.tr),
+          if (_budget case final b? when b.limit > 0)
+            AppHeroStat(
+                value: finMoney(b.spent, b.currency),
+                label: t('من ميزانية ${finNumber(b.limit)} هذا الشهر', 'of the ${finNumber(b.limit)} budget this month')),
+          if (refs != null) AppHeroStat(value: appNumber(refs), label: 'a2i_refs_review'.tr),
         ],
         tabs: [
           supTab(t('القواعد', 'Rules')),
@@ -279,6 +301,7 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
           _RulesTab(key: _rules, api: _api, onLoaded: (n, m) => setState(() {
             _rulesOn = n;
             _rulesAll = m;
+            _budget = _api.budget;
           })),
           _visited.contains(_tCoupons) ? _CouponsTab(key: _coupons, api: _api) : const SizedBox.shrink(),
           _visited.contains(_tChampions) ? _ChampionsTab(key: _champions, api: _api) : const SizedBox.shrink(),
@@ -310,13 +333,14 @@ class RewardsPointsTab extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Text('a2i_bal_title'.tr, style: AppType.section(context)),
           AppSpace.gapSm,
-          SupGrid(columns: 4, min: AppWidth.reading.max * .8, gap: AppSpace.sm, children: [
+          SupGrid(columns: MediaQuery.sizeOf(context).width >= Breakpoints.mobile ? 4 : 2, min: 0, gap: AppSpace.sm, children: [
             for (final (icon, tone, title, line) in tiles)
               Container(
-                padding: const EdgeInsets.all(AppSpace.md),
+                padding: const EdgeInsets.all(AppSpace.sm + AppSpace.hair),
                 decoration: BoxDecoration(
+                  color: c.kit.well,
                   borderRadius: BorderRadius.circular(AppRadius.tile),
-                  border: Border.all(color: c.divider, width: AppBorder.strong),
+                  border: Border.all(color: c.kit.line, width: AppBorder.hairline),
                 ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   SupGlyph(icon, tone),
@@ -329,62 +353,25 @@ class RewardsPointsTab extends StatelessWidget {
         ]),
       ),
       AppSpace.gapMd,
+      const PointsSettingsLoader(),
+      AppSpace.gapMd,
       AppCard(
         padding: const EdgeInsets.all(AppSpace.lg - AppSpace.xxs),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text('a2_points_wallets'.tr, style: AppType.section(context)),
-          const SizedBox(height: AppSpace.xxs),
-          Text('a2i_points_page_line'.tr, style: AppType.meta(context)),
-          AppSpace.gapSm,
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppButton.secondary(
-              label: 'a2i_points_open'.tr,
-              icon: Icons.stars_rounded,
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminPointsPage())),
-            ),
+        child: Wrap(spacing: AppSpace.md, runSpacing: AppSpace.sm, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('a2_points_wallets'.tr, style: AppType.bodyStrong(context)),
+            Text(t('طلبات الشحن المنتظرة ورصيد كل مستخدم.', 'Waiting top-ups and every user\'s balance.'), style: AppType.meta(context)),
+          ]),
+          AppButton.secondary(
+            label: 'a2i_points_open'.tr,
+            size: AppButtonSize.sm,
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminPointsPage())),
           ),
         ]),
       ),
     ]);
   }
 }
-
-/// List + detail: side by side from [Breakpoints.desktop] (the detail in a card at the end side), else the list
-/// alone (the caller opens the detail in a sheet).
-class RewardsMasterDetail extends StatelessWidget {
-  const RewardsMasterDetail({super.key, required this.list, this.detail, this.emptyDetail});
-
-  final Widget list;
-  final Widget? detail;
-  final String? emptyDetail;
-
-  static bool wide(BuildContext context, double width) => width >= Breakpoints.desktop;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        if (!wide(context, box.maxWidth)) return list;
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(flex: 3, child: list),
-          Expanded(
-            flex: 2,
-            child: SingleChildScrollView(
-              padding: const EdgeInsetsDirectional.fromSTEB(0, AppSpace.md, AppSpace.md, AppSpace.lg),
-              child: AppCard(
-                child: detail ??
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
-                      child: Text(emptyDetail ?? t('اختر عنصراً لعرض تفاصيله', 'Pick a row to see its details'),
-                          textAlign: TextAlign.center, style: AppType.meta(context)),
-                    ),
-              ),
-            ),
-          ),
-        ]);
-      });
-}
-
-bool _wideNow(BuildContext context) => MediaQuery.sizeOf(context).width >= Breakpoints.desktop;
 
 /// A reason in a sheet (null = cancelled). [required] refuses an empty one.
 Future<String?> askRewardsReason(BuildContext context, {required String title, bool required = true, String? confirmLabel, bool danger = false}) =>
@@ -432,36 +419,34 @@ class _RewardsReasonSheetState extends State<RewardsReasonSheet> {
   }
 }
 
-/// A list's head: [lead] (text or a search field) with ONE [action] at its end; stacked on a narrow box.
-class _HeadRow extends StatelessWidget {
-  const _HeadRow({required this.lead, required this.action});
-  final Widget lead, action;
+/// A list's card on the page: the body's padding, the card's, the [head] then the [child].
+class _ListCard extends StatelessWidget {
+  const _ListCard({required this.listKey, required this.head, required this.child, this.title});
+
+  final String listKey;
+  final String? title;
+  final Widget head, child;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, box) => box.maxWidth < Breakpoints.mobile * 0.75
-            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                lead,
-                AppSpace.gapSm,
-                Align(alignment: AlignmentDirectional.centerEnd, child: action),
-              ])
-            : Row(children: [Expanded(child: lead), const SizedBox(width: AppSpace.sm), action]),
-      );
-}
-
-/// A row of filter chips that scrolls sideways.
-class _ChipRow extends StatelessWidget {
-  const _ChipRow({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.xs), children[i]],
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
+    return ListView(key: ValueKey(listKey), padding: SupPage.bodyPadding(context), children: [
+      AppCard(
+        padding: EdgeInsets.all(phone ? AppSpace.sm + AppSpace.hair : AppSpace.lg - AppSpace.xxs),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (title != null) ...[Text(title!, style: AppType.section(context)), AppSpace.gapSm],
+          head,
+          AppSpace.gapSm,
+          child,
         ]),
-      );
+      ),
+    ]);
+  }
 }
+
+/// The full record of a row in a drawer.
+Future<void> _openRecord(BuildContext context, String title, WidgetBuilder body) =>
+    showFinSheet<void>(context, (ctx) => FinSheet(title: title, body: body(ctx)));
 
 /// A label · value line of a detail pane.
 class _Fact extends StatelessWidget {
@@ -561,21 +546,27 @@ class _RulesTabState extends State<_RulesTab> with AutomaticKeepAliveClientMixin
   }
 
   Future<void> _edit([RewardRule? r]) async {
-    final saved = await showAppSheet<RewardRule>(
+    final saved = await showFinSheet<RewardRule>(
         context,
-        (ctx) => AppSheetContent(
-              title: r == null ? t('قاعدة جديدة', 'New rule') : t('تعديل القاعدة', 'Edit the rule'),
-              icon: Icons.rule_rounded,
-              children: [
-                RewardRuleForm(
-                  initial: r,
-                  api: widget.api,
-                  onSubmit: (draft) async {
-                    final out = r?.id == null ? await widget.api.createRule(draft) : await widget.api.updateRule(r!.id!, draft);
-                    if (ctx.mounted) Navigator.of(ctx).pop(out);
-                  },
-                ),
-              ],
+        (ctx) => RewardRuleForm(
+              initial: r,
+              api: widget.api,
+              onDelete: r?.id == null
+                  ? null
+                  : () {
+                      Navigator.of(ctx).pop();
+                      _delete(r!);
+                    },
+              onSubmit: (draft) async {
+                final out = r?.id == null ? await widget.api.createRule(draft) : await widget.api.updateRule(r!.id!, draft);
+                if (ctx.mounted) Navigator.of(ctx).pop(out);
+              },
+              frame: (body, actions) => FinSheet(
+                title: r == null ? t('قاعدة جديدة', 'New rule') : t('تعديل قاعدة: ${rewardTriggerName(r.trigger)}', 'Edit rule: ${rewardTriggerName(r.trigger)}'),
+                subtitle: r == null ? t('تبدأ متوقفة حتى تشغّلها', 'It starts switched off') : t('ينطبق التغيير من الفترة القادمة', 'The change applies from the next period'),
+                body: body,
+                actions: actions,
+              ),
             ));
     if (saved == null || !mounted) return;
     showAppNotice(t('حُفظت القاعدة', 'The rule is saved'));
@@ -604,7 +595,6 @@ class _RulesTabState extends State<_RulesTab> with AutomaticKeepAliveClientMixin
   Widget build(BuildContext context) {
     super.build(context);
     return AdminRewardRulesView(
-      showAdd: false,
       rules: _items,
       loading: _loading,
       error: _error,
@@ -613,7 +603,6 @@ class _RulesTabState extends State<_RulesTab> with AutomaticKeepAliveClientMixin
       onAdd: () => _edit(),
       onEdit: _edit,
       onToggle: _toggle,
-      onDelete: _delete,
     );
   }
 }
@@ -630,37 +619,22 @@ class AdminRewardRulesView extends StatelessWidget {
     this.onAdd,
     this.onEdit,
     this.onToggle,
-    this.onDelete,
-    this.showAdd = true,
   });
 
   final List<RewardRule> rules;
-  final bool showAdd;
   final bool loading;
   final String? error;
   final Set<int> busyIds;
   final VoidCallback? onRetry, onAdd;
-  final ValueChanged<RewardRule>? onEdit, onDelete;
+  final ValueChanged<RewardRule>? onEdit;
   final void Function(RewardRule rule, bool on)? onToggle;
 
   @override
   Widget build(BuildContext context) {
-    final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
     return ListView(
       key: const ValueKey('admin.rewards.rules'),
-      padding: EdgeInsets.fromLTRB(gutter, AppSpace.md, gutter, AppSpace.lg),
+      padding: SupPage.bodyPadding(context),
       children: [
-        // "New rule" sits on the page's hero (SupPricing 032); a bare view keeps its own button
-        if (showAdd)
-          _HeadRow(
-            lead: Text(
-              t('القواعد تبدأ متوقفة. راجع القيم ثم شغّل القاعدة.', 'Rules start switched off. Check the values, then switch one on.'),
-              style: AppType.meta(context),
-            ),
-            action: AppButton.primary(
-                key: const ValueKey('admin.rewards.rules.add'), label: t('قاعدة جديدة', 'New rule'), icon: Icons.add_rounded, onPressed: onAdd),
-          ),
-        if (showAdd) AppSpace.gapMd,
         _stateBody(
           loading: loading,
           error: error,
@@ -680,7 +654,6 @@ class AdminRewardRulesView extends StatelessWidget {
                 rule: r,
                 busy: r.id != null && busyIds.contains(r.id),
                 onEdit: onEdit == null ? null : () => onEdit!(r),
-                onDelete: onDelete == null ? null : () => onDelete!(r),
                 onToggle: onToggle == null ? null : (v) => onToggle!(r, v),
               ),
           ]),
@@ -694,42 +667,65 @@ class AdminRewardRulesView extends StatelessWidget {
 String rewardRuleWho(RewardRule r) {
   if (r.isChampion) {
     final from = r.rankFrom ?? 1, to = r.rankTo ?? from;
-    final ranks = from == to ? t('المركز $from', 'Rank $from') : t('المراكز $from–$to', 'Ranks $from–$to');
-    return '$ranks · ${rewardScopeName(r.scopeKind)}';
+    final ranks = from == to ? t('المركز ${appNumber(from)}', 'rank $from') : t('المركز ${appNumber(from)} إلى ${appNumber(to)}', 'ranks $from–$to');
+    return [rewardScopeName(r.scopeKind), ranks].join(_comma);
   }
   if (r.isThreshold) {
     final n = r.threshold ?? 0;
     final what = r.trigger == 'shares'
-        ? countText(n, ar1: 'فتحة واحدة', ar2: 'فتحتان', arFew: '$n فتحات', arMany: '$n فتحة', en1: '1 open', en: '$n opens')
-        : countText(n, ar1: 'دعوة واحدة', ar2: 'دعوتان', arFew: '$n دعوات', arMany: '$n دعوة', en1: '1 referral', en: '$n referrals');
-    return '$what ${rewardWindowName(r.window)}'.trim();
+        ? countText(n, ar1: 'فتحة واحدة', ar2: 'فتحتان', arFew: '{n} فتحات', arMany: '{n} فتحة', en1: '1 open', en: '{n} opens')
+        : countText(n, ar1: 'دعوة واحدة', ar2: 'دعوتان', arFew: '{n} دعوات', arMany: '{n} دعوة', en1: '1 referral', en: '{n} referrals');
+    return '${t('الجميع، ', 'Everyone, ')}$what ${rewardWindowName(r.window)}'.trim();
   }
-  return t('كل مدعو جديد', 'Every new invited account');
+  if (r.trigger == 'referee_welcome') return t('كل حساب جديد مدعو', 'Every new invited account');
+  return rewardScopeName('platform');
 }
 
-/// What a rule gives, in one line.
-String rewardRuleGives(RewardRule r) {
+/// The gift of a rule: "قسيمة ٢٠٪ على أي شراء", "٢٠٠ نقطة".
+String rewardRuleGift(RewardRule r) {
   final v = rewardValueText(kind: r.rewardKind, value: r.value, currency: r.currency);
   if (r.rewardKind == 'points') return v;
-  final cap = r.maxDiscount == null ? '' : t(' · حتى ${_num(r.maxDiscount!)} ${r.currency ?? ''}', ' · up to ${_num(r.maxDiscount!)} ${r.currency ?? ''}');
-  final days = r.validHours != null
-      ? t('${r.validHours} ساعة من الفتح', '${r.validHours} hours once unlocked')
-      : countText(r.validDays, ar1: 'يوم واحد', ar2: 'يومان', arFew: '${r.validDays} أيام', arMany: '${r.validDays} يوماً', en1: '1 day', en: '${r.validDays} days');
-  final courses = r.appliesTo == 'course' && r.courseIds != null
-      ? ' · ${countText(r.courseIds!.length, ar1: 'دورة واحدة', ar2: 'دورتان', arFew: '${r.courseIds!.length} دورات', arMany: '${r.courseIds!.length} دورة', en1: '1 course', en: '${r.courseIds!.length} courses')}'
-      : '';
-  final unlock = r.unlockReferrals == null
-      ? ''
-      : ' · ${t('تُفتح بـ ${r.unlockReferrals} دعوات خلال ${r.unlockDays} أيام', 'Unlocks with ${r.unlockReferrals} referrals in ${r.unlockDays} days')}';
-  return '$v$cap · ${rewardAppliesName(r.appliesTo)}$courses · $days$unlock';
+  final n = r.courseIds?.length ?? 0;
+  final on = r.appliesTo == 'course' && r.courseIds != null
+      ? countText(n, ar1: 'دورة واحدة', ar2: 'دورتين', arFew: '{n} دورات', arMany: '{n} دورة', en1: '1 course', en: '{n} courses')
+      : switch (r.appliesTo) {
+          'any' => t('أي شراء', 'any purchase'),
+          'course' => t('أي دورة', 'any course'),
+          'package' => t('الباقات', 'packages'),
+          'store' => t('المتجر', 'the store'),
+          _ => r.appliesTo,
+        };
+  return t('قسيمة $v على $on', '$v coupon on $on');
 }
 
+/// The limits of a rule: the cap, the budget, how long the coupon lasts, what unlocks it.
+List<String> rewardRuleTerms(RewardRule r) {
+  final coupon = r.rewardKind != 'points';
+  return [
+    if (r.perUserMonthCap != null) t('حد ${appNumber(r.perUserMonthCap!)} شهريًا', 'max ${r.perUserMonthCap} a month'),
+    if (r.monthBudget != null) t('ميزانية ${finMoney(r.monthBudget!, r.currency)}', 'budget ${finMoney(r.monthBudget!, r.currency)}'),
+    if (coupon && r.maxDiscount != null) t('حتى ${finMoney(r.maxDiscount!, r.currency)}', 'up to ${finMoney(r.maxDiscount!, r.currency)}'),
+    if (coupon && r.validHours != null)
+      t('صالحة ${appNumber(r.validHours!)} ساعة من الفتح', 'valid ${r.validHours} hours once unlocked')
+    else if (coupon)
+      t('صالحة ${_days(r.validDays)}', 'valid ${_days(r.validDays)}'),
+    if (coupon && r.unlockReferrals != null)
+      t('تُفتح بـ ${appNumber(r.unlockReferrals!)} دعوات خلال ${_days(r.unlockDays)}', 'unlocks with ${r.unlockReferrals} referrals in ${_days(r.unlockDays)}'),
+    ?r.countryCode,
+  ];
+}
+
+String _days(int n) => countText(n, ar1: 'يومًا واحدًا', ar2: 'يومين', arFew: '{n} أيام', arMany: '{n} يومًا', en1: '1 day', en: '{n} days');
+
+/// What a rule gives, in one line.
+String rewardRuleGives(RewardRule r) => [rewardRuleGift(r), ...rewardRuleTerms(r)].join(_comma);
+
 class RewardRuleCard extends StatelessWidget {
-  const RewardRuleCard({super.key, required this.rule, this.busy = false, this.onEdit, this.onDelete, this.onToggle});
+  const RewardRuleCard({super.key, required this.rule, this.busy = false, this.onEdit, this.onToggle});
 
   final RewardRule rule;
   final bool busy;
-  final VoidCallback? onEdit, onDelete;
+  final VoidCallback? onEdit;
   final ValueChanged<bool>? onToggle;
 
   static IconData iconOf(String trigger) => switch (trigger) {
@@ -745,22 +741,15 @@ class RewardRuleCard extends StatelessWidget {
     final c = context.colors;
     final r = rule;
     final tone = c.kit.warn;
-    final cap = r.perUserMonthCap == null
-        ? null
-        : t('حد ${r.perUserMonthCap} لكل مستخدم شهرياً', 'Max ${r.perUserMonthCap} per user a month');
+    final quiet = KitTone(c.textMedium, c.kit.well, c.textMedium);
     Widget chip(String label, KitTone k) => Container(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
           decoration: BoxDecoration(color: k.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
           child: Text(label, style: AppType.meta(context).copyWith(color: k.ink, fontWeight: FontWeight.w600)),
         );
-    final limits = [
-      ?cap,
-      if (r.monthBudget != null) t('ميزانية شهرية ${_num(r.monthBudget!)}', 'Monthly budget ${_num(r.monthBudget!)}'),
-      if (r.countryCode != null) r.countryCode!,
-    ];
+    final terms = rewardRuleTerms(r);
     return AppCard(
-      padding: const EdgeInsets.all(AppSpace.lg - AppSpace.xxs),
-      onTap: onEdit,
+      padding: const EdgeInsets.all(AppSpace.md),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
@@ -785,16 +774,23 @@ class RewardRuleCard extends StatelessWidget {
         ]),
         AppSpace.gapSm,
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          chip(rewardRuleGives(r), c.kit.accent(AppAccent.grape)),
-          if (limits.isNotEmpty) chip(limits.join(' · '), KitTone(c.textMedium, c.kit.well, c.textMedium)),
-          chip(r.active ? t('تعمل', 'On') : t('متوقفة', 'Off'),
-              r.active ? c.kit.ok : KitTone(c.textLight, c.kit.well, c.textLight)),
+          chip(rewardRuleGift(r), c.kit.accent(AppAccent.grape)),
+          if (terms.isNotEmpty) chip(terms.take(3).join(_comma), quiet),
+          chip(r.active ? t('تعمل', 'On') : t('متوقفة', 'Off'), r.active ? c.kit.ok : quiet),
         ]),
-        AppSpace.gapXs,
-        Wrap(spacing: AppSpace.xs, children: [
-          AppButton.ghost(label: t('تعديل القاعدة', 'Edit the rule'), size: AppButtonSize.sm, onPressed: onEdit),
-          AppButton.ghost(label: t('حذف', 'Delete'), icon: Icons.delete_outline_rounded, size: AppButtonSize.sm, onPressed: onDelete),
-        ]),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: onEdit,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+              minimumSize: const Size(AppTouch.min, AppTouch.min),
+              foregroundColor: supRoleInk(context),
+              textStyle: AppType.label(context).copyWith(fontWeight: FontWeight.w700),
+            ),
+            child: Text(t('تعديل القاعدة', 'Edit the rule')),
+          ),
+        ),
       ]),
     );
   }
@@ -802,7 +798,7 @@ class RewardRuleCard extends StatelessWidget {
 
 /// The add / edit form of a rule. [onSubmit] saves (its error shows under the form).
 class RewardRuleForm extends StatefulWidget {
-  const RewardRuleForm({super.key, this.initial, required this.onSubmit, this.api});
+  const RewardRuleForm({super.key, this.initial, required this.onSubmit, this.api, this.onDelete, this.frame});
 
   final RewardRule? initial;
 
@@ -810,6 +806,10 @@ class RewardRuleForm extends StatefulWidget {
   /// saved courses show "Course #id").
   final AdminRewardsApi? api;
   final Future<void> Function(RewardRule draft) onSubmit;
+  final VoidCallback? onDelete;
+
+  /// Puts the fields and the buttons in a drawer; null = one column.
+  final Widget Function(Widget body, List<Widget> actions)? frame;
 
   @override
   State<RewardRuleForm> createState() => _RewardRuleFormState();
@@ -912,139 +912,163 @@ class _RewardRuleFormState extends State<RewardRuleForm> {
     }
   }
 
-  Widget _pair(Widget a, Widget b) => LayoutBuilder(
-        builder: (context, box) => box.maxWidth < Breakpoints.mobile / 2 + AppSpace.xl * 4
-            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, AppSpace.gapSm, b])
-            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: AppSpace.sm), Expanded(child: b)]),
+  Widget _labelled(String label, Widget field) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [AppFieldLabel(label), field],
       );
 
-  AppDropdown<String> _drop(String key, String label, String value, List<String> values, String Function(String) name, ValueChanged<String> on) =>
-      AppDropdown<String>(
-        key: ValueKey('admin.rewards.form.$key'),
-        decoration: InputDecoration(labelText: label),
-        value: value,
-        items: [for (final v in values) DropdownMenuItem(value: v, child: Text(name(v), overflow: TextOverflow.ellipsis))],
-        onChanged: (v) {
-          if (v != null) setState(() => on(v));
-        },
+  Widget _drop(String key, String label, String value, List<String> values, String Function(String) name, ValueChanged<String> on) => _labelled(
+        label,
+        AppDropdown<String>(
+          key: ValueKey('admin.rewards.form.$key'),
+          value: value,
+          items: [for (final v in values) DropdownMenuItem(value: v, child: Text(name(v), overflow: TextOverflow.ellipsis))],
+          onChanged: (v) {
+            if (v != null) setState(() => on(v));
+          },
+        ),
       );
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final money = _kind != 'points';
-    return Column(key: const ValueKey('admin.rewards.rule_form'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+    Widget part(String label) => Text(label, style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600));
+    final rows = <Widget>[
       _drop('trigger', t('متى تُمنح', 'When it is given'), _trigger, kRewardTriggers, rewardTriggerName, (v) => _trigger = v),
-      AppSpace.gapSm,
       if (_champion) ...[
-        AppDropdown<String>(
-          key: const ValueKey('admin.rewards.form.scope'),
-          decoration: InputDecoration(labelText: t('النطاق', 'Scope')),
-          value: _scope ?? '',
-          items: [
-            for (final s in kRewardScopes) DropdownMenuItem(value: s ?? '', child: Text(rewardScopeName(s), overflow: TextOverflow.ellipsis)),
-          ],
-          onChanged: (v) => setState(() => _scope = v == null || v.isEmpty ? null : v),
-        ),
-        AppSpace.gapSm,
-        _pair(
-          AppNumberField(controller: _rankFrom, label: t('من المركز', 'From rank'), min: 1, max: 10),
-          AppNumberField(controller: _rankTo, label: t('إلى المركز', 'To rank'), min: 1, max: 10),
-        ),
-        AppSpace.gapSm,
+          _labelled(
+            t('النطاق', 'Scope'),
+            AppDropdown<String>(
+              key: const ValueKey('admin.rewards.form.scope'),
+              value: _scope ?? '',
+              items: [
+                for (final s in kRewardScopes) DropdownMenuItem(value: s ?? '', child: Text(rewardScopeName(s), overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: (v) => setState(() => _scope = v == null || v.isEmpty ? null : v),
+            ),
+          ),
+          FinPair(
+            AppNumberField(controller: _rankFrom, label: t('من المركز', 'From rank'), min: 1, max: 10),
+            AppNumberField(controller: _rankTo, label: t('إلى المركز', 'To rank'), min: 1, max: 10),
+          ),
       ],
-      if (_isThreshold) ...[
-        _pair(
+      if (_isThreshold)
+        FinPair(
           AppNumberField(controller: _threshold, label: t('العدد المطلوب', 'Number needed'), min: 1),
           _drop('window', t('خلال', 'Counted'), _window, kRewardWindows, rewardWindowName, (v) => _window = v),
         ),
-        AppSpace.gapSm,
-      ],
-      _pair(
-        _drop('kind', t('نوع المكافأة', 'Reward'), _kind, kRewardKinds, rewardKindName, (v) => _kind = v),
-        AppNumberField(
-            controller: _value,
-            label: _kind == 'coupon_percent' ? t('النسبة %', 'Percent') : (_kind == 'points' ? t('النقاط', 'Points') : t('المبلغ', 'Amount')),
-            min: 0,
-            decimals: _kind == 'coupon_fixed' ? 2 : 0),
+      part(t('المكافأة', 'The reward')),
+      AppTabs(
+        key: const ValueKey('admin.rewards.form.kind'),
+        hug: true,
+        items: [for (final k in kRewardKinds) AppTabItem(rewardKindName(k))],
+        index: kRewardKinds.indexOf(_kind).clamp(0, kRewardKinds.length - 1),
+        onChanged: (i) => setState(() => _kind = kRewardKinds[i]),
       ),
-      AppSpace.gapSm,
+      if (money)
+        FinPair(_valueField(), AppNumberField(controller: _maxDiscount, label: t('أقصى خصم (اختياري)', 'Max discount (optional)'), min: 0, decimals: 2))
+      else
+        _valueField(),
       if (money) ...[
-        _pair(
-          AppField(controller: _currency, label: t('العملة', 'Currency'), ltr: true),
-          AppNumberField(controller: _maxDiscount, label: t('أقصى خصم (اختياري)', 'Max discount (optional)'), min: 0, decimals: 2),
-        ),
-        AppSpace.gapSm,
-        _pair(
+        FinPair(
           _drop('applies', t('تصلح لـ', 'Works on'), _applies, kRewardAppliesTo, rewardAppliesName, (v) => _applies = v),
           AppNumberField(controller: _minOrder, label: t('أقل قيمة للطلب', 'Minimum order'), min: 0, decimals: 2),
         ),
-        AppSpace.gapSm,
-        if (_applies == 'course') ...[
-          AppDropdown<bool>(
-            key: const ValueKey('admin.rewards.form.courses'),
-            decoration: InputDecoration(labelText: t('الدورات', 'Courses')),
-            value: _selectedCourses,
-            items: [
-              DropdownMenuItem(value: false, child: Text(t('أي دورة', 'Any course'), overflow: TextOverflow.ellipsis)),
-              DropdownMenuItem(value: true, child: Text(t('دورات محددة', 'Selected courses'), overflow: TextOverflow.ellipsis)),
-            ],
-            onChanged: (v) => setState(() => _selectedCourses = v ?? false),
-          ),
-          if (_selectedCourses) ...[
-            AppSpace.gapSm,
-            RewardCoursesField(
-              initialIds: _courseIds,
-              onChanged: (ids) => setState(() => _courseIds = ids),
-              search: (q) => _coursesApi.searchCourses(q),
-              resolve: widget.api?.course,
+        if (_applies == 'course')
+          _labelled(
+            t('الدورات', 'Courses'),
+            AppDropdown<bool>(
+              key: const ValueKey('admin.rewards.form.courses'),
+              value: _selectedCourses,
+              items: [
+                DropdownMenuItem(value: false, child: Text(t('أي دورة', 'Any course'), overflow: TextOverflow.ellipsis)),
+                DropdownMenuItem(value: true, child: Text(t('دورات محددة', 'Selected courses'), overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: (v) => setState(() => _selectedCourses = v ?? false),
             ),
-          ],
-          AppSpace.gapSm,
-        ],
-        _pair(
-          AppNumberField(controller: _validHours, label: t('صالحة لعدد ساعات (اختياري)', 'Valid for hours (optional)'), min: 1, max: 720),
+          ),
+        if (_applies == 'course' && _selectedCourses)
+          RewardCoursesField(
+            initialIds: _courseIds,
+            onChanged: (ids) => setState(() => _courseIds = ids),
+            search: (q) => _coursesApi.searchCourses(q),
+            resolve: widget.api?.course,
+          ),
+      ],
+      FinPair(
+        AppNumberField(controller: _validDays, label: t('صالحة لعدد أيام', 'Valid for days'), min: 1, max: 365),
+        AppNumberField(controller: _cap, label: t('حد لكل مستخدم شهريًا', 'Per user a month'), min: 1),
+      ),
+      if (money) ...[
+        FinPair(
+          AppNumberField(controller: _validHours, label: t('أو لعدد ساعات (اختياري)', 'Or for hours (optional)'), min: 1, max: 720),
           AppNumberField(controller: _unlockReferrals, label: t('دعوات لفتحها (اختياري)', 'Referrals to unlock (optional)'), min: 1, max: 50, onChanged: (_) => setState(() {})),
         ),
-        if (_unlockReferrals.text.trim().isNotEmpty) ...[
-          AppSpace.gapSm,
+        if (_unlockReferrals.text.trim().isNotEmpty)
           AppNumberField(controller: _unlockDays, label: t('أيام لجمع الدعوات', 'Days to get the referrals'), min: 1, max: 30),
-        ],
-        AppSpace.gapSm,
       ],
-      _pair(
-        AppNumberField(controller: _validDays, label: t('صالحة لعدد أيام', 'Valid for days'), min: 1, max: 365),
-        AppNumberField(controller: _cap, label: t('حد لكل مستخدم شهرياً', 'Per user a month'), min: 1),
+      part(t('الميزانية', 'The budget')),
+      FinPair(
+        AppNumberField(
+            controller: _budget,
+            label: t('ميزانية الشهر (اختياري)', 'Month budget (optional)'),
+            min: 0,
+            decimals: 2,
+            helper: t('تتوقف القاعدة تلقائيًا إذا نفدت', 'The rule stops by itself when it runs out')),
+        money
+            ? FinPair(
+                AppField(controller: _currency, label: t('العملة', 'Currency'), ltr: true),
+                AppField(controller: _country, label: t('الدولة', 'Country'), hint: t('الكل', 'All'), ltr: true),
+                always: true,
+              )
+            : AppField(controller: _country, label: t('رمز الدولة (اختياري)', 'Country code (optional)'), ltr: true),
       ),
-      AppSpace.gapSm,
-      _pair(
-        AppNumberField(controller: _budget, label: t('ميزانية الشهر (اختياري)', 'Month budget (optional)'), min: 0, decimals: 2),
-        AppField(controller: _country, label: t('رمز الدولة (اختياري)', 'Country code (optional)'), ltr: true),
-      ),
-      AppSpace.gapSm,
       AppSwitchTile(
         key: const ValueKey('admin.rewards.form.active'),
         title: t('القاعدة تعمل', 'Rule is on'),
-        subtitle: t('عند التشغيل تُمنح المكافأة تلقائياً لمن يستحق.', 'When on, the reward is given to whoever qualifies.'),
-        icon: Icons.power_settings_new_rounded,
+        subtitle: t('عند التشغيل تُمنح المكافأة تلقائيًا لمن يستحق.', 'When on, the reward is given to whoever qualifies.'),
         value: _active,
         onChanged: (v) => setState(() => _active = v),
       ),
-      if (_error != null) ...[
-        AppSpace.gapSm,
-        AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: c.danger),
-      ],
-      AppSpace.gapLg,
+      if (widget.onDelete != null)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.danger(
+              label: t('حذف القاعدة', 'Delete the rule'),
+              icon: Icons.delete_outline_rounded,
+              dangerOutline: true,
+              size: AppButtonSize.sm,
+              onPressed: _busy ? null : widget.onDelete),
+        ),
+      if (_error != null) AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: c.danger),
+    ];
+    final body = Column(
+      key: const ValueKey('admin.rewards.rule_form'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [for (final (i, w) in rows.indexed) ...[if (i > 0) AppSpace.gapMd, w]],
+    );
+    final actions = [
       AppButton.primary(
         key: const ValueKey('admin.rewards.form.save'),
-        label: t('حفظ', 'Save'),
+        label: t('حفظ القاعدة', 'Save the rule'),
         icon: Icons.check_rounded,
-        expand: true,
         busy: _busy,
         onPressed: _busy ? null : _save,
       ),
-    ]);
+      if (widget.frame != null) AppButton.secondary(label: 'a2d_cancel'.tr, onPressed: _busy ? null : () => Navigator.of(context).maybePop()),
+    ];
+    return widget.frame?.call(body, actions) ??
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [body, AppSpace.gapLg, ...actions]);
   }
+
+  Widget _valueField() => AppNumberField(
+      controller: _value,
+      label: _kind == 'coupon_percent' ? t('النسبة ٪', 'Percent') : (_kind == 'points' ? t('النقاط', 'Points') : t('المبلغ', 'Amount')),
+      min: 0,
+      decimals: _kind == 'coupon_fixed' ? 2 : 0);
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -1067,7 +1091,6 @@ class _ChampionsTabState extends State<_ChampionsTab> with AutomaticKeepAliveCli
   List<RewardRule> _rules = const [];
   bool _loading = true, _busy = false;
   String? _error;
-  int? _selected;
   int _seq = 0;
 
   @override
@@ -1104,8 +1127,6 @@ class _ChampionsTabState extends State<_ChampionsTab> with AutomaticKeepAliveCli
     }
   }
 
-  AdminChampion? get _current => _items.where((x) => x.id == _selected).firstOrNull;
-
   void _replace(AdminChampion c) => setState(() => _items = [for (final x in _items) x.id == c.id ? c : x]);
 
   Future<void> _run(Future<void> Function() fn, String done) async {
@@ -1128,9 +1149,7 @@ class _ChampionsTabState extends State<_ChampionsTab> with AutomaticKeepAliveCli
     await _run(() async => _replace(await widget.api.revokeChampion(c.id, reason)), t('أُلغيت المكافأة', 'The reward is revoked'));
   }
 
-  Future<void> _void(AdminChampion c) async {
-    final p = c.period;
-    if (p == null) return;
+  Future<void> _void(RewardsPeriod p) async {
     final ok = await appConfirm(context,
         message: t('إلغاء نتيجة هذه الفترة كلها وإعادة حسابها؟ تُلغى مكافآت أبطالها.', 'Void this whole period and compute it again? Its champions\' rewards are revoked.'),
         danger: true,
@@ -1140,72 +1159,73 @@ class _ChampionsTabState extends State<_ChampionsTab> with AutomaticKeepAliveCli
     if (reason == null || !mounted) return;
     await _run(() async {
       await widget.api.voidPeriod(p.id, reason);
-      _selected = null;
       await _load();
     }, t('أُلغيت الفترة', 'The period is voided'));
   }
 
-  Widget _detail(AdminChampion c) => AdminChampionDetail(
-        champion: c,
-        rules: [for (final r in _rules) if (r.isChampion) r],
-        busy: _busy,
-        onAward: (ruleId) => _award(c, ruleId),
-        onRevoke: () => _revoke(c),
-        onVoid: () => _void(c),
-      );
+  void _open(AdminChampion c) => _openRecord(
+        context,
+        c.name.isEmpty ? '#${c.id}' : c.name,
+        (ctx) {
+          void close(VoidCallback then) {
+            Navigator.of(ctx).pop();
+            then();
+          }
 
-  void _open(AdminChampion c) {
-    if (_wideNow(context)) {
-      setState(() => _selected = c.id);
-    } else {
-      showAppSheet<void>(context, (_) => AppSheetContent(title: c.name, icon: Icons.emoji_events_rounded, children: [_detail(c)]));
-    }
-  }
+          return AdminChampionDetail(
+            champion: c,
+            rules: [for (final r in _rules) if (r.isChampion) r],
+            onAward: (ruleId) => close(() => _award(c, ruleId)),
+            onRevoke: () => close(() => _revoke(c)),
+            onVoid: () => close(() => _void(c.period!)),
+          );
+        },
+      );
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final cur = _current;
-    return RewardsMasterDetail(
-      detail: cur == null ? null : _detail(cur),
-      list: AdminChampionsView(
-        items: _items,
-        loading: _loading,
-        error: _error,
-        onRetry: _load,
-        period: _period,
-        onPeriod: (v) {
-          setState(() => _period = v);
-          _load();
-        },
-        scopeAge: _scopeAge,
-        onScopeAge: (v) {
-          setState(() => _scopeAge = v);
-          _load();
-        },
-        flagged: _flagged,
-        onFlagged: (v) {
-          setState(() => _flagged = v);
-          _load();
-        },
-        status: _status,
-        onStatus: (v) {
-          setState(() => _status = v);
-          _load();
-        },
-        selectedId: _selected,
-        onOpen: _open,
-      ),
+    return AdminChampionsView(
+      items: _items,
+      loading: _loading,
+      busy: _busy,
+      error: _error,
+      onRetry: _load,
+      period: _period,
+      onPeriod: (v) {
+        setState(() => _period = v);
+        _load();
+      },
+      scopeAge: _scopeAge,
+      onScopeAge: (v) {
+        setState(() => _scopeAge = v);
+        _load();
+      },
+      flagged: _flagged,
+      onFlagged: (v) {
+        setState(() => _flagged = v);
+        _load();
+      },
+      status: _status,
+      onStatus: (v) {
+        setState(() => _status = v);
+        _load();
+      },
+      onOpen: _open,
+      onRevoke: _revoke,
+      onVoid: _void,
     );
   }
 }
 
-/// The champions list with plain values.
+/// The champions list with plain values (SupPricing 035): the period's card with its day / week switch, "flagged only"
+/// and "void the whole period"; a row per winner with Award (its record, where a rule is chosen) and Revoke.
 class AdminChampionsView extends StatelessWidget {
   const AdminChampionsView({
     super.key,
     required this.items,
     this.loading = false,
+    this.busy = false,
     this.error,
     this.onRetry,
     this.period = 'weekly',
@@ -1216,12 +1236,13 @@ class AdminChampionsView extends StatelessWidget {
     this.onScopeAge,
     this.status,
     this.onStatus,
-    this.selectedId,
     this.onOpen,
+    this.onRevoke,
+    this.onVoid,
   });
 
   final List<AdminChampion> items;
-  final bool loading;
+  final bool loading, busy;
   final String? error;
   final VoidCallback? onRetry;
   final String period;
@@ -1236,100 +1257,150 @@ class AdminChampionsView extends StatelessWidget {
   /// The reward status filter (null = every one).
   final String? status;
   final ValueChanged<String?>? onStatus;
-  final int? selectedId;
-  final ValueChanged<AdminChampion>? onOpen;
+  final ValueChanged<AdminChampion>? onOpen, onRevoke;
+  final ValueChanged<RewardsPeriod>? onVoid;
+
+  /// The periods shown, one entry each (every scope has its own).
+  List<RewardsPeriod> get _periods {
+    final seen = <int>{};
+    return [for (final c in items) if (c.period != null && seen.add(c.period!.id)) c.period!];
+  }
+
+  Future<void> _void(BuildContext context) async {
+    final all = _periods;
+    if (all.length == 1) return onVoid?.call(all.first);
+    final p = await showAppSheet<RewardsPeriod>(
+      context,
+      (ctx) => AppSheetContent(title: t('أي فترة تُلغى؟', 'Which period to void?'), icon: Icons.block_rounded, children: [
+        for (final x in all)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.xs),
+            child: AppButton.secondary(label: _periodText(x), expand: true, onPressed: () => Navigator.of(ctx).pop(x)),
+          ),
+      ]),
+    );
+    if (p != null) onVoid?.call(p);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
-    return ListView(
-      key: const ValueKey('admin.rewards.champions'),
-      padding: EdgeInsets.fromLTRB(gutter, AppSpace.sm, gutter, AppSpace.lg),
-      children: [
-        _ChipRow(children: [
-          AppChoiceChip(label: t('يومي', 'Daily'), selected: period == 'daily', onTap: () => onPeriod?.call('daily')),
-          AppChoiceChip(label: t('أسبوعي', 'Weekly'), selected: period == 'weekly', onTap: () => onPeriod?.call('weekly')),
-          AppChoiceChip(
-            key: const ValueKey('admin.rewards.champions.age'),
-            icon: Icons.cake_rounded,
-            label: t('حسب الفئة العمرية', 'By age group'),
-            selected: scopeAge,
-            onTap: () => onScopeAge?.call(!scopeAge),
+    final first = _periods.firstOrNull;
+    return _ListCard(
+      listKey: 'admin.rewards.champions',
+      title: first == null
+          ? (period == 'weekly' ? t('أبطال الأسبوع', 'Weekly champions') : t('أبطال اليوم', 'Daily champions'))
+          : t('أبطال ${rewardsPeriodRange(first)}', 'Champions of ${rewardsPeriodRange(first)}'),
+      head: Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppWidth.chip),
+            child: AppTabs(
+              hug: true,
+              items: [AppTabItem(t('يومي', 'Daily')), AppTabItem(t('أسبوعي', 'Weekly'))],
+              index: period == 'daily' ? 0 : 1,
+              onChanged: (i) => onPeriod?.call(i == 0 ? 'daily' : 'weekly'),
+            ),
           ),
           AppChoiceChip(
             key: const ValueKey('admin.rewards.champions.flagged'),
-            icon: Icons.flag_rounded,
+            icon: Icons.flag_outlined,
             label: t('المعلَّمة فقط', 'Flagged only'),
             selected: flagged,
             onTap: () => onFlagged?.call(!flagged),
           ),
-          for (final s in const ['pending', 'issued', 'revoked'])
-            AppChoiceChip(label: rewardStatusName(s), selected: status == s, onTap: () => onStatus?.call(status == s ? null : s)),
-        ]),
-        AppSpace.gapMd,
-        _stateBody(
-          loading: loading,
-          error: error,
-          onRetry: onRetry,
-          empty: items.isEmpty,
-          emptyState: AppEmpty(
-            icon: Icons.emoji_events_rounded,
-            title: t('لا يوجد أبطال هنا بعد', 'No champions here yet'),
-            message: t('يظهر الأبطال بعد انتهاء كل فترة.', 'Champions show up after each period ends.'),
-          ),
-          list: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final c in items)
-              AdminChampionTile(key: ValueKey('admin.rewards.champion.${c.id}'), champion: c, selected: c.id == selectedId, onTap: () => onOpen?.call(c)),
+          if (scopeAge) AppChoiceChip(label: '${t('حسب الفئة العمرية', 'By age group')} ×', selected: true, onTap: () => onScopeAge?.call(false)),
+          if (status != null) AppChoiceChip(label: '${rewardStatusName(status!)} ×', selected: true, onTap: () => onStatus?.call(null)),
+          FinMenu(key: const ValueKey('admin.rewards.champions.more'), items: [
+            finItem(Icons.cake_outlined, t('حسب الفئة العمرية', 'By age group'), () => onScopeAge?.call(!scopeAge)),
+            for (final s in const ['pending', 'issued', 'revoked']) finItem(Icons.filter_alt_outlined, rewardStatusName(s), () => onStatus?.call(s)),
           ]),
+        ]),
+        if (_periods.isNotEmpty)
+          AppButton.danger(
+            key: const ValueKey('admin.rewards.champions.void'),
+            label: t('إلغاء الفترة كاملة', 'Void the whole period'),
+            dangerOutline: true,
+            size: AppButtonSize.sm,
+            onPressed: busy || onVoid == null ? null : () => _void(context),
+          ),
+      ]),
+      child: _stateBody(
+        loading: loading,
+        error: error,
+        onRetry: onRetry,
+        empty: items.isEmpty,
+        emptyState: AppEmpty(
+          icon: Icons.emoji_events_rounded,
+          title: t('لا يوجد أبطال هنا بعد', 'No champions here yet'),
+          message: t('يظهر الأبطال بعد انتهاء كل فترة.', 'Champions show up after each period ends.'),
         ),
-      ],
+        list: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, c) in items.indexed) ...[
+            if (i > 0) const FinDashLine(),
+            AdminChampionTile(
+              key: ValueKey('admin.rewards.champion.${c.id}'),
+              champion: c,
+              busy: busy,
+              onTap: onOpen == null ? null : () => onOpen!(c),
+              onRevoke: onRevoke == null ? null : () => onRevoke!(c),
+            ),
+          ],
+        ]),
+      ),
     );
   }
 }
 
 class AdminChampionTile extends StatelessWidget {
-  const AdminChampionTile({super.key, required this.champion, this.selected = false, this.onTap});
+  const AdminChampionTile({super.key, required this.champion, this.busy = false, this.onTap, this.onRevoke});
 
   final AdminChampion champion;
-  final bool selected;
-  final VoidCallback? onTap;
+  final bool busy;
+  final VoidCallback? onTap, onRevoke;
 
   @override
   Widget build(BuildContext context) {
     final c = champion;
-    final colors = context.colors;
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpace.xs),
-      highlight: selected,
+    final tone = context.colors.kit.warn;
+    final canAward = c.rewardStatus == 'none' || c.rewardStatus == 'pending';
+    final canRevoke = c.rewardStatus == 'issued' || c.rewardStatus == 'pending';
+    final tag = c.period?.scopeKey == null ? t('المركز ${appNumber(c.rank)}', 'Rank ${c.rank}') : rewardsScopeTag(c.period!);
+    final who = Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(
+        constraints: const BoxConstraints(maxWidth: AppWidth.chip * .7),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+        decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+        child: Text(tag, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600)),
+      ),
+      AppSpace.gapSm,
+      Flexible(
+        child: FinPerson(
+          name: c.name.isEmpty ? (c.user?.label ?? '#${c.id}') : c.name,
+          line: countText(c.points, ar1: 'نقطة واحدة', ar2: 'نقطتان', arFew: '{n} نقاط', arMany: '${finNumber(c.points)} نقطة', en1: '1 point', en: '${finNumber(c.points)} points'),
+        ),
+      ),
+    ]);
+    final end = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      for (final f in c.flags) AppStatusBadge(label: championFlagName(f), tone: AppTone.danger, icon: Icons.flag_outlined, dense: true),
+      if (!canAward) AppStatusBadge(label: rewardStatusName(c.rewardStatus), tone: rewardStatusTone(c.rewardStatus), dense: true),
+      if (canAward) AppButton.secondary(label: t('منح', 'Award'), size: AppButtonSize.sm, onPressed: busy ? null : onTap),
+      if (canRevoke) AppButton.danger(label: t('سحب', 'Revoke'), dangerOutline: true, size: AppButtonSize.sm, onPressed: busy ? null : onRevoke),
+    ]);
+    return InkWell(
       onTap: onTap,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: AppTouch.min),
-          child: Text('${c.rank}', textAlign: TextAlign.center, style: AppType.section(context).copyWith(color: colors.textMedium)),
+      borderRadius: AppRadius.controlAll,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+        child: LayoutBuilder(
+          builder: (context, box) => box.maxWidth >= AppWidth.strip * 1.3
+              ? Row(children: [
+                  Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: who)),
+                  AppSpace.gapSm,
+                  ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .6), child: end),
+                ])
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [who, AppSpace.gapXs, end]),
         ),
-        const SizedBox(width: AppSpace.xs),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(c.name.isEmpty ? (c.user?.label ?? '#${c.id}') : c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
-            Text(
-              [
-                countText(c.games, ar1: 'لعبة واحدة', ar2: 'لعبتان', arFew: '${c.games} ألعاب', arMany: '${c.games} لعبة', en1: '1 game', en: '${c.games} games'),
-                if (c.period != null) _periodText(c.period!),
-              ].join(' · '),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppType.meta(context),
-            ),
-            const SizedBox(height: AppSpace.xxs),
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-              AppStatusBadge(label: rewardStatusName(c.rewardStatus), tone: rewardStatusTone(c.rewardStatus), dense: true),
-              for (final f in c.flags) AppStatusBadge(label: championFlagName(f), tone: AppTone.danger, icon: Icons.flag_rounded, dense: true),
-            ]),
-          ]),
-        ),
-        const SizedBox(width: AppSpace.xs),
-        Text('${c.points}', style: AppType.section(context)),
-      ]),
+      ),
     );
   }
 }
@@ -1354,17 +1425,15 @@ class _AdminChampionDetailState extends State<AdminChampionDetail> {
   @override
   Widget build(BuildContext context) {
     final c = widget.champion;
-    final acc = c.accuracy == null ? '' : '${(c.accuracy! * (c.accuracy! <= 1 ? 100 : 1)).round()} %';
-    final mins = c.durationMs == null ? '' : '${(c.durationMs! / 60000).toStringAsFixed(1)} ${t('دقيقة', 'min')}';
+    final acc = c.accuracy == null ? '' : finPct((c.accuracy! * (c.accuracy! <= 1 ? 100 : 1)).round());
+    final mins = c.durationMs == null ? '' : '${appNumber(c.durationMs! / 60000, decimals: 1)} ${t('دقيقة', 'min')}';
     final canAward = c.rewardStatus == 'none' || c.rewardStatus == 'pending';
     final canRevoke = c.rewardStatus == 'issued' || c.rewardStatus == 'pending';
     return Column(key: const ValueKey('admin.rewards.champion_detail'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      Text(c.name.isEmpty ? '#${c.id}' : c.name, style: AppType.section(context)),
-      if (c.user != null) Text(c.user!.label, style: AppType.meta(context)),
-      AppSpace.gapSm,
-      _Fact(t('المركز', 'Rank'), '${c.rank}'),
-      _Fact(t('النقاط', 'Points'), '${c.points}'),
-      _Fact(t('الألعاب', 'Games'), '${c.games}'),
+      if (c.user != null) _Fact(t('الحساب', 'Account'), c.user!.label),
+      _Fact(t('المركز', 'Rank'), appNumber(c.rank)),
+      _Fact(t('النقاط', 'Points'), appNumber(c.points)),
+      _Fact(t('الألعاب', 'Games'), appNumber(c.games)),
       _Fact(t('الدقة', 'Accuracy'), acc),
       _Fact(t('الوقت الكلي', 'Total time'), mins),
       if (c.period != null) _Fact(t('الفترة', 'Period'), _periodText(c.period!)),
@@ -1388,7 +1457,7 @@ class _AdminChampionDetailState extends State<AdminChampionDetail> {
               DropdownMenuItem(value: 0, child: Text(t('القاعدة المطابقة تلقائياً', 'The matching rule'), overflow: TextOverflow.ellipsis)),
               for (final r in widget.rules)
                 if (r.id != null)
-                  DropdownMenuItem(value: r.id!, child: Text('${rewardTriggerName(r.trigger)} · ${rewardRuleGives(r)}', overflow: TextOverflow.ellipsis)),
+                  DropdownMenuItem(value: r.id!, child: Text('${rewardTriggerName(r.trigger)}: ${rewardRuleGift(r)}', overflow: TextOverflow.ellipsis)),
             ],
             onChanged: (v) => setState(() => _rule = v == 0 ? null : v),
           ),
@@ -1443,7 +1512,6 @@ class _CouponsTabState extends State<_CouponsTab> with AutomaticKeepAliveClientM
   int _total = 0;
   bool _loading = true, _busy = false;
   String? _error;
-  int? _selected;
   int _seq = 0;
 
   @override
@@ -1479,19 +1547,23 @@ class _CouponsTabState extends State<_CouponsTab> with AutomaticKeepAliveClientM
   }
 
   Future<void> _give() async {
-    final made = await showAppSheet<AdminCoupon>(
+    final made = await showFinSheet<AdminCoupon>(
         context,
-        (ctx) => AppSheetContent(title: t('امنح قسيمة', 'Give a coupon'), icon: Icons.card_giftcard_rounded, children: [
-              RewardsGiveCouponForm(
-                searchUsers: (q) async => [
-                  for (final r in (await const PointsApi().users(q: q)).$1) RewardsUser(id: r.user.id, name: r.user.name, username: r.user.username),
-                ],
-                onSubmit: (d) async {
-                  final c = await widget.api.giveCoupon(d);
-                  if (ctx.mounted) Navigator.of(ctx).pop(c);
-                },
+        (ctx) => RewardsGiveCouponForm(
+              searchUsers: (q) async => [
+                for (final r in (await const PointsApi().users(q: q)).$1) RewardsUser(id: r.user.id, name: r.user.name, username: r.user.username),
+              ],
+              onSubmit: (d) async {
+                final c = await widget.api.giveCoupon(d);
+                if (ctx.mounted) Navigator.of(ctx).pop(c);
+              },
+              frame: (body, actions) => FinSheet(
+                title: t('منح قسيمة يدويًا', 'Give a coupon by hand'),
+                subtitle: t('يصل إلى صاحبها إشعار برمزها', 'Its owner is notified with the code'),
+                body: body,
+                actions: actions,
               ),
-            ]));
+            ));
     if (made == null || !mounted) return;
     showAppNotice(t('أُرسلت القسيمة ${made.code}', 'Coupon ${made.code} sent'));
     unawaited(_load());
@@ -1513,153 +1585,184 @@ class _CouponsTabState extends State<_CouponsTab> with AutomaticKeepAliveClientM
     }
   }
 
-  Widget _detail(AdminCoupon c) => AdminCouponDetail(coupon: c, busy: _busy, onRevoke: () => _revoke(c));
-
-  void _open(AdminCoupon c) {
-    if (_wideNow(context)) {
-      setState(() => _selected = c.id);
-    } else {
-      showAppSheet<void>(context, (_) => AppSheetContent(title: c.code, icon: Icons.confirmation_number_rounded, children: [_detail(c)]));
-    }
-  }
+  void _open(AdminCoupon c) => _openRecord(
+        context,
+        ltrIsolate(c.code),
+        (ctx) => AdminCouponDetail(
+          coupon: c,
+          onRevoke: () {
+            Navigator.of(ctx).pop();
+            _revoke(c);
+          },
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final cur = _items.where((x) => x.id == _selected).firstOrNull;
-    return RewardsMasterDetail(
-      detail: cur == null ? null : _detail(cur),
-      list: AdminCouponsView(
-        items: _items,
-        total: _total,
-        loading: _loading,
-        error: _error,
-        onRetry: _load,
-        onSearch: (q) {
-          _q = q;
-          _load();
-        },
-        status: _status,
-        onStatus: (v) {
-          setState(() => _status = v);
-          _load();
-        },
-        onGive: _give,
-        selectedId: _selected,
-        onOpen: _open,
-      ),
+    return AdminCouponsView(
+      items: _items,
+      total: _total,
+      loading: _loading,
+      busy: _busy,
+      error: _error,
+      onRetry: _load,
+      onSearch: (q) {
+        _q = q;
+        _load();
+      },
+      status: _status,
+      onStatus: (v) {
+        setState(() => _status = v);
+        _load();
+      },
+      onGive: _give,
+      onOpen: _open,
+      onRevoke: _revoke,
     );
   }
 }
 
-/// The coupons list with plain values.
+/// The coupons list with plain values (SupPricing 034): search, the state chips and "give by hand" over one table.
 class AdminCouponsView extends StatelessWidget {
   const AdminCouponsView({
     super.key,
     required this.items,
     this.total = 0,
     this.loading = false,
+    this.busy = false,
     this.error,
     this.onRetry,
     this.onSearch,
     this.status,
     this.onStatus,
     this.onGive,
-    this.selectedId,
     this.onOpen,
+    this.onRevoke,
   });
 
   final List<AdminCoupon> items;
   final int total;
-  final bool loading;
+  final bool loading, busy;
   final String? error;
   final VoidCallback? onRetry, onGive;
   final ValueChanged<String>? onSearch;
   final String? status;
   final ValueChanged<String?>? onStatus;
-  final int? selectedId;
-  final ValueChanged<AdminCoupon>? onOpen;
+  final ValueChanged<AdminCoupon>? onOpen, onRevoke;
+
+  /// The states on the row; the two rare ones are in its ⋮.
+  static const _main = <String?>[null, 'active', 'locked', 'redeemed', 'expired'];
+  static const _rare = ['reserved', 'revoked'];
+
+  static String _chip(String? s) => s == 'locked' ? t('مقفلة', 'Locked') : couponStatusName(s);
+
+  /// What the coupon takes off: "٢٠٪ حتى ٦٠ ج.م", "٥٠ ج.م على الباقات".
+  static String valueText(AdminCoupon c) => [
+        rewardValueText(kind: c.kind, value: c.value, currency: c.currency),
+        if (c.maxDiscount != null) t('حتى ${finMoney(c.maxDiscount!, c.currency)}', 'up to ${finMoney(c.maxDiscount!, c.currency)}'),
+        if (c.appliesTo != 'any') t('على ${rewardAppliesName(c.appliesTo)}', 'on ${rewardAppliesName(c.appliesTo)}'),
+      ].join(' ');
 
   @override
   Widget build(BuildContext context) {
-    final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
-    return ListView(
-      key: const ValueKey('admin.rewards.coupons'),
-      padding: EdgeInsets.fromLTRB(gutter, AppSpace.sm, gutter, AppSpace.lg),
-      children: [
-        _HeadRow(
-          lead: AppSearchField(
-            key: const ValueKey('admin.rewards.coupons.search'),
-            hint: t('ابحث بالرمز أو الاسم', 'Search by code or name'),
-            onChanged: (q) => onSearch?.call(q),
-          ),
-          action: AppButton.primary(
-              key: const ValueKey('admin.rewards.coupons.give'), label: t('امنح قسيمة', 'Give a coupon'), icon: Icons.add_rounded, onPressed: onGive),
-        ),
-        AppSpace.gapSm,
-        _ChipRow(children: [
-          for (final s in kCouponStatuses) AppChoiceChip(label: couponStatusName(s), selected: status == s, onTap: () => onStatus?.call(s)),
-        ]),
-        AppSpace.gapMd,
-        if (!loading && error == null && items.isNotEmpty) ...[
-          Text(countText(total, ar1: 'قسيمة واحدة', ar2: 'قسيمتان', arFew: '$total قسائم', arMany: '$total قسيمة', en1: '1 coupon', en: '$total coupons'),
-              style: AppType.meta(context)),
-          AppSpace.gapXs,
-        ],
-        _stateBody(
-          loading: loading,
-          error: error,
-          onRetry: onRetry,
-          empty: items.isEmpty,
-          emptyState: AppEmpty(
-            icon: Icons.confirmation_number_rounded,
-            title: t('لا توجد قسائم هنا', 'No coupons here'),
-            message: t('تصدر القسائم من القواعد، أو امنح واحدة بيدك.', 'Coupons come from the rules, or give one by hand.'),
-            actionLabel: t('امنح قسيمة', 'Give a coupon'),
-            onAction: onGive,
-          ),
-          list: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final c in items)
-              AdminCouponTile(key: ValueKey('admin.rewards.coupon.${c.id}'), coupon: c, selected: c.id == selectedId, onTap: () => onOpen?.call(c)),
-          ]),
-        ),
-      ],
+    final c = context.colors;
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    final search = AppSearchField(
+      key: const ValueKey('admin.rewards.coupons.search'),
+      hint: t('الرمز أو اسم الطالب', 'Code or student name'),
+      onChanged: (q) => onSearch?.call(q),
     );
-  }
-}
-
-class AdminCouponTile extends StatelessWidget {
-  const AdminCouponTile({super.key, required this.coupon, this.selected = false, this.onTap});
-
-  final AdminCoupon coupon;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = coupon;
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpace.xs),
-      highlight: selected,
-      onTap: onTap,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Directionality(textDirection: TextDirection.ltr, child: Text(c.code, style: AppType.section(context))),
-          AppStatusBadge(label: couponStatusName(c.status), tone: couponStatusTone(c.status), dense: true),
-          Text(rewardValueText(kind: c.kind, value: c.value, currency: c.currency), style: AppType.bodyStrong(context)),
-        ]),
-        const SizedBox(height: AppSpace.xxs),
-        Text(c.user?.label ?? '—', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.body(context)),
-        Text(
-          [
-            couponSourceName(c.source),
-            if (c.expiresAt != null) t('تنتهي ${AppTime.date(c.expiresAt!)}', 'Ends ${AppTime.date(c.expiresAt!)}'),
-          ].join(' · '),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AppType.meta(context),
+    final chips = <Widget>[
+      for (final s in _main) AppChoiceChip(label: _chip(s), selected: status == s, onTap: () => onStatus?.call(s)),
+      if (_rare.contains(status)) AppChoiceChip(label: _chip(status), selected: true, onTap: () => onStatus?.call(null)),
+      FinMenu(items: [for (final s in _rare) finItem(Icons.filter_alt_outlined, couponStatusName(s), () => onStatus?.call(s))]),
+    ];
+    final give = AppButton.primary(
+      key: const ValueKey('admin.rewards.coupons.give'),
+      label: t('منح قسيمة يدويًا', 'Give a coupon'),
+      icon: Icons.add_rounded,
+      size: AppButtonSize.sm,
+      onPressed: onGive,
+    );
+    Widget code(AdminCoupon x) => Align(
+        alignment: AlignmentDirectional.centerStart,
+        widthFactor: 1,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
+          decoration: BoxDecoration(color: c.kit.warn.tint, borderRadius: BorderRadius.circular(AppRadius.chip - AppSpace.hair)),
+          child: Text(x.code,
+              textDirection: TextDirection.ltr,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.label(context).copyWith(color: appInkOn(context, c.kit.warn.ink, c.kit.warn.tint), fontWeight: FontWeight.w800, letterSpacing: .5)),
+        ));
+    return _ListCard(
+      listKey: 'admin.rewards.coupons',
+      head: LayoutBuilder(
+        builder: (context, box) => wide && box.maxWidth >= AppWidth.strip * 2
+            ? Row(children: [
+                Expanded(child: search),
+                AppSpace.gapSm,
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * .68),
+                  child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [...chips, give]),
+                ),
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                search,
+                AppSpace.gapXs,
+                Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: chips),
+                AppSpace.gapXs,
+                give,
+              ]),
+      ),
+      child: _stateBody(
+        loading: loading,
+        error: error,
+        onRetry: onRetry,
+        empty: items.isEmpty,
+        emptyState: AppEmpty(
+          icon: Icons.confirmation_number_rounded,
+          title: t('لا توجد قسائم هنا', 'No coupons here'),
+          message: t('تصدر القسائم من القواعد، أو امنح واحدة بيدك.', 'Coupons come from the rules, or give one by hand.'),
         ),
-      ]),
+        list: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          FinTable(
+            columns: [
+              FinCol(t('الرمز', 'Code'), flex: 13, primary: true),
+              FinCol(t('لمن', 'For'), flex: 18),
+              FinCol(t('القيمة', 'Value'), flex: 14),
+              FinCol(t('الحالة', 'Status'), flex: 15),
+              FinCol(t('تنتهي', 'Ends'), flex: 9),
+            ],
+            rows: items.length,
+            onTap: onOpen == null ? null : (r) => onOpen!(items[r]),
+            actions: (context, r) => [
+              FinSquare(
+                icon: Icons.close_rounded,
+                tone: AppTone.danger,
+                tooltip: '${t('إلغاء القسيمة', 'Revoke the coupon')} ${items[r].code}',
+                onTap: busy || onRevoke == null || items[r].status != 'active' ? null : () => onRevoke!(items[r]),
+              ),
+            ],
+            cell: (context, r, col) {
+              final x = items[r];
+              return switch (col) {
+                0 => code(x),
+                1 => Text([x.user?.name.isNotEmpty ?? false ? x.user!.name : (x.user?.label ?? '—'), couponSourceName(x.source)].join(_comma)),
+                2 => Text(valueText(x)),
+                3 => AppStatusBadge(label: couponStatusName(x.status), tone: couponStatusTone(x.status), dense: true),
+                _ => Text(x.expiresAt == null ? '—' : _dm(x.expiresAt!)),
+              };
+            },
+          ),
+          if (total > items.length) ...[
+            AppSpace.gapSm,
+            Text(t('${appNumber(items.length)} من ${appNumber(total)}، ابحث لتصل إلى البقية', '${items.length} of ${appNumber(total)}, search to reach the rest'), style: AppType.meta(context)),
+          ],
+        ]),
+      ),
     );
   }
 }
@@ -1676,19 +1779,17 @@ class AdminCouponDetail extends StatelessWidget {
     final c = coupon;
     final canRevoke = c.status == 'active';
     return Column(key: const ValueKey('admin.rewards.coupon_detail'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      Directionality(textDirection: TextDirection.ltr, child: Text(c.code, style: AppType.section(context))),
-      AppSpace.gapSm,
       _Fact(t('الحالة', 'Status'), couponStatusName(c.status)),
       if (c.unlock != null)
-        _Fact(t('الدعوات', 'Referrals'), t('${c.unlock!['have'] ?? 0} من ${c.unlock!['need'] ?? 0}', '${c.unlock!['have'] ?? 0} of ${c.unlock!['need'] ?? 0}')),
+        _Fact(t('الدعوات', 'Referrals'), appDigits(t('${c.unlock!['have'] ?? 0} من ${c.unlock!['need'] ?? 0}', '${c.unlock!['have'] ?? 0} of ${c.unlock!['need'] ?? 0}'))),
       if (c.unlock != null && c.unlock!['deadline'] != null && rewardsUtc(c.unlock!['deadline']) != null)
         _Fact(t('آخر موعد للفتح', 'Unlock deadline'), AppTime.dateTime(rewardsUtc(c.unlock!['deadline'])!)),
-      if (c.validHours != null) _Fact(t('صالحة بعد الفتح', 'Valid once unlocked'), t('${c.validHours} ساعة', '${c.validHours} hours')),
+      if (c.validHours != null) _Fact(t('صالحة بعد الفتح', 'Valid once unlocked'), t('${appNumber(c.validHours!)} ساعة', '${c.validHours} hours')),
       if (c.courseIds != null) _Fact(t('الدورات', 'Courses'), c.courseIds!.join(', ')),
       _Fact(t('القيمة', 'Value'), rewardValueText(kind: c.kind, value: c.value, currency: c.currency)),
-      if (c.maxDiscount != null) _Fact(t('أقصى خصم', 'Max discount'), '${_num(c.maxDiscount!)} ${c.currency ?? ''}'),
+      if (c.maxDiscount != null) _Fact(t('أقصى خصم', 'Max discount'), finMoney(c.maxDiscount!, c.currency)),
       _Fact(t('تصلح لـ', 'Works on'), rewardAppliesName(c.appliesTo)),
-      if (c.minOrder > 0) _Fact(t('أقل طلب', 'Minimum order'), _num(c.minOrder)),
+      if (c.minOrder > 0) _Fact(t('أقل طلب', 'Minimum order'), finMoney(c.minOrder, c.currency)),
       _Fact(t('المصدر', 'Source'), couponSourceName(c.source)),
       _Fact(t('صاحبها', 'Owner'), c.user?.label ?? ''),
       if (c.issuedAt != null) _Fact(t('صدرت', 'Issued'), AppTime.dateTime(c.issuedAt!)),
@@ -1713,10 +1814,13 @@ class AdminCouponDetail extends StatelessWidget {
 
 /// "Give a coupon": find the person (by name, e-mail, @username or an id), the coupon's terms, a note.
 class RewardsGiveCouponForm extends StatefulWidget {
-  const RewardsGiveCouponForm({super.key, required this.onSubmit, this.searchUsers});
+  const RewardsGiveCouponForm({super.key, required this.onSubmit, this.searchUsers, this.frame});
 
   final Future<void> Function(RewardsCouponDraft draft) onSubmit;
   final Future<List<RewardsUser>> Function(String q)? searchUsers;
+
+  /// Puts the fields and the buttons in a drawer; null = one column.
+  final Widget Function(Widget body, List<Widget> actions)? frame;
 
   @override
   State<RewardsGiveCouponForm> createState() => _RewardsGiveCouponFormState();
@@ -1802,7 +1906,7 @@ class _RewardsGiveCouponFormState extends State<RewardsGiveCouponForm> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final u = _user;
-    return Column(key: const ValueKey('admin.rewards.give_form'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+    final body = Column(key: const ValueKey('admin.rewards.give_form'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       AppFieldLabel(t('لمن', 'For')),
       if (u != null)
         AppCard(
@@ -1831,48 +1935,54 @@ class _RewardsGiveCouponFormState extends State<RewardsGiveCouponForm> {
           ),
       ],
       AppSpace.gapMd,
-      AppDropdown<String>(
-        decoration: InputDecoration(labelText: t('النوع', 'Kind')),
-        value: _kind,
-        items: [
-          DropdownMenuItem(value: 'percent', child: Text(t('نسبة %', 'Percent'), overflow: TextOverflow.ellipsis)),
-          DropdownMenuItem(value: 'fixed', child: Text(t('مبلغ ثابت', 'Fixed amount'), overflow: TextOverflow.ellipsis)),
-        ],
-        onChanged: (v) => setState(() => _kind = v ?? 'percent'),
+      AppFieldLabel(t('النوع', 'Kind')),
+      AppTabs(
+        hug: true,
+        items: [AppTabItem(t('نسبة ٪', 'Percent')), AppTabItem(t('مبلغ ثابت', 'Fixed amount'))],
+        index: _kind == 'percent' ? 0 : 1,
+        onChanged: (i) => setState(() => _kind = i == 0 ? 'percent' : 'fixed'),
       ),
-      AppSpace.gapSm,
-      AppNumberField(controller: _value, label: _kind == 'percent' ? t('النسبة %', 'Percent') : t('المبلغ', 'Amount'), min: 0, decimals: _kind == 'fixed' ? 2 : 0),
-      AppSpace.gapSm,
-      AppField(controller: _currency, label: t('العملة', 'Currency'), ltr: true),
-      AppSpace.gapSm,
-      AppNumberField(controller: _max, label: t('أقصى خصم (اختياري)', 'Max discount (optional)'), min: 0, decimals: 2),
-      AppSpace.gapSm,
-      AppDropdown<String>(
-        decoration: InputDecoration(labelText: t('تصلح لـ', 'Works on')),
-        value: _applies,
-        items: [for (final v in kRewardAppliesTo) DropdownMenuItem(value: v, child: Text(rewardAppliesName(v), overflow: TextOverflow.ellipsis))],
-        onChanged: (v) => setState(() => _applies = v ?? 'any'),
+      AppSpace.gapMd,
+      FinPair(
+        AppNumberField(controller: _value, label: _kind == 'percent' ? t('النسبة ٪', 'Percent') : t('المبلغ', 'Amount'), min: 0, decimals: _kind == 'fixed' ? 2 : 0),
+        AppNumberField(controller: _max, label: t('أقصى خصم (اختياري)', 'Max discount (optional)'), min: 0, decimals: 2),
       ),
-      AppSpace.gapSm,
-      AppNumberField(controller: _min, label: t('أقل قيمة للطلب (اختياري)', 'Minimum order (optional)'), min: 0, decimals: 2),
-      AppSpace.gapSm,
-      AppNumberField(controller: _days, label: t('صالحة لعدد أيام', 'Valid for days'), min: 1, max: 365),
-      AppSpace.gapSm,
+      AppSpace.gapMd,
+      FinPair(
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          AppFieldLabel(t('تصلح لـ', 'Works on')),
+          AppDropdown<String>(
+            value: _applies,
+            items: [for (final v in kRewardAppliesTo) DropdownMenuItem(value: v, child: Text(rewardAppliesName(v), overflow: TextOverflow.ellipsis))],
+            onChanged: (v) => setState(() => _applies = v ?? 'any'),
+          ),
+        ]),
+        AppNumberField(controller: _min, label: t('أقل قيمة للطلب (اختياري)', 'Minimum order (optional)'), min: 0, decimals: 2),
+      ),
+      AppSpace.gapMd,
+      FinPair(
+        AppNumberField(controller: _days, label: t('صالحة لعدد أيام', 'Valid for days'), min: 1, max: 365),
+        AppField(controller: _currency, label: t('العملة', 'Currency'), ltr: true),
+      ),
+      AppSpace.gapMd,
       AppField(controller: _note, label: t('ملاحظة (اختياري)', 'Note (optional)'), maxLines: 2),
       if (_error != null) ...[
         AppSpace.gapSm,
         AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: c.danger),
       ],
-      AppSpace.gapLg,
+    ]);
+    final actions = [
       AppButton.primary(
         key: const ValueKey('admin.rewards.give.save'),
-        label: t('امنح القسيمة', 'Give the coupon'),
-        icon: Icons.send_rounded,
-        expand: true,
+        label: t('منح القسيمة', 'Give the coupon'),
+        icon: Icons.check_rounded,
         busy: _busy,
         onPressed: _busy ? null : _save,
       ),
-    ]);
+      if (widget.frame != null) AppButton.secondary(label: 'a2d_cancel'.tr, onPressed: _busy ? null : () => Navigator.of(context).maybePop()),
+    ];
+    return widget.frame?.call(body, actions) ??
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [body, AppSpace.gapLg, ...actions]);
   }
 }
 
@@ -1891,9 +2001,9 @@ class _ReferralsTab extends StatefulWidget {
 class _ReferralsTabState extends State<_ReferralsTab> with AutomaticKeepAliveClientMixin {
   String? _status = 'review';
   List<AdminReferral> _items = const [];
+  int? _total;
   bool _loading = true, _busy = false;
   String? _error;
-  int? _selected;
   int _seq = 0;
 
   @override
@@ -1916,6 +2026,7 @@ class _ReferralsTabState extends State<_ReferralsTab> with AutomaticKeepAliveCli
       if (!mounted || seq != _seq) return;
       setState(() {
         _items = r.items;
+        if (_status == 'review') _total = r.total;
         _loading = false;
       });
     } catch (e) {
@@ -1948,128 +2059,156 @@ class _ReferralsTabState extends State<_ReferralsTab> with AutomaticKeepAliveCli
     }
   }
 
-  void _open(AdminReferral r) {
-    if (_wideNow(context)) {
-      setState(() => _selected = r.id);
-    } else {
-      showAppSheet<void>(
-          context,
-          (ctx) => AppSheetContent(title: t('دعوة', 'Referral'), icon: Icons.person_add_alt_1_rounded, children: [
-                AdminReferralDetail(
-                    referral: r, onApprove: () => _decide(r, true, sheet: ctx), onReject: () => _decide(r, false, sheet: ctx)),
-              ]));
-    }
-  }
+  void _open(AdminReferral r) => _openRecord(
+        context,
+        t('دعوة', 'Referral'),
+        (ctx) => AdminReferralDetail(referral: r, busy: _busy, onApprove: () => _decide(r, true, sheet: ctx), onReject: () => _decide(r, false, sheet: ctx)),
+      );
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final cur = _items.where((x) => x.id == _selected).firstOrNull;
-    return RewardsMasterDetail(
-      detail: cur == null
-          ? null
-          : AdminReferralDetail(referral: cur, busy: _busy, onApprove: () => _decide(cur, true), onReject: () => _decide(cur, false)),
-      list: AdminReferralsView(
-        items: _items,
-        loading: _loading,
-        error: _error,
-        onRetry: _load,
-        status: _status,
-        onStatus: (v) {
-          setState(() => _status = v);
-          _load();
-        },
-        selectedId: _selected,
-        onOpen: _open,
+    return AdminReferralsView(
+      items: _items,
+      reviewCount: _total,
+      loading: _loading,
+      busy: _busy,
+      error: _error,
+      onRetry: _load,
+      status: _status,
+      onStatus: (v) {
+        setState(() => _status = v);
+        _load();
+      },
+      onOpen: _open,
+      onDecide: _decide,
+    );
+  }
+}
+
+/// The referrals list with plain values (SupPricing 036): the state chips, then who invited whom with the reason it
+/// waits for and approve / reject.
+class AdminReferralsView extends StatelessWidget {
+  const AdminReferralsView({
+    super.key,
+    required this.items,
+    this.reviewCount,
+    this.loading = false,
+    this.busy = false,
+    this.error,
+    this.onRetry,
+    this.status = 'review',
+    this.onStatus,
+    this.onOpen,
+    this.onDecide,
+  });
+
+  final List<AdminReferral> items;
+  final int? reviewCount;
+  final bool loading, busy;
+  final String? error;
+  final VoidCallback? onRetry;
+  final String? status;
+  final ValueChanged<String?>? onStatus;
+  final ValueChanged<AdminReferral>? onOpen;
+  final void Function(AdminReferral r, bool approve)? onDecide;
+
+  static const _main = ['review', 'qualified', 'rejected'];
+
+  @override
+  Widget build(BuildContext context) {
+    final n = reviewCount;
+    return _ListCard(
+      listKey: 'admin.rewards.referrals',
+      title: switch (status) {
+        'review' => t('دعوات للمراجعة', 'Referrals to review'),
+        'qualified' => t('دعوات مؤهلة', 'Qualified referrals'),
+        'rejected' => t('دعوات مرفوضة', 'Rejected referrals'),
+        'pending' => t('دعوات قيد الانتظار', 'Pending referrals'),
+        _ => t('كل الدعوات', 'All referrals'),
+      },
+      head: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        for (final s in _main)
+          AppChoiceChip(
+            label: s == 'review' && n != null && n > 0 ? '${referralStatusName(s)} ${appNumber(n)}' : referralStatusName(s),
+            selected: status == s,
+            onTap: () => onStatus?.call(s),
+          ),
+        if (!_main.contains(status)) AppChoiceChip(label: referralStatusName(status), selected: true, onTap: () => onStatus?.call('review')),
+        FinMenu(items: [for (final s in const <String?>['pending', null]) finItem(Icons.filter_alt_outlined, referralStatusName(s), () => onStatus?.call(s))]),
+      ]),
+      child: _stateBody(
+        loading: loading,
+        error: error,
+        onRetry: onRetry,
+        empty: items.isEmpty,
+        emptyState: AppEmpty(
+          icon: Icons.person_add_alt_1_rounded,
+          title: status == 'review' ? t('لا شيء للمراجعة', 'Nothing to review') : t('لا توجد دعوات هنا', 'No referrals here'),
+          message: t('تصل هنا الدعوات التي تتجاوز الحد الشهري أو تبدو مريبة.', 'Referrals past the monthly cap or that look odd land here.'),
+        ),
+        list: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, r) in items.indexed) ...[
+            if (i > 0) const FinDashLine(),
+            AdminReferralTile(
+              key: ValueKey('admin.rewards.referral.${r.id}'),
+              referral: r,
+              onTap: onOpen == null ? null : () => onOpen!(r),
+              onDecide: busy || onDecide == null ? null : (v) => onDecide!(r, v),
+            ),
+          ],
+        ]),
       ),
     );
   }
 }
 
-/// The referrals list with plain values.
-class AdminReferralsView extends StatelessWidget {
-  const AdminReferralsView({
-    super.key,
-    required this.items,
-    this.loading = false,
-    this.error,
-    this.onRetry,
-    this.status = 'review',
-    this.onStatus,
-    this.selectedId,
-    this.onOpen,
-  });
-
-  final List<AdminReferral> items;
-  final bool loading;
-  final String? error;
-  final VoidCallback? onRetry;
-  final String? status;
-  final ValueChanged<String?>? onStatus;
-  final int? selectedId;
-  final ValueChanged<AdminReferral>? onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
-    return ListView(
-      key: const ValueKey('admin.rewards.referrals'),
-      padding: EdgeInsets.fromLTRB(gutter, AppSpace.sm, gutter, AppSpace.lg),
-      children: [
-        _ChipRow(children: [
-          for (final s in kReferralStatuses) AppChoiceChip(label: referralStatusName(s), selected: status == s, onTap: () => onStatus?.call(s)),
-        ]),
-        AppSpace.gapMd,
-        _stateBody(
-          loading: loading,
-          error: error,
-          onRetry: onRetry,
-          empty: items.isEmpty,
-          emptyState: AppEmpty(
-            icon: Icons.person_add_alt_1_rounded,
-            title: status == 'review' ? t('لا شيء للمراجعة', 'Nothing to review') : t('لا توجد دعوات هنا', 'No referrals here'),
-            message: t('تصل هنا الدعوات التي تتجاوز الحد الشهري أو تبدو مريبة.', 'Referrals past the monthly cap or that look odd land here.'),
-          ),
-          list: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final r in items)
-              AdminReferralTile(key: ValueKey('admin.rewards.referral.${r.id}'), referral: r, selected: r.id == selectedId, onTap: () => onOpen?.call(r)),
-          ]),
-        ),
-      ],
-    );
-  }
-}
-
 class AdminReferralTile extends StatelessWidget {
-  const AdminReferralTile({super.key, required this.referral, this.selected = false, this.onTap});
+  const AdminReferralTile({super.key, required this.referral, this.onTap, this.onDecide});
 
   final AdminReferral referral;
-  final bool selected;
   final VoidCallback? onTap;
+
+  /// true = approve
+  final ValueChanged<bool>? onDecide;
+
+  static String _name(RewardsUser? u) => u == null ? '—' : (u.name.isEmpty ? u.label : u.name);
 
   @override
   Widget build(BuildContext context) {
     final r = referral;
     final reason = referralReasonName(r.reason);
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpace.xs),
-      highlight: selected,
+    final signed = r.createdAt;
+    final line = [
+      if (signed != null) t('سجّل ${finAgo(signed.toIso8601String())}', 'Signed up ${finAgo(signed.toIso8601String())}'),
+      if (r.profileDone != null) r.profileDone! ? t('أكمل ملفه', 'profile complete') : t('لم يكمل ملفه', 'profile not complete'),
+      if (signed == null || r.profileDone == null) r.source == 'username' ? t('باسم المستخدم', 'by username') : t('برابط دعوة', 'by link'),
+    ].join(_comma);
+    final tag = r.status == 'review' || r.status == 'pending'
+        ? (reason.isEmpty ? AppStatusBadge(label: t('سليمة', 'Looks fine'), tone: AppTone.success, dense: true) : AppStatusBadge(label: reason, tone: AppTone.danger, dense: true))
+        : AppStatusBadge(label: reason.isEmpty ? referralStatusName(r.status) : reason, tone: referralStatusTone(r.status), dense: true);
+    return InkWell(
       onTap: onTap,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          AppStatusBadge(label: referralStatusName(r.status), tone: referralStatusTone(r.status), dense: true),
-          if (reason.isNotEmpty) AppStatusBadge(label: reason, tone: AppTone.warning, dense: true),
+      borderRadius: AppRadius.controlAll,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t('${_name(r.referrer)} دعا ${_name(r.referee)}', '${_name(r.referrer)} invited ${_name(r.referee)}'),
+                  maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w700)),
+              Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ]),
+          ),
+          AppSpace.gapXs,
+          Flexible(flex: 0, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppWidth.chip * .6), child: tag)),
+          if (r.open) ...[
+            AppSpace.gapXs,
+            FinSquare(icon: Icons.check_rounded, tone: AppTone.success, tooltip: t('قبول الدعوة', 'Approve the referral'), onTap: onDecide == null ? null : () => onDecide!(true)),
+            FinSquare(icon: Icons.close_rounded, tone: AppTone.danger, tooltip: t('رفض الدعوة', 'Reject the referral'), onTap: onDecide == null ? null : () => onDecide!(false)),
+          ],
         ]),
-        const SizedBox(height: AppSpace.xxs),
-        Text('${r.referrer?.label ?? '—'} → ${r.referee?.label ?? '—'}', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
-        Text(
-          [
-            r.source == 'username' ? t('باسم المستخدم', 'By username') : t('برابط', 'By link'),
-            if (r.createdAt != null) AppTime.date(r.createdAt!),
-          ].join(' · '),
-          style: AppType.meta(context),
-        ),
-      ]),
+      ),
     );
   }
 }

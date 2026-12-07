@@ -21,11 +21,13 @@ import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/design/app_image_cropper.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
-import '../../admin/admin_common.dart' show t;
+import '../../admin/admin_common.dart' show asDouble, asInt, asMap, t;
+import '../../admin/admin_money_p8.dart' show showRefundSheet;
 import '../../admin/admin_page.dart';
 import '../../help/help_info_button.dart';
 import '../../profile/teacher/t2_frame.dart';
 import '../../admin/sup/sup_kit.dart';
+import '../../admin/sup/sup_parts_fin.dart';
 import '../../admin/sup/sup_parts_k.dart' show showSupReason;
 import 'package:flutter_education_app/config/app_config.dart';
 import '../../../utils/widget/base_page.dart';
@@ -514,7 +516,9 @@ class _StoreReviewPaneState extends State<StoreReviewPane> {
       note = await showSupReason(
         context,
         title: 'a2k_store_reject_q'.tr.replaceAll('{title}', it.title),
-        line: 'a2k_store_reject_line'.tr,
+        line: (it.ownerName ?? '').isEmpty
+            ? 'a2k_store_reject_line'.tr
+            : t('يعود العنصر مسودة عند ${it.ownerName}، ويصله سببك.', 'The item goes back to ${it.ownerName} as a draft, with your reason.'),
         confirmLabel: 'a2k_store_reject_ok'.tr,
         hint: 'a2k_store_reject_hint'.tr,
       );
@@ -555,9 +559,9 @@ class _StoreReviewPaneState extends State<StoreReviewPane> {
 class StoreOrdersPane extends StatefulWidget {
   const StoreOrdersPane({super.key, this.onSummary, this.showExport = true});
 
-  /// After each load: how many orders the server has, and how many of the loaded ones need a refund (null while
-  /// more pages wait, so the figure is never a part passed off as the whole).
-  final void Function(int total, int? refunds)? onSummary;
+  /// After each load: how many orders the server has, how many of the loaded ones need a refund (null while more pages
+  /// wait, so the figure is never a part passed off as the whole), and the server's own figures when it sends them.
+  final void Function(int total, int? refunds, Map<String, dynamic> summary)? onSummary;
 
   /// The card's own Export (off when the page's hero carries it; the hero calls [StoreOrdersPaneState.export]).
   final bool showExport;
@@ -596,7 +600,7 @@ class StoreOrdersPaneState extends State<StoreOrdersPane> {
       _hasMore = p.hasMore;
       _state = AppTableState.ready;
     });
-    if (p != null && _status == null) widget.onSummary?.call(p.total, _hasMore ? null : _orders.where((o) => o.needsRefund).length);
+    if (p != null && _status == null) widget.onSummary?.call(p.total, _hasMore ? null : _orders.where((o) => o.needsRefund).length, p.summary);
   }
 
   @override
@@ -622,6 +626,11 @@ class StoreOrdersPaneState extends State<StoreOrdersPane> {
       },
       onExport: export,
       showExport: widget.showExport,
+      onRefund: (o) async {
+        final changed = await showRefundSheet(context,
+            paymentId: o.paymentId!, amount: o.total, refundable: o.refundable, currency: o.currency, payer: o.userName, method: storeMethodLabel(o.method));
+        if (changed) _load();
+      },
     ),
     ]);
   }
@@ -642,6 +651,7 @@ class _StoreAdminHubPageState extends State<StoreAdminHubPage> {
   late int _tab = widget.initialTab;
   int? _pending;
   int? _orders, _refunds;
+  Map<String, dynamic> _sum = const {};
   final _ordersPane = GlobalKey<StoreOrdersPaneState>();
 
   @override
@@ -651,9 +661,9 @@ class _StoreAdminHubPageState extends State<StoreAdminHubPage> {
     // first; the super admin's own items stay a third part of the pill
     final waiting = _pending ?? 0;
     return SupPage(
-      title: t('المتجر الرقمي', 'Digital store'),
+      title: t('طلبات المتجر', 'Store orders'),
       kicker: 't2_sstore_kicker'.tr,
-      headline: waiting > 0 ? 't2_sstore_waiting'.tr.replaceAll('{n}', '$waiting') : 'a2k_store_head'.tr,
+      headline: 'a2k_store_head'.tr,
       line: 'a2k_store_line'.tr,
       helpPageId: 'admin.store',
       actions: [
@@ -665,19 +675,27 @@ class _StoreAdminHubPageState extends State<StoreAdminHubPage> {
             WidgetsBinding.instance.addPostFrameCallback((_) => _ordersPane.currentState?.export());
           },
         ),
-        if (waiting > 0 && _tab != 1)
-          SupHeroButton(label: 't2_sstore_review'.tr, icon: Icons.rule_rounded, onTap: () => setState(() => _tab = 1)),
       ],
-      // the server counts every order and every item waiting; sales and points per period are not served yet
+      // the period figures are optional: an older server only counts every order and every item waiting
       stats: [
-        if (_orders != null) AppHeroStat(value: '$_orders', label: 'a2k_store_stat_orders'.tr),
-        AppHeroStat(value: '$waiting', label: 'a2k_store_stat_waiting'.tr),
-        if (_refunds != null) AppHeroStat(value: '$_refunds', label: 'a2k_store_stat_refunds'.tr),
+        if (_sum['orders_30d'] != null)
+          AppHeroStat(value: appNumber(asInt(_sum['orders_30d'])), label: t('طلب، ${appNumber(30)} يومًا', 'Orders, 30 days'))
+        else if (_orders != null)
+          AppHeroStat(value: appNumber(_orders!), label: 'a2k_store_stat_orders'.tr),
+        if (asMap(_sum['sales']).isNotEmpty)
+          AppHeroStat(
+              value: finMoney(asDouble(asMap(_sum['sales']).values.first), asMap(_sum['sales']).keys.first),
+              label: asMap(_sum['sales']).length > 1 ? t('مبيعات المتجر، +${appNumber(asMap(_sum['sales']).length - 1)} عملات', 'Store sales, +${asMap(_sum['sales']).length - 1} currencies') : t('مبيعات المتجر', 'Store sales'))
+        else
+          AppHeroStat(value: appNumber(waiting), label: 'a2k_store_stat_waiting'.tr, onTap: () => setState(() => _tab = 1)),
+        if (_sum['points_spent'] != null) AppHeroStat(value: appNumber(asInt(_sum['points_spent'])), label: t('نقطة صُرفت في المتجر', 'Points spent in the store')),
+        if (_sum['needs_refund'] != null || _refunds != null)
+          AppHeroStat(value: appNumber(_sum['needs_refund'] == null ? _refunds! : asInt(_sum['needs_refund'])), label: 'a2k_store_stat_refunds'.tr),
       ],
       tabs: [
-        AppTabItem(t('الطلبات', 'Orders'), icon: Icons.receipt_long_rounded),
-        AppTabItem('a2k_store_tab_review'.tr, icon: Icons.rule_rounded, count: _pending),
-        AppTabItem(t('العناصر', 'Items'), icon: Icons.menu_book_rounded),
+        supTab(t('الطلبات', 'Orders')),
+        supTab('a2k_store_tab_review'.tr, count: _pending),
+        supTab(t('العناصر', 'Items')),
       ],
       tab: _tab,
       onTab: (i) => setState(() => _tab = i),
@@ -685,9 +703,10 @@ class _StoreAdminHubPageState extends State<StoreAdminHubPage> {
         StoreOrdersPane(
           key: _ordersPane,
           showExport: false,
-          onSummary: (total, refunds) => setState(() {
+          onSummary: (total, refunds, sum) => setState(() {
             _orders = total;
             _refunds = refunds;
+            _sum = sum;
           }),
         ),
         StoreReviewPane(onCount: (n) => setState(() => _pending = n == 0 ? null : n)),

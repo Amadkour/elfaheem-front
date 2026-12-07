@@ -78,11 +78,10 @@ void main() {
     await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: StoreItemForm(item: _items[2], actions: _NoForm())));
   });
 
-  testWidgets('review queue and the reject sheet', (tester) async {
+  testWidgets('review queue', (tester) async {
     await expectNoLayoutErrors(tester, () => SingleChildScrollView(
         child: StoreReviewQueueBody(items: [_items[1], _items[0]], busyId: 1, onApprove: (_) {}, onReject: (_) {})));
     await expectNoLayoutErrors(tester, () => StoreReviewQueueBody(items: const [], onApprove: (_) {}, onReject: (_) {}));
-    await expectNoLayoutErrors(tester, () => const StoreRejectSheet(title: _long));
   });
 
   // The orders pane scrolls the body (StoreOrdersPane), so it is checked inside a scroll view.

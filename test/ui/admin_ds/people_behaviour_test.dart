@@ -16,6 +16,7 @@ import 'package:flutter_education_app/features/admin/admin_page.dart';
 import 'package:flutter_education_app/features/admin/admin_profile_page.dart';
 import 'package:flutter_education_app/features/admin/admin_users_page.dart';
 import 'package:flutter_education_app/features/admin/admin_view_as_page.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_parts_fin.dart' show FinTable;
 import 'package:flutter_education_app/features/profile/profile_provider.dart';
 import 'package:flutter_education_app/core/entities/entities_api.dart';
 import 'package:flutter_education_app/design/kit_line_icons.dart';
@@ -267,9 +268,9 @@ void main() {
       final auth = await peopleSetUp(api);
       await tester.pumpWidget(peopleProviders(auth, layoutHost(const AdminAdminsPage(embedded: true), scale: 1)));
       await pumpFrames(tester);
-      expect(find.byWidgetPredicate((w) => w is AppDataTable), findsOneWidget);
+      expect(find.byType(FinTable), findsOneWidget);
       expect(find.byType(FloatingActionButton), findsNothing);
-      expect(find.text('admin_add_admin'.tr), findsOneWidget);
+      expect(find.text('a2f_invite_admin'.tr), findsOneWidget);
       await close(tester);
     });
   });
@@ -284,12 +285,12 @@ void main() {
       expect(find.byType(AppTabs), findsOneWidget);
       expect(find.byType(AppSearchField), findsOneWidget);
       expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
-      expect(find.text('سارة أحمد 1'), findsOneWidget);
+      expect(find.text('سارة أحمد 1'), findsWidgets);
       // switching to teachers asks the server for role=teacher
       api.reset();
-      await tester.tap(find.text('teacher'.tr));
+      await tester.tap(find.text('a2i_va_teachers'.tr));
       await pumpFrames(tester);
-      expect(api.calls.map((c) => c.query['role']), contains('teacher'));
+      expect(api.calls.map((c) => c.query['role']), ['teacher']);
       await close(tester);
     });
 

@@ -317,7 +317,7 @@ class LiveSettingsView extends StatelessWidget {
           key: ValueKey('live.codec.$v'),
           title: title,
           selected: draft.videoCodec == v,
-          tag: recommended.videoCodec == v ? SupTag(t('المستحسن', 'Recommended'), tone: context.colors.kit.ok) : null,
+          badge: recommended.videoCodec == v ? SupTag(t('المستحسن', 'Recommended'), tone: context.colors.kit.ok) : null,
           points: points,
           onTap: () => onChanged(draft.copyWith(videoCodec: v)),
         );
