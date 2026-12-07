@@ -7,12 +7,12 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp;
 
 import '../admin_common.dart' show t;
-import '../sup/sup_parts_e.dart' show SupNote;
+import '../sup/sup_parts_e.dart' show SupCardHead, SupNote, SupNumberBox;
 import 'landing_admin_api.dart';
 
 // ── small shared bits ────────────────────────────────────────────────────────
@@ -96,40 +96,29 @@ class LandingRateLimitCard extends StatelessWidget {
         Divider(height: AppSpace.lg, color: c.divider),
         Opacity(
           opacity: value.enabled ? 1 : 0.45,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('a2e_site_prot_per_min'.tr, style: AppType.label(context).copyWith(color: c.textDark)),
-            const SizedBox(height: AppSpace.xs),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-              decoration: BoxDecoration(
-                color: c.inputBg,
-                borderRadius: AppRadius.controlAll,
-                border: Border.all(color: c.divider, width: AppBorder.hairline),
-              ),
-              child: Row(children: [
-                Expanded(child: AppCountUp('$v', memoryKey: 'landing.rate_limit', style: AppType.figure(context).copyWith(color: c.textDark))),
-                Text('$min – $max', textDirection: TextDirection.ltr, style: AppType.meta(context)),
-              ]),
-            ),
-            Slider(
-              min: min.toDouble(),
-              max: max.toDouble(),
-              value: v.toDouble(),
-              label: '$v',
-              onChanged: (value.enabled && !saving) ? (x) => onChanged(value.copyWith(perMinute: x.round())) : null,
-            ),
-          ]),
-        ),
-        const SizedBox(height: AppSpace.xs),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppButton.primary(
-            label: t('حفظ', 'Save'),
-            icon: Icons.check_rounded,
-            busy: saving,
-            onPressed: dirty && !saving ? onSave : null,
+          child: SupNumberBox(
+            key: const ValueKey('landing.per_minute'),
+            label: 'a2e_site_prot_per_min'.tr,
+            value: v,
+            min: min,
+            max: max,
+            enabled: value.enabled && !saving,
+            onChanged: (x) => onChanged(value.copyWith(perMinute: x)),
           ),
         ),
+        const SizedBox(height: AppSpace.xs),
+        // "Publish the changes" on the hero saves it too; the card's own button shows only with something to save
+        if (dirty || saving)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.primary(
+              label: t('حفظ', 'Save'),
+              icon: Icons.check_rounded,
+              size: AppButtonSize.sm,
+              busy: saving,
+              onPressed: saving ? null : onSave,
+            ),
+          ),
       ]),
     );
   }
@@ -209,18 +198,19 @@ class LandingTestimonialsCard extends StatelessWidget {
     final c = context.colors;
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(child: Text('a2e_site_reviews_title'.tr, style: AppType.section(context))),
-          Flexible(
-            child: AppStatusBadge(
-              label: '${reviews.length} ${'a2e_site_of'.tr} $kLandingMaxTestimonials',
-              tone: AppTone.info,
-              dense: true,
-            ),
+        SupCardHead(
+          'a2e_site_reviews_title'.tr,
+          trailing: AppStatusBadge(
+            label: appDigits('${reviews.length} ${'a2e_site_of'.tr} $kLandingMaxTestimonials'),
+            tone: AppTone.info,
+            dense: true,
           ),
-        ]),
-        const SizedBox(height: AppSpace.xs),
-        Text('a2e_site_reviews_line'.tr, style: AppType.meta(context)),
+        ),
+        Text(
+          appDigits(t('تقييمات حقيقية من طلاب المنصة. أقصى عدد $kLandingMaxTestimonials.',
+              'Real reviews from the platform’s students. At most $kLandingMaxTestimonials.')),
+          style: AppType.meta(context),
+        ),
         const SizedBox(height: AppSpace.sm),
         if (reviews.isEmpty)
           Container(
@@ -268,10 +258,12 @@ class LandingTestimonialsCard extends StatelessWidget {
           AppButton.primary(
             label: t('إضافة تقييمات', 'Add reviews'),
             icon: Icons.add_rounded,
+            size: AppButtonSize.sm,
             onPressed: saving ? null : onAdd,
           ),
           AppButton.secondary(
-            label: t('حفظ الترتيب', 'Save testimonials'),
+            label: t('حفظ الترتيب', 'Save the order'),
+            size: AppButtonSize.sm,
             busy: saving,
             onPressed: dirty && !saving ? onSave : null,
           ),
@@ -328,12 +320,9 @@ class LandingReviewRow extends StatelessWidget {
               _ownText(r.displayName, AppType.row(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark)),
               _StarRow(r.stars),
             ]),
-            if (r.subject != null) ...[
-              const SizedBox(height: AppSpace.xxs),
-              _subjectChip(context, r),
-            ],
+            if (r.subject != null) _ownText(r.subject!, AppType.meta(context), maxLines: 1),
             const SizedBox(height: AppSpace.xxs),
-            _ownText(r.text, AppType.body(context).copyWith(color: c.textDark, height: 1.6), maxLines: 4, fill: true),
+            _ownText(r.text, AppType.label(context).copyWith(color: c.textDark, height: 1.7), maxLines: 4, fill: true),
           ]),
         ),
         const SizedBox(width: AppSpace.xs),

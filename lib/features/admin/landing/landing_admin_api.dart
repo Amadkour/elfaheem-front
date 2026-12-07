@@ -6,11 +6,14 @@
 //   PUT  /api/v1/admin/landing/rate-limit           {enabled, per_minute} (FULL object)
 //   GET  /api/v1/admin/landing/review-candidates    q, min_stars, kind, page, page_size
 //   PUT  /api/v1/admin/landing/testimonials         {ids}
+//   Optional, while the server does not send them the page hides them (landing_content.dart):
+//     content + PUT /api/v1/admin/landing/content, traffic {visits_30d, signup_pct}
 library;
 
 import 'package:flutter_education_app/core/api_client.dart';
 
 import '../admin_common.dart' show t;
+import 'landing_content.dart';
 
 const kLandingAdminFeatureKey = 'admin.landing';
 const kLandingMaxTestimonials = 12;
@@ -102,7 +105,16 @@ class LandingOverview {
     this.minPerMinute = 10,
     this.maxPerMinute = 600,
     this.testimonials = const [],
+    this.content,
+    this.visits30d,
+    this.signupPct,
   });
+
+  /// The editable hero and sections, null while the server does not send them.
+  final LandingContent? content;
+
+  /// Visits of the last 30 days and the share of visitors who signed up (percent).
+  final num? visits30d, signupPct;
 
   final LandingRateLimit rateLimit;
   final int minPerMinute;
@@ -114,12 +126,40 @@ class LandingOverview {
     final lim = _map(j['limits']);
     final lo = _int(lim['min'], 10);
     final hi = _int(lim['max'], 600);
+    final traffic = _map(j['traffic']);
     return LandingOverview(
       rateLimit: LandingRateLimit.fromJson(j['rate_limit']),
       minPerMinute: lo,
       maxPerMinute: hi > lo ? hi : lo + 1,
       testimonials: [for (final x in (j['testimonials'] is List ? j['testimonials'] as List : const [])) LandingReview.fromJson(x)],
+      content: LandingContent.fromJson(j['content']),
+      visits30d: traffic['visits_30d'] as num?,
+      signupPct: traffic['signup_pct'] as num?,
     );
+  }
+
+  LandingOverview copyWith({LandingRateLimit? rateLimit, int? minPerMinute, int? maxPerMinute, List<LandingReview>? testimonials, LandingContent? content}) =>
+      LandingOverview(
+        rateLimit: rateLimit ?? this.rateLimit,
+        minPerMinute: minPerMinute ?? this.minPerMinute,
+        maxPerMinute: maxPerMinute ?? this.maxPerMinute,
+        testimonials: testimonials ?? this.testimonials,
+        content: content ?? this.content,
+        visits30d: visits30d,
+        signupPct: signupPct,
+      );
+}
+
+/// The platform's public numbers (GET /api/v1/public/landing/stats), for the preview's hero.
+class LandingStats {
+  const LandingStats({this.students, this.teachers, this.courses, this.rating});
+
+  final num? students, teachers, courses, rating;
+
+  factory LandingStats.fromJson(dynamic json) {
+    final j = _map(json);
+    num? n(String k) => j[k] is num ? j[k] as num : null;
+    return LandingStats(students: n('students'), teachers: n('teachers'), courses: n('courses'), rating: n('rating'));
   }
 }
 
@@ -167,6 +207,18 @@ class LandingAdminApi {
         'page': page,
         'page_size': pageSize,
       }));
+
+  static Future<LandingOverview> saveContent(LandingContent v) async =>
+      LandingOverview.fromJson(await ApiClient().put('$_base/content', body: v.toJson()));
+
+  /// Null when the public numbers cannot be read: the preview draws no figures then.
+  static Future<LandingStats?> stats() async {
+    try {
+      return LandingStats.fromJson(await ApiClient().get('/api/v1/public/landing/stats', auth: false));
+    } catch (_) {
+      return null;
+    }
+  }
 
   static Future<LandingOverview> saveTestimonials(List<int> ids) async =>
       LandingOverview.fromJson(await ApiClient().put('$_base/testimonials', body: {'ids': ids}));
