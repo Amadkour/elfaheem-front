@@ -49,6 +49,7 @@ import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/org/org_member_changes.dart' show respondToChange, undoChange;
 import 'package:flutter_education_app/features/org/org_member_pages.dart' show OrgTimetableScreen;
 import 'package:flutter_education_app/features/org/org_my_exams.dart' show openMyExams;
+import 'package:flutter_education_app/features/courses/student/list/courses_list_screen.dart' show openExplore;
 import 'package:flutter_education_app/features/courses/student/details/course_live_join.dart' show openCourseLiveRoom;
 import 'package:flutter_education_app/features/home/student/home_live.dart' show joinHomeLiveRoom;
 import 'package:flutter_education_app/features/calendar/student_schedule_parts.dart';
@@ -794,7 +795,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
               title: 'sc_sch_empty_title'.tr,
               message: 'sc_sch_empty_sub'.tr,
               actionLabel: 'sc_sch_browse'.tr,
-              onAction: () => AppNavigator.requestedTab.value = 'my_courses',
+              onAction: () => openExplore(context),
             ),
           )
         else ...[
@@ -1504,7 +1505,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
                     title: 'sc_sch_empty_title'.tr,
                     message: 'sc_sch_empty_sub'.tr,
                     actionLabel: 'sc_sch_browse'.tr,
-                    onAction: () => AppNavigator.requestedTab.value = 'my_courses',
+                    onAction: () => openExplore(context),
                   )
                 : _NothingAhead(filtered: _filters.any, onClear: () => _setFilters(const CalFilters()), onNew: _dept ? null : () => _add()),
         footer: _agendaDays < 56

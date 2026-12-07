@@ -810,7 +810,6 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
     ];
     final talk = <Widget>[
       const ChatEntryTile(),
-      const CalendarEntryTile(),
       AppSettingsTile(
         featureKey: 'profile.parent_link',
         icon: Icons.link_rounded,

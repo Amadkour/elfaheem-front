@@ -210,6 +210,7 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
             Container(
               width: well,
               height: well,
+              alignment: Alignment.center, // loose: a line glyph keeps its own size
               decoration: BoxDecoration(
                 color: col.withValues(alpha: c.isDark ? 0.18 : 0.10),
                 borderRadius: AppRadius.chipAll,

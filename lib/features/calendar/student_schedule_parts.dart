@@ -81,8 +81,11 @@ class StuSchHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final row = Row(children: [
-      if (onNew != null) Flexible(child: _NewButton(onTap: onNew!)),
-      const Spacer(),
+      Expanded(
+        child: onNew == null
+            ? const SizedBox.shrink()
+            : Align(alignment: AlignmentDirectional.centerStart, child: _NewButton(onTap: onNew!)),
+      ),
       ?menu,
     ]);
     if (bare) return Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xl, AppSpace.md, 0), child: row);

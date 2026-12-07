@@ -2280,7 +2280,7 @@ class _TopBar extends StatelessWidget {
     ]);
     Widget fill(Widget child) => hero == null
         ? ChromeGhost(child: _BarBlur(enabled: c.kit.gradient, child: child))
-        : ChromeBar(child: AppHeroBarFill(set: hero.set, heroHeight: hero.height, child: child));
+        : ChromeBar(child: AppHeroBarFill(hero: hero, child: child));
     return Semantics(
       container: true,
       explicitChildNodes: true,

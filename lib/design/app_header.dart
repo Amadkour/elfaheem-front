@@ -416,7 +416,16 @@ class _HeadCarve extends StatelessWidget {
 /// The phone's flush top bar (KIT_SPEC §6.2): at most [AppHeader.maxPhoneActions] actions, the rest in "more".
 extension on AppHeader {
   Widget _phoneBar(BuildContext context) {
+    // v11 P5: over a page that opens on a full-bleed hero the bar wears the hero's colour, as on a wide screen
+    final route = context.colors.kit.gradient && color == null && bottom == null ? ModalRoute.of(context) : null;
+    if (route == null) return _phoneBarOver(context, null);
+    return ValueListenableBuilder<AppHeroBarInfo?>(
+        valueListenable: appHeroBarOf(route), builder: (context, hero, _) => _phoneBarOver(context, hero));
+  }
+
+  Widget _phoneBarOver(BuildContext context, AppHeroBarInfo? hero) {
     final c = context.colors;
+    Widget fill(Widget child) => hero == null ? AppFieldPaint(child: child) : AppHeroBarFill(hero: hero, child: child);
     final top = MediaQuery.paddingOf(context).top;
     final sub = subtitle;
     final hasSub = sub != null && sub.isNotEmpty;
@@ -435,8 +444,8 @@ extension on AppHeader {
     );
     final bar = AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: AppFieldPaint(
-        child: Material(
+      child: fill(
+        Material(
         key: const ValueKey('app.header.phone'),
         type: MaterialType.transparency,
         child: Padding(
@@ -497,7 +506,7 @@ extension on AppHeader {
       child: Material(
         color: c.background,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (color == null && tabs == null)
+          if (color == null && tabs == null && hero == null)
             // the owner's sketch (D-1900 v3): the bar's waves hang under it, over the page's top
             Stack(clipBehavior: Clip.none, children: [
               bar,
@@ -753,7 +762,9 @@ class AppKitPageBar extends StatelessWidget {
     final onHero = hero != null;
     final top = MediaQuery.paddingOf(context).top;
     final k = kicker;
-    final lead = leading;
+    // over a hero the back button is the same glass plate as the bar's tools
+    final l = leading;
+    final lead = onHero && l is AppBackButton ? AppBackButton(onPressed: l.onPressed, onHero: true) : l;
     Widget fill(Widget child) {
       if (hero == null) {
         return ChromeGhost(
@@ -763,8 +774,7 @@ class AppKitPageBar extends StatelessWidget {
       final theme = Theme.of(context);
       return ChromeBar(
         child: AppHeroBarFill(
-          set: hero.set,
-          heroHeight: hero.height,
+          hero: hero,
           child: Theme(
             data: theme.copyWith(
               iconTheme: theme.iconTheme.copyWith(color: c.onHero),

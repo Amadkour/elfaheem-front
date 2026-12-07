@@ -27,7 +27,7 @@ import 'app_fold_head.dart'
 import 'app_shell_nav.dart' show ShellScope;
 import 'app_contrast.dart' show passesContrast;
 import 'app_motion_kit.dart';
-import 'app_page_bleed.dart' show appBleedCarve;
+import 'app_page_bleed.dart' show appBleedCarve, appBleedGradient;
 import 'app_responsive.dart' show Breakpoints;
 import 'app_tokens.dart';
 import 'stu_home_tokens.dart';
@@ -75,36 +75,41 @@ class AppHeroSurface extends StatelessWidget {
     // D-1900: a full-bleed hero is the brand's field — inside the shell (one piece with the sidebar) and on a page
     // pushed over it alike, so a page never changes colour by how it was opened; a rounded hero card keeps its own
     // gradient. v11: under a gradient kit there is no window field: every hero paints its own gradient
-    final field = borderRadius == BorderRadius.zero && !context.colors.kit.gradient;
-    return ClipRRect(
+    final gradient = context.colors.kit.gradient;
+    final field = borderRadius == BorderRadius.zero && !gradient;
+    // a full-bleed gradient hero in a card page runs into the gutters beside the card, as wide as the bar above it
+    final bleed = borderRadius == BorderRadius.zero && gradient;
+    final surface = ClipRRect(
       borderRadius: borderRadius,
       child: Stack(children: [
-        Positioned.fill(
-          child: field
-              ? const AppFieldPaint(child: SizedBox.expand())
-              : DecoratedBox(decoration: BoxDecoration(gradient: gradientOf(context, s))),
-        ),
+        if (!bleed)
+          Positioned.fill(
+            child: field
+                ? const AppFieldPaint(child: SizedBox.expand())
+                : DecoratedBox(decoration: BoxDecoration(gradient: gradientOf(context, s))),
+          ),
         if (shapes) Positioned.fill(child: AppDriftShapes(set: s, scroll: scroll, compact: !_wideOf(context))),
         child,
       ]),
     );
+    return bleed ? appBleedGradient(context, gradient: gradientOf(context, s), child: surface) : surface;
   }
 }
 
-/// A page's full-bleed hero as the bar above it needs it: its colour set and its height (the bar continues the hero's
-/// gradient from above the hero's top edge).
+/// A page's full-bleed hero as the bar above it needs it: its colour set and its size (the bar continues the hero's
+/// gradient and shapes from above the hero's top edge).
 @immutable
 class AppHeroBarInfo {
-  const AppHeroBarInfo({required this.set, required this.height});
+  const AppHeroBarInfo({required this.set, required this.height, required this.width});
 
   final KitSet set;
-  final double height;
+  final double height, width;
 
   @override
-  bool operator ==(Object other) => other is AppHeroBarInfo && other.set == set && other.height == height;
+  bool operator ==(Object other) => other is AppHeroBarInfo && other.set == set && other.height == height && other.width == width;
 
   @override
-  int get hashCode => Object.hash(set, height);
+  int get hashCode => Object.hash(set, height, width);
 }
 
 /// The hero a route shows, as its claims set it: [AppHero] claims its own route; the bar above it — the shell's top
@@ -123,19 +128,53 @@ ValueListenable<AppHeroBarInfo?> appHeroBarOf(Route<dynamic> route) => _heroBars
 
 /// The bar over a page whose first block is a full-bleed [AppHero] (the owner, v11 P5): the bar wears the hero's
 /// colour so the two read as one block. Under a gradient kit it paints the hero's own gradient as if the hero
-/// began [heroHeight] px tall right under the bar (its bottom row meets the hero's top row); the flat kit paints its
+/// began right under it at its own height (its bottom row meets the hero's top row); the flat kit paints its
 /// piece of the window's field, as the hero does.
 class AppHeroBarFill extends StatelessWidget {
-  const AppHeroBarFill({super.key, required this.set, required this.heroHeight, required this.child});
+  const AppHeroBarFill({super.key, required this.hero, required this.child});
 
-  final KitSet set;
-  final double heroHeight;
+  final AppHeroBarInfo hero;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     if (!context.colors.kit.gradient) return AppFieldPaint(child: child);
-    return CustomPaint(painter: _HeroBarPainter(AppHeroSurface.gradientOf(context, set), heroHeight), child: child);
+    return CustomPaint(
+      painter: _HeroBarPainter(AppHeroSurface.gradientOf(context, hero.set), hero.height),
+      child: Stack(children: [
+        // the hero's shapes start above its top edge: the bar draws that part, so they are whole
+        Positioned.fill(
+          child: ClipRect(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(
+                width: hero.width,
+                height: 0,
+                child: AppDriftShapes(set: hero.set, compact: !_wideOf(context), clip: Clip.none),
+              ),
+            ),
+          ),
+        ),
+        child,
+      ]),
+    );
+  }
+}
+
+/// A dark bar that takes its own page's hero colour under a gradient kit ([AppHeroBarFill]), else the window's field.
+class AppHeroBarFollow extends StatelessWidget {
+  const AppHeroBarFollow({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final route = context.colors.kit.gradient ? ModalRoute.of(context) : null;
+    if (route == null) return AppFieldPaint(child: child);
+    return ValueListenableBuilder<AppHeroBarInfo?>(
+      valueListenable: appHeroBarOf(route),
+      builder: (context, hero, _) => hero == null ? AppFieldPaint(child: child) : AppHeroBarFill(hero: hero, child: child),
+    );
   }
 }
 
@@ -169,7 +208,7 @@ class _HeroBarClaim extends StatefulWidget {
 
 class _HeroBarClaimState extends State<_HeroBarClaim> {
   _HeroBarNote? _note;
-  double _height = 0;
+  Size _size = Size.zero;
 
   @override
   void didChangeDependencies() {
@@ -188,20 +227,20 @@ class _HeroBarClaimState extends State<_HeroBarClaim> {
     if (old.set != widget.set) _claimSoon();
   }
 
-  void _sized(double h) {
-    if (h == _height) return;
-    _height = h;
+  void _sized(Size s) {
+    if (s == _size) return;
+    _size = s;
     _claimSoon();
   }
 
   void _claimSoon() {
-    if (_note == null || _height <= 0) return;
+    if (_note == null || _size.height <= 0) return;
     // the bars listening are being built in this frame: they hear it right after it
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final note = _note;
       if (!mounted || note == null) return;
       note.owner = this;
-      note.value = AppHeroBarInfo(set: widget.set, height: _height);
+      note.value = AppHeroBarInfo(set: widget.set, height: _size.height, width: _size.width);
     });
   }
 
@@ -223,31 +262,31 @@ class _HeroBarClaimState extends State<_HeroBarClaim> {
   }
 
   @override
-  Widget build(BuildContext context) => _SizeProbe(onHeight: _sized, child: widget.child);
+  Widget build(BuildContext context) => _SizeProbe(onSize: _sized, child: widget.child);
 }
 
-/// Reports its child's laid-out height whenever it changes.
+/// Reports its child's laid-out size whenever it changes.
 class _SizeProbe extends SingleChildRenderObjectWidget {
-  const _SizeProbe({required this.onHeight, super.child});
+  const _SizeProbe({required this.onSize, super.child});
 
-  final ValueChanged<double> onHeight;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderSizeProbe(onHeight);
+  final ValueChanged<Size> onSize;
 
   @override
-  void updateRenderObject(BuildContext context, _RenderSizeProbe renderObject) => renderObject.onHeight = onHeight;
+  RenderObject createRenderObject(BuildContext context) => _RenderSizeProbe(onSize);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSizeProbe renderObject) => renderObject.onSize = onSize;
 }
 
 class _RenderSizeProbe extends RenderProxyBox {
-  _RenderSizeProbe(this.onHeight);
+  _RenderSizeProbe(this.onSize);
 
-  ValueChanged<double> onHeight;
+  ValueChanged<Size> onSize;
 
   @override
   void performLayout() {
     super.performLayout();
-    onHeight(size.height);
+    onSize(size);
   }
 }
 
