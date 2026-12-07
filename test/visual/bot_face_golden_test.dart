@@ -16,15 +16,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../ui/layout_harness.dart';
 
 class _Cell extends StatelessWidget {
-  const _Cell(this.pose, {this.size = 120});
+  const _Cell(this.pose);
   final BotPose pose;
-  final double size;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return SizedBox.square(
-      dimension: size,
+      dimension: 120,
       child: CustomPaint(
         painter: BotFacePainter(a: c.kit.botA, b: c.kit.botB, ring: c.onHero, ink: c.textDark, pose: pose),
       ),
