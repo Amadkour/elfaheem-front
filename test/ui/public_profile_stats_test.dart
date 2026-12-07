@@ -167,6 +167,20 @@ void main() {
             mine: m, onPublic: (_) {}, onField: (_, _) {}, onEdit: () {}, onShare: () {}, onAccount: () {}, onDocuments: () {}));
   });
 
+  testWidgets('the website card switch of a teacher', (tester) async {
+    MyPublicProfile mine(Object? card) => MyPublicProfile.fromJson({
+          'settings': {'is_public': true, 'landing_card': ?card},
+        })!;
+    expect(mine(null).landingCard, isNull, reason: 'a server without it, or not a teacher');
+    expect(mine(true).landingCard, isTrue);
+    await expectNoLayoutErrors(tester, () => ProfileLandingCard(value: false, onChanged: (_) {}));
+    bool? sent;
+    await tester.pumpWidget(layoutHost(ProfileLandingCard(value: false, onChanged: (v) => sent = v), scale: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byKey(const ValueKey('profile.landing_card')));
+    expect(sent, isTrue);
+  });
+
   testWidgets('owner panel: student blocked, guest join card', (tester) async {
     final m = owner(student: true);
     await pump(tester, found(studentJson()),

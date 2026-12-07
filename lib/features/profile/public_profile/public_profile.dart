@@ -340,7 +340,12 @@ class MyPublicProfile {
     this.link,
     this.blocked,
     this.profile,
+    this.landingCard,
   });
+
+  /// A teacher's small card (first name, subject, years, photo) on the website's home page: off until they say so;
+  /// null for everyone else, and on a server without it.
+  final bool? landingCard;
 
   /// The person's choice (visitors see the page only when [live]).
   final bool isPublic;
@@ -374,6 +379,7 @@ class MyPublicProfile {
       link: _pStr(j['link']),
       blocked: _pStr(j['blocked']),
       profile: PublicProfile.fromJson(j['profile'], owner: true),
+      landingCard: st['landing_card'] is bool ? st['landing_card'] as bool : null,
     );
   }
 }
@@ -420,9 +426,10 @@ class PublicProfileApi {
       MyPublicProfile.fromJson(await (api ?? ApiClient()).get(_mine));
 
   /// PUT /api/v1/me/public-profile — only the given parts change. Throws ApiException.
-  static Future<MyPublicProfile?> save({bool? isPublic, Map<String, bool>? fields, ApiClient? api}) async =>
+  static Future<MyPublicProfile?> save({bool? isPublic, Map<String, bool>? fields, bool? landingCard, ApiClient? api}) async =>
       MyPublicProfile.fromJson(await (api ?? ApiClient()).put(_mine, body: {
         'is_public': ?isPublic,
         'fields': ?fields,
+        'landing_card': ?landingCard,
       }));
 }
