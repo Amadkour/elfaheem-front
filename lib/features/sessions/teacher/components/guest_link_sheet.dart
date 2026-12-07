@@ -1,6 +1,6 @@
 // lib/features/sessions/teacher/components/guest_link_sheet.dart
 //
-// "Guest link" for a live session (teacher side). One public link per session: anyone who has it joins the
+// "Guest link" for a live session (teacher side, Tea1Course.dc.html?screen=guest). One public link per session: anyone who has it joins the
 // room by typing a name (and the link's PIN, when one is set), with or without mic & camera, up to an optional cap.
 //
 //   showGuestLinkSheet(context, sessionId: …)   → the sheet (loads GET …/guest-link; create / copy / share / QR /
@@ -20,7 +20,12 @@ import 'package:share_plus/share_plus.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart';
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_rules.dart' show clParseInt;
 import 'package:flutter_education_app/features/guest/guest_live_api.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 
 /// Kill-switch id of the whole feature (teacher action + sheet).
 const String kGuestLinkFeatureKey = 'live.guest_link';
@@ -52,11 +57,10 @@ class _GuestLinkSheetState extends State<GuestLinkSheet> {
   bool _canPublish = false;
   final _maxCtrl = TextEditingController();
   final _pinCtrl = TextEditingController();
-  bool _editing = false;
+  bool _pinEditing = false;
   bool _showQr = false;
 
   // "Guests joined" list.
-  bool _joinsOpen = false;
   bool _joinsLoading = false;
   String? _joinsError;
   List<GuestJoinRecord> _joins = const [];
@@ -91,6 +95,7 @@ class _GuestLinkSheetState extends State<GuestLinkSheet> {
       if (!mounted) return;
       _syncDraft(l);
       setState(() => _link = l);
+      if (l != null) unawaited(_loadJoins());
     } catch (e) {
       if (mounted) setState(() => _error = guestLiveErrorText(e));
     } finally {
@@ -124,7 +129,7 @@ class _GuestLinkSheetState extends State<GuestLinkSheet> {
       _syncDraft(l);
       setState(() {
         _link = l;
-        _editing = false;
+        _pinEditing = false;
       });
       appToast(clearPin
           ? 'guest_link_pin_removed'.tr
@@ -162,9 +167,8 @@ class _GuestLinkSheetState extends State<GuestLinkSheet> {
       _syncDraft(null);
       setState(() {
         _link = null;
-        _editing = false;
+        _pinEditing = false;
         _showQr = false;
-        _joinsOpen = false;
         _joins = const [];
         _joinsTotal = 0;
       });
@@ -195,11 +199,6 @@ class _GuestLinkSheetState extends State<GuestLinkSheet> {
   }
 
   // ── Guests joined ─────────────────────────────────────────────────────────
-  void _toggleJoins() {
-    setState(() => _joinsOpen = !_joinsOpen);
-    if (_joinsOpen && _joins.isEmpty && !_joinsLoading) unawaited(_loadJoins());
-  }
-
   Future<void> _loadJoins() async {
     if (_joinsLoading) return;
     setState(() {
@@ -229,9 +228,9 @@ class _GuestLinkSheetState extends State<GuestLinkSheet> {
         canPublish: _canPublish,
         maxGuestsController: _maxCtrl,
         pinController: _pinCtrl,
-        editing: _editing,
+        subtitle: widget.sessionName,
+        pinEditing: _pinEditing,
         showQr: _showQr,
-        joinsOpen: _joinsOpen,
         joinsLoading: _joinsLoading,
         joinsError: _joinsError,
         joins: _joins,
@@ -242,15 +241,14 @@ class _GuestLinkSheetState extends State<GuestLinkSheet> {
         onCopy: _copy,
         onShare: _share,
         onToggleQr: () => setState(() => _showQr = !_showQr),
-        onToggleSettings: () => setState(() {
-          _editing = !_editing;
-          if (!_editing) _syncDraft(_link); // cancelled: drop the draft
+        onEditPin: () => setState(() {
+          _pinEditing = !_pinEditing;
+          _pinCtrl.clear();
         }),
         onSaveSettings: () => _save(rotate: false),
         onRemovePin: _removePin,
         onRotate: _rotate,
         onRevoke: _revoke,
-        onToggleJoins: _toggleJoins,
         onRefreshJoins: _loadJoins,
       );
 }
@@ -259,6 +257,8 @@ class _GuestLinkSheetState extends State<GuestLinkSheet> {
 // Body (pure layout)
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// The sheet from plain values (Tea1Course "guest"): the link with copy · share · QR, its settings (mic and camera,
+/// the cap, the PIN), the guests who joined, and New link / Revoke at the bottom.
 class GuestLinkBody extends StatelessWidget {
   const GuestLinkBody({
     super.key,
@@ -269,7 +269,6 @@ class GuestLinkBody extends StatelessWidget {
     required this.canPublish,
     required this.maxGuestsController,
     required this.pinController,
-    required this.editing,
     required this.showQr,
     required this.onRetry,
     required this.onCanPublishChanged,
@@ -277,14 +276,14 @@ class GuestLinkBody extends StatelessWidget {
     required this.onCopy,
     required this.onShare,
     required this.onToggleQr,
-    required this.onToggleSettings,
+    required this.onEditPin,
     required this.onSaveSettings,
     required this.onRemovePin,
     required this.onRotate,
     required this.onRevoke,
-    required this.onToggleJoins,
     required this.onRefreshJoins,
-    this.joinsOpen = false,
+    this.subtitle,
+    this.pinEditing = false,
     this.joinsLoading = false,
     this.joinsError,
     this.joins = const [],
@@ -295,22 +294,24 @@ class GuestLinkBody extends StatelessWidget {
   final bool busy;
   final String? error;
 
+  /// The session's name under the title.
+  final String? subtitle;
+
   /// Null → no link yet: the create form is shown.
   final GuestLink? link;
 
-  /// Draft options (create form / settings panel).
+  /// Draft options (the create form and the settings of a link); Save shows once they differ from the link's.
   final bool canPublish;
   final TextEditingController maxGuestsController;
 
   /// New PIN draft; empty keeps the current PIN (if any).
   final TextEditingController pinController;
 
-  /// Settings panel open under an existing link.
-  final bool editing;
+  /// The link has a PIN and a new one is being typed (the server never sends the PIN back).
+  final bool pinEditing;
   final bool showQr;
 
-  /// "Guests joined" section.
-  final bool joinsOpen;
+  /// The guests who joined.
   final bool joinsLoading;
   final String? joinsError;
   final List<GuestJoinRecord> joins;
@@ -322,27 +323,71 @@ class GuestLinkBody extends StatelessWidget {
   final VoidCallback onCopy;
   final VoidCallback onShare;
   final VoidCallback onToggleQr;
-  final VoidCallback onToggleSettings;
+  final VoidCallback onEditPin;
   final VoidCallback onSaveSettings;
   final VoidCallback onRemovePin;
   final VoidCallback onRotate;
   final VoidCallback onRevoke;
-  final VoidCallback onToggleJoins;
   final VoidCallback onRefreshJoins;
+
+  /// The loading skeleton's height (three rows).
+  static const double _skeletonH = 240;
+
+  /// The QR code's side: big enough for a phone across a classroom table.
+  static const double _qrSide = 200;
+
+  bool get _ready => !loading && error == null;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      AppSheetHeader('guest_link_title'.tr),
-      Flexible(
-        child: SingleChildScrollView(
-          padding: AppSheetContent.padding,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('guest_link_intro'.tr, style: AppType.body(context)),
-            const SizedBox(height: AppSpace.md),
+    final l = link;
+    return T2Scope(
+      child: Builder(
+        builder: (context) => ClSheet(
+          title: 'guest_link_title'.tr,
+          subtitle: subtitle,
+          evenFooter: true,
+          footer: !_ready
+              ? const []
+              : l == null
+                  ? [
+                      AppButton.primary(
+                        label: 'guest_link_create'.tr,
+                        icon: Icons.add_rounded,
+                        size: AppButtonSize.lg,
+                        busy: busy,
+                        expand: true,
+                        onPressed: onCreate,
+                      ),
+                    ]
+                  : [
+                      AppButton.secondary(
+                        key: const ValueKey('guest_link.rotate'),
+                        label: 'guest_link_new'.tr,
+                        icon: Icons.autorenew_rounded,
+                        size: AppButtonSize.lg,
+                        expand: true,
+                        onPressed: busy ? null : onRotate,
+                      ),
+                      AppButton.danger(
+                        key: const ValueKey('guest_link.revoke'),
+                        label: 'guest_link_revoke'.tr,
+                        icon: Icons.close_rounded,
+                        dangerOutline: true,
+                        size: AppButtonSize.lg,
+                        expand: true,
+                        onPressed: busy ? null : onRevoke,
+                      ),
+                    ],
+          children: [
+            Text(
+              t('أي شخص لديه هذا الرابط يمكنه دخول الحصة المباشرة بكتابة اسمه، دون حساب.',
+                  'Anyone with this link can enter the live session by typing a name, without an account.'),
+              style: AppType.body(context).copyWith(color: c.textMedium),
+            ),
+            AppSpace.gapMd,
             if (loading)
-              // The skeleton is a ListView: it needs a height inside this scroll view.
               const SizedBox(height: _skeletonH, child: AppListSkeleton(items: 3, withAvatar: false, padding: EdgeInsets.zero))
             else if (error != null)
               AppBanner(
@@ -357,191 +402,48 @@ class GuestLinkBody extends StatelessWidget {
                   icon: Icon(Icons.refresh_rounded, color: c.danger),
                 ),
               )
-            else if (link == null)
-              _createForm(context)
+            else if (l == null)
+              KeyedSubtree(key: const ValueKey('guest_link.create'), child: _settings(context))
             else
-              _present(context, link!),
+              ..._present(context, l),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _present(BuildContext context, GuestLink l) {
+    final c = context.colors;
+    return [
+      Container(
+        key: const ValueKey('guest_link.present'),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+        decoration: BoxDecoration(
+          color: c.kit.well,
+          borderRadius: AppRadius.controlAll,
+          border: Border.all(color: c.kit.line, width: AppBorder.strong),
+        ),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Row(children: [
+            AppSpace.gapXs,
+            Expanded(
+              child: Text(
+                l.url.replaceFirst(RegExp('^https?://'), ''),
+                key: const ValueKey('guest_link.url'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.bodyStrong(context).copyWith(color: AppAreaScope.of(context).ink),
+              ),
+            ),
+            ClBoxButton(key: const ValueKey('guest_link.copy'), icon: Icons.copy_rounded, tooltip: 'guest_link_copy'.tr, onTap: busy ? null : onCopy),
+            ClBoxButton(key: const ValueKey('guest_link.share'), icon: Icons.share_outlined, tooltip: 'guest_link_share'.tr, onTap: busy ? null : onShare),
+            ClBoxButton(key: const ValueKey('guest_link.qr'), icon: Icons.qr_code_2_rounded, tooltip: 'guest_link_qr'.tr, onTap: busy ? null : onToggleQr),
           ]),
         ),
       ),
-    ]);
-  }
-
-  /// The loading skeleton's height (three rows).
-  static const double _skeletonH = 240;
-
-  /// The QR code's side: big enough for a phone across a classroom table.
-  static const double _qrSide = 200;
-
-  // ── Options (shared by the create form and the settings panel) ───────────
-  Widget _options(BuildContext context, {bool hasPin = false}) {
-    final c = context.colors;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppSwitchTile(
-        key: const ValueKey('guest_link.can_publish'),
-        title: 'guest_link_can_publish'.tr,
-        subtitle: 'guest_link_can_publish_sub'.tr,
-        icon: Icons.mic_rounded,
-        value: canPublish,
-        onChanged: busy ? null : onCanPublishChanged,
-      ),
-      const SizedBox(height: AppSpace.xs),
-      AppNumberField(
-        controller: maxGuestsController,
-        label: 'guest_link_max'.tr,
-        hint: 'guest_link_max_hint'.tr,
-        min: 1,
-      ),
-      const SizedBox(height: AppSpace.md),
-      AppField(
-        key: const ValueKey('guest_link.pin'),
-        controller: pinController,
-        label: hasPin ? 'guest_link_pin_change'.tr : 'guest_link_pin'.tr,
-        hint: 'guest_link_pin_hint'.tr,
-        icon: Icons.pin_rounded,
-        keyboard: TextInputType.number,
-        ltr: true,
-        helper: hasPin ? null : 'guest_link_pin_sub'.tr,
-        onChanged: (v) => _digitsOnly(pinController, v, max: 8),
-      ),
-      if (hasPin)
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppPill(
-            key: const ValueKey('guest_link.pin_remove'),
-            icon: Icons.lock_open_rounded,
-            label: 'guest_link_pin_remove'.tr,
-            onTap: busy ? null : onRemovePin,
-            color: c.warning,
-          ),
-        ),
-    ]);
-  }
-
-  /// Keeps a controller to digits only, [max] long.
-  static void _digitsOnly(TextEditingController ctrl, String v, {required int max}) {
-    var d = v.replaceAll(RegExp(r'[^0-9]'), '');
-    if (d.length > max) d = d.substring(0, max);
-    if (d == v) return;
-    ctrl.value = TextEditingValue(text: d, selection: TextSelection.collapsed(offset: d.length));
-  }
-
-  // ── No link yet ───────────────────────────────────────────────────────────
-  Widget _createForm(BuildContext context) => Column(
-        key: const ValueKey('guest_link.create'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _options(context),
-          const SizedBox(height: AppSpace.lg),
-          AppButton.primary(
-            label: 'guest_link_create'.tr,
-            icon: Icons.add_link_rounded,
-            busy: busy,
-            expand: true,
-            onPressed: onCreate,
-          ),
-        ],
-      );
-
-  // ── Link present ──────────────────────────────────────────────────────────
-  Widget _present(BuildContext context, GuestLink l) {
-    final c = context.colors;
-    final cap = l.maxGuests == null ? '∞' : '${l.maxGuests}';
-    // a pill's ink: the primary while its panel is open, the quiet ink otherwise
-    Color? open(bool on) => on ? c.primary : c.textMedium;
-    return Column(key: const ValueKey('guest_link.present'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      // the sheet's one memorable thing: the link itself, on a sky (information) block
-      AppBlock(
-        tone: AppBlockTone.sky,
-        padding: const EdgeInsets.all(AppSpace.md),
-        child: Builder(builder: (context) {
-          final b = AppBlock.colorsOf(context);
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Expanded(
-                child: SelectableText(
-                  l.url,
-                  key: const ValueKey('guest_link.url'),
-                  textDirection: TextDirection.ltr,
-                  maxLines: 3,
-                  style: AppType.row(context).copyWith(color: b.ink, fontWeight: FontWeight.w700),
-                ),
-              ),
-              const SizedBox(width: AppSpace.xs),
-              AppIconButton(
-                key: const ValueKey('guest_link.copy'),
-                icon: Icons.copy_rounded,
-                tooltip: 'guest_link_copy'.tr,
-                onPressed: busy ? null : onCopy,
-              ),
-              AppIconButton(
-                key: const ValueKey('guest_link.share'),
-                icon: Icons.ios_share_rounded,
-                tooltip: 'guest_link_share'.tr,
-                onPressed: busy ? null : onShare,
-              ),
-              AppIconButton(
-                key: const ValueKey('guest_link.qr'),
-                icon: Icons.qr_code_2_rounded,
-                tooltip: 'guest_link_qr'.tr,
-                onPressed: busy ? null : onToggleQr,
-              ),
-            ]),
-            if (l.hasPin) ...[
-              const SizedBox(height: AppSpace.xs),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: AppStatusBadge(
-                  key: const ValueKey('guest_link.pin_chip'),
-                  label: 'guest_link_pin_set'.tr,
-                  icon: Icons.lock_rounded,
-                  tone: AppTone.warning,
-                ),
-              ),
-            ],
-          ]);
-        }),
-      ),
-      const SizedBox(height: AppSpace.sm),
-
-      // what the link is now: joined / cap · mode · created
-      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        AppStatusBadge(
-          label: '${'guest_link_joined'.tr}: ${l.guestsJoined} / $cap',
-          icon: Icons.people_alt_rounded,
-        ),
-        AppStatusBadge(
-          label: (l.canPublish ? 'guest_link_mode_publish' : 'guest_link_mode_listen').tr,
-          icon: l.canPublish ? Icons.mic_rounded : Icons.hearing_rounded,
-        ),
-        if (l.createdAt != null)
-          AppStatusBadge(
-            label: '${'guest_link_created'.tr}: ${AppTime.dateTime(l.createdAt!)}',
-            icon: Icons.schedule_rounded,
-          ),
-      ]),
-      const SizedBox(height: AppSpace.md),
-
-      // the rest, quieter
-      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        AppPill(
-          key: const ValueKey('guest_link.settings'),
-          icon: Icons.tune_rounded,
-          label: 'settings'.tr,
-          onTap: busy ? null : onToggleSettings,
-          color: open(editing),
-        ),
-        AppPill(
-          key: const ValueKey('guest_link.joins'),
-          icon: Icons.groups_rounded,
-          label: 'guest_link_joins'.tr,
-          onTap: busy ? null : onToggleJoins,
-          color: open(joinsOpen),
-        ),
-      ]),
-
       if (showQr) ...[
-        const SizedBox(height: AppSpace.md),
+        AppSpace.gapMd,
         Center(
           child: Container(
             key: const ValueKey('guest_link.qr_image'),
@@ -550,62 +452,209 @@ class GuestLinkBody extends StatelessWidget {
               // a QR code needs pure white behind it to scan reliably, in dark mode too
               color: Colors.white,
               borderRadius: AppRadius.cardAll,
-              border: Border.all(color: c.divider, width: AppBorder.hairline),
+              border: Border.all(color: c.kit.line, width: AppBorder.hairline),
             ),
             child: QrImageView(data: l.url, version: QrVersions.auto, size: _qrSide, backgroundColor: Colors.white),
           ),
         ),
       ],
+      AppSpace.gapMd,
+      _settings(context, l: l),
+      AppSpace.gapMd,
+      _GuestJoins(
+        loading: joinsLoading,
+        error: joinsError,
+        items: joins,
+        total: joinsTotal,
+        listen: !l.canPublish,
+        onRefresh: onRefreshJoins,
+      ),
+      if (l.createdAt != null) ...[
+        AppSpace.gapSm,
+        Text('${'guest_link_created'.tr}: ${AppTime.dateTime(l.createdAt!)}', style: AppType.meta(context).copyWith(color: c.textLight)),
+      ],
+    ];
+  }
 
-      if (editing) ...[
-        const SizedBox(height: AppSpace.md),
-        AppCard(
-          child: Column(key: const ValueKey('guest_link.settings_panel'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('settings'.tr, style: AppType.section(context)),
-            const SizedBox(height: AppSpace.sm),
-            _options(context, hasPin: l.hasPin),
-            const SizedBox(height: AppSpace.md),
-            AppButton.primary(label: 'save'.tr, icon: Icons.check_rounded, busy: busy, expand: true, onPressed: onSaveSettings),
+  int get _max => clParseInt(maxGuestsController.text) ?? 0;
+
+  bool _dirty(GuestLink l) => canPublish != l.canPublish || _max != (l.maxGuests ?? 0) || pinController.text.trim().isNotEmpty;
+
+  Widget _settings(BuildContext context, {GuestLink? l}) => ListenableBuilder(
+        listenable: Listenable.merge([maxGuestsController, pinController]),
+        builder: (context, _) {
+          final hasPin = l?.hasPin ?? false;
+          final kept = hasPin && !pinEditing;
+          return Column(key: const ValueKey('guest_link.settings_panel'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            ClSettingsBox(children: [
+              ClToggleRow(
+                key: const ValueKey('guest_link.can_publish'),
+                title: 'guest_link_can_publish'.tr,
+                subtitle: t('عند الإيقاف يشاهدون ويستمعون فقط', 'When off they only watch and listen'),
+                value: canPublish,
+                onChanged: busy ? null : onCanPublishChanged,
+              ),
+              ClSettingRow(
+                title: t('أقصى عدد للضيوف', 'Most guests'),
+                subtitle: 't1_cp_optional'.tr,
+                trailing: ClStepper(
+                  key: const ValueKey('guest_link.max'),
+                  value: _max,
+                  step: _max >= 10 ? 5 : 1,
+                  text: _max == 0 ? t('بلا حد', 'No limit') : appNumber(_max),
+                  label: t('أقصى عدد للضيوف', 'Most guests'),
+                  onChanged: busy ? null : (v) => maxGuestsController.text = v <= 0 ? '' : '$v',
+                ),
+              ),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                ClSettingRow(
+                  title: t('رمز الدخول (PIN)', 'Entry code (PIN)'),
+                  subtitle: t('من ${appNumber(4)} إلى ${appNumber(8)} أرقام، اختياري', '4 to 8 digits, optional'),
+                  trailing: kept
+                      ? const _PinBoxes(key: ValueKey('guest_link.pin_chip'), text: '••••')
+                      : _PinInput(key: const ValueKey('guest_link.pin'), controller: pinController, enabled: !busy),
+                ),
+                if (hasPin)
+                  Wrap(spacing: AppSpace.md, children: [
+                    ClLink(
+                      key: const ValueKey('guest_link.pin_change'),
+                      label: pinEditing ? t('الإبقاء على الرمز الحالي', 'Keep the current code') : t('تغيير الرمز', 'Change the code'),
+                      onPressed: busy ? null : onEditPin,
+                    ),
+                    ClLink(
+                      key: const ValueKey('guest_link.pin_remove'),
+                      label: t('إزالة الرمز', 'Remove the code'),
+                      danger: true,
+                      onPressed: busy ? null : onRemovePin,
+                    ),
+                  ]),
+              ]),
+            ]),
+            if (l != null && _dirty(l)) ...[
+              AppSpace.gapSm,
+              AppButton.primary(
+                key: const ValueKey('guest_link.save'),
+                label: 'save'.tr,
+                icon: Icons.check_rounded,
+                busy: busy,
+                expand: true,
+                onPressed: onSaveSettings,
+              ),
+            ],
+          ]);
+        },
+      );
+}
+
+/// The PIN's digit boxes.
+class _PinBoxes extends StatelessWidget {
+  const _PinBoxes({super.key, required this.text, this.active});
+
+  final String text;
+
+  /// The box being typed into, null while the field is not focused.
+  final int? active;
+
+  static const double _w = 42, _h = 48;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final digits = text.characters.toList();
+    final n = active != null && digits.length >= 4 && digits.length < 8 ? digits.length + 1 : (digits.length < 4 ? 4 : digits.length);
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 0; i < n; i++) ...[
+          if (i > 0) const SizedBox(width: AppSpace.xs - 2),
+          Container(
+            width: _w,
+            height: _h,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.cardBg,
+              borderRadius: AppRadius.chipAll,
+              border: Border.all(color: i == active ? set.mark : Color.lerp(set.tint, set.mark, .25)!, width: i == active ? AppBorder.focus : AppBorder.strong),
+            ),
+            child: Text(i < digits.length ? appDigits(digits[i]) : '',
+                textScaler: TextScaler.noScaling, style: AppType.section(context).copyWith(fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+/// The boxes as a field: 4 to 8 digits.
+class _PinInput extends StatefulWidget {
+  const _PinInput({super.key, required this.controller, required this.enabled});
+
+  final TextEditingController controller;
+  final bool enabled;
+
+  @override
+  State<_PinInput> createState() => _PinInputState();
+}
+
+class _PinInputState extends State<_PinInput> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([_focus, widget.controller]),
+        builder: (context, _) => ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 216),
+          child: Stack(children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ExcludeSemantics(
+                child: _PinBoxes(text: widget.controller.text, active: _focus.hasFocus ? widget.controller.text.length : null),
+              ),
+            ),
+            Positioned.fill(
+              child: Opacity(
+                opacity: 0,
+                alwaysIncludeSemantics: true,
+                child: Semantics(
+                  label: t('رمز الدخول', 'Entry code'),
+                  child: TextField(
+                    controller: widget.controller,
+                    focusNode: _focus,
+                    enabled: widget.enabled,
+                    keyboardType: TextInputType.number,
+                    textDirection: TextDirection.ltr,
+                    expands: true,
+                    maxLines: null,
+                    decoration: const InputDecoration(border: InputBorder.none),
+                    onChanged: (v) => GuestLinkDigits.keep(widget.controller, v, max: 8),
+                  ),
+                ),
+              ),
+            ),
           ]),
         ),
-      ],
+      );
+}
 
-      if (joinsOpen) ...[
-        const SizedBox(height: AppSpace.md),
-        _JoinsPanel(
-          loading: joinsLoading,
-          error: joinsError,
-          items: joins,
-          total: joinsTotal,
-          onRefresh: onRefreshJoins,
-        ),
-      ],
-
-      // Cancel the link (danger outline) and make a new one, side by side
-      const SizedBox(height: AppSpace.lg),
-      Row(children: [
-        Expanded(
-          child: AppButton.danger(
-            key: const ValueKey('guest_link.revoke'),
-            label: 'guest_link_revoke'.tr,
-            icon: Icons.close_rounded,
-            dangerOutline: true,
-            expand: true,
-            onPressed: busy ? null : onRevoke,
-          ),
-        ),
-        const SizedBox(width: AppSpace.xs),
-        Expanded(
-          child: AppButton.secondary(
-            key: const ValueKey('guest_link.rotate'),
-            label: 'guest_link_new'.tr,
-            icon: Icons.autorenew_rounded,
-            expand: true,
-            onPressed: busy ? null : onRotate,
-          ),
-        ),
-      ]),
-    ]);
+/// Keeps a controller to digits only.
+abstract final class GuestLinkDigits {
+  static void keep(TextEditingController ctrl, String v, {required int max}) {
+    final b = StringBuffer();
+    for (final r in v.runes) {
+      if (r >= 0x660 && r <= 0x669) b.writeCharCode(r - 0x660 + 0x30);
+      if (r >= 0x30 && r <= 0x39) b.writeCharCode(r);
+    }
+    var d = b.toString();
+    if (d.length > max) d = d.substring(0, max);
+    if (d == v) return;
+    ctrl.value = TextEditingValue(text: d, selection: TextSelection.collapsed(offset: d.length));
   }
 }
 
@@ -613,98 +662,64 @@ class GuestLinkBody extends StatelessWidget {
 // Guests joined
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _JoinsPanel extends StatelessWidget {
-  const _JoinsPanel({required this.loading, required this.error, required this.items, required this.total, required this.onRefresh});
+class _GuestJoins extends StatelessWidget {
+  const _GuestJoins({required this.loading, required this.error, required this.items, required this.total, required this.listen, required this.onRefresh});
 
   final bool loading;
   final String? error;
   final List<GuestJoinRecord> items;
   final int total;
+
+  /// Guests of this link only watch and listen.
+  final bool listen;
   final VoidCallback onRefresh;
 
-  /// The panel's skeleton height (three rows).
-  static const double _skeletonH = 160;
+  /// The panel's skeleton height (two rows).
+  static const double _skeletonH = 140;
 
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final count = total > items.length ? total : items.length;
-    return AppCard(
-      child: Column(key: const ValueKey('guest_link.joins_panel'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Text.rich(
-              TextSpan(children: [
-                TextSpan(text: 'guest_link_joins'.tr, style: AppType.section(context)),
-                TextSpan(text: '  $count', style: AppType.meta(context)),
-              ]),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          IconButton(
-            key: const ValueKey('guest_link.joins_refresh'),
-            tooltip: 'refresh'.tr,
-            constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-            onPressed: loading ? null : onRefresh,
-            icon: loading
-                ? const SizedBox(
-                    width: AppIconSize.sm,
-                    height: AppIconSize.sm,
-                    child: CircularProgressIndicator(strokeWidth: AppBorder.focus),
-                  )
-                : Icon(Icons.refresh_rounded, size: AppIconSize.md, color: c.textMedium),
-          ),
-        ]),
-        if (loading && items.isEmpty)
-          const SizedBox(height: _skeletonH, child: AppListSkeleton(items: 3, withAvatar: true, padding: EdgeInsets.zero))
-        else if (error != null)
-          AppBanner(icon: Icons.wifi_off_rounded, text: error!, color: c.danger)
-        else if (items.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-            child: Text('guest_link_joins_empty'.tr, textAlign: TextAlign.center, style: AppType.meta(context)),
-          )
-        else
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
-            _JoinRow(items[i]),
-          ],
-      ]),
-    );
+  static String _when(DateTime d) {
+    final day = AppTime.date(d);
+    return day == AppTime.date(DateTime.now().toUtc()) ? AppTime.time(d) : '${AppTime.date(d, pattern: 'd MMMM')}${t('، ', ', ')}${AppTime.time(d)}';
   }
-}
-
-class _JoinRow extends StatelessWidget {
-  const _JoinRow(this.r);
-
-  final GuestJoinRecord r;
-
-  /// The avatar's side in a dense row.
-  static const double _avatar = 36;
 
   @override
   Widget build(BuildContext context) {
-    final name = r.name.trim().isEmpty ? 'guest_live_title'.tr : r.name.trim();
-    final when = r.joinedAt == null ? '' : AppTime.dateTime(r.joinedAt!);
-    final meta = AppType.meta(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AppAvatar(name: name, size: _avatar),
-        const SizedBox(width: AppSpace.sm),
+    final count = total > items.length ? total : items.length;
+    return Column(key: const ValueKey('guest_link.joins_panel'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
-            const SizedBox(height: AppSpace.xxs / 2),
-            Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs / 2, children: [
-              if (when.isNotEmpty) Text(when, style: meta),
-              if (r.ipMasked != null)
-                Text(r.ipMasked!, textDirection: TextDirection.ltr, style: meta.copyWith(color: context.colors.textLight)),
-            ]),
-          ]),
+          child: Text('${'guest_link_joins'.tr} (${appNumber(count)})',
+              style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: context.colors.textDark)),
+        ),
+        ClBoxButton(
+          key: const ValueKey('guest_link.joins_refresh'),
+          icon: Icons.refresh_rounded,
+          tooltip: 'refresh'.tr,
+          onTap: loading ? null : onRefresh,
         ),
       ]),
-    );
+      if (loading && items.isEmpty)
+        const SizedBox(height: _skeletonH, child: AppListSkeleton(items: 2, withAvatar: true, padding: EdgeInsets.zero))
+      else if (error != null)
+        AppBanner(icon: Icons.wifi_off_rounded, text: error!, color: context.colors.danger)
+      else if (items.isEmpty)
+        Text('guest_link_joins_empty'.tr, style: AppType.meta(context))
+      else
+        for (final (i, r) in items.indexed) ...[
+          if (i > 0) AppSpace.gapSm,
+          Builder(builder: (context) {
+            final name = r.name.trim().isEmpty ? 'guest_live_title'.tr : r.name.trim();
+            return ClBoxRow(
+              lead: AppAvatar(name: name, size: ClBoxButton.side),
+              title: name,
+              subtitle: [
+                if (r.joinedAt != null) t('دخل ${_when(r.joinedAt!)}', 'Joined ${_when(r.joinedAt!)}'),
+                if (r.ipMasked != null) '‎${r.ipMasked}‎',
+              ].join(t('، ', ', ')),
+              trailing: [if (listen) ClQuietTag(t('مستمع', 'Listener'))],
+            );
+          }),
+        ],
+    ]);
   }
 }

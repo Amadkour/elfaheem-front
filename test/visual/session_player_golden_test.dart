@@ -309,7 +309,7 @@ void main() {
               Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 480),
-                  child: AddMaterialSheet(sessionId: 4, isWide: !phone),
+                  child: AddMaterialSheet(sessionId: 4),
                 ),
               ),
             ]),

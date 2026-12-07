@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppOdometer;
 import 'package:provider/provider.dart';
@@ -34,7 +35,7 @@ import 'package:flutter_education_app/features/courses/course_profile/course_pro
 import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart';
 
 const _base = '/api/v1/course-profile';
-String _pct(dynamic v) => v is num ? '${v.round()}%' : '—';
+String _pct(dynamic v) => v is num ? appPercent(v.round()) : '—';
 double? _num(dynamic v) => v is num ? v.toDouble() : null;
 Map<String, dynamic> _map(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 
@@ -664,6 +665,35 @@ class _MaterialTile extends StatelessWidget {
 //  Attendance
 // ═════════════════════════════════════════════════════════════════════════════
 
+/// The attendance table as a file (the Export Studio): one row per student, the most absent first.
+Future<void> cpExportAttendance(BuildContext context, CourseProfile profile, CpAttendance a) async {
+  await showAppExportSheet(
+    context,
+    bilingualExport(() => AppTableExport(
+      id: 'course_profile.attendance',
+      title: t('الحضور', 'Attendance'),
+      subtitle: profile.name(AppConfig.lang == 'ar'),
+      columns: [
+        AppExportColumn('name', t('الطالب', 'Student'), locked: true),
+        AppExportColumn('attended', t('حضر', 'Attended'), type: AppColType.integer),
+        AppExportColumn('expected', t('المطلوب', 'Expected'), type: AppColType.integer),
+        AppExportColumn('absent', t('غاب', 'Absent'), type: AppColType.integer),
+        AppExportColumn('absence_pct', t('نسبة الغياب %', 'Absence %'), type: AppColType.number),
+      ],
+      rows: [
+        for (final r in a.byRisk)
+          {
+            'name': _map(r['user'])['name'] ?? '',
+            'attended': r['attended'],
+            'expected': r['expected'],
+            'absent': r['absent'],
+            'absence_pct': r['absence_pct'],
+          }
+      ],
+    )),
+  );
+}
+
 class CpAttendanceTab extends StatefulWidget {
   const CpAttendanceTab({super.key, required this.profile, this.initial, this.onChanged});
   final CourseProfile profile;
@@ -708,34 +738,7 @@ class _CpAttendanceTabState extends State<CpAttendanceTab> {
     await widget.onChanged?.call();
   }
 
-  Future<void> _export() async {
-    final a = _a!;
-    await showAppExportSheet(
-      context,
-      bilingualExport(() => AppTableExport(
-        id: 'course_profile.attendance',
-        title: t('الحضور', 'Attendance'),
-        subtitle: widget.profile.name(AppConfig.lang == 'ar'),
-        columns: [
-          AppExportColumn('name', t('الطالب', 'Student'), locked: true),
-          AppExportColumn('attended', t('حضر', 'Attended'), type: AppColType.integer),
-          AppExportColumn('expected', t('المطلوب', 'Expected'), type: AppColType.integer),
-          AppExportColumn('absent', t('غاب', 'Absent'), type: AppColType.integer),
-          AppExportColumn('absence_pct', t('نسبة الغياب %', 'Absence %'), type: AppColType.number),
-        ],
-        rows: [
-          for (final r in a.byRisk)
-            {
-              'name': _map(r['user'])['name'] ?? '',
-              'attended': r['attended'],
-              'expected': r['expected'],
-              'absent': r['absent'],
-              'absence_pct': r['absence_pct'],
-            }
-        ],
-      )),
-    );
-  }
+  Future<void> _export() => cpExportAttendance(context, widget.profile, _a!);
 
   @override
   Widget build(BuildContext context) {
@@ -749,29 +752,30 @@ class _CpAttendanceTabState extends State<CpAttendanceTab> {
     final p = widget.profile;
     final staff = p.isStaff;
     final sessions = a.filtered(_track);
-    final head = Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+    final head = Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
       if (staff) ...[
-        AppChoiceChip(label: t('الحصص', 'Classes'), selected: _view == 'sessions', onTap: () => setState(() => _view = 'sessions')),
-        AppChoiceChip(label: t('الطلاب', 'Students'), selected: _view == 'students', onTap: () => setState(() => _view = 'students')),
+        ClFilterChip(label: t('الحصص', 'Classes'), selected: _view == 'sessions', onTap: () => setState(() => _view = 'sessions')),
+        ClFilterChip(label: t('الطلاب', 'Students'), selected: _view == 'students', onTap: () => setState(() => _view = 'students')),
       ],
       if (_view == 'sessions' && p.hasSections) ...[
         for (final k in const ['all', 'lecture', 'section'])
-          AppChoiceChip(
+          ClFilterChip(
               label: switch (k) { 'lecture' => t('محاضرات', 'Lectures'), 'section' => t('سكاشن', 'Sections'), _ => t('الكل', 'All') },
               selected: _track == k,
               onTap: () => setState(() => _track = k)),
       ],
-      if (staff && a.students.isNotEmpty) AppPill(icon: Icons.ios_share_rounded, label: t('تصدير', 'Export'), onTap: _export),
+      if (staff && a.students.isNotEmpty) ClFilterChip(icon: Icons.file_download_outlined, label: t('تصدير', 'Export'), selected: false, onTap: _export),
       if (staff && p.caps.anyAttend && !p.readOnly && !p.closed)
-        AppPill(
-            icon: Icons.fact_check_rounded,
+        ClFilterChip(
+            icon: Icons.checklist_rounded,
             label: t('تسجيل يدوي', 'Mark by hand'),
+            selected: false,
             onTap: () => showCpManualAttendance(context, p, onChanged: _afterMark)),
     ]);
     final summary = Wrap(spacing: 8, runSpacing: 8, children: [
-      AppStatChip(icon: Icons.event_available_rounded, value: '${a.held}', label: t('عُقدت', 'Held'), color: c.success),
+      AppStatChip(icon: Icons.event_available_rounded, value: appNumber(a.held), label: t('عُقدت', 'Held'), color: c.success),
       if (staff)
-        AppStatChip(icon: Icons.event_busy_rounded, value: '${a.missedByStaff}', label: t('لم تُعقد', 'Not held'), color: c.danger),
+        AppStatChip(icon: Icons.event_busy_rounded, value: appNumber(a.missedByStaff), label: t('لم تُعقد', 'Not held'), color: c.danger),
       if (!staff && a.students.isNotEmpty)
         AppStatChip(
             icon: Icons.person_off_rounded,
@@ -802,7 +806,7 @@ class _CpAttendanceTabState extends State<CpAttendanceTab> {
             ),
             const SizedBox(width: AppSpace.sm),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('${r['attended']}/${r['expected']}', style: appText(13, w: FontWeight.w800, c: c.textDark)),
+              Text(appDigits('${r['attended']}/${r['expected']}'), style: appText(13, w: FontWeight.w800, c: c.textDark)),
               Text(t('غياب ${_pct(abs)}', 'absent ${_pct(abs)}'), style: appText(11.5, c: appScoreColor(context, 100 - abs))),
             ]),
           ]),
@@ -827,7 +831,7 @@ class _CpAttendanceTabState extends State<CpAttendanceTab> {
               : null,
           child: Row(children: [
             Icon(s['track'] == 'section' ? Icons.science_rounded : Icons.co_present_rounded,
-                color: s['track'] == 'section' ? c.purple : c.primary),
+                color: AppAreaScope.of(context).role ? AppAreaScope.of(context).ink : (s['track'] == 'section' ? c.purple : c.primary)),
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -851,7 +855,7 @@ class _CpAttendanceTabState extends State<CpAttendanceTab> {
             else if (missed)
               AppBadgePill(t('لم تُعقد', 'Not held'), color: c.danger, icon: Icons.event_busy_rounded)
             else
-              Text('$pres/$exp', style: appText(13, w: FontWeight.w800, c: c.textDark)),
+              Text(appDigits('$pres/$exp'), style: appText(13, w: FontWeight.w800, c: c.textDark)),
           ]),
         ));
       }
@@ -1077,96 +1081,129 @@ class CpTeamTab extends StatelessWidget {
     final p = profile;
     final c = context.colors;
     final ins = p.instructor;
+    final set = AppAreaScope.of(context);
     final team = AppCard(
-      title: t('فريق الدورة', 'Course team'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (ins != null)
+        ClHead(title: t('فريق الدورة', 'Course team')),
+        if (ins != null) ...[
+          AppSpace.gapSm,
           Container(
             padding: const EdgeInsets.all(AppSpace.sm),
             decoration: BoxDecoration(
                 color: c.cardBg,
-                borderRadius: AppRadius.cardAll,
-                border: Border.all(color: c.divider, width: AppBorder.hairline)),
-            child: Row(children: [
-              AppAvatar(name: '${ins['name'] ?? ''}', url: ins['image_url']?.toString(), size: AppTouch.primary),
-              AppSpace.gapSm,
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${ins['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-                  Text(t('أستاذ الدورة، كل الصلاحيات', 'Course instructor, full access'),
-                      maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                ]),
-              ),
-              AppSpace.gapXs,
-              AppTag(t('مالك', 'Owner'), c.primary, icon: Icons.vpn_key_outlined),
-            ]),
+                borderRadius: BorderRadius.circular(AppRadius.tile),
+                border: Border.all(color: c.kit.line, width: AppBorder.strong)),
+            child: _person(context, ins, t('أستاذ الدورة، كل الصلاحيات', 'Course instructor, full access'),
+                trailing: ClTag(t('مالك', 'Owner'), set.tone, icon: Icons.vpn_key_outlined)),
           ),
+        ],
         AppSpace.gapMd,
-        Text('${t('المعيدين', 'Assistants')} (${p.assistants.length})', style: AppType.label(context)),
-        Text(t('السكاشن والمعامل افتراضيًا. امنح صلاحيات المحاضرات عند الحاجة.', 'Sections and labs by default. Grant lecture rights when needed.'),
-            style: AppType.meta(context)),
+        Text(t('المعيدون (${appNumber(p.assistants.length)})', 'Assistants (${p.assistants.length})'), style: AppType.label(context)),
         AppSpace.gapXs,
         if (p.assistants.isEmpty)
           AppEmpty(icon: Icons.person_add_alt_rounded, title: t('لا معيدين لهذه الدورة', 'No assistants for this course')),
-        for (final (i, a) in p.assistants.indexed)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.xs),
-            child: AppExpandCard(
-              expanded: i == 0,
-              header: Row(children: [
-                AppAvatar(name: '${_map(a['user'])['name'] ?? ''}', url: _map(a['user'])['image_url']?.toString(), size: AppTouch.min),
-                AppSpace.gapSm,
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${_map(a['user'])['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-                    Text(
-                        a['lecture_edit'] == true || a['lecture_attendance'] == true
-                            ? t('معيد، السكاشن والمعامل ومحاضرات بصلاحية', 'Assistant, sections, labs and some lectures')
-                            : t('معيد، السكاشن والمعامل', 'Assistant, sections and labs'),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.meta(context)),
-                  ]),
-                ),
-              ]),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.sm),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  AppSwitchTile(
-                    title: t('تعديل محتوى المحاضرات', 'Edit lecture content'),
-                    subtitle: t('رفع وتعديل وترتيب مواد المحاضرات، والإعلان لكل الطلاب',
-                        'Upload, edit and reorder lecture material, and announce to all students'),
-                    value: a['lecture_edit'] == true,
-                    onChanged: p.caps.manageStaff ? (v) => _grant(a, edit: v) : null,
-                  ),
-                  AppSwitchTile(
-                    title: t('تسجيل حضور المحاضرات (بديل)', 'Take lecture attendance (substitute)'),
-                    value: a['lecture_attendance'] == true,
-                    onChanged: p.caps.manageStaff ? (v) => _grant(a, att: v) : null,
-                  ),
-                ]),
+        for (final (i, a) in p.assistants.indexed) ...[
+          if (i > 0) AppSpace.gapXs,
+          _CpAssistant(
+            key: ValueKey('team.${_map(a['user'])['id']}'),
+            assistant: a,
+            open: i == 0,
+            onEdit: p.caps.manageStaff ? (v) => _grant(a, edit: v) : null,
+            onAttendance: p.caps.manageStaff ? (v) => _grant(a, att: v) : null,
+          ),
+        ],
+      ]),
+    );
+    return ClColumns(main: [
+      team,
+    ], side: [
+      ClNote(
+        icon: Icons.info_outline_rounded,
+        title: t('ما الذي يستطيع المعيد فعله؟', 'What can an assistant do?'),
+        text: t('يدير المعيد سكاشنه ومعامله فقط، وتصل إعلاناته إلى طلابها. امنحه صلاحيات المحاضرات عند الحاجة، وكل تعديل يُحفظ باسمه في السجل.',
+            'An assistant runs their own sections and labs, and their announcements reach those students. Grant lecture rights when needed; every edit is saved under their name in the log.'),
+      ),
+    ]);
+  }
+}
+
+/// A team member's row: the avatar, the name, what they do, and what stands at its end.
+Widget _person(BuildContext context, Map<String, dynamic> u, String meta, {Widget? trailing}) => Row(children: [
+      AppAvatar(name: '${u['name'] ?? ''}', url: u['image_url']?.toString(), size: AppTouch.min),
+      AppSpace.gapSm,
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${u['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+          Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: context.colors.textLight)),
+        ]),
+      ),
+      if (trailing != null) ...[AppSpace.gapXs, trailing],
+    ]);
+
+/// One assistant: the row opens to the rights (the open one wears the role's edge and wash).
+class _CpAssistant extends StatefulWidget {
+  const _CpAssistant({super.key, required this.assistant, required this.open, this.onEdit, this.onAttendance});
+
+  final Map<String, dynamic> assistant;
+  final bool open;
+  final ValueChanged<bool>? onEdit, onAttendance;
+
+  @override
+  State<_CpAssistant> createState() => _CpAssistantState();
+}
+
+class _CpAssistantState extends State<_CpAssistant> {
+  late bool _open = widget.open;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final a = widget.assistant;
+    final lectures = a['lecture_edit'] == true || a['lecture_attendance'] == true;
+    return Material(
+      color: _open ? Color.alphaBlend(set.tint.withValues(alpha: .3), c.cardBg) : c.cardBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        side: BorderSide(color: _open ? Color.lerp(set.tint, set.mark, .3)! : c.kit.line, width: AppBorder.strong),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(
+          button: true,
+          expanded: _open,
+          child: InkWell(
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.sm),
+              child: _person(
+                context,
+                _map(a['user']),
+                lectures ? t('معيد، السكاشن والمعامل ومحاضرات بصلاحية', 'Assistant, sections, labs and some lectures') : t('معيد، السكاشن والمعامل', 'Assistant, sections and labs'),
+                trailing: Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: AppIconSize.lg, color: c.textMedium),
               ),
             ),
           ),
+        ),
+        if (_open)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.xs),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              AppSwitchTile(
+                title: t('تعديل محتوى المحاضرات', 'Edit lecture content'),
+                subtitle: t('رفع مواد المحاضرات وتعديلها وترتيبها، والإعلان لكل الطلاب', 'Upload, edit and reorder lecture material, and announce to all students'),
+                value: a['lecture_edit'] == true,
+                onChanged: widget.onEdit,
+              ),
+              const ClDashRule(),
+              AppSwitchTile(
+                title: t('تسجيل حضور المحاضرات (بديل)', 'Take lecture attendance (substitute)'),
+                value: a['lecture_attendance'] == true,
+                onChanged: widget.onAttendance,
+              ),
+            ]),
+          ),
       ]),
-    );
-    final note = ClNote(
-      icon: Icons.info_outline_rounded,
-      title: t('وش يقدر المعيد يسوي؟', 'What can an assistant do?'),
-      text: t('كل صلاحياته تشتغل على سكاشنه بس. الإعلانات توصل لطلاب السكاشن والمعامل اللي يشرف عليها، والتعديلات تنحفظ باسمه في السجل.',
-          'Every right applies to his own sections only. Announcements reach the students of the sections and labs he supervises, and edits are saved under his name in the log.'),
-    );
-    return LayoutBuilder(
-      builder: (context, box) {
-        if (box.maxWidth < 900) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [team, AppSpace.gapSm, note]);
-        }
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(flex: 3, child: team),
-          AppSpace.gapMd,
-          Expanded(flex: 2, child: note),
-        ]);
-      },
     );
   }
 }
@@ -1237,37 +1274,37 @@ class _CpArchiveTabState extends State<CpArchiveTab> {
       final pol = p.archivePolicy ?? const {};
       final mode = '${pol['mode'] ?? 'request'}';
       const modes = [
-        ('auto', 'قراءة بس', 'Read only', 'الطلاب يفتحون المحتوى للمراجعة بدون حضور ولا بث', 'Students open the material to review it, with no attendance or live'),
-        ('request', 'بطلب', 'By request', 'الطالب يطلب فتح الأرشيف وأنت توافق', 'A student asks to open the archive and you approve'),
-        ('code', 'بكود', 'With a code', 'يفتح الطالب الأرشيف بكود تعطيه له', 'A student opens the archive with a code you give'),
+        ('auto', 'قراءة فقط', 'Read only', 'يفتح الطلاب المحتوى للمراجعة، بلا حضور ولا بث', 'Students open the material to review it, with no attendance or live'),
+        ('request', 'بطلب', 'By request', 'يطلب الطالب فتح الأرشيف وأنت توافق', 'A student asks to open the archive and you approve'),
+        ('code', 'برمز', 'With a code', 'يفتح الطالب الأرشيف برمز تعطيه له', 'A student opens the archive with a code you give'),
       ];
       policy = AppCard(
-        title: t('بعد ما تقفل الدورة', 'After you close the course'),
-        action: Icon(Icons.lock_outline_rounded, size: AppIconSize.md, color: c.textLight),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ClHead(title: t('بعد إغلاق الدورة', 'After you close the course'), trailing: Icon(Icons.lock_outline_rounded, size: AppIconSize.lg, color: c.textDark)),
+          AppSpace.gapSm,
           if (pol['open_access'] != true) ...[
             AppBanner(
                 icon: Icons.admin_panel_settings_rounded,
                 color: c.warning,
-                text: t('الوصول المفتوح غير مفعّل في المؤسسة — كل وصول يحتاج موافقة المسؤول',
-                    'Open archive access is off in the organization — every access needs admin approval')),
+                text: t('الوصول المفتوح غير مفعّل في المؤسسة، وكل وصول يحتاج موافقة المسؤول.',
+                    'Open archive access is off in the organization; every access needs admin approval.')),
             AppSpace.gapSm,
           ],
-          for (final m in modes)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.xs),
-              child: ClOptionCard(
-                title: t(m.$2, m.$3),
-                subtitle: t(m.$4, m.$5),
-                selected: mode == m.$1,
-                onTap: () => _policy(m.$1),
-              ),
+          for (final (i, m) in modes.indexed) ...[
+            if (i > 0) AppSpace.gapSm,
+            ClOptionCard(
+              title: t(m.$2, m.$3),
+              subtitle: t(m.$4, m.$5),
+              selected: mode == m.$1,
+              onTap: () => _policy(m.$1),
             ),
-          if (mode == 'code' && pol['code'] != null)
+          ],
+          if (mode == 'code' && pol['code'] != null) ...[
+            AppSpace.gapSm,
             Row(children: [
               Expanded(
                 child: SelectableText('${pol['code']}',
-                    textDirection: TextDirection.ltr, style: AppType.figureLarge(context).copyWith(color: c.primary, letterSpacing: AppSpace.xxs)),
+                    textDirection: TextDirection.ltr, style: AppType.figureLarge(context).copyWith(color: AppAreaScope.of(context).ink, letterSpacing: AppSpace.xxs)),
               ),
               AppIconButton(
                   tooltip: t('نسخ', 'Copy'),
@@ -1276,73 +1313,99 @@ class _CpArchiveTabState extends State<CpArchiveTab> {
                     Clipboard.setData(ClipboardData(text: '${pol['code']}'));
                     showAppNotice(t('تم النسخ', 'Copied'));
                   }),
-              AppIconButton(tooltip: t('كود جديد', 'New code'), icon: Icons.autorenew_rounded, onPressed: () => _policy('code', newCode: true)),
+              AppIconButton(tooltip: t('رمز جديد', 'New code'), icon: Icons.autorenew_rounded, onPressed: () => _policy('code', newCode: true)),
             ]),
+          ],
         ]),
       );
     }
     Widget? requests;
     if (p.caps.approveArchive) {
       requests = AppCard(
-        title: t('طلبات فتح الأرشيف', 'Archive requests'),
-        action: _requests == null || _requests!.isEmpty ? null : ClCountChip('${_requests!.length}'),
-        child: _requests == null
-            ? const SizedBox(height: 160, child: AppListSkeleton(items: 2))
-            : _requests!.isEmpty
-                ? AppEmpty(icon: Icons.inbox_rounded, title: t('لا طلبات معلّقة', 'No pending requests'))
-                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    for (final r in _requests!)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpace.xs),
-                        child: _requestRow(context, r),
-                      ),
-                  ]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ClHead(
+            title: t('طلبات فتح الأرشيف', 'Archive requests'),
+            trailing: _requests == null || _requests!.isEmpty ? null : ClTag(appNumber(_requests!.length), c.kit.warmTone),
+          ),
+          AppSpace.gapXs,
+          if (_requests == null)
+            const SizedBox(height: 160, child: AppListSkeleton(items: 2))
+          else if (_requests!.isEmpty)
+            AppEmpty(icon: Icons.inbox_rounded, title: t('لا طلبات معلّقة', 'No pending requests'))
+          else
+            for (final r in _requests!) _requestRow(context, r),
+        ]),
       );
     }
-    final left = [?policy, ?requests];
-    final right = [?versions];
-    Widget col(List<Widget> w) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (var i = 0; i < w.length; i++) ...[if (i > 0) AppSpace.gapSm, w[i]],
-        ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (studentView != null) ...[studentView, AppSpace.gapSm],
-      LayoutBuilder(builder: (context, box) {
-        if (box.maxWidth < 900 || left.isEmpty || right.isEmpty) return col([...left, ...right]);
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: col(left)),
-          AppSpace.gapMd,
-          Expanded(child: col(right)),
-        ]);
-      }),
+      ClHalves(
+        start: [?policy, ?requests],
+        end: [
+          ?versions,
+          if (p.caps.archiveCourse && p.isOrg && !p.closed) _endCard(context),
+        ],
+      ),
     ]);
+  }
+
+  /// "End the term and archive": the organization's archive page, where the marks are frozen and a new version starts.
+  Widget _endCard(BuildContext context) {
+    final c = context.colors;
+    final err = c.kit.error;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width)),
+        border: Border.all(color: Color.lerp(err.tint, err.color, .25)!, width: AppBorder.strong),
+      ),
+      child: AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text(t('إنهاء الفصل والأرشفة', 'End the term and archive'), style: AppType.section(context).copyWith(color: err.ink))),
+            Icon(Icons.warning_amber_rounded, size: AppIconSize.lg, color: c.textDark),
+          ]),
+          AppSpace.gapXs,
+          Text(
+            t('تصبح الدورة للقراءة فقط، بلا حضور ولا بث، ويحتفظ الطلاب بالوصول حسب الخيار المحدد في هذه الصفحة. ويمكنك بعدها بدء فصل جديد بنسخة جديدة.',
+                'The course becomes read-only, with no attendance or live, and students keep access by the option chosen on this page. You can then start a new term with a new version.'),
+            style: AppType.body(context).copyWith(color: c.textMedium),
+          ),
+          AppSpace.gapSm,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ClDangerPill(
+              key: const ValueKey('archive.end'),
+              icon: Icons.inventory_2_outlined,
+              label: t('إنهاء الفصل وأرشفة الدورة', 'End the term and archive the course'),
+              onPressed: () async {
+                await openCourseArchive(context, p);
+                await widget.onChanged();
+              },
+            ),
+          ),
+        ]),
+      ),
+    );
   }
 
   /// One student's request: who, why, and Accept / Reject (Approve opens it for 30 days).
   Widget _requestRow(BuildContext context, Map<String, dynamic> r) {
-    final c = context.colors;
     final u = _map(r['student']);
     final id = (r['id'] as num).toInt();
     final reason = (r['reason'] ?? '').toString();
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.sm),
-      decoration: BoxDecoration(borderRadius: AppRadius.cardAll, border: Border.all(color: c.divider, width: AppBorder.hairline)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          AppAvatar(name: '${u['name'] ?? ''}', url: u['image_url']?.toString(), size: AppTouch.min),
-          AppSpace.gapSm,
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${u['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-              if (reason.isNotEmpty) Text(reason, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-            ]),
-          ),
-        ]),
-        AppSpace.gapXs,
-        Wrap(alignment: WrapAlignment.end, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          AppButton.ghost(size: AppButtonSize.sm, label: t('رفض', 'Reject'), onPressed: () => _decide(id, false)),
-          AppButton.primary(size: AppButtonSize.sm, label: t('قبول', 'Accept'), onPressed: () => _decide(id, true)),
-        ]),
-      ]),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+      child: LayoutBuilder(builder: (context, box) {
+        final who = _person(context, u, reason);
+        final acts = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          ClOkPill(label: t('قبول', 'Accept'), onPressed: () => _decide(id, true)),
+          ClDangerPill(label: t('رفض', 'Reject'), onPressed: () => _decide(id, false)),
+        ]);
+        if (box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 340) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [who, AppSpace.gapXs, Align(alignment: AlignmentDirectional.centerEnd, child: acts)]);
+        }
+        return Row(children: [Expanded(child: who), AppSpace.gapSm, acts]);
+      }),
     );
   }
 

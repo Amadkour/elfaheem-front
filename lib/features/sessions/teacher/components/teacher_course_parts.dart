@@ -5,7 +5,6 @@
 //   TeacherCourseDetails      the Details tab: about · who it's for / where (with the address, D-1315) · rating ·
 //                             content produced · schedule · prerequisites ·
 //                             tools · certificates (each with its manage action)
-//   TeacherSessionsHeader     the Sessions tab's header (count + Add session)
 //   TeacherSessionsEmpty      no session yet: the first-session call to action
 //
 // (The old desktop side card — status, rating, price, Add session, Edit course — is folded into the course page's
@@ -259,33 +258,7 @@ class _ManageButton extends StatelessWidget {
 // Sessions tab: header and empty state
 // ─────────────────────────────────────────────────────────────────────────────
 
-class TeacherSessionsHeader extends StatelessWidget {
-  const TeacherSessionsHeader({super.key, required this.count, this.onAdd});
-
-  final int count;
-
-  /// null: no button — the course page's header carries New session (D-943).
-  final VoidCallback? onAdd;
-
-  /// The widest the header's button gets beside a long title.
-  static const double _actionMax = 200;
-
-  @override
-  Widget build(BuildContext context) {
-    return CourseSectionHeader(
-      title: _t('الحصص', 'Classes'),
-      count: count,
-      trailing: count == 0 || onAdd == null
-          ? null
-          : ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _actionMax),
-              child: AppButton.tonal(label: 'add_session_btn'.tr, icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: onAdd),
-            ),
-    );
-  }
-}
-
-/// No session yet: the drawn plate, an editorial headline, one line of direction and ONE action, on a paper card.
+/// No session yet: the drawn plate, a headline, one line of direction and ONE action (inside the Classes card).
 class TeacherSessionsEmpty extends StatelessWidget {
   const TeacherSessionsEmpty({super.key, required this.onAdd});
 
@@ -296,8 +269,8 @@ class TeacherSessionsEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xl, AppSpace.lg, AppSpace.lg),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _measure),

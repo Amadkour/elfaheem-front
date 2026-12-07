@@ -355,8 +355,16 @@ class CoursePageTeam {
 }
 
 /// A student: attended / expected / absences (+ the limit); staff: the course's rate and how many are at risk.
+/// One counted session of the attendance bars: its UTC time and the share of students present, 0…100.
+class CoursePageAttendancePoint {
+  const CoursePageAttendancePoint(this.at, this.rate);
+
+  final DateTime at;
+  final double rate;
+}
+
 class CoursePageAttendance {
-  const CoursePageAttendance({this.attended, this.expected, this.absences, this.limit, this.rate, this.atRisk});
+  const CoursePageAttendance({this.attended, this.expected, this.absences, this.limit, this.rate, this.atRisk, this.recent = const []});
 
   factory CoursePageAttendance.fromJson(Map<String, dynamic> j) => CoursePageAttendance(
     attended: _io(j['attended']),
@@ -365,9 +373,18 @@ class CoursePageAttendance {
     limit: _io(j['limit']),
     rate: _d(j['rate']),
     atRisk: _io(j['at_risk']),
+    // OPTIONAL (need_course.md): the last counted sessions, oldest first; absent = the card draws only the ring
+    recent: [
+      for (final e in (j['recent'] is List ? j['recent'] as List : const []))
+        if (e is Map && DateTime.tryParse('${e['at']}') != null && e['rate'] is num)
+          CoursePageAttendancePoint(DateTime.parse('${e['at']}').toUtc(), (e['rate'] as num).toDouble()),
+    ],
   );
 
   final int? attended, expected, absences, limit, atRisk;
+
+  /// Staff: the last counted sessions for the bars (empty when the server sends none).
+  final List<CoursePageAttendancePoint> recent;
 
   /// Staff: 0…100.
   final double? rate;

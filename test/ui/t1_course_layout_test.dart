@@ -3,7 +3,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_page_models.dart' show CourseSetupStep;
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_sessions.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_teacher_hero.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_teacher_sessions.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/features/sessions/material/material_guest_links_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,8 +71,34 @@ void main() {
     testWidgets('captions panel $st', (t) async {
       await expectNoLayoutErrors(
         t,
-        () => SingleChildScrollView(child: MaterialCaptionsPanel(state: st, onUpload: () {}, onGenerate: () {}, onRemove: () {})),
+        () => SingleChildScrollView(child: MaterialCaptionsPanel(
+              state: st,
+              cues: const [(from: Duration(hours: 1, minutes: 12), to: Duration(hours: 1, minutes: 13), text: _long)],
+              onUpload: () {}, onGenerate: () {}, onRemove: () {})),
       );
     });
   }
+
+  testWidgets('a session row, closed and open, live and recorded', (t) async {
+    CourseSessionView row(CourseSessionState st, CourseSessionKind kind) =>
+        CourseSessionView(number: 148, title: _long, state: st, kind: kind, when: DateTime.utc(2026, 11, 24, 17, 30), durationMinutes: 50);
+    await expectNoLayoutErrors(
+      t,
+      () => SingleChildScrollView(
+        child: T2Scope(
+          child: Column(children: [
+            for (final st in CourseSessionState.values)
+              for (final k in CourseSessionKind.values)
+                CtSessionRow(data: row(st, k), onTap: () {}, menu: CtIconButton(tooltip: 'more', onTap: () {}, child: const Icon(Icons.more_vert_rounded))),
+            CtSessionRow(
+              data: row(CourseSessionState.values.first, CourseSessionKind.values.first),
+              open: true,
+              onTap: () {},
+              panel: CtSessionPanel(child: CtMaterialGrid(children: [for (var i = 0; i < 5; i++) const SizedBox(height: 80)])),
+            ),
+          ]),
+        ),
+      ),
+    );
+  });
 }

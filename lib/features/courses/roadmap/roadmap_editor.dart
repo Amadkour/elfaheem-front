@@ -1,6 +1,7 @@
 // lib/features/courses/roadmap/roadmap_editor.dart
 //
-// The teacher's "Edit path" sheet (D-120): next courses (add · reorder by dragging or from each row's ⋮ menu /
+// The teacher's path editor (D-120): a sheet ("Edit path") or, on the course page's Path tab, the card itself
+// ([RoadmapEditorSheet.inline], Tea1Class.dc.html?screen=path): next courses (add · reorder by dragging or from each row's ⋮ menu /
 // the screen reader's actions — Move up · Move down, so a keyboard or a screen reader can too · remove), this course's
 // prerequisites, its level and its topic words — ONE save (PUT /api/v1/roadmap/courses/{id}). The edit itself is
 // the pure RoadmapDraft (roadmap_api.dart); [RoadmapEditorForm] draws it from plain values for the layout test.
@@ -10,9 +11,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart';
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart';
 
 /// Opens the editor for [roadmap]; returns the saved roadmap, null when closed without saving.
@@ -20,7 +24,20 @@ Future<Roadmap?> showRoadmapEditor(BuildContext context, {required int courseId,
     showAppSheet<Roadmap>(context, mode: AppSheetMode.side, (_) => RoadmapEditorSheet(courseId: courseId, roadmap: roadmap, api: api));
 
 class RoadmapEditorSheet extends StatefulWidget {
-  const RoadmapEditorSheet({super.key, required this.courseId, required this.roadmap, required this.api});
+  const RoadmapEditorSheet({
+    super.key,
+    required this.courseId,
+    required this.roadmap,
+    required this.api,
+    this.inline = false,
+    this.onShare,
+    this.onSaved,
+  });
+
+  /// The Path tab's own card: the save button in its head, no sheet to close ([onSaved] gets the saved path).
+  final bool inline;
+  final VoidCallback? onShare;
+  final ValueChanged<Roadmap>? onSaved;
 
   final int courseId;
   final Roadmap roadmap;
@@ -61,7 +78,7 @@ class _RoadmapEditorSheetState extends State<RoadmapEditorSheet> {
     final picked = await showAppSheet<RmCourse>(
       context,
       (_) => _CoursePicker(
-        title: prereq ? t('أضف متطلب', 'Add a requirement') : t('أضف دورة بعدها', 'Add a course after it'),
+        title: prereq ? t('إضافة متطلب', 'Add a requirement') : t('إضافة دورة بعدها', 'Add a course after it'),
         courses: d.available(_candidates ?? const []),
       ),
     );
@@ -77,6 +94,14 @@ class _RoadmapEditorSheetState extends State<RoadmapEditorSheet> {
       final saved = await widget.api.save(widget.courseId, d);
       if (!mounted) return;
       showAppNotice(t('تم حفظ المسار', 'Path saved'));
+      if (widget.inline) {
+        setState(() {
+          _saving = false;
+          _draft = RoadmapDraft.of(saved, _candidates ?? const []);
+        });
+        widget.onSaved?.call(saved);
+        return;
+      }
       Navigator.of(context).pop(saved);
     } catch (e) {
       if (mounted) setState(() => _saving = false);
@@ -84,9 +109,51 @@ class _RoadmapEditorSheetState extends State<RoadmapEditorSheet> {
     }
   }
 
+  Widget _inline(BuildContext context, RoadmapDraft? d) => AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ClHead(
+            title: t('مسار التعلّم', 'Learning path'),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (widget.onShare != null)
+                AppIconButton(
+                  key: const ValueKey('roadmap.share'),
+                  tooltip: t('مشاركة المسار', 'Share the path'),
+                  onPressed: widget.onShare,
+                  icon: Icons.ios_share_rounded,
+                ),
+              if (widget.onShare != null) const SizedBox(width: AppSpace.xs),
+              AppButton.primary(
+                key: const ValueKey('roadmap.save'),
+                label: t('حفظ المسار', 'Save the path'),
+                icon: Icons.check_rounded,
+                size: AppButtonSize.sm,
+                busy: _saving,
+                onPressed: d == null || _saving ? null : _save,
+              ),
+            ]),
+          ),
+          AppSpace.gapXs,
+          if (d != null)
+            RoadmapEditorForm(
+              inline: true,
+              draft: d,
+              canAdd: d.available(_candidates ?? const []).isNotEmpty,
+              course: widget.roadmap.course,
+              onAddNext: () => _pick(prereq: false),
+              onAddPrereq: () => _pick(prereq: true),
+              onChanged: () => setState(() {}),
+            )
+          else if (_error != null)
+            AppEmpty(icon: Icons.cloud_off_rounded, title: _error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load)
+          else
+            const SizedBox(height: 320, child: AppListSkeleton(items: 4)),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     final d = _draft;
+    if (widget.inline) return _inline(context, d);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -126,8 +193,11 @@ class RoadmapEditorForm extends StatefulWidget {
     required this.onChanged,
     this.canAdd = true,
     this.course,
+    this.inline = false,
   });
 
+  /// In the page's own scroll (no list, no side padding).
+  final bool inline;
   final RoadmapDraft draft;
   final VoidCallback onAddNext, onAddPrereq, onChanged;
   final bool canAdd;
@@ -144,10 +214,7 @@ class _RoadmapEditorFormState extends State<RoadmapEditorForm> {
     final d = widget.draft;
     final full = d.next.length >= RoadmapDraft.maxCourses;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _Head(
-        title: t('الدورات بعدها', 'Courses after it'),
-        subtitle: t('بالترتيب الذي يدرسه الطالب. اسحب لإعادة الترتيب.', 'In the order a student takes them. Drag to reorder.'),
-      ),
+      _Label(t('الدورات بعدها', 'Courses after it')),
       if (d.next.isEmpty)
         _Hint(t('لا دورات بعدها بعد', 'No courses after it yet'))
       else
@@ -165,7 +232,8 @@ class _RoadmapEditorFormState extends State<RoadmapEditorForm> {
                 key: ValueKey('next-${d.next[i].id}'),
                 index: i,
                 course: d.next[i],
-                leading: Text('${i + 1}', style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()])),
+                accent: i.isEven ? AppAccent.pink : AppAccent.mint,
+                number: i + 1,
                 draggable: d.next.length > 1,
                 onMoveUp: i > 0
                     ? () {
@@ -186,34 +254,30 @@ class _RoadmapEditorFormState extends State<RoadmapEditorForm> {
               ),
           ],
         ),
-      _AddButton(
-        label: t('أضف دورة بعدها', 'Add a course after it'),
+      ClDashedButton(
+        label: t('إضافة دورة بعدها', 'Add a course after it'),
         onTap: widget.canAdd && !full ? widget.onAddNext : null,
       ),
     ]);
   }
 
   Widget _prereqColumn(BuildContext context) {
-    final c = context.colors;
     final d = widget.draft;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _Head(
-        title: t('المتطلبات قبلها', 'Requirements before it'),
-        subtitle: t('يراها الطالب مكتملة أو لا. لا تمنع الاشتراك.', 'Students see whether they are done. They never block enrolling.'),
-      ),
+      _Label(t('المتطلبات قبلها', 'Requirements before it')),
       for (var i = 0; i < d.prereqs.length; i++)
         _CourseRow(
           key: ValueKey('pre-${d.prereqs[i].id}'),
           course: d.prereqs[i],
-          leading: Icon(Icons.link_rounded, size: AppIconSize.md, color: c.textMedium),
+          accent: i.isEven ? AppAccent.sky : AppAccent.grape,
           onRemove: () {
             d.prereqs.removeAt(i);
             widget.onChanged();
           },
         ),
       if (d.prereqs.isEmpty) _Hint(t('بدون متطلبات', 'None')),
-      _AddButton(
-        label: t('أضف متطلب', 'Add a requirement'),
+      ClDashedButton(
+        label: t('إضافة متطلب', 'Add a requirement'),
         onTap: widget.canAdd && d.prereqs.length < RoadmapDraft.maxCourses ? widget.onAddPrereq : null,
       ),
     ]);
@@ -224,14 +288,19 @@ class _RoadmapEditorFormState extends State<RoadmapEditorForm> {
     final c = context.colors;
     final course = widget.course;
     if (course == null) return const SizedBox.shrink();
-    final ink = appInkOnFill(context, c.primary);
+    final ink = c.onHero;
+    final set = AppAreaScope.of(context);
     return Container(
-      padding: const EdgeInsets.all(AppSpace.md),
-      decoration: BoxDecoration(color: c.primaryFill, borderRadius: AppRadius.cardAll),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.lg),
+      decoration: BoxDecoration(
+        gradient: clRoleGradient(context),
+        borderRadius: BorderRadius.circular(AppRadius.cardWide),
+        boxShadow: [BoxShadow(color: set.btnA.withValues(alpha: .35), blurRadius: AppSpace.xl, offset: const Offset(0, AppSpace.sm), spreadRadius: -AppSpace.sm)],
+      ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.fact_check_outlined, size: AppIconSize.lg, color: ink),
+        Icon(Icons.fact_check_outlined, size: AppIconSize.xl, color: ink),
         AppSpace.gapXs,
-        Text(course.name, textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: ink)),
+        Text(course.name, textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: ink)),
         Text(t('هذه الدورة', 'This course'), textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: ink.withValues(alpha: 0.85))),
       ]),
     );
@@ -240,34 +309,37 @@ class _RoadmapEditorFormState extends State<RoadmapEditorForm> {
   @override
   Widget build(BuildContext context) {
     final d = widget.draft;
-    return ListView(
-      shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xxs, AppSpace.md, AppSpace.xs),
-      children: [
+    final children = [
         Text(
-            t('حدد وش لازم يخلّص الطالب قبل هالدورة، ووش ننصحه ياخذ بعدها. نعرضها للطالب في صفحة الدورة ونقترحها له لما يخلّص.',
-                'Set what a student should finish before this course and what we suggest after it. We show it on the course page and suggest it when he finishes.'),
+            t('حدّد ما ينبغي أن يُنهيه الطالب قبل هذه الدورة، وما ننصحه به بعدها. يظهر المسار في صفحة الدورة ونقترحه على الطالب عندما ينتهي.',
+                'Set what a student should finish before this course and what we suggest after it. The path shows on the course page and is suggested when the student finishes.'),
             style: AppType.body(context).copyWith(color: context.colors.textMedium)),
         AppSpace.gapMd,
         LayoutBuilder(builder: (context, box) {
           if (box.maxWidth < 720) {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               _prereqColumn(context),
-              if (widget.course != null) ...[AppSpace.gapSm, _centerNode(context), AppSpace.gapMd],
+              if (widget.course != null) ...[const _PathArrow(vertical: true), _centerNode(context), const _PathArrow(vertical: true)] else AppSpace.gapMd,
               _nextColumn(context),
             ]);
           }
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: _prereqColumn(context)),
+          return Row(children: [
+            Expanded(flex: 10, child: _prereqColumn(context)),
             if (widget.course != null) ...[
-              AppSpace.gapMd,
-              Expanded(child: Padding(padding: const EdgeInsets.only(top: AppSpace.xxl), child: _centerNode(context))),
-              AppSpace.gapMd,
+              const _PathArrow(),
+              Expanded(flex: 11, child: _centerNode(context)),
+              const _PathArrow(),
             ] else
               AppSpace.gapMd,
-            Expanded(child: _nextColumn(context)),
+            Expanded(flex: 10, child: _nextColumn(context)),
           ]);
         }),
+        AppSpace.gapMd,
+        ClCallout(
+          icon: Icons.info_outline_rounded,
+          text: t('المسار متاح لدوراتك الشخصية، ولا تمنع المتطلبات الاشتراك. ويصل اقتراح «الخطوة التالية» إلى من أتمّ ٨٠٪ من الدورة.',
+              'The path works for your personal courses, and requirements never block enrolling. Students who finish 80% get the "next step" suggestion.'),
+        ),
         AppSpace.gapMd,
         _Head(title: t('المستوى', 'Level')),
         RoadmapLevelChips(
@@ -280,7 +352,7 @@ class _RoadmapEditorFormState extends State<RoadmapEditorForm> {
         AppSpace.gapMd,
         _Head(
           title: t('كلمات مفتاحية', 'Topic words'),
-          subtitle: t('حتى ${RoadmapDraft.maxTags} كلمات تساعد على اقتراح دورتك لمن يهتم بها.', 'Up to ${RoadmapDraft.maxTags} words that help suggest your course to the right students.'),
+          subtitle: t('حتى ${appNumber(RoadmapDraft.maxTags)} كلمات تساعد على اقتراح دورتك لمن يهتم بها.', 'Up to ${RoadmapDraft.maxTags} words that help suggest your course to the right students.'),
         ),
         RoadmapTagsInput(
           tags: d.tags,
@@ -294,16 +366,80 @@ class _RoadmapEditorFormState extends State<RoadmapEditorForm> {
             widget.onChanged();
           },
         ),
-        AppSpace.gapMd,
-        AppBanner(
-          icon: Icons.info_outline_rounded,
-          color: context.colors.accent3,
-          text: t('المسار متاح لدوراتك الشخصية. الطلاب اللي خلّصوا ٨٠٪ يوصلهم اقتراح «الخطوة الجاية».',
-              'The path works for your personal courses. Students who finish 80% get the "next step" suggestion.'),
-        ),
-      ],
+    ];
+    if (widget.inline) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+    return ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xxs, AppSpace.md, AppSpace.xs),
+      children: children,
     );
   }
+}
+
+/// The dashed way between two stops of the path; on a wide row it points to the next one.
+class _PathArrow extends StatelessWidget {
+  const _PathArrow({this.vertical = false});
+
+  final bool vertical;
+
+  @override
+  Widget build(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    final color = Color.lerp(set.tint, set.mark, .35)!;
+    final line = CustomPaint(painter: _ArrowPainter(color: color, vertical: vertical, rtl: Directionality.of(context) == TextDirection.rtl));
+    return vertical
+        ? Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.xs), child: SizedBox(height: AppSpace.lg + AppSpace.xxs, child: line))
+        : SizedBox(width: AppSpace.xxl + AppSpace.sm, height: AppSpace.md, child: line);
+  }
+}
+
+class _ArrowPainter extends CustomPainter {
+  const _ArrowPainter({required this.color, required this.vertical, required this.rtl});
+
+  final Color color;
+  final bool vertical, rtl;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = AppBorder.focus;
+    const dash = AppSpace.xs, step = AppSpace.xs + AppSpace.xxs;
+    if (vertical) {
+      final x = size.width / 2;
+      for (var y = 0.0; y < size.height; y += step) {
+        canvas.drawLine(Offset(x, y), Offset(x, (y + dash).clamp(0, size.height)), p);
+      }
+      return;
+    }
+    final y = size.height / 2;
+    const head = AppSpace.xs;
+    for (var x = head; x < size.width; x += step) {
+      final a = rtl ? x : size.width - x, b = rtl ? (x + dash).clamp(0.0, size.width) : (size.width - x - dash).clamp(0.0, size.width);
+      canvas.drawLine(Offset(a, y), Offset(b, y), p);
+    }
+    final tip = rtl ? 0.0 : size.width, back = rtl ? head : size.width - head;
+    canvas.drawPath(
+        Path()
+          ..moveTo(tip, y)
+          ..lineTo(back, y - head * .7)
+          ..lineTo(back, y + head * .7)
+          ..close(),
+        p);
+  }
+
+  @override
+  bool shouldRepaint(_ArrowPainter old) => old.color != color || old.vertical != vertical || old.rtl != rtl;
+}
+
+/// A column's small title.
+class _Label extends StatelessWidget {
+  const _Label(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: Text(text, style: AppType.label(context)));
 }
 
 /// No level · Beginner · Intermediate · Advanced (the editor and the course form).
@@ -315,11 +451,10 @@ class RoadmapLevelChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
+    spacing: AppSpace.xs,
     children: [
       for (final l in <String?>[null, ...roadmapLevels])
-        AppChoiceChip(label: roadmapLevelLabel(l), selected: value == l, onTap: () => onChanged(l)),
+        ClFilterChip(label: roadmapLevelLabel(l), selected: value == l, onTap: () => onChanged(l)),
     ],
   );
 }
@@ -429,53 +564,25 @@ class _Hint extends StatelessWidget {
   );
 }
 
-class _AddButton extends StatelessWidget {
-  const _AddButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Material(
-      color: onTap == null ? c.inputBg : Color.alphaBlend(c.primaryTint, c.cardBg),
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.controlAll, side: BorderSide(color: c.divider, width: AppBorder.hairline)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppTouch.min),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.add_rounded, size: AppIconSize.md, color: onTap == null ? c.textLight : c.primary),
-            AppSpace.gapXs,
-            Flexible(
-              child: Text(label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppType.label(context).copyWith(color: onTap == null ? c.textLight : appInk(context, c.primary))),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
 class _CourseRow extends StatelessWidget {
   const _CourseRow({
     super.key,
     required this.course,
-    required this.leading,
+    required this.accent,
     required this.onRemove,
     this.index,
+    this.number,
     this.draggable = false,
     this.onMoveUp,
     this.onMoveDown,
   });
 
   final RmCourse course;
-  final Widget leading;
+  /// The tone of its leading square.
+  final AppAccent accent;
+
+  /// A next course's place in the order (drawn in the square instead of the icon).
+  final int? number;
   final VoidCallback onRemove;
   final int? index;
   final bool draggable;
@@ -497,16 +604,18 @@ class _CourseRow extends StatelessWidget {
           CustomSemanticsAction(label: t('نقل لأسفل', 'Move down')): ?onMoveDown,
         },
         child: Container(
-        padding: const EdgeInsetsDirectional.only(start: 12),
+        padding: const EdgeInsetsDirectional.only(start: AppSpace.sm),
         decoration: BoxDecoration(
           color: c.cardBg,
-          borderRadius: BorderRadius.circular(AppRadius.control),
-          border: Border.all(color: c.divider),
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          border: Border.all(color: c.kit.line, width: AppBorder.strong),
         ),
         child: Row(
           children: [
-            SizedBox(width: 22, child: Center(child: leading)),
-            const SizedBox(width: 8),
+            number == null
+                ? ClLead(icon: Icons.menu_book_outlined, tone: c.kit.accent(accent))
+                : ClLead(letter: appNumber(number!), tone: c.kit.accent(accent)),
+            AppSpace.gapXs,
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
@@ -516,7 +625,7 @@ class _CourseRow extends StatelessWidget {
                     Text(course.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
                     if (draft || course.level != null)
                       Text(
-                        [if (draft) t('مسودة', 'Draft'), if (course.level != null) roadmapLevelLabel(course.level)].join(' · '),
+                        [if (draft) t('مسودة', 'Draft'), if (course.level != null) roadmapLevelLabel(course.level)].join(t('، ', ', ')),
                         style: AppType.meta(context).copyWith(color: draft ? appInk(context, c.warning) : c.textMedium),
                       ),
                   ],

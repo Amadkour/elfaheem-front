@@ -50,7 +50,6 @@ Widget _linkBody({
   bool canPublish = false,
   bool editing = false,
   bool showQr = false,
-  bool joinsOpen = false,
   bool joinsLoading = false,
   String? joinsError,
   List<GuestJoinRecord> joins = const [],
@@ -66,9 +65,8 @@ Widget _linkBody({
       canPublish: canPublish,
       maxGuestsController: max ?? TextEditingController(text: '25'),
       pinController: pin ?? TextEditingController(),
-      editing: editing,
+      pinEditing: editing,
       showQr: showQr,
-      joinsOpen: joinsOpen,
       joinsLoading: joinsLoading,
       joinsError: joinsError,
       joins: joins,
@@ -79,12 +77,11 @@ Widget _linkBody({
       onCopy: () {},
       onShare: () {},
       onToggleQr: () {},
-      onToggleSettings: () {},
+      onEditPin: () {},
       onSaveSettings: () {},
       onRemovePin: () {},
       onRotate: () {},
       onRevoke: () {},
-      onToggleJoins: () {},
       onRefreshJoins: () {},
     );
 
@@ -172,17 +169,18 @@ void main() {
         act: (t) async {
           expect(find.byKey(const ValueKey('guest_link.present')), findsOneWidget);
           expect(find.byKey(const ValueKey('guest_link.url')), findsOneWidget);
-          for (final k in ['copy', 'share', 'qr', 'settings', 'joins', 'rotate', 'revoke']) {
+          for (final k in ['copy', 'share', 'qr', 'max', 'joins_refresh', 'rotate', 'revoke']) {
             expect(find.byKey(ValueKey('guest_link.$k')), findsOneWidget, reason: k);
           }
           expect(find.byKey(const ValueKey('guest_link.qr_image')), findsNothing);
           expect(find.byKey(const ValueKey('guest_link.pin_chip')), findsNothing);
-          expect(find.byKey(const ValueKey('guest_link.joins_panel')), findsNothing);
+          expect(find.byKey(const ValueKey('guest_link.joins_panel')), findsOneWidget);
+          expect(find.byKey(const ValueKey('guest_link.save')), findsOneWidget, reason: 'the draft differs from the link');
         },
       );
     });
 
-    testWidgets('link present with QR and the settings panel open, no limit, busy', (tester) async {
+    testWidgets('link present with QR, no limit, busy', (tester) async {
       const noLimit = GuestLink(url: 'https://nextbrain.site/live/abc', token: 'abc', canPublish: false, maxGuests: null, guestsJoined: 0);
       await expectNoLayoutErrors(
         tester,
@@ -194,7 +192,7 @@ void main() {
       );
     });
 
-    testWidgets('PIN set: lock chip on the url box, "Remove PIN" in the settings panel', (tester) async {
+    testWidgets('PIN set: hidden digits, then a new one being typed, and "Remove"', (tester) async {
       await expectNoLayoutErrors(
         tester,
         () => _linkBody(link: _pinLink),
@@ -213,18 +211,18 @@ void main() {
     testWidgets('guests joined: 5 rows, more on the server, empty, loading, error', (tester) async {
       await expectNoLayoutErrors(
         tester,
-        () => _linkBody(link: _link, joinsOpen: true, joins: _joins, joinsTotal: 12),
+        () => _linkBody(link: _link, joins: _joins, joinsTotal: 12),
         act: (t) async {
           expect(find.byKey(const ValueKey('guest_link.joins_panel')), findsOneWidget);
           expect(find.byKey(const ValueKey('guest_link.joins_refresh')), findsOneWidget);
-          expect(find.text('41.33.0.xx'), findsOneWidget);
+          expect(find.textContaining('41.33.0.xx'), findsOneWidget);
         },
       );
-      await expectNoLayoutErrors(tester, () => _linkBody(link: _link, joinsOpen: true));
-      await expectNoLayoutErrors(tester, () => _linkBody(link: _link, joinsOpen: true, joinsLoading: true));
+      await expectNoLayoutErrors(tester, () => _linkBody(link: _link));
+      await expectNoLayoutErrors(tester, () => _linkBody(link: _link, joinsLoading: true));
       await expectNoLayoutErrors(
         tester,
-        () => _linkBody(link: _link, joinsOpen: true, joinsError: 'The server could not be reached, a long message that wraps.'),
+        () => _linkBody(link: _link, joinsError: 'The server could not be reached, a long message that wraps.'),
       );
     });
 
