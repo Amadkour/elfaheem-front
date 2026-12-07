@@ -183,9 +183,9 @@ class AppAssistantSpot {
 
   /// The default: the END side (titles, labels and form fields start at the other one; the band already keeps the
   /// floating action buttons' strip free), low in the band.
-  /// On a [wide] window (no role shell around the page: the shell's top bar has its own entry, see
-  /// [appAssistantEdgeTabShown]) it sits at the very bottom of the band, the bottom END corner above the strip kept
-  /// for primary buttons, where wide pages leave their content gutter — not beside asides and counters (R3).
+  /// On a [wide] window it sits at the very bottom of the band, the bottom END corner above the strip kept for primary
+  /// buttons, where wide pages leave their content gutter — not beside asides and counters (R3). The shell's top bar
+  /// keeps its own small entry for people who hid the face (D-2240).
   static AppAssistantSpot fallback({required bool rtl, bool wide = false}) =>
       AppAssistantSpot(left: rtl, fraction: wide ? 1.0 : 0.86);
 
@@ -213,12 +213,6 @@ class AppAssistantSpot {
     return AppAssistantSpot(left: parts[0] == 'l', fraction: f.clamp(0.0, 1.0));
   }
 }
-
-/// Whether the floating edge tab is drawn. Never while a role shell's top bar is on screen ([sideChrome] > 0: the
-/// desktop sidebar or the tablet rail): that bar already carries the assistant button next to the calendar and the
-/// bell, and a second entry docked on the page edge sat on the course page's aside chevrons and the month view's
-/// counts (R3). The phone's bottom-bar shell has no top-bar entry, so the tab stays there.
-bool appAssistantEdgeTabShown({required double sideChrome}) => sideChrome <= 0;
 
 /// Device-local preference keys, per signed-in user.
 String appAssistantPrefKey(String what, int userId) => 'app_assistant.$what.$userId';
@@ -361,8 +355,7 @@ class _AppAssistantHostState extends State<AppAssistantHost> {
         final bubble = allowed &&
             onPage &&
             !open &&
-            !prefs.bubbleHidden &&
-            appAssistantEdgeTabShown(sideChrome: AppShellNav.sideChromeWidth());
+            !prefs.bubbleHidden;
         if (!available) _everOpened = false;
         final org = appAssistantOrg(isOrg: mode.isOrg, orgId: mode.currentOrgId, entry: mode.current);
         _org = org;
