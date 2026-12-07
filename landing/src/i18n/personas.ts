@@ -234,7 +234,11 @@ export const arP = {
   change: 'غيّر السنة',
   subjCourses: '{courses}',
   browseAll: 'شوف كل الدورات',
-  stats: { students: 'طالب بيتعلّم معانا', teachers: 'معلم معانا', courses: 'دورة متاحة' },
+  stats: { students: 'طالب بيتعلّم معانا', teachers: 'معلم معانا', courses: 'دورة متاحة', hours: 'ساعة شرح', rating: 'تقييم المنصة' },
+  yearsExp: '{n} سنوات خبرة',
+  viewCourse: 'شوف الدورة',
+  stageLabel: 'المرحلة',
+  gradeLabel: 'الصف',
   statsLabel: 'أرقامنا',
   bento: {
     path: { t: 'مسار واضح لكل مادة', d: 'تعرف خلّصت كام درس وفاضل كام، وكل اختبار قصير بيفتحلك الدرس اللي بعده.', here: 'إنت هنا' },
@@ -402,7 +406,11 @@ export const enP: DictP = {
   change: 'Change grade',
   subjCourses: '{courses}',
   browseAll: 'See all courses',
-  stats: { students: 'students learning with us', teachers: 'teachers with us', courses: 'courses open' },
+  stats: { students: 'students learning with us', teachers: 'teachers with us', courses: 'courses open', hours: 'hours taught', rating: 'platform rating' },
+  yearsExp: '{n} years of experience',
+  viewCourse: 'View course',
+  stageLabel: 'Stage',
+  gradeLabel: 'Grade',
   statsLabel: 'Our numbers',
   bento: {
     path: {

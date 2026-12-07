@@ -43,7 +43,7 @@ function approx(n: unknown): string {
   const mag = Math.pow(10, Math.floor(Math.log10(n)) - (n >= 100 ? 1 : 0));
   return fmt.format(Math.floor(n / mag) * mag) + '+';
 }
-const statKeys = ['students', 'teachers', 'courses'] as const;
+const statKeys = ['students', 'teachers', 'hours', 'rating'] as const;
 const hasBakedStats = !!stats && statKeys.some((k) => approx(stats[k]));
 
 // Static reviews (src/content/testimonials.json, real and permitted only); /highlights adds the live ones.
@@ -112,6 +112,8 @@ const dictForScript = {
   demand: { waiting: t.demand.waiting, booked: t.demand.booked, groups: t.demand.groups },
   teachers: t.teachers,
   result: t.find.result,
+  years: t.yearsExp,
+  view: t.viewCourse,
 };
 ---
 
@@ -276,6 +278,10 @@ const dictForScript = {
               )
             }
             <form id={isAll ? undefined : 'book'} class="pp-card pp-pick" aria-label={v.cta} onsubmit="return false" hidden={isTeacher || isAll}>
+              <div class="pp-pick__grp" id="pp-stages-wrap" hidden>
+                <span id="pp-stages-l" class="pp-pick__l">{t.stageLabel}</span>
+                <div role="radiogroup" aria-labelledby="pp-stages-l" class="pp-chips" id="pp-stages"></div>
+              </div>
               <div class="pp-pick__grp" id="pp-chips-wrap" hidden>
                 <span id="pp-chips-l" class="pp-pick__l">{v.pickLabel}</span>
                 <div role="radiogroup" aria-labelledby="pp-chips-l" class="pp-chips" id="pp-chips"></div>
@@ -302,6 +308,7 @@ const dictForScript = {
                     </button>
                   </div>
                   <div class="pp-res__subj" id="pp-res-subj" />
+                  <ul class="pp-crows" id="pp-res-rows" hidden />
                   <a class="pp-res__all" id="pp-res-all" href={exploreHref}>
                     {t.browseAll}
                   </a>
@@ -856,6 +863,7 @@ const dictForScript = {
               ))
             }
           </ul>
+          <ul class="pp-tcards" id="pp-tcards" hidden></ul>
         </div>
       </section>
       )}

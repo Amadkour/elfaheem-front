@@ -16,7 +16,15 @@ type Course = {
   rating: number | null;
   students: number;
   mode: string;
+  price?: number | null;
+  currency?: string | null;
+  lessons?: number | null;
+  badge?: string | null;
 };
+type Grade = Lv & { number?: number };
+type Stage = Lv & { grades?: Grade[]; contact_only?: boolean };
+type Row = { id: number; title: string; title_en?: string | null; price?: number | null; currency?: string | null; teacher?: string | null };
+type Tch = { name?: string; first_name?: string; subject_ar?: string; subject_en?: string; years?: number | null; avatar_url?: string | null };
 type Review = { name: string; stars: number; text: string; lang: string; kind: string; course: string | null; teacher: string | null };
 type Demand = {
   available?: boolean;
@@ -44,6 +52,8 @@ function init(root: HTMLElement) {
     demand: { waiting: string; booked: string; groups: string };
     teachers: Plural;
     result: string;
+    years?: string;
+    view?: string;
   };
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -112,6 +122,7 @@ function init(root: HTMLElement) {
     return Array.from(seen.values());
   };
 
+  let keyH: ((e: KeyboardEvent) => void) | null = null;
   const paintChips = (items: Lv[], onPick: (id: string) => void) => {
     if (!chips || !chipsWrap || !items.length) return;
     chips.textContent = '';
@@ -127,8 +138,9 @@ function init(root: HTMLElement) {
       });
       chips.append(b);
     });
-    // roving arrows inside the radio group
-    chips.addEventListener('keydown', (e) => {
+    // roving arrows inside the radio group (added once; the grade chips repaint when the stage changes)
+    if (keyH) chips.removeEventListener('keydown', keyH);
+    keyH = (e: KeyboardEvent) => {
       const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
       if (!keys.includes(e.key)) return;
       const all = Array.from(chips.querySelectorAll<HTMLButtonElement>('[role=radio]'));
@@ -139,7 +151,8 @@ function init(root: HTMLElement) {
       const n = all[(i + (fwd ? 1 : -1) + all.length) % all.length];
       n.focus();
       n.click();
-    });
+    };
+    chips.addEventListener('keydown', keyH);
     const first = chips.querySelector<HTMLButtonElement>('[role=radio]');
     first?.setAttribute('aria-checked', 'true');
     chips.querySelectorAll('[role=radio]').forEach((x) => x !== first && x.setAttribute('aria-checked', 'false'));
@@ -300,7 +313,113 @@ function init(root: HTMLElement) {
   };
   const paintFinder = who === 'all' ? finder() : undefined;
 
-  const setOptions = (o: { subjects?: Subj[] } | null) => {
+  const covers = 7;
+  const money = (n: unknown, cur?: string | null) => {
+    if (typeof n !== 'number' || !isFinite(n) || n <= 0) return '';
+    try {
+      return new Intl.NumberFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en', {
+        style: 'currency',
+        currency: cur || 'EGP',
+        maximumFractionDigits: 0,
+      }).format(n);
+    } catch {
+      return fmt.format(n);
+    }
+  };
+
+  // student / parent with the country's stages: stage chips -> grade chips -> /match for the grade (count + optional course rows)
+  const stageFlow = (stages: Stage[]): boolean => {
+    const sw = $('pp-stages-wrap');
+    const sl = $('pp-stages');
+    const rows = $('pp-res-rows');
+    if (!sw || !sl || !res || !resT || !resSubj || !stages.length) return false;
+    let stage = stages[0];
+    let grade: Grade | null = null;
+    let req = 0;
+    const show = async (scroll: boolean) => {
+      const id = ++req;
+      const q = new URLSearchParams({ stage_id: String(stage.id) });
+      if (grade) q.set('grade_id', String(grade.id));
+      const m = await getJson<{ courses?: number; items?: Row[] }>('/match?' + q.toString());
+      if (id !== req) return;
+      resT.textContent = name(grade || stage);
+      resSubj.textContent = '';
+      if (m && typeof m.courses === 'number' && m.courses > 0) {
+        const a = h('span', 'pp-subj pp-sc0');
+        a.append(h('b', '', countText(m.courses, dict.courses)));
+        resSubj.append(a);
+      }
+      if (rows) {
+        rows.textContent = '';
+        const list = m && Array.isArray(m.items) ? m.items.filter((r) => r && r.id != null && r.title).slice(0, 4) : [];
+        list.forEach((r) => {
+          const li = h('li');
+          const a = h('a', 'pp-crow');
+          a.href = `${app}/courses/${r.id}?lang=${lang}`;
+          const tt = h('span', 'pp-crow__tt');
+          tt.append(h('span', `pp-crow__th pp-cv${r.id % covers}`));
+          const t = h('span', 'pp-crow__t', (lang === 'en' && r.title_en) || r.title);
+          t.dir = 'auto';
+          tt.append(t);
+          const e = h('span', 'pp-crow__e');
+          const pr = money(r.price, r.currency);
+          if (pr) e.append(h('b', 'pp-crow__p', pr));
+          if (dict.view) e.append(h('span', 'pp-crow__go', dict.view));
+          a.append(tt, e);
+          li.append(a);
+          rows.append(li);
+        });
+        rows.hidden = !list.length;
+      }
+      if (resAll) {
+        const p: Record<string, string> = { stage_id: String(stage.id) };
+        if (grade) p.grade_id = String(grade.id);
+        resAll.href = explore(p);
+      }
+      res.hidden = false;
+      res.classList.remove('pp-in');
+      void res.offsetWidth;
+      res.classList.add('pp-in');
+      if (scroll) res.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+    };
+    const pickStage = (s: Stage) => {
+      stage = s;
+      const gr = (s.grades || []).filter((g) => g && g.id != null && name(g));
+      if (gr.length) {
+        paintChips(gr, (id) => {
+          grade = gr.find((g) => String(g.id) === id) || null;
+          show(false);
+        });
+        grade = gr[0];
+      } else {
+        grade = null;
+        picked = '';
+        if (chipsWrap) chipsWrap.hidden = true;
+      }
+      show(false);
+    };
+    sl.textContent = '';
+    stages.forEach((s, i) => {
+      const b = h('button', 'pp-chip m-jelly', name(s));
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(i === 0));
+      b.addEventListener('click', () => {
+        sl.querySelectorAll('[role=radio]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+        pickStage(s);
+      });
+      sl.append(b);
+    });
+    sw.hidden = false;
+    pickStage(stages[0]);
+    go?.addEventListener('click', (e) => {
+      e.preventDefault();
+      show(true);
+    });
+    return true;
+  };
+
+  const setOptions = (o: { subjects?: Subj[]; stages?: Stage[] } | null) => {
     subjects = (o && Array.isArray(o.subjects) ? o.subjects : []).filter((s) => s && s.id != null && name(s));
     if (!subjects.length) return;
     paintMarquee();
@@ -326,6 +445,8 @@ function init(root: HTMLElement) {
       });
       return;
     }
+    const stages = (o && Array.isArray(o.stages) ? o.stages : []).filter((x) => x && x.id != null && name(x) && !x.contact_only);
+    if (stageFlow(stages)) return;
     const levels = levelsOf();
     if (!levels.length) return;
     paintChips(levels, () => {
@@ -366,19 +487,18 @@ function init(root: HTMLElement) {
   };
 
   const baked = $('pp-options');
-  let bakedOpts: { subjects?: Subj[] } | null = null;
+  let bakedOpts: { subjects?: Subj[]; stages?: Stage[] } | null = null;
   try {
     bakedOpts = baked?.textContent ? JSON.parse(baked.textContent) : null;
   } catch {
     bakedOpts = null;
   }
   if (bakedOpts?.subjects?.length) setOptions(bakedOpts);
-  else getJson<{ subjects: Subj[] }>('/options').then((o) => o && setOptions(o));
+  else getJson<{ subjects: Subj[]; stages?: Stage[] }>('/options').then((o) => o && setOptions(o));
 
   // ---- /highlights: the course wave in the hero and the live reviews
   const wave = $('pp-wave');
   const track = $('pp-wave-track');
-  const covers = 7;
   const courseCard = (c: Course, j: number, hidden: boolean) => {
     const title = (lang === 'en' && c.title_en) || c.title;
     const item = h('div', 'pp-wv');
@@ -400,6 +520,7 @@ function init(root: HTMLElement) {
     }
     const mode = h('span', 'pp-wv__cat', c.mode === 'center' ? dict.show.center : dict.show.online);
     cov.append(mode);
+    if (c.badge) cov.append(h('span', 'pp-wv__badge', c.badge));
     const body = h('span', 'pp-wv__b');
     const tt = h('span', 'pp-wv__t', title);
     tt.dir = 'auto';
@@ -413,6 +534,8 @@ function init(root: HTMLElement) {
     }
     if (c.students > 0) foot.append(h('span', '', dict.show.students.replace('{n}', fmt.format(c.students))));
     body.append(foot);
+    const pr = money(c.price, c.currency);
+    if (pr) body.append(h('b', 'pp-wv__p', pr));
     if (c.teacher) {
       const m = h('span', 'pp-wv__m', c.teacher);
       m.dir = 'auto';
@@ -462,6 +585,33 @@ function init(root: HTMLElement) {
       });
     if (qList.children.length) qSec.hidden = false;
   };
+
+  // verified teachers who opted in to a public card: renders only when the endpoint answers with some
+  const tc = $('pp-tcards');
+  if (tc && dict.years)
+    getJson<{ teachers?: Tch[] } | Tch[]>('/teachers').then((d) => {
+      const list = (Array.isArray(d) ? d : d && Array.isArray(d.teachers) ? d.teachers : []).filter((x) => x && (x.first_name || x.name)).slice(0, 4);
+      if (!list.length) return;
+      list.forEach((x, i) => {
+        const nm = x.first_name || x.name || '';
+        const li = h('li', `pp-tcard pp-tc${i % 4}`);
+        const av = h('span', 'pp-tcard__av');
+        if (x.avatar_url && /^https:\/\//.test(x.avatar_url)) {
+          const img = new Image(124, 124);
+          img.alt = '';
+          img.loading = 'lazy';
+          img.src = x.avatar_url;
+          img.addEventListener('error', () => img.remove());
+          av.append(img);
+        } else av.textContent = nm.slice(0, 1);
+        li.append(av, h('b', '', nm));
+        const sj = (lang === 'en' && x.subject_en) || x.subject_ar || x.subject_en;
+        if (sj) li.append(h('span', 'pp-tcard__s', sj));
+        if (typeof x.years === 'number' && x.years > 0) li.append(h('span', 'pp-tcard__y', dict.years!.replace('{n}', fmt.format(x.years))));
+        tc.append(li);
+      });
+      tc.hidden = false;
+    });
 
   getJson<{ courses?: Course[]; testimonials?: Review[] }>('/highlights').then((d) => {
     if (!d || typeof d !== 'object') return;
