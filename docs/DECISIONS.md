@@ -6443,3 +6443,7 @@ Every role's More page (student, teacher and the other `ProfileScreen` roles, pa
 ## D-2240 — The assistant's robot floats on wide windows too · 2026-12-08 · accepted
 
 Owner order 4.3 ("on a computer the eyes follow the mouse"), so the face is drawn beside the sidebar / rail as well, in the bottom END corner; before, a wide shell had only the top-bar icon (R3). The icon stays: it is the way back for someone who hid the face.
+
+## D-2250 — Kit round p6: accents, digits, fields · 2026-12-08 · accepted
+
+The selected `AppChip` is the accent on the teacher pages and the area ink in a student area, and stays the kit ink for the parent, the admin and the super admin: that is what their design files draw. `AppNumberField` draws the person's digits but its controller always holds Latin ones, so callers parse and send it as before. A label's digits are only converted in a count at its end ("ناجح (10)"), because names keep their own. A gold avatar takes the deep ink, not the design's white (unreadable on gold).

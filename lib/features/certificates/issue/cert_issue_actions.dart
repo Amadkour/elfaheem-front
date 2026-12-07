@@ -72,6 +72,7 @@ Future<String?> certAskText(BuildContext context,
                 controller: ctrl,
                 autofocus: true,
                 maxLength: 255,
+                buildCounter: appFieldCounter,
                 onChanged: (_) => set(() {}),
                 onSubmitted: (v) {
                   if (!required || v.trim().isNotEmpty) Navigator.pop(ctx, v.trim());

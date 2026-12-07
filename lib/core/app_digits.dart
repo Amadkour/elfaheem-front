@@ -28,6 +28,13 @@ String appDigits(String s) {
   return b.toString();
 }
 
+final RegExp _tailCount = RegExp(r'\(\d+\+?\)$');
+
+/// [label] with the count at its END ("Passed (10)") in the person's digits; the label itself is left as it is written
+/// (a course or a file name keeps its own digits). The kit's chips and tabs run their labels through it.
+String appCountLabel(String label) =>
+    AppDigits.arabicIndic ? label.replaceFirstMapped(_tailCount, (m) => appDigits(m[0]!)) : label;
+
 // ─────────────────────────────────────────────────────────────────────────────
 // The one helper family every count, percent, price and compact number goes through (R2-G). A number built with
 // string interpolation ('$n', '${p}%', 'EGP $x') skips the digit system and shows Latin next to Arabic-Indic.

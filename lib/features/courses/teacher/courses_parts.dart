@@ -120,7 +120,7 @@ class TeacherDeleteCourseSheet extends StatelessWidget {
           ),
           const SizedBox(width: AppSpace.sm),
           Expanded(
-            child: AppButton.danger(
+            child: AppButton.dangerFilled(
               key: const ValueKey('t1_cs.del.confirm'),
               label: 'course_move_to_trash'.tr,
               expand: true,

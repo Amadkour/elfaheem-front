@@ -911,6 +911,7 @@ class _RejectReasonSheetState extends State<RejectReasonSheet> {
           controller: _ctl,
           autofocus: true,
           maxLength: 500,
+          buildCounter: appFieldCounter,
           maxLines: 3,
           minLines: 2,
           onChanged: (_) => setState(() {}),

@@ -271,7 +271,7 @@ class AppConfirmDialog extends StatelessWidget {
                       AppSpace.gapSm,
                       Expanded(
                         child: danger
-                            ? AppButton.danger(
+                            ? AppButton.dangerFilled(
                                 key: const ValueKey('app.confirm.ok'),
                                 label: confirm,
                                 expand: true,

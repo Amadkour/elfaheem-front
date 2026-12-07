@@ -241,6 +241,7 @@ class _ViewsSheetState extends State<_ViewsSheet> {
             key: const ValueKey('md.view.name'),
             controller: _name,
             maxLength: 80,
+            buildCounter: appFieldCounter,
             decoration: InputDecoration(hintText: 'md_p8_view_name_hint'.tr, isDense: true),
             onSubmitted: (_) => _save(),
           ),

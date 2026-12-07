@@ -301,6 +301,7 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
           labels: widget.labels,
           address: widget.address,
           required: true,
+          split: true,
           onChanged: widget.onArea,
         ),
         if (widget.areaMissing && widget.area1 == null)
