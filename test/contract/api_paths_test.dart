@@ -24,6 +24,12 @@ const knownMissing = <String, String>{
   'GET /api/v1/my-enrollments': 'legacy fallback route (student_analytics_api.dart fetchMyEnrollments)',
   // the paper exam flow (D-697 over the back's OFFLINE_FLOW_CONTRACT.md §2 / §3, branch of/b)
   // org_inst_notify.dart: the phone-push setting and "Message this department"
+  // the admin's figures and live sessions, asked of the server in need_adm.md (§1, §5); a 404 hides the part
+  'GET /api/v1/admin/hub/{}': 'hub figures: built on the server, the snapshot follows with its merge',
+  'GET /api/v1/admin/sessions': 'live sessions page (ref 047): the server part is next',
+  'GET /api/v1/admin/sessions/alerts': 'live sessions page (ref 047): the server part is next',
+  'DELETE /api/v1/admin/sessions/{}': 'live sessions page (ref 047): the server part is next',
+  'POST /api/v1/admin/sessions/end': 'live sessions page (ref 047): the server part is next',
 };
 
 void main() {

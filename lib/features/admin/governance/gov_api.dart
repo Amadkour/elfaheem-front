@@ -375,6 +375,9 @@ class AuditRow {
     this.userAgent,
     this.summary,
     this.changes = const {},
+    this.before,
+    this.title,
+    this.targetName,
   });
 
   factory AuditRow.fromJson(Map<String, dynamic> j) {
@@ -394,6 +397,9 @@ class AuditRow {
       userAgent: j['user_agent'] as String?,
       summary: j['summary'] as String?,
       changes: _m(j['changes']),
+      before: j['before'] is Map ? _m(j['before']) : null,
+      title: j['title'] as String?,
+      targetName: target['name'] as String?,
     );
   }
 
@@ -402,6 +408,12 @@ class AuditRow {
   final DateTime? at;
   final String? targetType, targetId, ip, userAgent, summary;
   final Map<String, dynamic> changes;
+
+  /// The same fields before the change (a server that keeps them).
+  final Map<String, dynamic>? before;
+
+  /// The sentence and the target's name in the caller's language (a server that writes them).
+  final String? title, targetName;
 
   bool get ok => statusCode >= 200 && statusCode < 400;
   String get target => [?targetType, if (targetId != null) '#$targetId'].join(' ');

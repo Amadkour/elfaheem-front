@@ -8,6 +8,7 @@
 //   • Helpers.showMessage / pageDirection (utils/helpers.dart)
 library;
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'package:flutter_education_app/design/app_sheet_header.dart';
 export 'package:flutter_education_app/design/app_badges.dart' show AppTone;
@@ -113,16 +114,11 @@ void toast(String message, {bool error = false}) {
   }
 }
 
-/// THE money formatter: Latin digits with thousands separators ("12,480", "1,234.50"), two decimals only when the
+/// THE money formatter: the app's digits with thousands separators ("12,480", "1,234.50"), two decimals only when the
 /// amount has a fraction, then the currency code when given.
 String money(num v, [String? currency]) {
-  final fixed = v.abs().toStringAsFixed(v == v.roundToDouble() ? 0 : 2);
-  final dot = fixed.indexOf('.');
-  final intPart = dot < 0 ? fixed : fixed.substring(0, dot);
-  final frac = dot < 0 ? '' : fixed.substring(dot);
-  final grouped = intPart.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
-  final neg = v < 0 && fixed.replaceAll(RegExp(r'[0.]'), '').isNotEmpty ? '-' : '';
-  final s = '$neg$grouped$frac';
+  final whole = v == v.roundToDouble();
+  final s = appNumber(v, decimals: whole ? 0 : 2, fixed: !whole);
   return currency == null || currency.isEmpty ? s : '$s $currency';
 }
 

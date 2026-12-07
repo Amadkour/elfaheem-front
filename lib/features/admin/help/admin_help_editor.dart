@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 import '../../../config/app_config.dart';
 import '../../../config/theme/theme_config_provider.dart';
 import '../../../design/app_kit.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/help/help_models.dart';
+import '../adm_frame.dart';
 
 const helpMaxSections = 40, helpMaxItems = 60, helpMaxTour = 40, helpMaxText = 6000;
 final _keyRe = RegExp(r'^[a-z0-9_]+$');
@@ -159,7 +161,8 @@ class HelpDraft {
 }
 
 /// The form over a [HelpDraft]; [onChanged] fires after a list changes shape (add / remove / move). [lang] `ar` /
-/// `en` shows one language's fields (the editor's language switch, redesign A2x/l); null shows both.
+/// `en` shows one language's fields (the editor's language switch, redesign A2x/l), with every section and tour step
+/// folded to what it says until its pencil opens it; null shows both languages, all open.
 class HelpEntryForm extends StatefulWidget {
   const HelpEntryForm({super.key, required this.draft, this.onChanged, this.lang});
   final HelpDraft draft;
@@ -173,6 +176,12 @@ class HelpEntryForm extends StatefulWidget {
 class _HelpEntryFormState extends State<HelpEntryForm> {
   bool get _ar => AppConfig.lang == 'ar';
   String _t(String ar, String en) => _ar ? ar : en;
+
+  /// The sections and steps being edited (only with one language).
+  final _open = <Object>{};
+  bool _folded(Object x) => widget.lang != null && !_open.contains(x);
+
+  String _say(BiCtl v) => (widget.lang == 'en' ? v.value.en : v.value.ar);
 
   void _touch(VoidCallback f) {
     setState(f);
@@ -190,20 +199,14 @@ class _HelpEntryFormState extends State<HelpEntryForm> {
     ]);
   }
 
-  Widget _head(String text, {Widget? trailing}) {
-    final c = context.colors;
-    return Row(children: [
-      Expanded(child: Semantics(header: true, child: Text(text, style: AppType.section(context).copyWith(color: c.textDark)))),
-      ?trailing,
-    ]);
-  }
+  Widget _head(String text, {String? note, Widget? trailing}) => Semantics(header: true, child: AdmSecHeading(title: text, note: note, trailing: trailing));
 
   Widget _box(List<Widget> children) {
     final c = context.colors;
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpace.sm),
       padding: const EdgeInsets.all(AppSpace.sm),
-      decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.card), border: Border.all(color: c.divider)),
+      decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.control), border: Border.all(color: c.kit.line, width: AppBorder.strong)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
   }
@@ -233,17 +236,30 @@ class _HelpEntryFormState extends State<HelpEntryForm> {
       AppSpace.gapSm,
       _bi(d.summary, _t('الملخص', 'Summary'), lines: 3),
       AppSpace.gapMd,
-      _head(_t('الأقسام', 'Sections')),
+      _head(
+        _t('الأقسام', 'Sections'),
+        trailing: AdmLink(
+          key: const ValueKey('help.admin.add_section'),
+          label: '+ ${_t('قسم', 'Section')}',
+          onTap: () => _touch(() {
+            final s = SectionDraft();
+            d.sections.add(s);
+            _open.add(s);
+          }),
+        ),
+      ),
       AppSpace.gapXs,
-      for (var si = 0; si < d.sections.length; si++) _section(d, si),
-      _add(_t('إضافة قسم', 'Add section'), () => _touch(() => d.sections.add(SectionDraft()))),
-      AppSpace.gapMd,
-      _head(_t('الجولة التعريفية', 'Guided tour')),
+      for (var si = 0; si < d.sections.length; si++) _folded(d.sections[si]) ? _sectionView(d.sections[si], si) : _section(d, si),
+      AppSpace.gapXs,
+      _head(_t('الجولة التعريفية', 'Guided tour'), note: 'ad6_h_tour_note'.tr),
       AppSpace.gapXs,
       for (var ti = 0; ti < d.tour.length; ti++)
+        if (_folded(d.tour[ti]))
+          _stepView(d.tour[ti], ti)
+        else
         _box([
           Row(children: [
-            Expanded(child: Text('${_t('الخطوة', 'Step')} ${ti + 1}', style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: context.colors.textMedium))),
+            Expanded(child: Text('${_t('الخطوة', 'Step')} ${appDigits('${ti + 1}')}', style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: context.colors.textMedium))),
             _icon(Icons.arrow_upward_rounded, _t('أعلى', 'Move up'), ti == 0 ? null : () => _touch(() => d.tour.insert(ti - 1, d.tour.removeAt(ti)))),
             _icon(Icons.arrow_downward_rounded, _t('أسفل', 'Move down'),
                 ti == d.tour.length - 1 ? null : () => _touch(() => d.tour.insert(ti + 1, d.tour.removeAt(ti)))),
@@ -253,15 +269,83 @@ class _HelpEntryFormState extends State<HelpEntryForm> {
           AppSpace.gapXs,
           _bi(d.tour[ti].text, _t('النص', 'Text'), lines: 2),
         ]),
-      _add(_t('إضافة خطوة', 'Add tour step'), () => _touch(() => d.tour.add(TourDraft()))),
+      _add(
+          _t('إضافة خطوة', 'Add tour step'),
+          () => _touch(() {
+                final s = TourDraft();
+                d.tour.add(s);
+                _open.add(s);
+              })),
     ]);
+  }
+
+  /// A folded section: its key, its name, its items; the pencil opens it.
+  Widget _sectionView(SectionDraft s, int i) => _box([
+        Row(children: [
+          if (s.key.text.trim().isNotEmpty) ...[AdmKeyChip(s.key.text.trim()), AppSpace.gapXs],
+          Expanded(child: Text(_say(s.title).isEmpty ? '—' : _say(s.title), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context))),
+          AdmSquare(
+            key: ValueKey('help.admin.section.$i'),
+            icon: Icons.edit_outlined,
+            label: _t('تعديل القسم', 'Edit the section'),
+            onTap: () => setState(() => _open.add(s)),
+          ),
+        ]),
+        if (_say(s.body).isNotEmpty) Text(_say(s.body), maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+        for (var ii = 0; ii < s.items.length; ii++)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs + AppSpace.hair),
+            decoration: ii == s.items.length - 1 ? null : BoxDecoration(border: Border(bottom: BorderSide(color: context.colors.divider, width: AppBorder.hairline))),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(flex: 2, child: Text(_say(s.items[ii].label), style: AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w700))),
+              AppSpace.gapXs,
+              Expanded(flex: 5, child: Text(_say(s.items[ii].text), style: AppType.meta(context))),
+            ]),
+          ),
+      ]);
+
+  /// A folded tour step (`.cn-step`): its number, its target, its text; a tap opens it.
+  Widget _stepView(TourDraft s, int i) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.xs),
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          key: ValueKey('help.admin.step.$i'),
+          onTap: () => setState(() => _open.add(s)),
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+            decoration: BoxDecoration(
+              color: c.kit.accent(AppAccent.sky).tint.withValues(alpha: .35),
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              border: Border.all(color: c.kit.accent(AppAccent.sky).tint, width: AppBorder.hairline),
+            ),
+            child: Row(children: [
+              CircleAvatar(
+                radius: AppSpace.sm,
+                backgroundColor: set.mark,
+                child: Text(appDigits('${i + 1}'), style: AppType.meta(context).copyWith(color: c.cardBg, fontWeight: FontWeight.w700)),
+              ),
+              AppSpace.gapXs,
+              Flexible(child: AdmKeyChip(s.target.text.trim())),
+              AppSpace.gapXs,
+              Expanded(flex: 3, child: Text(_say(s.text), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark))),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _section(HelpDraft d, int si) {
     final s = d.sections[si];
     return _box([
       Row(children: [
-        Expanded(child: Text('${_t('القسم', 'Section')} ${si + 1}', style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: context.colors.textMedium))),
+        Expanded(child: Text('${_t('القسم', 'Section')} ${appDigits('${si + 1}')}', style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: context.colors.textMedium))),
         _icon(Icons.arrow_upward_rounded, _t('أعلى', 'Move up'), si == 0 ? null : () => _touch(() => d.sections.insert(si - 1, d.sections.removeAt(si)))),
         _icon(Icons.arrow_downward_rounded, _t('أسفل', 'Move down'),
             si == d.sections.length - 1 ? null : () => _touch(() => d.sections.insert(si + 1, d.sections.removeAt(si)))),
@@ -280,7 +364,7 @@ class _HelpEntryFormState extends State<HelpEntryForm> {
           decoration: BoxDecoration(color: context.colors.inputBg, borderRadius: BorderRadius.circular(AppRadius.chip)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Expanded(child: Text('${_t('عنصر', 'Item')} ${ii + 1}', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: context.colors.textMedium))),
+              Expanded(child: Text('${_t('عنصر', 'Item')} ${appDigits('${ii + 1}')}', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: context.colors.textMedium))),
               _icon(Icons.arrow_upward_rounded, _t('أعلى', 'Move up'), ii == 0 ? null : () => _touch(() => s.items.insert(ii - 1, s.items.removeAt(ii)))),
               _icon(Icons.arrow_downward_rounded, _t('أسفل', 'Move down'),
                   ii == s.items.length - 1 ? null : () => _touch(() => s.items.insert(ii + 1, s.items.removeAt(ii)))),

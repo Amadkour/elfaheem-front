@@ -11,6 +11,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appPercent;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/entities/entity_models.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
@@ -33,7 +34,7 @@ String mdText(String key, [Map<String, String> values = const {}]) {
 }
 
 /// 42.5 → "43%" (left to right inside Arabic).
-String mdPercent(num? v) => v == null ? '—' : ltrIsolate('${v.round()}%');
+String mdPercent(num? v) => v == null ? '—' : appPercent(v.round());
 
 /// A figure as a short number ("1.2K").
 String mdNumber(num? v) => v == null ? '—' : appCompactNumber(v.toDouble());
@@ -41,7 +42,7 @@ String mdNumber(num? v) => v == null ? '—' : appCompactNumber(v.toDouble());
 /// "250 EGP" (left to right inside Arabic).
 String mdMoney(EntityMoney m) {
   final a = m.amount == m.amount.roundToDouble() ? m.amount.toInt().toString() : m.amount.toStringAsFixed(2);
-  return ltrIsolate(m.currency.isEmpty ? a : '$a ${m.currency}');
+  return m.currency.isEmpty ? appDigits(a) : ltrIsolate(appDigits('$a ${m.currency}'));
 }
 
 /// [mdMoney] for a stat tile: "41.3K EGP" from ten thousand up, so the figure stays on one line.

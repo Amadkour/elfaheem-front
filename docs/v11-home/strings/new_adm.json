@@ -1,0 +1,1520 @@
+{
+  "ad6_prev": {
+    "en": "Previous",
+    "ar": "السابق"
+  },
+  "ad6_next": {
+    "en": "Next",
+    "ar": "التالي"
+  },
+  "ad6_close": {
+    "en": "Close",
+    "ar": "إغلاق"
+  },
+  "ad6_clear_filter": {
+    "en": "Remove filter",
+    "ar": "إزالة الفلتر"
+  },
+  "ad6_before": {
+    "en": "Before",
+    "ar": "قبل"
+  },
+  "ad6_after": {
+    "en": "After",
+    "ar": "بعد"
+  },
+  "ad6_search_in": {
+    "en": "Search {x}",
+    "ar": "ابحث في {x}"
+  },
+  "ad6_svc_students_d": {
+    "en": "The students table and each student's details",
+    "ar": "جدول الطلاب وتفاصيل كل طالب"
+  },
+  "ad6_last_reach": {
+    "en": "the last broadcast reached {n} people",
+    "ar": "وصلت آخر رسالة جماعية إلى {n} شخص"
+  },
+  "ad6_fig_parents": {
+    "en": "Parents",
+    "ar": "ولي أمر"
+  },
+  "ad6_fig_linked_children": {
+    "en": "Linked children",
+    "ar": "ابن مرتبط"
+  },
+  "ad6_fig_link_requests": {
+    "en": "Link requests",
+    "ar": "طلبات ربط"
+  },
+  "ad6_fig_messages_month": {
+    "en": "Messages this month",
+    "ar": "رسائل هذا الشهر"
+  },
+  "ad6_fig_sections": {
+    "en": "Categories",
+    "ar": "قسم"
+  },
+  "ad6_fig_quran_pending": {
+    "en": "Quran teachers to review",
+    "ar": "معلمو قرآن للمراجعة"
+  },
+  "ad6_fig_games_published": {
+    "en": "Published games",
+    "ar": "لعبة منشورة"
+  },
+  "ad6_fig_store_pending": {
+    "en": "Store items to review",
+    "ar": "عناصر متجر للمراجعة"
+  },
+  "ad6_fig_complaints_open": {
+    "en": "Open complaints",
+    "ar": "شكاوى مفتوحة"
+  },
+  "ad6_fig_sessions_active": {
+    "en": "Active sessions now",
+    "ar": "جلسة نشطة الآن"
+  },
+  "ad6_fig_security_alerts": {
+    "en": "Security alerts",
+    "ar": "تنبيهات أمنية"
+  },
+  "ad6_fig_operations_week": {
+    "en": "Operations this week",
+    "ar": "عملية هذا الأسبوع"
+  },
+  "ad6_pn_broadcasts": {
+    "en": "Latest broadcasts",
+    "ar": "آخر الرسائل الجماعية"
+  },
+  "ad6_pn_links": {
+    "en": "Link requests waiting for you",
+    "ar": "طلبات ربط بانتظارك"
+  },
+  "ad6_pn_edits": {
+    "en": "Latest content changes",
+    "ar": "آخر التعديلات على المحتوى"
+  },
+  "ad6_pn_alerts": {
+    "en": "Security alerts",
+    "ar": "تنبيهات أمنية"
+  },
+  "ad6_all": {
+    "en": "All",
+    "ar": "الكل"
+  },
+  "ad6_sessions_short": {
+    "en": "Sessions",
+    "ar": "الجلسات"
+  },
+  "ad6_needs_docs": {
+    "en": "Needs documents",
+    "ar": "يحتاج إلى مستندات"
+  },
+  "ad6_waiting": {
+    "en": "Waiting",
+    "ar": "بانتظار القرار"
+  },
+  "ad6_review": {
+    "en": "Review",
+    "ar": "مراجعة"
+  },
+  "ad6_students": {
+    "en": "Students",
+    "ar": "الطلاب"
+  },
+  "__edits__": {
+    "svc_parents_d": {
+      "en": "Every parent and their linked children",
+      "ar": "كل أولياء الأمور وأبناؤهم المرتبطون"
+    },
+    "svc_pl_requests_d": {
+      "en": "Review the documents, approve or decline",
+      "ar": "راجع المستندات ثم وافق أو ارفض"
+    },
+    "svc_send_message_d": {
+      "en": "To a course's students, one person or everyone",
+      "ar": "إلى طلاب دورة أو شخص واحد أو الجميع"
+    },
+    "svc_requirements_d": {
+      "en": "New terms every user agrees to",
+      "ar": "شروط جديدة يوافق عليها المستخدمون"
+    },
+    "svc_datacenter_d": {
+      "en": "All the data in one place: search and export",
+      "ar": "كل البيانات في مكان واحد: ابحث وصدّر"
+    },
+    "svc_help_center_d": {
+      "en": "Tickets of students, teachers and parents",
+      "ar": "تذاكر الطلاب والمعلمين وأولياء الأمور"
+    },
+    "help_center": {
+      "en": "Complaints and support",
+      "ar": "الشكاوى والدعم"
+    },
+    "ow_svc_audit_d": {
+      "en": "Who did what and when, with before and after",
+      "ar": "من فعل ماذا ومتى، مع القيمة قبل التعديل وبعده"
+    },
+    "t1_hm_tr_waiting": {
+      "en": "Waiting for your review",
+      "ar": "تحويلات بانتظار المراجعة"
+    },
+    "ow_pq_title": {
+      "en": "Courses to publish",
+      "ar": "دورات بانتظار النشر"
+    },
+    "ow_pq_line": {
+      "en": "Review the course and its prices before students see it, or send it back with your notes.",
+      "ar": "راجع محتوى الدورة وأسعارها قبل أن تظهر للطلاب، أو أعدها إلى المعلم بملاحظاتك."
+    },
+    "v8q_send_back": {
+      "en": "Send the changes to the teacher",
+      "ar": "أرسل طلب التعديل إلى المعلم"
+    },
+    "ow_pq_status_pending_review": {
+      "en": "Waiting to publish",
+      "ar": "بانتظار النشر"
+    },
+    "admin_add_category": {
+      "en": "New category",
+      "ar": "قسم جديد"
+    },
+    "admin_edit_category": {
+      "en": "Edit the category",
+      "ar": "تعديل القسم"
+    },
+    "admin_search_categories": {
+      "en": "Search the categories",
+      "ar": "ابحث في الأقسام"
+    },
+    "admin_enter_a_category_name": {
+      "en": "Enter the category's name",
+      "ar": "اكتب اسم القسم"
+    },
+    "a2k_req_current_line": {
+      "en": "Users see them in \"Needs your action\" until they agree or read.",
+      "ar": "تظهر للمستخدمين في «مطلوب منك» حتى يوافقوا عليها أو يطّلعوا."
+    }
+  },
+  "ad6_sort": {
+    "en": "Sort",
+    "ar": "ترتيب"
+  },
+  "ad6_sorted_up": {
+    "en": "Sorted ascending",
+    "ar": "مرتب تصاعديًا"
+  },
+  "ad6_sorted_down": {
+    "en": "Sorted descending",
+    "ar": "مرتب تنازليًا"
+  },
+  "ad6_pick_all": {
+    "en": "Select all rows",
+    "ar": "تحديد كل الصفوف"
+  },
+  "ad6_pick": {
+    "en": "Select row",
+    "ar": "تحديد الصف"
+  },
+  "ad6_unpick": {
+    "en": "Clear the selection",
+    "ar": "إلغاء التحديد"
+  },
+  "ad6_picked": {
+    "en": "{n} selected",
+    "ar": "{n} محددة"
+  },
+  "ad6_more": {
+    "en": "More options",
+    "ar": "خيارات أخرى"
+  },
+  "ad6_compact": {
+    "en": "Compact rows",
+    "ar": "صفوف متقاربة"
+  },
+  "ad6_column": {
+    "en": "Column:",
+    "ar": "عمود:"
+  },
+  "ad6_showing": {
+    "en": "Showing {a}–{b} of {n}",
+    "ar": "يعرض {a}–{b} من {n}"
+  },
+  "ad6_page": {
+    "en": "Page",
+    "ar": "صفحة"
+  },
+  "ad6_rows": {
+    "en": "{n} rows per page",
+    "ar": "{n} صفًا في الصفحة"
+  },
+  "a2h2_course_details": {
+    "en": "Course details",
+    "ar": "تفاصيل الدورة"
+  },
+  "ad6_course_page": {
+    "en": "Course page",
+    "ar": "صفحة الدورة"
+  },
+  "ad6_active_n": {
+    "en": "{n} active",
+    "ar": "{n} نشط"
+  },
+  "ad6_finished": {
+    "en": "Finished",
+    "ar": "أتمّوها"
+  },
+  "ad6_new": {
+    "en": "New",
+    "ar": "جدد"
+  },
+  "ad6_lessons": {
+    "en": "Lessons",
+    "ar": "الدروس"
+  },
+  "ad6_live_n": {
+    "en": "{n} live",
+    "ar": "{n} مباشرة"
+  },
+  "ad6_default_is": {
+    "en": "Default: {x}",
+    "ar": "الافتراضية: {x}"
+  },
+  "ad6_default": {
+    "en": "default",
+    "ar": "الافتراضية"
+  },
+  "ad6_recent_students": {
+    "en": "Latest subscribers",
+    "ar": "آخر المشتركين"
+  },
+  "ad6_all_students": {
+    "en": "All students",
+    "ar": "كل الطلاب"
+  },
+  "ad6_exams": {
+    "en": "Exams",
+    "ar": "الاختبارات"
+  },
+  "ad6_exams_published": {
+    "en": "Published exams",
+    "ar": "اختبارات منشورة"
+  },
+  "ad6_exams_average": {
+    "en": "Average score",
+    "ar": "متوسط الدرجات"
+  },
+  "ad6_last_30": {
+    "en": "Last 30 days",
+    "ar": "آخر ٣٠ يومًا"
+  },
+  "ad6_course_done": {
+    "en": "The course is complete",
+    "ar": "الدورة مكتملة"
+  },
+  "ad6_course_done_d": {
+    "en": "No new lessons are added; students finish what is there",
+    "ar": "تتوقف إضافة الدروس، ويكمل الطلاب الموجود منها"
+  },
+  "ad6_trash_d": {
+    "en": "New students no longer see the course; the super admin can restore it or delete it for good.",
+    "ar": "تختفي الدورة عن الطلاب الجدد، ويستطيع المشرف العام استعادتها أو حذفها نهائيًا."
+  },
+  "ad6_audience": {
+    "en": "For",
+    "ar": "الفئة"
+  },
+  "ad6_audience_all": {
+    "en": "Everyone",
+    "ar": "الجميع"
+  },
+  "ad6_audience_male": {
+    "en": "Male students",
+    "ar": "طلاب"
+  },
+  "ad6_audience_female": {
+    "en": "Female students",
+    "ar": "طالبات"
+  },
+  "ad6_approved_month": {
+    "en": "Approved this month",
+    "ar": "وافقت عليها هذا الشهر"
+  },
+  "ad6_answer_time": {
+    "en": "Average answer time",
+    "ar": "متوسط الرد"
+  },
+  "ad6_reject_reason_parent": {
+    "en": "Reason (the parent sees it)",
+    "ar": "سبب الرفض (يظهر لولي الأمر)"
+  },
+  "ad6_reason_short": {
+    "en": "Write the reason (at least 3 characters)",
+    "ar": "اكتب السبب (٣ أحرف على الأقل)"
+  },
+  "ad6_send_reject": {
+    "en": "Send the rejection",
+    "ar": "إرسال الرفض"
+  },
+  "ad6_undo": {
+    "en": "Back",
+    "ar": "تراجع"
+  },
+  "ad6_approve_link": {
+    "en": "Approve and link",
+    "ar": "موافقة وربط"
+  },
+  "ad6_kind_subscription": {
+    "en": "Subscription",
+    "ar": "اشتراك"
+  },
+  "ad6_kind_points": {
+    "en": "Points top-up",
+    "ar": "شحن نقاط"
+  },
+  "ad6_points": {
+    "en": "Points",
+    "ar": "النقاط"
+  },
+  "ad6_amount": {
+    "en": "Amount",
+    "ar": "المبلغ"
+  },
+  "ad6_request_no": {
+    "en": "Request number",
+    "ar": "رقم الطلب"
+  },
+  "ad6_add_points": {
+    "en": "Add {x}",
+    "ar": "أضف {x}"
+  },
+  "ad6_topup_line": {
+    "en": "Top-up of {x}",
+    "ar": "شحن {x}"
+  },
+  "ad6_cert_line": {
+    "en": "Finished {p}, the teacher has not issued it",
+    "ar": "أتم {p} ولم يصدرها المعلم بعد"
+  },
+  "ad6_progress": {
+    "en": "Progress",
+    "ar": "الإتمام"
+  },
+  "ad6_grade": {
+    "en": "Final grade",
+    "ar": "الدرجة النهائية"
+  },
+  "ad6_teacher": {
+    "en": "Teacher",
+    "ar": "المعلم"
+  },
+  "ad6_asked": {
+    "en": "Asked",
+    "ar": "طُلبت"
+  },
+  "ad6_issue_cert": {
+    "en": "Issue the certificate",
+    "ar": "أصدر الشهادة"
+  },
+  "ad6_live_lessons": {
+    "en": "Live lessons",
+    "ar": "دروس مباشرة"
+  },
+  "ad6_publish_course": {
+    "en": "Publish the course",
+    "ar": "انشر الدورة"
+  },
+  "ad6_student": {
+    "en": "Student",
+    "ar": "الطالب"
+  },
+  "ad6_fee_due": {
+    "en": "Fee not paid yet",
+    "ar": "لم يدفع الرسوم بعد"
+  },
+  "ad6_fee_paid": {
+    "en": "Fee paid",
+    "ar": "دفع الرسوم"
+  },
+  "ad6_role": {
+    "en": "Role",
+    "ar": "الدور"
+  },
+  "ad6_subject": {
+    "en": "Subject",
+    "ar": "المادة"
+  },
+  "ad6_fee": {
+    "en": "Fee",
+    "ar": "الرسوم"
+  },
+  "ad6_email": {
+    "en": "Email",
+    "ar": "البريد"
+  },
+  "ad6_phone": {
+    "en": "Phone",
+    "ar": "الهاتف"
+  },
+  "ad6_approve_account": {
+    "en": "Approve the account",
+    "ar": "وافق على الحساب"
+  },
+  "ad6_sub_line": {
+    "en": "{plan} subscription",
+    "ar": "اشتراك {plan}"
+  },
+  "ad6_activate_sub": {
+    "en": "Activate the subscription",
+    "ar": "فعّل الاشتراك"
+  },
+  "ad6_from": {
+    "en": "{method} from {name}",
+    "ar": "{method} من {name}"
+  },
+  "ad6_wants_device": {
+    "en": "Wants to add {x}",
+    "ar": "يريد إضافة {x}"
+  },
+  "ad6_new_device": {
+    "en": "New device",
+    "ar": "الجهاز الجديد"
+  },
+  "ad6_approve_replace": {
+    "en": "Approve, replace the oldest",
+    "ar": "وافق واستبدل الأقدم"
+  },
+  "ad6_reject_request": {
+    "en": "Reject the request",
+    "ar": "رفض الطلب"
+  },
+  "ad6_reject_request_d": {
+    "en": "The person gets the decision with this reason.",
+    "ar": "يصل القرار إلى صاحب الطلب مع هذا السبب."
+  },
+  "ad6_reason_hint": {
+    "en": "Write a clear reason",
+    "ar": "اكتب سببًا واضحًا"
+  },
+  "ad6_old_tail": {
+    "en": ", {n} older than 3 days",
+    "ar": "، {n} منها أقدم من ٣ أيام"
+  },
+  "ad6_decisions_week": {
+    "en": "Decisions this week",
+    "ar": "قرارات هذا الأسبوع"
+  },
+  "ad6_queue_pages": {
+    "en": "The queues",
+    "ar": "صفحات الطلبات"
+  },
+  "ad6_amount_matches": {
+    "en": "The amount matches the plan with its fees",
+    "ar": "المبلغ يطابق سعر الباقة مع الرسوم"
+  },
+  "ad6_open_full": {
+    "en": "Open the full review",
+    "ar": "افتح المراجعة الكاملة"
+  },
+  "ad6_approve": {
+    "en": "Approve",
+    "ar": "وافق"
+  },
+  "ad6_note_account": {
+    "en": "Open the full review to read the qualifications and the documents before you approve.",
+    "ar": "افتح المراجعة الكاملة لترى المؤهلات والمستندات قبل الاعتماد."
+  },
+  "ad6_note_transfer": {
+    "en": "Approving starts the subscription and tells the student.",
+    "ar": "الموافقة تفعّل الاشتراك فورًا وتبلّغ الطالب."
+  },
+  "ad6_note_subscription": {
+    "en": "Approving starts the subscription today.",
+    "ar": "الموافقة تفعّل الاشتراك من اليوم."
+  },
+  "ad6_note_points": {
+    "en": "Approving adds the points to the balance right away.",
+    "ar": "الموافقة تضيف النقاط إلى الرصيد مباشرة."
+  },
+  "ad6_note_device": {
+    "en": "Approving removes the oldest device and adds the new one.",
+    "ar": "الموافقة تحذف أقدم جهاز وتضيف الجديد."
+  },
+  "ad6_note_certificate": {
+    "en": "You can issue it for the platform, or remind the teacher from the full review.",
+    "ar": "يمكنك إصدارها باسم المنصة، أو تذكير المعلم من المراجعة الكاملة."
+  },
+  "ad6_note_course": {
+    "en": "Open the full review for the lessons and the checklist.",
+    "ar": "افتح المراجعة الكاملة لترى الدروس وقائمة التحقق."
+  },
+  "ad6_note_parentLink": {
+    "en": "Open the full review for the documents and the answers.",
+    "ar": "افتح المراجعة الكاملة لترى المستندات والبيانات."
+  },
+  "ad6_unknown_device": {
+    "en": "Unknown device",
+    "ar": "جهاز غير معروف"
+  },
+  "ad6_dev_kicker": {
+    "en": "Device requests",
+    "ar": "طلبات الأجهزة"
+  },
+  "ad6_dev_line": {
+    "en": "Students who reached the device limit and want to add a new device.",
+    "ar": "طلاب بلغوا حد الأجهزة ويريدون إضافة جهاز جديد قبل نهاية المدة."
+  },
+  "ad6_dev_per_student": {
+    "en": "Devices per student",
+    "ar": "أجهزة لكل طالب"
+  },
+  "ad6_dev_between": {
+    "en": "Between changes",
+    "ar": "بين كل تغيير"
+  },
+  "ad6_dev_policy": {
+    "en": "The policy now: {max} per student, one change every {days}. The super admin edits it.",
+    "ar": "السياسة الحالية: {max} لكل طالب، وتغيير واحد كل {days}. يعدّلها المشرف العام."
+  },
+  "ad6_last_change": {
+    "en": "last change {x}",
+    "ar": "آخر تغيير {x}"
+  },
+  "ad6_dev_early": {
+    "en": "Before the period ends",
+    "ar": "قبل انتهاء المدة"
+  },
+  "ad6_dev_in_time": {
+    "en": "Within the rules",
+    "ar": "ضمن المدة"
+  },
+  "ad6_dev_asked": {
+    "en": "The device asked for",
+    "ar": "الجهاز المطلوب"
+  },
+  "ad6_dev_seen": {
+    "en": "Last used {x}",
+    "ar": "آخر استخدام {x}"
+  },
+  "ad6_dev_since": {
+    "en": "Since {x}",
+    "ar": "منذ {x}"
+  },
+  "ad6_dev_active": {
+    "en": "active {x}",
+    "ar": "نشط {x}"
+  },
+  "ad6_dev_keeps": {
+    "en": "Stays",
+    "ar": "يبقى"
+  },
+  "ad6_dev_removed": {
+    "en": "Removed",
+    "ar": "يُحذف"
+  },
+  "ad6_dev_new": {
+    "en": "New",
+    "ar": "جديد"
+  },
+  "ad6_approval_rate": {
+    "en": "Approval rate",
+    "ar": "نسبة الموافقة"
+  },
+  "ad6_review_time": {
+    "en": "Average review",
+    "ar": "متوسط المراجعة"
+  },
+  "ad6_receipt_matches": {
+    "en": "The receipt matches the amount due",
+    "ar": "المبلغ في الإيصال يطابق المطلوب"
+  },
+  "ad6_approve_student": {
+    "en": "Approve and start the subscription",
+    "ar": "وافق وفعّل الاشتراك"
+  },
+  "ad6_reject_with_reason": {
+    "en": "Reject with a reason",
+    "ar": "ارفض مع السبب"
+  },
+  "ad6_decision_note": {
+    "en": "The student gets the decision either way.",
+    "ar": "يصل إشعار بالقرار إلى الطالب في الحالتين."
+  },
+  "ad6_short_list": {
+    "en": "Back to the short list",
+    "ar": "العودة إلى القائمة المختصرة"
+  },
+  "ad6_search_history": {
+    "en": "Search, sort and history",
+    "ar": "البحث والترتيب والسجل"
+  },
+  "ad6_cat": {
+    "en": "Category",
+    "ar": "القسم"
+  },
+  "ad6_cat_course": {
+    "en": "courses",
+    "ar": "دورة"
+  },
+  "ad6_cat_n": {
+    "en": "categories",
+    "ar": "قسم"
+  },
+  "ad6_cat_teacher": {
+    "en": "teachers",
+    "ar": "معلّم"
+  },
+  "ad6_cat_student": {
+    "en": "students",
+    "ar": "طالب"
+  },
+  "ad6_cat_head": {
+    "en": "{a} with {b}",
+    "ar": "{a} فيها {b}"
+  },
+  "ad6_save_edit": {
+    "en": "Save changes",
+    "ar": "حفظ التعديل"
+  },
+  "ad6_cat_delete": {
+    "en": "Delete the category",
+    "ar": "حذف القسم"
+  },
+  "ad6_cat_delete_used": {
+    "en": "It cannot be deleted while it holds {n}. Move them to another category first.",
+    "ar": "لا يمكن حذفه وفيه {n}. انقل الدورات إلى قسم آخر أولًا."
+  },
+  "ad6_cat_delete_free": {
+    "en": "It holds no courses, so deleting it changes nothing for students.",
+    "ar": "لا دورات فيه، فحذفه لا يغيّر شيئًا لدى الطلاب."
+  },
+  "ad6_cat_top": {
+    "en": "Top courses",
+    "ar": "أكثر الدورات"
+  },
+  "ad6_cat_all": {
+    "en": "All its courses, teachers and students",
+    "ar": "كل دوراته ومعلّميه وطلابه"
+  },
+  "ad6_sessions": {
+    "en": "Live sessions",
+    "ar": "الجلسات الحيّة"
+  },
+  "ad6_ss_user": {
+    "en": "User",
+    "ar": "المستخدم"
+  },
+  "ad6_ss_device": {
+    "en": "Device",
+    "ar": "الجهاز"
+  },
+  "ad6_ss_place": {
+    "en": "City and address",
+    "ar": "المدينة والعنوان"
+  },
+  "ad6_ss_started": {
+    "en": "Started",
+    "ar": "بدأت"
+  },
+  "ad6_ss_activity": {
+    "en": "Last activity",
+    "ar": "آخر نشاط"
+  },
+  "ad6_ss_now": {
+    "en": "Active now",
+    "ar": "نشطة الآن"
+  },
+  "ad6_ss_end": {
+    "en": "End the session",
+    "ar": "إنهاء الجلسة"
+  },
+  "ad6_ss_end_q": {
+    "en": "End the session of {name} on this device? They will need to sign in again.",
+    "ar": "هل تريد إنهاء جلسة {name} على هذا الجهاز؟ سيحتاج إلى تسجيل الدخول من جديد."
+  },
+  "ad6_ss_end_do": {
+    "en": "End it",
+    "ar": "إنهاء"
+  },
+  "ad6_ss_ended": {
+    "en": "The session has ended",
+    "ar": "أُنهيت الجلسة"
+  },
+  "ad6_ss_end_all": {
+    "en": "End all sessions",
+    "ar": "إنهاء كل الجلسات"
+  },
+  "ad6_ss_end_all_q": {
+    "en": "End every session of {name}? They will need to sign in again on every device.",
+    "ar": "هل تريد إنهاء كل جلسات {name}؟ سيحتاج إلى تسجيل الدخول من جديد على كل جهاز."
+  },
+  "ad6_ss_ended_all": {
+    "en": "All the sessions have ended",
+    "ar": "أُنهيت كل الجلسات"
+  },
+  "ad6_ss_per_student": {
+    "en": "devices per student",
+    "ar": "أجهزة لكل طالب"
+  },
+  "ad6_ss_between": {
+    "en": "between two device changes",
+    "ar": "بين كل تبديل للجهاز وآخر"
+  },
+  "ad6_ss_views": {
+    "en": "views per video",
+    "ar": "مشاهدات لكل فيديو"
+  },
+  "ad6_ss_policy": {
+    "en": "Device policy",
+    "ar": "سياسة الأجهزة"
+  },
+  "ad6_ss_policy_who": {
+    "en": "Changed by the general manager",
+    "ar": "يغيّرها المدير العام"
+  },
+  "ad6_ss_empty": {
+    "en": "No live sessions match",
+    "ar": "لا توجد جلسات مطابقة"
+  },
+  "ad6_ss_search": {
+    "en": "Search by name, device or city",
+    "ar": "ابحث بالاسم أو الجهاز أو المدينة"
+  },
+  "ad6_ss_students": {
+    "en": "Students",
+    "ar": "طلاب"
+  },
+  "ad6_ss_teachers": {
+    "en": "Teachers",
+    "ar": "معلّمون"
+  },
+  "ad6_ss_admins": {
+    "en": "Admins",
+    "ar": "مديرون"
+  },
+  "ad6_ss_line": {
+    "en": "Who is signed in now, from which device and which city. You can end any session you do not recognise.",
+    "ar": "من سجّل دخوله الآن، ومن أي جهاز وأي مدينة، ويمكنك إنهاء أي جلسة لا تعرفها."
+  },
+  "ad6_ss_stat_active": {
+    "en": "active sessions",
+    "ar": "جلسة نشطة"
+  },
+  "ad6_ss_stat_students": {
+    "en": "students",
+    "ar": "طلاب"
+  },
+  "ad6_ss_stat_teachers": {
+    "en": "teachers",
+    "ar": "معلّمون"
+  },
+  "ad6_ss_stat_alerts": {
+    "en": "alerts",
+    "ar": "تنبيهات"
+  },
+  "ad6_ss_missing": {
+    "en": "The list of sessions is not available yet",
+    "ar": "قائمة الجلسات غير متاحة بعد"
+  },
+  "ad6_ss_missing_d": {
+    "en": "It appears here after the next server update. The device policy below is in force.",
+    "ar": "ستظهر هنا بعد التحديث القادم للخادم، وسياسة الأجهزة أدناه سارية."
+  },
+  "ad6_tk_open": {
+    "en": "Open",
+    "ar": "مفتوحة"
+  },
+  "ad6_tk_in_progress": {
+    "en": "Being handled",
+    "ar": "قيد المعالجة"
+  },
+  "ad6_tk_resolved": {
+    "en": "Resolved",
+    "ar": "محلولة"
+  },
+  "ad6_tk_closed": {
+    "en": "Closed",
+    "ar": "مغلقة"
+  },
+  "ad6_pr_low": {
+    "en": "Low",
+    "ar": "منخفضة"
+  },
+  "ad6_pr_medium": {
+    "en": "Normal",
+    "ar": "عادية"
+  },
+  "ad6_pr_high": {
+    "en": "High",
+    "ar": "عالية"
+  },
+  "ad6_pr_urgent": {
+    "en": "Urgent",
+    "ar": "عاجلة"
+  },
+  "ad6_tc_technical": {
+    "en": "Technical",
+    "ar": "تقنية"
+  },
+  "ad6_tc_payment": {
+    "en": "Payment",
+    "ar": "دفع"
+  },
+  "ad6_tc_course_content": {
+    "en": "Course content",
+    "ar": "محتوى دورة"
+  },
+  "ad6_tc_teacher": {
+    "en": "Teacher",
+    "ar": "معلّم"
+  },
+  "ad6_tc_student": {
+    "en": "Student",
+    "ar": "طالب"
+  },
+  "ad6_tc_general": {
+    "en": "General",
+    "ar": "عامة"
+  },
+  "ad6_tk_opened": {
+    "en": "Ticket opened",
+    "ar": "فُتحت التذكرة"
+  },
+  "ad6_tk_first_reply": {
+    "en": "First reply",
+    "ar": "أول رد"
+  },
+  "ad6_tk_solved_at": {
+    "en": "Resolved",
+    "ar": "حُلّت"
+  },
+  "ad6_tk_wait_user": {
+    "en": "Waiting for the sender",
+    "ar": "بانتظار رد صاحبها"
+  },
+  "ad6_tk_wait_us": {
+    "en": "Waiting for our reply",
+    "ar": "بانتظار ردّنا"
+  },
+  "ad6_tk_ticket": {
+    "en": "Ticket",
+    "ar": "التذكرة"
+  },
+  "ad6_tk_from": {
+    "en": "From",
+    "ar": "صاحبها"
+  },
+  "ad6_tk_type": {
+    "en": "Type",
+    "ar": "النوع"
+  },
+  "ad6_tk_updated": {
+    "en": "Last update",
+    "ar": "آخر تحديث"
+  },
+  "ad6_tk_priority": {
+    "en": "Priority: {x}",
+    "ar": "الأولوية: {x}"
+  },
+  "ad6_tk_path": {
+    "en": "Progress",
+    "ar": "مسار التذكرة"
+  },
+  "ad6_tk_replies": {
+    "en": "Replies",
+    "ar": "الردود"
+  },
+  "ad6_tk_solution": {
+    "en": "Solution",
+    "ar": "الحل"
+  },
+  "ad6_tk_attach": {
+    "en": "Attach a file",
+    "ar": "إرفاق ملف"
+  },
+  "ad6_tk_write": {
+    "en": "Write your reply",
+    "ar": "اكتب ردّك"
+  },
+  "ad6_tk_send": {
+    "en": "Send",
+    "ar": "إرسال"
+  },
+  "ad6_tk_resolve": {
+    "en": "Mark as resolved",
+    "ar": "تمّ الحل"
+  },
+  "ad6_tk_close": {
+    "en": "Close the ticket",
+    "ar": "إغلاق التذكرة"
+  },
+  "ad6_tk_close_q": {
+    "en": "Close this ticket? No more replies can be sent in it.",
+    "ar": "هل تريد إغلاق هذه التذكرة؟ لن يمكن إرسال ردود فيها بعد ذلك."
+  },
+  "ad6_tk_close_note": {
+    "en": "Closing ends the conversation. The ticket stays in the archive.",
+    "ar": "الإغلاق ينهي المحادثة، وتبقى التذكرة في الأرشيف."
+  },
+  "ad6_tk_closed_note": {
+    "en": "This ticket is closed.",
+    "ar": "هذه التذكرة مغلقة."
+  },
+  "ad6_tk_reply_failed": {
+    "en": "The reply was not sent. Please try again.",
+    "ar": "لم يُرسل الرد. يُرجى المحاولة مرة أخرى."
+  },
+  "ad6_tk_assignee": {
+    "en": "Assigned to",
+    "ar": "المسؤول عنها"
+  },
+  "ad6_tk_nobody": {
+    "en": "Nobody yet",
+    "ar": "لا أحد بعد"
+  },
+  "ad6_tk_empty": {
+    "en": "No tickets here",
+    "ar": "لا توجد تذاكر هنا"
+  },
+  "ad6_tk_search": {
+    "en": "Search by name or subject",
+    "ar": "ابحث بالاسم أو الموضوع"
+  },
+  "ad6_tk_line": {
+    "en": "Every request from students, teachers and parents, with its replies and its progress.",
+    "ar": "كل طلب من الطلاب والمعلّمين وأولياء الأمور، مع ردوده ومساره."
+  },
+  "ad6_tk_mine": {
+    "en": "My complaints and feedback",
+    "ar": "شكاواي وملاحظاتي"
+  },
+  "ad6_tks_open": {
+    "en": "Open",
+    "ar": "مفتوحة"
+  },
+  "ad6_tks_resolved": {
+    "en": "Resolved",
+    "ar": "محلولة"
+  },
+  "ad6_tks_closed": {
+    "en": "Closed",
+    "ar": "مغلقة"
+  },
+  "ad6_tks_working": {
+    "en": "Being handled",
+    "ar": "قيد المعالجة"
+  },
+  "ad6_tks_resolved_month": {
+    "en": "Resolved this month",
+    "ar": "حُلّت هذا الشهر"
+  },
+  "ad6_tks_first_reply": {
+    "en": "First reply, on average",
+    "ar": "متوسط أول رد"
+  },
+  "ad6_al_op": {
+    "en": "Operation",
+    "ar": "العملية"
+  },
+  "ad6_al_area": {
+    "en": "Area",
+    "ar": "المجال"
+  },
+  "ad6_al_time": {
+    "en": "Time",
+    "ar": "الوقت"
+  },
+  "ad6_al_changed": {
+    "en": "What changed",
+    "ar": "ما الذي تغيّر"
+  },
+  "ad6_al_details": {
+    "en": "Operation details",
+    "ar": "تفاصيل العملية"
+  },
+  "ad6_al_exports": {
+    "en": "exports this week",
+    "ar": "تصدير هذا الأسبوع"
+  },
+  "ad6_al_approvals": {
+    "en": "approvals this week",
+    "ar": "موافقة هذا الأسبوع"
+  },
+  "ad6_al_open_course": {
+    "en": "Open the course",
+    "ar": "فتح الدورة"
+  },
+  "ad6_al_open_category": {
+    "en": "Open the category",
+    "ar": "فتح التصنيف"
+  },
+  "ad6_al_open_teacher": {
+    "en": "Open the teacher",
+    "ar": "فتح ملف المعلّم"
+  },
+  "ad6_al_open_student": {
+    "en": "Open the student",
+    "ar": "فتح ملف الطالب"
+  },
+  "ad6_aa_approvals": {
+    "en": "Approvals",
+    "ar": "الموافقات"
+  },
+  "ad6_aa_accounts": {
+    "en": "Accounts",
+    "ar": "الحسابات"
+  },
+  "ad6_aa_courses": {
+    "en": "Courses",
+    "ar": "الدورات"
+  },
+  "ad6_aa_exports": {
+    "en": "Exports",
+    "ar": "التصدير"
+  },
+  "ad6_aa_messages": {
+    "en": "Messages",
+    "ar": "الرسائل"
+  },
+  "ad6_aa_money": {
+    "en": "Money",
+    "ar": "المالية"
+  },
+  "ad6_aa_security": {
+    "en": "Security",
+    "ar": "الأمان"
+  },
+  "ad6_aa_settings": {
+    "en": "Settings",
+    "ar": "الإعدادات"
+  },
+  "ad6_aa_other": {
+    "en": "Other",
+    "ar": "أخرى"
+  },
+  "svc_sessions_d": {
+    "en": "Who is signed in now and from which device",
+    "ar": "من سجّل دخوله الآن ومن أي جهاز"
+  },
+  "ad6_g_top": {
+    "en": "Move to the top",
+    "ar": "نقل إلى الأول"
+  },
+  "ad6_g_up": {
+    "en": "Move up",
+    "ar": "نقل لأعلى"
+  },
+  "ad6_g_down": {
+    "en": "Move down",
+    "ar": "نقل لأسفل"
+  },
+  "ad6_g_edit": {
+    "en": "Edit the content",
+    "ar": "تعديل المحتوى"
+  },
+  "ad6_g_try": {
+    "en": "Try it",
+    "ar": "جرّبها"
+  },
+  "ad6_h_preview": {
+    "en": "Preview",
+    "ar": "معاينة"
+  },
+  "ad6_h_tour_note": {
+    "en": "Shown the first time the page opens",
+    "ar": "تظهر عند فتح الصفحة أول مرة"
+  },
+  "ad6_st_title": {
+    "en": "Store review",
+    "ar": "مراجعة المتجر"
+  },
+  "ad6_st_d": {
+    "en": "What teachers sent to be sold",
+    "ar": "ما أرسله المعلمون للبيع"
+  },
+  "ad6_st_line": {
+    "en": "Check the cover, the preview pages and the price. A rejected item goes back to its teacher as a draft with the reason.",
+    "ar": "راجع الغلاف وصفحات المعاينة والسعر. العنصر المرفوض يعود مسودة إلى المعلم مع السبب."
+  },
+  "ad6_st_waiting": {
+    "en": "Waiting for review",
+    "ar": "بانتظار المراجعة"
+  },
+  "ad6_st_published": {
+    "en": "published",
+    "ar": "منشور"
+  },
+  "ad6_st_published_tab": {
+    "en": "Published",
+    "ar": "منشورة"
+  },
+  "ad6_st_days": {
+    "en": "days to review, on average",
+    "ar": "يوم متوسط المراجعة"
+  },
+  "ad6_st_rejected": {
+    "en": "rejected this month",
+    "ar": "رُفض هذا الشهر"
+  },
+  "ad6_st_orders": {
+    "en": "Orders and my items",
+    "ar": "الطلبات وعناصري"
+  },
+  "ad6_st_none": {
+    "en": "Nothing waits for review",
+    "ar": "لا شيء بانتظار المراجعة"
+  },
+  "ad6_st_none_pub": {
+    "en": "Nothing is published yet",
+    "ar": "لا شيء منشور بعد"
+  },
+  "ad6_st_kind": {
+    "en": "Type",
+    "ar": "النوع"
+  },
+  "ad6_st_category": {
+    "en": "Section",
+    "ar": "القسم"
+  },
+  "ad6_st_pages": {
+    "en": "Pages",
+    "ar": "الصفحات"
+  },
+  "ad6_st_for": {
+    "en": "For",
+    "ar": "لمن"
+  },
+  "ad6_st_price": {
+    "en": "Price",
+    "ar": "السعر"
+  },
+  "ad6_st_free": {
+    "en": "Free",
+    "ar": "مجاني"
+  },
+  "ad6_st_points": {
+    "en": "In points",
+    "ar": "بالنقاط"
+  },
+  "ad6_st_sales": {
+    "en": "Sales",
+    "ar": "المبيعات"
+  },
+  "ad6_st_sent": {
+    "en": "sent {ago}",
+    "ar": "أُرسل {ago}"
+  },
+  "ad6_st_preview": {
+    "en": "Preview pages",
+    "ar": "صفحات المعاينة"
+  },
+  "ad6_st_preview_note": {
+    "en": "Students see them before they buy",
+    "ar": "يراها الطالب قبل الشراء"
+  },
+  "ad6_st_has_preview": {
+    "en": "Has a preview",
+    "ar": "فيه معاينة"
+  },
+  "ad6_st_no_preview": {
+    "en": "No preview",
+    "ar": "بلا معاينة"
+  },
+  "ad6_st_file": {
+    "en": "The file",
+    "ar": "الملف"
+  },
+  "ad6_st_checked": {
+    "en": "Checked, no problems",
+    "ar": "فُحص، بلا مشكلات"
+  },
+  "ad6_st_open": {
+    "en": "Open the file",
+    "ar": "فتح الملف"
+  },
+  "ad6_st_reason": {
+    "en": "Reason for the rejection (the item goes back to the teacher as a draft)",
+    "ar": "سبب الرفض (يعود العنصر مسودة إلى المعلم)"
+  },
+  "ad6_st_reason_needed": {
+    "en": "Write the reason so the teacher knows what to change",
+    "ar": "اكتب السبب ليعرف المعلم ما الذي يغيّره"
+  },
+  "ad6_st_approve": {
+    "en": "Approve and publish",
+    "ar": "الموافقة والنشر"
+  },
+  "ad6_st_approve_q": {
+    "en": "Publish \"{title}\" in the store?",
+    "ar": "هل تريد نشر «{title}» في المتجر؟"
+  },
+  "ad6_st_reject": {
+    "en": "Reject",
+    "ar": "رفض"
+  },
+  "ad6_st_reject_send": {
+    "en": "Send the rejection",
+    "ar": "إرسال الرفض"
+  },
+  "ad6_more_rows": {
+    "en": "Show more",
+    "ar": "عرض المزيد"
+  },
+  "ad6_dc_import_line": {
+    "en": "Adding the parents of a whole school? Download the template, fill it in and upload it.",
+    "ar": "تريد إضافة أولياء أمور مدرسة كاملة؟ حمّل القالب واملأه ثم ارفعه."
+  },
+  "ad6_dc_import": {
+    "en": "Import",
+    "ar": "استيراد"
+  },
+  "ad6_xp_head": {
+    "en": "Your scheduled files and shared links",
+    "ar": "ملفاتك المجدولة وروابط المشاركة"
+  },
+  "ad6_xp_line": {
+    "en": "Schedule reports that reach you by e-mail, share a file with a link that expires, and see every export in the log.",
+    "ar": "جدول تقارير تصلك بالبريد الإلكتروني، وشارك ملفًا برابط ينتهي، واطّلع على سجل كل تصدير."
+  },
+  "ad6_xp_st_sch": {
+    "en": "scheduled exports",
+    "ar": "تصدير مجدول"
+  },
+  "ad6_xp_st_links": {
+    "en": "active links",
+    "ar": "روابط نشطة"
+  },
+  "ad6_xp_st_week": {
+    "en": "exports this week",
+    "ar": "تصدير هذا الأسبوع"
+  },
+  "ad6_xp_st_rows": {
+    "en": "rows this week",
+    "ar": "صف هذا الأسبوع"
+  },
+  "ad6_xp_sch_line": {
+    "en": "Reports that are made and sent to you on their own",
+    "ar": "تقارير تُعدّ وتصلك تلقائيًا"
+  },
+  "ad6_xp_links_line": {
+    "en": "Share a file with a link that has an end date",
+    "ar": "شارك ملفًا برابط له تاريخ انتهاء"
+  },
+  "ad6_xp_log_line": {
+    "en": "Who exported what and when",
+    "ar": "من صدّر ماذا ومتى"
+  },
+  "ad6_xp_log_all": {
+    "en": "All the log",
+    "ar": "السجل كاملًا"
+  },
+  "ad6_xp_sch_new": {
+    "en": "New schedule",
+    "ar": "جدول جديد"
+  },
+  "ad6_xp_link_new": {
+    "en": "New link",
+    "ar": "رابط جديد"
+  },
+  "ad6_xp_sch_none": {
+    "en": "No scheduled exports yet",
+    "ar": "لا تصدير مجدولًا بعد"
+  },
+  "ad6_xp_links_none": {
+    "en": "No shared links yet",
+    "ar": "لا روابط مشاركة بعد"
+  },
+  "ad6_xp_log_none": {
+    "en": "Nothing was exported yet",
+    "ar": "لم يُصدَّر شيء بعد"
+  },
+  "ad6_xp_by_mail": {
+    "en": "by e-mail",
+    "ar": "بالبريد"
+  },
+  "ad6_xp_pause": {
+    "en": "Pause",
+    "ar": "إيقاف مؤقت"
+  },
+  "ad6_xp_resume": {
+    "en": "Resume",
+    "ar": "استئناف"
+  },
+  "ad6_xp_paused": {
+    "en": "Schedule paused",
+    "ar": "أُوقفت الجدولة"
+  },
+  "ad6_xp_resumed": {
+    "en": "Schedule resumed",
+    "ar": "استُؤنفت الجدولة"
+  },
+  "ad6_xp_preparing": {
+    "en": "Preparing the file…",
+    "ar": "جارٍ تجهيز الملف…"
+  },
+  "ad6_xp_active": {
+    "en": "Active",
+    "ar": "نشط"
+  },
+  "ad6_xp_revoked": {
+    "en": "cancelled {ago}",
+    "ar": "أُلغي {ago}"
+  },
+  "ad6_xp_expired": {
+    "en": "ended {ago}",
+    "ar": "انتهى {ago}"
+  },
+  "ad6_xp_page": {
+    "en": "Page",
+    "ar": "الصفحة"
+  },
+  "ad6_xp_format": {
+    "en": "Format",
+    "ar": "الصيغة"
+  },
+  "ad6_xp_rows": {
+    "en": "Rows",
+    "ar": "الصفوف"
+  },
+  "ad6_xp_channel": {
+    "en": "Channel",
+    "ar": "القناة"
+  },
+  "ad6_xp_by": {
+    "en": "By",
+    "ar": "بواسطة"
+  },
+  "ad6_xp_system": {
+    "en": "The system",
+    "ar": "النظام"
+  },
+  "ad6_xp_users": {
+    "en": "Students and users",
+    "ar": "الطلاب والمستخدمون"
+  },
+  "ad6_xp_students": {
+    "en": "Students",
+    "ar": "الطلاب"
+  },
+  "ad6_xp_teachers": {
+    "en": "Teachers",
+    "ar": "المعلمون"
+  },
+  "ad6_xp_parents": {
+    "en": "Parents",
+    "ar": "أولياء الأمور"
+  },
+  "ad6_xp_courses": {
+    "en": "Courses",
+    "ar": "الدورات"
+  },
+  "ad6_xp_ledger": {
+    "en": "Ledger",
+    "ar": "الدفتر المالي"
+  },
+  "ad6_xp_withdrawals": {
+    "en": "Withdrawals",
+    "ar": "طلبات السحب"
+  },
+  "ad6_xp_complaints": {
+    "en": "Complaints",
+    "ar": "الشكاوى"
+  },
+  "ad6_xp_app_complaints": {
+    "en": "App complaints",
+    "ar": "شكاوى التطبيق"
+  },
+  "ad6_xp_attendance": {
+    "en": "Attendance",
+    "ar": "الحضور"
+  },
+  "ad6_xp_weekly": {
+    "en": "Weekly attendance",
+    "ar": "الحضور الأسبوعي"
+  },
+  "ad6_xp_requests": {
+    "en": "Requests",
+    "ar": "الطلبات"
+  },
+  "ad6_xp_payments": {
+    "en": "Payments",
+    "ar": "المدفوعات"
+  },
+  "ad6_xp_subscriptions": {
+    "en": "Subscriptions",
+    "ar": "الاشتراكات"
+  },
+  "ad6_msg_change": {
+    "en": "Change",
+    "ar": "تغيير"
+  },
+  "ad6_msg_home": {
+    "en": "Home",
+    "ar": "الرئيسية"
+  },
+  "ad6_msg_search": {
+    "en": "Search for them",
+    "ar": "ابحث بالاسم"
+  },
+  "ad6_msg_reach": {
+    "en": "They will get the message now",
+    "ar": "ستصلهم الرسالة الآن"
+  },
+  "ad6_msg_send": {
+    "en": "Send now",
+    "ar": "أرسل الآن"
+  },
+  "ad6_msg_confirm_note": {
+    "en": "You will be asked to confirm before it is sent.",
+    "ar": "سنطلب منك التأكيد قبل الإرسال."
+  },
+  "ad6_msg_before": {
+    "en": "Sent before",
+    "ar": "ما أرسلته من قبل"
+  },
+  "ad6_msg_log": {
+    "en": "Full log",
+    "ar": "السجل الكامل"
+  },
+  "ad6_msg_s_month": {
+    "en": "Messages this month",
+    "ar": "رسالة هذا الشهر"
+  },
+  "ad6_msg_s_read": {
+    "en": "Average read",
+    "ar": "متوسط القراءة"
+  },
+  "ad6_msg_s_last": {
+    "en": "Last audience",
+    "ar": "آخر جمهور"
+  },
+  "ad6_msg_s_sched": {
+    "en": "Scheduled",
+    "ar": "مجدولة"
+  },
+  "ad6_req_handled": {
+    "en": "Handled it",
+    "ar": "تعاملوا معها"
+  },
+  "ad6_req_rate": {
+    "en": "Approval rate",
+    "ar": "نسبة الموافقة"
+  },
+  "ad6_req_of": {
+    "en": "{n} of {all}",
+    "ar": "{n} من {all}"
+  },
+  "ad6_req_none": {
+    "en": "Nobody has handled it yet",
+    "ar": "لم يتعامل معه أحد بعد"
+  },
+  "ad6_par_del": {
+    "en": "Delete the account",
+    "ar": "حذف الحساب"
+  },
+  "ad6_par_del_q": {
+    "en": "Delete {name}'s account for good? Their links to the children end too.",
+    "ar": "هل تريد حذف حساب {name} نهائيًا؟ سينتهي ارتباطه بالأبناء أيضًا."
+  }
+}

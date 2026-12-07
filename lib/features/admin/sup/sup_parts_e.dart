@@ -385,7 +385,7 @@ class SupCardHead extends StatelessWidget {
           if (icon != null) ...[SupGlyph(icon!), AppSpace.gapSm],
           if (step != null) ...[SupStep(step!), AppSpace.gapSm],
           Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
-          if (trailing != null) ...[AppSpace.gapSm, Flexible(child: trailing!)],
+          if (trailing != null) ...[AppSpace.gapSm, Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: trailing!))],
         ]),
       );
 }

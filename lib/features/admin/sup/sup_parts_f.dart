@@ -9,16 +9,16 @@
 //   SupShareBar(parts: [SupPart(…)])     SupBarRows(parts: …)
 //   SupTable(columns: [SupCol(…)], rows: n, cell: (r, c) => …)
 //   SupListRow(icon: …, title: …, meta: …, end: …)
-//   supNumber(15840) → "15,840"           supPair(width, a, b)
+//   supNumber(15840) → the app's digits with separators           supPair(width, a, b)
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:intl/intl.dart' show NumberFormat;
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 
-/// A whole number with thousands separators ("15,840").
-String supNumber(num v) => NumberFormat('#,##0', 'en').format(v);
+/// A whole number with thousands separators in the app's digits.
+String supNumber(num v) => appNumber(v);
 
 /// The tinted glyph box of a row (44 square, the tone's tint and ink).
 class SupGlyph extends StatelessWidget {

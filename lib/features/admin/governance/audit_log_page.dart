@@ -1,150 +1,162 @@
 // lib/features/admin/governance/audit_log_page.dart
 //
-// The admin activity log (docs/redesign/api/governance.md §2): every write an admin or the super admin made, newest
-// first, filtered by text, result, person, action and a day range, 50 at a time with "Load more". A row opens its
-// details (the person, the target, the address, the device, what changed; the server never keeps secrets). Times
-// through AppTime. Kill switch `admin.audit_log`.
+// The admin activity log (docs/redesign/api/governance.md §2; AdmSupport audit, admin 048): every write an admin or the
+// super admin made, newest first, 50 a page, as sentences (audit_words.dart). The area chips, the text and the days
+// narrow it; the result, the person and the exact action are in the filter sheet behind the three dots. A row opens
+// beside the list (a page on a phone): who, the area, the device, the address, and what changed (the server never keeps
+// secrets). Times through AppTime. Kill switch `admin.audit_log`.
 //
-// Redesign A2x/f (AdmSupport audit, admin 048): the hero ("who did what, and when") with this week's actions, the
-// people in the log and the refused ones; one card with the search, the result chips, Dates and Filters, then the
-// rows (glyph, action, person · target, time).
-//
-// AuditLogTile / AuditLogDetails are the plain-values parts (tested by the layout harness).
+// AuditLogTable / AuditLogDetails are the plain-values parts (tested by the layout harness).
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/master_detail/entity_navigator.dart' show EntityNavigator;
 import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdAgo;
 
-import '../adm_kit.dart' show admRole;
+import '../adm_kit.dart';
 import '../cfg_common.dart';
-import '../sup/sup_kit.dart';
-import '../sup/sup_parts_f.dart';
+import 'audit_words.dart';
 import 'gov_api.dart';
 
-/// "publish_queue.approve" → a translated name when the app knows it, else the server's text as is.
-String auditActionLabel(String action) {
-  final key = 'ow_al_act_${action.replaceAll('.', '_')}';
-  final t = key.tr;
-  return t == key ? action : t;
-}
-
-IconData _auditIcon(AuditRow row) => switch (row.method) {
-      'DELETE' => Icons.delete_outline_rounded,
-      'POST' => Icons.add_circle_outline_rounded,
-      _ => Icons.edit_outlined,
-    };
+export 'audit_words.dart' show auditActionLabel;
 
 KitTone _auditTone(BuildContext context, AuditRow row) {
   final k = context.colors.kit;
   if (!row.ok) return k.error;
-  return switch (row.method) {
-    'DELETE' => k.hotTone,
-    'POST' => k.ok,
+  return switch (auditArea(row.action)) {
+    'approvals' => k.ok,
+    'accounts' => k.warmTone,
+    'courses' => k.accent(AppAccent.sky),
+    'exports' => k.accent(AppAccent.grape),
+    'messages' => k.accent(AppAccent.mint),
+    'money' => k.accent(AppAccent.sun),
+    'security' => k.accent(AppAccent.pink),
     _ => k.primaryTone,
   };
 }
 
-/// One row: the glyph, the action, the person and the target, the time (a refused one wears its status).
-class AuditLogTile extends StatelessWidget {
-  const AuditLogTile({super.key, required this.row, this.onTap, this.divider = true});
+String _target(AuditRow r) => (r.targetName ?? '').isNotEmpty ? r.targetName! : (r.targetId == null ? '' : '#${appDigits(r.targetId!)}');
 
-  final AuditRow row;
-  final VoidCallback? onTap;
-  final bool divider;
+/// The rows as the design's table.
+class AuditLogTable extends StatelessWidget {
+  const AuditLogTable({super.key, required this.rows, required this.onTap, this.selected, this.open = false});
+
+  final List<AuditRow> rows;
+  final ValueChanged<AuditRow> onTap;
+  final int? selected;
+  final bool open;
 
   @override
-  Widget build(BuildContext context) {
-    return SupListRow(
-      icon: _auditIcon(row),
-      tone: _auditTone(context, row),
-      title: auditActionLabel(row.action),
-      meta: [row.actorName, if (row.target.isNotEmpty) row.target].join(' · '),
-      divider: divider,
-      onTap: onTap,
-      end: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-        if (row.at != null) Text(mdAgo(row.at), style: AppType.meta(context)),
-        if (!row.ok) ...[
-          const SizedBox(height: AppSpace.xxs),
-          AppStatusBadge(label: '${row.statusCode}', tone: AppTone.danger, dense: true),
+  Widget build(BuildContext context) => AdmTable<AuditRow>(
+        rows: rows,
+        rowId: (r) => r.id,
+        open: open,
+        selected: (r) => r.id == selected,
+        onTap: onTap,
+        columns: [
+          AdmCol(
+            label: 'ad6_al_op'.tr,
+            flex: 5,
+            cell: (context, r) => AdmTwoLines(
+              leading: AdmGlyph(auditIcon(r.action), _auditTone(context, r), size: AppTouch.min - AppSpace.sm),
+              title: auditTitle(r),
+              line: [
+                if (_target(r).isNotEmpty) _target(r),
+                if (open || MediaQuery.sizeOf(context).width < AppWidth.phoneMax) r.actorName,
+              ].join('، '),
+            ),
+          ),
+          AdmCol(
+            label: 'ow_al_who'.tr,
+            flex: 2,
+            whileOpen: false,
+            phone: false,
+            cell: (context, r) => Text(r.actorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
+          ),
+          AdmCol(
+            label: 'ad6_al_area'.tr,
+            flex: 2,
+            whileOpen: false,
+            phone: false,
+            cell: (_, r) => AppStatusBadge(label: auditAreaLabel(auditArea(r.action)), dense: true),
+          ),
+          AdmCol(
+            label: 'ad6_al_time'.tr,
+            flex: 2,
+            cell: (context, r) => Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              if (r.at != null) Text(mdAgo(r.at), style: AppType.meta(context)),
+              if (!r.ok) AppStatusBadge(label: 'a2f_al_refused'.tr, tone: AppTone.danger, dense: true),
+            ]),
+          ),
         ],
-      ]),
-    );
-  }
+      );
 }
 
-/// The details of one row (a sheet): the header, four boxes (by, section, device, address), what changed, the rest.
+/// One row opened: who, the area, the device, the address, what changed.
 class AuditLogDetails extends StatelessWidget {
-  const AuditLogDetails({super.key, required this.row});
+  const AuditLogDetails({super.key, required this.row, this.onClose});
 
   final AuditRow row;
+  final VoidCallback? onClose;
+
+  EntityRef? get _entity {
+    final id = int.tryParse(row.targetId ?? '');
+    if (id == null || auditIcon(row.action) == Icons.delete_outline_rounded) return null;
+    return switch (row.targetType) {
+      'course' || 'courses' => EntityRef(EntityKind.course, id),
+      'category' || 'categories' => EntityRef(EntityKind.category, id),
+      'teacher' || 'teachers' => EntityRef(EntityKind.teacher, id),
+      'student' || 'students' => EntityRef(EntityKind.student, id),
+      _ => null,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    Widget box(String label, String? value, {bool ltr = false}) => Container(
-          padding: const EdgeInsets.all(AppSpace.sm),
-          decoration: BoxDecoration(
-            border: Border.all(color: c.divider, width: AppBorder.hairline),
-            borderRadius: BorderRadius.circular(AppRadius.control),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(label, style: AppType.meta(context)),
-            const SizedBox(height: AppSpace.xxs),
-            Text((value ?? '').isEmpty ? '—' : value!,
-                textDirection: ltr ? TextDirection.ltr : null,
-                style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700),
-                softWrap: true),
-          ]),
-        );
-    Widget pair(Widget a, Widget b) => LayoutBuilder(
-        builder: (context, box) => supPair(box.maxWidth, a, b, min: AppWidth.strip));
     final at = row.at;
-    final changes = row.changes.entries.toList();
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.lg),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          SupGlyph(_auditIcon(row), _auditTone(context, row)),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(auditActionLabel(row.action), style: AppType.section(context)),
-              if (at != null) Text('${mdAgo(at)} · ${AppTime.dateTime(at)}', style: AppType.meta(context)),
-            ]),
-          ),
+    var before = row.before, changes = row.changes;
+    // "pending → published" of a server without `before`: its two sides
+    if (before == null && changes.values.any((v) => '$v'.contains('→'))) {
+      before = {for (final e in changes.entries) if ('${e.value}'.contains('→')) e.key: '${e.value}'.split('→').first.trim()};
+      changes = {for (final e in changes.entries) e.key: '${e.value}'.contains('→') ? '${e.value}'.split('→').last.trim() : e.value};
+    }
+    final after = changes.isNotEmpty ? auditChanges(changes) : (row.summary ?? '');
+    final role = row.actorRole.isEmpty ? null : 'role_${row.actorRole.replaceAll('-', '_')}'.tr;
+    final entity = _entity;
+    return AdmPane(
+      leading: AdmGlyph(auditIcon(row.action), _auditTone(context, row)),
+      title: auditTitle(row),
+      subtitle: at == null ? null : '${mdAgo(at)}، ${appDigits(AppTime.dateTime(at))}',
+      onClose: onClose,
+      children: [
+        AdmFactGrid(facts: [
+          AdmFact(label: 'ow_al_who'.tr, value: [row.actorName, ?role].join('، ')),
+          AdmFact(label: 'ad6_al_area'.tr, value: auditAreaLabel(auditArea(row.action))),
+          AdmFact(label: 'ow_al_device'.tr, value: auditDevice(row.userAgent) ?? '—'),
+          AdmFact(label: 'ow_al_ip'.tr, value: auditIp(row.ip) ?? '—', ltr: true),
+          if (_target(row).isNotEmpty) AdmFact(label: 'ow_al_target'.tr, value: _target(row)),
+          if (!row.ok) AdmFact(label: 'ow_al_result'.tr, value: '${'ow_al_refused'.tr} (${appDigits('${row.statusCode}')})'),
         ]),
-        AppSpace.gapMd,
-        pair(box('ow_al_who'.tr, row.actorRole.isEmpty ? row.actorName : '${row.actorName} (${row.actorRole})'),
-            box('ow_al_target'.tr, row.target)),
-        AppSpace.gapSm,
-        pair(box('ow_al_device'.tr, row.userAgent), box('ow_al_ip'.tr, row.ip, ltr: true)),
-        AppSpace.gapSm,
-        box('ow_al_result'.tr, '${row.statusCode} · ${(row.ok ? 'ow_al_ok' : 'ow_al_refused').tr}'),
-        if ((row.summary ?? '').isNotEmpty) ...[AppSpace.gapSm, box('ow_al_summary'.tr, row.summary)],
-        if (changes.isNotEmpty) ...[
-          AppSpace.gapMd,
-          Text('ow_al_changes'.tr, style: AppType.section(context)),
-          AppSpace.gapSm,
-          Container(
-            padding: const EdgeInsets.all(AppSpace.sm),
-            decoration: BoxDecoration(
-              color: c.kit.ok.tint,
-              border: Border.all(color: c.kit.ok.color, width: AppBorder.hairline),
-              borderRadius: BorderRadius.circular(AppRadius.control),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              for (final e in changes)
-                Text('${e.key}: ${e.value}', style: AppType.body(context).copyWith(color: c.kit.ok.ink), softWrap: true),
-            ]),
-          ),
+        if (after.isNotEmpty || before != null) ...[
+          AdmSecHeading(title: 'ad6_al_changed'.tr),
+          AdmBeforeAfter(before: before == null ? null : appDigits(auditChanges(before)), after: appDigits(after)),
         ],
-        AppSpace.gapSm,
+        if (entity != null)
+          AppButton.secondary(
+            label: 'ad6_al_open_${entity.kind.name}'.tr,
+            icon: Icons.open_in_new_rounded,
+            size: AppButtonSize.sm,
+            expand: true,
+            onPressed: () => EntityNavigator.open(context, entity),
+          ),
         Text('${row.method} ${row.path}', textDirection: TextDirection.ltr, style: AppType.meta(context)),
-      ]),
+      ],
     );
   }
 }
@@ -157,16 +169,22 @@ class AdminAuditLogPage extends StatefulWidget {
 }
 
 class _AdminAuditLogPageState extends State<AdminAuditLogPage> {
+  static const _size = 50;
+
   final _api = GovApi();
   AuditFilter _f = const AuditFilter();
   AuditFacets _facets = const AuditFacets();
-  final List<AuditRow> _rows = [];
-  int _page = 1, _total = 0;
-  bool _hasMore = false, _loading = true, _more = false;
+  List<AuditRow> _rows = const [];
+  int _page = 1, _total = 0, _gen = 0;
+  bool _loading = true;
   Object? _error;
 
-  /// The hero's figures: actions in the last 7 days and refused ones (null until read).
-  int? _week, _refused;
+  /// The open row; null: the first one, until the person closes it.
+  int? _open;
+  bool _closed = false;
+
+  /// The hero's figures (null until read): the last 7 days, and of them the exports and the approvals; every refused one.
+  int? _week, _exports, _approvals, _refused;
 
   @override
   void initState() {
@@ -178,49 +196,52 @@ class _AdminAuditLogPageState extends State<AdminAuditLogPage> {
     }).catchError((_) {});
   }
 
-  Future<void> _figures() async {
+  static DateTime get _weekStart {
     final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day).subtract(const Duration(days: 6));
+  }
+
+  Future<void> _figures() async {
+    final from = _weekStart;
     try {
       final r = await Future.wait([
-        _api.audit(AuditFilter(from: DateTime(now.year, now.month, now.day).subtract(const Duration(days: 6))), size: 1),
+        _api.audit(AuditFilter(from: from), size: 1),
+        _api.audit(AuditFilter(from: from, action: 'export'), size: 1),
+        _api.audit(AuditFilter(from: from, action: 'approve'), size: 1),
         _api.audit(const AuditFilter(ok: false), size: 1),
       ]);
-      if (mounted) {
-        setState(() {
-          _week = r[0].total;
-          _refused = r[1].total;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _week = r[0].total;
+        _exports = r[1].total;
+        _approvals = r[2].total;
+        _refused = r[3].total;
+      });
     } catch (_) {}
   }
 
-  Future<void> _load({bool more = false}) async {
-    setState(() => more ? _more = true : _loading = true);
+  Future<void> _load({int page = 1}) async {
+    final gen = ++_gen;
+    setState(() => _loading = true);
     try {
-      final p = await _api.audit(_f, page: more ? _page + 1 : 1);
-      if (!mounted) return;
+      final p = await _api.audit(_f, page: page, size: _size);
+      if (!mounted || gen != _gen) return;
       setState(() {
-        if (!more) _rows.clear();
-        _rows.addAll(p.items);
-        _page = more ? _page + 1 : 1;
+        _rows = p.items;
+        _page = page;
         _total = p.total;
-        _hasMore = p.hasMore;
         _error = null;
+        _open = null;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || gen != _gen) return;
       if (_rows.isEmpty) {
         setState(() => _error = e);
       } else {
         showAppNotice(cfgErrorMessage(e), error: true);
       }
     } finally {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _more = false;
-        });
-      }
+      if (mounted && gen == _gen) setState(() => _loading = false);
     }
   }
 
@@ -247,7 +268,51 @@ class _AdminAuditLogPageState extends State<AdminAuditLogPage> {
     _apply(_f.copy(from: r.start, to: r.end));
   }
 
-  /// Person and action in one sheet (the card's "Filters").
+  /// What the filter holds, up to 1,000 rows.
+  Future<void> _export() async {
+    final rows = <AuditRow>[];
+    try {
+      for (var p = 1; p <= 1000 ~/ _size; p++) {
+        final r = await _api.audit(_f, page: p, size: _size);
+        rows.addAll(r.items);
+        if (!r.hasMore) break;
+      }
+    } catch (e) {
+      showAppNotice(cfgErrorMessage(e), error: true);
+      return;
+    }
+    if (!mounted) return;
+    await showAppExportSheet(
+      context,
+      bilingualExport(() => AppTableExport(
+            id: 'admin.audit_log',
+            title: 'ow_al_title'.tr,
+            columns: [
+              AppExportColumn('at', 'ad6_al_time'.tr, type: AppColType.dateTime),
+              AppExportColumn('op', 'ad6_al_op'.tr, locked: true, total: AppTotal.count),
+              AppExportColumn('target', 'ow_al_target'.tr),
+              AppExportColumn('who', 'ow_al_who'.tr),
+              AppExportColumn('area', 'ad6_al_area'.tr),
+              AppExportColumn('changes', 'ad6_al_changed'.tr),
+              AppExportColumn('result', 'ow_al_result'.tr, visible: false),
+            ],
+            rows: [
+              for (final r in rows)
+                {
+                  'at': r.at?.toIso8601String(),
+                  'op': auditTitle(r),
+                  'target': (r.targetName ?? '').isNotEmpty ? r.targetName : (r.targetId == null ? '' : '#${r.targetId}'),
+                  'who': r.actorName,
+                  'area': auditAreaLabel(auditArea(r.action)),
+                  'changes': auditChanges(r.changes),
+                  'result': (r.ok ? 'ow_al_ok' : 'ow_al_refused').tr,
+                },
+            ],
+          )),
+    );
+  }
+
+  /// The result, the person and the exact action in one sheet.
   Future<void> _filters() async {
     await showAppSheet<void>(
       context,
@@ -255,6 +320,16 @@ class _AdminAuditLogPageState extends State<AdminAuditLogPage> {
         icon: Icons.filter_alt_outlined,
         title: 'a2f_filters'.tr,
         children: [
+          AppTabs(
+            expand: true,
+            items: [AppTabItem('a2f_all'.tr), AppTabItem('a2f_al_done'.tr), AppTabItem('a2f_al_refused'.tr)],
+            index: _f.ok == null ? 0 : (_f.ok! ? 1 : 2),
+            onChanged: (i) {
+              Navigator.pop(ctx);
+              _apply(i == 0 ? _f.copy(clearOk: true) : _f.copy(ok: i == 1));
+            },
+          ),
+          AppSpace.gapSm,
           AppDropdown<int>(
             key: const ValueKey('audit_log.actor'),
             value: _f.actorId ?? 0,
@@ -271,7 +346,7 @@ class _AdminAuditLogPageState extends State<AdminAuditLogPage> {
           AppSpace.gapSm,
           AppDropdown<String>(
             key: const ValueKey('audit_log.action'),
-            value: _f.action ?? '',
+            value: _facets.actions.contains(_f.action) ? _f.action : '',
             decoration: InputDecoration(labelText: 'ow_al_f_action'.tr),
             items: [
               DropdownMenuItem(value: '', child: Text('ow_al_all_actions'.tr)),
@@ -298,86 +373,107 @@ class _AdminAuditLogPageState extends State<AdminAuditLogPage> {
     );
   }
 
-  Widget _card(BuildContext context) {
+  void _tap(AuditRow r, bool split) {
+    if (split) {
+      setState(() {
+        _open = r.id;
+        _closed = false;
+      });
+    } else {
+      admPushPane<void>(context, title: 'ad6_al_details'.tr, builder: (_) => AuditLogDetails(row: r));
+    }
+  }
+
+  Widget _card(BuildContext context, bool split, AuditRow? open) {
     final from = _f.from, to = _f.to;
     final dated = from != null || to != null;
     final days = !dated
         ? 'a2f_dc_dates'.tr
-        : '${from == null ? '…' : AppTime.wall(from, pattern: 'd MMM')} – ${to == null ? '…' : AppTime.wall(to, pattern: 'd MMM')}';
-    final chips = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-      AppChoiceChip(label: 'a2f_all'.tr, selected: _f.ok == null, onTap: () => _apply(_f.copy(clearOk: true))),
-      AppChoiceChip(label: 'a2f_al_done'.tr, selected: _f.ok == true, onTap: () => _apply(_f.copy(ok: true))),
-      AppChoiceChip(label: 'a2f_al_refused'.tr, selected: _f.ok == false, onTap: () => _apply(_f.copy(ok: false))),
-      AppChoiceChip(
-        label: days,
-        icon: Icons.date_range_rounded,
-        selected: dated,
-        onTap: dated ? () => _apply(_f.copy(clearDays: true)) : _pickDays,
-      ),
-      AppChoiceChip(
-        label: 'a2f_filters'.tr,
-        icon: Icons.filter_alt_outlined,
-        selected: _f.actorId != null || (_f.action ?? '').isNotEmpty,
-        onTap: _filters,
-      ),
-    ]);
-    final search = AppSearchField(
-      hint: 'a2f_al_search'.tr,
-      dense: true,
-      onChanged: (v) => _apply(_f.copy(q: v)),
-    );
-    return AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        search,
-        AppSpace.gapSm,
-        chips,
-        AppSpace.gapSm,
-        if (_loading && _rows.isEmpty)
-          const AppListSkeleton(withAvatar: false, padding: EdgeInsets.zero)
-        else if (_rows.isEmpty)
-          AppEmpty(icon: Icons.history_rounded, title: 'ow_al_empty'.tr, message: 'ow_al_empty_d'.tr)
-        else
-          for (var i = 0; i < _rows.length; i++)
-            AuditLogTile(
-              row: _rows[i],
-              divider: i < _rows.length - 1,
-              onTap: () => showAppSheet<void>(context, (_) => AuditLogDetails(row: _rows[i])),
-            ),
-        if (_hasMore) ...[
-          AppSpace.gapSm,
-          Center(
-            child: AppButton.secondary(
-                label: 'ow_al_more'.tr, icon: Icons.expand_more_rounded, busy: _more, onPressed: _more ? null : () => _load(more: true)),
+        : appDigits('${from == null ? '…' : AppTime.wall(from, pattern: 'd MMM')} – ${to == null ? '…' : AppTime.wall(to, pattern: 'd MMM')}');
+    final area = auditAreas.where((a) => a.$2 == _f.action).firstOrNull;
+    final exact = area == null && (_f.action ?? '').isNotEmpty;
+    final wide = MediaQuery.sizeOf(context).width >= AppWidth.phoneMax;
+    final Widget body;
+    if (_rows.isEmpty) {
+      body = _loading
+          ? const AppListSkeleton(withAvatar: false, padding: EdgeInsets.zero)
+          : AppEmpty(icon: Icons.history_rounded, title: 'ow_al_empty'.tr, message: 'ow_al_empty_d'.tr);
+    } else {
+      body = AuditLogTable(rows: _rows, selected: open?.id, open: open != null, onTap: (r) => _tap(r, split));
+    }
+    return AdmListCard(children: [
+      AdmToolbar(
+        search: AppSearchField(
+          hint: 'a2f_al_search'.tr,
+          onChanged: (v) {
+            if (v.trim() != (_f.q ?? '')) _apply(_f.copy(q: v.trim()));
+          },
+        ),
+        trailing: [
+          AdmFiltersChip(
+            label: days,
+            icon: Icons.date_range_rounded,
+            count: dated ? 1 : 0,
+            onTap: dated ? () => _apply(_f.copy(clearDays: true)) : _pickDays,
           ),
+          if (wide) AdmFiltersChip(label: 'md_p5_export'.tr, icon: Icons.file_download_outlined, count: 0, onTap: _export),
         ],
+        menu: AdmTableMenu(items: [
+          AdmMenuItem(icon: Icons.filter_alt_outlined, label: 'a2f_filters'.tr, onTap: _filters),
+          AdmMenuItem(icon: Icons.file_download_outlined, label: 'md_p5_export'.tr, onTap: _export),
+        ]),
+      ),
+      Wrap(spacing: AppSpace.xxs + AppSpace.hair, runSpacing: AppSpace.xxs, children: [
+        AppChoiceChip(label: 'a2f_all'.tr, selected: (_f.action ?? '').isEmpty, onTap: () => _apply(_f.copy(clearAction: true))),
+        for (final a in auditAreas) AppChoiceChip(label: auditAreaLabel(a.$1), selected: area == a, onTap: () => _apply(_f.copy(action: a.$2))),
+        if (exact) AdmFilterTag(label: auditActionLabel(_f.action!), onClear: () => _apply(_f.copy(clearAction: true))),
+        if (_f.actorId != null)
+          AdmFilterTag(
+            label: _facets.actors.where((a) => a.id == _f.actorId).firstOrNull?.name ?? '#${_f.actorId}',
+            onClear: () => _apply(_f.copy(clearActor: true)),
+          ),
+        if (_f.ok != null) AdmFilterTag(label: (_f.ok! ? 'a2f_al_done' : 'a2f_al_refused').tr, onClear: () => _apply(_f.copy(clearOk: true))),
       ]),
-    );
+      body,
+      if (_total > 0) AdmPager(page: _page, pages: (_total / _size).ceil(), total: _total, size: _size, onPage: (p) => _load(page: p)),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
-    String fig(int? v) => v == null ? '—' : supNumber(v);
-    final found = countText(_total,
-        ar1: 'نتيجة واحدة', ar2: 'نتيجتان', arFew: '{n} نتائج', arMany: '{n} نتيجة', en1: 'One result', en: '{n} results');
-    return SupPage(
+    String fig(int? v) => v == null ? '—' : appNumber(v);
+    final open = _closed ? null : _rows.where((r) => r.id == _open).firstOrNull ?? _rows.firstOrNull;
+    return AdmPage(
       pageKey: const ValueKey(kAuditLogKey),
-      role: admRole(context),
       title: 'ow_al_title'.tr,
       kicker: 'ow_al_title'.tr,
       headline: 'a2f_al_head'.tr,
-      line: _loading && _rows.isEmpty ? 'a2f_al_line'.tr : '${'a2f_al_line'.tr} $found.',
+      subtitle: 'a2f_al_line'.tr,
       onRefresh: _refresh,
       helpPageId: 'admin.users',
-      width: AppWidth.content,
+      width: AppWidth.full,
+      ride: true,
       stats: [
         AppHeroStat(value: fig(_week), label: 'a2f_al_week'.tr),
-        AppHeroStat(value: supNumber(_facets.actors.length), label: 'a2f_al_people'.tr),
-        AppHeroStat(value: fig(_refused), label: 'a2f_al_refused'.tr),
-        AppHeroStat(value: supNumber(_facets.actions.length), label: 'a2f_al_kinds'.tr),
+        AppHeroStat(
+          value: appNumber(_facets.actors.length),
+          label: countText(_facets.actors.length, ar1: 'مشرف في السجل', ar2: 'مشرفان في السجل', arFew: 'مشرفين في السجل', arMany: 'مشرفًا في السجل', en1: 'admin in the log', en: 'admins in the log'),
+        ),
+        AppHeroStat(value: fig(_exports), label: 'ad6_al_exports'.tr, onTap: () => _apply(AuditFilter(from: _weekStart, to: DateTime.now(), action: 'export'))),
+        if ((_refused ?? 0) > 0 && (_approvals ?? 0) == 0)
+          AppHeroStat(value: fig(_refused), label: 'a2f_al_refused'.tr, onTap: () => _apply(const AuditFilter(ok: false)))
+        else
+          AppHeroStat(value: fig(_approvals), label: 'ad6_al_approvals'.tr, onTap: () => _apply(AuditFilter(from: _weekStart, to: DateTime.now(), action: 'approve'))),
       ],
-      body: _error != null && _rows.isEmpty
-          ? cfgErrorState(_error, onRetry: _load)
-          : ListView(padding: SupPage.bodyPadding(context), children: [_card(context)]),
+      body: AdmSplit(
+        pane: open == null ? null : AuditLogDetails(key: ValueKey('audit-${open.id}'), row: open, onClose: () => setState(() => _closed = true)),
+        children: (context, split) => [
+          if (_error != null && _rows.isEmpty)
+            AppCard(child: cfgErrorState(_error, onRetry: _load))
+          else
+            _card(context, split, split ? open : null),
+        ],
+      ),
     );
   }
 }
