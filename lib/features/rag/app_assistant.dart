@@ -10,11 +10,11 @@
 //   • while a full-screen experience asks for it ([AppAssistant.hide] / [AppAssistant.release]: video player, live
 //     room, exam sitting).
 // The person decides about the BUBBLE (remembered per user on this device, [AppAssistantPrefs]):
-//   • at rest it is a slim tab docked flush against the END side (titles and labels start at the other one), so it
-//     covers as little of the page as it can ([appAssistantDockX], [AppAssistantEdgeTab]): its visible face stays
-//     inside the page gutter + a card's inner padding ([appAssistantTabFace]), so a card's trailing figures (a score,
-//     a percent, an amount) are never under it, on any page and at any scroll position; while the person scrolls
-//     it slides out of the way and comes back a moment after the scroll stops (no taps land on it meanwhile);
+//   • at rest it is a round robot face ([LiveBotFace], the owner's order 4.3) docked on the END side ([AppSpace.sm]
+//     in from the edge; titles and labels start at the other one) ([appAssistantDockX], [AppAssistantEdgeTab]); while
+//     the person scrolls it slides out of the way until about half of it shows and comes back a moment after the
+//     scroll stops (no taps land on it meanwhile); its eyes follow the pointer, it glances around, winks on hover
+//     or touch and its two colours move slowly (all of it stops under Reduce motion);
 //   • drag it to any height of either side — it snaps to the nearer side, above the role's bottom tab bar and the
 //     strip where pages keep their primary buttons, below the app bar ([appAssistantSnap]);
 //   • drag it onto the "×" target that appears at the bottom, or long-press / right-click it → "Hide button": it is
@@ -43,6 +43,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asMap, asStr, t;
+import 'package:flutter_education_app/features/rag/chat/bot_face.dart' show LiveBotFace;
 import 'package:flutter_education_app/features/rag/rag_chat_screen.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase;
@@ -53,25 +54,22 @@ const appAssistantFeatureKey = 'rag.app_assistant';
 /// Routes where the bubble never shows (no account yet).
 const appAssistantHiddenRoutes = {'/login', '/register', '/otp', '/forgot-password', '/splash'};
 
-/// The bubble's size: a 48 dp touch target (Material / WCAG), drawn as a calm 44 dp disc inside it.
-const appAssistantBubbleSize = 48.0;
+/// The robot face's size: a 56 dp round button (above the 48 dp touch minimum).
+const appAssistantBubbleSize = 56.0;
 const _edge = 12.0;
 
 /// Kept free above the bottom tab bar / safe area: where pages put their primary buttons (sticky bars, FABs).
 const appAssistantBottomClear = 72.0;
 
-/// The docked tab (the bubble at rest): a 44 x 52 touch target flush against the screen edge (H9: the 60 dp
-/// free-floating disc covered far more of the page).
-const appAssistantTabWidth = 44.0;
-const appAssistantTabHeight = 52.0;
+/// The docked button (the bubble at rest): the round face plus [AppSpace.sm] from the screen edge.
+const appAssistantTabWidth = appAssistantBubbleSize + AppSpace.sm;
+const appAssistantTabHeight = appAssistantBubbleSize;
 
-/// What is DRAWN of the docked tab, from the screen edge: the page gutter (16) + 10 dp, i.e. inside the padding of a
-/// card (12–16 dp) or a list tile (16 dp) — never over its text. The rest of the 44 dp target is transparent. Round 3
-/// of the paper-exam e2e: the 44 dp face sat on the first result card's score and percent at 390 px.
-const appAssistantTabFace = 26.0;
+/// What is DRAWN of the docked button, from the screen edge: the inset and the whole face.
+const appAssistantTabFace = appAssistantTabWidth;
 
-/// What stays visible of the tab while the person scrolls (it slides out and takes no taps).
-const appAssistantTuckedPeek = 6.0;
+/// What stays visible of the button while the person scrolls (about half of the face; it takes no taps).
+const appAssistantTuckedPeek = AppSpace.sm + appAssistantBubbleSize / 2;
 
 /// How long after a scroll stops the tab comes back.
 const appAssistantReturnDelay = Duration(milliseconds: 900);
@@ -698,40 +696,51 @@ class _AppAssistantHostState extends State<AppAssistantHost> {
 /// The assistant's mark in emerald ink (the tab, the bubble, the menu): one solid ink, never a gradient.
 Color _markInk(BuildContext context) => appInk(context, context.colors.primary);
 
-/// The bubble while it is dragged: a paper disc on a warm hairline, the assistant's mark in emerald, lifted (it
-/// floats: the overlay shadow in the warm shadow tone).
+/// The bubble while it is dragged: the same round face, lifted (it floats: the overlay shadow).
 class AppAssistantBubble extends StatelessWidget {
   const AppAssistantBubble({super.key, required this.onTap});
   final VoidCallback onTap;
 
-  /// The drawn disc inside the 48 dp target.
-  static const double disc = appAssistantBubbleSize - AppSpace.xxs;
+  /// The drawn face (the whole 56 dp target).
+  static const double disc = appAssistantBubbleSize;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     // no Tooltip: the bubble sits above the Navigator, where there is no Overlay
     return Semantics(
       button: true,
       label: 'assistant_entry_title'.tr,
       hint: 'assistant_bubble_hide'.tr,
+      child: _AssistantFaceButton(onTap: onTap, elevation: 4),
+    );
+  }
+}
+
+/// The bubble at rest: the round robot face docked against the screen edge ([onLeftSide]: the left edge),
+/// [AppSpace.sm] in from it, a [appAssistantTabWidth] x [appAssistantTabHeight] target. While it is tucked the host
+/// slides it out and ignores taps.
+class AppAssistantEdgeTab extends StatelessWidget {
+  const AppAssistantEdgeTab({super.key, required this.onLeftSide, required this.onTap});
+  final bool onLeftSide;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'assistant_entry_title'.tr,
+      hint: 'assistant_bubble_hide'.tr,
       child: SizedBox(
-        width: appAssistantBubbleSize,
-        height: appAssistantBubbleSize,
-        child: Center(
-          child: DecoratedBox(
-            decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: AppElevation.of(context, 3)),
-            child: Material(
-              color: c.cardBg,
-              shape: CircleBorder(side: BorderSide(color: c.divider, width: AppBorder.hairline)),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onTap,
-                child: SizedBox.square(
-                  dimension: disc,
-                  child: Center(child: Icon(Icons.auto_awesome_rounded, size: AppIconSize.md, color: _markInk(context))),
-                ),
-              ),
+        width: appAssistantTabWidth,
+        height: appAssistantTabHeight,
+        child: Align(
+          alignment: onLeftSide ? Alignment.centerLeft : Alignment.centerRight,
+          child: Padding(
+            padding: EdgeInsets.only(left: onLeftSide ? AppSpace.sm : 0, right: onLeftSide ? 0 : AppSpace.sm),
+            child: SizedBox.square(
+              key: const ValueKey('app_assistant.tab_face'),
+              dimension: appAssistantBubbleSize,
+              child: _AssistantFaceButton(onTap: onTap, elevation: 3),
             ),
           ),
         ),
@@ -740,59 +749,25 @@ class AppAssistantBubble extends StatelessWidget {
   }
 }
 
-/// The bubble at rest: a slim paper tab docked flush against the screen edge ([onLeftSide]: the left edge), rounded
-/// on the page side only, with the assistant's mark in emerald and a soft lift in the warm shadow tone. A 44 x 52
-/// touch target whose drawn face is [appAssistantTabFace] wide at the screen edge (gutter + a card's padding), the
-/// rest transparent: it never hides a card's text.
-class AppAssistantEdgeTab extends StatelessWidget {
-  const AppAssistantEdgeTab({super.key, required this.onLeftSide, required this.onTap});
-  final bool onLeftSide;
+class _AssistantFaceButton extends StatelessWidget {
+  const _AssistantFaceButton({required this.onTap, required this.elevation});
   final VoidCallback onTap;
+  final int elevation;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    const r = Radius.circular(appAssistantTabHeight / 2);
-    final radius = onLeftSide ? const BorderRadius.horizontal(right: r) : const BorderRadius.horizontal(left: r);
-    return Semantics(
-      button: true,
-      label: 'assistant_entry_title'.tr,
-      hint: 'assistant_bubble_hide'.tr,
-      child: SizedBox(
-        width: appAssistantTabWidth,
-        height: appAssistantTabHeight,
-        // the whole 44 dp target takes the tap; only the face at the screen edge is drawn
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Align(
-            alignment: onLeftSide ? Alignment.centerLeft : Alignment.centerRight,
-            child: SizedBox(
-              key: const ValueKey('app_assistant.tab_face'),
-              width: appAssistantTabFace,
-              height: appAssistantTabHeight,
-              child: DecoratedBox(
-                decoration: BoxDecoration(borderRadius: radius, boxShadow: AppElevation.of(context, 2)),
-                child: Material(
-                  color: c.cardBg,
-                  shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.divider, width: AppBorder.hairline)),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: onTap,
-                    child: Padding(
-                      // the mark sits a little toward the page, away from the screen edge
-                      padding: EdgeInsets.only(left: onLeftSide ? AppBorder.focus : 0, right: onLeftSide ? 0 : AppBorder.focus),
-                      child: Center(child: Icon(Icons.auto_awesome_rounded, size: AppIconSize.sm + AppBorder.focus, color: _markInk(context))),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: AppElevation.of(context, elevation)),
+        child: Material(
+          type: MaterialType.transparency,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: const LiveBotFace(size: appAssistantBubbleSize, glow: false),
           ),
         ),
-      ),
-    );
-  }
+      );
 }
 
 /// The long-press / right-click menu: open the assistant, or hide the button (Settings brings it back). A floating
@@ -967,6 +942,9 @@ class AppAssistantOpenTile extends StatelessWidget implements AppSettingsSearcha
   const AppAssistantOpenTile({super.key, this.color});
   final Color? color;
 
+  /// False while the kill switch hides the row (F1's AppSettingsVisibility interface, when merged, reads this).
+  bool get visibleNow => !AppConfig.disableList.contains(appAssistantFeatureKey);
+
   @override
   String get searchText =>
       '${'assistant_entry_title'.tr} ${'assistant_entry_sub'.tr} assistant help chat bot ai مساعد مساعدة ذكاء';
@@ -986,6 +964,9 @@ class AppAssistantOpenTile extends StatelessWidget implements AppSettingsSearcha
 class AppAssistantBubbleTile extends StatelessWidget implements AppSettingsSearchable {
   const AppAssistantBubbleTile({super.key, this.color});
   final Color? color;
+
+  /// False while the kill switch hides the row (F1's AppSettingsVisibility interface, when merged, reads this).
+  bool get visibleNow => !AppConfig.disableList.contains(appAssistantFeatureKey);
 
   @override
   String get searchText =>

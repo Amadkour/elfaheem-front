@@ -946,7 +946,7 @@ class RagStarterPrompts extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(top: AppSpace.xl + MediaQuery.sizeOf(context).height * .1),
       child: Column(children: [
-        AppReveal(group: 'rag.start', index: 0, child: const BotFace(size: AppTouch.primary * 2 - AppSpace.xs)),
+        AppReveal(group: 'rag.start', index: 0, child: const LiveBotFace(size: AppTouch.primary * 2 - AppSpace.xs)),
         AppSpace.gapMd,
         Text(greeting!, textAlign: TextAlign.center, style: AppType.kicker(context).copyWith(color: grape.ink)),
         AppSpace.gapXs,

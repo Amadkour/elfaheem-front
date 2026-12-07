@@ -196,6 +196,8 @@ class KitBrand {
     this.decoA,
     this.decoB,
     this.avatarA,
+    this.botA,
+    this.botB,
     this.woodA,
     this.woodB,
     this.woodEdge,
@@ -270,6 +272,8 @@ class KitBrand {
         decoA: _optional(j, 'deco_a', fb.decoA),
         decoB: _optional(j, 'deco_b', fb.decoB),
         avatarA: _optional(j, 'avatar_a', fb.avatarA),
+        botA: _optional(j, 'bot_a', fb.botA),
+        botB: _optional(j, 'bot_b', fb.botB),
         woodA: _optional(j, 'wood_a', fb.woodA),
         woodB: _optional(j, 'wood_b', fb.woodB),
         woodEdge: _optional(j, 'wood_edge', fb.woodEdge),
@@ -293,7 +297,7 @@ class KitBrand {
         hotB: hotB, hotFg: hotFg, heroDarkA: heroDarkA, heroDarkMid: heroDarkMid, deepDark: deepDark,
         navSel: navSel, navSelFg: navSelFg, navHover: navHover, glowA: glowA, glowB: glowB,
         cta: cta, ctaHover: ctaHover, ctaFg: ctaFg,
-        fieldA: fieldA, fieldMid: fieldMid, decoA: decoA, decoB: decoB, avatarA: avatarA,
+        fieldA: fieldA, fieldMid: fieldMid, decoA: decoA, decoB: decoB, avatarA: avatarA, botA: botA, botB: botB,
         woodA: woodA, woodB: woodB, woodEdge: woodEdge,
         woodLight: woodLight, woodDark: woodDark,
       );
@@ -364,6 +368,10 @@ class KitBrand {
   final Color? decoA;
   final Color? decoB;
   final Color? avatarA;
+
+  /// The floating assistant face's two gradient colours; a palette without them uses [primary] and [hotA].
+  final Color? botA;
+  final Color? botB;
   final Color? woodA;
   final Color? woodB;
   final Color? woodEdge;
@@ -424,6 +432,8 @@ class KitBrand {
         if (decoA != null) 'deco_a': kitHex(decoA!),
         if (decoB != null) 'deco_b': kitHex(decoB!),
         if (avatarA != null) 'avatar_a': kitHex(avatarA!),
+        if (botA != null) 'bot_a': kitHex(botA!),
+        if (botB != null) 'bot_b': kitHex(botB!),
         if (woodA != null) 'wood_a': kitHex(woodA!),
         if (woodB != null) 'wood_b': kitHex(woodB!),
         if (woodEdge != null) 'wood_edge': kitHex(woodEdge!),
@@ -758,6 +768,10 @@ class KitColors {
   Color get warmOnDark => _b.warmOnDark;
   Color get topBar => _b.topBar;
   Color get hotA => _b.hotA;
+
+  /// The assistant face's two colours (palette `bot_a` / `bot_b`; else primary and hotA).
+  Color get botA => _b.botA ?? _b.primary;
+  Color get botB => _b.botB ?? _b.hotA;
   Color get hotB => _b.hotB;
   Color get hotFg => _b.hotFg;
 
