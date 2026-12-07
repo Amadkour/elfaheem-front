@@ -30,6 +30,9 @@ const knownMissing = <String, String>{
   'GET /api/v1/admin/sessions/alerts': 'live sessions page (ref 047): the server part is next',
   'DELETE /api/v1/admin/sessions/{}': 'live sessions page (ref 047): the server part is next',
   'POST /api/v1/admin/sessions/end': 'live sessions page (ref 047): the server part is next',
+  // need_sup3.md §1, §6: both sit behind a field the server does not send yet (content, can_end_others)
+  'PUT /api/v1/admin/landing/content': 'landing page content editor: hidden until GET /admin/landing carries `content`',
+  'DELETE /api/v1/auth/me/sessions/others': 'sign out the other devices: hidden until the sessions answer says can_end_others',
 };
 
 void main() {

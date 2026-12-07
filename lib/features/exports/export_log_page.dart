@@ -19,7 +19,10 @@ import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/export/export_studio_api.dart';
 import 'package:flutter_education_app/design/export/table_export_model.dart' show tx;
+import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdAgo;
 import 'package:flutter_education_app/features/admin/adm_kit.dart' show admRoleAny;
+import 'package:flutter_education_app/features/admin/adm_table.dart' show AdmMenuItem, AdmTableMenu;
+import 'package:flutter_education_app/features/admin/data/admin_exports_page.dart' show admExportPageLabel;
 import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_parts_f.dart' show SupCol, SupTable, supNumber;
 
@@ -193,11 +196,17 @@ class _ExportLogPageState extends State<ExportLogPage> {
     );
   }
 
+  /// The exported page in words; a page the app has no words for keeps its key, left to right.
+  static String _page0(ExportLogEntry e) {
+    final v = admExportPageLabel(e);
+    return v.isEmpty ? '—' : v;
+  }
+
   /// The reference's log card: one search, the channel chips, Filters and Export, then the table.
   Widget _logCard(BuildContext context) {
     final c = context.colors;
     final filtered = _format != null || _range != null;
-    final chips = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+    final chips = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
       AppChoiceChip(
         label: tx('exs_filter_all', 'All', 'الكل'),
         selected: _channel == null,
@@ -215,10 +224,13 @@ class _ExportLogPageState extends State<ExportLogPage> {
             _load();
           },
         ),
-      AppChoiceChip(label: tx('a2f_filters', 'Filters', 'فلاتر'), icon: Icons.filter_alt_outlined, selected: filtered, onTap: _filters),
-      if (_items.isNotEmpty)
-        AppChoiceChip(label: tx('exs_export', 'Export', 'تصدير'), icon: Icons.file_download_outlined, selected: false, onTap: _export),
+      // the rest of the page's tools: the dates and the format, and the log itself as a file
+      if (filtered) AppChoiceChip(label: tx('a2f_filters', 'Filters', 'فلاتر'), icon: Icons.filter_alt_outlined, selected: true, onTap: _filters),
     ]);
+    final menu = AdmTableMenu(items: [
+        AdmMenuItem(icon: Icons.filter_alt_outlined, label: tx('a2f_filters', 'Filters', 'فلاتر'), onTap: _filters),
+        if (_items.isNotEmpty) AdmMenuItem(icon: Icons.file_download_outlined, label: tx('exs_export', 'Export', 'تصدير'), onTap: _export),
+      ]);
     final search = AppSearchField(
       hint: tx('a2f_log_search', 'User number or page', 'رقم المستخدم أو الصفحة'),
       dense: true,
@@ -228,9 +240,13 @@ class _ExportLogPageState extends State<ExportLogPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         LayoutBuilder(builder: (context, box) {
           if (box.maxWidth < AppWidth.strip * 1.6) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [search, AppSpace.gapSm, chips]);
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [Expanded(child: search), AppSpace.gapXs, menu]),
+              AppSpace.gapSm,
+              chips,
+            ]);
           }
-          return Row(children: [Expanded(flex: 2, child: search), AppSpace.gapSm, Flexible(flex: 3, child: chips)]);
+          return Row(children: [Expanded(child: search), AppSpace.gapSm, chips, AppSpace.gapXs, menu]);
         }),
         AppSpace.gapSm,
         if (_loading)
@@ -245,26 +261,27 @@ class _ExportLogPageState extends State<ExportLogPage> {
           )
         else ...[
           SupTable(
+            boxed: true,
             columns: [
               SupCol(tx('exs_log_col_page', 'Page', 'الصفحة'), flex: 15, primary: true),
               SupCol(tx('exs_log_col_format', 'Format', 'الصيغة'), flex: 7),
               SupCol(tx('exs_log_col_rows', 'Rows', 'الصفوف'), flex: 7),
               SupCol(tx('exs_log_col_channel', 'Channel', 'القناة'), flex: 10),
-              SupCol(tx('a2f_log_who', 'Who', 'مين'), flex: 13),
+              SupCol(tx('a2f_log_who', 'Who', 'من'), flex: 13),
               SupCol(tx('a2f_log_when', 'When', 'متى'), flex: 10),
             ],
             rows: _items.length,
             cell: (context, r, i) {
               final e = _items[r];
               return switch (i) {
-                0 => Text(e.pageKey.isEmpty ? (e.dataset ?? '—') : e.pageKey, textDirection: TextDirection.ltr),
+                0 => Text(_page0(e)),
                 1 => Text(exportFormatLabel(e.format)),
                 2 => Text(e.rows == null ? '—' : supNumber(e.rows!)),
                 3 => AppStatusBadge(label: exportChannelLabel(e.channel), tone: AppTone.neutral),
                 4 => Text((e.userName ?? '').trim().isNotEmpty
                     ? e.userName!
                     : (e.userId != null ? '#${e.userId}' : tx('exs_log_system', 'System', 'النظام'))),
-                _ => Text(e.createdAt == null ? '' : AppTime.dateTime(e.createdAt!), style: AppType.meta(context)),
+                _ => Text(mdAgo(e.createdAt), style: AppType.meta(context)),
               };
             },
           ),
@@ -392,7 +409,7 @@ class _ExportLogPageState extends State<ExportLogPage> {
       role: admRoleAny(context),
       title: exportLogTitle(),
       kicker: exportsCenterTitle(),
-      headline: tx('a1_exs_log_head', 'Who exported what, and when', 'مين صدّر وش، ومتى'),
+      headline: tx('a1_exs_log_head', 'Who exported what, and when', 'من صدّر ماذا، ومتى'),
       width: AppWidth.full,
       body: LayoutBuilder(
         builder: (context, box) => AppRefresh(

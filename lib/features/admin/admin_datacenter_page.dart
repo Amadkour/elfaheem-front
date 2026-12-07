@@ -579,7 +579,7 @@ class _DataCenterPageState extends State<DataCenterPage> {
     final delta = asMap(d['summary'])['delta_pct'];
     return SupCard(
       title: 'a2f_dc_activity'.tr,
-      trailing: delta is num
+      trailing: delta is num && !_super
           ? AppStatusBadge(label: '${delta > 0 ? '+' : ''}${appPercent(delta.round())}', tone: delta < 0 ? AppTone.danger : AppTone.success, dense: true)
           : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -707,7 +707,8 @@ class _DataCenterPageState extends State<DataCenterPage> {
 
   Widget _table(Map<String, dynamic> d) {
     final all = asMapList(d['columns']).where((c) => t('${c['ar']}', '${c['en']}').trim().isNotEmpty).toList();
-    final cols = all.where((c) => !_hidden.contains('${c['key']}')).toList();
+    // the row's number is in the export, not on the super admin's screen (the reference)
+    final cols = all.where((c) => !_hidden.contains('${c['key']}') && !(_super && !widget.embedded && c['key'] == 'id')).toList();
     final shown = _rows.length;
     final total = asInt(d['total']);
     final firstText = cols.indexWhere((c) => c['key'] != 'id');
@@ -756,6 +757,7 @@ class _DataCenterPageState extends State<DataCenterPage> {
           )
         else
           SupTable(
+            boxed: true,
             columns: [
               for (final (i, col) in cols.indexed)
                 SupCol(
@@ -804,10 +806,15 @@ class _DataCenterPageState extends State<DataCenterPage> {
     final last30 = perDay.fold<int>(0, (s, x) => s + asInt(x['count']));
     final field = _summaryField(d);
     final by = asMap(asMap(d['summary'])['by']);
+    final delta = asMap(d['summary'])['delta_pct'];
     final top = by.entries.isEmpty ? null : by.entries.reduce((a, b) => asInt(a.value) >= asInt(b.value) ? a : b);
     return [
-      AppHeroStat(value: supNumber(total), label: 'a2f_dc_total'.tr),
-      AppHeroStat(value: supNumber(last30), label: 'a2f_dc_30d'.tr),
+      AppHeroStat(value: supNumber(total), label: _super && _set != null ? _setTitle(_set!) : 'a2f_dc_total'.tr),
+      AppHeroStat(
+        value: supNumber(last30),
+        label: 'a2f_dc_30d'.tr,
+        delta: _super && delta is num ? '${delta > 0 ? '+' : ''}${appPercent(delta.round())}' : null,
+      ),
       if (_super)
         AppHeroStat(value: supNumber(_sets.length), label: 'a2f_dc_sets'.tr)
       else if (top != null && total > 0)
@@ -854,14 +861,14 @@ class _DataCenterPageState extends State<DataCenterPage> {
     return AdmPage(
       kicker: 'a2f_dc_kicker'.tr,
       width: AppWidth.full,
-      ride: !_super,
+      ride: true,
       title: t('مركز البيانات', 'Data Center'),
       headline: _super || set == null || d == null
           ? 'a2f_dc_head'.tr
           : 'a2f_dc_head_set'.tr.replaceAll('{set}', _setTitle(set)).replaceAll('{n}', supNumber(total)),
       subtitle: _super ? 'a2f_dc_line'.tr : 'a2f_dc_line_adm'.tr,
       onRefresh: _loading || _setsLoading ? null : _refresh,
-      updatedAt: _loadedAt,
+      updatedAt: _super ? null : _loadedAt,
       stats: _stats(),
       primaryAction: _sets.isEmpty
           ? null
@@ -1010,21 +1017,27 @@ class DataExportDesignBody extends StatelessWidget {
           // ── live preview ──
           Container(
             height: AppWidth.control * .9,
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: c.inputBg,
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: c.divider, width: AppBorder.hairline),
+              color: c.cardBg,
+              borderRadius: BorderRadius.circular(AppRadius.chip),
+              border: Border.all(color: c.kit.line, width: AppBorder.hairline),
+              boxShadow: AppElevation.of(context, 1),
             ),
             child: Stack(children: [
               if (s.preview != null)
                 Positioned.fill(child: Padding(padding: const EdgeInsets.all(AppSpace.xs), child: Image.memory(s.preview!, fit: BoxFit.contain)))
-              else if (!s.busy)
+              else
                 Positioned.fill(child: _PageSketch(state: s, accent: colors[s.accent] ?? c.primary)),
-              if (s.busy) const AppListSkeleton(),
               PositionedDirectional(
-                bottom: AppSpace.xs,
-                start: AppSpace.xs,
-                child: AppIconButton(icon: Icons.refresh_rounded, tooltip: t('تحديث', 'Refresh'), onPressed: onPreview),
+                bottom: 0,
+                end: 0,
+                child: s.busy
+                    ? const Padding(
+                        padding: EdgeInsets.all(AppSpace.sm),
+                        child: SizedBox(width: AppIconSize.sm, height: AppIconSize.sm, child: CircularProgressIndicator(strokeWidth: AppBorder.focus)),
+                      )
+                    : AppIconButton(icon: Icons.refresh_rounded, tooltip: t('تحديث المعاينة', 'Refresh the preview'), onPressed: onPreview),
               ),
             ]),
           ),
@@ -1034,7 +1047,6 @@ class DataExportDesignBody extends StatelessWidget {
             if (box.maxWidth < AppWidth.control) return Column(children: [a, b]);
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), AppSpace.gapSm, Expanded(child: b)]);
           }),
-          field(s.subtitle, t('العنوان الفرعي', 'Subtitle')),
           Row(children: [
             Expanded(child: Text(t('اللون', 'Colour'), style: label)),
             Wrap(spacing: AppSpace.xs, children: [
@@ -1066,7 +1078,7 @@ class DataExportDesignBody extends StatelessWidget {
             ]),
           ]),
           AppSpace.gapSm,
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Wrap(children: [
             AppTabs(
               hug: true,
               items: [AppTabItem(t('عرضي', 'Landscape')), AppTabItem(t('طولي', 'Portrait'))],
@@ -1076,32 +1088,7 @@ class DataExportDesignBody extends StatelessWidget {
                 onPreview();
               },
             ),
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              AppButton.secondary(
-                label: s.logo == null ? t('شعار التقرير', 'Report logo') : t('تغيير الشعار', 'Change logo'),
-                icon: s.logo == null ? Icons.add_photo_alternate_outlined : Icons.check_circle_rounded,
-                size: AppButtonSize.sm,
-                onPressed: onLogo,
-              ),
-              if (s.logo != null)
-                AppIconButton(
-                  icon: Icons.close_rounded,
-                  tooltip: t('إزالة', 'Remove'),
-                  onPressed: () {
-                    s.setLogo(null);
-                    onPreview();
-                  },
-                ),
-            ]),
           ]),
-          AppSwitchTile(
-            title: t('إظهار تاريخ الإصدار', 'Show the date'),
-            value: s.showDate,
-            onChanged: (v) {
-              s.change(() => s.showDate = v);
-              onPreview();
-            },
-          ),
           AppSpace.gapSm,
           Text('a2f_design_cols'.tr, style: label),
           AppSpace.gapXs,
@@ -1149,6 +1136,37 @@ class DataExportDesignBody extends StatelessWidget {
                 ),
             ],
           ),
+          // more of the report's look: below the reference's fields
+          AppSpace.gapSm,
+          field(s.subtitle, t('العنوان الفرعي', 'Subtitle')),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              AppButton.secondary(
+                label: s.logo == null ? t('شعار التقرير', 'Report logo') : t('تغيير الشعار', 'Change logo'),
+                icon: s.logo == null ? Icons.add_photo_alternate_outlined : Icons.check_circle_rounded,
+                size: AppButtonSize.sm,
+                onPressed: onLogo,
+              ),
+              if (s.logo != null)
+                AppIconButton(
+                  icon: Icons.close_rounded,
+                  tooltip: t('إزالة', 'Remove'),
+                  onPressed: () {
+                    s.setLogo(null);
+                    onPreview();
+                  },
+                ),
+            ]),
+          ),
+          AppSwitchTile(
+            title: t('إظهار تاريخ الإصدار', 'Show the date'),
+            value: s.showDate,
+            onChanged: (v) {
+              s.change(() => s.showDate = v);
+              onPreview();
+            },
+          ),
         ]);
       },
     );
@@ -1174,6 +1192,7 @@ class _PageSketch extends StatelessWidget {
             for (var i = 0; i < cols; i++) ...[
               if (i > 0) const SizedBox(width: AppSpace.xxs),
               Expanded(
+                flex: i == 0 ? 2 : 1,
                 child: Container(
                   height: AppSpace.xs - AppSpace.xxs / 2,
                   decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(AppSpace.xxs)),
@@ -1183,14 +1202,8 @@ class _PageSketch extends StatelessWidget {
           ]),
         );
     return ExcludeSemantics(
-      child: Container(
-        margin: const EdgeInsets.all(AppSpace.sm),
-        padding: const EdgeInsets.all(AppSpace.sm),
-        decoration: BoxDecoration(
-          color: c.cardBg,
-          borderRadius: BorderRadius.circular(AppRadius.chip),
-          boxShadow: AppElevation.of(context, 1),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.md),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(
@@ -1209,8 +1222,8 @@ class _PageSketch extends StatelessWidget {
           const Spacer(),
           if (state.showDate)
             Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Text(AppTime.date(DateTime.now().toUtc()), style: AppType.overline(context).copyWith(color: c.textLight)),
+              alignment: AlignmentDirectional.centerStart,
+              child: Text('${t('صدر', 'Issued')} ${AppTime.date(DateTime.now().toUtc())}', style: AppType.overline(context).copyWith(color: c.textLight)),
             ),
         ]),
       ),

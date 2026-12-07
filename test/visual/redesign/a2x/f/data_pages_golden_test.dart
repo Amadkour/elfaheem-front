@@ -31,6 +31,7 @@ void main() {
     Widget Function() build, {
     String role = 'super-admin',
     bool en = false,
+    bool grow = true,
     Future<void> Function(WidgetTester)? act,
   }) async {
     final storage = await kitGoldenSetUp();
@@ -39,7 +40,7 @@ void main() {
     final fake = FakeApi({...a2xfDataRoutes(), ...a2xfTrashRoutes()}, latency: const Duration(milliseconds: 10))..install();
     addTearDown(fake.uninstall);
     await kitRender(tester, 'a2x_f/$name', build,
-        storage: storage, sizes: _sizes, modes: const [false], langs: en ? const ['ar', 'en'] : const ['ar'], grow: false,
+        storage: storage, sizes: _sizes, modes: const [false], langs: en ? const ['ar', 'en'] : const ['ar'], grow: grow,
         scaffold: false, act: act);
   }
 
@@ -58,11 +59,12 @@ void main() {
     return render(
         t,
         'datacenter_design',
+        grow: false,
         () => a2xfOverlay(const DataCenterPage(),
             title: 'تصميم التصدير',
             body: DataExportDesignBody(state: st, onPreview: () {}, onLogo: () {}),
             actions: [
-              AppButton.primary(label: 'تصدير 15,840 صف', icon: Icons.file_download_outlined, onPressed: () {}),
+              AppButton.primary(label: 'تصدير ١٥٬٨٤٠ صف', icon: Icons.file_download_outlined, onPressed: () {}),
               AppButton.secondary(label: 'حفظ التصميم', onPressed: () {}),
             ]));
   });
@@ -72,6 +74,7 @@ void main() {
         t,
         'datacenter_import',
         role: 'admin',
+        grow: false,
         () => a2xfOverlay(const DataCenterPage(),
             drawer: false,
             icon: Icons.check_rounded,
@@ -95,24 +98,12 @@ void main() {
       (t) => render(t, 'trash_gone', () => const CourseTrashPage(), act: (t) => tapText(t, 'محذوفة نهائيًا')));
   testWidgets('trash restore', (t) {
     final it = TrashItem.fromJson(a2xfTrashRoutes()['GET /api/v1/admin/course-trash/41']!(RequestOptions(path: '')));
-    return render(
-        t,
-        'trash_restore',
-        () => a2xfOverlay(const CourseTrashPage(),
-            drawer: false,
-            icon: Icons.undo_rounded,
-            title: 'ترجع «${it.name}»؟',
-            body: TrashRestoreForm(item: it, onCancel: () {}, onConfirm: (_) {})));
+    return render(t, 'trash_restore', () => a2xfSheet(const CourseTrashPage(), TrashRestoreForm(item: it, onCancel: () {}, onConfirm: (_, _) {})), grow: false);
   });
   testWidgets('trash purge', (t) {
     final d = TrashDetail.fromJson(a2xfTrashRoutes()['GET /api/v1/admin/course-trash/41']!(RequestOptions(path: '')));
-    return render(
-        t,
-        'trash_purge',
-        () => a2xfOverlay(const CourseTrashPage(),
-            drawer: false,
-            icon: Icons.delete_outline_rounded,
-            title: 'تحذف «${d.item.name}» نهائيًا؟',
-            body: TrashPurgeForm(courseId: 41, name: d.item.name, plan: d.plan, onCancel: () {}, onConfirm: (_) {})));
+    return render(t, 'trash_purge',
+        () => a2xfSheet(const CourseTrashPage(), TrashPurgeForm(courseId: 41, name: d.item.name, plan: d.plan, onCancel: () {}, onConfirm: (_) {})),
+        grow: false);
   });
 }
