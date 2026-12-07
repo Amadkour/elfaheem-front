@@ -30,6 +30,8 @@ import 'package:flutter_education_app/design/home_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_home_body.dart';
 import 'package:flutter_education_app/features/admin/admin_home_data.dart';
 import 'package:flutter_education_app/features/auth/biometric.dart';
+import 'package:flutter_education_app/features/calendar/student_schedule_parts.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitTone;
 import 'package:flutter_education_app/features/auth/biometric_widgets.dart';
 import 'package:flutter_education_app/features/auth/login_screen.dart';
 import 'package:flutter_education_app/features/auth/reauth_sheet.dart';
@@ -284,6 +286,54 @@ void main() {
                   builder: (c) => ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
                         for (final i in const [2, 5, 8]) sections[i].build(c),
                       ])),
+            ));
+  });
+
+  // D-2200: a student's list: the next card, a day head, rows (live, with an action, ended)
+  testWidgets('student schedule list (D-2200)', (tester) async {
+    const tone = KitTone(Color(0xFF00796B), Color(0xFFE0F2F1), Color(0xFF00695C));
+    StuSchRow row(StuSchState s, {String? action}) => StuSchRow(
+          time: '10:30',
+          length: '50',
+          title: 'Maths',
+          kind: 'Class',
+          kindTone: tone,
+          bar: tone.color,
+          icon: Icons.videocam_outlined,
+          line: 'Teacher',
+          state: s,
+          action: action,
+          actionIcon: action == null ? null : Icons.play_arrow_rounded,
+          onAction: action == null ? null : () {},
+          onTap: () {},
+          onJoin: () {},
+        );
+    await expectA11y(
+        tester,
+        'student schedule',
+        () => AppAreaScope(
+              area: AppArea.sched,
+              child: ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
+                StuNextCard(
+                  label: 'On now',
+                  live: true,
+                  icon: Icons.videocam_outlined,
+                  tone: tone,
+                  title: 'Maths',
+                  line: 'Teacher',
+                  countdown: 'On now',
+                  when: '10:30',
+                  actionLabel: 'Join the class',
+                  actionIcon: Icons.play_arrow_rounded,
+                  kind: StuNextAction.join,
+                  onAction: () {},
+                  onTap: () {},
+                ),
+                const StuDayHead(label: 'Today', date: 'Monday 7 December', count: '3 appointments', today: true),
+                row(StuSchState.live),
+                row(StuSchState.none, action: 'Join the class'),
+                row(StuSchState.ended),
+              ]),
             ));
   });
 
