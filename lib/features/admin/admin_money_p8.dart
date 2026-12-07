@@ -38,7 +38,7 @@ import 'admin_fees_page.dart' show AdminFeesPage;
 import 'admin_list.dart' show AdminAvatar;
 import 'admin_finance_page.dart' show AdminFinancePage;
 import 'admin_payouts_page.dart' show AdminPayoutsPage;
-import 'admin_common.dart' show asBool, asDouble, asInt, asMap, asMapList, asStr, asStrOrNull, isSuperNow, money, shortDateTime, t;
+import 'admin_common.dart' show asBool, asDouble, asInt, asMap, asMapList, asStr, asStrOrNull, isSuperNow, shortDateTime, t;
 
 // ── shared pure helpers (also used by the feedback / RAG library screens) ───────────────────────────────────────
 

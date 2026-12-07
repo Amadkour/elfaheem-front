@@ -28,7 +28,6 @@ import 'package:flutter_education_app/utils/widget/paged_progress.dart';
 import 'package:flutter_education_app/utils/widget/swipe_request_card.dart';
 import 'package:provider/provider.dart';
 
-import 'admin_bulk.dart';
 import 'admin_common.dart' hide StatusChip;
 import 'sup/sup_kit.dart';
 import 'sup/sup_parts_e.dart' show SupNote;
