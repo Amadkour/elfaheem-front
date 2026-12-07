@@ -22,6 +22,8 @@ import 'api_call_scan.dart';
 const knownMissing = <String, String>{
   // fallback for an older backend: tried only after GET /api/v1/my-enrolled-courses answers 404
   'GET /api/v1/my-enrollments': 'legacy fallback route (student_analytics_api.dart fetchMyEnrollments)',
+  // only called when GET /admin/settings sends `test_send: true`, which the server will do once it has the route
+  'POST /api/v1/admin/settings/test-message': 'the sign-in page, gated on `test_send` (design-match need_sup2)',
   // the paper exam flow (D-697 over the back's OFFLINE_FLOW_CONTRACT.md §2 / §3, branch of/b)
   // org_inst_notify.dart: the phone-push setting and "Message this department"
 };

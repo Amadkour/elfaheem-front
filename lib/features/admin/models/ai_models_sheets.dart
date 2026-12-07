@@ -12,6 +12,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../../config/theme/theme_config_provider.dart';
+import '../../../core/app_digits.dart' show appNumber;
 import '../../../core/models_hub/hub_activation.dart' show HubRamCheck;
 import '../../../core/models_hub/models_hub_api.dart';
 import '../../../core/plural.dart';
@@ -19,6 +20,8 @@ import '../../../design/app_bidi.dart';
 import '../../../design/app_kit.dart';
 import '../../../design/app_tokens.dart';
 import '../admin_common.dart' show t;
+import '../sup/sup_parts_d.dart';
+import 'ai_models_view.dart' show hubDay;
 import 'models_hub_text.dart';
 
 /// What the person chose in [ActivatePrompt].
@@ -43,7 +46,7 @@ String reindexEstimateText(HubReindex r) {
   final total = r.chunks + r.qa;
   final parts = '${_chunks(r.missingChunks)} + ${_answers(r.missingQa)}';
   final what = r.items < total
-      ? t('يلزم بناء ${_items(r.items)} من أصل $total ($parts)', '${_items(r.items)} of $total still need vectors ($parts)')
+      ? t('يلزم بناء ${_items(r.items)} من أصل ${appNumber(total)} ($parts)', '${_items(r.items)} of $total still need vectors ($parts)')
       : '${_items(total)} ($parts)';
   final time = reindexTimeText(r);
   return time.isEmpty ? what : '$what · $time';
@@ -137,7 +140,7 @@ Widget _sheetBody(BuildContext context,
   ]);
 }
 
-Widget _testBlock(BuildContext context, HubTest test) {
+Widget _testBlock(BuildContext context, HubTest test, {bool head = true}) {
   final c = context.colors;
   final col = test.ok ? c.success : c.danger;
   final tint = appTintOn(context, col);
@@ -145,6 +148,7 @@ Widget _testBlock(BuildContext context, HubTest test) {
     padding: const EdgeInsets.all(AppSpace.md),
     decoration: BoxDecoration(color: tint, borderRadius: AppRadius.cardAll),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (head)
       Row(children: [
         Icon(test.ok ? Icons.verified_rounded : Icons.error_outline_rounded, color: appInkOn(context, col, tint), size: AppIconSize.md),
         const SizedBox(width: AppSpace.xs),
@@ -177,7 +181,10 @@ Widget _testBlock(BuildContext context, HubTest test) {
 
 /// "Activate this model for (role)?" from plain values; the buttons pop the sheet with an [ActivateChoice].
 class ActivatePrompt extends StatelessWidget {
-  const ActivatePrompt({super.key, required this.role, required this.model, this.current, this.test, this.reindex});
+  const ActivatePrompt({super.key, required this.role, required this.model, this.current, this.test, this.reindex, this.smaller = false});
+
+  /// The new model is clearly smaller than the one serving now.
+  final bool smaller;
 
   final String role;
   final String model;
@@ -198,51 +205,82 @@ class ActivatePrompt extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     void pop(ActivateChoice v) => Navigator.of(context).pop(v);
-    return _sheetBody(
-      context,
-      icon: Icons.bolt_rounded,
-      title: t('تفعيل هذا النموذج لدور ${hubRoleName(role)}؟', 'Activate this model for ${hubRoleName(role)}?'),
-      children: [
-        Text(model, style: AppType.section(context).copyWith(color: c.textDark)),
-        if (current != null) ...[
-          const SizedBox(height: AppSpace.xxs),
-          Text(t('المُفعّل الآن: $current — يبقى متاحاً للرجوع إليه.', 'Active now: $current — kept so you can roll back.'),
-              style: AppType.meta(context)),
-        ],
-        if (test != null) ...[const SizedBox(height: AppSpace.sm), _testBlock(context, test!)],
+    final x = test;
+    final ok = x?.ok ?? false;
+    final since = x?.at == null ? '' : ' (${hubDay(x!.at!)})';
+    final lines = <SupConsequence>[
+      if (x != null && ok) SupConsequence('${t('اختبار السلامة', 'Health test')}: ${hubTestLine(x)}$since'),
+      if (smaller)
+        SupConsequence(
+            t('أصغر من النموذج المُفعّل الآن، فقد تكون الإجابات أقصر', 'Smaller than the model active now, so answers may be shorter'),
+            warn: true),
+      if (current != null)
+        SupConsequence(t('يصبح ${bidiIsolate(current!)} هو «السابق» وتستطيع الرجوع إليه بضغطة', '$current becomes the previous model; you can go back to it in one tap')),
+    ];
+    final wide = MediaQuery.sizeOf(context).width >= AppWidth.phoneMax;
+    final buttons = _rebuild
+        ? [
+            AppButton.primary(
+                key: const ValueKey('reindex_now'), expand: true, label: t('إعادة البناء الآن', 'Rebuild now'), onPressed: () => pop(ActivateChoice.reindexNow)),
+            AppButton.secondary(
+                key: const ValueKey('reindex_later'), expand: true, label: t('لاحقًا', 'Later'), onPressed: () => pop(ActivateChoice.reindexLater)),
+            AppButton.ghost(label: t('إلغاء', 'Cancel'), onPressed: () => pop(ActivateChoice.cancel)),
+          ]
+        : [
+            AppButton.primary(key: const ValueKey('confirm_activate'), expand: true, label: t('تفعيل', 'Activate'), onPressed: () => pop(ActivateChoice.activate)),
+            AppButton.secondary(expand: true, label: t('إلغاء', 'Cancel'), onPressed: () => pop(ActivateChoice.cancel)),
+          ];
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: SupGlyph(Icons.memory_rounded, supRoleTone(context), size: AppDashSize.avatarSm - AppSpace.hair),
+        ),
+        AppSpace.gapMd,
+        Semantics(
+          header: true,
+          child: Text(t('تفعيل ${bidiIsolate(model)} لمهمة «${hubRoleName(role)}»؟', 'Activate $model for ${hubRoleName(role)}?'),
+              style: AppType.pageTitle(context)),
+        ),
+        AppSpace.gapXs,
+        Text(
+          role == 'generation.chat' || role == 'generation'
+              ? t('يبدأ المساعد الذكي استخدامه في الأسئلة الجديدة.', 'The assistant starts using it for new questions.')
+              : t('تُنفَّذ الطلبات الجديدة لهذه المهمة به.', 'New requests of this task run on it.'),
+          style: AppType.body(context).copyWith(color: c.textMedium, height: 1.7),
+        ),
+        if (lines.isNotEmpty) ...[AppSpace.gapMd, SupConsequenceBox(lines)],
+        // what the model answered in its test, and every check of a test that did not pass
+        if (x != null && (!ok || x.checks.any((e) => e.raw['text'] != null))) ...[AppSpace.gapSm, _testBlock(context, x, head: !ok)],
         if (_rebuild) ...[
-          const SizedBox(height: AppSpace.sm),
-          AppBanner(
+          AppSpace.gapSm,
+          SupBanner(
             key: const ValueKey('embedding_warning'),
-            icon: Icons.warning_amber_rounded,
-            color: c.warning,
+            tone: SupBannerTone.warn,
             text: embeddingWarningText(partial: reindex!.items < reindex!.chunks + reindex!.qa),
           ),
-          const SizedBox(height: AppSpace.xs),
-          Text(reindexEstimateText(reindex!), key: const ValueKey('reindex_estimate'), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: c.textMedium)),
+          AppSpace.gapXs,
+          Text(reindexEstimateText(reindex!),
+              key: const ValueKey('reindex_estimate'), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: c.textMedium)),
           const SizedBox(height: AppSpace.xxs),
           Text(
               t('يبقى البحث على النموذج الحالي حتى تكتمل المتجهات الجديدة، ثم يتحوّل الفهرس دفعة واحدة.',
                   'Search keeps the current model until the new vectors are all built; then the index switches at once.'),
               style: AppType.meta(context)),
         ] else if (_ready) ...[
-          const SizedBox(height: AppSpace.sm),
-          AppBanner(key: const ValueKey('vectors_ready'), icon: Icons.check_circle_outline_rounded, color: c.success, text: vectorsReadyText(reindex!)),
+          AppSpace.gapSm,
+          SupBanner(key: const ValueKey('vectors_ready'), tone: SupBannerTone.ok, text: vectorsReadyText(reindex!)),
         ] else if (role == 'embedding' && reindex != null && !reindex!.known) ...[
-          const SizedBox(height: AppSpace.sm),
-          AppBanner(icon: Icons.info_outline_rounded, text: t('تعذّر سؤال فهرس المستندات عن حجمه الآن.', 'The document index could not be asked for its size now.')),
+          AppSpace.gapSm,
+          SupBanner(text: t('تعذّر سؤال فهرس المستندات عن حجمه الآن.', 'The document index could not be asked for its size now.')),
         ],
-      ],
-      buttons: _rebuild
-          ? [
-              TextButton(onPressed: () => pop(ActivateChoice.cancel), child: Text(t('ليس الآن', 'Not now'))),
-              OutlinedButton(key: const ValueKey('reindex_later'), onPressed: () => pop(ActivateChoice.reindexLater), child: Text(t('لاحقاً', 'Later'))),
-              FilledButton(key: const ValueKey('reindex_now'), onPressed: () => pop(ActivateChoice.reindexNow), child: Text(t('إعادة البناء الآن', 'Rebuild now'))),
-            ]
-          : [
-              OutlinedButton(onPressed: () => pop(ActivateChoice.cancel), child: Text(t('ليس الآن', 'Not now'))),
-              FilledButton(key: const ValueKey('confirm_activate'), onPressed: () => pop(ActivateChoice.activate), child: Text(t('تفعيل', 'Activate'))),
-            ],
+        AppSpace.gapLg,
+        if (wide && buttons.length == 2)
+          Row(children: [Expanded(child: buttons[1]), AppSpace.gapSm, Expanded(child: buttons[0])])
+        else
+          for (final (i, b) in buttons.indexed) ...[if (i > 0) AppSpace.gapXs, b],
+      ]),
     );
   }
 }
@@ -469,9 +507,27 @@ class _LimitsSheetState extends State<LimitsSheet> {
   }
 }
 
-/// Add a model; pops with the body of `POST /api/v1/models`.
+/// What [AddModelSheet] pops with: the body of `POST /api/v1/models`, and whether the model's health test runs once it
+/// is downloaded.
+class AddModelRequest {
+  const AddModelRequest(this.body, {this.test = true});
+
+  final Map<String, dynamic> body;
+  final bool test;
+}
+
+/// Add a model and download it; pops with an [AddModelRequest].
 class AddModelSheet extends StatefulWidget {
-  const AddModelSheet({super.key, this.role = 'generation', this.roles = kHubRoles, this.initialSource = 'registry'});
+  const AddModelSheet({super.key, this.role = 'generation', this.roles = kHubRoles, this.initialSource = 'registry', this.system, this.library = const [], this.name});
+
+  /// The server's free space, shown before the download.
+  final HubSystem? system;
+
+  /// The models the hub knows: the size and memory of a typed name that is among them.
+  final List<HubModel> library;
+
+  /// A name typed already.
+  final String? name;
 
   final String role;
 
@@ -490,7 +546,7 @@ class _AddModelSheetState extends State<AddModelSheet> {
   final _repo = TextEditingController();
   final _revision = TextEditingController();
   final _files = TextEditingController();
-  final _ollama = TextEditingController();
+  late final _ollama = TextEditingController(text: widget.name ?? '');
   final _url = TextEditingController();
   final _sha = TextEditingController();
   final _name = TextEditingController();
@@ -498,6 +554,10 @@ class _AddModelSheetState extends State<AddModelSheet> {
   final _prefix = TextEditingController();
   final _dim = TextEditingController();
   String? _problem;
+  bool _test = true;
+
+  /// The other sources are in sight (a registry entry, Hugging Face, a file).
+  late bool _others = widget.initialSource != 'ollama';
 
   @override
   void dispose() {
@@ -550,30 +610,86 @@ class _AddModelSheetState extends State<AddModelSheet> {
     return null;
   }
 
+  /// A model of the library with the typed name: its size and memory are known before it is downloaded.
+  HubModel? get _match {
+    final q = _ollama.text.trim().toLowerCase();
+    if (_source != 'ollama' || q.isEmpty) return null;
+    for (final m in widget.library) {
+      if (m.name.toLowerCase() == q || m.ref.toLowerCase() == q || m.ref.toLowerCase() == 'ollama:$q') return m;
+    }
+    return null;
+  }
+
+  Widget _facts(BuildContext context) {
+    final c = context.colors;
+    final m = _match;
+    final free = widget.system?.diskFreeMb;
+    final facts = <(String, String)>[
+      if (m != null && m.sizeBytes > 0) (t('الحجم المتوقع', 'Expected size'), hubBytes(m.sizeBytes)),
+      if (free != null) (t('المساحة المتاحة', 'Free space'), hubMb(free)),
+      if (m != null && m.ramMb > 0) (t('الذاكرة المطلوبة', 'Memory needed'), hubMb(m.ramMb)),
+    ];
+    if (facts.isEmpty) return const SizedBox.shrink();
+    final sky = c.kit.accent(AppAccent.sky);
+    return Container(
+      key: const ValueKey('add_model_facts'),
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.hair, vertical: AppSpace.sm),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: sky.color.withValues(alpha: .25), width: AppBorder.strong),
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [c.cardBg, Color.alphaBlend(sky.tint.withValues(alpha: .7), c.cardBg)],
+        ),
+        boxShadow: AppElevation.of(context, 1),
+      ),
+      child: Column(children: [
+        for (final (i, f) in facts.indexed) ...[
+          if (i > 0) AppSpace.gapXs,
+          Row(children: [
+            Expanded(child: Text(f.$1, style: AppType.meta(context))),
+            AppSpace.gapSm,
+            Text(f.$2, style: AppType.section(context)),
+          ]),
+        ],
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return _sheetBody(
-      context,
-      icon: Icons.add_rounded,
-      tone: AppTone.info,
-      title: t('إضافة نموذج', 'Add model'),
-      subtitle: t('ينزل في الخلفية وتقدر تكمل شغلك', 'It downloads in the background while you carry on'),
-      children: [
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          for (final s in const ['registry', 'hf', 'ollama', 'url'])
-            AppChoiceChip(label: hubSourceLabel(s), selected: _source == s, onTap: () => setState(() => _source = s)),
-        ]),
-        const SizedBox(height: AppSpace.sm),
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.sm),
-          child: AppDropdown<String>(
-            value: _role,
-            decoration: InputDecoration(labelText: t('الدور', 'Role')),
-            items: [for (final r in widget.roles) DropdownMenuItem(value: r, child: Text(hubRoleName(r)))],
-            onChanged: (v) => setState(() => _role = v ?? _role),
-          ),
+    final byName = _source == 'ollama';
+    final roles = {for (final r in widget.roles) r: hubRoleName(r)};
+    return SupSheet(
+      fill: true,
+      title: byName ? t('إضافة نموذج بالاسم', 'Add a model by name') : t('إضافة نموذج', 'Add a model'),
+      subtitle: t('يُنزَّل في الخلفية وتستطيع متابعة عملك', 'It downloads in the background while you carry on'),
+      footer: [
+        AppButton.primary(
+          key: const ValueKey('add_model_submit'),
+          icon: Icons.download_rounded,
+          label: t('تنزيل', 'Download'),
+          onPressed: () {
+            final b = _body();
+            if (b != null) Navigator.of(context).pop(AddModelRequest(b, test: _test));
+          },
         ),
+        AppButton.secondary(label: t('إلغاء', 'Cancel'), onPressed: () => Navigator.of(context).pop()),
+      ],
+      children: [
+        if (byName) ...[
+          AppField(
+            controller: _ollama,
+            label: t('اسم النموذج', 'Model name'),
+            hint: 'qwen3:1.7b',
+            ltr: true,
+            helper: t('من مكتبة النماذج المفتوحة (Ollama)', 'From the open model library (Ollama)'),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
         if (_source == 'registry')
           AppField(controller: _ref, label: t('المرجع في السجل', 'Registry ref'), hint: 'qwen3-0.6b@int4-58ca03a', ltr: true),
         if (_source == 'hf') ...[
@@ -581,19 +697,24 @@ class _AddModelSheetState extends State<AddModelSheet> {
           AppField(controller: _revision, label: t('المراجعة (commit)', 'Revision (commit)'), ltr: true),
           AppField(
             controller: _files,
-            label: t('الملفات — ملف في كل سطر، ثم دوره اختيارياً', 'Files — one per line, then its role (optional)'),
+            label: t('الملفات: ملف في كل سطر، ثم دوره اختياريًا', 'Files: one per line, then its role (optional)'),
             hint: 'onnx/model_quantized.onnx model\ntokenizer.json tokenizer',
             maxLines: 4,
             ltr: true,
           ),
           Text(t('الأحجام والبصمات تُقرأ من Hugging Face.', 'Sizes and checksums are read from Hugging Face.'), style: AppType.meta(context)),
-          const SizedBox(height: AppSpace.sm),
+          AppSpace.gapSm,
         ],
-        if (_source == 'ollama') AppField(controller: _ollama, label: t('اسم النموذج في Ollama', 'Ollama model name'), hint: 'qwen3:1.7b', ltr: true),
         if (_source == 'url') ...[
           AppField(controller: _url, label: t('رابط الملف (https)', 'File URL (https)'), hint: 'https://…/model.onnx', ltr: true),
           AppField(controller: _sha, label: 'sha256', ltr: true),
         ],
+        AppPicker<String>(
+          label: t('المهمة', 'Task'),
+          value: _role,
+          options: roles,
+          onChanged: (v) => setState(() => _role = v ?? _role),
+        ),
         if (_source == 'hf' || _source == 'url') ...[
           AppField(controller: _name, label: t('الاسم (اختياري)', 'Name (optional)'), ltr: true),
           AppField(controller: _version, label: t('الإصدار (اختياري)', 'Version (optional)'), ltr: true),
@@ -602,18 +723,45 @@ class _AddModelSheetState extends State<AddModelSheet> {
             AppNumberField(controller: _dim, label: t('حجم المتجه (اختياري)', 'Vector size (optional)'), hint: '384', min: 0),
           ],
         ],
-        if (_problem != null) Text(_problem!, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: c.danger)),
-      ],
-      buttons: [
-        OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: Text(t('إلغاء', 'Cancel'))),
-        FilledButton(
-          key: const ValueKey('add_model_submit'),
-          onPressed: () {
-            final b = _body();
-            if (b != null) Navigator.of(context).pop(b);
-          },
-          child: Text(t('إضافة', 'Add')),
+        _facts(context),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.hair),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: c.divider, width: AppBorder.strong),
+          ),
+          child: SupSwitchRow(
+            key: const ValueKey('add_model_test'),
+            title: t('اختبار السلامة بعد التنزيل', 'Health test after the download'),
+            subtitle: t('أسئلة بنتائج متوقعة قبل التفعيل', 'Questions with expected results, before it is activated'),
+            value: _test,
+            onChanged: (v) => setState(() => _test = v),
+            last: true,
+          ),
         ),
+        if (_problem != null) ...[
+          AppSpace.gapSm,
+          Text(_problem!, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: c.kit.error.ink)),
+        ],
+        AppSpace.gapSm,
+        if (!_others)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.ghost(
+                key: const ValueKey('add_model_sources'), label: t('طرق أخرى للإضافة', 'Other ways to add'), onPressed: () => setState(() => _others = true)),
+          )
+        else
+          Wrap(spacing: AppSpace.xs, children: [
+            for (final s in const ['ollama', 'registry', 'hf', 'url'])
+              AppChoiceChip(
+                label: s == 'ollama' ? t('بالاسم', 'By name') : hubSourceLabel(s),
+                selected: _source == s,
+                onTap: () => setState(() {
+                  _source = s;
+                  _problem = null;
+                }),
+              ),
+          ]),
       ],
     );
   }

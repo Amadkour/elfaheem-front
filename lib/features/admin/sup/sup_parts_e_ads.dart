@@ -221,7 +221,7 @@ class SupAdBanner extends StatelessWidget {
     final media = '${ad['media_url'] ?? ''}';
     final picture = media.isNotEmpty && ad['media_type'] == 'image';
     final block = AppBlockColors.of(context, AppBlockTone.forKey('ad-${ad['id'] ?? ad['title']}'));
-    final ink = picture ? c.onHero : block.ink;
+    final ink = c.onHero; // a poster is always a dark ground with light text (the reference)
     final (kind, kindIcon) = supAdKind(ad);
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.tile),
@@ -230,7 +230,18 @@ class SupAdBanner extends StatelessWidget {
         builder: (context, box) => AspectRatio(
         aspectRatio: box.maxWidth < AppWidth.control ? 3 / 2 : 9 / 4,
         child: Stack(fit: StackFit.expand, children: [
-          ColoredBox(color: block.surface),
+          if (picture)
+            ColoredBox(color: block.surface)
+          else
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: [c.kit.deep, Color.lerp(c.kit.deep, block.muted, .55)!],
+                ),
+              ),
+            ),
           if (picture)
             Image.network(orgFileUrl(media), fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
           else
@@ -240,7 +251,7 @@ class SupAdBanner extends StatelessWidget {
               child: Container(
                 width: AppDashSize.courseTile * .7,
                 height: AppDashSize.courseTile * .7,
-                decoration: BoxDecoration(color: block.muted.withValues(alpha: .12), shape: BoxShape.circle),
+                decoration: BoxDecoration(color: c.onHero.withValues(alpha: .14), shape: BoxShape.circle),
               ),
             ),
           if (picture)
@@ -262,7 +273,7 @@ class SupAdBanner extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: picture ? c.heroGlass : c.cardBg.withValues(alpha: .7),
+                  color: c.heroGlass,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Padding(

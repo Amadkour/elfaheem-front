@@ -351,25 +351,23 @@ class _FormState extends State<ParentLinkSettingsForm> {
 
   Widget _section(String title, List<Widget> children) => SupPanel(title: title, children: children);
 
-  Widget _numberField(TextEditingController c, String label, {String? helper}) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppNumberField(controller: c, label: label, min: 0, onChanged: (_) => setState(() {})),
-          if (helper != null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.xxs),
-              child: Text(helper, style: AppType.meta(context)),
-            ),
-        ],
+  Widget _numberField(TextEditingController c, String label, {String? helper, String? unit}) => AppNumberField.plain(
+        controller: c,
+        label: label,
+        min: 0,
+        unit: unit,
+        helper: helper,
+        onChanged: (_) => setState(() {}),
       );
 
-  Widget _tf(TextEditingController c, String label, {bool ltr = false, String? helper, int lines = 1, bool obscure = false}) =>
+  Widget _tf(TextEditingController c, String label, {bool ltr = false, String? helper, int lines = 1, bool obscure = false, Widget? suffix, String? hint}) =>
       AppField(
         controller: c,
         label: label,
         maxLines: obscure ? 1 : lines,
         obscureText: obscure,
+        suffix: suffix,
+        hint: hint,
         ltr: ltr,
         helper: helper,
         onChanged: (_) => setState(() {}),
@@ -389,7 +387,7 @@ class _FormState extends State<ParentLinkSettingsForm> {
     if (!_ready) {
       body = p.hasError ? Center(child: AppErrorState(message: p.errorMessage, onRetry: _load)) : const AppListSkeleton();
     } else {
-      final list = ListView(padding: SupPage.bodyPadding(context, fab: ownBar), children: [
+      final list = ListView(padding: SupPage.bodyPadding(context, fab: ownBar, edge: widget.embedded), children: [
         _section('a2d_pl_how'.tr, [
           SupGrid(columns: 3, min: AppWidth.reading.max, gap: AppSpace.sm, children: [
             for (final m in ['easy', 'advanced', 'external'])
@@ -401,34 +399,46 @@ class _FormState extends State<ParentLinkSettingsForm> {
                 onTap: () => setState(() => _mode = m),
               ),
           ]),
-          SupGrid(stretch: false, gap: AppSpace.sm, min: AppWidth.control, children: [
-            _numberField(_ttl, 'pl_code_ttl'.tr, helper: 'pl_code_ttl_hint'.tr),
+          SupGrid(stretch: false, gap: AppSpace.sm, runGap: 0, min: AppWidth.control, children: [
+            _numberField(_ttl, 'pl_code_ttl'.tr, helper: 'pl_code_ttl_hint'.tr, unit: t('دقيقة', 'minutes')),
             const SizedBox.shrink(),
           ]),
         ]),
         AppSpace.gapMd,
         _section('a2d_pl_external'.tr, [
-          SupGrid(stretch: false, gap: AppSpace.sm, min: AppWidth.control, children: [
+          SupGrid(stretch: false, gap: AppSpace.sm, runGap: 0, min: AppWidth.control, children: [
             _tf(_provider, 'pl_provider_name'.tr),
-            _tf(_url, 'pl_api_url'.tr, ltr: true, helper: 'pl_api_url_hint'.tr),
-            AppDropdown<String>(
-              initialValue: _method,
-              decoration: InputDecoration(labelText: 'pl_method'.tr),
-              items: const [DropdownMenuItem(value: 'POST', child: Text('POST')), DropdownMenuItem(value: 'GET', child: Text('GET'))],
+            _tf(_url, 'pl_api_url'.tr, ltr: true, hint: 'https://'),
+            AppPicker<String>(
+              label: 'pl_method'.tr,
+              value: _method,
+              options: const {'POST': 'POST', 'GET': 'GET'},
               onChanged: (v) => setState(() => _method = v ?? 'POST'),
             ),
-            AppDropdown<String>(
-              initialValue: _auth,
-              decoration: InputDecoration(labelText: 'pl_auth'.tr),
-              items: [for (final a in ['none', 'bearer', 'header']) DropdownMenuItem(value: a, child: Text('pl_auth_$a'.tr))],
+            if (_auth != 'none')
+              _tf(_secret, 'pl_api_secret'.tr,
+                  obscure: true,
+                  ltr: true,
+                  // a saved key is never sent back: the field shows that one exists
+                  hint: _secretSet ? '••••••••••••' : null,
+                  helper: _secretSet ? null : 'pl_secret_hint'.tr,
+                  suffix: Padding(
+                    padding: const EdgeInsetsDirectional.only(end: AppSpace.sm),
+                    child: Align(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: SupTag(t('مخفي، للكتابة فقط', 'Hidden, write only')),
+                    ),
+                  )),
+            _numberField(_timeout, t('مهلة الرد', 'Answer timeout'), unit: t('ثانية', 'seconds')),
+            _tf(_value, 'pl_success_value'.tr, ltr: true),
+            AppPicker<String>(
+              label: 'pl_auth'.tr,
+              value: _auth,
+              options: {for (final a in ['none', 'bearer', 'header']) a: 'pl_auth_$a'.tr},
               onChanged: (v) => setState(() => _auth = v ?? 'none'),
             ),
             if (_auth == 'header') _tf(_header, 'pl_auth_header'.tr, ltr: true),
-            if (_auth != 'none')
-              _tf(_secret, 'pl_api_secret'.tr,
-                  obscure: true, ltr: true, helper: _secretSet ? 'pl_secret_saved'.tr : 'pl_secret_hint'.tr),
-            _numberField(_timeout, 'pl_timeout'.tr),
-            _tf(_value, 'pl_success_value'.tr, ltr: true),
             _tf(_path, 'pl_success_path'.tr, ltr: true, helper: 'pl_success_path_hint'.tr),
           ]),
           if (_auth != 'none' && _secretSet)
@@ -442,13 +452,13 @@ class _FormState extends State<ParentLinkSettingsForm> {
           _list('pl_fields'.tr, _extFields, false),
         ]),
         AppSpace.gapMd,
+        SupBanner(text: 'a2d_pl_banner'.tr),
+        AppSpace.gapMd,
         _section('a2d_pl_advanced'.tr, [
           _list('pl_fields'.tr, _advFields, false),
           const Divider(height: AppSpace.md),
           _list('pl_documents'.tr, _advDocs, true),
         ]),
-        AppSpace.gapMd,
-        SupBanner(text: 'a2d_pl_banner'.tr),
       ]);
       body = ownBar
           ? SupSaveDock(

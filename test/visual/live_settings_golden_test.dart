@@ -169,7 +169,6 @@ void main() {
             envRecordingMode: 'client',
             onChanged: (_) {},
             onSave: () {},
-            onReset: () {},
           ))));
 
   testWidgets('custom', (t) => _render(
@@ -181,7 +180,6 @@ void main() {
             stored: const {'recording_mode', 'video_codec', 'weak_network'},
             onChanged: (_) {},
             onSave: () {},
-            onReset: () {},
             onDiscard: () {},
           ))));
 }

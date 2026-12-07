@@ -34,6 +34,9 @@ const kCameraFps = [15, 24, 30];
 
 /// The host's own camera rate (`camera_fps_host`, D-1566); unset = Automatic (D-1643).
 const kHostCameraFps = [15, 24, 30];
+/// Settings a newer server may hold; a server without one sends nothing and the page hides it.
+const kScreenCaps = ['720p', '1080p', '1440p'];
+const kAudioKbps = [24, 32, 48, 64];
 const kRecordingModes = ['server', 'client'];
 const kRecordingEngines = ['composite', 'media'];
 const kRecordingTiers = ['single', 'all'];
@@ -77,6 +80,9 @@ class LiveSettingsDraft {
     required this.serverRecordingEngine,
     required this.serverRecordingTiers,
     this.cameraFpsHost,
+    this.screenMax,
+    this.audioKbps,
+    this.noiseSuppression,
   });
 
   /// The server's recommended set (services/live_settings_service.py DEFAULTS); the page shows the server's own
@@ -122,6 +128,9 @@ class LiveSettingsDraft {
       recordingMode: _pick(m['recording_mode'], kRecordingModes, f.recordingMode),
       serverRecordingEngine: _pick(m['server_recording_engine'], kRecordingEngines, f.serverRecordingEngine),
       serverRecordingTiers: _pick(m['server_recording_tiers'], kRecordingTiers, f.serverRecordingTiers),
+      screenMax: kScreenCaps.contains(m['screen_max']) ? m['screen_max'] as String : f.screenMax,
+      audioKbps: kAudioKbps.contains(m['audio_kbps']) ? m['audio_kbps'] as int : f.audioKbps,
+      noiseSuppression: m['noise_suppression'] is bool ? m['noise_suppression'] as bool : f.noiseSuppression,
     );
   }
 
@@ -143,6 +152,11 @@ class LiveSettingsDraft {
   final String serverRecordingEngine;
   final String serverRecordingTiers;
 
+  /// The shared screen's size, the voice's bitrate and noise suppression; null = the server has no such setting.
+  final String? screenMax;
+  final int? audioKbps;
+  final bool? noiseSuppression;
+
   /// The rate the host's camera really runs at.
   int get effectiveHostFps => cameraFpsHost ?? derivedHostFps(cameraFps);
 
@@ -162,6 +176,9 @@ class LiveSettingsDraft {
         'recording_mode': recordingMode,
         'server_recording_engine': serverRecordingEngine,
         'server_recording_tiers': serverRecordingTiers,
+        'screen_max': ?screenMax,
+        'audio_kbps': ?audioKbps,
+        'noise_suppression': ?noiseSuppression,
       };
 
   /// The fields whose value differs from [other] (the PUT body: only what the super admin changed). An unset
@@ -191,6 +208,9 @@ class LiveSettingsDraft {
     String? recordingMode,
     String? serverRecordingEngine,
     String? serverRecordingTiers,
+    String? screenMax,
+    int? audioKbps,
+    bool? noiseSuppression,
   }) =>
       LiveSettingsDraft(
         videoCodec: videoCodec ?? this.videoCodec,
@@ -208,6 +228,9 @@ class LiveSettingsDraft {
         recordingMode: recordingMode ?? this.recordingMode,
         serverRecordingEngine: serverRecordingEngine ?? this.serverRecordingEngine,
         serverRecordingTiers: serverRecordingTiers ?? this.serverRecordingTiers,
+        screenMax: screenMax ?? this.screenMax,
+        audioKbps: audioKbps ?? this.audioKbps,
+        noiseSuppression: noiseSuppression ?? this.noiseSuppression,
       );
 
   @override
@@ -215,6 +238,45 @@ class LiveSettingsDraft {
 
   @override
   int get hashCode => Object.hashAll(toJson().values);
+}
+
+/// What the live classes did lately (`stats`, optional): running now, sessions with no drop, the delay and the share of
+/// students on a weak network.
+class LiveStats {
+  const LiveStats({required this.running, required this.smoothPct, required this.latencyMs, required this.weakPct});
+
+  static LiveStats? fromJson(dynamic v) {
+    if (v is! Map) return null;
+    final run = v['running'], smooth = v['smooth_pct'], delay = v['latency_ms'], weak = v['weak_pct'];
+    if (run is! num || smooth is! num || delay is! num || weak is! num) return null;
+    return LiveStats(running: run.toInt(), smoothPct: smooth, latencyMs: delay.toInt(), weakPct: weak);
+  }
+
+  final int running, latencyMs;
+  final num smoothPct, weakPct;
+}
+
+/// One fixed rule of a live class (`rules[]`, optional): its name, the value and a line about it.
+class LiveRule {
+  const LiveRule({
+    required this.titleAr,
+    required this.titleEn,
+    required this.valueAr,
+    required this.valueEn,
+    this.helpAr = '',
+    this.helpEn = '',
+  });
+
+  factory LiveRule.fromJson(Map<String, dynamic> j) => LiveRule(
+        titleAr: '${j['title_ar'] ?? ''}',
+        titleEn: '${j['title_en'] ?? ''}',
+        valueAr: '${j['value_ar'] ?? ''}',
+        valueEn: '${j['value_en'] ?? ''}',
+        helpAr: '${j['help_ar'] ?? ''}',
+        helpEn: '${j['help_en'] ?? ''}',
+      );
+
+  final String titleAr, titleEn, valueAr, valueEn, helpAr, helpEn;
 }
 
 /// GET /admin/live-settings.
@@ -226,6 +288,8 @@ class LiveSettingsInfo {
     this.envRecordingMode,
     this.envRecordingTiers,
     this.updatedAt,
+    this.stats,
+    this.rules = const [],
   });
 
   factory LiveSettingsInfo.fromJson(Map<String, dynamic> j) {
@@ -242,6 +306,11 @@ class LiveSettingsInfo {
       envRecordingMode: env['recording_mode'] is String ? env['recording_mode'] as String : null,
       envRecordingTiers: env['server_recording_tiers'] is String ? env['server_recording_tiers'] as String : null,
       updatedAt: DateTime.tryParse('${j['updated_at'] ?? ''}'),
+      stats: LiveStats.fromJson(j['stats']),
+      rules: [
+        for (final x in (j['rules'] is List ? j['rules'] as List : const []))
+          if (x is Map) LiveRule.fromJson(x.cast<String, dynamic>()),
+      ],
     );
   }
 
@@ -255,6 +324,8 @@ class LiveSettingsInfo {
   final String? envRecordingMode;
   final String? envRecordingTiers;
   final DateTime? updatedAt;
+  final LiveStats? stats;
+  final List<LiveRule> rules;
 }
 
 // ── Bandwidth preview ────────────────────────────────────────────────────────
@@ -347,7 +418,7 @@ LiveBandwidth estimateBandwidth(LiveSettingsDraft d) {
   // a hidden tile still downloads its low layer unless paused
   final tiles = d.pauseHiddenVideo ? math.min(kPreviewVisibleTiles, camerasOn) : camerasOn;
   final tileKbps = layerKbps('180p', math.min(d.cameraFps, 15), codec);
-  var audio = kOpusKbps.toDouble();
+  var audio = (d.audioKbps ?? kOpusKbps).toDouble();
   if (d.audioRed) audio *= 1.9; // the previous frame rides along with each packet
   if (d.audioDtx) audio *= 0.65; // pauses between sentences send (almost) nothing
   return LiveBandwidth(

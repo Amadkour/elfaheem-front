@@ -220,7 +220,7 @@ void main() {
       // the save bar shows only once something changed (SupPlatform's sticky "unsaved changes" bar)
       final save = find.byKey(const ValueKey('sup.save_bar.save'));
       expect(save, findsNothing);
-      final sw = find.descendant(of: find.byKey(const ValueKey('auth.login.username')), matching: find.byType(AppSwitch)).first;
+      final sw = find.byKey(const ValueKey('auth.login.username'));
       await t.ensureVisible(sw);
       await t.pump();
       await t.tap(sw);

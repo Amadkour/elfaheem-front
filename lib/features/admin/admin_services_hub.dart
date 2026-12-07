@@ -926,14 +926,7 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           icon: Icons.tune_rounded,
           colors: AdminPalette.indigo,
           visible: isSuper,
-          onTap: () => push(AdminExamPolicyPage(links: [
-            (Icons.grid_on_rounded, t('أنواع أوراق التظليل', 'Bubble sheet types'), t('مكتبة الأوراق واعتماد أوراق المعلمين', 'The sheet library and approving teachers’ sheets'),
-                () => openOmrTemplateLibrary(context)),
-            (Icons.family_restroom_rounded, t('رؤية أولياء الأمور للدرجات', 'What parents see of grades'),
-                t('دائماً، عند النشر، أو أبداً', 'Always, when published, or never'), () => openParentGradeVisibility(context)),
-            (Icons.rate_review_rounded, t('بيانات تصحيح الامتحانات', 'Grading feedback store'),
-                t('تصحيحات المعلمين لتحسين التصحيح الآلي', 'Teachers’ corrections that improve automatic grading'), () => push(const AdminFeedbackSettingsPage())),
-          ])),
+          onTap: () => push(const AdminExamPolicyPage()),
         ),
         // paper exams (D-155): the global library of bubble-sheet types, learned sheets, approvals
         AdminService(

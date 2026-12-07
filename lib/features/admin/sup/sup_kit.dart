@@ -61,7 +61,11 @@ class SupPage extends StatelessWidget {
     this.pageKey,
     this.leading,
     this.chips = const [],
+    this.overlap,
   });
+
+  /// The page's first block (a tabless page): it starts over the hero's lower edge and scrolls away with it.
+  final Widget? overlap;
 
   /// An avatar before the hero's text (the account page).
   final Widget? leading;
@@ -122,10 +126,11 @@ class SupPage extends StatelessWidget {
   /// Extra content on the hero under the tabs (a period switch, a search pill).
   final Widget? heroBottom;
 
-  /// The body's padding: the page gutter on the sides, a section gap at the top and bottom.
-  static EdgeInsets bodyPadding(BuildContext context, {bool fab = false}) {
+  /// The body's padding: the page gutter on the sides, a section gap at the top and bottom ([edge]: the first cards
+  /// start on the hero's lower edge, under its tabs).
+  static EdgeInsets bodyPadding(BuildContext context, {bool fab = false, bool edge = false}) {
     final g = AppSpace.gutter(MediaQuery.sizeOf(context).width);
-    return EdgeInsets.fromLTRB(g, AppSpace.md, g, fab ? AppSpace.xxl + AppSpace.xl : AppSpace.xl);
+    return EdgeInsets.fromLTRB(g, edge ? 0 : AppSpace.md, g, fab ? AppSpace.xxl + AppSpace.xl : AppSpace.xl);
   }
 
   @override
@@ -143,12 +148,14 @@ class SupPage extends StatelessWidget {
     final bottom = <Widget>[
       if (chips.isNotEmpty) Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: chips),
       if (!wide && heroActions.isNotEmpty)
-        Row(children: [
-          for (var i = 0; i < heroActions.length; i++) ...[
-            if (i > 0) AppSpace.gapXs,
-            heroActions[i] is SupMoreButton ? heroActions[i] : Expanded(child: heroActions[i]),
-          ],
-        ]),
+        // the buttons size to their words (the reference); two that do not fit side by side stack, so a label is
+        // never cut short
+        Wrap(
+          spacing: AppSpace.xs,
+          runSpacing: AppSpace.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: heroActions,
+        ),
       if (phoneStats) supHeroStatGrid(stats, 2),
       if (tabItems != null && tabItems.length > 1)
         Align(
@@ -175,7 +182,7 @@ class SupPage extends StatelessWidget {
       leading: leading,
       stats: phoneStats ? const [] : stats,
       statsOnPhone: true,
-      overlap: false,
+      overlap: overlap != null,
       wipe: false,
       // wide: the buttons sit at the end of the title row, so the figures run the hero's full width (the reference)
       headAction: wide && heroActions.isNotEmpty
@@ -188,6 +195,21 @@ class SupPage extends StatelessWidget {
             ]),
     );
 
+    final over = overlap;
+    final g = AppSpace.gutter(MediaQuery.sizeOf(context).width);
+    final head = over == null
+        ? hero
+        : AppHeroOverlap(
+            hero: hero,
+            body: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: width.max),
+                child: Padding(padding: EdgeInsets.symmetric(horizontal: g), child: over),
+              ),
+            ),
+          );
+
     // The body's sliver is only as tall as what the hero leaves on screen (a phone at a large text size: a few
     // pixels) and grows as the hero scrolls away. A table under a line (Column + Expanded) would overflow there and
     // build no rows, so the body is laid out at least half as tall as the scroll view (a desktop body that already
@@ -195,7 +217,7 @@ class SupPage extends StatelessWidget {
     // the hero scrolls away.
     final scroll = LayoutBuilder(
       builder: (context, outer) => NestedScrollView(
-        headerSliverBuilder: (context, _) => [SliverToBoxAdapter(child: hero)],
+        headerSliverBuilder: (context, _) => [SliverToBoxAdapter(child: head)],
         body: Builder(
           builder: (context) => PrimaryScrollController(
             controller: PrimaryScrollController.of(context),
@@ -260,12 +282,15 @@ class SupPage extends StatelessWidget {
 Widget supHeroStatGrid(List<AppHeroStat> stats, int per) => Column(mainAxisSize: MainAxisSize.min, children: [
       for (var i = 0; i < stats.length; i += per) ...[
         if (i > 0) AppSpace.gapXs,
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (var j = i; j < i + per; j++) ...[
-            if (j > i) AppSpace.gapXs,
-            Expanded(child: j < stats.length ? stats[j] : const SizedBox.shrink()),
-          ],
-        ]),
+        // equal tiles: one of them may carry a second line
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var j = i; j < i + per; j++) ...[
+              if (j > i) AppSpace.gapXs,
+              Expanded(child: j < stats.length ? stats[j] : const SizedBox.shrink()),
+            ],
+          ]),
+        ),
       ],
     ]);
 

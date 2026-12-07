@@ -7,6 +7,12 @@
 // outside them shows an error and fails `Form.validate()`. Arabic-Indic digits are accepted and stored as Latin, so
 // `int.tryParse(controller.text)` keeps working in the caller.
 //
+// [AppNumberField.plain] is the design's `.k-in` with a unit (the platform settings): no step buttons, the number at the
+// reading start in the app's digits, the unit muted right after the well's end ("45 | minutes"), 12 px under it like
+// AppField. The caller's controller still holds Latin digits.
+//
+//   AppNumberField.plain(controller: _minutes, label: 'Duration', unit: 'minutes', min: 5, max: 600)
+//
 // Only for real quantities. A phone number, a code or an ID is text and keeps a text field.
 //
 // The look is the kit's field language (app_inputs.dart): the label above, the well with tabular figures centred
@@ -20,6 +26,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 
 import 'app_buttons.dart' show appFocusRing, appKeyboardFocus;
 import 'app_charts.dart' show appInk;
@@ -37,10 +44,13 @@ String appNumberText(num v, int decimals) {
 
 /// Keeps what can still become a valid number, and turns Arabic-Indic digits into Latin ones.
 class AppNumberFormatter extends TextInputFormatter {
-  AppNumberFormatter({required this.decimals, required this.negative});
+  AppNumberFormatter({required this.decimals, required this.negative, this.localDigits = false});
 
   final int decimals;
   final bool negative;
+
+  /// Shows the accepted text in the app's digits (the plain field; its state keeps the caller's text Latin).
+  final bool localDigits;
 
   static String latin(String s) {
     final out = StringBuffer();
@@ -64,7 +74,7 @@ class AppNumberFormatter extends TextInputFormatter {
     final sign = negative ? '-?' : '';
     final body = decimals > 0 ? '\\d*(\\.\\d{0,$decimals})?' : '\\d*';
     if (!RegExp('^$sign$body\$').hasMatch(text)) return oldValue;
-    return newValue.copyWith(text: text, selection: newValue.selection, composing: TextRange.empty);
+    return newValue.copyWith(text: localDigits ? appDigits(text) : text, selection: newValue.selection, composing: TextRange.empty);
   }
 }
 
@@ -88,7 +98,36 @@ class AppNumberField extends StatefulWidget {
     this.focusNode,
     this.autofocus = false,
     this.helper,
-  });
+  })  : plain = false,
+        unit = null;
+
+  /// The field without step buttons, with an optional [unit] at its end.
+  const AppNumberField.plain({
+    super.key,
+    this.controller,
+    this.initialValue,
+    this.label,
+    this.hint,
+    this.min,
+    this.max,
+    this.decimals = 0,
+    this.required = false,
+    this.enabled = true,
+    this.onChanged,
+    this.onSubmitted,
+    this.validator,
+    this.textInputAction,
+    this.focusNode,
+    this.autofocus = false,
+    this.helper,
+    this.unit,
+  })  : plain = true,
+        step = 1;
+
+  final bool plain;
+
+  /// A muted word or sign at the end of a plain field (minutes, devices, %).
+  final String? unit;
 
   final TextEditingController? controller;
   final num? initialValue;
@@ -126,6 +165,9 @@ class _AppNumberFieldState extends State<AppNumberField> {
   Timer? _repeat;
   String? _error;
 
+  /// The plain field's own text: the caller's in the app's digits.
+  TextEditingController? _shown;
+
   num? get _value => num.tryParse(_controller.text.trim());
 
   @override
@@ -140,6 +182,7 @@ class _AppNumberFieldState extends State<AppNumberField> {
     if (widget.initialValue != null && _controller.text.isEmpty) {
       _controller.text = appNumberText(widget.initialValue!, widget.decimals);
     }
+    if (widget.plain) (_shown ??= TextEditingController()).text = appDigits(_controller.text);
     _controller.addListener(_changed);
   }
 
@@ -156,12 +199,18 @@ class _AppNumberFieldState extends State<AppNumberField> {
   @override
   void dispose() {
     _repeat?.cancel();
+    _shown?.dispose();
     _controller.removeListener(_changed);
     if (_ownsController) _controller.dispose();
     super.dispose();
   }
 
   void _changed() {
+    final shown = _shown;
+    if (shown != null && AppNumberFormatter.latin(shown.text) != _controller.text) {
+      final text = appDigits(_controller.text);
+      shown.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    }
     final e = _rangeError(_controller.text);
     if (e != _error && mounted) setState(() => _error = e);
     if (mounted) setState(() {}); // the buttons' enabled state
@@ -220,6 +269,7 @@ class _AppNumberFieldState extends State<AppNumberField> {
   Widget build(BuildContext context) {
     final negative = widget.min == null || widget.min! < 0;
     final label = widget.label;
+    if (widget.plain) return _plain(context, negative);
     final field = TextFormField(
       controller: _controller,
       focusNode: widget.focusNode,
@@ -276,6 +326,59 @@ class _AppNumberFieldState extends State<AppNumberField> {
           ),
         ]),
       ]),
+    );
+  }
+
+  Widget _plain(BuildContext context, bool negative) {
+    final c = context.colors;
+    final unit = widget.unit;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.sm),
+      child: Semantics(
+        container: true,
+        label: widget.label,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (widget.label != null) AppFieldLabel(widget.label!, required: widget.required),
+          TextFormField(
+            controller: _shown,
+            focusNode: widget.focusNode,
+            autofocus: widget.autofocus,
+            enabled: widget.enabled,
+            validator: (v) => _validate(v == null ? null : AppNumberFormatter.latin(v)),
+            autovalidateMode: AutovalidateMode.disabled,
+            keyboardType: TextInputType.numberWithOptions(decimal: widget.decimals > 0, signed: negative),
+            textInputAction: widget.textInputAction,
+            // a number reads left to right; the well starts at the reading edge
+            textAlign: rtl ? TextAlign.right : TextAlign.left,
+            textDirection: TextDirection.ltr,
+            style: appFieldTextStyle(context).copyWith(fontWeight: FontWeight.w600),
+            inputFormatters: [AppNumberFormatter(decimals: widget.decimals, negative: negative, localDigits: true)],
+            onChanged: (v) {
+              _controller.text = AppNumberFormatter.latin(v);
+              widget.onChanged?.call(_value);
+            },
+            onFieldSubmitted: widget.onSubmitted == null ? null : (v) => widget.onSubmitted!(AppNumberFormatter.latin(v)),
+            decoration: appFieldDecoration(
+              context,
+              hint: widget.hint == null ? null : appDigits(widget.hint!),
+              helper: widget.helper == null ? null : appDigits(widget.helper!),
+              errorText: _error == null ? null : appDigits(_error!),
+              enabled: widget.enabled,
+              suffix: unit == null || unit.isEmpty
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsetsDirectional.only(start: AppSpace.xs, end: AppSpace.md),
+                      child: Align(
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Text(unit, style: AppType.label(context).copyWith(color: c.textLight)),
+                      ),
+                    ),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }

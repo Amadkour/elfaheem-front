@@ -30,7 +30,6 @@ void main() {
           policy: const ExamPolicy(maxDurationMinutes: 180, attemptsCap: 3, maxAttempts: 2, highStakes: true, resultsPolicy: 'when_published'),
           methods: _methods,
           busy: const {'exam.omr'},
-          links: [(Icons.grid_on_rounded, 'Bubble sheet types', 'The sheet library and approving the sheets teachers send', () {})],
           onChanged: (_) {},
           onToggle: (_, _) {},
         ),

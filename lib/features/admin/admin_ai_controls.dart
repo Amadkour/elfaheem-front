@@ -11,6 +11,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import '../org/org_v3.dart';
@@ -78,8 +79,8 @@ class AiControlsCard extends StatelessWidget {
       title: t('التحكم في الذكاء الاصطناعي', 'AI controls'),
       gap: 0,
       trailing: Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        if (offCount > 0)
-          AppStatusBadge(label: t('$offCount متوقفة', '$offCount off'), tone: AppTone.warning, dense: true),
+        if (offCount > 0 && MediaQuery.sizeOf(context).width >= AppWidth.strip)
+          AppStatusBadge(label: t('${appNumber(offCount)} متوقفة', '$offCount off'), tone: AppTone.warning, dense: true),
         if (onModels != null)
           AppButton.ghost(
             key: const ValueKey('ai_controls.models'),
