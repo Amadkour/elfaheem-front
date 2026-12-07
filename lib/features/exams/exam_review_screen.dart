@@ -9,10 +9,10 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace;
 import 'package:flutter_education_app/utils/page_return.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -27,6 +27,7 @@ import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart'
 import 'package:flutter_education_app/features/exams/exam_insights.dart' show Appeal, ExamInsightsApi;
 import 'package:flutter_education_app/features/exams/exam_insights_screen.dart' show ExamAnalyticsScreen, ExamAppealsScreen;
 import 'package:flutter_education_app/features/exams/exam_scan_review.dart';
+import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/exams/marks/marks_links.dart' show openGradeReviewForExam;
 import 'package:flutter_education_app/features/exams/offline/offline_exam_teacher.dart';
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText;
@@ -38,7 +39,7 @@ import 'package:flutter_education_app/features/exams/paper/scan/omr_audience_pic
 import 'package:flutter_education_app/features/exams/paper/scan/omr_routes.dart' show OmrRoutes, openOmrReview;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
-String _pts(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(v * 2 == (v * 2).roundToDouble() ? 1 : 2);
+String _pts(double v) => appNumber(v, decimals: v == v.roundToDouble() ? 0 : (v * 2 == (v * 2).roundToDouble() ? 1 : 2));
 
 /// Confidence as a coloured pill.
 class ConfidencePill extends StatelessWidget {
@@ -73,7 +74,7 @@ class EvidenceText extends StatelessWidget {
     return SelectableText.rich(
         TextSpan(style: appText(14, c: c.textDark, h: 1.5), children: [
           for (final (s, hi) in highlightRuns(text, spans))
-            TextSpan(text: s, style: hi ? TextStyle(backgroundColor: c.primaryFill.withValues(alpha: .16), fontWeight: FontWeight.w700) : null),
+            TextSpan(text: s, style: hi ? TextStyle(backgroundColor: AppAreaScope.of(context).tint, color: AppAreaScope.of(context).ink, fontWeight: FontWeight.w600) : null),
         ]),
         textDirection: dir,
         textAlign: align);
@@ -190,19 +191,21 @@ class ReviewAnswerCard extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // the confidence beside the name, or under it when the card is narrow
           LayoutBuilder(builder: (context, box) {
+            // a mark was suggested without a figure: "No proposal" would contradict it
+            final bar = item.confidence != null || item.proposedScore == null;
             final conf = ReviewConfidenceBar(confidence: item.confidence, threshold: threshold, abstain: item.abstain);
-            final side = box.maxWidth >= 480;
+            final side = box.maxWidth >= 260 * MediaQuery.textScalerOf(context).scale(1);
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AppAvatar(name: name, size: AppTouch.min),
+              TeaFace(name: name),
               AppSpace.gapSm,
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
                   AutoDirText(item.prompt, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                  if (!side) ...[const SizedBox(height: AppSpace.xxs), conf],
+                  if (bar && !side) ...[const SizedBox(height: AppSpace.xxs), conf],
                 ]),
               ),
-              if (side) ...[AppSpace.gapSm, conf],
+              if (bar && side) ...[AppSpace.gapSm, conf],
             ]);
           }),
           if (!item.isOpen || item.fromScan || item.fromPaperReader || item.abstain) ...[
@@ -252,7 +255,7 @@ class ReviewAnswerCard extends StatelessWidget {
               ]);
             }
             return Row(children: [
-              Flexible(child: tag),
+              ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .3), child: tag),
               AppSpace.gapSm,
               Expanded(child: note ?? const SizedBox.shrink()),
               if (final_ != null) ...[AppSpace.gapSm, final_],
@@ -286,7 +289,7 @@ class ReviewConfidenceBar extends StatelessWidget {
     final band = confidenceBand(v, threshold: threshold, abstain: abstain);
     final pct = (v * 100).round();
     return Semantics(
-      label: t('ثقة $pct%', 'Confidence $pct%'),
+      label: t('ثقة ${appPercent(pct)}', 'Confidence $pct%'),
       excludeSemantics: true,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Flexible(child: Text(t('ثقة', 'Confidence'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
@@ -302,7 +305,7 @@ class ReviewConfidenceBar extends StatelessWidget {
   }
 }
 
-String omrLtrPct(int pct) => AppConfig.lang == 'ar' ? '${String.fromCharCode(0x2066)}$pct%${String.fromCharCode(0x2069)}' : '$pct%';
+String omrLtrPct(int pct) => AppConfig.lang == 'ar' ? '${String.fromCharCode(0x2066)}${appPercent(pct)}${String.fromCharCode(0x2069)}' : '$pct%';
 
 class _CriterionRow extends StatelessWidget {
   const _CriterionRow({required this.cr});
@@ -767,67 +770,64 @@ class ReviewPageView extends StatelessWidget {
     final total = waiting + done;
     final approvable = q == null || q.doubleMarking ? 0 : q.approvable(q.threshold);
     final open = appeals ?? const <Appeal>[];
-    final hero = AppHero(
+    final hero = TeaHero(
       kicker: t('مراجعة الدرجات', 'Review grades'),
       title: examTitle,
       subtitle: t('اقترح المصحّح الذكي درجة لكل إجابة. بدأنا بالأقل ثقة لتراجعها أولًا.', 'The grader suggested a mark for every answer. The least sure come first, so you check them first.'),
-      statsOnPhone: true,
       stats: q == null
           ? const []
           : [
-              AppHeroStat(value: '$total', label: t('إجابة', 'Answers')),
-              AppHeroStat(value: '$waiting', label: t('تنتظرك', 'Waiting for you')),
-              AppHeroStat(value: '$approvable', label: t('ثقة عالية', 'High confidence')),
-              if (appeals != null) AppHeroStat(value: '${open.length}', label: t('اعتراضات', 'Appeals')),
+              (value: appNumber(total), label: t('إجابة', 'Answers')),
+              (value: appNumber(waiting), label: t('تنتظرك', 'Waiting for you')),
+              (value: appNumber(approvable), label: t('ثقة عالية', 'High confidence')),
+              if (appeals != null) (value: appNumber(open.length), label: t('اعتراضات', 'Appeals')),
             ],
-      actions: [
-        if (approvable > 0 && onBulk != null)
-          AppButton.hot(key: const ValueKey('review.bulk'), label: bulkApproveLabel(approvable), icon: Icons.done_all_rounded, onPressed: onBulk),
-      ],
+      primary: approvable > 0 && onBulk != null
+          ? AppButton.hot(key: const ValueKey('review.bulk'), label: bulkApproveLabel(approvable), icon: Icons.check_rounded, onPressed: onBulk)
+          : null,
     );
     final main = <Widget>[
-      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        AppChip(label: t('المفتوحة', 'Open'), selected: state == 'open', onTap: () => onState?.call('open')),
-        AppChip(label: t('الكل', 'All'), selected: state == 'all', onTap: () => onState?.call('all')),
-      ]),
-      AppSpace.gapSm,
       if (error != null) AppBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
       if (q == null && error == null) const AppListSkeleton(items: 3),
       if (q != null && q.items.isEmpty) AppEmpty(icon: Icons.task_alt_rounded, title: t('لا توجد إجابات تنتظر التصحيح', 'Nothing waits for marking')),
       ...cards,
+      // which answers: under the list, so the first one to check is the first thing on the page
+      if (q != null)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.secondary(
+              key: const ValueKey('review.state'),
+              size: AppButtonSize.sm,
+              icon: state == 'open' ? Icons.done_all_rounded : Icons.filter_alt_outlined,
+              label: state == 'open' ? t('اعرض المعتمدة أيضًا', 'Show approved ones too') : t('المفتوحة فقط', 'Open ones only'),
+              onPressed: () => onState?.call(state == 'open' ? 'all' : 'open')),
+        ),
     ];
     final rail = <Widget>[
       if (q != null)
         AppCard(
           key: const ValueKey('review.progress'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _RailHead(t('التقدّم', 'Progress'), trailing: Text(t('$done من $total', '$done of $total'), style: AppType.meta(context))),
+            _RailHead(t('التقدّم', 'Progress'), trailing: Text(t('${appNumber(done)} من ${appNumber(total)}', '$done of $total'), style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700))),
             AppSpace.gapSm,
             AppProgressBar(value: done.toDouble(), max: total == 0 ? 1 : total.toDouble(), height: AppSpace.xs),
             AppSpace.gapXs,
-            _Kv(t('اعتمدتها', 'Approved'), '$done'),
-            _Kv(t('تنتظرك', 'Waiting for you'), '$waiting'),
+            TeaKv(label: t('اعتمدتها', 'Approved'), value: appNumber(done)),
+            TeaKv(label: t('تنتظرك', 'Waiting for you'), value: appNumber(waiting), last: true),
           ]),
         ),
       if (open.isNotEmpty)
         AppCard(
           key: const ValueKey('review.appeals'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _RailHead(t('اعتراضات الطلاب', 'Student appeals'), trailing: AppStatusBadge(label: '${open.length}', tone: AppTone.warning, dense: true)),
-            for (final a in open.take(4))
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.sm),
-                child: Row(children: [
-                  AppAvatar(name: _appealName(a), size: AppIconSize.xl),
-                  AppSpace.gapSm,
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text(_appealName(a), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-                      Text(a.reason.trim().isEmpty ? a.questionLabel : '${a.questionLabel}: «${a.reason.trim()}»', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                    ]),
-                  ),
-                  AppButton.ghost(label: t('راجع', 'Review'), size: AppButtonSize.sm, onPressed: onAppeals),
-                ]),
+            _RailHead(t('اعتراضات الطلاب', 'Student appeals'), trailing: TeaTag(appNumber(open.length), tone: c.kit.warmTone)),
+            for (final (i, a) in open.take(4).indexed)
+              TeaRow(
+                leading: TeaFace(name: _appealName(a)),
+                title: _appealName(a),
+                subtitle: appDigits(a.reason.trim().isEmpty ? a.questionLabel : '${a.questionLabel}: «${a.reason.trim()}»'),
+                last: i == open.length.clamp(0, 4) - 1,
+                trailing: TeaLink(t('راجع', 'Review'), plain: true, onTap: onAppeals),
               ),
           ]),
         ),
@@ -840,30 +840,14 @@ class ReviewPageView extends StatelessWidget {
             Text(t('بعض هذه الإجابات قُرئت من أوراق ممسوحة، انظر إلى المقتطف بجانب كل إجابة.', 'Some of these answers were read from scanned papers: see the crop next to each answer.'),
                 style: AppType.meta(context).copyWith(height: 1.5)),
             AppSpace.gapSm,
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppButton.secondary(label: t('مراجعة القراءة', 'Review the reading'), icon: Icons.document_scanner_outlined, size: AppButtonSize.sm, onPressed: onSheets),
-            ),
+            AppButton.secondary(label: t('مراجعة القراءة', 'Review the reading'), icon: Icons.document_scanner_outlined, expand: true, onPressed: onSheets),
           ]),
         ),
     ];
     return T2HeroScroll(
       hero: hero,
       children: [
-        LayoutBuilder(builder: (context, box) {
-          Widget col(List<Widget> w, {double gap = AppSpace.md}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (var i = 0; i < w.length; i++) ...[if (i > 0) SizedBox(height: gap), w[i]],
-              ]);
-          final list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: main);
-          if (box.maxWidth < Breakpoints.desktop || rail.isEmpty) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [list, if (rail.isNotEmpty) ...[AppSpace.gapSm, col(rail)]]);
-          }
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(flex: 2, child: list),
-            AppSpace.gapMd,
-            Expanded(child: col(rail)),
-          ]);
-        }),
+        TeaSplit(main: [Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: main)], aside: rail),
       ],
     );
   }
@@ -895,20 +879,6 @@ class _RailHead extends StatelessWidget {
         Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
         ?trailing,
       ]);
-}
-
-class _Kv extends StatelessWidget {
-  const _Kv(this.label, this.value);
-  final String label, value;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-        child: Row(children: [
-          Expanded(child: Text(label, style: AppType.body(context))),
-          Text(value, style: AppType.bodyStrong(context)),
-        ]),
-      );
 }
 
 /// "Locks after: <session>" on an exam card (plain values; under the layout harness). [name] null = still loading.

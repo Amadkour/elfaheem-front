@@ -64,10 +64,10 @@ void main() {
         SingleChildScrollView(
             child: GradePapersBody(courses: const [], kinds: GradeKind.values, onPick: (p, k) => picked = (p.courseId, p.name, k))),
         scale: 1));
-    await tester.tap(find.byKey(const ValueKey('grade.noCourse')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('grade.kind.essay')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('grade.kind.bubble')));
+    // no course: the written papers are muted (a tap does nothing), Start opens the bubble run
+    await tester.tap(find.byKey(const ValueKey('grade.kind.essay')), warnIfMissed: false);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('grade.start')));
     expect(picked.$1, isNull);
     expect(picked.$3, GradeKind.bubble);
   });

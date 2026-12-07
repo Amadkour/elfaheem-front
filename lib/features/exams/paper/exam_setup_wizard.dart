@@ -39,6 +39,7 @@ import 'package:flutter_education_app/features/exams/paper/exam_setup.dart';
 import 'package:flutter_education_app/features/exams/paper/omr_counts.dart';
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_import_screen.dart' show openBubbleSheetFinder;
 import 'package:flutter_education_app/features/exams/paper/templates/own_sheet.dart' show kOwnSheetFeatureKey;
+import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2HeroScroll, T2Scope;
 
 /// Opens the wizard; true when it was finished (or the choice of Online was saved).
@@ -783,53 +784,8 @@ class SetupChoiceTile extends StatelessWidget {
   final Widget? badge;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final r = BorderRadius.circular(AppRadius.card);
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: selected ? c.primaryWash : c.cardBg,
-        shape: RoundedRectangleBorder(borderRadius: r, side: BorderSide(color: selected ? c.primary : c.divider, width: selected ? AppBorder.focus : AppBorder.hairline)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppTouch.primary),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpace.md),
-              child: Row(children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(color: (selected ? c.primaryFill : c.textMedium).withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.chip)),
-                  child: Icon(icon, color: selected ? c.primary : c.textMedium, size: 22),
-                ),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (badge != null) ...[
-                      FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: badge!),
-                      const SizedBox(height: AppSpace.xxs),
-                    ],
-                    Text(title, style: appText(15, w: FontWeight.w800, c: c.textDark)),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 2),
-                      Text(subtitle!, style: appText(12.5, c: c.textMedium, h: 1.4)),
-                    ],
-                  ]),
-                ),
-                ?trailing,
-                const SizedBox(width: AppSpace.xs),
-                Icon(selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: selected ? c.primary : c.textLight, size: 22),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      TeaOption(inline: true, icon: icon, title: title, hint: subtitle, badge: badge, trailing: trailing, selected: selected, onTap: onTap, muted: false);
 }
 
 // ═══════════════════════════════════════ 1 · students ═════════════════════════════════════════════════════════

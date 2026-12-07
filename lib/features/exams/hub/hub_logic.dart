@@ -232,6 +232,26 @@ String hubAttentionText(HubAttention a) => switch (a.kind) {
           en: '{n} drafts are not finished'),
     };
 
+/// The card's second line: the exam itself when it is one, else the newest of them.
+String hubAttentionLine(AllExamsData d, HubAttentionKind k) {
+  final list = [for (final e in d.exams) if (hubInFocus(e, k)) e]..sort(_newestFirst);
+  if (list.isEmpty) return '';
+  final title = list.first.displayTitle;
+  return list.length == 1 ? title : t('أحدثها: $title', 'Latest: $title');
+}
+
+/// Passed out of graded over every exam that says both, in percent; null when none does.
+double? hubPassPercent(AllExamsData d) {
+  var graded = 0, passed = 0;
+  for (final e in d.exams) {
+    final g = e.grading;
+    if (g?.graded == null || g?.passed == null) continue;
+    graded += g!.graded!;
+    passed += g.passed!;
+  }
+  return graded == 0 ? null : passed * 100 / graded;
+}
+
 String hubAttentionAction(HubAttentionKind k) => switch (k) {
       HubAttentionKind.toCorrect => t('صحّح الآن', 'Grade now'),
       HubAttentionKind.inCorrection => t('أكمل التصحيح', 'Continue grading'),

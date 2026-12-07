@@ -11,6 +11,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show AutoDirText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
@@ -18,13 +20,17 @@ import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart' show omrLtr, omrNum;
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_data.dart';
+import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/exams/hub/result/key_fix.dart' show KeyFixCandidate;
 
-String resultPct(double? v) => v == null ? '—' : omrLtr('${v.round()}%');
-String resultScore(double? score, double? max) => score == null ? '—' : omrLtr('${omrNum(score)} / ${omrNum(max)}');
+String resultPct(double? v) => v == null ? '—' : omrLtr(appPercent(v.round()));
+String resultScore(double? score, double? max) => score == null ? '—' : omrLtr(appDigits('${omrNum(score)} / ${omrNum(max)}'));
 
 /// The distribution chart's height and the outcome ring's size.
-const _chartHeight = 170.0;
+const _chartHeight = 114.0;
+
+/// From this mark on the eight bands are whole marks.
+const _wholeBands = 20.0;
 const _donutSize = 116.0;
 
 /// The headline: the average large in a hero block, then the four numbers that answer "how did they do".
@@ -271,7 +277,7 @@ class ResultHardestCard extends StatelessWidget {
       padding: AppSpace.block,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _CardTitle(t('أصعب الأسئلة', 'Hardest questions'),
-            trailing: onAll == null ? null : AppButton.ghost(label: t('كل الأسئلة', 'All questions'), size: AppButtonSize.sm, onPressed: onAll)),
+            trailing: onAll == null ? null : TeaLink(key: const ValueKey('result.questions.all'), t('كلها', 'All'), onTap: onAll)),
         for (final (i, q) in questions.indexed) ...[
           if (i > 0) Divider(height: AppSpace.lg, thickness: AppBorder.hairline, color: c.divider) else AppSpace.gapSm,
           // the number at the start, the share at the end; both keep their width until the line is too short
@@ -347,84 +353,6 @@ class _ActionCard extends StatelessWidget {
         ...children,
       ]),
     );
-  }
-}
-
-/// Publish to students and parents: two toggles and, before anything happens, what will happen.
-class ResultPublishCard extends StatelessWidget {
-  const ResultPublishCard({
-    super.key,
-    required this.board,
-    required this.students,
-    required this.parents,
-    this.onStudents,
-    this.onParents,
-    this.onPublish,
-    this.busy = false,
-    this.primary = true,
-  });
-
-  final ResultsBoard board;
-  final bool students, parents, busy;
-
-  /// The card's button is the page's primary action unless something is still open.
-  final bool primary;
-  final ValueChanged<bool>? onStudents, onParents;
-  final VoidCallback? onPublish;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final b = board;
-    final plan = publishPlanOf(b, students: students, parents: parents);
-    final toggles = b.publishable && !b.onlyImported;
-    final parentsLocked = b.parentsTold || !students;
-    return _ActionCard(icon: Icons.campaign_rounded, title: t('النشر للطلاب وأولياء الأمور', 'Publish to students and parents'), children: [
-      if (toggles) ...[
-        AppSwitchTile(
-          key: const ValueKey('result.publish.students'),
-          title: t('الطلاب', 'Students'),
-          subtitle: t('يرى كل طالب نتيجته فقط', 'Each student sees only their own result'),
-          icon: Icons.school_outlined,
-          dense: true,
-          value: students,
-          onChanged: busy ? null : onStudents,
-        ),
-        if (b.hubServer)
-          AppSwitchTile(
-            key: const ValueKey('result.publish.parents'),
-            title: t('أولياء الأمور', 'Parents'),
-            subtitle: b.parentsTold ? t('تم إبلاغهم، ويُبلَّغون بأي نتيجة تظهر لاحقًا', 'Told already, and told again as new results appear') : t('إشعار بأن نتيجة ابنهم ظهرت', 'A notice that their child\'s result is out'),
-            icon: Icons.family_restroom_rounded,
-            dense: true,
-            value: parents || b.parentsTold,
-            onChanged: busy || parentsLocked ? null : onParents,
-          ),
-        AppSpace.gapSm,
-      ],
-      // what will happen, before it does: the information tint (sky) with the block's ink on it
-      Container(
-        key: const ValueKey('result.publish.plan'),
-        padding: const EdgeInsets.all(AppSpace.sm),
-        decoration: BoxDecoration(color: c.blockSky, borderRadius: AppRadius.controlAll),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.info_outline_rounded, size: AppIconSize.md, color: c.blockMuted(c.blockSky)),
-          AppSpace.gapXs,
-          Expanded(child: Text(plan.text, style: AppType.body(context).copyWith(color: c.blockInk, height: 1.5))),
-        ]),
-      ),
-      if (plan.note != null) ...[
-        AppSpace.gapXs,
-        Text(plan.note!, style: AppType.meta(context).copyWith(height: 1.45)),
-      ],
-      if (plan.button != null) ...[
-        AppSpace.gapMd,
-        if (primary)
-          AppButton.primary(key: const ValueKey('result.publish'), label: plan.button!, icon: Icons.campaign_rounded, expand: true, busy: busy, onPressed: busy ? null : onPublish)
-        else
-          AppButton.secondary(key: const ValueKey('result.publish'), label: plan.button!, icon: Icons.campaign_rounded, expand: true, busy: busy, onPressed: busy ? null : onPublish),
-      ],
-    ]);
   }
 }
 
@@ -717,18 +645,18 @@ double? resultCommonMax(ResultStats s) {
 String resultMarkOf(double? pct, double? max) {
   if (pct == null) return '—';
   // no isolate marks here: the hero rolls its figures digit by digit (AppOdometer)
-  if (max == null) return '${pct.round()}%';
-  return omrNum((pct * max / 10).round() / 10);
+  if (max == null) return appPercent(pct.round());
+  return appNumber((pct * max / 10).round() / 10, decimals: 1);
 }
 
 /// The hero's four figures: the average out of the full mark, who passed, the highest, the lowest.
-List<AppHeroStat> resultHeroStats(ResultStats s) {
+List<TeaStat> resultHeroStats(ResultStats s) {
   final max = resultCommonMax(s);
   return [
-    AppHeroStat(value: resultMarkOf(s.average, max), label: max == null ? t('المتوسط', 'Average') : t('المتوسط من ${omrNum(max)}', 'Average of ${omrNum(max)}')),
-    AppHeroStat(value: s.passRate == null ? '—' : '${s.passRate!.round()}%', label: t('نجحوا', 'Passed')),
-    AppHeroStat(value: resultMarkOf(s.highest, max), label: t('الأعلى', 'Highest')),
-    AppHeroStat(value: resultMarkOf(s.lowest, max), label: t('الأقل', 'Lowest')),
+    (value: resultMarkOf(s.average, max), label: max == null ? t('المتوسط', 'Average') : t('المتوسط من ${appDigits(omrNum(max))}', 'Average of ${omrNum(max)}')),
+    (value: s.passRate == null ? '—' : appPercent(s.passRate!.round()), label: t('نجحوا', 'Passed')),
+    (value: resultMarkOf(s.highest, max), label: t('الأعلى', 'Highest')),
+    (value: resultMarkOf(s.lowest, max), label: t('الأقل', 'Lowest')),
   ];
 }
 
@@ -736,7 +664,7 @@ List<AppHeroStat> resultHeroStats(ResultStats s) {
 String resultHeroLine(ResultsBoard b) {
   final s = b.stats;
   if (s.empty) return b.sourceLabel;
-  return t('${b.sourceLabel}، صُحّح ${s.graded} من ${s.students}.', '${b.sourceLabel}, ${s.graded} of ${s.students} graded.');
+  return t('${b.sourceLabel}، صُحّح ${appNumber(s.graded)} من ${appNumber(s.students)}.', '${b.sourceLabel}, ${s.graded} of ${s.students} graded.');
 }
 
 /// A card's head row: the title in the section role and a small figure or link at the end.
@@ -763,17 +691,21 @@ class ResultBandsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final set = AppAreaScope.of(context);
-    final bins = stats.bins;
+    final common = resultCommonMax(stats);
+    // a short paper (out of 5 or 10) has no eight whole bands: percent there
+    final max = common != null && common >= _wholeBands ? common : null;
+    final bins = stats.bandsOf(max);
     final top = bins.fold<int>(0, (m, b) => b.count > m ? b.count : m);
-    final label = AppType.overline(context).copyWith(color: c.textMedium, letterSpacing: 0);
-    Widget bar(({int from, int to, int count}) b) {
-      final low = b.to < passing;
-      final h = top == 0 || b.count == 0 ? AppSpace.xxs : (_chartHeight * b.count / top).clamp(AppSpace.xxs, _chartHeight).toDouble();
+    final label = AppType.overline(context).copyWith(color: c.textMedium, letterSpacing: 0, fontWeight: FontWeight.w400);
+    Widget bar(({String label, double upTo, int count}) b) {
+      final low = b.upTo <= passing;
+      // the design's scale: every paper counts, the first one the most
+      final h = top == 0 || b.count == 0 ? AppSpace.xxs : (_chartHeight * (.28 + .72 * (b.count / top))).clamp(AppSpace.xxs, _chartHeight).toDouble();
       return Semantics(
-        label: '${omrLtr('${b.from}–${b.to}%')}: ${resultStudentsText(b.count)}',
+        label: '${omrLtr(appDigits(b.label))}: ${resultStudentsText(b.count)}',
         excludeSemantics: true,
         child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('${b.count}', textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+          Text(appNumber(b.count), textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
           const SizedBox(height: AppSpace.xxs),
           AppFill(
             value: h / _chartHeight,
@@ -783,14 +715,14 @@ class ResultBandsCard extends StatelessWidget {
                 gradient: low
                     ? c.kit.hotButton
                     : LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [set.b, set.a]),
-                borderRadius: BorderRadius.circular(AppRadius.glyph),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.chip), bottom: Radius.circular(AppSpace.hair)),
               ),
             ),
           ),
           const SizedBox(height: AppSpace.xs),
           SizedBox(
             height: AppIconSize.md,
-            child: FittedBox(fit: BoxFit.scaleDown, child: Text(omrLtr('${b.from}–${b.to}'), maxLines: 1, style: label)),
+            child: FittedBox(fit: BoxFit.scaleDown, child: Text(omrLtr(appDigits(b.label)), maxLines: 1, style: label)),
           ),
         ]),
       );
@@ -799,13 +731,13 @@ class ResultBandsCard extends StatelessWidget {
     return AppCard(
       key: const ValueKey('result.bands'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ResultCardHead(t('توزيع الدرجات', 'Score distribution'), trailing: Text(t('بالنسبة المئوية', 'In percent'), style: AppType.meta(context))),
+        ResultCardHead(t('توزيع الدرجات', 'Score distribution'), trailing: Text(max == null ? t('بالنسبة المئوية', 'In percent') : t('من ${appDigits(omrNum(max))}', 'Out of ${omrNum(max)}'), style: AppType.meta(context))),
         AppSpace.gapLg,
         SizedBox(
           height: _chartHeight + AppSpace.xxl + AppSpace.md,
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             for (final b in bins)
-              Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs), child: bar(b))),
+              Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.hair + AppBorder.hairline), child: bar(b))),
           ]),
         ),
       ]),
@@ -826,34 +758,79 @@ class ResultQuestionsCard extends StatelessWidget {
       key: const ValueKey('result.hardest'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ResultCardHead(t('إحصاءات الأسئلة', 'Question statistics'),
-            trailing: onAll == null ? null : AppButton.ghost(key: const ValueKey('result.questions.all'), label: t('كلها', 'All'), size: AppButtonSize.sm, onPressed: onAll)),
+            trailing: onAll == null ? null : TeaLink(key: const ValueKey('result.questions.all'), t('كلها', 'All'), onTap: onAll)),
         for (final (i, q) in questions.indexed) ...[
-          if (i > 0) Divider(height: AppSpace.lg, thickness: AppBorder.hairline, color: c.kit.line) else AppSpace.gapMd,
-          Row(children: [
-            SizedBox(
-              width: AppTouch.min,
-              child: Text(t('س${q.n}', 'Q${q.n}'), maxLines: 1, style: AppType.bodyStrong(context)),
-            ),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                if (q.prompt.trim().isNotEmpty)
-                  AutoDirText(q.prompt.trim(), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textDark)),
-                const SizedBox(height: AppSpace.xxs),
-                AppProgressBar(value: q.share, color: q.share < 40 ? c.kit.hot : null),
-              ]),
-            ),
-            AppSpace.gapSm,
-            Text(resultPct(q.share), style: AppType.bodyStrong(context)),
-          ]),
+          if (i > 0) const TeaDash(),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+            child: Row(children: [
+              SizedBox(
+                width: _numberWidth,
+                child: Text(t('س${appNumber(q.n)}', 'Q${q.n}'), maxLines: 1, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+              ),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                  if (q.prompt.trim().isNotEmpty)
+                    AutoDirText(q.prompt.trim(), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textDark)),
+                  const SizedBox(height: AppSpace.xxs),
+                  _QuestionBar(share: q.share),
+                ]),
+              ),
+              SizedBox(
+                width: _numberWidth,
+                child: Text(resultPct(q.share), textAlign: TextAlign.end, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+          ),
         ],
       ]),
+    );
+  }
+
+  static const double _numberWidth = 64;
+}
+
+/// A question's share right: the area's gradient, the hot one for a question most of the class missed.
+class _QuestionBar extends StatelessWidget {
+  const _QuestionBar({required this.share});
+  final double share;
+
+  static const double _low = 40;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: ColoredBox(
+        color: c.kit.primaryTone.tint,
+        child: SizedBox(
+          height: AppSpace.xs,
+          child: AppFill(
+            value: (share / 100).clamp(0, 1).toDouble(),
+            builder: (_, v) => FractionallySizedBox(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: v,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  gradient: share < _low
+                      ? c.kit.hotButton
+                      : LinearGradient(begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd, colors: [set.b, set.a]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
 
 /// One row of a rail card: a tinted glyph, the words, and a link (or a chevron when the whole row is the link).
 class ResultRailRow extends StatelessWidget {
-  const ResultRailRow({super.key, required this.icon, required this.tone, required this.text, this.subtitle, this.link, this.onTap, this.linkKey});
+  const ResultRailRow({super.key, required this.icon, required this.tone, required this.text, this.subtitle, this.link, this.onTap, this.linkKey, this.last = false});
   final IconData icon;
   final KitTone tone;
   final String text;
@@ -863,64 +840,70 @@ class ResultRailRow extends StatelessWidget {
   final String? link;
   final VoidCallback? onTap;
   final Key? linkKey;
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final row = Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-      child: Row(children: [
-        AppIconBox(icon: icon, tone: tone),
-        AppSpace.gapSm,
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: onTap == null && link == null ? c.textMedium : c.textDark)),
-            if (subtitle != null) Text(subtitle!, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-          ]),
-        ),
-        if (link != null)
-          AppButton.ghost(key: linkKey, label: link!, size: AppButtonSize.sm, onPressed: onTap)
-        else if (onTap != null)
-          Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight),
-      ]),
-    );
-    if (link != null || onTap == null) return row;
-    return Semantics(
-      button: true,
-      child: InkWell(key: linkKey, borderRadius: BorderRadius.circular(AppRadius.tile), onTap: onTap, child: row),
+    return TeaRow(
+      key: linkKey,
+      icon: icon,
+      tone: tone,
+      title: text,
+      subtitle: subtitle,
+      last: last,
+      onTap: onTap,
+      trailing: link != null
+          ? Text(link!, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700))
+          : onTap == null
+              ? null
+              : Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight),
     );
   }
 }
 
+/// The rows of a rail card, the last without its rule.
+List<Widget> _rows(List<ResultRailRow> rows) => [
+      for (final (i, r) in rows.indexed)
+        ResultRailRow(icon: r.icon, tone: r.tone, text: r.text, subtitle: r.subtitle, link: r.link, onTap: r.onTap, linkKey: r.linkKey, last: i == rows.length - 1),
+    ];
+
 /// What is still open: papers not marked, scanned items waiting, keys to check. Nothing open: not drawn.
 class ResultStillOpenCard extends StatelessWidget {
-  const ResultStillOpenCard({super.key, required this.students, required this.scanItems, this.keyChecks = const [], this.onScans, this.onAnswers, this.onFixKey});
-  final int students, scanItems;
+  const ResultStillOpenCard({super.key, required this.students, required this.scanItems, this.appeals = 0, this.keyChecks = const [], this.onScans, this.onAnswers, this.onAppeals, this.onFixKey});
+  final int students, scanItems, appeals;
   final List<KeyFixCandidate> keyChecks;
-  final VoidCallback? onScans, onAnswers;
+  final VoidCallback? onScans, onAnswers, onAppeals;
   final ValueChanged<KeyFixCandidate>? onFixKey;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (students == 0 && scanItems == 0 && keyChecks.isEmpty) return const SizedBox.shrink();
+    if (students == 0 && scanItems == 0 && appeals == 0 && keyChecks.isEmpty) return const SizedBox.shrink();
     return AppCard(
       key: const ValueKey('result.open'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ResultCardHead(t('باقي مفتوح', 'Still open')),
+        ResultCardHead(t('بقي مفتوحًا', 'Still open')),
         AppSpace.gapXs,
-        if (scanItems > 0)
-          ResultRailRow(
-              icon: Icons.document_scanner_outlined, tone: c.kit.warmTone, text: resultStillOpenText(0, scanItems),
-              link: t('صحّح', 'Mark'), onTap: onScans, linkKey: const ValueKey('result.open.go')),
-        if (students > 0)
-          ResultRailRow(
-              icon: Icons.rate_review_outlined, tone: c.kit.warn, text: resultStillOpenText(students, 0),
-              link: t('صحّح', 'Mark'), onTap: onAnswers, linkKey: ValueKey(scanItems > 0 ? 'result.open.answers' : 'result.open.go')),
-        for (final q in keyChecks.take(3))
-          ResultRailRow(
-              icon: Icons.key_rounded, tone: c.kit.live, text: t('س${q.n}: ${q.reason}', 'Q${q.n}: ${q.reason}'),
-              link: t('صحّح المفتاح', 'Fix the key'), onTap: onFixKey == null ? null : () => onFixKey!(q), linkKey: ValueKey('result.keys.fix.${q.questionId}')),
+        ..._rows([
+          if (scanItems > 0)
+            ResultRailRow(
+                icon: Icons.document_scanner_outlined, tone: c.kit.accent(AppAccent.sun), text: resultStillOpenText(0, scanItems),
+                link: t('صحّح', 'Mark'), onTap: onScans, linkKey: const ValueKey('result.open.go')),
+          if (students > 0)
+            ResultRailRow(
+                icon: Icons.rate_review_outlined, tone: c.kit.accent(AppAccent.sun), text: resultStillOpenText(students, 0),
+                link: t('صحّح', 'Mark'), onTap: onAnswers, linkKey: ValueKey(scanItems > 0 ? 'result.open.answers' : 'result.open.go')),
+          if (appeals > 0)
+            ResultRailRow(
+                icon: Icons.outlined_flag_rounded, tone: c.kit.warmTone,
+                text: countText(appeals, ar1: 'اعتراض واحد', ar2: 'اعتراضان', arFew: '{n} اعتراضات', arMany: '{n} اعتراضًا', en1: '1 appeal', en: '{n} appeals'),
+                link: t('راجع', 'Review'), onTap: onAppeals, linkKey: const ValueKey('result.open.appeals')),
+          for (final q in keyChecks.take(3))
+            ResultRailRow(
+                icon: Icons.key_rounded, tone: c.kit.error, text: t('س${appNumber(q.n)}: ${appDigits(q.reason)}', 'Q${q.n}: ${q.reason}'),
+                link: t('صحّح المفتاح', 'Fix the key'), onTap: onFixKey == null ? null : () => onFixKey!(q), linkKey: ValueKey('result.keys.fix.${q.questionId}')),
+        ]),
         if (keyChecks.length > 3)
           Text(t('والمزيد في تحليل الأسئلة.', 'More in the item analysis.'), style: AppType.meta(context)),
       ]),
@@ -935,16 +918,14 @@ class ResultPublishPanel extends StatelessWidget {
     required this.board,
     required this.students,
     required this.parents,
-    this.onStudents,
     this.onParents,
     this.onPublish,
     this.busy = false,
-    this.primary = true,
   });
 
   final ResultsBoard board;
-  final bool students, parents, busy, primary;
-  final ValueChanged<bool>? onStudents, onParents;
+  final bool students, parents, busy;
+  final ValueChanged<bool>? onParents;
   final VoidCallback? onPublish;
 
   @override
@@ -954,61 +935,53 @@ class ResultPublishPanel extends StatelessWidget {
     final plan = publishPlanOf(b, students: students, parents: parents);
     final toggles = b.publishable && !b.onlyImported;
     final parentsLocked = b.parentsTold || !students;
-    final ok = c.kit.ok;
-    return AppCard(
-      key: const ValueKey('result.publish.card'),
-      variant: AppCardVariant.tint,
-      tone: ok,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(b.published ? t('النتائج منشورة', 'Results published') : t('انشر النتائج', 'Publish the results'), style: AppType.section(context).copyWith(color: ok.ink)),
-        const SizedBox(height: AppSpace.xxs),
-        Text(
-          b.published ? t('منشورة ${AppTime.dateTime(b.publishedAt!)}', 'Published ${AppTime.dateTime(b.publishedAt!)}') : t('يوصل الطلاب درجاتهم وتفاصيل إجاباتهم.', 'Students get their marks and the detail of their answers.'),
-          style: AppType.body(context).copyWith(height: 1.5),
-        ),
-        if (toggles) ...[
-          AppSpace.gapXs,
-          AppSwitchTile(
-            key: const ValueKey('result.publish.students'),
-            title: t('الطلاب', 'Students'),
-            dense: true,
-            value: students,
-            onChanged: busy ? null : onStudents,
-          ),
-          if (b.hubServer)
-            AppSwitchTile(
-              key: const ValueKey('result.publish.parents'),
-              title: t('بلّغ أولياء الأمور', 'Tell the parents'),
-              dense: true,
-              value: parents || b.parentsTold,
-              onChanged: busy || parentsLocked ? null : onParents,
-            ),
-        ],
+    final ink = c.onHero;
+    final soft = AppType.label(context).copyWith(color: c.onHeroMuted, fontWeight: FontWeight.w400, height: 1.6);
+    final seen = b.visibleOnPublish;
+    final label = plan.button == null || b.published || seen <= 0
+        ? plan.button
+        : countText(seen, ar1: 'انشر لطالب واحد', ar2: 'انشر لطالبين', arFew: 'انشر لـ{n} طلاب', arMany: 'انشر لـ{n} طالبًا', en1: 'Publish to 1 student', en: 'Publish to {n} students');
+    Widget toggle(Key key, String title, bool value, ValueChanged<bool>? on) => Padding(
+          padding: const EdgeInsets.only(top: AppSpace.sm),
+          child: Row(children: [
+            Expanded(child: Text(title, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600))),
+            AppSwitch(
+                key: key, value: value, semanticLabel: title, activeColor: Color.lerp(c.kit.ok.ink, c.kit.ok.color, .2), inactiveColor: ink.withValues(alpha: .3), onChanged: on),
+          ]),
+        );
+    return TeaGreenCard(key: const ValueKey('result.publish.card'), children: [
+      Text(b.published ? t('النتائج منشورة', 'Results published') : t('انشر النتائج', 'Publish the results'), style: AppType.section(context).copyWith(color: ink)),
+      AppSpace.gapXs,
+      Text(
+          b.published
+              ? t('منشورة ${AppTime.dateTime(b.publishedAt!)}', 'Published ${AppTime.dateTime(b.publishedAt!)}')
+              : t('تصل الطلاب درجاتهم وتفاصيل إجاباتهم.', 'Students get their marks and the detail of their answers.'),
+          style: soft),
+      if (toggles && b.hubServer)
+        toggle(const ValueKey('result.publish.parents'), t('أبلِغ أولياء الأمور', 'Tell the parents'), parents || b.parentsTold, busy || parentsLocked ? null : onParents),
+      // what is not the plain case is said: some are held back, nothing to publish, imported totals
+      if (plan.button == null || b.heldOnPublish > 0) ...[
         AppSpace.gapXs,
-        Text(plan.text, key: const ValueKey('result.publish.plan'), style: AppType.meta(context).copyWith(color: c.textDark, height: 1.5)),
-        if (plan.note != null) ...[
-          const SizedBox(height: AppSpace.xxs),
-          Text(plan.note!, style: AppType.meta(context).copyWith(height: 1.45)),
-        ],
-        if (plan.button != null) ...[
-          AppSpace.gapMd,
-          if (primary)
-            AppButton.primary(key: const ValueKey('result.publish'), label: plan.button!, icon: Icons.send_rounded, expand: true, busy: busy, onPressed: busy ? null : onPublish)
-          else
-            AppButton.secondary(key: const ValueKey('result.publish'), label: plan.button!, icon: Icons.send_rounded, expand: true, busy: busy, onPressed: busy ? null : onPublish),
-        ],
-      ]),
-    );
+        Text(appDigits(plan.text), key: const ValueKey('result.publish.plan'), style: soft),
+      ],
+      if (plan.note != null) ...[const SizedBox(height: AppSpace.xxs), Text(plan.note!, style: soft)],
+      if (label != null) ...[
+        AppSpace.gapSm,
+        TeaLight(key: const ValueKey('result.publish'), label: label, icon: Icons.send_rounded, busy: busy, onTap: busy ? null : onPublish),
+      ],
+    ]);
   }
 }
 
 /// The tools: the Data Lab column, the Excel import, the attempts, the Studio view. A switched-off one is not drawn.
 class ResultToolsCard extends StatelessWidget {
-  const ResultToolsCard({super.key, required this.lab, this.column, this.onDataLab, this.onImport, this.onAttempts, this.onStudio, this.enabled = true});
+  const ResultToolsCard({super.key, required this.lab, this.column, this.onDataLab, this.onImport, this.onAttempts, this.onStudio, this.onUnpublish, this.enabled = true});
   final LabAccess lab;
   final String? column;
   final bool enabled;
-  final VoidCallback? onDataLab, onImport, onAttempts, onStudio;
+  
+  /// Students stop seeing the results; null while they are not published.
+  final VoidCallback? onDataLab, onImport, onAttempts, onStudio, onUnpublish;
 
   @override
   Widget build(BuildContext context) {
@@ -1024,17 +997,21 @@ class ResultToolsCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ResultCardHead(t('أدوات', 'Tools')),
         AppSpace.gapXs,
-        if (lab != LabAccess.hidden)
-          ResultRailRow(
-              linkKey: const ValueKey('result.datalab.open'),
-              icon: Icons.table_chart_outlined, tone: c.kit.ok, text: t('اكتبها في عمود بمعمل البيانات', 'Write them to a Data Lab column'),
-              subtitle: labNote, onTap: lab == LabAccess.ready && enabled ? onDataLab : null),
-        if (onImport != null)
-          ResultRailRow(linkKey: const ValueKey('result.import.row'), icon: Icons.upload_file_rounded, tone: c.kit.primaryTone, text: t('استيراد درجات من Excel', 'Import totals from Excel'), onTap: onImport),
-        if (onAttempts != null)
-          ResultRailRow(icon: Icons.assignment_outlined, tone: c.kit.partnerTone, text: t('المحاولات وتعديل الدرجات', 'Attempts and mark changes'), onTap: onAttempts),
-        if (onStudio != null)
-          ResultRailRow(linkKey: const ValueKey('result.export.studio'), icon: Icons.palette_outlined, tone: c.kit.warmTone, text: t('عرض في الاستوديو', 'View in Studio'), onTap: enabled ? onStudio : null),
+        ..._rows([
+          if (lab != LabAccess.hidden)
+            ResultRailRow(
+                linkKey: const ValueKey('result.datalab.open'),
+                icon: Icons.table_chart_outlined, tone: c.kit.ok, text: t('اكتبها في عمود بمعمل البيانات', 'Write them to a Data Lab column'),
+                subtitle: labNote, onTap: lab == LabAccess.ready && enabled ? onDataLab : null),
+          if (onImport != null)
+            ResultRailRow(linkKey: const ValueKey('result.import.row'), icon: Icons.upload_file_rounded, tone: c.kit.primaryTone, text: t('استيراد درجات من Excel', 'Import totals from Excel'), onTap: onImport),
+          if (onAttempts != null)
+            ResultRailRow(icon: Icons.assignment_outlined, tone: c.kit.partnerTone, text: t('المحاولات وتعديل الدرجات', 'Attempts and mark changes'), onTap: onAttempts),
+          if (onStudio != null)
+            ResultRailRow(linkKey: const ValueKey('result.export.studio'), icon: Icons.palette_outlined, tone: c.kit.warmTone, text: t('عرض في الاستوديو', 'View in Studio'), onTap: enabled ? onStudio : null),
+          if (onUnpublish != null)
+            ResultRailRow(linkKey: const ValueKey('result.unpublish'), icon: Icons.visibility_off_outlined, tone: c.kit.error, text: t('إلغاء النشر', 'Unpublish'), onTap: onUnpublish),
+        ]),
       ]),
     );
   }
