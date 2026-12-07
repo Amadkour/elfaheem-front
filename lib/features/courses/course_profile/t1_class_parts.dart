@@ -217,7 +217,7 @@ class ClCallout extends StatelessWidget {
         Icon(icon, size: AppIconSize.md, color: t.ink),
         AppSpace.gapXs,
         Expanded(child: Text(text, style: AppType.meta(context).copyWith(color: t.ink, fontWeight: FontWeight.w600))),
-        if (action != null) ...[AppSpace.gapXs, action!],
+        if (action != null) ...[AppSpace.gapXs, ConstrainedBox(constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .34), child: action!)],
       ]),
     );
   }
@@ -815,19 +815,35 @@ class ClHead extends StatelessWidget {
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Row(children: [
+  Widget build(BuildContext context) {
+    final name = Row(mainAxisSize: MainAxisSize.min, children: [
+      Flexible(child: Semantics(header: true, child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)))),
+      if (count != null) ...[AppSpace.gapXs, ClCountChip(count!)],
+    ]);
+    if (trailing != null && (subtitle ?? '').isEmpty) {
+      // on a narrow card (or with large text) what stands at the end drops under the title
+      return SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpace.xs,
+          runSpacing: AppSpace.xs,
+          children: [name, trailing!],
+        ),
+      );
+    }
+    return Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              Flexible(child: Semantics(header: true, child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)))),
-              if (count != null) ...[AppSpace.gapXs, ClCountChip(count!)],
-            ]),
+            name,
             if (subtitle != null && subtitle!.isNotEmpty)
               Text(subtitle!, style: AppType.meta(context).copyWith(color: context.colors.textLight)),
           ]),
         ),
         if (trailing != null) ...[AppSpace.gapXs, Flexible(flex: 0, child: trailing!)],
       ]);
+  }
 }
 
 /// The area's role set with the gradient of its avatars and centre cards.

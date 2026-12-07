@@ -71,7 +71,9 @@ class CtSessionsCard extends StatelessWidget {
     final c = context.colors;
     return AppCard(
       child: LayoutBuilder(builder: (context, box) {
-        final wide = box.maxWidth >= kCtWide;
+        final w = box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+        final wide = w >= kCtWide;
+        final tight = w < 240; // the button goes under the title
         final title = Row(mainAxisSize: MainAxisSize.min, children: [
           Flexible(child: Text(_t('الحصص', 'Classes'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
           if (count > 0) ...[const SizedBox(width: AppSpace.xs), ClCountChip(appNumber(count))],
@@ -104,7 +106,7 @@ class CtSessionsCard extends StatelessWidget {
             if (meet != null) ...[const SizedBox(width: AppSpace.xs), meet],
             if (repeat != null) ...[const SizedBox(width: AppSpace.xs), repeat],
           ],
-          if (add != null) ...[const SizedBox(width: AppSpace.xs), add],
+          if (add != null && !tight) ...[const SizedBox(width: AppSpace.xs), add],
         ]);
         final tabs = filter == null
             ? null
@@ -122,22 +124,21 @@ class CtSessionsCard extends StatelessWidget {
             ? Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.drag_indicator_rounded, size: AppIconSize.sm, color: c.textLight),
                 const SizedBox(width: AppSpace.xxs),
-                Text(_t('اسحب الحصة لإعادة الترتيب', 'Drag a class to reorder'), style: AppType.meta(context).copyWith(color: c.textLight)),
+                Flexible(child: Text(_t('اسحب الحصة لإعادة الترتيب', 'Drag a class to reorder'), maxLines: 2, style: AppType.meta(context).copyWith(color: c.textLight))),
               ])
             : null;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           head,
-          if (!wide && (meet != null || repeat != null)) ...[
+          if (!wide && (meet != null || repeat != null || (tight && add != null))) ...[
             const SizedBox(height: AppSpace.sm),
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [?meet, ?repeat]),
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [if (tight) ?add, ?meet, ?repeat]),
           ],
           if (tabs != null || hint != null) ...[
             const SizedBox(height: AppSpace.sm),
             if (wide)
               Row(children: [
                 if (tabs != null) SizedBox(width: AppWidth.strip, child: tabs),
-                const Spacer(),
-                ?hint,
+                if (hint != null) ...[AppSpace.gapSm, Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: hint))] else const Spacer(),
               ])
             else
               ?tabs,

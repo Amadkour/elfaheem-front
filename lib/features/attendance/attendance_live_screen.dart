@@ -210,13 +210,13 @@ class AttendanceProjectorView extends StatelessWidget {
               ),
               AppSpace.gapXs,
               if (!ended && !closing)
-                Flexible(
-                  flex: 0,
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .4),
                   child: Padding(
                   padding: const EdgeInsets.only(top: AppSpace.xxs),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     AttLiveDot(color: c.success),
-                    Flexible(child: Text(attT('t1_cl_open_live'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: Color.lerp(c.success, onHero, 0.45)))),
+                    Flexible(child: Text(attT('t1_cl_open_live'), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: Color.lerp(c.success, onHero, 0.45)))),
                   ]),
                   ),
                 ),

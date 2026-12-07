@@ -12,7 +12,6 @@ import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' sh
 import 'package:flutter_education_app/utils/helpers.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
-import 'package:flutter_education_app/features/sessions/session_track_tabs.dart';
 
 /// Opens the Add/Edit Lesson UI: the app's sheet (a bottom sheet on phones, the side panel on wide windows).
 Future<void> showSessionFormSheet(
@@ -286,7 +285,12 @@ class _SessionFormSheetState extends State<SessionFormSheet> {
               ),
             ),
             ClLabel(t('تظهر ضمن', 'Listed under')),
-            SessionTrackTabs(value: _track, showAll: false, onChanged: (v) => setState(() => _track = v)),
+            AppTabs(
+              expand: true,
+              index: _track == 'section' ? 1 : 0,
+              items: [AppTabItem(t('المحاضرات', 'Lectures')), AppTabItem(t('السكاشن', 'Sections'))],
+              onChanged: (i) => setState(() => _track = i == 1 ? 'section' : 'lecture'),
+            ),
           ],
         ),
       ),

@@ -128,7 +128,7 @@ Map<String, dynamic> t1ProfileJson({bool draft = false}) {
   return {
     ...p,
     ...t1ProfilePayload(),
-    'course': course,
+    'course': {...course, if (t1OrgCourse) 'kind': 'org', if (t1OrgCourse) 'org': {'id': 3, 'name': 'مدرسة النور'}},
     'page': page,
     'tracks': {
       'lecture': [

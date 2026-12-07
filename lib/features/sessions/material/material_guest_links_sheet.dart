@@ -163,7 +163,7 @@ class MaterialSheetHead extends StatelessWidget {
   Widget build(BuildContext context) => Row(children: [
         Icon(icon, size: AppIconSize.md, color: context.colors.textDark),
         AppSpace.gapXs,
-        Expanded(child: Text(title, style: AppType.tileTitle(context))),
+        Expanded(child: Text(title, style: AppType.section(context))),
         ?trailing,
       ]);
 }
@@ -197,18 +197,19 @@ class MaterialCaptionsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final kit = c.kit;
-    Widget action(String key, String text, IconData icon, VoidCallback? on) => AppButton.secondary(
+    Widget action(String key, String text, IconData icon, VoidCallback? on, bool expand) => AppButton.secondary(
           key: ValueKey(key),
           label: text,
           icon: icon,
           size: AppButtonSize.sm,
+          expand: expand,
           onPressed: on,
         );
-    final upload = action('captions.upload', t('رفع ملف ‎.vtt', 'Upload .vtt file'), Icons.upload_rounded, onUpload);
-    final generate = state == MaterialCaptionsState.pending
+    Widget upload(bool expand) => action('captions.upload', t('رفع ‎.vtt', 'Upload .vtt'), Icons.upload_rounded, onUpload, expand);
+    Widget? generate(bool expand) => state == MaterialCaptionsState.pending
         ? null
         : action('captions.generate', state == MaterialCaptionsState.failed ? 'captions_retry'.tr : t('إنشاء تلقائي', 'Generate'),
-            Icons.auto_awesome_rounded, onGenerate);
+            Icons.auto_awesome_rounded, onGenerate, expand);
     final remove = state == MaterialCaptionsState.ready && onRemove != null
         ? ClDangerPill(key: const ValueKey('captions.remove'), label: t('حذف', 'Delete'), icon: Icons.delete_outline_rounded, onPressed: onRemove)
         : null;
@@ -235,11 +236,11 @@ class MaterialCaptionsPanel extends StatelessWidget {
       ],
       LayoutBuilder(builder: (context, box) {
         if (box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < _rowFrom) {
-          return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [upload, ?generate, ?remove]);
+          return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [upload(false), ?generate(false), ?remove]);
         }
         return Row(children: [
-          Expanded(child: upload),
-          if (generate != null) ...[AppSpace.gapXs, Expanded(child: generate)],
+          Expanded(child: upload(true)),
+          if (generate(true) case final g?) ...[AppSpace.gapXs, Expanded(child: g)],
           if (remove != null) ...[AppSpace.gapXs, remove],
         ]);
       }),
@@ -270,11 +271,11 @@ class _CuePreview extends StatelessWidget {
     return Container(
       key: const ValueKey('captions.preview'),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
-      decoration: BoxDecoration(color: AppAreaScope.of(context).heroA, borderRadius: AppRadius.controlAll),
+      decoration: BoxDecoration(color: AppAreaScope.of(context).heroStops.last, borderRadius: AppRadius.controlAll),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final (i, q) in cues.indexed) ...[
           if (i > 0) const SizedBox(height: AppSpace.xs - 2),
-          Text('${_clock(q.from)} → ${_clock(q.to)}',
+          Text('${_clock(q.from)} – ${_clock(q.to)}',
               textDirection: TextDirection.ltr,
               textAlign: Directionality.of(context) == TextDirection.rtl ? TextAlign.right : TextAlign.left,
               style: AppType.meta(context).copyWith(color: c.onHero.withValues(alpha: .7))),

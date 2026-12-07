@@ -161,6 +161,8 @@ class CpAnnouncementCard extends StatelessWidget {
     final seen = item['seen_count'] is num ? (item['seen_count'] as num).toInt() : null;
     final total = item['audience_count'] is num ? (item['audience_count'] as num).toInt() : null;
     final meta = AppType.meta(context).copyWith(color: c.textLight);
+    // a very narrow phone (or large text): the time goes under the text
+    final tight = MediaQuery.sizeOf(context).width / MediaQuery.textScalerOf(context).scale(1) < 340;
     return Container(
       padding: EdgeInsets.all(compact ? AppSpace.sm : AppSpace.md),
       decoration: BoxDecoration(
@@ -183,7 +185,7 @@ class CpAnnouncementCard extends StatelessWidget {
               ClQuietTag(t(aud.$1, aud.$2)),
             ]),
           ),
-          if (when != null) ...[AppSpace.gapXs, Tooltip(message: AppTime.dateTime(when), child: Text(clAgo(when), style: meta))],
+          if (when != null && !tight) ...[AppSpace.gapXs, Tooltip(message: AppTime.dateTime(when), child: Text(clAgo(when), style: meta))],
           if (onDelete != null)
             AppIconButton(icon: Icons.delete_outline_rounded, tooltip: t('حذف', 'Delete'), onPressed: onDelete),
         ]),
@@ -193,16 +195,17 @@ class CpAnnouncementCard extends StatelessWidget {
           const SizedBox(height: AppSpace.xxs),
           Text(body, maxLines: compact ? 2 : 8, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium)),
         ],
-        if (!compact && (author != null || seen != null)) ...[
+        if ((tight && when != null) || !compact && (author != null || seen != null)) ...[
           AppSpace.gapXs,
           Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            if (seen != null && total != null)
+            if (tight && when != null) Text(clAgo(when), style: meta),
+            if (!compact && seen != null && total != null)
               Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.visibility_outlined, size: AppIconSize.sm, color: c.textLight),
                 const SizedBox(width: AppSpace.xxs),
-                Text(t('شاهده ${appNumber(seen)} من ${appNumber(total)}', 'Seen by $seen of $total'), style: meta),
+                Flexible(child: Text(t('شاهده ${appNumber(seen)} من ${appNumber(total)}', 'Seen by $seen of $total'), style: meta)),
               ]),
-            if (author != null) Text('$author', maxLines: 1, overflow: TextOverflow.ellipsis, style: meta),
+            if (!compact && author != null) Text('$author', maxLines: 1, overflow: TextOverflow.ellipsis, style: meta),
           ]),
         ],
       ]),

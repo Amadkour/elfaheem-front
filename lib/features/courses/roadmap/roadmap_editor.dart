@@ -455,7 +455,7 @@ class RoadmapLevelChips extends StatelessWidget {
     runSpacing: 8,
     children: [
       for (final l in <String?>[null, ...roadmapLevels])
-        AppChoiceChip(label: roadmapLevelLabel(l), selected: value == l, onTap: () => onChanged(l)),
+        ClFilterChip(label: roadmapLevelLabel(l), selected: value == l, onTap: () => onChanged(l)),
     ],
   );
 }

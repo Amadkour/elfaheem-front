@@ -13,7 +13,9 @@ import 'package:flutter_education_app/features/attendance/attendance_live_screen
 import 'package:flutter_education_app/features/attendance/attendance_models.dart';
 import 'package:flutter_education_app/features/attendance/attendance_ui.dart' show AttView;
 import 'package:flutter_education_app/features/attendance/teacher_attendance_controller.dart';
+import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
+import 'package:flutter_education_app/features/sessions/teacher/students/course_student_provider.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -42,7 +44,7 @@ void main() {
   /// The real course page on [tab].
   Widget page(String tab) => ChangeNotifierProvider(
         create: (_) => TeacherCourseScreenProvider(initialCourse: t1Course()),
-        child: TeacherSessionsScreen(initialTab: tab),
+        child: ChangeNotifierProvider(create: (_) => EnrolledStudentsProvider(api: ApiClient()), child: TeacherSessionsScreen(initialTab: tab)),
       );
 
   testWidgets('t1 attendance', (t) => render(t, 'attendance', () => page('class')));
@@ -84,6 +86,16 @@ void main() {
   });
   testWidgets('t1 path', (t) => render(t, 'path', () => page('path')));
   testWidgets('t1 students', (t) => render(t, 'students', () => page('students'), act: (t) async {
+        for (final id in const [102, 106]) {
+          final box = find.byKey(ValueKey('course_student.check.$id'));
+          await t.ensureVisible(box);
+          await t.pump();
+          await t.tap(box);
+          await t.pump();
+        }
+      }));
+  // The floating selection bar lives in the root overlay.
+  testWidgets('t1 students bar', (t) => render(t, 'students_bar', () => page('students'), root: true, act: (t) async {
         for (final id in const [102, 106]) {
           final box = find.byKey(ValueKey('course_student.check.$id'));
           await t.ensureVisible(box);

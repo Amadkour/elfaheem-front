@@ -70,10 +70,10 @@ class AttQrCard extends StatelessWidget {
           ),
           AppSpace.gapXs,
           if (open) AttLiveDot(color: c.kit.live.color),
-          Flexible(
-            flex: 0,
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .36),
             child: Text(attT(open ? 't1_cl_open_tag' : 'att_t_closed'),
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: AppType.label(context).copyWith(color: open ? c.kit.live.ink : c.textMedium, fontWeight: FontWeight.w600)),
           ),

@@ -210,9 +210,8 @@ class _NudgeComposerState extends State<NudgeComposer> {
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              for (final (i, k) in const ['{name}', '{course}'].indexed) ...[
-                if (i > 0) AppSpace.gapXs,
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              for (final k in const ['{name}', '{course}'])
                 Material(
                   color: set.tint,
                   shape: const StadiumBorder(),
@@ -225,7 +224,6 @@ class _NudgeComposerState extends State<NudgeComposer> {
                     ),
                   ),
                 ),
-              ],
             ]),
             ClLink(
               key: const ValueKey('nudge.reset'),
