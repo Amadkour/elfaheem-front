@@ -16,7 +16,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/core/release/web_release_watch.dart';
 import 'package:flutter_education_app/core/version_check_service.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppPrimaryButton;
+import 'package:flutter_education_app/design/app_kit.dart' show AppDropdown, AppPrimaryButton;
 import 'package:flutter_education_app/features/admin/app_releases/app_release_detail.dart';
 import 'package:flutter_education_app/features/admin/app_releases/app_release_form.dart';
 import 'package:flutter_education_app/features/admin/app_releases/app_releases_models.dart';
@@ -52,6 +52,12 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 
 // skipOffstage: false — a hero button may sit above the scrolled body (SupPage scrolls the hero away)
 Future<void> _tapKey(WidgetTester tester, String key) => _tap(tester, find.byKey(ValueKey(key), skipOffstage: false));
+
+/// Picks [value] in the form's dropdown [key].
+Future<void> _pick(WidgetTester tester, String key, String value) async {
+  tester.widget<AppDropdown<String>>(find.byKey(ValueKey(key), skipOffstage: false)).onChanged!(value);
+  await _frames(tester, 3);
+}
 
 Future<void> _confirmDialog(WidgetTester tester) =>
     _tap(tester, find.byKey(const ValueKey('app.confirm.ok')));
@@ -133,7 +139,7 @@ void main() {
       expect(find.textContaining('organizations'), findsOneWidget, reason: 'the live-site branch hint');
 
       await tester.enterText(find.byKey(const ValueKey('release.notes_en')), 'Faster lessons');
-      await _tapKey(tester, 'release.policy.must');
+      await _pick(tester, 'release.policy', 'must');
       await _tapKey(tester, 'release.gate.direct');
       await _tapKey(tester, 'release.submit');
       await _frames(tester, 10);
@@ -164,7 +170,7 @@ void main() {
         ..install();
       addTearDown(fake.uninstall);
       await _pump(tester, NewAppReleasePage(latest: latest, askPassword: (_) async => null));
-      await _tapKey(tester, 'release.channel.store');
+      await _pick(tester, 'release.channel', 'store');
       await tester.enterText(find.byKey(const ValueKey('release.version')), '1.4');
       await tester.enterText(find.byKey(const ValueKey('release.branch')), 'bad branch!');
       await tester.enterText(find.byKey(const ValueKey('release.store_url')), 'http://play.google.com/x');
@@ -232,7 +238,7 @@ void main() {
       expect(submit(tester).onPressed, isNotNull, reason: 'Android on our website is ready');
       expect(find.textContaining('Ready: Codemagic builds Android'), findsOneWidget);
 
-      await _tapKey(tester, 'release.channel.store');
+      await _pick(tester, 'release.channel', 'store');
       expect(submit(tester).onPressed, isNull, reason: 'the package name is still com.example.*');
       expect(find.byKey(const ValueKey('release.readiness.missing.package_name_example')), findsOneWidget);
       expect(find.text('From the server: package_name_example'), findsOneWidget, reason: "the server's own line");
@@ -246,11 +252,11 @@ void main() {
 
       // the iPhone store: the env names are shown for the owner
       await _tapKey(tester, 'release.platform.ios');
-      await _tapKey(tester, 'release.channel.store');
+      await _pick(tester, 'release.channel', 'store');
       expect(find.text('APP_STORE_APP_ID'), findsOneWidget);
       expect(submit(tester).onPressed, isNull);
       // the iPhone web app is recorded only: always possible
-      await _tapKey(tester, 'release.channel.website');
+      await _pick(tester, 'release.channel', 'website');
       expect(submit(tester).onPressed, isNotNull);
       await _end(tester);
     });
@@ -267,7 +273,7 @@ void main() {
         ..install();
       addTearDown(fake.uninstall);
       await _pump(tester, NewAppReleasePage(latest: latest, askPassword: (_) async => 'pw'));
-      await _tapKey(tester, 'release.channel.store');
+      await _pick(tester, 'release.channel', 'store');
       expect(submit(tester).onPressed, isNull);
       await tester.enterText(find.byKey(const ValueKey('release.package_name')), 'com.doubley.nextbrain');
       await _frames(tester, 3);
@@ -567,10 +573,10 @@ String stepText() => tester.widget<Text>(find.byKey(const ValueKey('release.step
 
       // a store channel is Codemagic's: no picker, Codemagic's readiness
       await _tapKey(tester, 'release.platform.android');
-      await _tapKey(tester, 'release.channel.store');
+      await _pick(tester, 'release.channel', 'store');
       expect(find.byKey(const ValueKey('release.executor.runner')), findsNothing);
       expect(submit(tester).onPressed, isNull);
-      await _tapKey(tester, 'release.channel.website');
+      await _pick(tester, 'release.channel', 'website');
 
       await _tapKey(tester, 'release.submit');
       await _frames(tester);

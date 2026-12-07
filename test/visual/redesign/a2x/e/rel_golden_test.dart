@@ -92,14 +92,14 @@ void main() {
       () => sheetFrame(SupConfirmView(
         icon: Icons.lock_outline_rounded,
         danger: true,
-        title: 'تخلي 3.8.0 إصدار إجباري؟',
-        message: 'كل من على أندرويد بإصدار أقدم بيتوقف التطبيق عنده لين يحدّث.',
+        title: 'تجعل 3.8.0 إصدارًا إجباريًا؟',
+        message: 'يتوقف التطبيق عند كل من يستخدم إصدارًا أقدم على أندرويد حتى يحدّث.',
         consequences: const [
-          SupConseq('اللي على إصدار أقدم من 3.8.0 بيتحجبون أول ما يفتحون التطبيق', tone: AppTone.danger),
-          SupConseq('ما يقدرون يأجلون الرسالة، لازم يحدّثون'),
-          SupConseq('الأفضل تسويه بعد آخر حصة في اليوم', tone: AppTone.success),
+          SupConseq('يُحجب ١٨٪ من مستخدمي أندرويد عند أول فتح للتطبيق', tone: AppTone.danger),
+          SupConseq('لا يمكنهم تأجيل الرسالة، وعليهم التحديث'),
+          SupConseq('الأفضل أن تفعله بعد آخر حصة في اليوم', tone: AppTone.success),
         ],
-        confirmLabel: 'إيه، خله إجباري',
+        confirmLabel: 'نعم، اجعله إجباريًا',
         onConfirm: () {},
         onCancel: () {},
       )),
@@ -130,8 +130,8 @@ void main() {
       'rel_pass',
       () => sheetFrame(SupConfirmView(
         icon: Icons.lock_outline_rounded,
-        title: 'أكّد إنه أنت',
-        message: 'البناء والنشر يحتاجون كلمة مرورك، حتى لو كنت داخل.',
+        title: 'أكّد أنه أنت',
+        message: 'يحتاج البناء والنشر إلى كلمة مرورك، حتى وأنت مسجّل الدخول.',
         password: TextEditingController(text: 'secret-pass'),
         consequences: const [
           SupConseq('أندرويد، 3.9.0 (416)', tone: AppTone.info),
@@ -180,11 +180,11 @@ void main() {
       () => sheetFrame(SupConfirmView(
         icon: Icons.undo_rounded,
         danger: true,
-        title: 'ترجع أندرويد عن 3.8.0 (412)؟',
-        message: 'الإصدار 3.8.0 (412) ينسحب من «الأحدث»، ويرجع الإصدار المنشور اللي قبله.',
+        title: 'ترجع في أندرويد عن 3.8.0 (412)؟',
+        message: 'يُسحب الإصدار 3.8.0 (412) من «الأحدث»، ويعود الإصدار المنشور قبله.',
         consequences: const [
-          SupConseq('اللي حدّثوا لـ 3.8.0 يبقون عليه، الرجوع ما يحذف التطبيق من أجهزتهم', tone: AppTone.info),
-          SupConseq('رسالة التحديث ترجع تشير للإصدار السابق', tone: AppTone.info),
+          SupConseq('من حدّث إلى 3.8.0 يبقى عليه، فالرجوع لا يحذف التطبيق من الأجهزة'),
+          SupConseq('تعود رسالة التحديث لتشير إلى الإصدار السابق', tone: AppTone.success),
         ],
         password: TextEditingController(text: 'secret-pass'),
         passwordFirst: false,
