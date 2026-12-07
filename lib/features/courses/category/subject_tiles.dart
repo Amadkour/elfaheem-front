@@ -17,6 +17,7 @@ import 'package:flutter_education_app/design/app_subject_colors.dart' show kSubj
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppDeal, AppJelly;
 import 'package:flutter_education_app/features/courses/category/categories_provider.dart' show CategoryModel;
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon, courseSubjectKeyOf;
+import 'package:flutter_education_app/features/courses/course_filters.dart' show courseCountText;
 
 class SubjectTile extends StatelessWidget {
   const SubjectTile({super.key, required this.name, this.count, this.onTap, this.index = 0, this.toneKey, this.tinted = false});
@@ -208,6 +209,7 @@ class SubjectsCard extends StatelessWidget {
                 tinted: tinted,
                 toneKey: keys[i],
                 name: ar ? (shown[i].nameAr.isNotEmpty ? shown[i].nameAr : shown[i].nameEn) : (shown[i].nameEn.isNotEmpty ? shown[i].nameEn : shown[i].nameAr),
+                count: shown[i].coursesCount == null || shown[i].coursesCount! <= 0 ? null : courseCountText(shown[i].coursesCount!),
                 onTap: () => onOpen(shown[i]),
               ),
             ),

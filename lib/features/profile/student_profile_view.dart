@@ -7,8 +7,8 @@
 //                 @username pills, "عدّل", and (wide only) three quick figures
 //   org           the "join your university" card: prominent over the shortcuts, or a slim row after them
 //   shortcuts     four tinted cards riding up over the hero (grades, wallet, payments, favourites), dealt in (M5)
-//   groups        five titled cards of rows (my learning, messages, settings, account, help), two balanced columns
-//                 from 900 px; every row is visible (no folded "advanced" card)
+//   categories    the five groups of rows (my learning, messages, settings, account, help) as a list of category rows
+//                 (D-2220); a row opens its rows on a page of their own, inside the tab
 //   exits         sign out and delete the account, two quiet pill buttons centred at the end
 library;
 
@@ -20,6 +20,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/design/app_settings_drill.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 
 /// One shortcut card: its accent, icon, title and one line.
@@ -161,7 +162,8 @@ class StudentProfileView extends StatelessWidget {
     required this.shortcuts,
     this.org,
     this.orgProminent = false,
-    required this.groups,
+    required this.categories,
+    this.onOpenCategory,
     this.exits = const [],
     this.footer,
     this.extra,
@@ -174,8 +176,12 @@ class StudentProfileView extends StatelessWidget {
   final Widget? org;
   final bool orgProminent;
 
-  /// The titled cards with their weight (their row count), balanced into two columns from 900 px.
-  final List<(int, Widget)> groups;
+  /// The category rows (`AppSettingsGroup.id` / `section` / `featureKey`); on 900 px and up the list stays one column
+  /// of reading width under the hero.
+  final List<AppSettingsGroup> categories;
+
+  /// Opens a category; null = [openSettingsCategory] (pushes `/more/<id>` in the current tab).
+  final void Function(AppSettingsGroup)? onOpenCategory;
   final List<Widget> exits;
 
   /// Under the cards: the version line.
@@ -192,25 +198,16 @@ class StudentProfileView extends StatelessWidget {
       if (shown.isNotEmpty) _ShortcutGrid(items: shown),
       const SizedBox(height: AppSpace.md),
       if (org != null && !orgProminent) ...[org!, const SizedBox(height: AppSpace.md)],
-      LayoutBuilder(builder: (context, box) {
-        Widget column(List<Widget> items) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final (i, w) in items.indexed) ...[if (i > 0) const SizedBox(height: AppSpace.md), w],
-            ]);
-        if (box.maxWidth < _twoFrom) return column([for (final g in groups) g.$2]);
-        // each group goes to the shorter column; its head is worth about a row and a half
-        final cols = [<Widget>[], <Widget>[]];
-        final heights = [0.0, 0.0];
-        for (final g in groups) {
-          final k = heights[1] < heights[0] ? 1 : 0;
-          cols[k].add(g.$2);
-          heights[k] += 1.5 + g.$1;
-        }
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: column(cols[0])),
-          const SizedBox(width: AppSpace.md),
-          Expanded(child: column(cols[1])),
-        ]);
-      }),
+      Align(
+        alignment: AlignmentDirectional.topStart,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: AppWidth.reading.max),
+          child: AppSettingsCategoryList(
+            groups: categories,
+            onOpen: onOpenCategory ?? (g) => openSettingsCategory(context, g),
+          ),
+        ),
+      ),
       // the shelf and the recommendations come after the settings
       ?extra,
       if (exits.isNotEmpty) ...[
@@ -220,8 +217,6 @@ class StudentProfileView extends StatelessWidget {
       if (footer != null) ...[const SizedBox(height: AppSpace.lg), footer!],
     ]);
   }
-
-  static const double _twoFrom = 900;
 }
 
 /// The shortcut cards: two per row on a phone, four from 700 px.

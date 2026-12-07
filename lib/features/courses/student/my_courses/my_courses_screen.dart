@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_education_app/features/home/student/home_provider.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
@@ -216,10 +217,10 @@ class MyCoursesHead extends StatelessWidget {
       kicker: 'sa_my_kicker'.tr,
       title: title,
       stats: [
-        AppHeroStat(icon: Icons.menu_book_rounded, value: '$going', label: 'sa_my_stat_going'.tr),
-        AppHeroStat(icon: Icons.check_rounded, value: '${p.completedCount}', label: 'sa_my_stat_done'.tr),
-        AppHeroStat(icon: Icons.bar_chart_rounded, value: '$avg%', label: 'sa_my_stat_avg'.tr),
-        if (today != null) AppHeroStat(icon: Icons.sensors_rounded, value: '$today', label: 'sa_stat_today'.tr),
+        AppHeroStat(icon: Icons.menu_book_rounded, value: appNumber(going), label: 'sa_my_stat_going'.tr),
+        AppHeroStat(icon: Icons.check_rounded, value: appNumber(p.completedCount), label: 'sa_my_stat_done'.tr),
+        AppHeroStat(icon: Icons.bar_chart_rounded, value: appPercent(avg), label: 'sa_my_stat_avg'.tr),
+        if (today != null) AppHeroStat(icon: Icons.sensors_rounded, value: appNumber(today), label: 'sa_stat_today'.tr),
       ],
       trailing: onBrowse == null
           ? null
@@ -269,8 +270,8 @@ class MyCoursesContinueCard extends StatelessWidget {
     final total = course.materialsTotal > 0 ? course.materialsTotal : course.sessionsCount;
     final at = (course.materialsCompleted + 1).clamp(1, total < 1 ? 1 : total);
     final line = total > 0
-        ? 'sa_my_lesson_of'.tr.replaceAll('{n}', '$at').replaceAll('{t}', '$total')
-        : 'sa_my_progress_line'.tr.replaceAll('{n}', '${course.progress}');
+        ? 'sa_my_lesson_of'.tr.replaceAll('{n}', appNumber(at)).replaceAll('{t}', appNumber(total))
+        : 'sa_my_progress_line'.tr.replaceAll('{n}', appNumber(course.progress));
     final head = next == null || next.isEmpty ? title : '${_subjectOf(title)}: $next';
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text('sa_home_cont_card'.tr, style: AppType.label(context).copyWith(color: s.tone.ink, fontWeight: FontWeight.w700)),

@@ -16,6 +16,7 @@
 // Layout test: test/ui/app_language_switch_layout_test.dart.
 library;
 
+import 'app_settings_drill.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -148,7 +149,7 @@ class AppLanguageSegmented extends StatelessWidget {
 }
 
 /// The "Language" row of a settings / More / Profile page: the segmented switch right in the row.
-class AppLanguageTile extends StatelessWidget implements AppSettingsSearchable {
+class AppLanguageTile extends StatelessWidget implements AppSettingsSearchable, AppSettingsVisibility {
   const AppLanguageTile({super.key, this.color});
 
   /// Icon colour; default the primary.
@@ -156,6 +157,9 @@ class AppLanguageTile extends StatelessWidget implements AppSettingsSearchable {
 
   @override
   String get searchText => '${'app_language'.tr} language arabic english لغة اللغة عربي انجليزي';
+
+  @override
+  bool get visibleNow => !AppConfig.disableList.contains('profile.change_language');
 
   @override
   Widget build(BuildContext context) {

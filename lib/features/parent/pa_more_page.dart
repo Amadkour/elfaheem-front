@@ -19,6 +19,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_language_switch.dart' show AppLanguageTile;
 import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/design/calendar_entry.dart';
+import 'package:flutter_education_app/design/app_settings_drill.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/calendar/calendar_meeting.dart' show startQuickMeeting;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
@@ -204,14 +205,40 @@ class _ParentMorePageState extends State<ParentMorePage> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = context.watch<ProfileProvider>();
-    return AppSettingsPage(
+    // the settings rows are rebuilt on their own page, so the dark-mode switch follows its provider there
+    List<Widget> settingsRows(BuildContext cx) {
+      final p = cx.watch<ProfileProvider>();
+      return [
+            const AppLanguageTile(),
+            const DisplaySettingsTile(),
+            if (GetAppTile.available) const GetAppTile(), // web: the store / installer for this device
+            const AppAssistantOpenTile(),
+            const AppAssistantBubbleTile(),
+            AppSettingsTile(
+              icon: Icons.dark_mode_rounded,
+              color: c.textDark,
+              label: 'dark_mode'.tr,
+              trailing: AppSwitch(value: p.darkMode, onChanged: (b) async => await p.changeMode(b), semanticLabel: 'dark_mode'.tr),
+            ),
+            AppSettingsTile(
+              icon: Icons.support_agent_rounded,
+              color: c.primary,
+              label: 'complaints_and_support'.tr,
+              onTap: () => _push(const ComplaintsHubPage()), // D-086: New complaint + My complaints
+            ),
+          ];
+    }
+
+    final page = AppSettingsPage(
       searchHint: 'v8_more_search_parent'.tr,
-      columns: true,
+      drill: true,
       bleedHeader: _bleed(context, p),
       header: _kids(context),
       groups: [
         AppSettingsGroup(
+          id: 'account',
           title: 'account'.tr,
+          subtitle: 'more_cat_account_sub'.tr,
           icon: Icons.account_circle_rounded,
           children: [
             const CertVerifyEntryTile(),
@@ -238,29 +265,15 @@ class _ParentMorePageState extends State<ParentMorePage> {
           ],
         ),
         AppSettingsGroup(
+          id: 'settings',
+          section: 1,
           title: 'settings'.tr,
+          subtitle: 'more_cat_settings_sub'.tr,
           icon: Icons.settings_rounded,
-          children: [
-            const AppLanguageTile(),
-            const DisplaySettingsTile(),
-            if (GetAppTile.available) const GetAppTile(), // web: the store / installer for this device
-            const AppAssistantOpenTile(),
-            const AppAssistantBubbleTile(),
-            AppSettingsTile(
-              icon: Icons.dark_mode_rounded,
-              color: c.textDark,
-              label: 'dark_mode'.tr,
-              trailing: AppSwitch(value: p.darkMode, onChanged: (b) async => await p.changeMode(b), semanticLabel: 'dark_mode'.tr),
-            ),
-            AppSettingsTile(
-              icon: Icons.support_agent_rounded,
-              color: c.primary,
-              label: 'complaints_and_support'.tr,
-              onTap: () => _push(const ComplaintsHubPage()), // D-086: New complaint + My complaints
-            ),
-          ],
+          childrenBuilder: settingsRows,
+          children: settingsRows(context),
         ),
-        legalSettingsGroup(context), // privacy policy · terms of service (D-308)
+        legalSettingsGroup(context).copyWith(id: 'legal', section: 1, subtitle: 'more_cat_legal_sub'.tr), // privacy policy · terms of service (D-308)
         AppSettingsGroup(
           title: 'exit'.tr,
           icon: DirIcons.exitToApp,
@@ -297,6 +310,7 @@ class _ParentMorePageState extends State<ParentMorePage> {
         ),
       ],
     );
+    return AppMoreCategoryHost(groups: () => page.groups, child: page);
   }
 }
 

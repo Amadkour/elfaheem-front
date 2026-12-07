@@ -43,7 +43,7 @@ function approx(n: unknown): string {
   const mag = Math.pow(10, Math.floor(Math.log10(n)) - (n >= 100 ? 1 : 0));
   return fmt.format(Math.floor(n / mag) * mag) + '+';
 }
-const statKeys = ['students', 'teachers', 'courses'] as const;
+const statKeys = ['students', 'teachers', 'hours', 'rating'] as const;
 const hasBakedStats = !!stats && statKeys.some((k) => approx(stats[k]));
 
 // Static reviews (src/content/testimonials.json, real and permitted only); /highlights adds the live ones.
@@ -103,7 +103,7 @@ const week = [
 
 // the helper's face (the reference's Bot), drawn over the brand-coloured disc of .pp-bot
 const bot =
-  '<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="14" cy="17" rx="4.2" ry="5" fill="#fff"/><ellipse cx="26" cy="17" rx="4.2" ry="5" fill="#fff"/><circle cx="14.8" cy="18" r="2.2" fill="#0d2328"/><circle cx="26.8" cy="18" r="2.2" fill="#0d2328"/><path d="M13 26c3.6 3.4 10.4 3.4 14 0" fill="none" stroke="#0d2328" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  '<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse class="pp-bot-eye pp-bot-eye--l" cx="14" cy="17" rx="4.2" ry="5" fill="var(--k-white)"/><ellipse class="pp-bot-eye pp-bot-eye--r" cx="26" cy="17" rx="4.2" ry="5" fill="var(--k-white)"/><path class="pp-bot-wink" d="M22 18c1.2-2 2.8-2 4-2s2.8 0 4 2" fill="none" stroke="var(--k-white)" stroke-width="2.2" stroke-linecap="round"/><g class="pp-bot-pupils"><circle class="pp-bot-p--l" cx="14.8" cy="18" r="2.2" fill="var(--k-ink)"/><circle class="pp-bot-p--r" cx="26.8" cy="18" r="2.2" fill="var(--k-ink)"/></g><path d="M13 26c3.6 3.4 10.4 3.4 14 0" fill="none" stroke="var(--k-ink)" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
 const dictForScript = {
   courses: t.courses,
@@ -112,6 +112,8 @@ const dictForScript = {
   demand: { waiting: t.demand.waiting, booked: t.demand.booked, groups: t.demand.groups },
   teachers: t.teachers,
   result: t.find.result,
+  years: t.yearsExp,
+  view: t.viewCourse,
 };
 ---
 
@@ -276,6 +278,10 @@ const dictForScript = {
               )
             }
             <form id={isAll ? undefined : 'book'} class="pp-card pp-pick" aria-label={v.cta} onsubmit="return false" hidden={isTeacher || isAll}>
+              <div class="pp-pick__grp" id="pp-stages-wrap" hidden>
+                <span id="pp-stages-l" class="pp-pick__l">{t.stageLabel}</span>
+                <div role="radiogroup" aria-labelledby="pp-stages-l" class="pp-chips" id="pp-stages"></div>
+              </div>
               <div class="pp-pick__grp" id="pp-chips-wrap" hidden>
                 <span id="pp-chips-l" class="pp-pick__l">{v.pickLabel}</span>
                 <div role="radiogroup" aria-labelledby="pp-chips-l" class="pp-chips" id="pp-chips"></div>
@@ -302,6 +308,7 @@ const dictForScript = {
                     </button>
                   </div>
                   <div class="pp-res__subj" id="pp-res-subj" />
+                  <ul class="pp-crows" id="pp-res-rows" hidden />
                   <a class="pp-res__all" id="pp-res-all" href={exploreHref}>
                     {t.browseAll}
                   </a>
@@ -362,12 +369,12 @@ const dictForScript = {
                           <path class="pp-s-todo" d="M168 44 C 146 44, 144 100, 124 100 C 114 100, 112 76, 104 70 C 80 52, 40 50, 14 64" />
                           <circle cx="340" cy="64" r="10" class="pp-f-primary" />
                           <circle cx="212" cy="100" r="12" class="pp-f-primary" />
-                          <path d="m206 100 4 4 8-8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                          <path d="m206 100 4 4 8-8" fill="none" stroke="var(--k-white)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
                           <circle cx="168" cy="44" r="30" class="pp-f-warm" opacity="0.2" />
                           <circle cx="168" cy="44" r="20" class="pp-f-warm" />
                           <path d="M163 35v18l13-9z" class="pp-f-ink" />
-                          <circle cx="124" cy="100" r="11" fill="#fff" class="pp-s-soft" stroke-width="3" />
-                          <circle cx="14" cy="64" r="12" fill="#fff" class="pp-s-partner" stroke-width="3" />
+                          <circle cx="124" cy="100" r="11" fill="var(--k-white)" class="pp-s-soft" stroke-width="3" />
+                          <circle cx="14" cy="64" r="12" fill="var(--k-white)" class="pp-s-partner" stroke-width="3" />
                         </svg>
                       </div>
                       <span class="pp-phone__lib">{t.library}</span>
@@ -503,15 +510,15 @@ const dictForScript = {
                   <path class="pp-s-done" stroke-width="5" d="M620 80 C 570 40, 520 40, 470 80 S 380 130, 330 90 S 250 30, 200 70" />
                   <path class="pp-s-todo pp-marchp" stroke-width="5" stroke-dasharray="1 11" d="M200 70 C 160 100, 120 120, 70 95 S 30 60, 20 70" />
                   <circle cx="620" cy="80" r="14" class="pp-f-primary" />
-                  <path d="m613 80 5 5 9-9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="m613 80 5 5 9-9" fill="none" stroke="var(--k-white)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
                   <circle cx="470" cy="80" r="14" class="pp-f-primary" />
-                  <path d="m463 80 5 5 9-9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="m463 80 5 5 9-9" fill="none" stroke="var(--k-white)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
                   <rect x="318" y="78" width="24" height="24" rx="6" transform="rotate(45 330 90)" class="pp-f-tint pp-s-primary" stroke-width="3" />
                   <circle class="pp-pulse pp-f-warm" cx="200" cy="70" r="36" opacity=".2" />
                   <circle cx="200" cy="70" r="24" class="pp-f-warm" />
                   <path d="M194 59v22l16-11z" class="pp-f-ink" />
-                  <circle cx="70" cy="95" r="13" fill="#fff" class="pp-s-soft" stroke-width="3" />
-                  <circle cx="20" cy="70" r="15" fill="#fff" class="pp-s-partner" stroke-width="3" />
+                  <circle cx="70" cy="95" r="13" fill="var(--k-white)" class="pp-s-soft" stroke-width="3" />
+                  <circle cx="20" cy="70" r="15" fill="var(--k-white)" class="pp-s-partner" stroke-width="3" />
                   <text x="200" y="128" text-anchor="middle" class="pp-here">
                     {t.bento.path.here}
                   </text>
@@ -856,6 +863,7 @@ const dictForScript = {
               ))
             }
           </ul>
+          <ul class="pp-tcards" id="pp-tcards" hidden></ul>
         </div>
       </section>
       )}

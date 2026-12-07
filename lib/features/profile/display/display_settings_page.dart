@@ -14,6 +14,7 @@
 // can pump it without the singleton.
 library;
 
+import '../../../design/app_settings_drill.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
@@ -28,9 +29,12 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale, AppReveal, appAnimationsOffForAll;
 
 /// The settings entry (put it next to "Language").
-class DisplaySettingsTile extends StatelessWidget {
+class DisplaySettingsTile extends StatelessWidget implements AppSettingsVisibility {
   const DisplaySettingsTile({super.key, this.color});
   final Color? color;
+
+  @override
+  bool get visibleNow => !AppConfig.disableList.contains('profile.display');
 
   @override
   Widget build(BuildContext context) => AppSettingsTile(

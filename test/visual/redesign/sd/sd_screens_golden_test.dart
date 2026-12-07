@@ -88,34 +88,34 @@ void main() {
               onTap: () {},
             ),
             orgProminent: state == OrgMoreState.none,
-            groups: [
-              (7, SdMoreGroup(id: 'learning', title: sdT('تعلّمي', 'My learning'), subtitle: sdT('ملفك وبياناتك الدراسية وتنزيلاتك ومكافآتك', 'Your profile, study details, downloads and rewards'), icon: Icons.auto_stories_outlined, accent: AppAccent.sky, rows: [
+            categories: [
+              AppSettingsGroup(id: 'learning', section: 0, title: sdT('تعلّمي', 'My learning'), subtitle: sdT('ملفك وبياناتك الدراسية وتنزيلاتك ومكافآتك', 'Your profile, study details, downloads and rewards'), icon: Icons.auto_stories_outlined, children: [
                 _row(Icons.public_rounded, 'ملفي العام', 'My public profile'),
                 _row(Icons.school_outlined, 'بياناتي الدراسية', 'Study details'),
                 _row(Icons.download_rounded, 'التحميلات', 'Downloads', subAr: '١٢ درساً على جهازك', subEn: '12 lessons on this device'),
                 _row(Icons.card_giftcard_rounded, 'مكافآتي', 'My rewards'),
-              ])),
-              (3, SdMoreGroup(id: 'talk', title: sdT('التواصل والمواعيد', 'Messages and schedule'), subtitle: sdT('محادثاتك وتقويمك وربط وليّ أمرك', 'Your conversations, calendar and parent link'), icon: Icons.forum_outlined, accent: AppAccent.grape, rows: [
+              ]),
+              AppSettingsGroup(id: 'talk', section: 0, title: sdT('التواصل والمواعيد', 'Messages and schedule'), subtitle: sdT('محادثاتك وتقويمك وربط وليّ أمرك', 'Your conversations, calendar and parent link'), icon: Icons.forum_outlined, children: [
                 _row(Icons.chat_bubble_outline_rounded, 'الرسائل', 'Messages'),
                 _row(Icons.calendar_month_outlined, 'التقويم', 'Calendar'),
                 _row(Icons.link_rounded, 'ربط وليّ الأمر', 'Link a parent'),
-              ])),
-              (8, SdMoreGroup(id: 'prefs', title: sdT('الإعدادات', 'Settings'), subtitle: sdT('الإشعارات والمظهر واللغة والمساعد', 'Notifications, appearance, language and the assistant'), icon: Icons.tune_rounded, accent: AppAccent.sun, rows: [
+              ]),
+              AppSettingsGroup(id: 'prefs', section: 1, title: sdT('الإعدادات', 'Settings'), subtitle: sdT('الإشعارات والمظهر واللغة والمساعد', 'Notifications, appearance, language and the assistant'), icon: Icons.tune_rounded, children: [
                 _row(Icons.notifications_none_rounded, 'الإشعارات', 'Notifications'),
                 _row(Icons.translate_rounded, 'اللغة', 'Language'),
                 _row(Icons.dark_mode_outlined, 'الوضع الداكن', 'Dark mode'),
                 _row(Icons.text_fields_rounded, 'العرض والقراءة', 'Display and reading'),
-              ])),
-              (4, SdMoreGroup(id: 'security', title: sdT('الحساب والأمان', 'Account and security'), subtitle: sdT('كلمة المرور وحماية الدخول وحساباتك', 'Your password, sign-in protection and accounts'), icon: Icons.shield_outlined, accent: AppAccent.mint, rows: [
+              ]),
+              AppSettingsGroup(id: 'security', section: 1, title: sdT('الحساب والأمان', 'Account and security'), subtitle: sdT('كلمة المرور وحماية الدخول وحساباتك', 'Your password, sign-in protection and accounts'), icon: Icons.shield_outlined, children: [
                 _row(Icons.verified_user_outlined, 'تغيير كلمة المرور', 'Change password'),
                 _row(Icons.phonelink_lock_outlined, 'التحقق بخطوتين', 'Two-step sign-in'),
-              ])),
-              (7, SdMoreGroup(id: 'help', title: sdT('المساعدة والسياسات', 'Help and policies'), subtitle: sdT('الدعم والسياسات وبياناتك', 'Support, policies and your data'), icon: Icons.help_outline_rounded, accent: AppAccent.pink, rows: [
+              ]),
+              AppSettingsGroup(id: 'help', section: 2, title: sdT('المساعدة والسياسات', 'Help and policies'), subtitle: sdT('الدعم والسياسات وبياناتك', 'Support, policies and your data'), icon: Icons.help_outline_rounded, children: [
                 _row(Icons.support_agent_rounded, 'الشكاوى والدعم', 'Complaints and support'),
                 _row(Icons.gavel_rounded, 'شروط الخدمة', 'Terms of service'),
                 _row(Icons.privacy_tip_outlined, 'سياسة الخصوصية', 'Privacy policy'),
                 _row(Icons.info_outline_rounded, 'عن التطبيق', 'About'),
-              ])),
+              ]),
             ],
             exits: [
               AppButton.secondary(label: sdT('تسجيل الخروج', 'Sign out'), icon: Icons.logout_rounded, size: AppButtonSize.sm, onPressed: () {}),

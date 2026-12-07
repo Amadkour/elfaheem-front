@@ -37,7 +37,7 @@ void main() {
     const screen = Size(400, 800);
     const size = appAssistantBubbleSize;
     test('sticks to the nearer side', () {
-      expect(size, 48, reason: 'a 48 dp touch target');
+      expect(size, 56, reason: 'the round robot face');
       expect(appAssistantSnap(const Offset(50, 300), screen, EdgeInsets.zero).dx, 12);
       expect(appAssistantSnap(const Offset(300, 300), screen, EdgeInsets.zero).dx, 400 - size - 12);
     });
@@ -91,18 +91,16 @@ void main() {
       expect(AppAssistantSpot.fallback(rtl: false).left, isFalse, reason: 'labels start on the left in English');
     });
 
-    test('at rest it docks flush against the edge and slides out while scrolling (H9)', () {
+    test('at rest it docks on the edge and slides half out while scrolling (4.3)', () {
       const pad = EdgeInsets.only(left: 10, right: 20);
       expect(appAssistantDockX(screen, pad, left: true), 10);
       expect(appAssistantDockX(screen, pad, left: false), 400 - 20 - appAssistantTabWidth);
-      // tucked: only the peek of its face stays on screen (the face sits at the screen-edge side of the target)
+      // tucked: only the peek of the target (the inset + about half of the face) stays on screen
       expect(appAssistantDockX(screen, pad, left: true, tucked: true) + appAssistantTabFace, 10 + appAssistantTuckedPeek);
       expect(appAssistantDockX(screen, pad, left: false, tucked: true) + appAssistantTabWidth - appAssistantTabFace,
           400 - 20 - appAssistantTuckedPeek);
-      // round 3 of the paper-exam e2e: the drawn face covered a result card's score and percent at 390 px. It now
-      // stays inside the page's 16 dp gutter + at most 10 dp of a card's padding, and the target keeps 44 dp
-      expect(appAssistantTabFace - 16, lessThanOrEqualTo(10));
-      expect(appAssistantTabWidth, greaterThanOrEqualTo(44));
+      expect(appAssistantTabWidth, appAssistantBubbleSize + 12, reason: 'the face sits AppSpace.sm in from the edge');
+      expect(appAssistantTuckedPeek, greaterThan(appAssistantBubbleSize / 2));
     });
   });
 

@@ -212,7 +212,16 @@ class _TermsScreenState extends State<TermsScreen> {
           showBack: Navigator.of(context).canPop(), // the public /terms and /privacy links open with nothing behind them
           actions: canAsk && doc != null ? [AskAboutPageAction(onTap: _ask)] : null,
         ),
-        child: SafeArea(child: SaHeroPage(area: AppArea.me, kicker: 'sa_legal_kicker'.tr, title: title, child: _body(p, canAsk))),
+        child: SafeArea(
+          child: SaHeroPage(
+            area: AppArea.me,
+            // the design's head: when it was last updated, the short name, the plain line under it
+            kicker: (doc?.meta?.lastUpdated ?? '').isNotEmpty ? '${'legal_effective'.tr} ${doc!.meta!.lastUpdated}' : 'sa_legal_kicker'.tr,
+            title: (_privacy ? 'sa_legal_privacy' : 'sa_legal_terms').tr,
+            subtitle: doc == null ? null : (doc.intro.isNotEmpty ? doc.intro : (_privacy ? 'privacy_intro'.tr : 'terms_intro'.tr)),
+            child: _body(p, canAsk),
+          ),
+        ),
       ),
     );
   }
@@ -268,14 +277,11 @@ class _TermsScreenState extends State<TermsScreen> {
     final updated = meta?.lastUpdated ?? '';
     final version = meta?.version ?? '';
     final minutes = readingMinutes([for (final s in sections) '${s.title} ${s.body}']);
-    final intro = terms.intro.isNotEmpty ? terms.intro : (_privacy ? 'privacy_intro'.tr : 'terms_intro'.tr);
 
     // redesign (S-A2): the intro and the facts in one quiet block under the segment
     final head = ParentComponent(
       featureKey: 'terms.header',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(intro, style: AppType.body(context).copyWith(color: c.textMedium)),
-        AppSpace.gapSm,
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           if (updated.isNotEmpty) ReadingMetaPill(icon: Icons.update_rounded, label: '${'legal_effective'.tr} $updated'),
           if (version.isNotEmpty) ReadingMetaPill(icon: Icons.tag_rounded, label: '${'about_version'.tr} $version'),

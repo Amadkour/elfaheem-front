@@ -15,6 +15,7 @@
 //                   the home's courses)
 library;
 
+import '../../design/app_settings_drill.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -730,13 +731,16 @@ class _HowRewardsWorkState extends State<HowRewardsWork> {
 }
 
 /// The Profile row "My rewards", with the count of my new coupons.
-class MyRewardsTile extends StatelessWidget implements AppSettingsSearchable {
+class MyRewardsTile extends StatelessWidget implements AppSettingsSearchable, AppSettingsVisibility {
   const MyRewardsTile({super.key, required this.onOpen});
 
   final VoidCallback onOpen;
 
   @override
   String get searchText => '${t('مكافآتي', 'My rewards')} rewards coupons discount invite referral مكافآت قسائم خصم دعوة';
+
+  @override
+  bool get visibleNow => !(GuestState.active || ViewAsState.active || rewardsOff());
 
   @override
   Widget build(BuildContext context) {

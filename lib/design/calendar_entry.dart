@@ -8,6 +8,7 @@
 // Both hide behind the kill switch `calendar.entry`. Layout test: test/ui/app_refresh_layout_test.dart.
 library;
 
+import 'app_settings_drill.dart';
 import 'package:flutter/material.dart';
 
 import '../config/app_config.dart';
@@ -61,11 +62,14 @@ class CalendarEntryIcon extends StatelessWidget {
 }
 
 /// The Messages row of every role's profile / More page, with the unread count of the attention feed (D-374).
-class ChatEntryTile extends StatelessWidget implements AppSettingsSearchable {
+class ChatEntryTile extends StatelessWidget implements AppSettingsSearchable, AppSettingsVisibility {
   const ChatEntryTile({super.key});
 
   @override
   String get searchText => '${'chat_title'.tr} messages chat رسائل محادثة';
+
+  @override
+  bool get visibleNow => !AppConfig.disableList.contains(chatEntryFeatureKey);
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -83,11 +87,14 @@ class ChatEntryTile extends StatelessWidget implements AppSettingsSearchable {
       );
 }
 
-class CalendarEntryTile extends StatelessWidget implements AppSettingsSearchable {
+class CalendarEntryTile extends StatelessWidget implements AppSettingsSearchable, AppSettingsVisibility {
   const CalendarEntryTile({super.key});
 
   @override
   String get searchText => 'my_calendar'.tr;
+
+  @override
+  bool get visibleNow => !AppConfig.disableList.contains(calendarEntryFeatureKey);
 
   @override
   Widget build(BuildContext context) => AppSettingsTile(

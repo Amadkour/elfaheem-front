@@ -17,6 +17,7 @@
 // Every edit is a NEW item; the original stays unless the person picks "Replace the original".
 library;
 
+import '../../design/app_settings_drill.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
@@ -49,12 +50,15 @@ const recordsJobPoll = Duration(seconds: 6);
 const recordsJobPollLive = Duration(seconds: 30);
 
 /// My profile › Records.
-class RecordsSettingsTile extends StatelessWidget implements AppSettingsSearchable {
+class RecordsSettingsTile extends StatelessWidget implements AppSettingsSearchable, AppSettingsVisibility {
   const RecordsSettingsTile({super.key, required this.onOpen});
   final VoidCallback onOpen;
 
   @override
   String get searchText => '${t('التسجيلات', 'Records')} records recordings meetings video تسجيلات اجتماعات فيديو';
+
+  @override
+  bool get visibleNow => !(GuestState.active || ViewAsState.active || AppConfig.disableList.contains(kRecordsFeatureKey));
 
   @override
   Widget build(BuildContext context) {

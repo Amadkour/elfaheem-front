@@ -30,7 +30,7 @@
   border-radius: inherit;
   padding: 1px;
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.6), color-mix(in srgb, var(--gold-soft) 30%, transparent) 45%, rgba(255, 255, 255, 0.08));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask: linear-gradient(var(--k-black) 0 0) content-box, linear-gradient(var(--k-black) 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
@@ -97,7 +97,7 @@ a.pc:hover {
   background: color-mix(in srgb, var(--surface) 92%, var(--primary));
 }
 a.pc:focus-visible {
-  outline-color: #fff;
+  outline-color: var(--k-white);
 }
 .pc__cover {
   flex: none;
@@ -360,7 +360,7 @@ a.pc:focus-visible {
   align-items: center;
   justify-content: center;
   background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-  color: #fff;
+  color: var(--k-white);
   font-weight: 700;
   font-size: 0.95rem;
   text-transform: uppercase;

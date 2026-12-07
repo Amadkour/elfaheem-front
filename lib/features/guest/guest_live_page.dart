@@ -29,12 +29,15 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/auth/auth_widgets.dart' show AuthOtpBox;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -712,8 +715,6 @@ class _SessionCardState extends State<_SessionCard> {
                 : AppStatusBadge(label: 'guest_live_badge_waiting'.tr, tone: AppTone.warning, icon: Icons.schedule_rounded);
             final tags = [
               if (!roomy) state,
-              if (info.isMeeting)
-                AppStatusBadge(key: const ValueKey('guest_live.meeting'), label: t('اجتماع', 'Meeting'), tone: AppTone.info, dense: true),
               if (info.recurring)
                 AppStatusBadge(key: const ValueKey('guest_live.recurring'), label: 'guest_live_recurring'.tr, tone: AppTone.info, dense: true),
             ];
@@ -803,20 +804,11 @@ class _SessionCardState extends State<_SessionCard> {
               key: const ValueKey('guest_live.pin'),
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AppField(
+                GuestPinBoxes(
                   controller: _pin,
                   label: 'sa_gl_code'.tr,
-                  hint: liveTr('guest_live_pin_hint', kind),
-                  keyboard: TextInputType.number,
-                  ltr: true,
-                  onChanged: (v) {
-                    var d = v.replaceAll(RegExp(r'[^0-9]'), '');
-                    if (d.length > 8) d = d.substring(0, 8);
-                    if (d != v) {
-                      _pin.value = TextEditingValue(text: d, selection: TextSelection.collapsed(offset: d.length));
-                    }
-                    widget.onPinChanged?.call(d);
-                  },
+                  error: widget.pinError,
+                  onChanged: widget.onPinChanged,
                 ),
                 if (widget.pinError)
                   Padding(
@@ -1043,4 +1035,107 @@ class _ShakeState extends State<_Shake> with SingleTickerProviderStateMixin {
         },
         child: widget.child,
       );
+}
+
+/// The meeting code as separate boxes (the design's four) over one invisible field: the number pad types into it,
+/// the boxes show it. Four boxes; a longer code (up to eight digits) grows the row. Left to right in both languages.
+class GuestPinBoxes extends StatefulWidget {
+  const GuestPinBoxes({super.key, required this.controller, required this.label, this.error = false, this.onChanged});
+
+  final TextEditingController controller;
+  final String label;
+  final bool error;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  State<GuestPinBoxes> createState() => _GuestPinBoxesState();
+}
+
+class _GuestPinBoxesState extends State<GuestPinBoxes> {
+  final FocusNode _focus = FocusNode(debugLabel: 'guest_live.pin_field');
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_focusChanged);
+  }
+
+  void _focusChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _focus.removeListener(_focusChanged);
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _changed(String v) => widget.onChanged?.call(v);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.sm),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        AppFieldLabel(widget.label),
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Semantics(
+            label: widget.label,
+            textField: true,
+            child: Stack(alignment: Alignment.center, children: [
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: widget.controller,
+                builder: (context, v, _) {
+                  final len = v.text.length;
+                  final n = len < 4 ? 4 : (len < 8 && _focus.hasFocus ? len + 1 : len);
+                  return Row(children: [
+                    for (var i = 0; i < n; i++) ...[
+                      if (i > 0) const SizedBox(width: AppSpace.xs),
+                      Expanded(
+                        child: AuthOtpBox(
+                          height: AppTouch.primary,
+                          error: widget.error,
+                          filled: i < len,
+                          focused: _focus.hasFocus && i == len,
+                          child: Center(
+                            child: i < len
+                                ? Text(appDigits(v.text[i]), style: AuthOtpBox.digitStyle(context))
+                                : (_focus.hasFocus && i == len ? const _PinCaret() : null),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ]);
+                },
+              ),
+              Positioned.fill(
+                child: Opacity(
+                  opacity: 0,
+                  child: TextField(
+                    controller: widget.controller,
+                    focusNode: _focus,
+                    keyboardType: TextInputType.number,
+                    showCursor: false,
+                    enableInteractiveSelection: false,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
+                    decoration: const InputDecoration(counterText: '', border: InputBorder.none),
+                    onChanged: _changed,
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _PinCaret extends StatelessWidget {
+  const _PinCaret();
+
+  @override
+  Widget build(BuildContext context) => Container(width: AppBorder.focus, height: AppIconSize.md, color: appFieldFocusInk(context));
 }

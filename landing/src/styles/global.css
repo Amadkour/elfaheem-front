@@ -247,10 +247,10 @@ p {
 }
 .sentence select option {
   color: var(--on-gold);
-  background: #fff;
+  background: var(--k-white);
 }
 .sentence select:focus-visible {
-  outline: 3px solid #fff;
+  outline: 3px solid var(--k-white);
   outline-offset: 2px;
 }
 .sentence [hidden] {

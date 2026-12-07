@@ -22,6 +22,7 @@ import 'package:flutter_education_app/design/app_kit.dart'
     show AppAreaScope, AppHeroSurface, AppSpace, AppType, AppDashSize;
 import 'package:flutter_education_app/design/app_language_switch.dart' show AppLanguageTile;
 import 'package:flutter_education_app/design/app_settings.dart';
+import 'package:flutter_education_app/design/app_settings_drill.dart';
 import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/design/calendar_entry.dart';
 import 'package:flutter_education_app/design/context_switcher.dart'
@@ -72,7 +73,8 @@ class _AdminMorePageState extends State<AdminMorePage> {
 
     // AppSettingsPage: grouped cards, and a search field once the services push the page past 8 tiles
     final superAdmin = context.read<MyAuthProvider>().currentUser?.role == 'super-admin';
-    return AppSettingsPage(
+    final page = AppSettingsPage(
+      drill: true,
       searchHint: widget.showServices ? (superAdmin ? 'v8_more_search_super'.tr : 'v8_more_search_admin'.tr) : null,
       bleedHeader: widget.showServices ? _MoreHero(name: p.name, imageUrl: p.imageUrl) : null,
       header: widget.showServices
@@ -89,27 +91,56 @@ class _AdminMorePageState extends State<AdminMorePage> {
         // ── Service groups (phone only) ──────────────────────────────────
         for (final g in groups)
           AppSettingsGroup(
+            id: g.id,
             title: g.titleKey.tr,
-            subtitle: g.badgeTotal > 0 ? 'a1_n_waiting'.tr.replaceAll('{n}', '${g.badgeTotal}') : g.subtitleKey.tr,
+            subtitle: g.subtitleKey.tr,
+            badge: g.badgeTotal,
             icon: g.icon,
             children: [for (final s in g.visibleServices) adminServiceTile(s)],
           ),
         ...adminSettingsGroups(context),
       ],
     );
+    return AppMoreCategoryHost(groups: () => page.groups, child: page);
   }
 }
 
 /// The account's settings, privacy and sign out: one list for the More page and the account page.
 List<AppSettingsGroup> adminSettingsGroups(BuildContext context, {bool account = true, bool prefs = true}) {
   final c = context.colors;
-  final p = context.watch<ProfileProvider>();
+  List<Widget> prefsRows(BuildContext cx) {
+    final p = cx.watch<ProfileProvider>();
+    return [
+      if (prefs) AppLanguageTile(color: AdminPalette.violet.last),
+      const DisplaySettingsTile(),
+      if (GetAppTile.available) const GetAppTile(), // web: the store / installer for this device
+      const AppAssistantOpenTile(),
+      const AppAssistantBubbleTile(),
+      if (prefs)
+        AppSettingsTile(
+          icon: Icons.dark_mode_rounded,
+          color: c.textDark,
+          label: 'dark_mode'.tr,
+          trailing: AppSwitch(
+            value: p.darkMode,
+            onChanged: (b) async {
+              await p.changeMode(b);
+            },
+            semanticLabel: 'dark_mode'.tr,
+          ),
+        ),
+    ];
+  }
+
   Future<void> push(Widget screen) async =>
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
   return [
     AppSettingsGroup(
-      title: 'settings'.tr,
-      icon: Icons.settings_rounded,
+      id: 'account',
+      section: 1,
+      title: 'account'.tr,
+      subtitle: 'more_cat_account_sub'.tr,
+      icon: Icons.account_circle_rounded,
       children: [
         // organizations I belong to / manage: the one shared switcher (Personal <-> organization)
         if (contextSwitchVisible(AppModeController.instance))
@@ -131,11 +162,6 @@ List<AppSettingsGroup> adminSettingsGroups(BuildContext context, {bool account =
             label: 'admin_my_account'.tr,
             onTap: () => push(const AdminProfilePage()),
           ),
-        if (prefs) AppLanguageTile(color: AdminPalette.violet.last),
-        const DisplaySettingsTile(),
-        if (GetAppTile.available) const GetAppTile(), // web: the store / installer for this device
-        const AppAssistantOpenTile(),
-        const AppAssistantBubbleTile(),
         AppSettingsTile(
           featureKey: 'admin.help',
           icon: Icons.help_outline_rounded,
@@ -143,24 +169,21 @@ List<AppSettingsGroup> adminSettingsGroups(BuildContext context, {bool account =
           label: t('إدارة المساعدة', 'Help management'),
           onTap: () => push(const AdminHelpPage()),
         ),
-        if (prefs)
-          AppSettingsTile(
-          icon: Icons.dark_mode_rounded,
-          color: c.textDark,
-          label: 'dark_mode'.tr,
-          trailing: AppSwitch(
-            value: p.darkMode,
-            onChanged: (b) async {
-              await p.changeMode(b);
-            },
-            semanticLabel: 'dark_mode'.tr,
-          ),
-        ),
       ],
+    ),
+    AppSettingsGroup(
+      id: 'prefs',
+      section: 1,
+      title: 'settings'.tr,
+      subtitle: 'more_cat_prefs_sub'.tr,
+      icon: Icons.settings_rounded,
+      // read on the category's own page, so the dark-mode switch follows its provider there
+      childrenBuilder: prefsRows,
+      children: prefsRows(context),
     ),
 
     // ── Privacy & terms (D-308) ──────────────────────────────────────
-    legalSettingsGroup(context),
+    legalSettingsGroup(context).copyWith(id: 'legal', section: 1, subtitle: 'more_cat_legal_sub'.tr),
 
     // ── Logout ───────────────────────────────────────────────────────
     AppSettingsGroup(

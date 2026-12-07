@@ -25,6 +25,7 @@ import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_entry.dart';
 import 'package:flutter_education_app/features/downloads/downloads_screen.dart';
 import 'package:flutter_education_app/design/app_settings.dart';
+import 'package:flutter_education_app/design/app_settings_drill.dart';
 import 'package:flutter_education_app/features/profile/student_favorite_screen.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_home_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/teacher_stats.dart';
@@ -353,167 +354,161 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
         ),
     ];
 
-    // the four account sections answer to the old `profile.account` switch together, as the one Account group did
-    Widget accountSection(AppSettingsGroup g) => ParentComponent(featureKey: 'profile.account', child: g);
-
-    final sections = <(int, Widget)>[
-      (
-        work.length,
-        accountSection(AppSettingsGroup(
-          title: teacher ? 'profile_sec_teaching'.tr : 'profile_sec_learning'.tr,
-          subtitle: teacher ? 'profile_sec_teaching_sub'.tr : 'profile_sec_learning_sub'.tr,
-          icon: teacher ? Icons.school_rounded : Icons.auto_stories_rounded,
-          accent: accents.work,
-          children: work,
-        )),
-      ),
-      (
-        talk.length,
-        accountSection(AppSettingsGroup(
-          title: 'profile_sec_talk'.tr,
-          subtitle: 'profile_sec_talk_sub'.tr,
-          icon: Icons.forum_rounded,
-          accent: accents.talk,
-          children: talk,
-        )),
-      ),
-      (
-        money.length,
-        accountSection(AppSettingsGroup(
-          title: 'profile_sec_money'.tr,
-          subtitle: teacher ? 'profile_sec_money_sub_teacher'.tr : 'profile_sec_money_sub'.tr,
-          icon: Icons.account_balance_wallet_rounded,
-          accent: accents.money,
-          children: money,
-        )),
-      ),
-      // ── Preferences: the quick switches stay compact ──────
-      (
-        6,
-        ParentComponent(
-          featureKey: 'profile.settings',
-          child: AppSettingsGroup(
-            title: 'settings'.tr,
-            subtitle: 'profile_sec_prefs_sub'.tr,
-            icon: Icons.tune_rounded,
-            accent: accents.prefs,
-            children: [
-              AppSettingsTile(
-                featureKey: 'profile.notifications',
-                icon: Icons.notifications_active_rounded,
-                label: 'notifications'.tr,
-                trailing: AppSwitch(
-                  value: p.notificationsEnabled,
-                  onChanged: p.toggleNotifications,
-                  semanticLabel: 'notifications'.tr,
-                ),
-              ),
-              AppSettingsTile(
-                featureKey: 'profile.dark_mode',
-                icon: Icons.dark_mode_rounded,
-                label: 'dark_mode'.tr,
-                trailing: AppSwitch(
-                  value: p.darkMode,
-                  onChanged: (b) async {
-                    await p.changeMode(b);
-                  },
-                  semanticLabel: 'dark_mode'.tr,
-                ),
-              ),
-              const AppLanguageTile(),
-              const DisplaySettingsTile(),
-              const AppAssistantOpenTile(),
-              const AppAssistantBubbleTile(),
-              if (GetAppTile.available) const GetAppTile(), // web: the store / installer for this device
-            ],
+    // the rows that show a live value are built in the category page's own context (a switch follows its provider)
+    List<Widget> prefsOf(BuildContext cx) {
+      final p = cx.watch<ProfileProvider>();
+      return [
+        AppSettingsTile(
+          featureKey: 'profile.notifications',
+          icon: Icons.notifications_active_rounded,
+          label: 'notifications'.tr,
+          trailing: AppSwitch(
+            value: p.notificationsEnabled,
+            onChanged: p.toggleNotifications,
+            semanticLabel: 'notifications'.tr,
           ),
         ),
-      ),
-
-      (
-        security.length,
-        accountSection(AppSettingsGroup(
-          title: 'profile_sec_security'.tr,
-          subtitle: 'profile_sec_security_sub'.tr,
-          icon: Icons.shield_rounded,
-          accent: accents.security,
-          children: security,
-        )),
-      ),
-
-      // ── Help ───────────────────────────────────────────────
-      (
-        7,
-        ParentComponent(
-          featureKey: 'profile.help_group',
-          child: AppSettingsGroup(
-            title: 'help'.tr,
-            subtitle: 'profile_sec_help_sub'.tr,
-            icon: Icons.help_center_rounded,
-            accent: accents.help,
-            children: [
-              AppSettingsTile(
-                featureKey: 'profile.help_center',
-                // One page for every role here (D-086): New complaint · My complaints ·
-                // To resolve (non-students). The super admin keeps the admin console.
-                // The teacher dashboard provides a shared ComplaintProvider
-                // (badge). Students don't — nullable lookup returns null there.
-                badge: context.select<ComplaintProvider?, int>((p) => p?.count ?? 0),
-                onTap: () async {
-                  final shared = Provider.of<ComplaintProvider?>(context, listen: false);
-                  await _push(const ComplaintsHubPage());
-                  shared?.refreshCount();
-                },
-                icon: Icons.support_agent_rounded,
-                // named after the page it opens (L5: "Help center" opened the complaints list)
-                label: 'complaints_and_support'.tr,
-                keywords: 'help center support complaints مساعدة دعم شكاوى',
-              ),
-              AppSettingsTile(
-                featureKey: 'profile.app_assistant',
-                icon: Icons.question_answer_rounded,
-                label: 'app_assistant'.tr,
-                onTap: () => _push(const RagChatScreen(app: true)),
-              ),
-              const CertVerifyEntryTile(),
-              // the privacy policy and the terms of service, each its own page (D-308)
-              AppSettingsTile(
-                featureKey: 'profile.privacy',
-                icon: Icons.privacy_tip_rounded,
-                label: 'privacy_policy'.tr,
-                keywords: 'privacy data google drive cookies الخصوصية البيانات',
-                onTap: () => _push(const TermsScreen(privacy: true)),
-              ),
-              AppSettingsTile(
-                featureKey: 'profile.terms',
-                icon: Icons.gavel_rounded,
-                label: 'terms_of_service'.tr,
-                keywords: 'terms conditions rules refund الشروط الأحكام الاسترداد',
-                onTap: () => _push(const TermsScreen()),
-              ),
-              AppSettingsTile(
-                featureKey: 'profile.data_export',
-                icon: Icons.inventory_2_rounded,
-                label: dataExportEntryLabel(),
-                onTap: () => _push(const DataExportPage()),
-              ),
-              AppSettingsTile(
-                featureKey: 'profile.about',
-                icon: Icons.info_rounded,
-                label: 'about'.tr,
-                onTap: () => _push(
-                  ChangeNotifierProvider(
-                    create: (_) => AboutTermsProvider(),
-                    child: AboutScreen(),
-                  ),
-                ),
-              ),
-            ],
+        AppSettingsTile(
+          featureKey: 'profile.dark_mode',
+          icon: Icons.dark_mode_rounded,
+          label: 'dark_mode'.tr,
+          trailing: AppSwitch(
+            value: p.darkMode,
+            onChanged: (b) async {
+              await p.changeMode(b);
+            },
+            semanticLabel: 'dark_mode'.tr,
           ),
         ),
-      ),
+        const AppLanguageTile(),
+        const DisplaySettingsTile(),
+        const AppAssistantOpenTile(),
+        const AppAssistantBubbleTile(),
+        if (GetAppTile.available) const GetAppTile(), // web: the store / installer for this device
+      ];
+    }
 
-    ].where((s) => s.$1 > 0).toList();
+    List<Widget> helpOf(BuildContext cx) => [
+        AppSettingsTile(
+          featureKey: 'profile.help_center',
+          // One page for every role here (D-086): New complaint · My complaints ·
+          // To resolve (non-students). The super admin keeps the admin console.
+          // The teacher dashboard provides a shared ComplaintProvider
+          // (badge). Students don't — nullable lookup returns null there.
+          badge: cx.select<ComplaintProvider?, int>((p) => p?.count ?? 0),
+          onTap: () async {
+            final shared = Provider.of<ComplaintProvider?>(cx, listen: false);
+            await _push(const ComplaintsHubPage());
+            shared?.refreshCount();
+          },
+          icon: Icons.support_agent_rounded,
+          // named after the page it opens (L5: "Help center" opened the complaints list)
+          label: 'complaints_and_support'.tr,
+          keywords: 'help center support complaints مساعدة دعم شكاوى',
+        ),
+        AppSettingsTile(
+          featureKey: 'profile.app_assistant',
+          icon: Icons.question_answer_rounded,
+          label: 'app_assistant'.tr,
+          onTap: () => _push(const RagChatScreen(app: true)),
+        ),
+        const CertVerifyEntryTile(),
+        // the privacy policy and the terms of service, each its own page (D-308)
+        AppSettingsTile(
+          featureKey: 'profile.privacy',
+          icon: Icons.privacy_tip_rounded,
+          label: 'privacy_policy'.tr,
+          keywords: 'privacy data google drive cookies الخصوصية البيانات',
+          onTap: () => _push(const TermsScreen(privacy: true)),
+        ),
+        AppSettingsTile(
+          featureKey: 'profile.terms',
+          icon: Icons.gavel_rounded,
+          label: 'terms_of_service'.tr,
+          keywords: 'terms conditions rules refund الشروط الأحكام الاسترداد',
+          onTap: () => _push(const TermsScreen()),
+        ),
+        AppSettingsTile(
+          featureKey: 'profile.data_export',
+          icon: Icons.inventory_2_rounded,
+          label: dataExportEntryLabel(),
+          onTap: () => _push(const DataExportPage()),
+        ),
+        AppSettingsTile(
+          featureKey: 'profile.about',
+          icon: Icons.info_rounded,
+          label: 'about'.tr,
+          onTap: () => _push(
+            ChangeNotifierProvider(
+              create: (_) => AboutTermsProvider(),
+              child: AboutScreen(),
+            ),
+          ),
+        ),
+      ];
+
+    // the categories of the More page (D-2220); the four account ones answer to the old `profile.account` switch together
+    final categories = <AppSettingsGroup>[
+      AppSettingsGroup(
+        id: 'work',
+        featureKey: 'profile.account',
+        title: teacher ? 'profile_sec_teaching'.tr : 'profile_sec_learning'.tr,
+        subtitle: teacher ? 'profile_sec_teaching_sub'.tr : 'profile_sec_learning_sub'.tr,
+        icon: teacher ? Icons.school_rounded : Icons.auto_stories_rounded,
+        accent: accents.work,
+        children: work,
+      ),
+      AppSettingsGroup(
+        id: 'talk',
+        featureKey: 'profile.account',
+        title: 'profile_sec_talk'.tr,
+        subtitle: 'profile_sec_talk_sub'.tr,
+        icon: Icons.forum_rounded,
+        accent: accents.talk,
+        children: talk,
+      ),
+      AppSettingsGroup(
+        id: 'money',
+        featureKey: 'profile.account',
+        title: 'profile_sec_money'.tr,
+        subtitle: teacher ? 'profile_sec_money_sub_teacher'.tr : 'profile_sec_money_sub'.tr,
+        icon: Icons.account_balance_wallet_rounded,
+        accent: accents.money,
+        children: money,
+      ),
+      AppSettingsGroup(
+        id: 'prefs',
+        featureKey: 'profile.settings',
+        section: 1,
+        title: 'settings'.tr,
+        subtitle: 'profile_sec_prefs_sub'.tr,
+        icon: Icons.tune_rounded,
+        accent: accents.prefs,
+        childrenBuilder: prefsOf,
+        children: prefsOf(context),
+      ),
+      AppSettingsGroup(
+        id: 'security',
+        featureKey: 'profile.account',
+        section: 1,
+        title: 'profile_sec_security'.tr,
+        subtitle: 'profile_sec_security_sub'.tr,
+        icon: Icons.shield_rounded,
+        accent: accents.security,
+        children: security,
+      ),
+      AppSettingsGroup(
+        id: 'help',
+        featureKey: 'profile.help_group',
+        section: 2,
+        title: 'help'.tr,
+        subtitle: 'profile_sec_help_sub'.tr,
+        icon: Icons.help_center_rounded,
+        accent: accents.help,
+        childrenBuilder: helpOf,
+        children: helpOf(context),
+      ),
+    ].where((g) => g.children.isNotEmpty).toList();
 
     // ── Profile E (D-1081): the four most used entries as tiles under the header, each keeps its kill switch ──
     final shortcuts = teacher
@@ -598,7 +593,9 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
       final subject = me?.teacherProfile?.specialization;
       final subjectName = subject == null ? '' : (AppConfig.lang == 'ar' ? subject.nameAr : subject.nameEn);
       final verified = me?.isVerified ?? false;
-      return T2bAccountPage(
+      return AppMoreCategoryHost(
+        groups: () => categories,
+        child: T2bAccountPage(
         title: isWide ? 'account'.tr : null,
         hero: T2bAccountHero(
           name: p.name,
@@ -659,13 +656,13 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
             onTap: () => _push(const TeacherHubPage()),
           ),
         ].where((s) => s.featureKey == null || !(off.contains(s.featureKey) || off.contains('profile.account'))).toList(),
-        sections: sections,
+        categories: categories,
         exits: T2bAccountExits(
           onLogout: exitsOn && !off.contains('profile.logout') ? logout : null,
           onDelete: exitsOn && !off.contains('profile.delete_account') ? deleteAccount : null,
         ),
         footer: const AppVersionLine(),
-      );
+      ));
     }
 
     // Recommended for you (students of personal accounts, D-120; draws nothing — not even its padding — otherwise)
@@ -678,7 +675,9 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
     // nothing under Reduce motion.
     Widget enter(int i, Widget w) => AppReveal(index: i, group: 'profile', child: w);
 
-    return BasePage(
+    return AppMoreCategoryHost(
+      groups: () => categories,
+      child: BasePage(
       key: const ValueKey('profile'),
       useWebCard: true,
       width: AppWidth.content,
@@ -694,23 +693,19 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
               padding: const EdgeInsets.only(top: AppSpace.lg),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [enter(0, hero), enter(0, shortcutRow), recs]),
             );
-            final columns = profileSectionColumns([for (final s in sections) s.$1], box.maxWidth >= _twoColumnsFrom ? 2 : 1);
-            Widget column(List<int> ids) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  for (final i in ids) enter(1 + i, sections[i].$2),
-                ]);
             return Padding(
               padding: EdgeInsets.fromLTRB(side, 0, side, AppSpace.xl),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 top,
-                if (columns.length == 1)
-                  column(columns.single)
-                else
-                  // wide: the header spans the page, the sections fill two balanced columns under it
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(child: column(columns[0])),
-                    const SizedBox(width: AppSpace.lg),
-                    Expanded(child: column(columns[1])),
-                  ]),
+                const SizedBox(height: AppSpace.md),
+                // the categories (D-2220): one list at reading width, each row opens its rows on a page of its own
+                Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: AppWidth.reading.max),
+                    child: enter(1, AppSettingsCategoryList(groups: categories, onOpen: (g) => openSettingsCategory(context, g))),
+                  ),
+                ),
                 const SizedBox(height: AppSpace.lg),
                 const AppVersionLine(),
               ]),
@@ -718,10 +713,8 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
           }),
         ),
       ),
-    );
+    ));
   }
-
-  static const double _twoColumnsFrom = 900;
 
   /// The student's "المزيد" (it was "حسابي", P5-M): the identity hero, the join-your-university card, four shortcut
   /// cards, five titled groups of rows and the exits. Every row of the old page is kept with its kill switch (PARITY x_profile_page).
@@ -817,7 +810,10 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
         onTap: () => _push(const StudentLinkCodeScreen()),
       ),
     ];
-    final prefs = <Widget>[
+    // read in the category page's own context, so a switch there follows its provider
+    List<Widget> prefsOf(BuildContext cx) {
+      final p = cx.watch<ProfileProvider>();
+      return <Widget>[
       AppSettingsTile(
         featureKey: 'profile.notifications',
         icon: Icons.notifications_none_rounded,
@@ -839,6 +835,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
       const AppAssistantBubbleTile(),
       if (GetAppTile.available) const GetAppTile(),
     ];
+    }
     final security = <Widget>[
       AppSettingsTile(
         featureKey: 'profile.change_password',
@@ -850,12 +847,12 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
       const PersonalAccountTile(),
       const SwitchAccountTile(),
     ];
-    final help = <Widget>[
+    List<Widget> helpOf(BuildContext cx) => <Widget>[
       AppSettingsTile(
         featureKey: 'profile.help_center',
-        badge: context.select<ComplaintProvider?, int>((p) => p?.count ?? 0),
+        badge: cx.select<ComplaintProvider?, int>((p) => p?.count ?? 0),
         onTap: () async {
-          final shared = Provider.of<ComplaintProvider?>(context, listen: false);
+          final shared = Provider.of<ComplaintProvider?>(cx, listen: false);
           await _push(const ComplaintsHubPage());
           shared?.refreshCount();
         },
@@ -895,70 +892,55 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
         onTap: () => _push(ChangeNotifierProvider(create: (_) => AboutTermsProvider(), child: AboutScreen())),
       ),
     ];
-    final groups = <(int, Widget)>[
-      (
-        7,
-        SdMoreGroup(
-          id: 'learning',
-          title: 'stu_more_sec_learning'.tr,
-          subtitle: 'stu_more_sec_learning_sub'.tr,
-          icon: Icons.auto_stories_outlined,
-          accent: AppAccent.sky,
-          rows: learning,
-        )
+    final kitc = context.colors.kit;
+    final categories = <AppSettingsGroup>[
+      AppSettingsGroup(
+        id: 'learning',
+        title: 'stu_more_sec_learning'.tr,
+        subtitle: 'stu_more_sec_learning_sub'.tr,
+        icon: Icons.auto_stories_outlined,
+        accent: kitc.accent(AppAccent.sky).color,
+        children: learning,
       ),
-      (
-        3,
-        SdMoreGroup(
-          id: 'talk',
-          title: 'stu_more_sec_talk'.tr,
-          subtitle: 'stu_more_sec_talk_sub'.tr,
-          icon: Icons.forum_outlined,
-          accent: AppAccent.grape,
-          rows: talk,
-        )
+      AppSettingsGroup(
+        id: 'talk',
+        title: 'stu_more_sec_talk'.tr,
+        subtitle: 'stu_more_sec_talk_sub'.tr,
+        icon: Icons.forum_outlined,
+        accent: kitc.accent(AppAccent.grape).color,
+        children: talk,
       ),
-      if (!AppConfig.disableList.contains('profile.settings'))
-        (
-          8,
-          ParentComponent(
-            featureKey: 'profile.settings',
-            child: SdMoreGroup(
-              id: 'prefs',
-              title: 'stu_more_sec_prefs'.tr,
-              subtitle: 'stu_more_sec_prefs_sub'.tr,
-              icon: Icons.tune_rounded,
-              accent: AppAccent.sun,
-              rows: prefs,
-            ),
-          )
-        ),
-      (
-        4,
-        SdMoreGroup(
-          id: 'security',
-          title: 'stu_more_sec_security'.tr,
-          subtitle: 'stu_more_sec_security_sub'.tr,
-          icon: Icons.shield_outlined,
-          accent: AppAccent.mint,
-          rows: security,
-        )
+      AppSettingsGroup(
+        id: 'prefs',
+        featureKey: 'profile.settings',
+        section: 1,
+        title: 'stu_more_sec_prefs'.tr,
+        subtitle: 'stu_more_sec_prefs_sub'.tr,
+        icon: Icons.tune_rounded,
+        accent: kitc.accent(AppAccent.sun).color,
+        childrenBuilder: prefsOf,
+        children: prefsOf(context),
       ),
-      if (!AppConfig.disableList.contains('profile.help_group'))
-        (
-          7,
-          ParentComponent(
-            featureKey: 'profile.help_group',
-            child: SdMoreGroup(
-              id: 'help',
-              title: 'stu_more_sec_help'.tr,
-              subtitle: 'stu_more_sec_help_sub'.tr,
-              icon: Icons.help_outline_rounded,
-              accent: AppAccent.pink,
-              rows: help,
-            ),
-          )
-        ),
+      AppSettingsGroup(
+        id: 'security',
+        section: 1,
+        title: 'stu_more_sec_security'.tr,
+        subtitle: 'stu_more_sec_security_sub'.tr,
+        icon: Icons.shield_outlined,
+        accent: kitc.accent(AppAccent.mint).color,
+        children: security,
+      ),
+      AppSettingsGroup(
+        id: 'help',
+        featureKey: 'profile.help_group',
+        section: 2,
+        title: 'stu_more_sec_help'.tr,
+        subtitle: 'stu_more_sec_help_sub'.tr,
+        icon: Icons.help_outline_rounded,
+        accent: kitc.accent(AppAccent.pink).color,
+        childrenBuilder: helpOf,
+        children: helpOf(context),
+      ),
     ];
     // the hero's quick figures (wide screens only), all from memory: no request of their own
     final home = MeHomeService.instance.home;
@@ -1026,7 +1008,11 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
           ),
         ),
     ];
-    return SdArea(
+    Widget inMe(Widget page) => SdArea(area: AppArea.me, child: page);
+    return AppMoreCategoryHost(
+      groups: () => categories,
+      wrap: inMe,
+      child: SdArea(
       area: AppArea.me,
       child: BasePage(
         key: const ValueKey('profile'),
@@ -1037,7 +1023,8 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
           shortcuts: shortcuts,
           org: orgCard,
           orgProminent: orgProminent,
-          groups: groups,
+          categories: categories,
+          onOpenCategory: (g) => openSettingsCategory(context, g, wrap: inMe),
           exits: exits,
           extra: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             // V5 B3: the course books shelf (hidden while empty)
@@ -1047,7 +1034,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
           footer: const AppVersionLine(),
         ),
       ),
-    );
+    ));
   }
 }
 
