@@ -6422,3 +6422,7 @@ The student's `my_profile` tab keeps its label, which is its id, URL, kill switc
 ## D-2200 — A student's schedule is a list only: no calendar grid · 2026-12-07 · accepted
 
 Owner order: a student gets no Day / Week / Month grid, no mini month, no week strip and no Appointments / Calendar switch on "My schedule". `SchedulePage` forces `CalView.agenda` for every student (stored view and `initialView` ignored, the stored pref untouched); the page is `StuSchHero` (today count + New meeting) over one `StuNextCard` and the days from today, 14 at a time up to 56. Deviates from Stu2Schedule `screen=cal`. Teachers, role-less users and department calendars keep the grids. The org student dashboard's "Calendar" quick action is relabelled "My schedule".
+
+## D-2210 — Every student area wears the home's petrol · 2026-12-07 · accepted
+
+Owner order ("make them all petrol like the home"), a deviation from the reference, which gives each area its own colour. Under a gradient kit `KitColors.area` answers the home set for every `AppArea`, so heroes, top bars, buttons and selected states are one colour. The palette (server and defaults) still carries a set per area; subject, status and accent colours are unchanged.

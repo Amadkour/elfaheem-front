@@ -89,7 +89,7 @@ void main() {
 
   test('KitColors resolves the dark tone', () {
     const k = KitColors(kKitPaletteDefaults, dark: true);
-    expect(k.area(AppArea.learn).tint, p.areas['learn']!.tintDark);
+    expect(k.area(AppArea.learn).tint, p.areas['home']!.tintDark); // D-2210: every area wears the home set
     expect(k.role(AppRoleAccent.superAdmin).ink, p.roles['super']!.inkDark);
     expect(k.subject('nope').tone.color, p.subjects['other']!.c);
   });

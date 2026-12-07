@@ -609,7 +609,7 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
 
   double get _off => _scroll.hasClients ? math.max(0.0, _scroll.offset) : 0.0;
 
-  /// v11, a gradient kit: no field and no carve. The bar is the brand's top bar colour at 94 % with a blur, pinned
+  /// v11, a gradient kit: no field and no carve. The bar continues the hero's gradient and shapes, pinned
   /// over the page; the hero under it paints its own gradient with a straight bottom edge, and the body rides up over
   /// it. [fold] still runs 0 → 1 as the first card reaches the bar.
   Widget _gradientHead(BuildContext context, KitSet s) {
@@ -641,8 +641,9 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
     final bar = ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: _barBlur, sigmaY: _barBlur),
-        child: ColoredBox(
-          color: c.kit.topBar.withValues(alpha: .94),
+        // one block with the hero under it (v11 P5)
+        child: AppHeroBarFill(
+          hero: AppHeroBarInfo(set: s, height: math.max(1.0, _headH - barH), width: MediaQuery.sizeOf(context).width),
           child: Padding(
             padding: EdgeInsets.only(top: top),
             child: SizedBox(

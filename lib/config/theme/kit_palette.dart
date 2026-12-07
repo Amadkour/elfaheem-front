@@ -939,7 +939,9 @@ class KitColors {
     );
   }
 
-  KitSet area(AppArea a) => _set(palette.areas[a.name]!);
+  /// Under a gradient kit every student area wears the home's brand set (the owner, D-2210): the palette keeps its own
+  /// set per area, unused there.
+  KitSet area(AppArea a) => _set(palette.areas[(gradient ? AppArea.home : a).name]!);
 
   KitSet role(AppRoleAccent r) => _set(palette.roles[r.key]!, role: true);
 
