@@ -240,6 +240,15 @@ class CourseFilterStore {
     return seed == null ? CourseFilters.empty : CourseFilters.fromQuery(seed);
   }
 
+  /// The filters the person picked themselves (an explicit "Clear" too), else only the study profile's COUNTRY:
+  /// Explore opens on its recommended sections rather than on the profile's grade (D-2090).
+  static Future<CourseFilters> remembered(String user) async {
+    final saved = await _read(_key(user));
+    if (saved != null) return CourseFilters.fromJson(saved);
+    final seed = await _read(_seedKey(user));
+    return CourseFilters(country: seed == null ? null : CourseFilters.fromQuery(seed).country);
+  }
+
   /// Something to start from is stored (remembered filters or the profile's level).
   static Future<bool> known(String user) async {
     try {
@@ -550,6 +559,47 @@ class CourseFilterBar extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The picked filters alone, as removable chips in one sideways row (the bar's phone chips, for a page that draws
+/// its own search + "تصفية" row, Explore D-2090). Nothing picked = nothing drawn.
+class CourseFilterChips extends StatelessWidget {
+  const CourseFilterChips({super.key, required this.value, required this.onChanged, this.edu});
+
+  final CourseFilters value;
+  final ValueChanged<CourseFilters> onChanged;
+  final CourseFilterEdu? edu;
+
+  @override
+  Widget build(BuildContext context) {
+    final cat = edu?.catalog;
+    final v = value;
+    final chips = <Widget>[
+      if (v.hasLevel) _ActiveChip(label: _levelName(v, cat), onRemove: () => onChanged(v.withLevel(null, null))),
+      if (v.subjectId != null) _ActiveChip(label: _subjectName(v, cat), onRemove: () => onChanged(v.withSubject(null))),
+      if (v.delivery != null) _ActiveChip(label: _deliveryName(v.delivery), onRemove: () => onChanged(v.withDelivery(null))),
+      if (v.areaId != null) _ActiveChip(label: _areaLabel(v), onRemove: () => onChanged(v.withArea(null))),
+    ];
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return SingleChildScrollView(
+      key: const ValueKey('course_filters.chips'),
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [
+        for (var i = 0; i < chips.length; i++) ...[
+          if (i > 0) const SizedBox(width: AppSpace.xs),
+          chips[i],
+        ],
+        const SizedBox(width: AppSpace.xs),
+        TextButton.icon(
+          key: const ValueKey('course_filters.chips.clear'),
+          onPressed: () => onChanged(v.cleared()),
+          style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
+          icon: const Icon(Icons.close_rounded, size: AppIconSize.sm),
+          label: Text(_t('مسح', 'Clear')),
+        ),
+      ]),
     );
   }
 }

@@ -6399,3 +6399,18 @@ The reference's web `sheet-*` states are all the full-height side drawer at the 
 ## D-2041 — A pushed page wears the shell's light bar under the gradient kit (no coloured title band) · 2026-12-06 · accepted
 
 Under the gradient kit, from 700 px, `AppHeader` and `AppPageHeader` on a page pushed inside a tab draw `AppKitPageBar`: the shell's own 68 px light top bar (page colour at 88 % over a 12 px blur, a hairline) with the back button, a crumb (the subtitle / last breadcrumb, else the tab's label) in 12 / 600 over the title in 20 / 700, and the page's actions plus the app-wide tools at the end. The green field band with the carve (D-1900) and the floating card (D-648) stay for the other palettes and on phones the 58 px `.k-mtop` bar is kept. The shell's bar itself still hides on a pushed page; the page draws the same bar, so no title has to travel from the page to the shell. Why: the design has no page-level title band (AdmStudents 005 / 006, Stu2Exams 068): the title lives in the top bar and the hero starts under it (Review 2, task K8).
+
+## D-2090 — Explore opens on what fits the student; the filter lives on Explore · 2026-12-07 · accepted
+
+The owner: the course filter moves from the student home to Explore (`CategoriesScreen`), and Explore shows courses
+AND books for the student's interests, grade and next grade. Explore's head is ONE row: the search and "تصفية" (the
+course filter bar's own sheet, D-1325: level, subject, delivery, area), the picked filters as removable chips under it
+(`CourseFilterChips`); the old delivery segment folds into the sheet (one search + one filter, UI-kit rule). Filters
+are the ones the person picked, remembered per user and shared with the home (`course_filters_<user>`); the study
+profile's grade is no longer applied as a filter (`CourseFilterStore.remembered`: only its country), because with no
+filter Explore opens on ONE call, `GET /api/v1/me/explore` (back `features/courses/explore.py`): sections interests
+(chosen `learning_prefs.interest_ids`, else inferred from courses taken; sub-categories too), grade (the GET /courses
+grade match) and next_grade (the next grade of the stage in the catalog's sort order, else the first grade of the next
+stage; none after the last), each with personal courses not enrolled in and store books not owned, a course / book
+only once. No grade or no interest = a soft "complete your study details" card; guests, the organization's space and
+a failed call show the catalogue alone. The whole catalogue (subjects, every course) stays under the sections.

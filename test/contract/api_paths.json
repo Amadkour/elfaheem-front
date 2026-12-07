@@ -547,6 +547,7 @@
   "GET /api/v1/me/data-export/download",
   "GET /api/v1/me/engagement",
   "GET /api/v1/me/events",
+  "GET /api/v1/me/explore",
   "GET /api/v1/me/games/challenges",
   "GET /api/v1/me/games/nickname",
   "GET /api/v1/me/games/nickname/suggestions",

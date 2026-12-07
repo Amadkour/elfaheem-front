@@ -27,7 +27,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_blocks.dart';
 import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_inputs.dart' show appFieldDecoration, appFieldTextStyle;
-import 'package:flutter_education_app/design/app_kit.dart' show AppCard, AppChip, AppShimmer, AppSkeletonBox, AppTabItem, AppTabs;
+import 'package:flutter_education_app/design/app_kit.dart' show AppCard, AppChip, AppSection, AppShimmer, AppSkeletonBox;
 import 'package:flutter_education_app/design/app_refresh.dart';
 import 'package:flutter_education_app/design/app_states.dart' show AppEmpty, AppErrorState;
 import 'package:flutter_education_app/design/app_tokens.dart';
@@ -42,6 +42,9 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/courses/category/categories_provider.dart';
 import 'package:flutter_education_app/features/courses/course_filters.dart';
+import 'package:flutter_education_app/features/courses/category/explore_sections.dart';
+import 'package:flutter_education_app/features/profile/study_profile/study_profile_pages.dart' show StudyProfilePage;
+import 'package:flutter_education_app/core/app_mode.dart' show AppModeController;
 import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart' show StudyProfileApi;
 
 const double _kWideBreakpoint = 840;
@@ -81,8 +84,32 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   CourseFilterEdu? _edu;
   String _user = 'guest';
 
-  /// The filters handed in (the join flow), else the user's remembered ones, else the study profile's level (asked
-  /// once for a student who has nothing stored yet); then the course list, then the catalog for the names.
+  // ── What fits this student (D-2090): GET /me/explore, signed in, personal space, no guest search ──
+  ExploreData? _explore;
+  bool _exploreLoading = false;
+
+  bool get _exploreAllowed => _user != 'guest' && widget.mode == null && !AppModeController.instance.isOrg;
+
+  Future<void> _loadExplore() async {
+    if (!_exploreAllowed) return;
+    setState(() => _exploreLoading = true);
+    final r = await ExploreApi().load();
+    if (!mounted) return;
+    setState(() {
+      _explore = r;
+      _exploreLoading = false;
+    });
+  }
+
+  /// The soft prompt's button: the study profile, then the sections again (the grade or interests may have changed).
+  Future<void> _openStudyProfile() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StudyProfilePage()));
+    if (mounted) _loadExplore();
+  }
+
+  /// The filters handed in (the join flow), else the ones the user picked (shared with the home, remembered per user);
+  /// with none, Explore opens on its recommended sections (D-2090) over every course, the study profile giving only the
+  /// country (asked once for a student who has nothing stored yet); then the course list, then the catalog.
   Future<void> _start() async {
     final u = await CourseFilterStore.user();
     var f = CourseFilters.fromQuery(widget.filters);
@@ -94,7 +121,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           await StudyProfileApi().load(); // stores the level as the start
         } catch (_) {}
       }
-      f = await CourseFilterStore.initial(u.id);
+      f = await CourseFilterStore.remembered(u.id);
       if (f.country == null && country != null) f = CourseFilters.fromQuery({...f.toQuery(), 'country': country});
     }
     if (!mounted) return;
@@ -110,6 +137,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       p.clearSelection();
     }
     _loadEdu();
+    _loadExplore();
   }
 
   Future<CourseFilterEdu?> _loadEdu() async {
@@ -155,6 +183,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               filters: _filters,
               onFilters: _onFilters,
               openFilters: courseFiltersOff() ? null : _openFilters,
+              edu: _edu,
+              explore: _exploreAllowed ? _explore : null,
+              exploreLoading: _exploreAllowed && _exploreLoading,
+              onCompleteProfile: _openStudyProfile,
             ),
           ),
         ),
@@ -247,9 +279,8 @@ class _CategoryMark extends StatelessWidget {
 
 class _SearchField extends StatelessWidget {
   final TextEditingController controller;
-  final bool autofocus;
 
-  const _SearchField({required this.controller, this.autofocus = false});
+  const _SearchField({required this.controller});
 
   @override
   Widget build(BuildContext context) {
@@ -259,7 +290,6 @@ class _SearchField extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: AppTouch.min),
       child: TextField(
         controller: controller,
-        autofocus: autofocus,
         textDirection: pageDirection,
         onChanged: provider.onSearchChanged,
         textInputAction: TextInputAction.search,
@@ -290,11 +320,18 @@ class _SearchField extends StatelessWidget {
 //           your grade, best first" · the course cards
 //   wide    ONE card: search · the segment · "تصفية"; then the chips, the count line and a grid of cards
 
-/// The delivery segment's values, in its order (null = every course).
-const List<String?> _kDeliveries = [null, 'online', 'in_person'];
-
 class _CategoriesBody extends StatefulWidget {
-  const _CategoriesBody({required this.wide, required this.searchCtrl, required this.filters, required this.onFilters, required this.openFilters});
+  const _CategoriesBody({
+    required this.wide,
+    required this.searchCtrl,
+    required this.filters,
+    required this.onFilters,
+    required this.openFilters,
+    this.edu,
+    this.explore,
+    this.exploreLoading = false,
+    this.onCompleteProfile,
+  });
 
   final bool wide;
   final TextEditingController searchCtrl;
@@ -304,28 +341,46 @@ class _CategoriesBody extends StatefulWidget {
   /// The filter sheet (CourseFilterBar's), or null while the bar is switched off.
   final VoidCallback? openFilters;
 
+  /// The catalog naming the active filter chips.
+  final CourseFilterEdu? edu;
+
+  /// GET /me/explore's sections (null: not asked — a guest, the organization's space — or failed).
+  final ExploreData? explore;
+  final bool exploreLoading;
+  final VoidCallback? onCompleteProfile;
+
   @override
   State<_CategoriesBody> createState() => _CategoriesBodyState();
 }
 
 class _CategoriesBodyState extends State<_CategoriesBody> {
-  bool _searchOpen = false;
   final ScrollController _scroll = ScrollController();
+
+  /// The recommended sections (a skeleton while they load), the soft study-profile prompt when the grade or the
+  /// interests are not known yet.
+  Widget _recommended(double side) {
+    final e = widget.explore;
+    if (e == null) {
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: side),
+        child: const AppShimmer(child: AppSkeletonBox(height: AppDashSize.courseTile, radius: AppRadius.card)),
+      );
+    }
+    void open(CourseModel c) => Navigator.pushNamed(context, '/course-detail', arguments: c);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (!e.complete && widget.onCompleteProfile != null)
+        Padding(
+          padding: EdgeInsets.fromLTRB(side, 0, side, e.sections.isEmpty ? 0 : AppSpace.lg),
+          child: ParentComponent(featureKey: 'profile.study', child: ExploreProfilePrompt(onOpen: widget.onCompleteProfile!)),
+        ),
+      if (e.sections.isNotEmpty) ExploreSectionsView(sections: e.sections, side: side, onCourse: open),
+    ]);
+  }
 
   @override
   void dispose() {
     _scroll.dispose();
     super.dispose();
-  }
-
-  Widget _segment() {
-    final i = _kDeliveries.indexOf(widget.filters.delivery);
-    return AppTabs(
-      expand: true,
-      items: [AppTabItem('sa_cat_any'.tr), AppTabItem('sa_cat_online'.tr), AppTabItem('sa_cat_center'.tr)],
-      index: i < 0 ? 0 : i,
-      onChanged: (n) => widget.onFilters(widget.filters.withDelivery(_kDeliveries[n])),
-    );
   }
 
   Widget _filterButton() {
@@ -339,32 +394,27 @@ class _CategoriesBodyState extends State<_CategoriesBody> {
     );
   }
 
-  /// The segment and "تصفية" (the filter bar's kill switch hides both).
+  /// ONE row: the search and "تصفية" (the course filter bar's sheet, D-1325: level, subject, delivery, area); the
+  /// picked filters as removable chips under it. A card on a wide page (riding the hero's edge), plain on a phone.
   Widget _controls() {
     final row = Row(children: [
-      Expanded(child: _segment()),
-      const SizedBox(width: AppSpace.sm),
-      _filterButton(),
+      Expanded(
+        child: ParentComponent(featureKey: 'categories.search', child: _SearchField(controller: widget.searchCtrl)),
+      ),
+      ParentComponent(
+        featureKey: kCourseFiltersKey,
+        child: Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.sm), child: _filterButton()),
+      ),
     ]);
-    if (!widget.wide) return ParentComponent(featureKey: kCourseFiltersKey, child: row);
-    // the search takes the room; the segment and "تصفية" keep a compact share of the row
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpace.sm),
-      child: Row(children: [
-        Expanded(
-          child: ParentComponent(featureKey: 'categories.search', child: _SearchField(controller: widget.searchCtrl)),
-        ),
-        ParentComponent(
-          featureKey: kCourseFiltersKey,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const SizedBox(width: AppSpace.sm),
-            SizedBox(width: AppWidth.strip, child: _segment()),
-            const SizedBox(width: AppSpace.sm),
-            _filterButton(),
-          ]),
-        ),
-      ]),
-    );
+    final chips = courseFiltersOff() || widget.filters.isEmpty
+        ? null
+        : CourseFilterChips(value: widget.filters, edu: widget.edu, onChanged: widget.onFilters);
+    final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      row,
+      if (chips != null) ...[const SizedBox(height: AppSpace.xs), chips],
+    ]);
+    if (!widget.wide) return body;
+    return AppCard(padding: const EdgeInsets.all(AppSpace.sm), child: body);
   }
 
   /// The page head: a rounded hero card (no drifting shapes or carved edge, which a card inside the page clipped),
@@ -400,6 +450,11 @@ class _CategoriesBodyState extends State<_CategoriesBody> {
   Widget build(BuildContext context) {
     final provider = context.watch<CategoriesProvider>();
     final side = widget.wide ? AppSpace.lg : AppSpace.md;
+    // no filter, no subject, no search: what fits this student first (D-2090), the whole catalogue under it
+    final recommend = widget.filters.isEmpty &&
+        provider.selectedCategoryId == null &&
+        !provider.isSearching &&
+        (widget.exploreLoading || widget.explore != null);
     final list = AppRefresh(
       onRefresh: provider.refresh,
       child: CustomScrollView(
@@ -415,24 +470,28 @@ class _CategoriesBodyState extends State<_CategoriesBody> {
             sliver: SliverToBoxAdapter(
               child: ParentComponent(
                 featureKey: widget.wide ? 'categories.side_list' : 'categories.chips',
-                child: _CategoryChipsRow(
-                  side: side,
-                  searchOpen: _searchOpen,
-                  onSearch: widget.wide ? null : () => setState(() => _searchOpen = !_searchOpen),
-                ),
+                child: _CategoryChipsRow(side: side, wrap: widget.wide),
               ),
             ),
           ),
-          if (!widget.wide && (_searchOpen || provider.isSearching))
+          if (recommend) ...[
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(side, AppSpace.xs, side, 0),
+              padding: const EdgeInsets.only(top: AppSpace.lg),
+              sliver: SliverToBoxAdapter(child: _recommended(side)),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(side, AppSpace.sectionHead.top, side, 0),
               sliver: SliverToBoxAdapter(
-                child: ParentComponent(
-                  featureKey: 'categories.search',
-                  child: _SearchField(controller: widget.searchCtrl, autofocus: _searchOpen && !provider.isSearching),
+                child: AppSection(
+                  key: const ValueKey('explore.all'),
+                  title: 'p5x_all_courses'.tr,
+                  subtitle: 'p5x_all_courses_sub'.tr,
+                  spaceAbove: false,
+                  child: const SizedBox.shrink(),
                 ),
               ),
             ),
+          ],
           SliverPadding(
             padding: EdgeInsets.fromLTRB(side, AppSpace.md, side, AppSpace.sm),
             sliver: SliverToBoxAdapter(
@@ -498,13 +557,12 @@ class _CountLine extends StatelessWidget {
 // ── The subject chips (both layouts) ─────────────────────────────────────────────────────────────────
 
 class _CategoryChipsRow extends StatelessWidget {
-  const _CategoryChipsRow({required this.side, this.onSearch, this.searchOpen = false});
+  const _CategoryChipsRow({required this.side, this.wrap = false});
 
   final double side;
 
-  /// Phone: the search toggle at the row's start; null = no toggle (the wide card holds the field).
-  final VoidCallback? onSearch;
-  final bool searchOpen;
+  /// Wide: every subject in view, wrapped; a phone scrolls one row.
+  final bool wrap;
 
   @override
   Widget build(BuildContext context) {
@@ -529,13 +587,6 @@ class _CategoryChipsRow extends StatelessWidget {
     }
     final none = provider.selectedCategoryId == null && !provider.isSearching;
     final items = <Widget>[
-      if (onSearch != null)
-        AppIconButton(
-          key: const ValueKey('categories.search_toggle'),
-          icon: searchOpen ? Icons.close_rounded : Icons.search_rounded,
-          tooltip: 'sa_cat_search_hint'.tr,
-          onPressed: onSearch,
-        ),
       AppChip(
         key: const ValueKey('categories.all'),
         label: 'sa_cat_all'.tr,
@@ -552,7 +603,7 @@ class _CategoryChipsRow extends StatelessWidget {
         ),
     ];
     // wide: every subject in view, wrapped at the start; a phone scrolls one row
-    if (onSearch == null) {
+    if (wrap) {
       return Padding(
         padding: EdgeInsets.symmetric(horizontal: side),
         child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: items),
