@@ -480,3 +480,55 @@ document.querySelectorAll<HTMLAnchorElement>('[data-setlang]').forEach((a) =>
     }
   }),
 );
+
+// ---- the helper's face: both pupils follow the pointer (one passive listener, rAF-throttled), a glance when idle, a wink on touch
+(() => {
+  const bots = Array.from(document.querySelectorAll<HTMLElement>('.pp-bot'));
+  if (!bots.length) return;
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still) return;
+  const aim = (b: HTMLElement, x: number, y: number) => {
+    const r = b.getBoundingClientRect();
+    if (!r.width) return;
+    const dx = x - (r.left + r.width / 2);
+    const dy = y - (r.top + r.height / 2);
+    const d = Math.hypot(dx, dy) || 1;
+    const k = Math.min(1, d / 120) * 1.6; // pupil travel, in the svg's 40-unit space
+    b.style.setProperty('--gx', ((dx / d) * k).toFixed(2));
+    b.style.setProperty('--gy', ((dy / d) * k).toFixed(2));
+  };
+  let raf = 0;
+  let idle = 0;
+  let px = 0;
+  let py = 0;
+  const glance = () => {
+    window.clearTimeout(idle);
+    idle = window.setTimeout(function again() {
+      bots.forEach((b) => {
+        b.style.setProperty('--gx', ((Math.random() * 2 - 1) * 1.4).toFixed(2));
+        b.style.setProperty('--gy', ((Math.random() * 2 - 1) * 1).toFixed(2));
+      });
+      idle = window.setTimeout(again, 1800 + Math.random() * 2200);
+    }, 4000);
+  };
+  const move = (e: PointerEvent) => {
+    px = e.clientX;
+    py = e.clientY;
+    glance();
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      bots.forEach((b) => aim(b, px, py));
+    });
+  };
+  const wink = (e: Event) => {
+    const b = (e.target as HTMLElement).closest?.('.pp-bot') as HTMLElement | null;
+    if (!b || b.classList.contains('wink')) return;
+    b.classList.add('wink');
+    window.setTimeout(() => b.classList.remove('wink'), 650);
+  };
+  document.addEventListener('pointermove', move, { passive: true });
+  document.addEventListener('pointerdown', (e) => { move(e); wink(e); }, { passive: true });
+  document.addEventListener('pointerover', wink, { passive: true });
+  glance();
+})();

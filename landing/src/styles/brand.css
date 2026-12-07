@@ -87,6 +87,56 @@
   --k-ok-ink: #107a70;
   --k-sky-tint: #e0f0ff;
   --k-sky-ink: #0f5ca8;
+
+  /* white / black and the non-brand illustration colours (subject pastels, book covers, role accents, status inks) */
+  --k-white: #ffffff;
+  --k-black: #000000;
+  --il-06678a: #06678a;
+  --il-07b8ee: #07b8ee;
+  --il-0c6b55: #0c6b55;
+  --il-107a70: #107a70;
+  --il-135f9a: #135f9a;
+  --il-19c29b: #19c29b;
+  --il-2f2846: #2f2846;
+  --il-3da5ff: #3da5ff;
+  --il-3ee08f: #3ee08f;
+  --il-44292b: #44292b;
+  --il-463e26: #463e26;
+  --il-4a28b8: #4a28b8;
+  --il-5f3dc4: #5f3dc4;
+  --il-7a4df0: #7a4df0;
+  --il-7a4f10: #7a4f10;
+  --il-7a5200: #7a5200;
+  --il-9983d9: #9983d9;
+  --il-a181f4: #a181f4;
+  --il-a81e5e: #a81e5e;
+  --il-a8381c: #a8381c;
+  --il-b23a2e: #b23a2e;
+  --il-b7791f: #b7791f;
+  --il-c4d9e8: #c4d9e8;
+  --il-c59a63: #c59a63;
+  --il-cda470: #cda470;
+  --il-d6b384: #d6b384;
+  --il-d8cfb8: #d8cfb8;
+  --il-dcc8cf: #dcc8cf;
+  --il-dff6f4: #dff6f4;
+  --il-e0f0ff: #e0f0ff;
+  --il-e99a9a: #e99a9a;
+  --il-e9e4f7: #e9e4f7;
+  --il-ece5ff: #ece5ff;
+  --il-eef7ff: #eef7ff;
+  --il-f46f75: #f46f75;
+  --il-f6eadb: #f6eadb;
+  --il-f6eee3: #f6eee3;
+  --il-faf6f0: #faf6f0;
+  --il-fcfcf7: #fcfcf7;
+  --il-ff5fa2: #ff5fa2;
+  --il-ff7a59: #ff7a59;
+  --il-ffc53d: #ffc53d;
+  --il-ffe3e0: #ffe3e0;
+  --il-ffe3ef: #ffe3ef;
+  --il-fff0f6: #fff0f6;
+  --il-fff4cc: #fff4cc;
 }
 
 @media (prefers-color-scheme: dark) {
