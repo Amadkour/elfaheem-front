@@ -21,7 +21,6 @@ import 'package:flutter_education_app/design/app_data_table.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/master_detail/entity_chip.dart';
-import 'package:flutter_education_app/design/master_detail/entity_detail_view.dart' show entityErrorText;
 import 'package:flutter_education_app/design/master_detail/entity_list_page.dart';
 import 'package:flutter_education_app/design/master_detail/entity_specs.dart';
 import 'package:flutter_education_app/design/master_detail/entity_exports.dart';
@@ -355,11 +354,7 @@ class TeacherSpaceHero extends StatelessWidget {
     this.action,
     this.overlap = true,
     this.showTabs = true,
-    this.teacherId,
   });
-
-  /// Given on My students: the hero loads its four figures and offers Export (Tea1Courses students).
-  final int? teacherId;
 
   final TeacherSpace space;
   final ValueChanged<TeacherSpace> onSelect;
@@ -370,10 +365,6 @@ class TeacherSpaceHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final id = teacherId;
-    if (space == TeacherSpace.students && id != null) {
-      return TeacherStudentsHero(teacherId: id, overlap: overlap, bottom: showTabs ? TeacherSpaceTabs(selected: space, onSelect: onSelect) : null);
-    }
     return AppHero(
         title: space.labelKey.tr,
         subtitle: 't1_cs_sub_${space.name}'.tr,
@@ -410,122 +401,4 @@ Future<TeacherStudentsSummary> loadTeacherStudentsSummary(int teacherId) async {
     _rows<PersonRow>(teacherId, 'students', const EntityListQuery(size: 1, filter: {'attention': 'true'})),
   ]);
   return (total: first.total, active: counts[0].total, attention: counts[1].total, progress: null);
-}
-
-/// My students' hero (Tea1Courses students): the title and its line, Export, the four figures, the space strip.
-class TeacherStudentsHero extends StatefulWidget {
-  const TeacherStudentsHero({super.key, required this.teacherId, this.overlap = true, this.bottom, this.loader});
-
-  final int teacherId;
-  final bool overlap;
-  final Widget? bottom;
-
-  /// The summary (the visual renders pass their own); default [loadTeacherStudentsSummary].
-  final Future<TeacherStudentsSummary> Function()? loader;
-
-  @override
-  State<TeacherStudentsHero> createState() => _TeacherStudentsHeroState();
-}
-
-class _TeacherStudentsHeroState extends State<TeacherStudentsHero> {
-  TeacherStudentsSummary? _sum;
-  bool _exporting = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final s = await (widget.loader ?? () => loadTeacherStudentsSummary(widget.teacherId))();
-      if (mounted) setState(() => _sum = s);
-    } catch (_) {
-      // the figures are a summary: the list below still loads and says what went wrong
-    }
-  }
-
-  /// Every student (pages of 100, up to the export's limit) through the Export Studio, in both languages.
-  Future<void> _export() async {
-    if (_exporting) return;
-    setState(() => _exporting = true);
-    try {
-      final e = entityPersonExport();
-      final rows = <PersonRow>[];
-      var page = 1;
-      while (rows.length < e.maxRows) {
-        final p = await _rows<PersonRow>(widget.teacherId, 'students', EntityListQuery(page: page, size: 100));
-        rows.addAll(p.items);
-        if (!p.hasMore) break;
-        page++;
-      }
-      if (!mounted) return;
-      await showAppExportSheet(
-        context,
-        bilingualExport(() => AppTableExport(
-              id: 'md.teacher_students',
-              title: 'md_p7_my_students'.tr,
-              columns: entityPersonExport().columns,
-              rows: [for (final r in rows) entityPersonExport().row(r)],
-            )),
-      );
-    } catch (err) {
-      showAppNotice(entityErrorText(err), error: true);
-    } finally {
-      if (mounted) setState(() => _exporting = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = _sum;
-    return AppHero(
-      title: TeacherSpace.students.labelKey.tr,
-      subtitle: 't1_cs_sub_students'.tr,
-      statsOnPhone: true,
-      stats: s == null
-          ? const []
-          : [
-              AppHeroStat(value: '${s.total}', label: 't1_st_students'.tr),
-              AppHeroStat(value: '${s.active}', label: 't1_st_active'.tr),
-              AppHeroStat(value: s.progress == null ? '—' : '${s.progress!.round()}%', label: 't1_st_progress'.tr),
-              AppHeroStat(value: '${s.attention}', label: 't1_st_attention'.tr),
-            ],
-      actions: [
-        AppButton.secondary(
-          key: const ValueKey('teacher.students.export'),
-          label: 't1_st_export'.tr,
-          icon: Icons.file_download_outlined,
-          busy: _exporting,
-          onPressed: s == null || s.total == 0 || _exporting ? null : _export,
-        ),
-      ],
-      overlap: widget.overlap,
-      bottom: widget.bottom,
-    );
-  }
-}
-
-/// The list of [space] (courses are the screen's own).
-class TeacherSpaceList extends StatelessWidget {
-  const TeacherSpaceList({super.key, required this.space, required this.teacherId});
-
-  final TeacherSpace space;
-  final int teacherId;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final Widget list = switch (space) {
-      TeacherSpace.students => EntityListPage<PersonRow>(
-          key: const ValueKey('teacher.students'), config: teacherStudentsList(teacherId)),
-      TeacherSpace.submissions => EntityListPage<GradeRow>(
-          key: const ValueKey('teacher.submissions'), config: teacherSubmissionsList(teacherId)),
-      TeacherSpace.reviews =>
-        EntityListPage<ReviewRow>(key: const ValueKey('teacher.reviews'), config: teacherReviewsList(teacherId)),
-      TeacherSpace.courses => const SizedBox.shrink(),
-    };
-    return ColoredBox(color: c.background, child: list);
-  }
 }

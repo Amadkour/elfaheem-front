@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_errors.dart' show appSharedFix, showAppError;
@@ -344,13 +345,15 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     final initial = editIndex == null ? null : all[editIndex];
     await showAppSheet<void>(
       context,
-      (_) => LocalAddScheduleSheet(
-        existing: [for (var i = 0; i < all.length; i++) if (i != editIndex) all[i]],
-        initial: initial,
-        onAdd: (day, start, end) {
-          if (editIndex != null) _deleteSlot(editIndex);
-          formProvider.addPendingSchedule(PendingSchedule(day: day, startTime: start, endTime: end));
-        },
+      (_) => T2Scope(
+        child: LocalAddScheduleSheet(
+          existing: [for (var i = 0; i < all.length; i++) if (i != editIndex) all[i]],
+          initial: initial,
+          onAdd: (day, start, end) {
+            if (editIndex != null) _deleteSlot(editIndex);
+            formProvider.addPendingSchedule(PendingSchedule(day: day, startTime: start, endTime: end));
+          },
+        ),
       ),
     );
   }
@@ -439,31 +442,35 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     final students = widget.course?.studentsCount ?? 0;
 
     final hero = AppHero(
-      kicker: '${'t1_wz_crumb_courses'.tr}  ›  ${_isEdit ? (title.isEmpty ? 'edit_course_title'.tr : title) : 't1_wz_new'.tr}',
+      aboveTitle: WzCrumb(
+        here: _isEdit ? (title.isEmpty ? 'edit_course_title'.tr : title) : 't1_wz_new'.tr,
+        onCourses: () => Navigator.pop(context),
+      ),
       title: _isEdit ? 't1_wz_hero_edit'.tr : 't1_wz_hero_new'.tr,
       subtitle: _isEdit ? 't1_wz_hero_sub_edit2'.tr : 't1_wz_hero_sub'.tr,
       trailing: _isEdit
           ? AppStatusBadge(
               key: const ValueKey('wizard.status_tag'),
-              label: '${_draft.isPublished ? 't1_wz_tag_published'.tr : 't1_wz_tag_draft'.tr}، '
-                  '${countText(students, ar1: 'طالب واحد', ar2: 'طالبين', arFew: '$students طلاب', arMany: '$students طالبًا', ar0: 'بدون طلاب', en1: '1 student', en: '$students students', en0: 'no students')}'
-                  .replaceAll('، ', AppConfig.lang == 'ar' ? '، ' : ', '),
+              label: appDigits('${_draft.isPublished ? 't1_wz_tag_published'.tr : 't1_wz_tag_draft'.tr}، '
+                  '${countText(students, ar1: 'طالب واحد', ar2: 'طالبان', arFew: '$students طلاب', arMany: '$students طالبًا', ar0: 'بدون طلاب', en1: '1 student', en: '$students students', en0: 'no students')}'
+                  .replaceAll('، ', AppConfig.lang == 'ar' ? '، ' : ', ')),
               tone: _draft.isPublished ? AppTone.success : AppTone.warning,
             )
           : null,
+      // a wide page has no bar of its own: the help sits at the end of the title
+      headAction: phone
+          ? null
+          : const HelpInfoButton(pageId: 'teacher.course_editor', onHero: true),
       bottom: WzHeroSteps(step: _step, onTap: _goTo, allDone: _isEdit),
     );
 
-    // the one primary button: Next (create), Save edits (edit), Publish on the last step
+    // the one primary button: Next, then Publish (or keep as a draft) / Save edits on the last step
     final nextLabel = phone ? 't1_wz_next'.tr : wizardNextLine(_step);
-    final Widget nextButton = AppButton.primary(
-      key: const ValueKey('wizard.next'),
-      label: nextLabel,
-      expand: phone,
-      onPressed: _next,
-    );
+    final publish = _draft.publishNew;
     final Widget primary;
-    if (_isEdit) {
+    if (!last) {
+      primary = AppButton.primary(key: const ValueKey('wizard.next'), label: nextLabel, expand: phone, onPressed: _next);
+    } else if (_isEdit) {
       primary = AppButton.primary(
         key: const ValueKey('wizard.save_edits'),
         label: 'btn_save_edits'.tr,
@@ -471,24 +478,31 @@ class _CourseFormInnerState extends State<_CourseFormInner>
         busy: busy,
         onPressed: ready ? () => save() : null,
       );
-    } else if (last) {
+    } else {
       primary = AppButton.primary(
         key: const ValueKey('wizard.publish'),
-        label: canSave ? (phone ? 't1_wz_publish_short'.tr : 't1_wz_publish_all'.tr) : 'enter_course_title_first'.tr,
-        icon: Icons.public_rounded,
+        label: !canSave
+            ? 'enter_course_title_first'.tr
+            : !publish
+                ? 't1_wz_save_draft'.tr
+                : (phone ? 't1_wz_publish_short'.tr : 't1_wz_publish_all'.tr),
         expand: phone,
         busy: busy,
-        onPressed: ready ? () => save() : null,
+        onPressed: ready ? () => save(publish: publish) : null,
       );
-    } else {
-      primary = nextButton;
     }
 
-    // editing: Save edits is the primary, Next walks the steps beside it; creating: a draft at the start
-    final Widget? editNext =
-        _isEdit && !last ? AppButton.secondary(key: const ValueKey('wizard.next'), label: nextLabel, onPressed: _next) : null;
+    // at the start: a draft while creating, the edits while editing (any step saves)
     final Widget? secondary = _isEdit
-        ? null
+        ? (last
+            ? null
+            : AppButton.secondary(
+                key: const ValueKey('wizard.save_edits'),
+                label: phone ? 'save'.tr : 'btn_save_edits'.tr,
+                icon: Icons.description_outlined,
+                busy: busy,
+                onPressed: ready ? () => save() : null,
+              ))
         : AppButton.secondary(
             key: const ValueKey('wizard.save_draft'),
             label: phone ? 't1_wz_draft_short'.tr : 't1_wz_save_draft'.tr,
@@ -526,10 +540,13 @@ class _CourseFormInnerState extends State<_CourseFormInner>
         child: BasePage(
           key: const ValueKey('course_form'),
           enableFooterWidget: false,
-          appBar: AppHeader(
-            title: _isEdit ? 'edit_course_title'.tr : 't1_wz_new'.tr,
-            actions: const [HelpInfoButton(pageId: 'teacher.course_editor')],
-          ),
+          // a wide page leaves through the trail over its title
+          appBar: phone
+              ? AppHeader(
+                  title: _isEdit ? 'edit_course_title'.tr : 't1_wz_new'.tr,
+                  actions: const [HelpInfoButton(pageId: 'teacher.course_editor')],
+                )
+              : null,
           child: FadeTransition(
             opacity: _fadeAnim,
             child: Column(children: [
@@ -554,11 +571,10 @@ class _CourseFormInnerState extends State<_CourseFormInner>
               ),
               WzFoot(
                 save: secondary,
-                next: editNext,
                 back: _step.index > 0
-                    ? AppButton.secondary(key: const ValueKey('wizard.back'), label: 't1_wz_back'.tr, onPressed: _back)
+                    ? AppButton.secondary(key: const ValueKey('wizard.back'), label: 't1_wz_back'.tr, icon: Icons.arrow_back_rounded, onPressed: _back)
                     : null,
-                hint: _isEdit ? null : (last ? 't1_wz_or_draft'.tr : null),
+                hint: _isEdit ? null : (last && publish ? 't1_wz_or_draft'.tr : null),
                 primary: primary,
               ),
             ]),

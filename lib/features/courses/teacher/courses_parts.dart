@@ -9,6 +9,9 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode;
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 
 /// The card under the hero: [scope] (the app-mode banner), the search box and the filter, on one paper card.
 class TeacherCoursesToolbarCard extends StatelessWidget {
@@ -132,7 +135,12 @@ class TeacherDeleteCourseSheet extends StatelessWidget {
 
 /// Opens [TeacherDeleteCourseSheet]; true when the teacher confirmed.
 Future<bool> showTeacherDeleteCourseSheet(BuildContext context, {required String title, required int students}) async {
-  final r = await showAppSheet<bool>(context, (_) => TeacherDeleteCourseSheet(title: title, students: students));
+  final r = await showAppSheet<bool>(
+    context,
+    (_) => T2Scope(child: TeacherDeleteCourseSheet(title: title, students: students)),
+    // a question, not a form: the middle of a wide page
+    mode: MediaQuery.sizeOf(context).width < Breakpoints.mobile ? AppSheetMode.bottom : AppSheetMode.dialog,
+  );
   return r ?? false;
 }
 

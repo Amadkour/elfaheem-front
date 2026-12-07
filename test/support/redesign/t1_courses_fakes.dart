@@ -34,7 +34,7 @@ Map<String, dynamic> _course(
       'price_yearly': price,
       if (id == 41) 'price_monthly': 85,
       if (id == 43) ...{'price_yearly': null, 'price_monthly': price},
-      'currency': 'SAR',
+      'currency': 'EGP',
       'total_hours': 20,
       'progress': 0,
       'expected_hours': 30,
@@ -48,19 +48,19 @@ List<Map<String, dynamic>> t1TeacherCourses() => [
           type: 'live', price: 450, students: 8, sessions: 24, rating: 4.8, category: 'رياضيات'),
       _course(42, 'الفيزياء ٢ ثانوي', 'Physics 2 secondary',
           type: 'live', price: 390, students: 9, sessions: 18, rating: 4.9, category: 'فيزياء'),
-      _course(43, 'القدرات: الكمي المكثّف', 'Qudurat: intensive quantitative',
+      _course(43, 'الجبر: مراجعة مكثّفة', 'Algebra: intensive revision',
           type: 'recorded', price: 220, students: 10, sessions: 36, rating: 4.7, category: 'رياضيات'),
-      _course(44, 'التحصيلي: رياضيات', 'Tahsili: maths',
+      _course(44, 'رياضيات: المراجعة النهائية', 'Maths: final revision',
           type: 'recorded', price: 180, students: 47, sessions: 30, rating: 4.7, category: 'رياضيات'),
       _course(45, 'كيمياء ١ ثانوي', 'Chemistry 1 secondary',
           type: 'live', price: 350, students: 0, sessions: 0, published: false, category: 'فيزياء'),
     ];
 
-const _students = ['راكان الحربي', 'فيصل العنزي', 'ليث الدوسري', 'نواف القحطاني', 'سلمان الغامدي', 'تركي السبيعي'];
-const _usernames = ['rakan', 'faisal', 'laith', 'nawaf', 'salman', 'turki'];
+const _students = ['مروان حسن', 'يوسف عادل', 'آدم وليد', 'زياد خالد', 'كريم سامي', 'عمر شريف'];
+const _usernames = ['marwan', 'yousef', 'adam', 'ziad', 'karim', 'omar'];
 const _courseNames = [
   ('الرياضيات ٣ ث', 'Maths 3 S'),
-  ('القدرات', 'Qudurat'),
+  ('الجبر', 'Algebra'),
   ('الفيزياء ٢ ث', 'Physics 2 S'),
   ('الرياضيات ٣ ث', 'Maths 3 S'),
 ];
