@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_side_sheet.dart' show AppDialogSheetFrame;
 import 'package:flutter_education_app/design/edu_pickers.dart';
 import 'package:flutter_education_app/design/map_picker/app_map_picker.dart';
 import 'package:flutter_education_app/design/map_picker/map_picker_model.dart';

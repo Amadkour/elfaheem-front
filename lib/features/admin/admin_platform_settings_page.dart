@@ -737,7 +737,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
           ]),
         ),
       ]),
-      if (_hasMaps) _mapsPanel(context),
+      if (_hasMaps) ...[AppSpace.gapMd, _mapsPanel(context)],
     ];
   }
 
