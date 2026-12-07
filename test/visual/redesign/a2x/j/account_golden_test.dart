@@ -46,7 +46,7 @@ void main() {
   }
 
   testWidgets('account admin', (t) => render(t, 'account_admin', () => const AdminProfilePage(), langs: ['ar', 'en']));
-  testWidgets('account super', (t) => render(t, 'account_super', () => const AdminProfilePage(), role: 'super-admin'));
+  testWidgets('account super', (t) => render(t, 'account_super', () => const AdminProfilePage(), role: 'super-admin', grow: true));
   testWidgets('account tab', (t) => render(t, 'account_tab', () => const AdminProfilePage(asTab: true),
       sizes: const [Size(1100, 900)], grow: true));
   testWidgets('more admin', (t) => render(t, 'more_admin', () => const AdminMorePage(),
