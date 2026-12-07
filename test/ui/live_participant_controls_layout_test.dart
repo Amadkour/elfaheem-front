@@ -113,12 +113,12 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('live_controls.lock')));
       expect((muted, ended), (1, 1));
       expect(lock, [true]);
-      expect(find.text('Open: invited people can join'), findsOneWidget);
+      expect(find.text('Lock the room'), findsOneWidget);
 
       await tester.pumpWidget(layoutHost(_panel(LiveHostControlsBar(locked: true, muteAllBusy: true, onMuteAll: () => muted++, onLockChanged: lock.add))));
       await tester.tap(find.byKey(const ValueKey('live_controls.mute_all')));
       expect(muted, 1, reason: 'busy: no second mute all');
-      expect(find.text('Locked: nobody new can join'), findsOneWidget);
+      expect(find.text('Open the room'), findsOneWidget);
       expect(find.byKey(const ValueKey('live_controls.end_for_all')), findsNothing);
     });
 
@@ -126,7 +126,7 @@ void main() {
       AppConfig.lang = 'ar';
       await tester.pumpWidget(layoutHost(_bar(locked: true)));
       expect(find.text('كتم الجميع'), findsOneWidget);
-      expect(find.text('قفل الغرفة'), findsOneWidget);
+      expect(find.text('فتح الغرفة'), findsOneWidget, reason: 'the button says what it does: the room is locked');
     });
 
     testWidgets('tap targets and labels', (tester) async {

@@ -2,9 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
 import 'package:flutter_education_app/features/sessions/video/video_player_screen.dart';
+import 'package:flutter_education_app/features/sessions/video/vod_full_chrome.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_player_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/redesign/sb_learn_fakes.dart';
 import 'layout_harness.dart';
 
 SessionMaterialModel _m(int id, {SessionMaterialType type = SessionMaterialType.video, String? name}) =>
@@ -67,6 +69,28 @@ void main() {
         ]),
       ),
     );
+  });
+
+  testWidgets('the full screen chrome never overflows', (tester) async {
+    await expectNoLayoutErrors(tester, () => sbFullPlayer());
+  });
+
+  testWidgets('the full screen menu lists what the bar has no room for', (tester) async {
+    VodMenuItem? picked;
+    await expectNoLayoutErrors(
+      tester,
+      () => SingleChildScrollView(
+        child: VodFullMenu(
+          items: [
+            VodMenuItem(id: 'captions', icon: Icons.closed_caption_outlined, label: 'الترجمة', active: true, onTap: () {}),
+            VodMenuItem(id: 'lock', icon: Icons.lock_outline_rounded, label: 'قفل التحكم في أثناء المشاهدة', onTap: () {}),
+          ],
+          onPick: (i) => picked = i,
+        ),
+      ),
+      act: (t) => t.tap(find.byKey(const ValueKey('vod.full.menu.lock'))),
+    );
+    expect(picked?.id, 'lock');
   });
 
   testWidgets('lecture list never overflows', (tester) async {

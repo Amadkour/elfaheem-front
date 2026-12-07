@@ -217,7 +217,7 @@ void main() {
   });
 
   group('control bar lobby button', () {
-    testWidgets('shows with the waiting count, in the pill and on the wide bar', (tester) async {
+    testWidgets('is in the phone More sheet, with its count', (tester) async {
       List<LiveControlAction> actions() => [
             LiveControlAction(key: const ValueKey('live_room.mic'), icon: Icons.mic_rounded, label: 'Mute', active: true, onTap: () {}),
             LiveControlAction(key: const ValueKey('live_room.camera'), icon: Icons.videocam_rounded, label: 'Camera', active: true, onTap: () {}),
@@ -236,15 +236,17 @@ void main() {
               onLobby: () {},
             ),
           );
-      await expectNoLayoutErrors(tester, () => bar(0), act: (t) async {
-        expect(find.byKey(const ValueKey('live_room.lobby')), findsOneWidget);
-      });
-      await expectNoLayoutErrors(tester, () => bar(120), act: (t) async {
-        expect(find.byKey(const ValueKey('live_room.lobby')), findsOneWidget);
-        final endX = t.getCenter(find.byKey(const ValueKey('live_room.end'))).dx;
-        final lobbyX = t.getCenter(find.byKey(const ValueKey('live_room.lobby'))).dx;
-        expect(endX, greaterThan(lobbyX));
-      });
+      // the top row carries "N waiting" on every width; the bar adds the lobby to the phone's More
+      for (final n in [0, 120]) {
+        await expectNoLayoutErrors(tester, () => bar(n), act: (t) async {
+          expect(find.byKey(const ValueKey('live_room.lobby')), findsNothing);
+          final more = find.byKey(const ValueKey('live_room.more'));
+          if (more.evaluate().isEmpty) return;
+          await t.tap(more);
+          await t.pump(const Duration(milliseconds: 400));
+          expect(find.byKey(const ValueKey('live_room.lobby.sheet')), findsOneWidget);
+        });
+      }
       // Without onLobby nothing changes.
       await expectNoLayoutErrors(
         tester,

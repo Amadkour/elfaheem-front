@@ -8,6 +8,8 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/records/records_api.dart';
 import 'package:flutter_education_app/features/sessions/material/components/lesson_material_view.dart';
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent;
+import 'package:flutter_education_app/features/sessions/video/vod_full_chrome.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_lesson_page.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
@@ -161,3 +163,71 @@ Widget sbStage() => Builder(builder: (context) {
         }),
       );
     });
+
+/// The player over the whole screen (SubjectProfile fs-video): [VodFullChrome] over the stand-in picture.
+Widget sbFullPlayer({bool playing = false}) => Stack(fit: StackFit.expand, children: [
+      const _FullBoard(),
+      Builder(
+        builder: (context) => VodFullChrome(
+          title: _t('شرح المحاضرة: تكملة المربع', 'Lecture: completing the square'),
+          elapsed: '08:12',
+          total: '23:00',
+          speed: '1.25×',
+          onExit: () {},
+          onSpeed: () {},
+          onMore: () {},
+          center: VodFullTransport(playing: playing, onPlay: () {}),
+          seek: VodSeekBar(
+            fraction: .36,
+            buffered: .5,
+            dragging: false,
+            accent: context.colors.kit.accent(AppAccent.sun).color,
+            previewLabel: '08:12',
+            line: kVodFullLine,
+            onStart: (_) {},
+            onUpdate: (_) {},
+            onEnd: () {},
+          ),
+        ),
+      ),
+    ]);
+
+/// A lecture's picture as the design draws it: a glass board on the area's glow.
+class _FullBoard extends StatelessWidget {
+  const _FullBoard();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final box = MediaQuery.sizeOf(context);
+    final phone = box.width < 700;
+    final line = AppType.headline(context).copyWith(color: c.onHero);
+    return Material(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(center: const Alignment(.6, -1), radius: 1.4, colors: [c.kit.primary, c.kit.deep]),
+        ),
+        child: Padding(
+          padding: phone
+              ? const EdgeInsets.fromLTRB(20, 106, 20, 280)
+              : EdgeInsets.fromLTRB(box.width * .06, 58, box.width * .06, 134),
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: phone ? 16 : 56, vertical: phone ? 20 : 52),
+            decoration: BoxDecoration(
+              color: c.heroGlass,
+              borderRadius: BorderRadius.circular(AppRadius.block),
+              border: Border.all(color: c.heroGlassBorder),
+            ),
+            child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_t('الدالة: كل مدخل له مخرج واحد', 'A function: one output for every input'), style: line),
+              const SizedBox(height: AppSpace.md),
+              Text(_t('د(س) = ٢س + ٣', 'f(x) = 2x + 3'), style: line),
+              const SizedBox(height: AppSpace.md),
+              Text(_t('د(٤) = ١١', 'f(4) = 11'), style: line.copyWith(color: c.onHeroMuted)),
+            ])),
+          ),
+        ),
+      ),
+    );
+  }
+}
