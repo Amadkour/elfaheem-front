@@ -19,7 +19,8 @@
 //   AdmListCard    the list's card (the toolbar, the rows, the pager)
 //   AdmToolbar     the search and the filter chips on one wrapping row (`.ad-tb`)
 //   AdmTable<T>    the design's table (adm_table.dart, exported)
-//   AdmPickRow     one selectable card row (`.aq-it`, `.at-q`)
+//   AdmPickRow     one selectable card row (`.aq-it`, `.at-q`) · AdmPickBox  its outlined box alone
+//   AdmKeyChip     a technical name on a soft chip (`.cn-key`)
 //   AdmFilterTag   an active filter with its x (`.ad-fc`) · AdmCount  the result count (`.ad-cnt`)
 //   AdmSquare      the 34 px square icon button in a 48 px target (`.ad-ib`)
 //   AdmDecision    the bordered box of the decision buttons (`.at-dec`)
@@ -36,6 +37,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/stu_home_tokens.dart' show StuHome;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
+import 'adm_table.dart' show AdmMenuItem, AdmTableMenu;
 import 'sup/sup_kit.dart' show SupPage;
 
 export 'adm_table.dart';
@@ -44,7 +46,7 @@ export 'sup/sup_parts_g.dart'
 
 /// The body of a list page with a pane (see the file header).
 class AdmSplit extends StatelessWidget {
-  const AdmSplit({super.key, required this.children, this.pane, this.fill = false, this.paneWidth = AppWidth.strip, this.controller});
+  const AdmSplit({super.key, required this.children, this.pane, this.fill = false, this.paneWidth = AppWidth.strip, this.listWidth, this.controller});
 
   /// [split]: there is room for a pane beside the list (a row selects; otherwise it opens [admPushPane]).
   final List<Widget> Function(BuildContext context, bool split) children;
@@ -53,6 +55,9 @@ class AdmSplit extends StatelessWidget {
   /// The pane lays itself out over the whole height and scrolls inside (the entity panel).
   final bool fill;
   final double paneWidth;
+
+  /// The list keeps this width and the pane takes the rest (a queue beside what it opens).
+  final double? listWidth;
   final ScrollController? controller;
 
   static const double gap = AppSpace.md + AppSpace.hair;
@@ -68,8 +73,12 @@ class AdmSplit extends StatelessWidget {
         final items = children(context, split);
         final rtl = Directionality.of(context) == TextDirection.rtl;
         final end = rtl ? pad.left : pad.right;
+        final start = rtl ? pad.right : pad.left;
+        final narrow = p == null ? null : listWidth;
+        Widget room({double? width, required Widget child}) => width == null ? Expanded(child: child) : SizedBox(width: width, child: child);
         return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(
+          room(
+            width: narrow == null ? null : narrow + start,
             child: ListView(
               controller: controller,
               physics: const AlwaysScrollableScrollPhysics(),
@@ -82,11 +91,11 @@ class AdmSplit extends StatelessWidget {
           if (p != null) ...[
             const SizedBox(width: gap),
             // its scroll is its own: neither the page's hero nor the strip behind the first card follows it
-            NotificationListener<ScrollNotification>(
-              onNotification: (_) => true,
-              child: PrimaryScrollController.none(
-                child: SizedBox(
-                  width: paneWidth + end,
+            room(
+              width: narrow == null ? paneWidth + end : null,
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (_) => true,
+                child: PrimaryScrollController.none(
                   child: fill
                       ? Padding(padding: EdgeInsetsDirectional.only(top: pad.top, end: end, bottom: AppSpace.md), child: p)
                       : SingleChildScrollView(
@@ -167,10 +176,7 @@ class AdmPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final set = AppAreaScope.of(context);
-    final sub = subtitle;
     final t = tabs;
-    final arrows = onPrevious != null || onNext != null;
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -180,36 +186,15 @@ class AdmPane extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.ml, AppSpace.md, AppSpace.sm, AppSpace.md),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color.alphaBlend(set.tint.withValues(alpha: .5), c.cardBg), c.cardBg],
-                ),
-                border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline)),
-              ),
-              child: Row(children: [
-                if (leading != null) ...[leading!, AppSpace.gapSm],
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Semantics(header: true, child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
-                    if (sub != null && sub.isNotEmpty)
-                      Text(sub,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textDirection: subtitleLtr ? TextDirection.ltr : null,
-                          style: AppType.meta(context)),
-                  ]),
-                ),
-                if (tag != null) ...[AppSpace.gapXs, tag!],
-                if (arrows) ...[
-                  AdmSquare(icon: Icons.keyboard_arrow_up_rounded, label: 'ad6_prev'.tr, onTap: onPrevious),
-                  AdmSquare(icon: Icons.keyboard_arrow_down_rounded, label: 'ad6_next'.tr, onTap: onNext),
-                ],
-                if (onClose != null) AdmSquare(icon: Icons.close_rounded, label: 'ad6_close'.tr, onTap: onClose) else AppSpace.gapXs,
-              ]),
+            AdmPaneHead(
+              title: title,
+              subtitle: subtitle,
+              subtitleLtr: subtitleLtr,
+              leading: leading,
+              tag: tag,
+              onPrevious: onPrevious,
+              onNext: onNext,
+              onClose: onClose,
             ),
             if (t != null && t.length > 1)
               Padding(
@@ -231,6 +216,64 @@ class AdmPane extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// A pane's tinted head: the mark, the title over a line, previous / next and close.
+class AdmPaneHead extends StatelessWidget {
+  const AdmPaneHead({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.subtitleLtr = false,
+    this.leading,
+    this.tag,
+    this.onPrevious,
+    this.onNext,
+    this.onClose,
+    this.closeKey,
+  });
+
+  final String title;
+  final String? subtitle;
+  final bool subtitleLtr;
+  final Widget? leading, tag;
+  final VoidCallback? onPrevious, onNext, onClose;
+  final Key? closeKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final sub = subtitle;
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.ml, AppSpace.md, AppSpace.sm, AppSpace.md),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.alphaBlend(set.tint.withValues(alpha: .5), c.cardBg), c.cardBg],
+        ),
+        border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline)),
+      ),
+      child: Row(children: [
+        if (leading != null) ...[leading!, AppSpace.gapSm],
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Semantics(header: true, child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
+            if (sub != null && sub.isNotEmpty)
+              Text(sub,
+                  maxLines: 2, overflow: TextOverflow.ellipsis, textDirection: subtitleLtr ? TextDirection.ltr : null, style: AppType.meta(context)),
+          ]),
+        ),
+        if (tag != null) ...[AppSpace.gapXs, tag!],
+        if (onPrevious != null || onNext != null) ...[
+          AdmSquare(icon: Icons.keyboard_arrow_up_rounded, label: 'ad6_prev'.tr, onTap: onPrevious),
+          AdmSquare(icon: Icons.keyboard_arrow_down_rounded, label: 'ad6_next'.tr, onTap: onNext),
+        ],
+        if (onClose != null) AdmSquare(key: closeKey, icon: Icons.close_rounded, label: 'ad6_close'.tr, onTap: onClose) else AppSpace.gapXs,
+      ]),
     );
   }
 }
@@ -274,23 +317,32 @@ class AdmListCard extends StatelessWidget {
 
 /// The search (it takes the room left) and the chips at its end; on a narrow card the chips go under it.
 class AdmToolbar extends StatelessWidget {
-  const AdmToolbar({super.key, required this.search, this.trailing = const []});
+  const AdmToolbar({super.key, required this.search, this.trailing = const [], this.menu});
 
   final Widget search;
   final List<Widget> trailing;
 
+  /// The three dots: last on a wide line, beside the search on a phone.
+  final Widget? menu;
+
   @override
   Widget build(BuildContext context) {
-    if (trailing.isEmpty) return search;
+    final m = menu;
+    if (trailing.isEmpty) return m == null ? search : Row(children: [Expanded(child: search), AppSpace.gapXs, m]);
     return LayoutBuilder(builder: (context, box) {
       final chips = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: trailing);
       if (box.maxWidth < AppWidth.strip) {
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [search, AppSpace.gapXs, chips]);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          if (m == null) search else Row(children: [Expanded(child: search), AppSpace.gapXs, m]),
+          AppSpace.gapXs,
+          chips,
+        ]);
       }
       return Row(children: [
         Expanded(child: search),
         AppSpace.gapSm,
         ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .6), child: chips),
+        if (m != null) ...[AppSpace.gapXs, m],
       ]);
     });
   }
@@ -341,17 +393,59 @@ class AdmPickRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = line;
+    return AdmPickBox(
+      selected: selected,
+      onTap: onTap,
+      child: Row(children: [
+        leading,
+        AppSpace.gapSm,
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Wrap(
+              spacing: AppSpace.xxs + AppSpace.hair,
+              runSpacing: AppSpace.xxs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)), ...tags],
+            ),
+            if (l != null && l.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.hair),
+              Text(l, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ],
+          ]),
+        ),
+        if (end != null) ...[
+          AppSpace.gapXs,
+          ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppWidth.chip), child: end!),
+        ],
+      ]),
+    );
+  }
+}
+
+/// The outlined box of a selectable row: the selected one is tinted with a bar at its start.
+class AdmPickBox extends StatelessWidget {
+  const AdmPickBox({super.key, required this.child, this.selected = false, this.bar = true, this.onTap, this.padding = const EdgeInsets.all(AppSpace.sm)});
+
+  final Widget child;
+  final bool selected;
+
+  /// The chosen one also wears a bar at its start (a queue's row).
+  final bool bar;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     final set = AppAreaScope.of(context);
-    final radius = BorderRadius.circular(AppRadius.tile);
-    final l = line;
     return Semantics(
       button: onTap != null,
       selected: selected,
       child: Material(
         color: selected ? Color.alphaBlend(set.tint.withValues(alpha: .4), c.cardBg) : c.cardBg,
         shape: RoundedRectangleBorder(
-          borderRadius: radius,
+          borderRadius: BorderRadius.circular(AppRadius.tile),
           side: BorderSide(color: selected ? set.mark : c.kit.line, width: AppBorder.strong),
         ),
         clipBehavior: Clip.antiAlias,
@@ -359,35 +453,31 @@ class AdmPickRow extends StatelessWidget {
           onTap: onTap,
           child: Container(
             constraints: const BoxConstraints(minHeight: AppTouch.primary),
-            decoration: selected
+            decoration: selected && bar
                 ? BoxDecoration(border: BorderDirectional(start: BorderSide(color: set.mark, width: AppSpace.xxs)))
                 : null,
-            padding: const EdgeInsets.all(AppSpace.sm),
-            child: Row(children: [
-              leading,
-              AppSpace.gapSm,
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Wrap(
-                    spacing: AppSpace.xxs + AppSpace.hair,
-                    runSpacing: AppSpace.xxs,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)), ...tags],
-                  ),
-                  if (l != null && l.isNotEmpty) ...[
-                    const SizedBox(height: AppSpace.hair),
-                    Text(l, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                  ],
-                ]),
-              ),
-              if (end != null) ...[
-                AppSpace.gapXs,
-                ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppWidth.chip), child: end!),
-              ],
-            ]),
+            padding: padding,
+            child: child,
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A technical name on a soft chip (`.cn-key`), always left to right.
+class AdmKeyChip extends StatelessWidget {
+  const AdmKeyChip(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.hair),
+      decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.chip)),
+      child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(context).copyWith(color: c.textMedium)),
     );
   }
 }
@@ -588,4 +678,32 @@ class AdmLink extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// The other states of a queue page (decided, rejected, …) behind the hero's three dots: the design shows only what
+/// waits. [AdmStatusTag] names the open state over the list while it is not the first one.
+class AdmStatusMenu extends StatelessWidget {
+  const AdmStatusMenu({super.key, required this.labels, required this.index, required this.onChanged});
+
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => AdmTableMenu(onHero: true, items: [
+        for (var i = 0; i < labels.length; i++)
+          AdmMenuItem(icon: Icons.filter_alt_outlined, label: labels[i], checked: i == index, onTap: () => onChanged(i)),
+      ]);
+}
+
+/// The state chosen in an [AdmStatusMenu], with its own way back to what waits.
+class AdmStatusTag extends StatelessWidget {
+  const AdmStatusTag({super.key, required this.label, required this.onClear});
+
+  final String label;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) =>
+      Align(alignment: AlignmentDirectional.centerStart, child: AdmFilterTag(label: label, onClear: onClear));
 }

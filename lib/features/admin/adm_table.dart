@@ -267,7 +267,7 @@ class AdmTable<T> extends StatelessWidget {
                   onHover: onHover == null ? null : (h) => h ? onHover!(row) : null,
                   child: Container(
                     constraints: const BoxConstraints(minHeight: AppTouch.min),
-                    padding: EdgeInsets.symmetric(vertical: compact ? AppSpace.xxs : AppSpace.sm),
+                    padding: EdgeInsets.symmetric(vertical: compact ? AppSpace.xxs : (ticks != null && !phone ? AppSpace.xs + AppSpace.hair : AppSpace.sm)),
                     decoration: BoxDecoration(
                       border: BorderDirectional(
                         bottom: i == rows.length - 1 ? BorderSide.none : BorderSide(color: c.divider, width: AppBorder.hairline),
@@ -329,7 +329,10 @@ class AdmMenuItem {
 
 /// The toolbar's three dots: the page's extras, then (with a [layout]) the columns and the density.
 class AdmTableMenu extends StatelessWidget {
-  const AdmTableMenu({super.key, this.layout, this.columns = const [], this.items = const []});
+  const AdmTableMenu({super.key, this.layout, this.columns = const [], this.items = const [], this.onHero = false});
+
+  /// On the hero: glass instead of a card.
+  final bool onHero;
 
   final AdmTableLayout? layout;
 
@@ -378,11 +381,11 @@ class AdmTableMenu extends StatelessWidget {
             width: AppDashSize.glyph,
             height: AppDashSize.glyph,
             decoration: BoxDecoration(
-              color: c.cardBg,
+              color: onHero ? c.heroGlass : c.cardBg,
               shape: BoxShape.circle,
-              border: Border.all(color: c.kit.line, width: AppBorder.strong),
+              border: Border.all(color: onHero ? c.onHero.withValues(alpha: .24) : c.kit.line, width: AppBorder.strong),
             ),
-            child: Icon(Icons.more_vert_rounded, size: AppIconSize.md, color: c.textMedium),
+            child: Icon(Icons.more_vert_rounded, size: AppIconSize.md, color: onHero ? c.onHero : c.textMedium),
           ),
         ),
       ),
@@ -444,7 +447,9 @@ class AdmBulkBar extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.tile),
       child: AppHeroSurface(
-        child: Padding(
+        shapes: false,
+        child: Container(
+          width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: StuHome.cardInnerGap, vertical: AppSpace.xs),
           child: Wrap(
             spacing: AppSpace.xs,

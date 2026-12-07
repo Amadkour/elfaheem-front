@@ -283,7 +283,7 @@ KitTone admServiceTone(BuildContext context, AdminService s) {
   return switch (s.labelKey) {
     'svc_parents' || 'pl_requests_title' || 'a1_help_admin' || 'mfa' => mint,
     'send_message' || 'students' || 'admin_games' || 'ad6_sessions' => sky,
-    'svc_requirements' || 'svc_pending_accounts' || 'a1_device_requests' || 'admin_store' => kit.warmTone,
+    'svc_requirements' || 'svc_pending_accounts' || 'a1_device_requests' || 'admin_store' || 'ad6_st_title' => kit.warmTone,
     'svc_datacenter' || 'categories' || 'ow_al_title' || 'admin_teacher_review' => grape,
     'help_center' || 'ow_pq_title' => kit.error,
     'admin_quran' => kit.ok,

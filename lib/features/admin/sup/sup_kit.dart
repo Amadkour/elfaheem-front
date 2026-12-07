@@ -27,6 +27,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly;
@@ -35,6 +36,8 @@ import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
 import 'package:flutter_education_app/design/app_shell_nav.dart' show ShellChrome;
 import 'package:flutter_education_app/features/help/help_info_button.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
+
+import '../adm_table.dart' show AdmTableMenu;
 
 /// The Super Admin page frame (see the file header).
 class SupPage extends StatelessWidget {
@@ -143,6 +146,11 @@ class SupPage extends StatelessWidget {
     final Future<void> Function()? refresh = reload == null ? null : () async => await reload();
 
     final heroActions = actions.take(3).toList();
+    // every figure in the app's digits, whatever the page built it from
+    final stats = [
+      for (final s in this.stats)
+        AppHeroStat(key: s.key, icon: s.icon, value: appDigits(s.value), label: s.label, delta: s.delta == null ? null : appDigits(s.delta!), onTap: s.onTap, chip: s.chip),
+    ];
     final tabItems = tabs;
     // the reference's order on a phone: the text, the buttons (sharing the row), the figures, then the tabs
     final phoneStats = !wide && stats.isNotEmpty;
@@ -152,7 +160,7 @@ class SupPage extends StatelessWidget {
         Row(children: [
           for (var i = 0; i < heroActions.length; i++) ...[
             if (i > 0) AppSpace.gapXs,
-            heroActions[i] is SupMoreButton ? heroActions[i] : Expanded(child: heroActions[i]),
+            heroActions[i] is SupMoreButton || heroActions[i] is AdmTableMenu ? heroActions[i] : Expanded(child: heroActions[i]),
           ],
         ]),
       if (phoneStats) supHeroStatGrid(stats, 2),
