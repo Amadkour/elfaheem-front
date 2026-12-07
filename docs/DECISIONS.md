@@ -6426,3 +6426,12 @@ Owner order: a student gets no Day / Week / Month grid, no mini month, no week s
 ## D-2210 — Every student area wears the home's petrol · 2026-12-07 · accepted
 
 Owner order ("make them all petrol like the home"), a deviation from the reference, which gives each area its own colour. Under a gradient kit `KitColors.area` answers the home set for every `AppArea`, so heroes, top bars, buttons and selected states are one colour. The palette (server and defaults) still carries a set per area; subject, status and accent colours are unchanged.
+
+## D-2230 — The address is chosen on a Google map, with one key per platform and addresses from our server · 2026-12-07 · accepted
+
+`EduAreaPicker(address:, onPlace:)` gets a map button that opens `showAppMapPicker` (`lib/design/map_picker/`): a fixed pin over a moving map, the address under it, an editable text, one confirm button. Package: `google_maps_flutter` (official); the position comes from the `geolocator` already there. Choices:
+- **Keys.** A map key is public by nature and restricted per platform, so there are three: Android and iOS are dart-defines (`GOOGLE_MAPS_KEY_ANDROID` / `_IOS`, `docs/guides/native.md`), the web one comes from `platform_settings.maps.web_key` (General settings › Time & region), so it changes without a build.
+- **Addresses come from `/api/v1/geo/reverse` and `/geo/forward`**, never from Google directly: the Geocoding web service cannot use a key restricted to an app, so a client call would ship an open key.
+- **No key, the switch off, kill switch `profile.map_picker`, a desktop app, or a key Google refuses** → the button is not drawn and the address is typed. No placeholder.
+- **The middle of a city is never saved as an address:** Confirm waits until the device's position was found or the person moved the map. Text the person typed is never overwritten; the pin's address is offered beside it.
+- The Maps script is loaded when the first map opens, not from `web/index.html`; its language is the one of that first load (it cannot be loaded twice in a page).

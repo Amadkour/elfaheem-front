@@ -6,7 +6,8 @@
 //      approval, the fee's amount and currency, the accepted payment methods and the account-fee receipts; Save asks
 //      first and lists what happens next. The Organizations block (the master switch, sharing, the creation fee and
 //      its receipts) is kept under it.
-//   2. Time & region — the default timezone (Egypt → KSA → UAE → Arab world → others), 12h / 24h, the clock now
+//   2. Time & region — the default timezone (Egypt → KSA → UAE → Arab world → others), 12h / 24h, the clock now;
+//      the address map (D-2230): its switch, the web Maps key and the default centre
 //   3. Devices — devices per student, days between switches, monthly views, re-subscribing (admin_devices_page.dart)
 //   4. Parent linking — the linking mode and its settings (admin_parent_link_settings_page.dart)
 //   5. Study profile — the sign-up step, the home card, the required fields (admin_study_profile_settings_page.dart)
@@ -72,6 +73,9 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
   Set<String> _methods = {};
   String _zone = AppTime.fallbackZone;
   String _fmt = '12h';
+  // the address map (D-2230); a server without it sends no `maps_enabled` and the card is not drawn
+  bool _maps = true;
+  final _mapsKey = TextEditingController(), _mapCenter = TextEditingController();
   // account fee (D-1120), per role
   final _acc = {for (final r in accountFeeRoles) r: AccountFeeDraft()};
   Set<String> _accMethods = {};
@@ -88,6 +92,8 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
   @override
   void dispose() {
     _amount.dispose();
+    _mapsKey.dispose();
+    _mapCenter.dispose();
     for (final d in _acc.values) {
       d.amount.dispose();
     }
@@ -123,6 +129,9 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
       _methods = {for (final m in (fee['methods'] as List? ?? const [])) '$m'};
       _zone = '${s['timezone'] ?? AppTime.fallbackZone}';
       _fmt = '${s['time_format'] ?? '12h'}';
+      _maps = s['maps_enabled'] != false;
+      _mapsKey.text = '${s['maps_web_key'] ?? ''}';
+      _mapCenter.text = '${s['map_center'] ?? ''}';
       final acc = asMap(s['account_fee']);
       for (final r in accountFeeRoles) {
         _acc[r]!.take(asMap(acc[r]));
@@ -181,7 +190,23 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
         'account_fee': _accBody,
         'timezone': _zone,
         'time_format': _fmt,
+        if (_hasMaps) ...{
+          'maps_enabled': _maps,
+          'maps_web_key': _mapsKey.text.trim(),
+          'map_center': _mapCenter.text.trim(),
+        },
       };
+
+  bool get _hasMaps => _s?.containsKey('maps_enabled') ?? false;
+
+  bool get _mapsDirty {
+    final s = _s;
+    return s != null &&
+        _hasMaps &&
+        (_maps != (s['maps_enabled'] != false) ||
+            _mapsKey.text.trim() != '${s['maps_web_key'] ?? ''}' ||
+            _mapCenter.text.trim() != '${s['map_center'] ?? ''}');
+  }
 
   bool get _orgFeeDirty {
     final fee = asMap(_s?['org_creation_fee']);
@@ -202,6 +227,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
       _orgFeeDirty,
       _zone != s['timezone'],
       _fmt != s['time_format'],
+      _mapsDirty,
       _accMethodsDirty,
       for (final r in accountFeeRoles) _acc[r]!.differs(asMap(acc[r])),
     ].where((x) => x).length;
@@ -711,8 +737,41 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
           ]),
         ),
       ]),
+      if (_hasMaps) ...[AppSpace.gapMd, _mapsPanel(context)],
     ];
   }
+
+  Widget _mapsPanel(BuildContext context) => SupPanel(title: t('خريطة العنوان', 'Address map'), children: [
+        AppSwitchTile(
+          key: const ValueKey('platform.maps'),
+          icon: Icons.map_outlined,
+          title: t('اختيار العنوان من الخريطة', 'Choose the address on a map'),
+          subtitle: t('يظهر الزر فقط في التطبيق الذي له مفتاح خرائط.', 'The button appears only in an app that has a Maps key.'),
+          value: _maps,
+          onChanged: _canEdit ? (v) => setState(() => _maps = v) : null,
+        ),
+        AppField(
+          key: const ValueKey('platform.maps_key'),
+          controller: _mapsKey,
+          label: t('مفتاح خرائط Google لتطبيق الويب', 'Google Maps key of the web app'),
+          helper: t('مفتاح Maps JavaScript API مقيَّد بعنوان الموقع. فارغ = لا خريطة على الويب.',
+              'A Maps JavaScript API key restricted to the site address. Empty = no map on the web.'),
+          ltr: true,
+          enabled: _canEdit,
+          onChanged: (_) => setState(() {}),
+        ),
+        AppField(
+          key: const ValueKey('platform.map_center'),
+          controller: _mapCenter,
+          label: t('مركز الخريطة الافتراضي (اختياري)', 'Default map centre (optional)'),
+          hint: '30.0444,31.2357,11',
+          helper: t('خط العرض، خط الطول، التقريب. فارغ = عاصمة الدولة الافتراضية.',
+              'Latitude, longitude, zoom. Empty = the capital of the default country.'),
+          ltr: true,
+          enabled: _canEdit,
+          onChanged: (_) => setState(() {}),
+        ),
+      ]);
 
   /// "GMT+3" of [zone] right now.
   static String _gmt(String zone) {

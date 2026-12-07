@@ -172,7 +172,8 @@ def t_macos(ver: str, build: int, out: Path) -> list[Path]:
 def t_ios(ver: str, build: int, out: Path) -> list[Path]:
     need_os("darwin", "macOS with the Apple signing (Codemagic ios-testflight, docs/release/APPLE.md)")
     exe = need_flutter()
-    run([exe, "build", "ipa", "--release", "--obfuscate", f"--split-debug-info={symbols(ver, build, 'ios')}"])
+    run([exe, "build", "ipa", "--release", "--obfuscate", f"--split-debug-info={symbols(ver, build, 'ios')}",
+         f"--dart-define=GOOGLE_MAPS_KEY_IOS={os.environ.get('GOOGLE_MAPS_KEY_IOS', '')}"])
     files = []
     for ipa in (FRONT / "build" / "ios" / "ipa").glob("*.ipa"):
         dst = out / f"NextBrain-{ver}-{build}-ios.ipa"

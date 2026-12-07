@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -13,6 +14,12 @@ val keyProps = Properties().apply {
 fun signingValue(prop: String, env: String): String? = keyProps.getProperty(prop) ?: System.getenv(env)
 val releaseStoreFile = signingValue("storeFile", "ANDROID_KEYSTORE_PATH")
 val allowDebugSigning = project.findProperty("allowDebugSigning")?.toString()?.let { it != "false" } ?: false
+
+// `--dart-define` values reach gradle as base64 items in `dart-defines`: the Maps SDK reads its key from the manifest
+// (D-2230), so the SAME define serves Dart (is there a map?) and the SDK. Absent = "": no map is ever built then.
+val googleMapsKey = (project.findProperty("dart-defines") as String?).orEmpty().split(",").filter { it.isNotBlank() }
+    .map { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }
+    .firstOrNull { it.startsWith("GOOGLE_MAPS_KEY_ANDROID=") }?.substringAfter("=").orEmpty()
 
 plugins {
     // START: FlutterFire Configuration
@@ -42,6 +49,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["googleMapsKey"] = googleMapsKey
         // One-ABI APKs for direct downloads (D-137, scripts/release/publish_release.py): `--target-platform
         // android-arm64` limits Flutter's own libraries only, and the Flutter plugin resets abiFilters to every ABI,
         // so the plugins' native libraries (WebRTC, ML Kit) came along for all three. With
