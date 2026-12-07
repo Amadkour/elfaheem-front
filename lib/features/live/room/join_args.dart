@@ -40,6 +40,8 @@ class JoinArgs {
     @Deprecated('D-106: the pre-join page always waits for Join; the value is ignored') this.autoJoin = false,
     this.startsAt,
     this.hostName,
+    this.endsAt,
+    this.classLine,
   });
 
   /// Was "press Join by itself once the devices are ready" (Meet now, Go live, Live now, a direct guest link).
@@ -50,6 +52,12 @@ class JoinArgs {
 
   /// The meeting's scheduled start (UTC), shown in the room's info sheet.
   final DateTime? startsAt;
+
+  /// The scheduled end (UTC): the teacher's pre-join page shows the class's hours.
+  final DateTime? endsAt;
+
+  /// The course and group of a class ("الرياضيات ٣ ثانوي، مجموعة أ"), under the teacher's pre-join title.
+  final String? classLine;
 
   /// Who hosts the room, shown in the room's info sheet.
   final String? hostName;
@@ -151,5 +159,7 @@ class JoinArgs {
         canRecord: canRecord,
         startsAt: startsAt,
         hostName: hostName,
+        endsAt: endsAt,
+        classLine: classLine,
       );
 }

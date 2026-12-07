@@ -4,11 +4,11 @@
 // LiveKit: PreJoinPage passes its preview, mic / camera state, devices and callbacks, exactly as it does to
 // PreJoinLayout (which keeps serving the meeting host, the meeting member and the guest).
 //
-//   phone   header (back · "قبل تدخل الغرفة" + the class line · the waiting pill) → the preview card (the teacher's
-//           own camera or the initial, "معاينة", the mic / camera round buttons) → the paper card: the live pill and
-//           the time, the lesson, the camera and microphone pickers, "شكل صورتك", the recording note, the one
-//           primary "ادخل الحين" and the permission hint
-//   ≥ 860   the preview at the reading start, the paper card (380) at the end
+// On the room's night (LiveNightPage): the top row (back, "قبل أن تدخل الغرفة" + the class line, the waiting pill at the
+// far end), then the preview (the teacher's own camera or the initial in its rings, "معاينة", the mic meter, the mic /
+// camera / settings discs) and the paper card: the live tag and the hours, the lesson, the camera, microphone and
+// speaker pickers, "شكل صورتك", the recording note, the one primary button and the permission hint. Side by side
+// (1.4 : 1) from 860, one under the other on a phone.
 //
 // D-106: nothing joins until the primary button is pressed. Teacher motion: M9 on the buttons (the kit buttons),
 // M10 in AppReveal; no loop on this page.
@@ -22,18 +22,27 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal;
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/live/live_self_view.dart' show SelfViewShape;
 import 'package:flutter_education_app/features/live/room/prejoin_layout.dart'
     show PreJoinDevice, PreJoinIssue, kPreJoinWideBreakpoint;
 import 'package:flutter_education_app/features/live/room/student/student_live_parts.dart'
-    show StudentLiveAvatar, StudentLiveRoundButton, StudentLiveSurface, StudentLiveTone;
+    show StudentLiveRoundButton, StudentLiveTone, liveInitial;
+import 'package:flutter_education_app/features/live/room/widgets/live_room_frame.dart' show LiveNightPage;
 
-/// The paper card's width on a wide window.
-const double kTeacherPreJoinPanel = 380;
-
-const double _kPreviewAspectPhone = 4 / 3;
-const double _kPreviewAspectWide = 16 / 10;
-const double _kPreviewAvatar = AppDashSize.avatar + AppSpace.md;
+/// The design's own sizes (`.lv-pj`, `.lv-prev`, `.lv-dev`, `.lv-meter`).
+const double _kPageMax = 1240;
+const double _kPairGap = 28;
+const int _kPreviewFlex = 14;
+const int _kPaperFlex = 10;
+const double _kAspect = 16 / 10;
+const double _kAvatarWide = 120;
+const double _kAvatarPhone = 84;
+const double _kHaloWide = 14;
+const double _kHaloPhone = 10;
+const double _kDiscWide = 52;
+const double _kDeviceEdge = 1.5;
+const double _kShapeWidth = 200;
 
 class TeacherPreJoinLayout extends StatelessWidget {
   const TeacherPreJoinLayout({
@@ -62,6 +71,10 @@ class TeacherPreJoinLayout extends StatelessWidget {
     this.selectedCam,
     this.onMicChanged,
     this.onCamChanged,
+    this.speakers = const [],
+    this.selectedSpeaker,
+    this.onSpeakerChanged,
+    this.onSettings,
     this.previewShape,
     this.onPreviewShape,
     this.recordingNote = false,
@@ -104,6 +117,14 @@ class TeacherPreJoinLayout extends StatelessWidget {
   final String? selectedMic, selectedCam;
   final ValueChanged<String>? onMicChanged, onCamChanged;
 
+  /// Where the class is heard; an empty list hides the picker (a phone routes the sound itself).
+  final List<PreJoinDevice> speakers;
+  final String? selectedSpeaker;
+  final ValueChanged<String>? onSpeakerChanged;
+
+  /// The third disc of the preview (look for the devices again); null hides it.
+  final VoidCallback? onSettings;
+
   /// The self-view's shape (D-092); [onPreviewShape] null hides the switch.
   final SelfViewShape? previewShape;
   final ValueChanged<SelfViewShape>? onPreviewShape;
@@ -119,19 +140,20 @@ class TeacherPreJoinLayout extends StatelessWidget {
   final bool autofocusJoin;
 
   @override
-  Widget build(BuildContext context) => AppAreaScope.role(
-        role: AppRoleAccent.teacher,
-        child: StudentLiveSurface(
+  Widget build(BuildContext context) => LiveNightPage(
           child: SafeArea(
             child: LayoutBuilder(
               builder: (context, box) {
                 final wide = box.maxWidth >= kPreJoinWideBreakpoint;
-                final gutter = AppSpace.gutter(box.maxWidth);
+                final pad = wide
+                    ? const EdgeInsets.fromLTRB(AppSpace.xxl, AppSpace.ml, AppSpace.xxl, AppSpace.xxl)
+                    : const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.xs, AppSpace.sm, AppSpace.lg);
+                final edge = wide ? AppSpace.ml : AppSpace.sm;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
-                      padding: EdgeInsets.fromLTRB(gutter, AppSpace.sm, gutter, AppSpace.sm),
+                      padding: EdgeInsets.fromLTRB(edge, AppSpace.sm, edge, AppSpace.xs),
                       child: _Header(
                         classLine: classLine,
                         waitingCount: waitingCount,
@@ -142,13 +164,13 @@ class TeacherPreJoinLayout extends StatelessWidget {
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, view) => SingleChildScrollView(
-                          padding: EdgeInsets.fromLTRB(gutter, AppSpace.xs, gutter, AppSpace.lg),
+                          padding: pad,
                           // a wide window centres the pair vertically; a phone starts at the top
                           child: ConstrainedBox(
-                            constraints: BoxConstraints(minHeight: wide ? view.maxHeight - AppSpace.xs - AppSpace.lg : 0),
+                            constraints: BoxConstraints(minHeight: wide ? (view.maxHeight - pad.vertical).clamp(0, double.infinity) : 0),
                             child: Center(
                               child: ConstrainedBox(
-                                constraints: BoxConstraints(maxWidth: AppWidth.content.max),
+                                constraints: BoxConstraints(maxWidth: _kPageMax - pad.horizontal),
                                 child: wide ? _wide(context) : _phone(context),
                               ),
                             ),
@@ -161,32 +183,30 @@ class TeacherPreJoinLayout extends StatelessWidget {
               },
             ),
           ),
-        ),
       );
 
   Widget _phone(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppReveal(index: 0, group: 'prejoin_t', child: _previewCard(_kPreviewAspectPhone)),
+          AppReveal(index: 0, group: 'prejoin_t', child: _previewCard(phone: true)),
           const SizedBox(height: AppSpace.md),
-          AppReveal(index: 1, group: 'prejoin_t', rise: AppSpace.xs, child: _paper(context)),
+          AppReveal(index: 1, group: 'prejoin_t', rise: AppSpace.xs, child: _paper(context, phone: true)),
         ],
       );
 
   Widget _wide(BuildContext context) => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: AppReveal(index: 0, group: 'prejoin_t', child: _previewCard(_kPreviewAspectWide))),
-          const SizedBox(width: AppSpace.lg),
-          SizedBox(
-            width: kTeacherPreJoinPanel,
-            child: AppReveal(index: 1, group: 'prejoin_t', rise: AppSpace.xs, child: _paper(context)),
+          Expanded(flex: _kPreviewFlex, child: AppReveal(index: 0, group: 'prejoin_t', child: _previewCard(phone: false))),
+          const SizedBox(width: _kPairGap),
+          Expanded(
+            flex: _kPaperFlex,
+            child: AppReveal(index: 1, group: 'prejoin_t', rise: AppSpace.xs, child: _paper(context, phone: false)),
           ),
         ],
       );
 
-  Widget _previewCard(double aspect) => TeacherPreviewCard(
-        aspect: aspect,
+  Widget _previewCard({required bool phone}) => TeacherPreviewCard(
+        phone: phone,
         userName: userName,
         preview: camOn ? preview : null,
         micOn: micOn,
@@ -194,16 +214,18 @@ class TeacherPreJoinLayout extends StatelessWidget {
         micLevel: micLevel,
         onToggleMic: onToggleMic,
         onToggleCam: onToggleCam,
+        onSettings: onSettings,
       );
 
-  Widget _paper(BuildContext context) {
+  Widget _paper(BuildContext context, {required bool phone}) {
     final c = context.colors;
     final set = AppAreaScope.of(context);
     return Container(
-      padding: const EdgeInsets.all(AppSpace.lg),
+      padding: EdgeInsets.all(phone ? AppSpace.ml : AppSpace.lg),
       decoration: BoxDecoration(
         color: c.cardBg,
-        borderRadius: BorderRadius.circular(AppRadius.hero),
+        borderRadius: BorderRadius.circular(phone ? AppRadius.block : AppRadius.hero),
+        boxShadow: AppShadow.card(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -253,6 +275,18 @@ class TeacherPreJoinLayout extends StatelessWidget {
               selected: selectedMic,
               onChanged: onMicChanged,
             ),
+            if (speakers.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.sm),
+              _DeviceRow(
+                fieldKey: const ValueKey('prejoin.speaker'),
+                icon: Icons.volume_up_outlined,
+                hint: 'lr_speaker'.tr,
+                empty: 'lr_speaker'.tr,
+                devices: speakers,
+                selected: selectedSpeaker,
+                onChanged: onSpeakerChanged,
+              ),
+            ],
           ],
           if (previewShape != null && onPreviewShape != null) ...[
             const SizedBox(height: AppSpace.md),
@@ -265,7 +299,7 @@ class TeacherPreJoinLayout extends StatelessWidget {
           if (recordingNote) ...[
             const SizedBox(height: AppSpace.md),
             Container(
-              padding: const EdgeInsets.all(AppSpace.md),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
               decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,7 +316,7 @@ class TeacherPreJoinLayout extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: AppSpace.lg),
+          const SizedBox(height: AppSpace.md),
           KeyedSubtree(
             key: const ValueKey('prejoin.join'),
             child: AppButton.primary(
@@ -311,54 +345,55 @@ class TeacherPreJoinLayout extends StatelessWidget {
 class TeacherPreviewCard extends StatelessWidget {
   const TeacherPreviewCard({
     super.key,
-    required this.aspect,
     required this.userName,
     required this.preview,
     required this.micOn,
     required this.camOn,
     required this.onToggleMic,
     required this.onToggleCam,
+    this.onSettings,
     this.micLevel,
+    this.phone = false,
   });
 
-  final double aspect;
   final String userName;
   final Widget? preview;
-  final bool micOn, camOn;
+  final bool micOn, camOn, phone;
   final double? micLevel;
-  final VoidCallback? onToggleMic, onToggleCam;
+  final VoidCallback? onToggleMic, onToggleCam, onSettings;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final set = AppAreaScope.of(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final disc = phone ? AppTouch.min : _kDiscWide;
     return AspectRatio(
-      aspectRatio: aspect,
+      aspectRatio: _kAspect,
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.hero),
+          borderRadius: BorderRadius.circular(phone ? AppRadius.block : AppRadius.hero),
+          // lit from the top start corner
           gradient: RadialGradient(
-            center: const Alignment(0, -0.2),
+            center: Alignment(rtl ? .4 : -.4, -.6),
             radius: 1.1,
-            colors: [set.a.withValues(alpha: 0.75), set.heroEnd],
+            colors: [Color.alphaBlend(c.onHero.withValues(alpha: .22), set.a), set.a, c.kit.deep],
+            stops: const [0, .45, 1],
           ),
-          border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+          boxShadow: AppShadow.card(context),
         ),
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (preview != null)
-              preview!
-            else
-              Center(child: StudentLiveAvatar(name: userName, ring: true, size: _kPreviewAvatar)),
+            if (preview != null) preview! else Center(child: _RingedInitial(name: userName, phone: phone)),
             PositionedDirectional(
               top: AppSpace.md,
-              end: AppSpace.md,
+              start: AppSpace.md,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(
-                  color: c.kit.deep.withValues(alpha: 0.72),
+                  color: c.kit.deep.withValues(alpha: .5),
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Text('t1_lv_preview'.tr,
@@ -366,7 +401,7 @@ class TeacherPreviewCard extends StatelessWidget {
               ),
             ),
             PositionedDirectional(
-              bottom: AppSpace.md,
+              bottom: phone ? AppSpace.sm : AppSpace.md,
               start: 0,
               end: 0,
               child: Wrap(
@@ -375,32 +410,76 @@ class TeacherPreviewCard extends StatelessWidget {
                 children: [
                   StudentLiveRoundButton(
                     key: const ValueKey('prejoin.mic.toggle'),
-                    icon: micOn ? Icons.mic_rounded : Icons.mic_off_rounded,
+                    icon: micOn ? Icons.mic_none_rounded : Icons.mic_off_outlined,
                     tooltip: micOn ? 'sb_live_mic_on'.tr : 'sb_live_mic_off'.tr,
                     selected: micOn,
-                    size: AppTouch.min,
+                    size: disc,
                     tone: micOn ? StudentLiveTone.glass : StudentLiveTone.danger,
                     onTap: onToggleMic,
                   ),
                   StudentLiveRoundButton(
                     key: const ValueKey('prejoin.cam.toggle'),
-                    icon: camOn ? Icons.videocam_rounded : Icons.videocam_off_rounded,
+                    icon: camOn ? Icons.videocam_outlined : Icons.videocam_off_outlined,
                     tooltip: camOn ? 'sb_live_cam_on'.tr : 'sb_live_cam_off'.tr,
                     selected: camOn,
-                    size: AppTouch.min,
+                    size: disc,
                     tone: camOn ? StudentLiveTone.glass : StudentLiveTone.danger,
                     onTap: onToggleCam,
                   ),
+                  if (onSettings != null)
+                    StudentLiveRoundButton(
+                      key: const ValueKey('prejoin.settings'),
+                      icon: Icons.tune_rounded,
+                      tooltip: t('ابحث عن الأجهزة من جديد', 'Look for devices again'),
+                      size: disc,
+                      onTap: onSettings,
+                    ),
                 ],
               ),
             ),
-            if (micOn && micLevel != null)
+            if (!phone && micOn && micLevel != null)
               PositionedDirectional(
-                bottom: AppSpace.md,
-                end: AppSpace.md,
+                bottom: AppSpace.ml,
+                start: AppSpace.ml,
                 child: _MicBars(level: micLevel!),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The initial in a glass disc with two soft rings (`.lv-prev .k-av`).
+class _RingedInitial extends StatelessWidget {
+  const _RingedInitial({required this.name, required this.phone});
+
+  final String name;
+  final bool phone;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final size = phone ? _kAvatarPhone : _kAvatarWide;
+    final halo = phone ? _kHaloPhone : _kHaloWide;
+    Widget ring(double alpha, Widget child) => Container(
+          padding: EdgeInsets.all(halo),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: c.onHero.withValues(alpha: alpha)),
+          child: child,
+        );
+    return ring(
+      .03,
+      ring(
+        .05,
+        Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: c.onHero.withValues(alpha: .16)),
+          child: ExcludeSemantics(
+            child: Text(liveInitial(name),
+                style: AppType.display(context).copyWith(color: c.onHero, fontSize: size * .38, height: 1)),
+          ),
         ),
       ),
     );
@@ -449,7 +528,8 @@ class _Header extends StatelessWidget {
         ),
         if (n > 0) ...[
           const SizedBox(width: AppSpace.sm),
-          Flexible(
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .45),
             child: Container(
               key: const ValueKey('prejoin.waiting'),
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
@@ -506,7 +586,7 @@ class _StatusPill extends StatelessWidget {
     final fill = live ? c.kit.live.tint : c.kit.track;
     final ink = live ? c.kit.live.ink : c.textMedium;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
       decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(AppRadius.pill)),
       child: Text(
         live ? 't1_lv_live_now'.tr : text!,
@@ -539,9 +619,14 @@ class _DeviceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final set = AppAreaScope.of(context);
+    final c = context.colors;
+    final edge = OutlineInputBorder(
+      borderRadius: AppRadius.controlAll,
+      borderSide: BorderSide(color: c.kit.line, width: _kDeviceEdge),
+    );
     return AppDropdown<String>(
       key: fieldKey,
-      items: [for (final d in devices) DropdownMenuItem(value: d.$1, child: Text(d.$2, maxLines: 1, overflow: TextOverflow.ellipsis))],
+      items: [for (final d in devices) DropdownMenuItem(value: d.$1, child: Text(d.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context)))],
       value: devices.any((d) => d.$1 == selected) ? selected : null,
       onChanged: onChanged == null
           ? null
@@ -551,7 +636,13 @@ class _DeviceRow extends StatelessWidget {
       hint: Text(devices.isEmpty ? empty : hint, maxLines: 1, overflow: TextOverflow.ellipsis),
       decoration: InputDecoration(
         hintText: hint,
-        prefixIcon: Icon(icon, color: set.ink),
+        isDense: true,
+        filled: true,
+        fillColor: c.cardBg,
+        border: edge,
+        enabledBorder: edge,
+        disabledBorder: edge,
+        prefixIcon: Icon(icon, size: AppIconSize.md, color: set.ink),
       ),
     );
   }
@@ -580,8 +671,8 @@ class _ShapeRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.pill),
           onTap: () => onShape(s),
           child: Container(
-            constraints: const BoxConstraints(minHeight: AppTouch.min, minWidth: AppTouch.min),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+            constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: on ? c.cardBg : null,
@@ -605,17 +696,14 @@ class _ShapeRow extends StatelessWidget {
       children: [
         Text('t1_lv_shape'.tr, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
         Container(
+          width: _kShapeWidth,
           padding: const EdgeInsets.all(AppSpace.xxs),
           decoration: BoxDecoration(color: c.kit.track, borderRadius: BorderRadius.circular(AppRadius.pill)),
-          // two hugging pills beside the label; IntrinsicWidth keeps the track as wide as its pills, the Flexibles
-          // let them ellipsize on the narrowest phone
-          child: IntrinsicWidth(
-            child: Row(
-              children: [
-                Flexible(child: option(SelfViewShape.box, 't1_lv_shape_box'.tr)),
-                Flexible(child: option(SelfViewShape.circle, 't1_lv_shape_circle'.tr)),
-              ],
-            ),
+          child: Row(
+            children: [
+              Expanded(child: option(SelfViewShape.box, 't1_lv_shape_box'.tr)),
+              Expanded(child: option(SelfViewShape.circle, 't1_lv_shape_circle'.tr)),
+            ],
           ),
         ),
       ],
@@ -662,7 +750,7 @@ class _IssueRow extends StatelessWidget {
   }
 }
 
-/// Five bars that rise with the voice (glass, over the preview).
+/// Bars that rise with the voice (glass, over the preview).
 class _MicBars extends StatelessWidget {
   const _MicBars({required this.level});
 
@@ -673,7 +761,7 @@ class _MicBars extends StatelessWidget {
     final c = context.colors;
     final on = c.kit.ok.color;
     final off = c.heroGlassBorder;
-    const heights = [0.45, 0.7, 1.0, 0.6, 0.85];
+    const heights = [.45, .7, 1.0, .6, .85, .5, .9, .4];
     return Semantics(
       label: 'lr_mic_level'.tr,
       child: Container(

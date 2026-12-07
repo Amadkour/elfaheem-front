@@ -44,7 +44,7 @@ void main() {
     );
   });
 
-  testWidgets('Rejoin only for a lost connection; the buttons answer', (t) async {
+  testWidgets('Rejoin after a lost connection, Move here from another device, neither after a removal', (t) async {
     var rejoined = 0, closed = 0;
     await t.pumpWidget(layoutHost(SingleChildScrollView(
       child: LiveRoomEndedCard(kind: LiveEndedKind.lost, onRejoin: () => rejoined++, onClose: () => closed++),
@@ -57,7 +57,9 @@ void main() {
     await t.pumpWidget(layoutHost(SingleChildScrollView(
       child: LiveRoomEndedCard(kind: LiveEndedKind.otherDevice, onRejoin: () => rejoined++, onClose: () => closed++),
     )));
-    expect(find.byKey(const ValueKey('live_room.rejoin')), findsNothing, reason: 'another device never rejoins');
+    expect(find.text('Rejoin'), findsNothing);
+    await t.tap(find.text('Move it here'));
+    expect(rejoined, 2, reason: 'only because the person asked');
     expect(find.text('This account joined from another device'), findsOneWidget);
 
     await t.pumpWidget(layoutHost(SingleChildScrollView(

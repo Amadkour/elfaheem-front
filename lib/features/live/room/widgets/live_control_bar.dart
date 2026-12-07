@@ -3,15 +3,12 @@
 // The live classroom's control bar — presentational only (no Room / LocalParticipant), so it can be laid out
 // in tests. ControlsWidget (controls.dart) builds the list of actions and hands it over.
 //
-//   width < 600  → mobile: a floating glass pill with the primary actions as large round labelled buttons,
-//                  a "More" button that opens a bottom sheet (showAppSheet) with everything that did not fit
-//                  plus the secondary actions, and the red End button last.
-//   width ≥ 600  → web / desktop: a centred floating bar with grouped segments (devices | share |
-//                  reactions | end), tooltips with keyboard hints, hover states and a device chevron next to
-//                  the actions that carry a device menu.
-//
-// The row is always laid out left-to-right so the End button is the rightmost one in Arabic too; labels are
-// plain Text so Arabic shaping is unaffected.
+//   width < 600  → mobile: a floating glass pill in the reading direction: the primary actions as icons, "More" (a
+//                  bottom sheet with everything that did not fit, the lobby and the secondary actions), red End last.
+//   width ≥ 600  → web / desktop: one glass capsule per group (devices | share | people | sound), each button an icon
+//                  over its word, then the red End on its own. The groups stay in one physical order in Arabic too (End
+//                  is the rightmost, as in the design); inside a group the buttons follow the reading direction. A device
+//                  button's list opens with a long press / right click, and "Sound" lists every device.
 //
 // A [LiveControlAction.pinned] primary (the chat) never moves into "More" on phones: the pill makes room for it and
 // its buttons shrink to fit (320 px included).
@@ -23,21 +20,29 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show appInk, showAppSheet, AppSheetHeader;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/live/room/widgets/live_palette.dart';
-import 'package:flutter_education_app/features/live/live_share_widgets.dart' show LiveAttentionBadge;
 
 /// Breakpoint between the mobile pill and the wide bar.
 const double kLiveControlsMobileBreakpoint = 600;
 
 /// One entry of a device picker (microphone / camera / speaker).
 class LiveDeviceOption {
-  const LiveDeviceOption({required this.label, required this.onTap, this.selected = false});
+  const LiveDeviceOption({required this.label, required VoidCallback this.onTap, this.selected = false});
+
+  /// A title between devices ("Microphone").
+  const LiveDeviceOption.header(this.label)
+      : onTap = null,
+        selected = false;
+
   final String label;
-  final VoidCallback onTap;
+
+  /// Null: a title.
+  final VoidCallback? onTap;
   final bool selected;
 }
 
@@ -101,7 +106,21 @@ class _CountBadge extends StatelessWidget {
   const _CountBadge(this.count);
   final int count;
   @override
-  Widget build(BuildContext context) => LiveAttentionBadge(count: count);
+  Widget build(BuildContext context) => Container(
+        key: const ValueKey('live.attention_badge'),
+        constraints: const BoxConstraints(minWidth: AppIconSize.sm),
+        height: AppIconSize.sm,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: LivePalette.warning, borderRadius: BorderRadius.circular(AppRadius.pill)),
+        child: Text(
+          count > 99 ? '${appNumber(99)}+' : appNumber(count),
+          maxLines: 1,
+          textScaler: TextScaler.noScaling,
+          style: AppType.meta(context)
+              .copyWith(fontSize: _kBarWord, height: 1.2, color: LivePalette.bg, fontWeight: FontWeight.w800),
+        ),
+      );
 }
 
 /// The phone pill's "More" badge: what waits among the actions inside the sheet. Pure (layout test).
@@ -120,8 +139,8 @@ class LiveControlBar extends StatelessWidget {
     this.lobbyAttention,
   });
 
-  /// Admission lobby (host only): non-null adds a "Lobby" button with [waitingCount] as its badge — on phones in the
-  /// pill right after the first two primaries, on wide screens as its own segment before End.
+  /// Admission lobby (host only): non-null adds "Lobby" with [waitingCount] as its badge to the phone's "More" sheet; a
+  /// wide screen has it on the top row (the amber pill, or ⋮).
   final VoidCallback? onLobby;
   final int waitingCount;
 
@@ -143,14 +162,6 @@ class LiveControlBar extends StatelessWidget {
           onTap: onLobby,
         );
 
-  /// [primary] with the lobby button slotted in (after mic / camera).
-  List<LiveControlAction> get _primaryWithLobby {
-    final l = _lobbyAction;
-    if (l == null) return primary;
-    final at = primary.length < 2 ? primary.length : 2;
-    return [...primary.take(at), l, ...primary.skip(at)];
-  }
-
   /// Mobile: shown in the pill while they fit (extra ones move into the "More" sheet).
   final List<LiveControlAction> primary;
   /// Mobile: always in the "More" sheet.
@@ -164,11 +175,11 @@ class LiveControlBar extends StatelessWidget {
 
   static const _textHigh = LivePalette.textHigh;
   static const _textLow = LivePalette.textSoft;
-  static const _glass = LivePalette.glass;
   static const _glassBdr = LivePalette.glassBorder;
 
   @override
   Widget build(BuildContext context) {
+    final reading = Directionality.of(context);
     return Listener(
       onPointerDown: onInteraction == null ? null : (_) => onInteraction!(),
       behavior: HitTestBehavior.translucent,
@@ -176,64 +187,53 @@ class LiveControlBar extends StatelessWidget {
         textDirection: TextDirection.ltr,
         child: LayoutBuilder(builder: (context, box) {
           final w = box.maxWidth.isFinite ? box.maxWidth : MediaQuery.sizeOf(context).width;
-          return w < kLiveControlsMobileBreakpoint ? _mobile(context, w) : _wide(context);
+          return w < kLiveControlsMobileBreakpoint ? _mobile(context, w, reading) : _wide(context, reading);
         }),
       ),
     );
   }
 
-  // The bar floats over the stage, so it is the one thing here with a shadow: a single soft shade, no coloured glow.
   BoxDecoration _shell(double radius) => BoxDecoration(
         color: LivePalette.surfaceHi.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: _glassBdr, width: AppBorder.hairline),
-        boxShadow: [BoxShadow(color: LivePalette.shade(0.4), blurRadius: AppSpace.lg, offset: const Offset(0, AppSpace.xs - 2))],
+        border: Border.all(color: LivePalette.ink(.12), width: AppBorder.hairline),
       );
 
-  /// The phone pill's outer gutter and the pill's own side padding.
-  static const double _gutter = AppSpace.sm;
-  static const double _pillSide = AppSpace.xs;
-
   // ── Mobile ────────────────────────────────────────────────────────────────
-  Widget _mobile(BuildContext context, double width) {
-    final primary = _primaryWithLobby;
-    final inner = width - 2 * _gutter - 2 * _pillSide;
-    final columns = (inner / 56).floor().clamp(3, 7);
-    final needMore = secondary.isNotEmpty || primary.length + 1 > columns;
-    final maxPrimary = needMore ? (columns - 2).clamp(1, primary.length) : primary.length;
-    final firstShown = primary.take(maxPrimary).toList();
+  Widget _mobile(BuildContext context, double width, TextDirection reading) {
+    final inner = width - 2 * AppSpace.sm - 2 * _kPillPad - _kEndPhone;
+    final columns = (inner / _kPillButton).floor().clamp(3, 8);
+    final lobby = _lobbyAction;
+    final needMore = secondary.isNotEmpty || lobby != null || primary.length > columns;
+    final firstShown = primary.take(needMore ? columns - 1 : columns).toList();
     // Pinned actions that did not fit stay in the pill anyway (kept in their order); the buttons shrink to fit.
     final shown = [for (final a in primary) if (firstShown.contains(a) || a.pinned) a];
-    final overflow = [...primary.where((a) => !shown.contains(a)), ...secondary];
-    final slots = shown.length + (overflow.isNotEmpty ? 1 : 0) + 1;
-    final fit = inner / slots - 4;
-    final base = width < 360 ? 46.0 : 52.0;
-    final size = fit < base ? fit.clamp(34.0, base) : base;
-
+    final overflow = [...primary.where((a) => !shown.contains(a)), ?lobby, ...secondary];
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: _gutter, vertical: AppSpace.xs),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(_pillSide, AppSpace.sm, _pillSide, AppSpace.xs),
+        padding: const EdgeInsets.all(_kPillPad),
         decoration: _shell(AppRadius.hero),
-        child: Row(children: [
-          for (final a in shown) Expanded(child: _MobileButton(action: a, size: size)),
-          if (overflow.isNotEmpty)
-            Expanded(
-              child: _MobileButton(
-                size: size,
-                action: LiveControlAction(
-                  key: const ValueKey('live_room.more'),
-                  icon: Icons.more_horiz_rounded,
-                  label: 'more'.tr,
-                  active: overflow.any((a) => a.active && a.off == false && a.enabled),
-                  // What waits inside the sheet (unread chat, new hands, lobby requests): the "More" badge.
-                  badge: liveMoreBadge(overflow),
-                  onTap: () => _openMoreSheet(context, overflow),
+        child: Directionality(
+          textDirection: reading,
+          child: Row(children: [
+            for (final a in shown) Expanded(child: _MobileButton(action: a)),
+            if (overflow.isNotEmpty)
+              Expanded(
+                child: _MobileButton(
+                  action: LiveControlAction(
+                    key: const ValueKey('live_room.more'),
+                    icon: Icons.more_horiz_rounded,
+                    label: 'more'.tr,
+                    // What waits inside the sheet (unread chat, new hands, lobby requests): the "More" badge.
+                    badge: liveMoreBadge(overflow),
+                    onTap: () => _openMoreSheet(context, overflow),
+                  ),
                 ),
               ),
-            ),
-          Expanded(flex: 2, child: _MobileButton(action: end, size: size, danger: true)),
-        ]),
+            SizedBox(width: _kEndPhone, child: _MobileButton(action: end, danger: true)),
+          ]),
+        ),
       ),
     );
   }
@@ -243,41 +243,39 @@ class LiveControlBar extends StatelessWidget {
   }
 
   // ── Wide ──────────────────────────────────────────────────────────────────
-  Widget _wide(BuildContext context) {
-    final lobby = _lobbyAction;
-    final segs = [
-      ...(groups ?? [primary, secondary]),
-      if (lobby != null) [lobby],
-    ].where((g) => g.isNotEmpty).toList();
+  Widget _wide(BuildContext context, TextDirection reading) {
+    final segs = (groups ?? [primary, secondary]).where((g) => g.isNotEmpty).toList();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.md),
+      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.md),
       child: Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Container(
-            padding: const EdgeInsets.all(AppSpace.xs),
-            decoration: _shell(AppRadius.block),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (var i = 0; i < segs.length; i++) ...[
-                if (i > 0) _divider(),
-                for (final a in segs[i]) Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs / 2), child: _WideButton(a)),
-              ],
-              _divider(),
-              _WideEndButton(end),
-            ]),
-          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final g in segs)
+              Container(
+                margin: const EdgeInsets.only(right: AppSpace.sm),
+                padding: const EdgeInsets.all(AppSpace.xxs),
+                decoration: _shell(_kCapsule),
+                child: Directionality(
+                  textDirection: reading,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [for (final a in g) _WideButton(a)]),
+                ),
+              ),
+            _WideEndButton(end),
+          ]),
         ),
       ),
     );
   }
-
-  static Widget _divider() => Container(
-        width: AppBorder.hairline,
-        height: AppSpace.lg,
-        margin: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-        color: _glassBdr,
-      );
 }
+
+/// The design's own sizes: the capsules, a button's word, End; the phone's pill, its buttons and End.
+const double _kCapsule = 22;
+const double _kBarWord = 10;
+const double _kEndWide = 54;
+const double _kPillPad = 6;
+const double _kPillButton = 44;
+const double _kEndPhone = 78;
 
 // ── Colour helpers ──────────────────────────────────────────────────────────
 class _Look {
@@ -287,30 +285,22 @@ class _Look {
             : !a.enabled && !a.loading
                 ? LiveControlBar._textLow
                 : a.off
-                    ? LivePalette.danger
-                    : (a.active && a.color != null ? a.color! : LiveControlBar._textHigh),
+                    ? Color.alphaBlend(LivePalette.ink(.4), LivePalette.danger)
+                    : (a.active && a.color != null ? Color.alphaBlend(LivePalette.ink(.25), a.color!) : LiveControlBar._textHigh),
         fill = danger
             ? LivePalette.danger
             : !a.enabled && !a.loading
-                ? LivePalette.glassFaint
+                ? Colors.transparent
                 : a.off
                     ? LivePalette.danger.withValues(alpha: 0.18)
                     : a.color != null && a.active
                         ? a.color!.withValues(alpha: 0.22)
                         : a.active
-                            ? LivePalette.ink(0.24)
-                            : LiveControlBar._glass,
-        border = danger
-            ? LivePalette.danger.withValues(alpha: 0.6)
-            : a.off
-                ? LivePalette.danger.withValues(alpha: 0.55)
-                : a.color != null && a.active && a.enabled
-                    ? a.color!.withValues(alpha: 0.55)
-                    : LiveControlBar._glassBdr;
-  // State reads from the fill and the edge alone (tone first): no coloured glow under a button.
+                            ? LivePalette.ink(0.18)
+                            : Colors.transparent;
+  // State reads from the fill alone: no edge, no coloured glow under a button.
   final Color fg;
   final Color fill;
-  final Color border;
 }
 
 Widget _spinner(Color c, double size) => Center(
@@ -321,11 +311,10 @@ Widget _spinner(Color c, double size) => Center(
       ),
     );
 
-// ── Mobile button: big round button + label under it ────────────────────────
+// ── Mobile button: an icon in the pill; End is a red button with its word ────
 class _MobileButton extends StatelessWidget {
-  const _MobileButton({required this.action, required this.size, this.danger = false});
+  const _MobileButton({required this.action, this.danger = false});
   final LiveControlAction action;
-  final double size;
   final bool danger;
 
   @override
@@ -338,45 +327,6 @@ class _MobileButton extends StatelessWidget {
             ((a.menu != null && a.menu!.isNotEmpty)
                 ? () => showAppSheet<void>(context, (ctx) => _MoreSheet(actions: [a]))
                 : null);
-    // Tea1Live: End is a red pill with its word beside the handset («إنهاء»).
-    if (danger) {
-      return Semantics(
-        button: true,
-        enabled: tap != null,
-        label: a.label,
-        excludeSemantics: true,
-        child: GestureDetector(
-          key: a.key,
-          behavior: HitTestBehavior.opaque,
-          onTap: tap,
-          child: AppPressScale(
-            enabled: tap != null,
-            scale: 0.96,
-            child: Container(
-              height: size,
-              margin: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: look.fill, borderRadius: BorderRadius.circular(AppRadius.pill)),
-              child: a.loading
-                  ? _spinner(look.fg, size * 0.4)
-                  : Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(a.icon, color: look.fg, size: size * 0.42),
-                      const SizedBox(width: AppSpace.xs),
-                      Flexible(
-                        child: Text(
-                          a.compactLabel ?? a.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.label(context).copyWith(color: look.fg, fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                    ]),
-            ),
-          ),
-        ),
-      );
-    }
     return Semantics(
       button: true,
       enabled: tap != null,
@@ -386,34 +336,52 @@ class _MobileButton extends StatelessWidget {
         key: a.key,
         behavior: HitTestBehavior.opaque,
         onTap: tap,
-        // press depth on the round button only
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          AppPressScale(
-            enabled: tap != null,
-            scale: 0.94,
-            child: Stack(clipBehavior: Clip.none, children: [
+        child: AppPressScale(
+          enabled: tap != null,
+          scale: 0.94,
+          child: SizedBox(
+            height: AppTouch.min,
+            child: Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [
               AnimatedContainer(
                 duration: AppMotion.of(context).base,
                 curve: AppMotion.curve,
-                width: size,
-                height: size,
+                margin: const EdgeInsets.symmetric(vertical: AppSpace.hair, horizontal: AppSpace.hair / 2),
+                padding: danger ? const EdgeInsets.symmetric(horizontal: AppSpace.xxs) : null,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
                   color: look.fill,
-                  border: Border.all(color: look.border, width: danger ? 0 : AppBorder.hairline),
+                  borderRadius: BorderRadius.circular(AppRadius.nav),
+                  boxShadow: danger ? [_endGlow()] : null,
                 ),
-                child: a.loading ? _spinner(look.fg, size * 0.4) : Icon(a.icon, color: look.fg, size: size * 0.46),
+                child: a.loading
+                    ? _spinner(look.fg, AppIconSize.sm)
+                    : danger
+                        ? FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(a.icon, color: look.fg, size: AppIconSize.sm),
+                              const SizedBox(width: AppSpace.xs),
+                              Text(a.compactLabel ?? a.label,
+                                  maxLines: 1,
+                                  style: AppType.label(context).copyWith(color: look.fg, fontWeight: FontWeight.w700)),
+                            ]),
+                          )
+                        : Icon(a.icon, color: look.fg, size: AppIconSize.lg),
               ),
-              if (a.badge > 0) PositionedDirectional(top: -AppSpace.xxs, end: -AppSpace.xxs - 2, child: _CountBadge(a.badge)),
+              if (a.badge > 0) PositionedDirectional(top: -AppSpace.hair, end: AppSpace.xxs, child: _CountBadge(a.badge)),
             ]),
           ),
-        ]),
+        ),
       ),
     );
   }
 }
 
-// ── Wide button: 44 px rounded square, hover, tooltip with hint, device chevron ──
+/// The one glow of the bar: under the red End.
+BoxShadow _endGlow() => BoxShadow(
+    color: LivePalette.danger.withValues(alpha: .4), blurRadius: AppSpace.lg, offset: const Offset(0, AppSpace.xs));
+
+// ── Wide button: an icon over its word, hover, tooltip with hint; a device's list on a long press / right click ──
 class _WideButton extends StatefulWidget {
   const _WideButton(this.action);
   final LiveControlAction action;
@@ -421,14 +389,11 @@ class _WideButton extends StatefulWidget {
   State<_WideButton> createState() => _WideButtonState();
 }
 
-/// The wide bar's button side (a full 48 px target, [AppTouch.min]) and how
-/// long a hover waits before its tooltip.
-const double _side = AppTouch.min;
+/// How long a hover waits before its tooltip.
 const Duration _tipWait = Duration(milliseconds: 500);
 
 class _WideButtonState extends State<_WideButton> {
   bool _hover = false;
-  bool _hoverChevron = false;
 
   Future<void> _openMenu(BuildContext anchor) async {
     final a = widget.action;
@@ -454,6 +419,13 @@ class _WideButtonState extends State<_WideButton> {
             child: Text(a.menuTitle!, style: AppType.meta(anchor).copyWith(fontWeight: FontWeight.w600, color: LiveControlBar._textLow)),
           ),
         for (final d in menu)
+          if (d.onTap == null)
+            PopupMenuItem<VoidCallback>(
+              enabled: false,
+              height: AppSpace.xl + AppSpace.xxs,
+              child: Text(d.label, style: AppType.meta(anchor).copyWith(fontWeight: FontWeight.w600, color: LiveControlBar._textLow)),
+            )
+          else
           PopupMenuItem<VoidCallback>(
             value: d.onTap,
             child: Row(children: [
@@ -482,79 +454,54 @@ class _WideButtonState extends State<_WideButton> {
     final VoidCallback? tap = a.loading ? null : a.onTap ?? (hasMenu ? () => _openMenu(context) : null);
     final tip = a.shortcut == null ? a.label : '${a.label}  ·  ${a.shortcut}';
     final hoverFill = Color.alphaBlend(LivePalette.ink(0.08), look.fill);
-    final motion = AppMotion.of(context);
-    const outer = Radius.circular(AppRadius.control);
-    const inner = Radius.circular(AppSpace.xxs);
-
+    final VoidCallback? list = hasMenu && !a.loading ? () => _openMenu(context) : null;
     return Semantics(
       button: true,
       enabled: tap != null,
       label: a.label,
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Tooltip(
-          message: tip,
-          waitDuration: _tipWait,
-          decoration: BoxDecoration(color: LivePalette.tooltipBg, borderRadius: AppRadius.chipAll),
-          textStyle: AppType.meta(context).copyWith(color: LivePalette.textHigh, fontWeight: FontWeight.w600),
-          child: MouseRegion(
-            cursor: tap == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
-            onEnter: (_) => setState(() => _hover = true),
-            onExit: (_) => setState(() => _hover = false),
-            child: GestureDetector(
-              key: a.key,
-              onTap: tap,
-              child: AppPressScale(
-                enabled: tap != null,
-                scale: 0.94,
-                child: Stack(clipBehavior: Clip.none, children: [
-                  AnimatedContainer(
-                    duration: motion.fast,
-                    curve: AppMotion.curve,
-                    width: _side,
-                    height: _side,
-                    decoration: BoxDecoration(
-                      color: _hover && tap != null ? hoverFill : look.fill,
-                      borderRadius: BorderRadius.horizontal(left: outer, right: hasMenu ? inner : outer),
-                      border: Border.all(color: look.border, width: AppBorder.hairline),
-                    ),
-                    child: a.loading ? _spinner(look.fg, AppIconSize.sm) : Icon(a.icon, color: look.fg, size: AppIconSize.md),
+      excludeSemantics: true,
+      child: Tooltip(
+        message: tip,
+        waitDuration: _tipWait,
+        decoration: BoxDecoration(color: LivePalette.tooltipBg, borderRadius: AppRadius.chipAll),
+        textStyle: AppType.meta(context).copyWith(color: LivePalette.textHigh, fontWeight: FontWeight.w600),
+        child: MouseRegion(
+          cursor: tap == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() => _hover = false),
+          child: GestureDetector(
+            key: a.key,
+            behavior: HitTestBehavior.opaque,
+            onTap: tap,
+            onLongPress: list,
+            onSecondaryTap: list,
+            child: AppPressScale(
+              enabled: tap != null,
+              scale: 0.94,
+              child: Stack(clipBehavior: Clip.none, children: [
+                AnimatedContainer(
+                  duration: AppMotion.of(context).fast,
+                  curve: AppMotion.curve,
+                  constraints: const BoxConstraints(minWidth: AppTouch.min + AppSpace.xxs, minHeight: AppTouch.min),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+                  decoration: BoxDecoration(
+                    color: _hover && tap != null ? hoverFill : look.fill,
+                    borderRadius: BorderRadius.circular(AppRadius.nav),
                   ),
-                  if (a.badge > 0) PositionedDirectional(top: -AppSpace.xxs - 2, end: -AppSpace.xxs - 2, child: _CountBadge(a.badge)),
-                ]),
-              ),
+                  child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                    a.loading ? _spinner(look.fg, AppIconSize.md) : Icon(a.icon, color: look.fg, size: AppIconSize.md),
+                    const SizedBox(height: AppSpace.hair),
+                    Text(a.compactLabel ?? a.label,
+                        maxLines: 1,
+                        style: AppType.meta(context).copyWith(fontSize: _kBarWord, height: 1.2, color: look.fg, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+                if (a.badge > 0) PositionedDirectional(top: 0, end: AppSpace.xxs, child: _CountBadge(a.badge)),
+              ]),
             ),
           ),
         ),
-        if (hasMenu)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs / 2),
-            child: Tooltip(
-              message: a.menuTitle ?? a.label,
-              waitDuration: _tipWait,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                onEnter: (_) => setState(() => _hoverChevron = true),
-                onExit: (_) => setState(() => _hoverChevron = false),
-                child: GestureDetector(
-                  key: a.key == null ? null : ValueKey('${(a.key as ValueKey?)?.value ?? a.key}.devices'),
-                  onTap: () => _openMenu(context),
-                  child: AnimatedContainer(
-                    duration: motion.fast,
-                    curve: AppMotion.curve,
-                    width: _side / 2,
-                    height: _side,
-                    decoration: BoxDecoration(
-                      color: _hoverChevron ? hoverFill : look.fill,
-                      borderRadius: const BorderRadius.horizontal(left: inner, right: outer),
-                      border: Border.all(color: look.border, width: AppBorder.hairline),
-                    ),
-                    child: Icon(Icons.expand_more_rounded, size: AppIconSize.xs, color: look.fg),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ]),
+      ),
     );
   }
 }
@@ -593,11 +540,12 @@ class _WideEndButtonState extends State<_WideEndButton> {
               child: AnimatedContainer(
                 duration: AppMotion.of(context).fast,
                 curve: AppMotion.curve,
-                height: _side,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                height: _kEndWide,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.ml),
                 decoration: BoxDecoration(
                   color: _hover ? Color.alphaBlend(LivePalette.shade(0.12), red) : red,
-                  borderRadius: AppRadius.controlAll,
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  boxShadow: [_endGlow()],
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.call_end_rounded, color: LivePalette.textHigh, size: AppIconSize.md),
@@ -636,6 +584,12 @@ class _MoreSheet extends StatelessWidget {
                   child: Text(a.menuTitle ?? a.label, style: AppType.section(context), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
                 for (final d in a.menu!)
+                  if (d.onTap == null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.xxs),
+                      child: Text(d.label, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w700)),
+                    )
+                  else
                   _SheetRow(
                     LiveControlAction(
                       icon: d.selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,

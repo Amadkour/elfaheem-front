@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:developer';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_shell_nav.dart' show AppShellNav;
 import 'package:livekit_client/livekit_client.dart';
@@ -43,6 +44,7 @@ import 'package:flutter_education_app/features/live/live_mini_box.dart' show Liv
 import 'package:flutter_education_app/features/live/live_room_host.dart';
 import 'package:flutter_education_app/features/live/live_controls_api.dart' show liveJoinRefusalText;
 import 'package:flutter_education_app/design/app_kit.dart' show appToast;
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show LivePlanDeclined;
 export 'package:flutter_education_app/features/live/room/join_args.dart';
 
@@ -67,6 +69,10 @@ class PreJoinPage extends StatefulWidget {
 
 class _PreJoinPageState extends State<PreJoinPage> {
   List<MediaDevice> _audioInputs = [];
+  List<MediaDevice> _audioOutputs = [];
+
+  /// The speaker picked on this page (null: the system's own), handed to the room as its output device.
+  String? _speakerId;
   List<MediaDevice> _videoInputs = [];
   StreamSubscription? _subscription;
 
@@ -143,6 +149,19 @@ class _PreJoinPageState extends State<PreJoinPage> {
     }
     unawaited(_initDevices());
     if (lkPlatformIs(PlatformType.android)) unawaited(_checkPermissions());
+    if (widget.args.isTeacher && !widget.args.guest && !widget.args.ref.isMeeting) unawaited(_countWaiting());
+  }
+
+  /// Who is at the door before the teacher enters (the header's pill); a failure shows nothing.
+  int? _waiting;
+
+  Future<void> _countWaiting() async {
+    try {
+      final lobby = await LiveRoomApi(widget.args.ref).lobby();
+      if (mounted) setState(() => _waiting = lobby.waiting.length);
+    } catch (e) {
+      log('PreJoin: lobby count failed: $e');
+    }
   }
 
   Future<void> _checkPermissions() async {
@@ -176,6 +195,13 @@ class _PreJoinPageState extends State<PreJoinPage> {
     }
   }
 
+  /// The preview's settings disc: ask for the permissions again and look for new devices; what is on or off stays.
+  Future<void> _rescan() async {
+    if (lkPlatformIs(PlatformType.android)) await _checkPermissions();
+    await _enumerate();
+    if (mounted && _issue == null) appToast(t('حُدّثت قائمة الأجهزة', 'The device list is up to date'));
+  }
+
   /// Retry after a permission or device problem: ask again, re-enumerate.
   Future<void> _retry() async {
     if (lkPlatformIs(PlatformType.android)) await _checkPermissions();
@@ -197,6 +223,9 @@ class _PreJoinPageState extends State<PreJoinPage> {
   Future<void> _loadDevices(List<MediaDevice> devices) async {
     _audioInputs = devices.where((d) => d.kind == 'audioinput').toList();
     _videoInputs = devices.where((d) => d.kind == 'videoinput').toList();
+    // a phone routes the sound itself: the room's own speaker button does that there
+    _audioOutputs = kIsWeb || lkPlatformIsDesktop() ? devices.where((d) => d.kind == 'audiooutput').toList() : [];
+    if (!_audioOutputs.any((d) => d.deviceId == _speakerId)) _speakerId = null;
 
     if (_audioInputs.isEmpty && _videoInputs.isEmpty) {
       _issue ??= PreJoinIssue.noDevices;
@@ -387,6 +416,7 @@ class _PreJoinPageState extends State<PreJoinPage> {
         roomOptions: RoomOptions(
           adaptiveStream: args.adaptiveStream,
           dynacast: args.dynacast,
+          defaultAudioOutputOptions: AudioOutputOptions(deviceId: _speakerId),
           defaultAudioPublishOptions: audioPublishFor(cfg, host: host),
           defaultCameraCaptureOptions: cameraCaptureFor(cfg, host: host),
           // iOS (I1): LiveKit publishes the share by itself on iOS_BroadcastStarted with THESE options (no
@@ -670,7 +700,9 @@ class _PreJoinPageState extends State<PreJoinPage> {
     final now = AppTime.toZone(DateTime.now().toUtc());
     final at = AppTime.toZone(utc);
     final today = at.year == now.year && at.month == now.month && at.day == now.day;
-    return today ? 't1_lv_today_at'.tr.replaceAll('{t}', AppTime.time(utc)) : AppTime.dateTime(utc);
+    final end = widget.args.endsAt?.toUtc();
+    final hours = end == null || !end.isAfter(utc) ? AppTime.time(utc) : '${AppTime.time(utc)} – ${AppTime.time(end)}';
+    return today ? 't1_lv_today_at'.tr.replaceAll('{t}', hours) : '${AppTime.date(utc)} $hours';
   }
 
   /// The room's name, or "Live session" / "Live meeting" by its kind (D-106).
@@ -751,6 +783,8 @@ class _PreJoinPageState extends State<PreJoinPage> {
           userName: args.userName,
           liveNow: starts != null && !starts.isAfter(DateTime.now()),
           timeLine: starts == null ? null : _startLine(starts),
+          classLine: args.classLine,
+          waitingCount: _waiting,
           joinLabel: liveTr('lr_join_session', args.ref.kind),
           preview: _videoTrack != null && _enableVideo
               ? LiveVideoView(_videoTrack!, fit: VideoViewFit.cover, mirror: VideoViewMirrorMode.mirror)
@@ -768,6 +802,10 @@ class _PreJoinPageState extends State<PreJoinPage> {
           selectedCam: _selectedVideoDevice?['device_id'] as String?,
           onMicChanged: _selectAudio,
           onCamChanged: _selectVideo,
+          speakers: _asDevices(_audioOutputs, 'lr_speaker'.tr),
+          selectedSpeaker: _speakerId ?? (_audioOutputs.isEmpty ? null : _audioOutputs.first.deviceId),
+          onSpeakerChanged: (id) => setState(() => _speakerId = id),
+          onSettings: _rescan,
           busy: _busy,
           onJoin: _busy ? null : () => _join(context),
           onBack: _back,

@@ -206,6 +206,7 @@ class LobbyRequest {
     this.userId,
     this.imageUrl,
     this.requestedAt,
+    this.lateMinutes,
   });
 
   /// `request_id` as the server sends it (kept as text: it goes straight back into the admit / reject path).
@@ -216,6 +217,9 @@ class LobbyRequest {
   final String? imageUrl;
   final DateTime? requestedAt;
 
+  /// `late_minutes`: how long after the class started the student asked (null: on time, or the server does not say).
+  final int? lateMinutes;
+
   factory LobbyRequest.fromJson(Map<String, dynamic> j) {
     final img = '${j['image_url'] ?? ''}'.trim();
     return LobbyRequest(
@@ -225,6 +229,7 @@ class LobbyRequest {
       userId: int.tryParse('${j['user_id'] ?? ''}'),
       imageUrl: img.isEmpty ? null : img,
       requestedAt: DateTime.tryParse('${j['requested_at'] ?? j['created_at'] ?? ''}'),
+      lateMinutes: (j['late_minutes'] as num?)?.toInt(),
     );
   }
 

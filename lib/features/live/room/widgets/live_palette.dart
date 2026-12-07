@@ -21,17 +21,16 @@ class LivePalette {
 
   static void sync(BuildContext context) => _t = context.colors;
 
-  static Color get _primaryDark => _t?.primaryDark ?? AppTheme.primaryDark;
-  static Color _deep(double a) => Color.alphaBlend(Colors.black.withValues(alpha: a), _primaryDark);
+  static Color _deep(double a) => Color.alphaBlend(Colors.black.withValues(alpha: a), _t?.kit.deep ?? AppTheme.primaryDark);
 
-  static Color get bg => _deep(0.86);
-  static Color get surface => _deep(0.78);
-  static Color get surfaceHi => _deep(0.68);
+  static Color get bg => _deep(0.5);
+  static Color get surface => _deep(0.3);
+  static Color get surfaceHi => _deep(0.1);
   static Color get accent => _t?.primaryLight ?? AppTheme.primaryLight;   // was neon cyan
   static Color get accent2 => _t?.purple ?? AppTheme.purple;               // was neon indigo
-  static Color get success => _t?.success ?? AppTheme.success;             // was neon mint
-  static Color get danger => _t?.danger ?? AppTheme.danger;                // was neon rose / rec red
-  static Color get warning => _t?.warning ?? AppTheme.warning;             // was amber / orange
+  static Color get success => _t?.kit.ok.color ?? AppTheme.success;        // the kit's status fills: bright on the night
+  static Color get danger => _t?.kit.live.color ?? AppTheme.danger;
+  static Color get warning => _t?.kit.warn.color ?? AppTheme.warning;
 
   // ── Text and glass tokens on the dark room backdrop ────────────────────────
   // White at fixed alphas: the room is always dark (a deep shade of the primary), so these read in both
