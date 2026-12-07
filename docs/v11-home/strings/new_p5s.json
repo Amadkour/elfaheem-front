@@ -1,0 +1,15 @@
+{
+  "p5s_hero_free": {"en": "Nothing on today", "ar": "لا مواعيد لديك اليوم"},
+  "p5s_new_meeting": {"en": "New meeting", "ar": "اجتماع جديد"},
+  "p5s_next": {"en": "Next up", "ar": "موعدك التالي"},
+  "p5s_now": {"en": "On now", "ar": "جارٍ الآن"},
+  "p5s_starts_now": {"en": "Starting now", "ar": "يبدأ الآن"},
+  "p5s_in": {"en": "In {t}", "ar": "بعد {t}"},
+  "p5s_join_class": {"en": "Join the class", "ar": "ادخل الحصة"},
+  "p5s_join_meeting": {"en": "Join the meeting", "ar": "ادخل الاجتماع"},
+  "p5s_open_exams": {"en": "Open exams", "ar": "افتح الاختبارات"},
+  "p5s_open_invite": {"en": "See the invitation", "ar": "اعرض الدعوة"},
+  "p5s_details": {"en": "Details", "ar": "التفاصيل"},
+  "p5s_cancelled": {"en": "Cancelled", "ar": "أُلغي"},
+  "p5s_past": {"en": "Past appointments", "ar": "المواعيد السابقة"}
+}

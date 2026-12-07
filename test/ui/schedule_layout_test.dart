@@ -328,17 +328,44 @@ void main() {
       expect(find.text('Could not load your schedule'), findsNothing);
     });
 
-    testWidgets('a student opens on the list on a phone, the week on a wide screen, and keeps their own choice', (tester) async {
-      SchedulePage page() => SchedulePage(api: _Api(), store: CalendarStore(), now: _now, liveKeys: const {}, role: 'student', weeklyGet: (_) async => {'all_courses': []});
-      await _pumpPage(tester, page());
-      expect(find.byType(StuSchRow), findsWidgets);
-      await tester.pumpWidget(const SizedBox());
-      await _pumpPage(tester, page(), size: const Size(1400, 900));
-      expect(find.byType(StuSchRow), findsNothing);
-      await tester.pumpWidget(const SizedBox());
-      SharedPreferences.setMockInitialValues({calViewPrefKey: calViewEncode(CalView.agenda, null)});
-      await _pumpPage(tester, page(), size: const Size(1400, 900));
-      expect(find.byType(StuSchRow), findsWidgets);
+    for (final size in const [Size(390, 844), Size(1400, 900)]) {
+      for (final initial in const [null, CalView.month]) {
+        testWidgets('a student always gets the list (${size.width.toInt()}, ${initial?.name ?? 'stored week'})', (tester) async {
+          SharedPreferences.setMockInitialValues({calViewPrefKey: 'week|week'});
+          await _pumpPage(
+            tester,
+            SchedulePage(api: _Api(), store: CalendarStore(), now: _now, liveKeys: const {}, role: 'student', initialView: initial, weeklyGet: (_) async => {'all_courses': []}),
+            size: size,
+          );
+          expect(find.byType(StuSchRow), findsWidgets);
+          expect(find.byType(CalTimeGrid), findsNothing);
+          expect(find.byType(CalMonthPicker), findsNothing);
+          expect(find.byKey(const ValueKey('cal.tab.calendar')), findsNothing);
+          final prefs = await SharedPreferences.getInstance();
+          expect(prefs.getString(calViewPrefKey), 'week|week', reason: 'a student never writes the stored view');
+        });
+      }
+    }
+
+    testWidgets("a student's show more is one wider feed call", (tester) async {
+      final api = _Api();
+      await _pumpPage(tester, SchedulePage(api: api, store: CalendarStore(), now: _now, liveKeys: const {}, role: 'student', weeklyGet: (_) async => {'all_courses': []}));
+      expect(api.feeds.length, 1);
+      await tester.dragUntilVisible(find.byKey(const ValueKey('cal.agenda.more')), find.byType(ListView).first, const Offset(0, -200));
+      await tester.tap(find.byKey(const ValueKey('cal.agenda.more')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(api.feeds.length, 2);
+    });
+
+    testWidgets('the next card shows with its one action while a class is on', (tester) async {
+      await _pumpPage(tester, SchedulePage(api: _Api(), store: CalendarStore(), now: _now, liveKeys: const {'session:5'}, role: 'student', weeklyGet: (_) async => {'all_courses': []}));
+      expect(find.byKey(const ValueKey('stu.sch.next')), findsOneWidget);
+      expect(find.byKey(const ValueKey('stu.sch.next.action')), findsOneWidget);
+    });
+
+    testWidgets("a student keeps 'New meeting'", (tester) async {
+      await _pumpPage(tester, SchedulePage(api: _Api(), store: CalendarStore(), now: _now, liveKeys: const {}, role: 'student', weeklyGet: (_) async => {'all_courses': []}));
+      expect(find.byKey(const ValueKey('cal.new_meeting')), findsOneWidget);
     });
 
     testWidgets('weekly appointments of a personal course join the agenda', (tester) async {

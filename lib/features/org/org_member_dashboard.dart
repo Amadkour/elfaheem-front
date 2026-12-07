@@ -256,7 +256,7 @@ List<OrgQuickGroup> orgQuickGroups(BuildContext context, Map<String, dynamic> en
         OrgQuickAction(icon: Icons.calendar_month_rounded, label: t('جدولي', 'My timetable'),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OrgTimetableScreen(orgId: orgId)))),
         OrgQuickAction(icon: Icons.event_note_rounded, label: t('امتحاناتي', 'My exams'), onTap: () => openMyExams(context, orgId: orgId)),
-        OrgQuickAction(icon: Icons.event_rounded, label: t('التقويم', 'Calendar'), onTap: () => Navigator.of(context).pushNamed('/calendar', arguments: {'org_id': orgId})),
+        OrgQuickAction(icon: Icons.event_rounded, label: 'my_schedule'.tr, onTap: () => Navigator.of(context).pushNamed('/calendar', arguments: {'org_id': orgId})),
         if (student) ...[
           OrgQuickAction(icon: Icons.how_to_reg_rounded, label: t('تسجيل المقررات', 'Course registration'), onTap: () => openRegistration(context, orgId)),
           OrgQuickAction(icon: Icons.history_edu_rounded, label: t('سجلي الأكاديمي', 'My academic record'), onTap: () => openRecord(context, orgId)),

@@ -123,6 +123,8 @@ void main() {
     // this task's new strings (not yet folded into translation.json)
     final sp = File('docs/v11-home/strings/new_sp.json');
     if (sp.existsSync()) translation.addAll(jsonDecode(sp.readAsStringSync()) as Map<String, dynamic>);
+    final p5s = File('docs/v11-home/strings/new_p5s.json');
+    if (p5s.existsSync()) translation.addAll(jsonDecode(p5s.readAsStringSync()) as Map<String, dynamic>);
   });
 
   testWidgets('schedule', (tester) async {
@@ -130,8 +132,6 @@ void main() {
       ('sc_schedule_list', false, false, CalView.agenda),
       ('sc_schedule_empty', true, false, CalView.agenda),
       ('sc_schedule_error', false, true, CalView.agenda),
-      ('sc_schedule_week', false, false, CalView.week),
-      ('sc_schedule_month', false, false, CalView.month),
     ]) {
       await kitRender(
         tester,
@@ -179,7 +179,12 @@ void main() {
         langs: const ['ar'],
         grow: false,
         root: true,
-        act: (t) async => t.tap(tap()),
+        act: (t) async {
+          final f = tap();
+          // the invitation sits below the next card now: scroll to it first
+          if (name == 'sc_schedule_sheet_meeting') await t.dragUntilVisible(find.text(_t('مذاكرة الفيزياء', 'Physics revision')), find.byType(ListView).first, const Offset(0, -200));
+          await t.tap(f);
+        },
       );
     }
   });

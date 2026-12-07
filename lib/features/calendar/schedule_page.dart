@@ -1,4 +1,4 @@
-// lib/features/calendar/schedule_page.dart — THE schedule page (D-085): "My schedule" and "My calendar" are
+// lib/features/calendar/schedule_page.dart — THE schedule page (D-085, D-2200: a student gets the list only, no grid): "My schedule" and "My calendar" are
 // one page. The student / teacher shell's Schedule tab, the top-bar calendar icon, '/calendar' (deep links,
 // notification taps, AppNavigator's `calendar` / `live_lobby`) and the organization / department calendars all open it.
 //
@@ -50,7 +50,7 @@ import 'package:flutter_education_app/features/org/org_member_changes.dart' show
 import 'package:flutter_education_app/features/org/org_member_pages.dart' show OrgTimetableScreen;
 import 'package:flutter_education_app/features/org/org_my_exams.dart' show openMyExams;
 import 'package:flutter_education_app/features/courses/student/details/course_live_join.dart' show openCourseLiveRoom;
-import 'package:flutter_education_app/features/home/student/home_live.dart' show joinHomeLiveRoom, studentMinutes;
+import 'package:flutter_education_app/features/home/student/home_live.dart' show joinHomeLiveRoom;
 import 'package:flutter_education_app/features/calendar/student_schedule_parts.dart';
 import 'package:flutter_education_app/features/home/teacher/queue_work_items.dart' show openTeacherCourseSessions;
 import 'package:flutter_education_app/utils/widget/app_navigator.dart';
@@ -146,6 +146,9 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
   Timer? _clock;
 
   bool get _dept => widget.deptId != null;
+
+  /// A student never gets the calendar grid (D-2200): the list only, whatever the stored view or the width.
+  bool get _listOnly => _student && !_dept;
   DateTime get _nowUtc => widget.now ?? DateTime.now().toUtc();
   DateTime get _nowWall => AppTime.toZone(_nowUtc);
 
@@ -195,7 +198,14 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
     _restoreFilters();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      if (widget.initialView == null) await _restoreView();
+      if (_listOnly) {
+        setState(() {
+          _view = CalView.agenda;
+          _gridView = null;
+        });
+      } else if (widget.initialView == null) {
+        await _restoreView();
+      }
       if (!mounted) return;
       _view ??= MediaQuery.sizeOf(context).width >= calWideBreakpoint ? CalView.week : CalView.agenda;
       await _load();
@@ -360,6 +370,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
   /// Shows [anchor] in [v]. [page]: the week's arrows — the columns move by exactly 7 days; [reset]: Today — the
   /// focused day goes back to the second column even when it is already on screen.
   void _go(CalView v, DateTime anchor, {int dir = 0, bool page = false, bool reset = false}) {
+    if (_listOnly) v = CalView.agenda;
     final changed = v != _view;
     setState(() {
       if (changed) _agendaDays = calAgendaDays;
@@ -372,7 +383,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       _pickerMonth = DateTime(_anchor.year, _anchor.month);
       _slide = dir;
     });
-    if (changed) _saveView();
+    if (changed && !_listOnly) _saveView();
     _load();
   }
 
@@ -674,54 +685,84 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
   /// The page's hero stands above everything (teacher or student) and carries the tabs.
   bool get _ownHero => _t2b || _s2;
 
-  /// A student's hero (Stu2Schedule): the date, the class on now ("Maths class is on now", Join the class) and what
-  /// comes after it (wide), or what is next; the Appointments / Calendar switch, "+" and the More menu.
-  Widget _stuHero(BuildContext context, CalView view, List<CalEvent> all, {required bool wide}) {
-    final now = _nowUtc, keys = _liveKeys;
-    final coming = calComing(all, now, liveKeys: keys)..sort((a, b) => a.start.compareTo(b.start));
-    final live = coming.where((e) => calIsLive(e, now, liveKeys: keys)).firstOrNull;
-    final next = coming.where((e) => e != live && !e.cancelled && !e.declined).firstOrNull;
+  /// A student's hero: the date and how many appointments today, "New meeting" and the More menu (D-2200).
+  Widget _stuHero(BuildContext context, List<CalEvent> all) {
+    final today = calDay(_nowWall);
+    final n = calEventsOnDay(all, today).where((e) => !e.cancelled && !e.declined).length;
+    final failed = _chunk == null && _error != null;
     return StuSchHero(
-      date: AppTime.date(now, pattern: 'EEEE d MMMM'),
-      calendar: view != CalView.agenda,
-      onTab: (cal) => _setTab(cal ? 1 : 0, wide: wide),
-      liveName: live == null ? null : stuSchSubjectOf(live),
-      nextTitle: next?.title,
-      nextAt: next == null ? null : AppTime.dateTime(next.start),
-      afterLine: stuSchAfterLine(next),
-      onJoin: live == null ? null : () => _join(live),
+      date: AppTime.date(_nowUtc, pattern: 'EEEE d MMMM'),
+      title: stuSchHeroTitle(n),
       onNew: () => _add(),
-      bare: _chunk == null && _error != null,
-      menu: _MoreMenu(onRefresh: _refresh, onExport: _export, color: (_chunk == null && _error != null) ? context.colors.textDark : context.colors.onHero),
+      bare: failed,
+      menu: _MoreMenu(onRefresh: _refresh, onExport: _export, color: failed ? context.colors.textDark : context.colors.onHero),
     );
   }
 
-  /// A student's Appointments tab (Stu2Schedule list): the week strip, then every day of this week from today (a
-  /// free one says so) and the days after it that hold something; today keeps what already ended.
-  Widget _studentAgenda(BuildContext context, List<CalEvent> all, List<CalEvent> shown, {required bool wide}) {
+  /// The next-up card: the live appointment, else the first one still to come.
+  Widget _stuNext(BuildContext context, CalEvent e, StuSchRowValues r, DateTime today) {
+    final now = _nowUtc;
+    final live = r.state == StuSchState.live;
+    final exam = e.source == 'exam';
+    final invite = e.isMeeting && e.myStatus == 'pending';
+    final join = live || r.joinable;
+    final day = calDay(AppTime.toZone(e.start));
+    final sep = AppConfig.lang == 'ar' ? '، ' : ', ';
+    final when = day == today ? AppTime.time(e.start) : '${stuSchDayHead(day, today).$1}$sep${AppTime.time(e.start)}';
+    final StuNextAction kind = join ? StuNextAction.join : (exam || invite) ? StuNextAction.primary : StuNextAction.calm;
+    return StuNextCard(
+      key: const ValueKey('stu.sch.next'),
+      label: (live ? 'p5s_now' : 'p5s_next').tr,
+      live: live,
+      icon: r.icon,
+      tone: KitTone(r.bar, r.tint, r.bar),
+      title: e.title,
+      line: (e.subtitle ?? '').trim().isEmpty ? null : e.subtitle!.trim(),
+      countdown: stuSchCountdown(e, now, live: live),
+      when: when,
+      actionLabel: (join
+              ? (e.isMeeting ? 'p5s_join_meeting' : 'p5s_join_class')
+              : exam
+                  ? 'p5s_open_exams'
+                  : invite
+                      ? 'p5s_open_invite'
+                      : 'p5s_details')
+          .tr,
+      actionIcon: join ? Icons.play_arrow_rounded : null,
+      kind: kind,
+      onAction: join
+          ? () => _join(e)
+          : exam
+              ? () => openMyExams(context, orgId: e.orgId)
+              : () => _tap(e),
+      onTap: () => _tap(e),
+    );
+  }
+
+  /// A student's schedule (D-2200): ONE list, the next appointment on top as a card, then every day from today with
+  /// what is left of it. Today always shows (what ended is greyed); a later empty day is skipped; no calendar grid.
+  Widget _studentAgenda(BuildContext context, List<CalEvent> all, {required bool wide}) {
     final c = context.colors;
     final now = _nowUtc, wall = _nowWall, keys = _liveKeys;
     final today = calDay(wall);
-    final weekStart = DateTime(today.year, today.month, today.day - (today.weekday + 1) % 7); // Saturday
-    final strip = [for (var i = 0; i < 7; i++) DateTime(weekStart.year, weekStart.month, weekStart.day + i)];
-    Color? dotOf(DateTime d) {
-      final e = calEventsOnDay(shown, d).where((e) => !e.cancelled).firstOrNull;
-      return e == null ? null : stuSchRowOf(context, e, now, liveKeys: keys).bar;
-    }
+    final coming = [for (final e in calComing(all, now, liveKeys: keys)..sort((a, b) => a.start.compareTo(b.start))) if (!e.cancelled && !e.declined) e];
+    final nextE = coming.where((e) => stuSchRowOf(context, e, now, liveKeys: keys).state == StuSchState.live).firstOrNull ?? coming.firstOrNull;
 
     final rows = <Widget>[];
     var any = false;
     for (var i = 0; i < _agendaDays; i++) {
       final d = DateTime(today.year, today.month, today.day + i);
-      var evs = calEventsOnDay(shown, d);
+      var evs = [for (final e in calEventsOnDay(all, d)) if (!e.declined) e]..sort((a, b) => a.start.compareTo(b.start));
       if (i > 0) evs = [for (final e in evs) if (!calIsOver(e, now, liveKeys: keys)) e];
-      if (evs.isEmpty && d.isAfter(strip.last)) continue;
+      if (evs.isEmpty && i > 0) continue;
       any = any || evs.isNotEmpty;
       final (label, date) = stuSchDayHead(d, today);
-      rows.add(StuDayHead(label: label, date: date));
-      if (evs.isEmpty) rows.add(const StuFreeDay());
+      final n = evs.where((e) => !e.cancelled).length;
+      rows.add(StuDayHead(label: label, date: date, count: n == 0 ? null : stuSchCount(n), today: i == 0));
+      if (evs.isEmpty) rows.add(StuFreeDay(text: 'p5s_hero_free'.tr));
       for (final e in evs) {
         final r = stuSchRowOf(context, e, now, liveKeys: keys);
+        final join = r.joinable && r.state != StuSchState.live;
         rows.add(StuSchRow(
           time: r.time,
           length: r.length,
@@ -734,6 +775,9 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
           line: r.line,
           state: r.state,
           cancelled: e.cancelled,
+          action: join ? (e.isMeeting ? 'p5s_join_meeting' : 'p5s_join_class').tr : (r.pending ? 'p5s_open_invite'.tr : null),
+          actionIcon: join ? Icons.play_arrow_rounded : null,
+          onAction: join ? () => _join(e) : (r.pending ? () => _tap(e) : null),
           onTap: () => _tap(e),
           onJoin: r.state == StuSchState.live ? () => _join(e) : null,
         ));
@@ -742,18 +786,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
     final list = ListView(
       padding: EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.xl + MediaQuery.paddingOf(context).bottom),
       children: [
-        if (!wide && _filters.any) ...[
-          CalFilterChips(
-            counts: _countsOf(CalView.agenda, all),
-            filters: _filters,
-            onCat: (k) => _setFilters(_filters.toggleCat(k)),
-            orgs: calOrgsOf(all),
-            onOrg: (id) => _setFilters(_filters.toggleOrg(id)),
-          ),
-          const SizedBox(height: AppSpace.sm),
-        ],
-        StuWeekStrip(days: strip, today: today, dotOf: dotOf, onPick: (d) => _go(CalView.day, d)),
-        if (!any && !_filters.any)
+        if (!any)
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.lg),
             child: AppEmpty(
@@ -764,25 +797,30 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
               onAction: () => AppNavigator.requestedTab.value = 'my_courses',
             ),
           )
-        else
+        else ...[
+          if (nextE != null) ...[
+            _stuNext(context, nextE, stuSchRowOf(context, nextE, now, liveKeys: keys), today),
+            const SizedBox(height: AppSpace.xs),
+          ],
           ...rows,
+        ],
         const SizedBox(height: AppSpace.xs),
-        Wrap(alignment: WrapAlignment.center, spacing: AppSpace.sm, children: [
+        Wrap(alignment: WrapAlignment.center, spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
           if (_agendaDays < 56)
-            TextButton.icon(
+            AppButton.tonal(
               key: const ValueKey('cal.agenda.more'),
+              label: 'sc2_more_weeks'.tr,
+              icon: Icons.expand_more_rounded,
               onPressed: () {
                 setState(() => _agendaDays += calAgendaDays);
                 _load();
               },
-              icon: const Icon(Icons.expand_more_rounded),
-              label: Text('sc2_more_weeks'.tr),
             ),
-          TextButton.icon(
+          AppButton.ghost(
             key: const ValueKey('cal.past.toggle'),
+            label: 'p5s_past'.tr,
+            icon: Icons.history_rounded,
             onPressed: _togglePast,
-            icon: const Icon(Icons.history_rounded),
-            label: Text('sc2_past'.tr),
           ),
         ]),
       ],
@@ -796,78 +834,6 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       ),
       clipBehavior: Clip.antiAlias,
       child: AppRefresh(onRefresh: _refresh, child: list),
-    );
-  }
-
-  /// A student's web side column (Stu2Schedule): the month, the first invitation waiting for an answer, the filters.
-  Widget _stuSidebar(BuildContext context, CalView view, List<CalEvent> all, List<CalEvent> shown) {
-    final now = _nowUtc;
-    final invites = [for (final e in all) if (e.isMeeting && e.myStatus == 'pending' && !calIsOver(e, now)) e]
-      ..sort((a, b) => a.start.compareTo(b.start));
-    final days = _daysOf(view);
-    final list = view == CalView.agenda;
-    final first = invites.firstOrNull;
-    final sep = AppConfig.lang == 'ar' ? '، ' : ', ';
-    return ListView(
-      padding: const EdgeInsetsDirectional.fromSTEB(0, AppSpace.md, AppSpace.md, AppSpace.xl),
-      children: [
-        AppCard(
-          padding: const EdgeInsets.all(AppSpace.sm),
-          child: CalMonthPicker(
-            month: _pickerMonth,
-            selected: list ? calDay(_nowWall) : _anchor,
-            today: calDay(_nowWall),
-            rangeStart: view == CalView.week ? days.first : null,
-            rangeEnd: view == CalView.week ? days.last : null,
-            dotsOf: (d) => _dotsOf(shown, d),
-            pausedOf: (d) => _pauses.any((p) => p.covers(d)),
-            onPick: (d) => _go(list || view == CalView.month ? CalView.day : view, d),
-            onMonth: (dir) => setState(() => _pickerMonth = DateTime(_pickerMonth.year, _pickerMonth.month + dir)),
-          ),
-        ),
-        if (first != null) ...[
-          const SizedBox(height: AppSpace.md),
-          StuInviteCard(
-            count: invites.length,
-            title: first.title,
-            from: first.subtitle,
-            when: [
-              AppTime.date(first.start, pattern: 'EEEE d MMMM'),
-              AppTime.time(first.start),
-              studentMinutes(first.end.difference(first.start).inMinutes),
-            ].join(sep),
-            onOpen: () => _tap(first),
-          ),
-        ],
-        if (!_dept) ...[
-          const SizedBox(height: AppSpace.md),
-          StuKindsCard(kinds: [
-            for (final k in CalCat.values)
-              StuKind(
-                keyName: k.name,
-                label: calCatLabel(k),
-                color: calCatColor(context.colors, k),
-                icon: calCatIcon(k),
-                on: !_filters.hiddenCats.contains(k),
-                onChanged: (_) => _setFilters(_filters.toggleCat(k)),
-              ),
-          ]),
-          if (calOrgsOf(all).length > 1) ...[
-            const SizedBox(height: AppSpace.md),
-            AppCard(
-              padding: const EdgeInsets.all(AppSpace.sm),
-              child: CalFilterPanel(
-                cats: false,
-                counts: _countsOf(view, all),
-                filters: _filters,
-                onCat: (k) => _setFilters(_filters.toggleCat(k)),
-                orgs: calOrgsOf(all),
-                onOrg: (id) => _setFilters(_filters.toggleOrg(id)),
-              ),
-            ),
-          ],
-        ],
-      ],
     );
   }
 
@@ -934,20 +900,17 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
   Widget _page(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= calWideBreakpoint;
-      final view = _view ?? (wide ? CalView.week : CalView.agenda);
+      final view = _listOnly ? CalView.agenda : (_view ?? (wide ? CalView.week : CalView.agenda));
       final all = _all;
-      final shown = _filters.apply(all);
+      // a student's own schedule ignores the device filters
+      final shown = _s2 ? all : _filters.apply(all);
       final main = _main(context, view, all, shown, wide: wide, width: box.maxWidth);
       if (_ownHero) {
         // the hero scrolls away above the page; the sidebar stands on the end side (Tea2Schedule / Stu2Schedule web)
         final body = !wide
             ? main
             : _s2
-                ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Expanded(child: Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.md), child: main)),
-                    // the list wears the month, the invitation and the kinds; the calendar takes the whole width (Stu2Schedule)
-                    if (view == CalView.agenda && _chunk != null) SizedBox(width: calSidebarWidth + AppSpace.xl, child: _stuSidebar(context, view, all, shown)),
-                  ])
+                ? Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: AppWidth.reading.max), child: main))
                 : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Expanded(child: main),
                     VerticalDivider(width: 1, color: context.colors.divider),
@@ -958,7 +921,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
             bottom: false,
             child: NestedScrollView(
               headerSliverBuilder: (context, _) => [
-                SliverToBoxAdapter(child: _t2b ? _teacherHero(context, view, all, wide: wide) : _stuHero(context, view, all, wide: wide)),
+                SliverToBoxAdapter(child: _t2b ? _teacherHero(context, view, all, wide: wide) : _stuHero(context, all)),
               ],
               body: body,
             ),
@@ -1095,18 +1058,20 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
             ),
           ],
           const SizedBox(height: AppSpace.lg - 6),
-          CalMonthPicker(
-            month: _pickerMonth,
-            selected: list ? calDay(_nowWall) : _anchor,
-            today: calDay(_nowWall),
-            rangeStart: view == CalView.week ? days.first : null,
-            rangeEnd: view == CalView.week ? days.last : null,
-            dotsOf: (d) => _dotsOf(shown, d),
-            pausedOf: (d) => _pauses.any((p) => p.covers(d)),
-            onPick: (d) => _go(list || view == CalView.month ? CalView.day : view, d),
-            onMonth: (dir) => setState(() => _pickerMonth = DateTime(_pickerMonth.year, _pickerMonth.month + dir)),
-          ),
-          const SizedBox(height: AppSpace.lg - 6),
+          if (!_listOnly) ...[
+            CalMonthPicker(
+              month: _pickerMonth,
+              selected: list ? calDay(_nowWall) : _anchor,
+              today: calDay(_nowWall),
+              rangeStart: view == CalView.week ? days.first : null,
+              rangeEnd: view == CalView.week ? days.last : null,
+              dotsOf: (d) => _dotsOf(shown, d),
+              pausedOf: (d) => _pauses.any((p) => p.covers(d)),
+              onPick: (d) => _go(list || view == CalView.month ? CalView.day : view, d),
+              onMonth: (dir) => setState(() => _pickerMonth = DateTime(_pickerMonth.year, _pickerMonth.month + dir)),
+            ),
+            const SizedBox(height: AppSpace.lg - 6),
+          ],
           if (next.isNotEmpty) ...[
             CalUpNextCard(event: next.first, nowUtc: now, live: calIsLive(next.first, now, liveKeys: keys), onTap: () => _tap(next.first)),
             const SizedBox(height: AppSpace.md - 2),
@@ -1239,7 +1204,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: _ownHero
+              child: _ownHero || _listOnly
                   ? const SizedBox.shrink()
                   : ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppWidth.strip), child: _tabs(context, view, wide: wide, expand: true)),
             ),
@@ -1287,7 +1252,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       else if (_t2b && grid) _teacherPanelHead(context, view)
       else ...[
         _header(context, view),
-        if (!_ownHero)
+        if (!_ownHero && !_listOnly)
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.xs),
             child: _tabs(context, view, wide: false, expand: true),
@@ -1434,7 +1399,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
 
   /// The Scheduled meetings tab: what is coming, or (the toggle) what has finished.
   Widget _agenda(BuildContext context, List<CalEvent> all, List<CalEvent> shown, {required bool wide}) {
-    if (_s2 && !_showPast) return _studentAgenda(context, all, shown, wide: wide);
+    if (_s2 && !_showPast) return _studentAgenda(context, all, wide: wide);
     final now = _nowUtc, wall = _nowWall, keys = _liveKeys;
     final today = calDay(wall);
     final showOrg = calOrgsOf(shown).where((o) => o.id != 0).length > 1;
@@ -1442,7 +1407,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
     final live = [for (final e in coming) if (calIsLive(e, now, liveKeys: keys)) e];
     final ahead = [for (final e in coming) if (!live.contains(e)) e];
     final past = calPast(shown, nowUtc: now, nowWall: wall, liveKeys: keys);
-    final chips = wide || _dept || _t2b
+    final chips = wide || _dept || _t2b || _s2
         ? null
         : CalBleed(
             gutter: AppSpace.md,
@@ -1481,7 +1446,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
             onAction: _togglePast,
           ),
         ]),
-        emptyRange: _loading ? const CalScheduleSkeleton(view: CalView.agenda, bare: true) : _NothingAhead(past: true, filtered: _filters.any, onClear: () => _setFilters(const CalFilters())),
+        emptyRange: _loading ? const CalScheduleSkeleton(view: CalView.agenda, bare: true) : _NothingAhead(past: true, filtered: !_s2 && _filters.any, onClear: () => _setFilters(const CalFilters())),
         footer: _pastDays < calPastMax
             ? more('cal.past.more', Icons.history_rounded, t('عرض أسبوعين سابقين', 'Show two earlier weeks'), () {
                 setState(() => _pastDays += calPastStep);
