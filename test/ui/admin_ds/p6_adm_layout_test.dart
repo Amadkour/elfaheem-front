@@ -15,6 +15,7 @@ import 'package:flutter_education_app/features/admin/admin_send_message_page.dar
 import 'package:flutter_education_app/features/admin/admin_services_hub.dart';
 import 'package:flutter_education_app/features/admin/approvals/admin_device_requests_page.dart';
 import 'package:flutter_education_app/features/admin/content/admin_store_review_page.dart';
+import 'package:flutter_education_app/features/admin/data/admin_export_drawer.dart';
 import 'package:flutter_education_app/features/admin/data/admin_exports_page.dart';
 import 'package:flutter_education_app/features/admin/governance/audit_log_page.dart';
 import 'package:flutter_education_app/features/admin/support/admin_sessions_page.dart';
@@ -85,5 +86,19 @@ void main() {
   testWidgets('audit', (t) => layout(t, a2xfAuditRoutes(), () => const AdminAuditLogPage()));
   testWidgets('store review', (t) => layout(t, p6StoreRoutes(), () => const AdminStoreReviewPage(), role: 'super-admin'));
   testWidgets('data centre', (t) => layout(t, p6DataRoutes(), () => const DataCenterPage()));
+  testWidgets('the export drawer', (t) async {
+    final users = a2xfUsers();
+    await expectNoLayoutErrors(t, () => ListView(children: [
+          AdmExportDesignBody(
+            state: DataExportDesign.fromServer({'config': {'title': 'الطلاب النشطون في هذا الفصل الدراسي', 'footer': 'سري'}, 'columns': users['columns']}),
+            rows: List.of(users['items'] as List).cast(),
+            total: 1248,
+            onPreview: () {},
+            onLogo: () {},
+          ),
+          AdmExportFoot(onExport: () {}, onSave: () {}),
+          DataImportFoot(onCopy: () {}, onExcel: () {}),
+        ]));
+  });
   testWidgets('exports', (t) => layout(t, p6DataRoutes(), () => const AdminExportsPage()));
 }

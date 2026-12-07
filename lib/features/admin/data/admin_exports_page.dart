@@ -32,7 +32,7 @@ String admExportPageLabel(ExportLogEntry e) {
 
 AppTone admExportFormatTone(String format) => switch (format.toLowerCase()) {
       'xlsx' || 'csv' => AppTone.success,
-      'pdf' => AppTone.danger,
+      'pdf' => AppTone.warning,
       'docx' => AppTone.info,
       _ => AppTone.neutral,
     };

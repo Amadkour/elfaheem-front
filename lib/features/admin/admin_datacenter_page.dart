@@ -26,8 +26,10 @@ import '../org/org_ui.dart';
 import 'admin_common.dart';
 import 'adm_frame.dart' show AdmCol, AdmGlyph, AdmLink, AdmSecHeading, AdmSplit, AdmTable;
 import 'adm_kit.dart' show AdmPage, admRole;
-import 'package:flutter_education_app/core/app_digits.dart' show appNumber, appPercent;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber, appPercent;
+import 'data/admin_export_drawer.dart';
 import 'sup/sup_kit.dart' show SupCard, SupPage;
+import 'sup/sup_parts_d.dart' show SupBanner, SupBannerTone;
 import 'sup/sup_parts_f.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -348,8 +350,44 @@ class _DataCenterPageState extends State<DataCenterPage> {
       }
     }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) => preview());
+    Future<void> saveOnly(BuildContext ctx) async {
+      s.setSaving(true);
+      final ok = await save();
+      s.setSaving(false);
+      if (ok && ctx.mounted) Navigator.of(ctx).maybePop();
+    }
+
+    Future<void> logo(BuildContext ctx, {bool draw = true}) async {
+      final up = await orgPickAndUpload('/api/v1/org/logo', extensions: const ['png', 'jpg', 'jpeg', 'webp'], context: ctx);
+      if (up == null) return;
+      s.preview = null;
+      s.setLogo('${up['url']}');
+      if (draw) preview();
+    }
+
     final rows = asInt(_data?['total']);
+    if (!_super && !widget.embedded) {
+      await showAppDrawer<void>(
+        context,
+        title: 'ad6_exp_title'.tr.replaceAll('{name}', _set == null ? '' : _setTitle(_set!)),
+        width: AppWidth.strip + AppWidth.chip * 2,
+        builder: (ctx) => AdmExportDesignBody(state: s, rows: List.of(_rows), cell: _cell, total: rows, onPreview: preview, onLogo: () => logo(ctx, draw: false)),
+        actions: [
+          ListenableBuilder(
+            listenable: s,
+            builder: (ctx, _) => AdmExportFoot(
+              exporting: s.exporting,
+              saving: s.saving,
+              onExport: () => exportNow(ctx),
+              onSave: () => saveOnly(ctx),
+            ),
+          ),
+        ],
+      );
+      s.dispose();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => preview());
     await showAppDrawer<void>(
       context,
       title: 'a2f_design_title'.tr,
@@ -357,13 +395,7 @@ class _DataCenterPageState extends State<DataCenterPage> {
       builder: (ctx) => DataExportDesignBody(
         state: s,
         onPreview: preview,
-        onLogo: () async {
-          final up = await orgPickAndUpload('/api/v1/org/logo', extensions: const ['png', 'jpg', 'jpeg', 'webp'], context: ctx);
-          if (up != null) {
-            s.setLogo('${up['url']}');
-            preview();
-          }
-        },
+        onLogo: () => logo(ctx),
       ),
       actions: [
         ListenableBuilder(
@@ -380,14 +412,7 @@ class _DataCenterPageState extends State<DataCenterPage> {
           builder: (ctx, _) => AppButton.secondary(
             label: 'a2f_design_save'.tr,
             busy: s.saving,
-            onPressed: s.saving || s.exporting
-                ? null
-                : () async {
-                    s.setSaving(true);
-                    final ok = await save();
-                    s.setSaving(false);
-                    if (ok && ctx.mounted) Navigator.of(ctx).maybePop();
-                  },
+            onPressed: s.saving || s.exporting ? null : () => saveOnly(ctx),
           ),
         ),
       ],
@@ -744,7 +769,7 @@ class _DataCenterPageState extends State<DataCenterPage> {
                     final v = row[k];
                     if (k == 'status') return Align(alignment: AlignmentDirectional.centerStart, child: AppStatusBadge(label: _cell(k, v), tone: _toneOf('$v'), dense: true));
                     return Text(
-                      _cell(k, v).isEmpty ? '—' : _cell(k, v),
+                      _cell(k, v).isEmpty ? '—' : (k.endsWith('phone') ? appDigits(_cell(k, v)) : _cell(k, v)),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textDirection: const {'email', 'phone', 'parent_email', 'parent_phone', 'student_email'}.contains(k) ? TextDirection.ltr : null,
@@ -869,6 +894,7 @@ class _DataCenterPageState extends State<DataCenterPage> {
               label: 'a2f_export'.tr,
               icon: Icons.file_download_outlined,
               busy: _designing,
+              expand: MediaQuery.sizeOf(context).width < AppWidth.strip + AppWidth.chip,
               onPressed: _key == null || _designing ? null : _designExport,
             ),
       body: content,
@@ -1231,17 +1257,36 @@ Future<void> showDataImportResult(BuildContext context, Map<String, dynamic> r) 
     body: DataImportResultView(created: created, linked: asInt(r['linked']), errors: errors, credentials: creds),
     actions: [
       if (creds.isNotEmpty)
-        AppButton.primary(
-          label: 'a2f_imp_copy'.tr,
-          icon: Icons.copy_rounded,
-          onPressed: () async {
+        DataImportFoot(
+          onCopy: () async {
             await Clipboard.setData(ClipboardData(text: creds.map((c) => '${c['email']}\t${c['password']}').join('\n')));
             showAppNotice(t('تم النسخ', 'Copied'));
           },
+          onExcel: () => exportAppTable(
+            AppTableExport(id: 'admin.parents.passwords', title: 'a2f_imp_passwords'.tr, columns: [
+              AppExportColumn('name', t('الاسم', 'Name')),
+              AppExportColumn('email', t('البريد', 'Email')),
+              AppExportColumn('password', t('كلمة المرور', 'Password')),
+            ], rows: creds),
+            AppExportFormat.xlsx,
+          ),
         ),
-      Builder(builder: (ctx) => AppButton.secondary(label: 'close'.tr, onPressed: () => Navigator.pop(ctx))),
+      Builder(builder: (ctx) => AppButton.ghost(label: 'close'.tr, onPressed: () => Navigator.pop(ctx))),
     ],
   );
+}
+
+/// The import dialog's foot: copy every password (wide), or keep them as an Excel file.
+class DataImportFoot extends StatelessWidget {
+  const DataImportFoot({super.key, required this.onCopy, required this.onExcel});
+
+  final VoidCallback onCopy, onExcel;
+
+  @override
+  Widget build(BuildContext context) => AdmFootRow(
+        main: AppButton.primary(label: 'a2f_imp_copy'.tr, icon: Icons.copy_rounded, expand: true, onPressed: onCopy),
+        other: (wide) => AppButton.secondary(label: 'ad6_imp_excel'.tr, icon: Icons.file_download_outlined, expand: !wide, onPressed: onExcel),
+      );
 }
 
 /// The body of [showDataImportResult] from plain values (the layout test pumps it).
@@ -1251,9 +1296,18 @@ class DataImportResultView extends StatelessWidget {
   final int created, linked;
   final List<Map<String, dynamic>> errors, credentials;
 
+  /// "Rows 14, 22 and 37: the phone number is missing."
+  static String _rowsLine(List<String> rows, String error) => appDigits(rows.length == 1
+      ? '${'a2f_imp_row'.tr} ${rows.single}: $error'
+      : 'ad6_imp_rows'.tr.replaceAll('{rows}', rows.join(t('، ', ', '))).replaceAll('{e}', error));
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final groups = <String, List<String>>{};
+    for (final e in errors) {
+      (groups['${e['error']}'] ??= []).add('${e['row']}');
+    }
     Widget figure(int n, String label, {bool bad = false}) => Container(
           padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
@@ -1262,8 +1316,8 @@ class DataImportResultView extends StatelessWidget {
             border: Border.all(color: bad ? c.kit.error.color.withValues(alpha: .4) : c.divider, width: AppBorder.hairline),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(supNumber(n), style: AppType.figure(context).copyWith(color: bad ? c.kit.error.ink : c.textDark)),
-            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            Text(supNumber(n), style: AppType.headline(context).copyWith(color: bad ? c.kit.error.ink : c.textDark)),
+            Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
           ]),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -1278,29 +1332,20 @@ class DataImportResultView extends StatelessWidget {
       ),
       if (errors.isNotEmpty) ...[
         AppSpace.gapSm,
-        Container(
-          padding: const EdgeInsets.all(AppSpace.sm),
-          decoration: BoxDecoration(
-            color: c.kit.error.tint.withValues(alpha: .35),
-            borderRadius: BorderRadius.circular(AppRadius.tile),
-            border: Border.all(color: c.kit.error.color.withValues(alpha: .4), width: AppBorder.hairline),
+        SupBanner(
+          tone: SupBannerTone.bad,
+          text: [for (final g in groups.entries.take(6)) _rowsLine(g.value, g.key)].join('\n') +
+              (groups.length > 6 ? '\n${'a2f_imp_more_errors'.tr.replaceAll('{n}', appNumber(groups.entries.skip(6).fold<int>(0, (n, g) => n + g.value.length)))}' : ''),
+          action: AdmLink(
+            label: 'ad6_imp_err_file'.tr,
+            onTap: () => exportAppTable(
+              AppTableExport(id: 'admin.parents.import_errors', title: 'a2f_imp_errors'.tr, columns: [
+                AppExportColumn('row', 'a2f_imp_row'.tr),
+                AppExportColumn('error', t('الخطأ', 'Error')),
+              ], rows: errors),
+              AppExportFormat.xlsx,
+            ),
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            for (final e in errors.take(6))
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(Icons.warning_amber_rounded, size: AppIconSize.sm, color: c.kit.error.ink),
-                  const SizedBox(width: AppSpace.xs),
-                  Expanded(
-                    child: Text('${'a2f_imp_row'.tr} ${e['row']}: ${e['error']}',
-                        style: AppType.meta(context).copyWith(color: c.kit.error.ink)),
-                  ),
-                ]),
-              ),
-            if (errors.length > 6)
-              Text('a2f_imp_more_errors'.tr.replaceAll('{n}', '${errors.length - 6}'), style: AppType.meta(context)),
-          ]),
         ),
       ],
       if (credentials.isNotEmpty) ...[
@@ -1310,7 +1355,7 @@ class DataImportResultView extends StatelessWidget {
           Text('a2f_imp_once'.tr, style: AppType.meta(context)),
         ]),
         AppSpace.gapXs,
-        for (final cr in credentials.take(8))
+        for (final cr in credentials.take(4))
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
             child: Row(children: [
@@ -1320,20 +1365,14 @@ class DataImportResultView extends StatelessWidget {
                     style: AppType.row(context).copyWith(color: c.textDark)),
               ),
               const SizedBox(width: AppSpace.sm),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-                decoration: BoxDecoration(
-                  color: c.inputBg,
-                  borderRadius: BorderRadius.circular(AppRadius.chip),
-                  border: Border.all(color: c.divider, width: AppBorder.hairline),
-                ),
+              AdmCodeBox(
                 child: SelectableText('${cr['password']}',
                     textDirection: TextDirection.ltr, style: AppType.meta(context).copyWith(color: c.textDark)),
               ),
             ]),
           ),
-        if (credentials.length > 8)
-          Text('a2f_imp_more'.tr.replaceAll('{n}', '${credentials.length - 8}'), style: AppType.meta(context)),
+        if (credentials.length > 4)
+          Text('a2f_imp_more'.tr.replaceAll('{n}', appNumber(credentials.length - 4)), style: AppType.meta(context)),
       ],
     ]);
   }

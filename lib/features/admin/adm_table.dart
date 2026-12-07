@@ -504,6 +504,7 @@ class AdmPager extends StatelessWidget {
     final c = context.colors;
     final from = total == 0 ? 0 : (page - 1) * size + 1;
     final to = (page * size).clamp(0, total);
+    final phone = MediaQuery.sizeOf(context).width < AppWidth.strip;
     Widget box({required Widget child, required String label, VoidCallback? onTap, bool on = false}) => Semantics(
           button: true,
           selected: on,
@@ -515,7 +516,7 @@ class AdmPager extends StatelessWidget {
             onTap: onTap,
             borderRadius: BorderRadius.circular(AppRadius.chip),
             child: SizedBox(
-              width: AppTouch.min - AppSpace.xs - AppSpace.hair,
+              width: AppTouch.min,
               height: AppTouch.min,
               child: Center(
                 child: Container(
@@ -535,20 +536,19 @@ class AdmPager extends StatelessWidget {
         );
     final summary = AdmCount('ad6_showing'.tr.replaceAll('{a}', '$from').replaceAll('{b}', '$to').replaceAll('{n}', appNumber(total)));
     if (pages <= 1) return Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: summary);
-    final phone = MediaQuery.sizeOf(context).width < AppWidth.strip;
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: AppSpace.sm,
       children: [
         summary,
-        Row(mainAxisSize: MainAxisSize.min, children: [
+        Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
           box(
             label: 'ad6_prev'.tr,
             onTap: page > 1 ? () => onPage(page - 1) : null,
             child: Icon(Icons.chevron_left_rounded, size: AppIconSize.sm, color: page > 1 ? c.textDark : c.textLight),
           ),
-          for (final n in numbers(page, pages, around: phone ? 2 : 3))
+          for (final n in numbers(page, pages, around: phone ? 1 : 3))
             if (n == 0)
               ExcludeSemantics(child: Text('…', style: AppType.label(context)))
             else

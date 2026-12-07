@@ -261,7 +261,10 @@ class AdmFiltersChip extends StatelessWidget {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(icon ?? Icons.filter_alt_outlined, size: AppIconSize.sm, color: c.textDark),
                   const SizedBox(width: AppSpace.xxs + AppSpace.xxs / 2),
-                  Text(label, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                  Flexible(
+                    child: Text(label,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                  ),
                   if (count > 0) ...[
                     const SizedBox(width: AppSpace.xs),
                     Container(

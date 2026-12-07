@@ -15,6 +15,7 @@ import 'package:flutter_education_app/features/admin/admin_devices_page.dart';
 import 'package:flutter_education_app/features/admin/admin_parent_link_settings_page.dart';
 import 'package:flutter_education_app/features/admin/admin_parent_requests_page.dart';
 import 'package:flutter_education_app/features/admin/admin_required_documents_page.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/features/admin/admin_send_message_page.dart';
 import 'package:flutter_education_app/features/admin/admin_username_stats.dart';
 import 'package:flutter_education_app/features/ads/ads_pages.dart';
@@ -286,7 +287,9 @@ void main() {
 
     testWidgets('send message: shows how many people it will reach', (t) async {
       await pumpPage(t, const AdminSendMessagePage());
-      expect(find.textContaining('1204'), findsWidgets);
+      t.view.physicalSize = const Size(1400, 2600); // the send card stands under the form
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining(appNumber(1204)), findsWidgets);
     });
   });
 }

@@ -77,7 +77,6 @@ class _QuranAdminPageState extends State<QuranAdminPage> {
   /// Every card (one call, the server's cap of 200): the tabs filter it, the hero counts it.
   List<QuranTeacher>? _all;
   String? _error;
-  DateTime? _loadedAt;
   int? _busyId;
 
   String get _status => kQuranAdminStatuses[_tab];
@@ -97,7 +96,7 @@ class _QuranAdminPageState extends State<QuranAdminPage> {
       if (!mounted) return;
       setState(() {
         _all = items;
-        _loadedAt = DateTime.now();
+        
       });
     } catch (e) {
       if (!mounted) return;

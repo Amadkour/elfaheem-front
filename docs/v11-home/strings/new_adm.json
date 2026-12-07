@@ -1516,5 +1516,89 @@
   "ad6_par_del_q": {
     "en": "Delete {name}'s account for good? Their links to the children end too.",
     "ar": "هل تريد حذف حساب {name} نهائيًا؟ سينتهي ارتباطه بالأبناء أيضًا."
+  },
+  "ad6_exp_title": {
+    "en": "Export: {name}",
+    "ar": "تصدير: {name}"
+  },
+  "ad6_exp_format": {
+    "en": "Format",
+    "ar": "الصيغة"
+  },
+  "ad6_exp_design": {
+    "en": "Report design",
+    "ar": "تصميم التقرير"
+  },
+  "ad6_exp_subtitle": {
+    "en": "Subtitle",
+    "ar": "العنوان الفرعي"
+  },
+  "ad6_exp_turn": {
+    "en": "Orientation",
+    "ar": "الاتجاه"
+  },
+  "ad6_exp_landscape": {
+    "en": "Landscape",
+    "ar": "عرضي"
+  },
+  "ad6_exp_portrait": {
+    "en": "Portrait",
+    "ar": "طولي"
+  },
+  "ad6_exp_colour": {
+    "en": "Colour",
+    "ar": "اللون"
+  },
+  "ad6_exp_logo_date": {
+    "en": "Issue date on the report",
+    "ar": "تاريخ الإصدار على التقرير"
+  },
+  "ad6_exp_logo_add": {
+    "en": "Add a logo",
+    "ar": "إضافة شعار"
+  },
+  "ad6_exp_logo_change": {
+    "en": "Change the logo",
+    "ar": "تغيير الشعار"
+  },
+  "ad6_exp_logo_remove": {
+    "en": "Remove the logo",
+    "ar": "إزالة الشعار"
+  },
+  "ad6_exp_drag": {
+    "en": ", drag to order",
+    "ar": "، اسحب للترتيب"
+  },
+  "ad6_exp_preview": {
+    "en": "Preview",
+    "ar": "المعاينة"
+  },
+  "ad6_exp_real": {
+    "en": "Show the real page",
+    "ar": "اعرض الصفحة الفعلية"
+  },
+  "ad6_exp_all": {
+    "en": "Every page under the current filters: {n} rows.",
+    "ar": "يشمل التصدير كل الصفحات حسب عوامل التصفية الحالية: {n} صف."
+  },
+  "ad6_exp_now": {
+    "en": "Export now",
+    "ar": "صدّر الآن"
+  },
+  "ad6_exp_save": {
+    "en": "Save the design",
+    "ar": "احفظ التصميم"
+  },
+  "ad6_imp_excel": {
+    "en": "Download as Excel",
+    "ar": "تنزيل Excel"
+  },
+  "ad6_imp_rows": {
+    "en": "Rows {rows}: {e}",
+    "ar": "الصفوف {rows}: {e}"
+  },
+  "ad6_imp_err_file": {
+    "en": "Download the errors",
+    "ar": "تنزيل الأخطاء"
   }
 }

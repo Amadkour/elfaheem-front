@@ -297,6 +297,9 @@ class AdmGlyph extends StatelessWidget {
       );
 }
 
+/// A card's head action at the card's very end (the kit gives it half the row and starts it there).
+Widget admEnd(Widget child) => Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: child);
+
 /// The list's card: [children] in the card's rhythm.
 class AdmListCard extends StatelessWidget {
   const AdmListCard({super.key, required this.children, this.title, this.action});
@@ -308,7 +311,7 @@ class AdmListCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppCard(
         title: title,
-        action: action,
+        action: action == null ? null : admEnd(action!),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: StuHome.cardInnerGap), children[i]],
         ]),
@@ -476,7 +479,7 @@ class AdmKeyChip extends StatelessWidget {
     final c = context.colors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.hair),
-      decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.chip)),
+      decoration: BoxDecoration(color: c.kit.line.withValues(alpha: .6), borderRadius: BorderRadius.circular(AppRadius.chip)),
       child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(context).copyWith(color: c.textMedium)),
     );
   }
@@ -556,7 +559,7 @@ class AdmSquare extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppRadius.control),
           child: SizedBox(
-            width: AppTouch.min - AppSpace.xs,
+            width: AppTouch.min,
             height: AppTouch.min,
             child: Center(
               child: Opacity(

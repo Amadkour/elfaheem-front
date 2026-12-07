@@ -515,7 +515,7 @@ class SupCard extends StatelessWidget {
               ],
             ]),
           ),
-          if (trailing != null) ...[const SizedBox(width: AppSpace.sm), Flexible(child: trailing!)],
+          if (trailing != null) ...[const SizedBox(width: AppSpace.sm), Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: trailing!))],
         ]),
         const SizedBox(height: AppSpace.sm),
         child,

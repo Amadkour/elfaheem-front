@@ -6,6 +6,7 @@
 // choice cards with the size of each whole-role audience, the message, and at the end the reach card with Send and
 // the last messages (GET /admin/messages); Send asks in the reference's confirm sheet (096).
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:provider/provider.dart' show ProviderNotFoundException;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -26,6 +27,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_fold_head.dart' show AppFieldPaint;
 import 'package:flutter_education_app/design/app_username.dart';
+import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdAgo;
 
 class AdminSendMessagePage extends StatefulWidget {
   const AdminSendMessagePage({super.key, this.student, this.teacher});
@@ -513,7 +515,7 @@ extension on _AdminSendMessagePageState {
               if (!_isCustomModule) _customModule.clear();
             }),
           );
-          final label = AppField(controller: _label, label: 'admin_button_text_optional'.tr, maxLength: 80, onChanged: (_) => _changed());
+          final label = AppField(controller: _label, label: 'admin_button_text_optional'.tr, inputFormatters: [LengthLimitingTextInputFormatter(80)], onChanged: (_) => _changed());
           if (box.maxWidth < AppWidth.control * 1.4) {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [module, AppSpace.gapSm, label]);
           }
@@ -550,6 +552,12 @@ extension on _AdminSendMessagePageState {
         'all_teachers' => 'admin_all_teachers'.tr,
         _ => 'admin_all_students'.tr,
       };
+
+  /// "3 days ago" of a naive UTC server time.
+  String _when(Object? at) {
+    final d = DateTime.tryParse('${at ?? ''}');
+    return d == null ? '—' : mdAgo(d.isUtc ? d : DateTime.utc(d.year, d.month, d.day, d.hour, d.minute, d.second));
+  }
 
   IconData _displayIcon(String d) => switch (d) {
         'email' => Icons.mail_outline_rounded,
@@ -633,14 +641,14 @@ extension on _AdminSendMessagePageState {
       ),
       if (_display == 'dialog_action') _buttonFields(context),
       AdmStep(3, 'admin_message_2'.tr),
-      AppField(controller: _title, label: t('العنوان', 'Title'), maxLength: 255, onChanged: (_) => _changed()),
-      AppField(controller: _body, label: 'admin_message'.tr, maxLines: 5, maxLength: 4000, onChanged: (_) => _changed()),
+      AppField(controller: _title, label: t('العنوان', 'Title'), inputFormatters: [LengthLimitingTextInputFormatter(255)], onChanged: (_) => _changed()),
+      AppField(controller: _body, label: 'admin_message'.tr, maxLines: 4, inputFormatters: [LengthLimitingTextInputFormatter(4000)], onChanged: (_) => _changed()),
     ]);
     final preview = AppCard(
       key: const ValueKey('admin.msg.preview'),
       variant: AppCardVariant.tint,
       title: 'a2j_msg_preview'.tr,
-      action: AppStatusBadge(label: _displayLabel(_display), tone: AppTone.info, dense: true),
+      action: admEnd(AppStatusBadge(label: _displayLabel(_display), tone: AppTone.info, dense: true)),
       child: AdmPhonePreview(
         display: _display,
         title: _title.text.trim().isEmpty ? 'a2j_msg_preview_title'.tr : _title.text.trim(),
@@ -668,14 +676,14 @@ extension on _AdminSendMessagePageState {
       title: 'ad6_msg_before'.tr,
       action: _all || (_historyTotal ?? 0) <= _history.length
           ? null
-          : AdmLink(
+          : admEnd(AdmLink(
               key: const ValueKey('admin.msg.log'),
               label: 'ad6_msg_log'.tr,
               onTap: () {
                 _all = true;
                 _loadSide();
               },
-            ),
+            )),
       child: _history.isEmpty
           ? Text('a2e_ads_bc_none_yet'.tr, style: AppType.meta(context))
           : Column(mainAxisSize: MainAxisSize.min, children: [
@@ -686,7 +694,7 @@ extension on _AdminSendMessagePageState {
                   title: '${m['title'] ?? ''}',
                   line: '${_audienceLabel('${m['audience']}')} · ${_displayLabel('${m['display_type']}')}',
                   count: '${appNumber((m['recipients'] as num?) ?? 0)} ${'a2e_ads_bc_people'.tr}',
-                  when: appDigits(shortDate('${m['created_at'] ?? ''}')),
+                  when: _when(m['created_at']),
                   last: i == _history.length - 1,
                 ),
             ]),
@@ -715,7 +723,7 @@ extension on _AdminSendMessagePageState {
         if (total('scheduled') != null)
           AppHeroStat(value: appNumber(total('scheduled')!), label: 'ad6_msg_s_sched'.tr)
         else
-          AppHeroStat(value: last == null ? '—' : appDigits(shortDate('${last['created_at'] ?? ''}')), label: 'a2e_ads_bc_s_last'.tr),
+          AppHeroStat(value: last == null ? '—' : _when(last['created_at']), label: 'a2e_ads_bc_s_last'.tr),
       ],
       body: LayoutBuilder(builder: (context, box) {
         final pad = SupPage.bodyPadding(context);

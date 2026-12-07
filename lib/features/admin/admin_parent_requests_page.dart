@@ -515,8 +515,8 @@ class _LinkBand extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final role = c.kit.role(admRole(context));
-    Widget who(String name, String label) => ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppWidth.chip * .7),
+    Widget who(String name, String label, double room) => ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: room.clamp(0, AppWidth.chip * .7).toDouble()),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(name.isEmpty ? '—' : name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
             Text(label, maxLines: 1, style: AppType.meta(context)),
@@ -532,17 +532,20 @@ class _LinkBand extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(AppRadius.tile),
       ),
-      child: Row(children: [
+      child: LayoutBuilder(builder: (context, box) {
+        final room = (box.maxWidth - AppTouch.min * 2 - AppSpace.xs * 4 - AppSpace.md) / 2;
+        return Row(children: [
         _Initial(name: parent, fill: c.primaryFill),
         AppSpace.gapXs,
-        who(parent, 'pl_parent'.tr),
+        who(parent, 'pl_parent'.tr, room),
         AppSpace.gapXs,
         Expanded(child: CustomPaint(size: const Size.fromHeight(AppBorder.focus), painter: _Dashes(role.ink))),
         AppSpace.gapXs,
-        who(student, 'pl_student'.tr),
+        who(student, 'pl_student'.tr, room),
         AppSpace.gapXs,
         _Initial(name: student, fill: appKitTone(context, AppTone.warning).color),
-      ]),
+      ]);
+      }),
     );
   }
 }

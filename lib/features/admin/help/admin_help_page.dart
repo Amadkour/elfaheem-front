@@ -331,11 +331,14 @@ class HelpAdminRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final badge = AppStatusBadge(label: status.$1, tone: status.$2, dense: true);
     return AdmPickBox(
       onTap: onTap,
       selected: selected,
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs + AppSpace.hair),
-      child: Row(children: [
+      child: LayoutBuilder(builder: (context, box) {
+        final tight = box.maxWidth < MediaQuery.textScalerOf(context).scale(AppWidth.chip * 1.6);
+        return Row(children: [
         AdmGlyph(icon, context.colors.kit.accent(AppAccent.sky), size: AppIconSize.xl),
         AppSpace.gapSm,
         Expanded(
@@ -343,11 +346,12 @@ class HelpAdminRow extends StatelessWidget {
             Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
             const SizedBox(height: AppSpace.hair),
             Tooltip(message: role, child: AdmKeyChip(id)),
+            if (tight) ...[const SizedBox(height: AppSpace.hair), badge],
           ]),
         ),
-        AppSpace.gapXs,
-        AppStatusBadge(label: status.$1, tone: status.$2, dense: true),
-      ]),
+        if (!tight) ...[AppSpace.gapXs, badge],
+      ]);
+      }),
     );
   }
 }

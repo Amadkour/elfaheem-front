@@ -36,7 +36,7 @@ class AdmStep extends StatelessWidget {
           alignment: Alignment.center,
           width: AppSpace.lg + AppSpace.hair,
           height: AppSpace.lg + AppSpace.hair,
-          decoration: BoxDecoration(color: c.kit.field.first, shape: BoxShape.circle),
+          decoration: BoxDecoration(color: c.kit.field.last, shape: BoxShape.circle),
           child: FittedBox(child: Text(appNumber(n), style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700))),
         ),
         AppSpace.gapSm,
@@ -178,7 +178,7 @@ class AdmPhonePreview extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(AppSpace.sm - AppSpace.hair),
               decoration: BoxDecoration(
-                color: c.kit.field.first,
+                color: c.kit.field.last,
                 borderRadius: BorderRadius.circular(AppSpace.xl + AppSpace.hair),
                 boxShadow: AppElevation.of(context, 3),
               ),
@@ -186,7 +186,7 @@ class AdmPhonePreview extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppSpace.lg + AppSpace.hair),
                 child: Stack(fit: StackFit.expand, children: [
                   Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Expanded(flex: 26, child: ColoredBox(color: c.kit.field.first)),
+                    Expanded(flex: 26, child: ColoredBox(color: c.kit.field.last)),
                     Expanded(flex: 74, child: ColoredBox(color: c.background)),
                   ]),
                   Padding(
@@ -201,7 +201,7 @@ class AdmPhonePreview extends StatelessWidget {
                         ),
                     ]),
                   ),
-                  ColoredBox(color: c.kit.field.first.withValues(alpha: .35)),
+                  ColoredBox(color: c.kit.field.last.withValues(alpha: .35)),
                   Align(
                     alignment: display == 'notification' ? const Alignment(0, -.86) : const Alignment(0, .3),
                     child: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm), child: pop),
@@ -288,12 +288,13 @@ class AdmMiniBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(AppRadius.pill);
-    return Row(children: [
+    return LayoutBuilder(
+      builder: (context, box) => Row(children: [
       Expanded(
         child: Container(
           height: AppSpace.xs - AppSpace.hair,
           alignment: AlignmentDirectional.centerStart,
-          decoration: BoxDecoration(color: c.kit.well, borderRadius: radius),
+          decoration: BoxDecoration(color: c.kit.line.withValues(alpha: .6), borderRadius: radius),
           child: FractionallySizedBox(
             widthFactor: value.clamp(0, 1).toDouble(),
             heightFactor: 1,
@@ -302,7 +303,11 @@ class AdmMiniBar extends StatelessWidget {
         ),
       ),
       AppSpace.gapXs,
-      Text(text, style: AppType.meta(context)),
-    ]);
+      ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: box.maxWidth * .8),
+        child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+      ),
+    ]),
+    );
   }
 }

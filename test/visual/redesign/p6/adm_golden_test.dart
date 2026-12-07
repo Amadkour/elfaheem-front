@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/design/app_data_table.dart' show AppDataTable;
 import 'package:flutter_education_app/design/app_tabs.dart' show AppUnderlineTabs;
@@ -23,6 +24,7 @@ import 'package:flutter_education_app/features/admin/approvals/admin_device_requ
 import 'package:flutter_education_app/features/admin/approvals/admin_transfer_review.dart';
 import 'package:flutter_education_app/features/admin/content/admin_store_review_page.dart';
 import 'package:flutter_education_app/features/admin/admin_datacenter_page.dart';
+import 'package:flutter_education_app/features/admin/data/admin_export_drawer.dart';
 import 'package:flutter_education_app/features/admin/data/admin_exports_page.dart';
 import 'package:flutter_education_app/features/admin/governance/audit_log_page.dart';
 import 'package:flutter_education_app/features/admin/help/admin_help_page.dart';
@@ -154,6 +156,27 @@ void main() {
         await t.tap(find.byKey(const ValueKey('dc.set.parents')));
         await t.pumpAndSettle(const Duration(milliseconds: 50));
       }));
+  testWidgets('data drawer', (t) {
+    final st = DataExportDesign.fromServer({
+      'config': {'title': 'الطلاب النشطون', 'subtitle': 'نوفمبر', 'footer': 'سري، للاستخدام الداخلي', 'columns': ['name', 'email', 'status']},
+      'columns': a2xfUsers()['columns'],
+    });
+    return render(t, 'datacenter_export', () => a2xfOverlay(const DataCenterPage(),
+        title: 'تصدير: الطلاب',
+        width: 760,
+        body: AdmExportDesignBody(state: st, rows: List.of(a2xfUsers()['items'] as List).cast(), total: 1248, onPreview: () {}, onLogo: () {}),
+        actions: [AdmExportFoot(onExport: () {}, onSave: () {})]), sizes: const [Size(390, 1800), Size(1100, 1100)], grow: false, routes: p6DataRoutes());
+  });
+  testWidgets('data import', (t) {
+    final r = a2xfImportResult();
+    return render(t, 'datacenter_import', () => a2xfOverlay(const DataCenterPage(),
+        drawer: false,
+        icon: Icons.check_rounded,
+        title: 'a2f_imp_title'.tr.replaceAll('{n}', appNumber(42)),
+        body: DataImportResultView(
+            created: 42, linked: 68, errors: List.of(r['errors'] as List).cast(), credentials: List.of(r['credentials'] as List).cast()),
+        actions: [DataImportFoot(onCopy: () {}, onExcel: () {})]), sizes: const [Size(390, 900), Size(1100, 900)], grow: false, routes: p6DataRoutes());
+  });
   testWidgets('data exports', (t) => render(t, 'exports', () => const AdminExportsPage(), sizes: const [Size(390, 2300), Size(1100, 1400)], grow: false, routes: p6DataRoutes()));
   testWidgets('content store', (t) => render(t, 'store', () => const AdminStoreReviewPage(), role: 'super-admin', sizes: support, grow: false, routes: p6StoreRoutes()));
 

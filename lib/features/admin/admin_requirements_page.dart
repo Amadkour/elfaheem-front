@@ -59,7 +59,6 @@ class _AdminRequirementsPageState extends State<AdminRequirementsPage> {
   List<Map<String, dynamic>>? _items;
   Object? _error;
   bool _loading = true;
-  DateTime? _loadedAt;
 
   /// The requirement in the side panel: null = the first one, 0 = a new one.
   int? _selected;
@@ -83,7 +82,6 @@ class _AdminRequirementsPageState extends State<AdminRequirementsPage> {
       if (!mounted) return;
       setState(() {
         _items = asMapList(r is Map ? r['items'] : null);
-        _loadedAt = DateTime.now();
         _loading = false;
         _formRound++;
       });
@@ -151,7 +149,6 @@ class _AdminRequirementsPageState extends State<AdminRequirementsPage> {
       subtitle: 'a2k_req_line'.tr,
       icon: Icons.fact_check_rounded,
       onRefresh: _loading ? null : _load,
-      updatedAt: _loadedAt,
       stats: _items == null
           ? const []
           : [

@@ -194,6 +194,9 @@ class _CoursesViewState extends State<_CoursesView> {
   /// The row drawn as selected: the panel's, kept here so the table redraws only when it changes.
   int? _selected;
 
+  /// The panel stands open: the keyboard's row stays selected after it closes.
+  bool _open = false;
+
   /// The rows ticked in the table (bulk actions, D-290 phase 8).
   final Set<Object> _picked = {};
 
@@ -278,9 +281,13 @@ class _CoursesViewState extends State<_CoursesView> {
 
   void _panelChanged() {
     final id = _panel.selectedId;
-    if (id == _selected) return;
+    if (id == _selected && _panel.isOpen == _open) return;
     void apply() {
-      if (mounted) setState(() => _selected = _panel.selectedId);
+      if (!mounted) return;
+      setState(() {
+        _selected = _panel.selectedId;
+        _open = _panel.isOpen;
+      });
     }
     // `?open=` opens the panel while the list is being built: redraw after that frame.
     if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
@@ -627,7 +634,7 @@ class _CoursesViewState extends State<_CoursesView> {
         rows: courses,
         rowId: (c) => c.id,
         columns: _columns(),
-        open: _selected != null && _beside,
+        open: _open && _beside,
         selected: (c) => c.id == _selected,
         picked: _picked,
         onPicked: (s) => setState(() => _picked
@@ -894,7 +901,8 @@ class _CourseDetailState extends State<_CourseDetail> {
     _tabRead = true;
     final t = PageStorage.maybeOf(context)?.readState(context, identifier: _tabId);
     if (t is int) _tab = t;
-    if (_tab == 1 && _students == null) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _loadStudents() : null);
+    _studentsFull = PageStorage.maybeOf(context)?.readState(context, identifier: '$_tabId.full') == true;
+    if (_tab == 1 && !_studentsFull && _students == null) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _loadStudents() : null);
   }
 
   @override
@@ -1043,6 +1051,12 @@ class _CourseDetailState extends State<_CourseDetail> {
   /// The panel's Students tab in its long form: search, sort, every state and each student's history.
   bool _studentsFull = false;
 
+  void _showFull(bool v) {
+    setState(() => _studentsFull = v);
+    if (!v && _students == null) _loadStudents();
+    if (_inPanel) PageStorage.maybeOf(context)?.writeState(context, v, identifier: '$_tabId.full');
+  }
+
   Future<void> _loadStudents() async {
     setState(() => _studentsFailed = false);
     try {
@@ -1080,7 +1094,7 @@ class _CourseDetailState extends State<_CourseDetail> {
           lead: [
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: AdmLink(label: 'ad6_short_list'.tr, onTap: () => setState(() => _studentsFull = false)),
+              child: AdmLink(label: 'ad6_short_list'.tr, onTap: () => _showFull(false)),
             ),
           ],
           padding: pad,
@@ -1449,7 +1463,7 @@ class _CourseDetailState extends State<_CourseDetail> {
             key: const ValueKey('course_students_full'),
             icon: Icons.manage_search_rounded,
             label: 'ad6_search_history'.tr,
-            onTap: () => setState(() => _studentsFull = true),
+            onTap: () => _showFull(true),
           ),
         AdmSquare(
           icon: Icons.file_download_outlined,

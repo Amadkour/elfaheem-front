@@ -90,6 +90,9 @@ class _ViewState extends State<_View> {
   /// The row drawn as selected: the panel's, kept here so the table redraws only when it changes.
   int? _selected;
 
+  /// The panel stands open: the keyboard's row stays selected after it closes.
+  bool _open = false;
+
   /// The panel's revision this list has seen: a change made in the detail reloads the rows behind it.
   int _revision = 0;
 
@@ -105,9 +108,13 @@ class _ViewState extends State<_View> {
       context.read<AdminCategoriesProvider>().refresh();
     }
     final id = _panel.selectedId;
-    if (id == _selected) return;
+    if (id == _selected && _panel.isOpen == _open) return;
     void apply() {
-      if (mounted) setState(() => _selected = _panel.selectedId);
+      if (!mounted) return;
+      setState(() {
+        _selected = _panel.selectedId;
+        _open = _panel.isOpen;
+      });
     }
     if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
       WidgetsBinding.instance.addPostFrameCallback((_) => apply());
@@ -299,7 +306,7 @@ class _ViewState extends State<_View> {
         rows: items,
         rowId: (cat) => cat.id,
         columns: _columns(p),
-        open: _selected != null && _beside,
+        open: _open && _beside,
         selected: (cat) => cat.id == _selected,
         picked: _picked,
         onPicked: (s) => setState(() => _picked

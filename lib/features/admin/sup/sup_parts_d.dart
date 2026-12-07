@@ -336,9 +336,9 @@ class SupBanner extends StatelessWidget {
           Icon(mark, size: AppIconSize.md, color: k.ink),
           AppSpace.gapSm,
           Expanded(child: label),
-          if (action != null && box.maxWidth >= AppWidth.strip) ...[AppSpace.gapSm, action!],
+          if (action != null && box.maxWidth >= AppWidth.strip - AppSpace.xl) ...[AppSpace.gapSm, action!],
         ]);
-        if (action == null || box.maxWidth >= AppWidth.strip) return row;
+        if (action == null || box.maxWidth >= AppWidth.strip - AppSpace.xl) return row;
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [row, AppSpace.gapSm, action!]);
       }),
     );
