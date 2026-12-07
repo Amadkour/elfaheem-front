@@ -92,7 +92,9 @@ class AppHeroSurface extends StatelessWidget {
         child,
       ]),
     );
-    return bleed ? appBleedGradient(context, gradient: gradientOf(context, s), child: surface) : surface;
+    // every full-bleed hero, also one a page builds by hand (the Games / Quran / Nahw switch, parent, teacher home),
+    // tells the bar above it what to wear
+    return bleed ? _HeroBarClaim(set: s, child: appBleedGradient(context, gradient: gradientOf(context, s), child: surface)) : surface;
   }
 }
 
@@ -729,7 +731,7 @@ class AppHero extends StatelessWidget {
     // inside the shell the surface is the window's green field (AppHeroSurface)
     if (surface) {
       // a tab's first page: the shell's top bar above wears this hero's colour (one block, the owner's v11 P5)
-      hero = _HeroBarClaim(set: s, child: AppCarvedHead(child: AppHeroSurface(set: s, scroll: scroll, child: content)));
+      hero = AppCarvedHead(child: AppHeroSurface(set: s, scroll: scroll, child: content));
     }
     if (wipe) hero = AppWipe(group: 'hero', child: hero);
     return hero;
