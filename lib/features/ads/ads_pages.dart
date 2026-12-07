@@ -30,6 +30,7 @@ import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_parts_e.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_parts_e_ads.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_parts_f.dart' show supGrid;
 import 'admin_ad_editor_page.dart';
 import 'package:flutter_education_app/core/startup_gate.dart';
 
@@ -854,6 +855,7 @@ class _AdminAdsViewState extends State<_AdminAdsView> {
       kicker: 'a2e_ads_kicker'.tr,
       headline: 'a2e_ads_head'.tr,
       line: 'a2e_ads_line'.tr,
+      ride: true,
       onRefresh: p.isLoading ? null : () => _refresh(p),
       updatedAt: _loadedAt,
       actions: [
@@ -880,7 +882,7 @@ class _AdminAdsViewState extends State<_AdminAdsView> {
                 delta: waitingPaid > 0 ? 'a2e_ads_s_paid'.tr.replaceAll('{n}', appCompactNumber(waitingPaid)) : null,
               ),
               AppHeroStat(value: appNumber(views), label: 'a2e_ads_s_views'.tr),
-              AppHeroStat(value: supAdNum(income), label: 'a2e_ads_s_income'.tr),
+              AppHeroStat(value: supAdMoney(income, p.rows.map((a) => a['currency']).nonNulls.firstOrNull), label: 'a2e_ads_s_income'.tr),
             ],
       tabs: [
         supTab('a2e_ads_t_all'.tr),
@@ -908,7 +910,7 @@ class _AdminAdsViewState extends State<_AdminAdsView> {
         }
         return ListView(padding: SupPage.bodyPadding(context), children: [
           LayoutBuilder(
-            builder: (context, box) => supGridOf(
+            builder: (context, box) => supGrid(
               box.maxWidth,
               [
                 for (final a in rows)
@@ -921,7 +923,7 @@ class _AdminAdsViewState extends State<_AdminAdsView> {
                     onDelete: () => _delete(p, a),
                   ),
               ],
-              min: AppWidth.chip * 1.45,
+              cell: AppWidth.chip * 1.5,
               max: 4,
             ),
           ),
@@ -974,6 +976,7 @@ class _AdminAdsViewState extends State<_AdminAdsView> {
 
         return SingleChildScrollView(
           child: SupAdSettingsView(
+            currency: s['currency'] as String?,
             enabled: enabled,
             approval: approval,
             price: price,
@@ -1142,7 +1145,7 @@ class _TeacherAdsPageState extends State<TeacherAdsPage> {
         ],
         stats: ready && items.isNotEmpty
             ? [
-                AppHeroStat(value: appNumber(active), label: t('نشطة الحين', 'Running now')),
+                AppHeroStat(value: appNumber(active), label: t('نشطة الآن', 'Running now')),
                 AppHeroStat(value: appNumber(views), label: t('مشاهدة', 'Views')),
                 AppHeroStat(value: appNumber(clicks), label: t('نقرة', 'Clicks')),
                 AppHeroStat(value: views > 0 ? appPercent(clicks / views * 100, decimals: 1) : '—', label: t('نسبة النقر', 'Click rate')),
