@@ -122,7 +122,7 @@ void main() {
   });
 
   testWidgets('join · the area sheet opens without layout errors', (tester) async {
-    await expectNoLayoutErrors(tester, () => _view(JoinStep.area, 'student', filled: false), scaffold: false,
+    await expectNoLayoutErrors(tester, () => _view(JoinStep.levels, 'student', filled: false), scaffold: false,
         act: (t) async {
       final tile = find.byIcon(Icons.location_on_outlined).first;
       await t.ensureVisible(tile);
@@ -131,12 +131,15 @@ void main() {
     });
   });
 
-  test('an online learner skips the area step; filters follow CONTRACT §4', () {
+  test('three pages (a parent four); filters follow CONTRACT §4', () {
     final d = _draft('student', filled: true);
-    expect(joinStepsFor(d), contains(JoinStep.area));
+    expect(joinStepsFor(d), [JoinStep.role, JoinStep.levels, JoinStep.contact, JoinStep.confirm]);
+    expect(joinSegments(d), 3);
+    expect(joinSegments(_draft('parent')), 4);
+    d.gender = 'f';
+    expect(JoinDraft.fromJson(d.toJson()).studyProfile.gender, 'f');
     expect(d.filters, {'country': 'EG', 'stage_id': 3, 'grade_id': 36, 'delivery': 'in_person', 'area_id': 51});
     d.delivery = 'online';
-    expect(joinStepsFor(d), isNot(contains(JoinStep.area)));
     final back = JoinDraft.fromJson(d.toJson());
     expect(back.area?.id, 51);
     expect(back.studyProfile.gradeId, 36);

@@ -54,7 +54,11 @@ class StudyProfileForm extends StatefulWidget {
     this.edu,
     this.onCountry,
     this.interestChoices = const [],
+    this.onStage,
   });
+
+  /// The stage / grade changed (the page reloads the interests that fit the new stage and drops the ones that do not).
+  final void Function(int? stageId, int? gradeId)? onStage;
 
   /// The fields the student may pick as interests (id, name); empty = no interests block.
   final List<(int, String)> interestChoices;
@@ -80,6 +84,7 @@ class _StudyProfileFormState extends State<StudyProfileForm> {
   late final _school = TextEditingController(text: widget.value.schoolName ?? '');
   late final _city = TextEditingController(text: widget.value.city ?? '');
   late final _parent = TextEditingController(text: widget.value.parentPhone ?? '');
+  late final _address = TextEditingController(text: widget.value.address ?? '');
   late bool _more = !widget.compact || _optionalShown(widget.value);
 
   /// Something optional is already filled in or required: the optional part starts open.
@@ -94,6 +99,7 @@ class _StudyProfileFormState extends State<StudyProfileForm> {
   void initState() {
     super.initState();
     _parent.addListener(_onParent);
+    _address.addListener(_onAddress);
     _resolveArea();
   }
 
@@ -101,6 +107,8 @@ class _StudyProfileFormState extends State<StudyProfileForm> {
   void didUpdateWidget(covariant StudyProfileForm old) {
     super.didUpdateWidget(old);
     if (!_more && _optionalShown(widget.value)) _more = true;
+    // a place picked on the map (or a reload) writes the address; typing writes back through [_onAddress]
+    if (_address.text.trim() != (widget.value.address ?? '')) _address.text = widget.value.address ?? '';
     _resolveArea();
   }
 
@@ -110,11 +118,16 @@ class _StudyProfileFormState extends State<StudyProfileForm> {
     _school.dispose();
     _city.dispose();
     _parent.dispose();
+    _address.dispose();
     super.dispose();
   }
 
   void _onParent() {
     if ((widget.value.parentPhone ?? '') != _parent.text) widget.onChanged(widget.value.withText('parent_phone', _parent.text));
+  }
+
+  void _onAddress() {
+    if (_address.text.trim() != (widget.value.address ?? '')) widget.onChanged(widget.value.withAddress(_address.text));
   }
 
   bool _req(String f) => widget.required.contains(f);
@@ -181,6 +194,7 @@ class _StudyProfileFormState extends State<StudyProfileForm> {
       if (g.id == gradeId) gr = g;
     }
     final keepArea = v.countryCode == edu.country;
+    if (stageId != v.stageId || gradeId != v.gradeId) widget.onStage?.call(stageId, gradeId);
     widget.onChanged(v.withEdu(
       countryCode: edu.country,
       stageId: stageId,
@@ -256,6 +270,24 @@ class _StudyProfileFormState extends State<StudyProfileForm> {
           required: _req('governorate'),
           level1: _area1 ?? _areaFromProfile(v),
           level2: _area2,
+          address: _address,
+          country: widget.edu!.country,
+          place: v.hasPin ? AppPlace(lat: v.lat!, lng: v.lng!, address: v.address ?? '', areaId: v.areaId) : null,
+          onPlace: (p) {
+            final placed = v.withPlace(lat: p.lat, lng: p.lng, address: p.address);
+            // the area the server matched is adopted only while none is chosen
+            widget.onChanged(v.areaId == null && p.areaId != null
+                ? placed.withEdu(
+                    countryCode: v.countryCode,
+                    stageId: v.stageId,
+                    gradeId: v.gradeId,
+                    track: v.track,
+                    areaId: p.areaId,
+                    gender: v.gender,
+                    stageKey: v.stage,
+                    gradeNumber: v.grade)
+                : placed);
+          },
           onChanged: (a1, a2) {
             _area1 = a1;
             _area2 = a2;
@@ -292,6 +324,9 @@ class _StudyProfileFormState extends State<StudyProfileForm> {
           gender: v.gender,
           interestIds: v.interestIds,
           interestNames: v.interestNames,
+          address: v.address,
+          lat: v.lat,
+          lng: v.lng,
         )),
       ),
       if (widget.edu == null && missing.contains('governorate')) _ErrorLine(_requiredText),

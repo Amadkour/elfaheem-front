@@ -15,6 +15,7 @@ import 'auth_provider.dart';
 import 'biometric_widgets.dart' show maybeOfferBiometric;
 import 'auth_shell.dart';
 import 'auth_widgets.dart';
+import 'kid_code/kid_code_screen.dart' show KidCodeBoxes;
 import 'mfa.dart';
 import 'package:flutter_education_app/design/app_icons.dart';
 
@@ -80,61 +81,72 @@ class MfaCodeForm extends StatelessWidget {
           ]),
           const SizedBox(height: AppSpace.sm),
         ],
-        AnimatedSwitcher(
-          duration: AppMotion.of(context).base,
-          child: Row(
-            key: ValueKey(useRecovery),
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (embedded) ...[
-                AuthMark(
-                  icon: useRecovery ? Icons.key_rounded : Icons.phonelink_lock_rounded,
-                  size: AppTouch.min - AppSpace.xs,
-                ),
-                const SizedBox(width: AppSpace.sm),
-              ],
-              Expanded(
-                child: Text(
-                  useRecovery
-                      ? t('اكتب أحد رموز الاسترداد التي حفظتها عند التفعيل. كل رمز يعمل مرة واحدة فقط.',
-                          'Type one of the recovery codes you saved when you turned this on. Each code works once.')
-                      : t('افتح تطبيق المصادقة (Google Authenticator أو Microsoft Authenticator أو غيرهما) واكتب الرمز المكوّن من 6 أرقام.',
-                          'Open your authenticator app (Google Authenticator, Microsoft Authenticator, …) and type the 6-digit code.'),
-                  style: AppType.body(context).copyWith(height: 1.55),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpace.md),
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: TextField(
-            key: const ValueKey('mfa.code'),
-            controller: controller,
-            enabled: !dead && !busy,
-            autofocus: true,
+        if (embedded && !useRecovery) ...[
+          // the design: six boxes under one calm line (Stu1Auth mfa)
+          Text(
+            t('افتح تطبيق المصادقة واكتب الرمز المكوّن من 6 أرقام.', 'Open your authenticator app and type the 6-digit code.'),
             textAlign: TextAlign.center,
-            keyboardType: useRecovery ? TextInputType.visiblePassword : TextInputType.number,
-            textCapitalization: useRecovery ? TextCapitalization.characters : TextCapitalization.none,
-            autofillHints: useRecovery ? null : const [AutofillHints.oneTimeCode],
-            autocorrect: false,
-            enableSuggestions: false,
-            inputFormatters: useRecovery
-                ? [LengthLimitingTextInputFormatter(24)]
-                : [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩۰-۹ ]')), LengthLimitingTextInputFormatter(7)],
-            // the code reads as one figure: the large figure role, spaced digits (the recovery code a step smaller)
-            style: (useRecovery ? AppType.figure(context) : AppType.figureLarge(context)).copyWith(
-              height: 1.2,
-              letterSpacing: useRecovery ? 1.5 : AppSpace.xs,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-            cursorColor: c.primary,
-            decoration: authInputDecoration(context, hint: useRecovery ? 'XXXX-XXXX-XXXX-XXXX' : '000000')
-                .copyWith(counterText: ''),
-            onSubmitted: (_) => onSubmit?.call(),
+            style: AppType.body(context).copyWith(color: c.textMedium),
           ),
-        ),
+          const SizedBox(height: AppSpace.md),
+          KidCodeBoxes(controller: controller, error: error != null, onCompleted: dead || busy ? null : onSubmit),
+        ] else ...[
+        AnimatedSwitcher(
+            duration: AppMotion.of(context).base,
+            child: Row(
+              key: ValueKey(useRecovery),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (embedded) ...[
+                  AuthMark(
+                    icon: useRecovery ? Icons.key_rounded : Icons.phonelink_lock_rounded,
+                    size: AppTouch.min - AppSpace.xs,
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                ],
+                Expanded(
+                  child: Text(
+                    useRecovery
+                        ? t('اكتب أحد رموز الاسترداد التي حفظتها عند التفعيل. كل رمز يعمل مرة واحدة فقط.',
+                            'Type one of the recovery codes you saved when you turned this on. Each code works once.')
+                        : t('افتح تطبيق المصادقة (Google Authenticator أو Microsoft Authenticator أو غيرهما) واكتب الرمز المكوّن من 6 أرقام.',
+                            'Open your authenticator app (Google Authenticator, Microsoft Authenticator, …) and type the 6-digit code.'),
+                    style: AppType.body(context).copyWith(height: 1.55),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: TextField(
+              key: const ValueKey('mfa.code'),
+              controller: controller,
+              enabled: !dead && !busy,
+              autofocus: true,
+              textAlign: TextAlign.center,
+              keyboardType: useRecovery ? TextInputType.visiblePassword : TextInputType.number,
+              textCapitalization: useRecovery ? TextCapitalization.characters : TextCapitalization.none,
+              autofillHints: useRecovery ? null : const [AutofillHints.oneTimeCode],
+              autocorrect: false,
+              enableSuggestions: false,
+              inputFormatters: useRecovery
+                  ? [LengthLimitingTextInputFormatter(24)]
+                  : [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩۰-۹ ]')), LengthLimitingTextInputFormatter(7)],
+              // the code reads as one figure: the large figure role, spaced digits (the recovery code a step smaller)
+              style: (useRecovery ? AppType.figure(context) : AppType.figureLarge(context)).copyWith(
+                height: 1.2,
+                letterSpacing: useRecovery ? 1.5 : AppSpace.xs,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+              cursorColor: c.primary,
+              decoration: authInputDecoration(context, hint: useRecovery ? 'XXXX-XXXX-XXXX-XXXX' : '000000')
+                  .copyWith(counterText: ''),
+              onSubmitted: (_) => onSubmit?.call(),
+            ),
+          ),
+        ],
         if (error != null) ...[
           const SizedBox(height: AppSpace.sm),
           AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),

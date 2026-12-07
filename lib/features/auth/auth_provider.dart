@@ -34,6 +34,7 @@ import '../../config/app_config.dart' show AppConfig;
 import 'package:flutter_education_app/features/exams/exam_media.dart' show MediaBytesCache;
 import 'biometric.dart';
 import 'mfa.dart';
+import 'signup_photo.dart' show flushSignupPhoto;
 import 'teacher_onboarding_token.dart';
 import 'username.dart';
 import 'package:flutter_education_app/core/personal_access.dart';
@@ -499,6 +500,8 @@ class MyAuthProvider extends BaseProvider {
     }
     // the push token never blocks the way home: on the web FCM getToken can take seconds (D-1923); it catches its own errors
     unawaited(NotificationService.instance.registerWithBackend(_api));
+    // the photo chosen at sign-up waits for the first session of that account (D-2231); it never blocks the way home
+    if (_currentUser != null) flushSignupPhoto(_api, _currentUser!.gmail);
     notifyListeners();
     // a sign-in (password, Google, MFA): the country layer of the disable list is this account's (D-1341)
     unawaited(ThemeConfigProvider.accountChanged());

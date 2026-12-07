@@ -11,6 +11,8 @@ import 'package:flutter_education_app/core/entities/entities_api.dart';
 import 'package:flutter_education_app/core/entities/entity_models.dart' show EntitySummary;
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/edu/edu_catalog.dart';
+import 'package:flutter_education_app/core/edu/edu_countries.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/master_detail/entity_panel_controller.dart';
 import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show EntityThumb;
@@ -470,6 +472,30 @@ class _CategoryFormState extends State<_CategoryForm> {
   late final desc = TextEditingController(text: widget.existing?.description);
   bool busy = false;
 
+  /// The stages this field is offered to at sign-up (D-2230); empty = every stage. The ids are the edu catalog's.
+  late final Set<int> _stageIds = {
+    for (final x in (widget.existing?.j['stage_ids'] is List ? widget.existing!.j['stage_ids'] as List : const []))
+      if (x is num) x.toInt(),
+  };
+  List<({String country, List<EduStage> stages})> _catalog = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStages();
+  }
+
+  Future<void> _loadStages() async {
+    try {
+      final out = <({String country, List<EduStage> stages})>[];
+      for (final c in await EduCountries.load()) {
+        final cat = await EduCatalog.instance.load(c.code);
+        if (cat != null && cat.stages.isNotEmpty) out.add((country: c.name, stages: cat.stages));
+      }
+      if (mounted) setState(() => _catalog = out);
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
     ar.dispose();
@@ -489,6 +515,8 @@ class _CategoryFormState extends State<_CategoryForm> {
       'name_ar': ar.text.trim().isEmpty ? null : ar.text.trim(),
       'name_en': en.text.trim().isEmpty ? null : en.text.trim(),
       'description': desc.text.trim().isEmpty ? null : desc.text.trim(),
+      // [] = offered at every stage; a list = only those
+      'stage_ids': _stageIds.toList()..sort(),
     });
     if (mounted) {
       setState(() => busy = false);
@@ -505,6 +533,22 @@ class _CategoryFormState extends State<_CategoryForm> {
         AppField(controller: ar, label: 'admin_arabic_name'.tr),
         AppField(controller: en, label: 'admin_english_name'.tr, ltr: true),
         AppField(controller: desc, label: 'description'.tr, maxLines: 3),
+        if (_catalog.isNotEmpty) ...[
+          AppFieldLabel('admin_cat_stages'.tr),
+          Text('admin_cat_stages_hint'.tr, style: AppType.meta(ctx)),
+          for (final g in _catalog) ...[
+            if (_catalog.length > 1) Text(g.country, style: AppType.label(ctx)),
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              for (final st in g.stages)
+                AppChip(
+                  key: ValueKey('cat.stage.${st.id}'),
+                  label: st.name,
+                  selected: _stageIds.contains(st.id),
+                  onTap: () => setState(() => _stageIds.contains(st.id) ? _stageIds.remove(st.id) : _stageIds.add(st.id)),
+                ),
+            ]),
+          ],
+        ],
         AppButton.primary(label: 'save'.tr, busy: busy, expand: true, onPressed: busy ? null : _save),
       ],
     );

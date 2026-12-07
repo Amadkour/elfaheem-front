@@ -15,6 +15,7 @@ import 'package:flutter_education_app/design/app_charts.dart' show appInk;
 import 'package:flutter_education_app/design/app_area.dart' show AppAreaScope;
 import 'package:flutter_education_app/features/auth/world_phone_field.dart';
 import 'package:flutter_education_app/features/auth/auth_shell.dart' show AuthLayout, AuthLangButton;
+import 'package:flutter_education_app/features/auth/auth_step_progress.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -30,13 +31,18 @@ import 'join_draft.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
-enum JoinStep { role, country, levels, delivery, area, contact, confirm }
+/// The design's pages: who you are · country, stage and grade (with how you study and, in person, where) · your
+/// details. A parent's design (Pa2Gate) gives "how you study" its own page. `confirm` is the "all set" page after them.
+enum JoinStep { role, levels, delivery, contact, confirm }
 
-/// The steps a draft walks through: an online-only learner has no area to pick.
+/// The steps a draft walks through; the segments of the step bar are the ones before `confirm`.
 List<JoinStep> joinStepsFor(JoinDraft d) => [
       for (final s in JoinStep.values)
-        if (s != JoinStep.area || d.delivery != 'online') s,
+        if (s != JoinStep.delivery || d.isParent) s,
     ];
+
+/// How many segments the step bar has: three (a parent four).
+int joinSegments(JoinDraft d) => joinStepsFor(d).length - 1;
 
 String joinRoleName(String role) => switch (role) {
       'teacher' => _t('معلم', 'Teacher'),
@@ -163,6 +169,7 @@ class JoinFlowView extends StatelessWidget {
     this.onLinkChild,
     this.parentExtra,
     this.interestChoices = const [],
+    this.onPlace,
     this.onLogin,
     this.onLanguage,
   });
@@ -175,6 +182,9 @@ class JoinFlowView extends StatelessWidget {
 
   /// A student's interests chips on the delivery step (owner 2026-11-27); empty = none shown.
   final List<(int, String)> interestChoices;
+
+  /// A point confirmed on the map for the street address (the screen keeps the pin on the draft).
+  final ValueChanged<AppPlace>? onPlace;
 
   final JoinStep step;
   final JoinDraft draft;
@@ -209,8 +219,9 @@ class JoinFlowView extends StatelessWidget {
   List<JoinStep> get _steps => joinStepsFor(draft);
 
   bool get canNext => switch (step) {
-        JoinStep.country => countries.isEmpty || draft.country != null,
-        JoinStep.levels => catalogLoading ? false : ((catalog?.isEmpty ?? true) || draft.hasLevels),
+        JoinStep.levels => catalogLoading
+            ? false
+            : ((countries.isEmpty || draft.country != null) && ((catalog?.isEmpty ?? true) || draft.hasLevels)),
         _ => true,
       };
 
@@ -240,37 +251,7 @@ class JoinFlowView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(children: [
-              Expanded(
-                child: Semantics(
-                  label: _t('الخطوة ${at + 1} من ${steps.length}', 'Step ${at + 1} of ${steps.length}'),
-                  child: ExcludeSemantics(
-                    child: Row(children: [
-                      for (var i = 0; i < steps.length; i++) ...[
-                        if (i > 0) const SizedBox(width: AppSpace.xs),
-                        Expanded(
-                          child: AnimatedContainer(
-                            duration: AppMotion.of(context).base,
-                            height: AppSpace.xs - 2,
-                            decoration: BoxDecoration(
-                              color: i <= at ? AppAreaScope.of(context).a : c.kit.track,
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ]),
-                  ),
-                ),
-              ),
-              AppSpace.gapMd,
-              Flexible(
-                child: Text(appDigits(_t('خطوة ${at + 1} من ${steps.length}', 'Step ${at + 1} of ${steps.length}')),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
-              ),
-            ]),
+            AuthStepProgress(step: (at + 1).clamp(1, joinSegments(draft)), of: joinSegments(draft)),
             AppSpace.gapLg,
             Semantics(header: true, child: Text(title, style: AppType.pageTitle(context))),
             if (subtitle.isNotEmpty) ...[
@@ -314,11 +295,7 @@ class JoinFlowView extends StatelessWidget {
     return switch (step) {
       JoinStep.role => (
           _t('أهلًا بك! من أنت؟', 'Welcome! Who are you?'),
-          _t('نجهّز لك ما يناسبك في أقل من دقيقة.', 'We set things up for you in under a minute.'),
-        ),
-      JoinStep.country => (
-          d.isTeacher ? _t('أين تدرّس؟', 'Where do you teach?') : _t('في أي دولة؟', 'Which country?'),
-          _t('المراحل والمناطق تختلف من دولة لأخرى.', 'Stages and areas differ from one country to another.'),
+          '',
         ),
       JoinStep.levels => d.isTeacher
           ? (
@@ -338,11 +315,6 @@ class JoinFlowView extends StatelessWidget {
           d.isTeacher ? _t('كيف تدرّس؟', 'How do you teach?') : _t('كيف تفضّل الدراسة؟', 'How do you want to learn?'),
           _t('يمكنك تغيير ذلك لاحقًا من الفلاتر.', 'You can change this later in the filters.'),
         ),
-      JoinStep.area => (
-          _t('أين أنت؟', 'Where are you?'),
-          _t('لنعرض المراكز والدورات القريبة منك. العنوان اختياري.',
-              'So we can show centres and courses near you. The address is optional.'),
-        ),
       JoinStep.contact => (
           _t('كيف نناديك؟', 'What should we call you?'),
           _t('اختياري: نملأ بها حسابك عند إنشائه.', 'Optional: we fill your account with it when you create it.'),
@@ -355,11 +327,9 @@ class JoinFlowView extends StatelessWidget {
   }
 
   Widget _body(BuildContext context) => switch (step) {
-        JoinStep.role => _roleBody(),
-        JoinStep.country => _countryBody(context),
-        JoinStep.levels => _levelsBody(context),
+        JoinStep.role => _roleBody(context),
+        JoinStep.levels => _levelsPage(context),
         JoinStep.delivery => _deliveryBody(),
-        JoinStep.area => _areaBody(),
         JoinStep.contact => _contactBody(),
         JoinStep.confirm => _confirmBody(context),
       };
@@ -371,19 +341,28 @@ class JoinFlowView extends StatelessWidget {
         ],
       );
 
-  Widget _roleBody() => _column([
-        for (final (role, icon, sub) in [
-          ('student', Icons.school_rounded, _t('أبحث عن دورات لصفّي', 'I look for courses for my grade')),
-          ('parent', Icons.family_restroom_rounded, _t('أتابع ابني أو ابنتي', 'I follow my child')),
-          ('teacher', Icons.co_present_rounded, _t('أدرّس وأنشر دوراتي', 'I teach and publish my courses')),
+  Widget _roleBody(BuildContext context) => _column([
+        // each role wears its own tile colour (the design: blue · green · purple)
+        for (final (role, icon, sub, tone) in [
+          ('student', Icons.school_rounded, _t('مع مجموعات الطلاب', 'With the boys\' groups'), context.colors.kit.primaryTone),
+          ('student_f', Icons.school_rounded, _t('مع مجموعات الطالبات', 'With the girls\' groups'), context.colors.kit.hotTone),
+          ('parent', Icons.family_restroom_rounded, _t('أتابع ابني أو ابنتي', 'I follow my child'), context.colors.kit.ok),
+          ('teacher', Icons.co_present_rounded, _t('أدرّس وأنشر دوراتي', 'I teach and publish my courses'), context.colors.kit.partnerTone),
         ])
           JoinOptionCard(
             key: ValueKey('join.role.$role'),
             icon: icon,
-            title: joinRoleName(role),
+            tone: tone,
+            title: role == 'student_f' ? _t('طالبة', 'Student (female)') : joinRoleName(role),
             subtitle: sub,
-            selected: draft.role == role,
-            onTap: () => onEdit(() => draft.role = role),
+            selected: role == 'student_f'
+                ? draft.role == 'student' && draft.gender == 'f'
+                : (role == 'student' ? draft.role == 'student' && draft.gender != 'f' : draft.role == role),
+            onTap: () => onEdit(() {
+              draft.role = role == 'student_f' ? 'student' : role;
+              if (role == 'student') draft.gender = 'm';
+              if (role == 'student_f') draft.gender = 'f';
+            }),
           ),
       ]);
 
@@ -475,14 +454,32 @@ class JoinFlowView extends StatelessWidget {
               if (d == 'online') draft.area1 = draft.area2 = null;
             }),
           ),
-        if (draft.role == 'student' && interestChoices.isNotEmpty)
-          StudyInterestsPicker(
-            key: const ValueKey('join.interests'),
-            choices: interestChoices,
-            picked: draft.interestIds,
-            onChanged: (ids) => onEdit(() => draft.interestIds = ids),
-          ),
+        // where you are, only for a learner who studies in person or either way (the street address stays optional)
+        if (draft.delivery != 'online') ...[
+          AppSpace.gapSm,
+          _areaBody(),
+        ],
       ]);
+
+  /// The design's second page: country (when there are several), stage and grade, and how you study with it, so
+  /// "country and grade" is one question page. A parent's "how" is its own page.
+  Widget _levelsPage(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (countries.length > 1) ...[_countryBody(context), AppSpace.gapLg],
+          _levelsBody(context),
+          if (!draft.isParent) ...[
+            AppSpace.gapLg,
+            Semantics(
+              header: true,
+              child: Text(draft.isTeacher ? _t('كيف تدرّس؟', 'How do you teach?') : _t('كيف تفضّل الدراسة؟', 'How do you want to learn?'),
+                  style: AppType.section(context)),
+            ),
+            AppSpace.gapSm,
+            _deliveryBody(),
+          ],
+        ],
+      );
 
   Widget _areaBody() => EduAreaPicker(
         loadAreas: loadAreas,
@@ -490,6 +487,9 @@ class JoinFlowView extends StatelessWidget {
         level2: draft.area2,
         labels: catalog?.geoLabels ?? const EduGeoLabels(),
         address: address,
+        country: draft.country,
+        place: draft.lat != null && draft.lng != null ? AppPlace(lat: draft.lat!, lng: draft.lng!, address: address.text.trim()) : null,
+        onPlace: (p) => onPlace?.call(p),
         onChanged: (a1, a2) => onEdit(() {
           draft.area1 = a1;
           draft.area2 = a2;
@@ -553,18 +553,17 @@ class JoinFlowView extends StatelessWidget {
 
   Widget _confirmBody(BuildContext context) {
     final contact = [name.text.trim(), phone.text.trim()].where((s) => s.isNotEmpty).join(' · ');
-    final steps = _steps;
     final rows = <(JoinStep, IconData, String, String)>[
       (JoinStep.role, Icons.badge_outlined, _t('أنا', 'I am'), joinRoleName(draft.role)),
-      (JoinStep.country, Icons.public_rounded, _t('الدولة', 'Country'), _countryText()),
+      (JoinStep.levels, Icons.public_rounded, _t('الدولة', 'Country'), _countryText()),
       (
         JoinStep.levels,
         Icons.stairs_outlined,
         draft.isTeacher ? _t('أدرّس', 'I teach') : _t('الصف', 'Grade'),
         _levelsText()
       ),
-      (JoinStep.delivery, Icons.laptop_chromebook_rounded, _t('طريقة الدراسة', 'How'), joinDeliveryName(draft.delivery)),
-      if (steps.contains(JoinStep.area)) (JoinStep.area, Icons.location_on_outlined, _t('المنطقة', 'Area'), _areaText()),
+      (draft.isParent ? JoinStep.delivery : JoinStep.levels, Icons.laptop_chromebook_rounded, _t('طريقة الدراسة', 'How'), joinDeliveryName(draft.delivery)),
+      if (draft.delivery != 'online') (draft.isParent ? JoinStep.delivery : JoinStep.levels, Icons.location_on_outlined, _t('المنطقة', 'Area'), _areaText()),
       (JoinStep.contact, Icons.person_outline_rounded, _t('الاسم والهاتف', 'Name and phone'), contact.isEmpty ? '—' : contact),
     ];
     final c = context.colors;
@@ -622,7 +621,7 @@ class JoinFlowView extends StatelessWidget {
         ],
       ]);
     }
-    final optional = step == JoinStep.area || step == JoinStep.contact;
+    final optional = step == JoinStep.contact;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       _primaryRow(
         at,

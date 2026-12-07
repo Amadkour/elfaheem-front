@@ -64,8 +64,8 @@ final _catalog = EduCountryCatalog.fromJson({
   ],
 });
 
-Widget _join(JoinStep step) {
-  final d = JoinDraft(role: 'student', country: 'SA', stageId: 3, gradeId: 32);
+Widget _join(JoinStep step, {String role = 'student'}) {
+  final d = JoinDraft(role: role, country: 'SA', stageId: 3, gradeId: 32, gender: role == 'student' ? 'f' : null);
   return JoinFlowView(
     step: step,
     draft: d,
@@ -131,9 +131,14 @@ void main() {
   });
 
   testWidgets('join', (tester) async {
-    for (final st in const [JoinStep.role, JoinStep.levels, JoinStep.contact]) {
+    for (final st in const [JoinStep.role, JoinStep.levels, JoinStep.contact, JoinStep.confirm]) {
       await kitRender(tester, 's7a_join_${st.name}', () => _join(st),
           storage: _storage, modes: const [false], langs: st == JoinStep.role ? const ['ar', 'en'] : const ['ar'], grow: false);
+    }
+    // the parent's design (Pa2Gate) has its own "how you study" page
+    for (final st in const [JoinStep.role, JoinStep.levels, JoinStep.delivery, JoinStep.contact, JoinStep.confirm]) {
+      await kitRender(tester, 'pa_join_${st.name}', () => _join(st, role: 'parent'),
+          storage: _storage, modes: const [false], langs: const ['ar'], grow: false);
     }
   });
 

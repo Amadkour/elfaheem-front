@@ -80,7 +80,7 @@ void main() {
 
     test('the PUT body sends every field; city only with other; the sign-up leaves dob out', () {
       final j = full.copyWith(city: 'Riyadh').toJson();
-      expect(j.keys.toSet(), {'stage', 'grade', 'track', 'school_name', 'governorate', 'city', 'parent_phone', 'dob'});
+      expect(j.keys.toSet(), {'stage', 'grade', 'track', 'school_name', 'governorate', 'city', 'parent_phone', 'dob', 'address', 'lat', 'lng'});
       expect(j['city'], isNull);
       expect(full.copyWith(governorate: 'other', city: 'Riyadh').toJson()['city'], 'Riyadh');
       expect(full.toJson(withDob: false).containsKey('dob'), isFalse);
