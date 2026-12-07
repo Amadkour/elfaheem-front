@@ -470,8 +470,8 @@ class GateNav extends StatelessWidget {
                   key: backKey, expand: false, accent: true, label: AppConfig.lang == 'ar' ? 'الخطوة السابقة' : 'Previous step', onPressed: onBack)
             else
               const SizedBox.shrink(),
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              if (middle != null) ...[middle!, const SizedBox(width: AppSpace.xxs)],
+            Wrap(spacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              ?middle,
               AppButton.primary(key: nextKey, label: nextLabel, trailingIcon: Icons.chevron_right_rounded, onPressed: onNext),
             ]),
           ],
@@ -541,15 +541,23 @@ class GateChildRow extends StatelessWidget {
         child: Row(children: [
           avatar,
           const SizedBox(width: AppSpace.sm),
+          // the tag sits at the end, and under the name when the two don't fit on one line
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(name,
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
-              if (grade.isNotEmpty) Text(grade, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-            ]),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpace.xs,
+              runSpacing: AppSpace.xxs,
+              children: [
+                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(name,
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
+                  if (grade.isNotEmpty) Text(grade, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                ]),
+                AppStatusBadge(label: tag, tone: AppTone.success),
+              ],
+            ),
           ),
-          const SizedBox(width: AppSpace.xs),
-          AppStatusBadge(label: tag, tone: AppTone.success),
         ]),
       );
 }

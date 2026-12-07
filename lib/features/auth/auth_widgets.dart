@@ -1405,12 +1405,16 @@ class AuthPasswordStrength extends StatelessWidget {
           ],
           if (label.isNotEmpty) ...[
             const SizedBox(width: AppSpace.xs),
-            AnimatedSwitcher(
-              duration: d,
-              child: Text(
-                label,
-                key: ValueKey(label),
-                style: AppType.meta(context).copyWith(fontSize: 12.5, fontWeight: FontWeight.w700, color: appInk(context, color)),
+            // a long word wraps instead of pushing the segments out
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: AppTouch.min * 3),
+              child: AnimatedSwitcher(
+                duration: d,
+                child: Text(
+                  label,
+                  key: ValueKey(label),
+                  style: AppType.meta(context).copyWith(fontSize: 12.5, fontWeight: FontWeight.w700, color: appInk(context, color)),
+                ),
               ),
             ),
           ],

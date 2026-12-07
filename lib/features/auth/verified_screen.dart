@@ -25,7 +25,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter/services.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -37,7 +36,6 @@ import 'package:flutter_education_app/features/profile/change_password_widget.da
 import 'additional_register_screen.dart';
 import 'auth_shell.dart';
 import 'auth_widgets.dart';
-import '../../design/app_charts.dart' show appInk;
 import '../../design/app_tokens.dart';
 import 'username.dart' show IdentifierKind, identifierKindOf;
 import 'auth_step_progress.dart';

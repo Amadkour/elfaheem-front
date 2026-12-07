@@ -34,7 +34,7 @@ Widget kidStep(KidCodeStep step) {
   final code = TextEditingController(text: step == KidCodeStep.enter ? '482' : '');
   final pass = TextEditingController(text: 'Faisal2026x');
   const account = KidCodeAccount(
-      firstName: 'فيصل', lastName: 'العنزي', gradeAr: 'الثاني ثانوي', gradeEn: 'Grade 11', parentName: 'أحمد العنزي');
+      firstName: 'فيصل', lastName: 'العنزي', gradeAr: 'الثاني ثانوي', gradeEn: 'Grade 11', parentName: 'أحمد سمير');
   final (title, sub, glyph) = switch (step) {
     KidCodeStep.enter => ('sa_kid_enter_title'.tr, 'sa_kid_enter_sub'.tr, Icons.key_outlined),
     KidCodeStep.found => ('sa_kid_found_title'.tr, 'sa_kid_found_sub'.tr, null),

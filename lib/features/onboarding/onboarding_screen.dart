@@ -84,33 +84,42 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   const SizedBox(width: AppSpace.xs + AppSpace.hair),
                   Expanded(child: AuthBrandName(ink: c.onHero, tagline: false)),
                   const SizedBox(width: AppSpace.xs),
-                  if (_index == 0)
-                    AuthLangButton(
-                      arabic: AppConfig.lang == 'ar',
-                      onHero: true,
-                      onTap: () => (widget.onLanguage ?? (v) => switchAppLanguage(context, v))(AppConfig.lang == 'ar' ? 'en' : 'ar'),
+                  // at large text on a small phone the two buttons shrink rather than run off the row
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: math.max(AppTouch.min, MediaQuery.sizeOf(context).width - AppTouch.min * 2 - AppSpace.md)),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (_index == 0)
+                          AuthLangButton(
+                            arabic: AppConfig.lang == 'ar',
+                            onHero: true,
+                            onTap: () => (widget.onLanguage ?? (v) => switchAppLanguage(context, v))(AppConfig.lang == 'ar' ? 'en' : 'ar'),
+                          ),
+                        if (_index == 0) const SizedBox(width: AppSpace.xs),
+                        if (!last)
+                          TextButton(
+                            onPressed: _finish,
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(AppTouch.min, AppTouch.min),
+                              padding: EdgeInsets.zero,
+                              foregroundColor: c.onHero,
+                            ),
+                            child: Container(
+                              height: AppTouch.min - AppSpace.xs - AppSpace.hair,
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                                border: Border.all(color: c.heroGlassBorder, width: AppBorder.strong),
+                              ),
+                              child: Text('ob_skip'.tr,
+                                  style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.onHero, height: 1.2)),
+                            ),
+                          ),
+                      ]),
                     ),
-                  if (_index == 0) const SizedBox(width: AppSpace.xs),
-                  if (!last)
-                    TextButton(
-                      onPressed: _finish,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(AppTouch.min, AppTouch.min),
-                        padding: EdgeInsets.zero,
-                        foregroundColor: c.onHero,
-                      ),
-                      child: Container(
-                        height: AppTouch.min - AppSpace.xs - AppSpace.hair,
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                          border: Border.all(color: c.heroGlassBorder, width: AppBorder.strong),
-                        ),
-                        child: Text('ob_skip'.tr,
-                            style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.onHero, height: 1.2)),
-                      ),
-                    ),
+                  ),
                 ]),
               ),
               // the art, the words, the dots and Next as ONE centred group

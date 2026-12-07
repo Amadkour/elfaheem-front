@@ -29,6 +29,7 @@ import '../../core/display/app_fonts.dart';
 import '../../design/app_area.dart';
 import '../../design/app_blocks.dart';
 import '../../design/app_hero.dart';
+import '../../design/app_icons.dart';
 import '../../design/app_badges.dart' show AppTone, appKitTone;
 import '../../design/app_motion_kit.dart' show AppEase, AppSquiggle;
 import '../../design/app_responsive.dart' show Breakpoints;
@@ -1005,7 +1006,7 @@ class AuthHelpSheet extends StatelessWidget {
     return AppSheetContent(
       title: ar ? 'تحتاج مساعدة؟' : 'Need a hand?',
       children: [
-        line(Icons.login_rounded, 'سجّل دخولك ببريدك أو هاتفك أو اسم المستخدم، ثم كلمة المرور.',
+        line(DirIcons.login, 'سجّل دخولك ببريدك أو هاتفك أو اسم المستخدم، ثم كلمة المرور.',
             'Sign in with your email, phone or username, then your password.'),
         line(Icons.lock_reset_rounded, 'نسيت كلمة المرور؟ اضغط «نسيت كلمة المرور» وسنرسل لك رمزًا.',
             'Forgot your password? Tap "Forgot password" and we will send you a code.'),

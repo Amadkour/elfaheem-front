@@ -174,11 +174,11 @@ void main() {
       var submit = 0, toggle = 0, restart = 0;
       await t.pumpWidget(layoutHost(MfaCodeForm(
           controller: ctl, onSubmit: () => submit++, onToggleRecovery: () => toggle++, onRestart: () => restart++)));
-      await t.tap(find.text('Verify'));
+      await t.tap(find.text('Confirm'));
       await t.tap(find.text('No access to the app? Use a recovery code'));
       expect((submit, toggle), (1, 1));
       await t.pumpWidget(layoutHost(MfaCodeForm(controller: ctl, dead: true, onRestart: () => restart++)));
-      expect(find.text('Verify'), findsNothing);
+      expect(find.text('Confirm'), findsNothing);
       await t.tap(find.text('Sign in again'));
       expect(restart, 1);
       await t.pumpWidget(const SizedBox());

@@ -345,12 +345,15 @@ class _SubjectSheetState extends State<_SubjectSheet> {
                 padding: const EdgeInsets.all(AppSpace.lg),
                 child: Text('sa_gs_none'.tr, textAlign: TextAlign.center, style: AppType.meta(context)),
               )
-            : GridView.extent(
+            : GridView(
                 shrinkWrap: true,
-                maxCrossAxisExtent: 170,
-                childAspectRatio: _SubjectTile.aspect,
-                mainAxisSpacing: AppSpace.xs + AppSpace.hair,
-                crossAxisSpacing: AppSpace.xs + AppSpace.hair,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  // the glyph, then a name of up to two lines, also at large text
+                  mainAxisExtent: AppTouch.min + AppSpace.lg + AppSpace.xxs + MediaQuery.textScalerOf(context).scale(42),
+                  mainAxisSpacing: AppSpace.xs + AppSpace.hair,
+                  crossAxisSpacing: AppSpace.xs + AppSpace.hair,
+                ),
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.ml),
                 children: [
                   if (q.isEmpty) tile(id: 0, name: 'sa_gs_any_subject'.tr, tone: kit.warmTone, icon: Icons.apps_rounded),
@@ -373,9 +376,6 @@ class _SubjectSheetState extends State<_SubjectSheet> {
 
 class _SubjectTile extends StatelessWidget {
   const _SubjectTile({super.key, required this.name, required this.tone, required this.icon, required this.selected, required this.onTap});
-
-  /// A little taller than wide: the glyph, then a name of up to two lines at large text.
-  static const double aspect = 0.92;
 
   final String name;
   final KitTone tone;

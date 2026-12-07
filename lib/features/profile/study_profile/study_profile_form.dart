@@ -638,7 +638,9 @@ class _StudyLevelsPickerState extends State<_StudyLevelsPicker> {
                 key: const ValueKey('study.grade_change'),
                 onPressed: () => setState(() => _open = true),
                 style: TextButton.styleFrom(
-                    minimumSize: const Size(AppTouch.min, AppTouch.min), padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs)),
+                    minimumSize: const Size(AppTouch.min, AppTouch.min),
+                    maximumSize: const Size(AppTouch.min * 3, double.infinity),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs)),
                 child: Text('sa_study_change'.tr,
                     style: AppType.label(context).copyWith(fontSize: 13.5, color: c.kit.primaryTone.ink, fontWeight: FontWeight.w700)),
               ),

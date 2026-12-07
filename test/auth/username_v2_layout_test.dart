@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/auth/auth_widgets.dart';
 import 'package:flutter_education_app/features/auth/username.dart';
 import 'package:flutter_education_app/features/auth/username_confirm.dart';
 import 'package:flutter_education_app/features/auth/username_field.dart';
@@ -89,7 +90,7 @@ void main() {
       await tester.tap(find.text('username_confirm_keep'.tr));
       await tester.tap(find.text('username_confirm_change'.tr));
       await tester.tap(find.text('username_confirm_remove'.tr));
-      await tester.tap(find.text('username_confirm_later'.tr));
+      await tester.tap(find.byType(AuthSheetClose));
       expect(hits, ['keep', 'change', 'remove', 'later']);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
