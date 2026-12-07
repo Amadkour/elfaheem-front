@@ -59,7 +59,7 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
     super.initState();
     if (widget.role != null) {
       _d.role = widget.role!;
-      _step = JoinStep.country;
+      _step = JoinStep.levels;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
     _loadInterests();
@@ -174,11 +174,7 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
   }
 
   void _skip() {
-    if (_step == JoinStep.area) {
-      _address.clear();
-      _d.lat = _d.lng = null;
-      _d.area1 = _d.area2 = null;
-    } else if (_step == JoinStep.contact) {
+    if (_step == JoinStep.contact) {
       _name.clear();
       _phone.clear();
       _childCode.clear();

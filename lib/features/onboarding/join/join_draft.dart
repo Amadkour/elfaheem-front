@@ -44,6 +44,7 @@ class JoinDraft {
     this.address = '',
     this.lat,
     this.lng,
+    this.gender,
     this.name = '',
     this.phone = '',
     this.childCode = '',
@@ -75,6 +76,9 @@ class JoinDraft {
 
   /// The pin picked on the map for [address] (a pair or neither).
   double? lat, lng;
+
+  /// `m` / `f`: the student card the person picked (prefills the study form's gender).
+  String? gender;
 
   /// The fields a student picked (sent with the registration's study profile).
   List<int> interestIds;
@@ -116,7 +120,7 @@ class JoinDraft {
   /// The registration's study step, prefilled (a student only).
   /// `governorate` carries the level-1 area's key so the study step can name a city (it looks the city up under it).
   StudyProfile get studyProfile => StudyProfile(
-      countryCode: country, stageId: stageId, gradeId: gradeId, areaId: area?.id, governorate: area1?.key, track: trackKey,
+      countryCode: country, gender: role == 'student' ? gender : null, stageId: stageId, gradeId: gradeId, areaId: area?.id, governorate: area1?.key, track: trackKey,
       interestIds: interestIds.isEmpty ? null : List.of(interestIds),
       address: address.trim().isEmpty ? null : address.trim(),
       lat: lat != null && lng != null ? lat : null,
@@ -133,6 +137,7 @@ class JoinDraft {
         'area1': area1 == null ? null : _areaJson(area1!),
         'area2': area2 == null ? null : _areaJson(area2!),
         'address': address,
+        'gender': gender,
         'lat': lat,
         'lng': lng,
         'name': name,
@@ -160,6 +165,7 @@ class JoinDraft {
       area1: _area(j['area1']),
       area2: _area(j['area2']),
       address: _str(j['address']),
+      gender: _str(j['gender']) == 'm' || _str(j['gender']) == 'f' ? _str(j['gender']) : null,
       lat: j['lat'] is num ? (j['lat'] as num).toDouble() : null,
       lng: j['lng'] is num ? (j['lng'] as num).toDouble() : null,
       name: _str(j['name']),

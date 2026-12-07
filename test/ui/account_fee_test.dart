@@ -1,5 +1,6 @@
 // The account fee (D-1120): the pay page's content, the super admin's per-role row and the admin's
 // paid / waived / pays-later choice — no overflow at 320 and 1400 wide, Arabic and English, text at 130 %.
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/admin/admin_account_fee_widgets.dart';
 import 'package:flutter_education_app/features/auth/account_fee_page.dart';
@@ -52,7 +53,7 @@ void main() {
   testWidgets('pay page: card → Pay <price>, transfer → receipt; a method chip reports its id', (tester) async {
     String? picked;
     await tester.pumpWidget(layoutHost(_view(_status(), onMethod: (m) => picked = m), scale: 1));
-    expect(find.textContaining('12500.50 EGP'), findsWidgets);
+    expect(find.textContaining(appDigits('12500.50 EGP')), findsWidgets);
     await tester.tap(find.byKey(const ValueKey('account_fee.method.instapay')));
     expect(picked, 'instapay');
     await tester.pumpWidget(layoutHost(_view(_status(), method: 'instapay'), scale: 1));
