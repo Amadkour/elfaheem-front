@@ -375,6 +375,8 @@ class AuditRow {
     this.userAgent,
     this.summary,
     this.changes = const {},
+    this.before,
+    this.title,
     this.targetName,
     this.minutes,
   });
@@ -396,6 +398,8 @@ class AuditRow {
       userAgent: j['user_agent'] as String?,
       summary: j['summary'] as String?,
       changes: _m(j['changes']),
+      before: j['before'] is Map ? _m(j['before']) : null,
+      title: j['title'] as String?,
       targetName: target['name'] as String?,
       minutes: _i(j['minutes']),
     );
@@ -406,10 +410,15 @@ class AuditRow {
   final DateTime? at;
   final String? targetType, targetId, ip, userAgent, summary;
 
-  /// The target's name, and how long it lasted (a view-as session); null while the server sends neither.
-  final String? targetName;
+  /// How long it lasted (a view-as session); null while the server does not send it.
   final int? minutes;
   final Map<String, dynamic> changes;
+
+  /// The same fields before the change (a server that keeps them).
+  final Map<String, dynamic>? before;
+
+  /// The sentence and the target's name in the caller's language (a server that writes them).
+  final String? title, targetName;
 
   bool get ok => statusCode >= 200 && statusCode < 400;
   String get target => [?targetType, if (targetId != null) '#$targetId'].join(' ');

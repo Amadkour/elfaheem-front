@@ -24,8 +24,12 @@ import '../org/org_common.dart' show openFileUrl;
 import '../org/org_providers.dart' show OrgApi;
 import '../org/org_ui.dart';
 import 'admin_common.dart';
+import 'adm_frame.dart' show AdmCol, AdmGlyph, AdmLink, AdmSecHeading, AdmSplit, AdmTable;
 import 'adm_kit.dart' show AdmPage, admRole;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber, appPercent;
+import 'data/admin_export_drawer.dart';
 import 'sup/sup_kit.dart' show SupCard, SupPage;
+import 'sup/sup_parts_d.dart' show SupBanner, SupBannerTone;
 import 'sup/sup_parts_f.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -40,7 +44,23 @@ class DataCenterPage extends StatefulWidget {
 }
 
 /// The icon of a dataset's tile (the reference's `AdmData` picker).
+/// The glyph tone of a dataset.
+KitTone _setTone(BuildContext context, String key) {
+  final kit = context.colors.kit;
+  return switch (key) {
+    'users' => kit.accent(AppAccent.sky),
+    'teachers' || 'questionnaires' => kit.accent(AppAccent.grape),
+    'parents' => kit.accent(AppAccent.mint),
+    'courses' || 'ads' => kit.warmTone,
+    'app_complaints' || 'org_complaints' => kit.error,
+    _ => kit.accent(AppAccent.sun),
+  };
+}
+
 IconData _setIcon(String key) => switch (key) {
+      'teachers' => Icons.school_outlined,
+      'courses' => Icons.menu_book_outlined,
+      'subscriptions' => Icons.workspace_premium_outlined,
       'users' => Icons.people_alt_outlined,
       'parents' => Icons.family_restroom_rounded,
       'app_complaints' => Icons.chat_bubble_outline_rounded,
@@ -50,6 +70,86 @@ IconData _setIcon(String key) => switch (key) {
       'ads' => Icons.campaign_outlined,
       _ => Icons.dataset_outlined,
     };
+
+/// One dataset of the picker: its glyph, its name and how many records it has.
+class DataSetTile extends StatelessWidget {
+  const DataSetTile({super.key, required this.icon, required this.tone, required this.title, this.count, this.selected = false, required this.onTap});
+
+  final IconData icon;
+  final KitTone tone;
+  final String title;
+  final num? count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final n = count;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? Color.alphaBlend(set.tint.withValues(alpha: .4), c.cardBg) : c.cardBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          side: BorderSide(color: selected ? set.mark : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: AppTouch.primary),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + AppSpace.hair, vertical: AppSpace.xs + AppSpace.hair),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              AdmGlyph(icon, tone, size: AppIconSize.xl),
+              const SizedBox(width: AppSpace.xs + AppSpace.hair),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(title, maxLines: 1, style: AppType.bodyStrong(context)),
+                if (n != null) Text(appNumber(n), style: AppType.meta(context)),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The parents' bulk add: get the template, fill it in, upload it.
+class DataImportBanner extends StatelessWidget {
+  const DataImportBanner({super.key, required this.onTemplate, required this.onImport, this.busy = false});
+
+  final VoidCallback onTemplate, onImport;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = context.colors.kit.accent(AppAccent.sky);
+    final text = Text('ad6_dc_import_line'.tr, style: AppType.label(context).copyWith(color: k.ink, fontWeight: FontWeight.w600));
+    final actions = Row(mainAxisSize: MainAxisSize.min, children: [
+      AdmLink(key: const ValueKey('dc.template'), label: 'a2f_dc_template'.tr, onTap: onTemplate),
+      AppSpace.gapXs,
+      AppButton.primary(key: const ValueKey('dc.import'), label: 'ad6_dc_import'.tr, size: AppButtonSize.sm, busy: busy, onPressed: busy ? null : onImport),
+    ]);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+      decoration: BoxDecoration(
+        color: k.tint,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: k.color.withValues(alpha: .3), width: AppBorder.strong),
+      ),
+      child: LayoutBuilder(builder: (context, box) {
+        final head = Row(children: [Icon(Icons.upload_file_rounded, size: AppIconSize.md, color: k.ink), AppSpace.gapSm, Expanded(child: text)]);
+        if (box.maxWidth < AppWidth.strip) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, AppSpace.gapXs, Align(alignment: AlignmentDirectional.centerEnd, child: actions)]);
+        }
+        return Row(children: [Expanded(child: head), AppSpace.gapSm, actions]);
+      }),
+    );
+  }
+}
 
 class _DataCenterPageState extends State<DataCenterPage> {
   static const _base = '/api/v1/datacenter';
@@ -250,8 +350,44 @@ class _DataCenterPageState extends State<DataCenterPage> {
       }
     }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) => preview());
+    Future<void> saveOnly(BuildContext ctx) async {
+      s.setSaving(true);
+      final ok = await save();
+      s.setSaving(false);
+      if (ok && ctx.mounted) Navigator.of(ctx).maybePop();
+    }
+
+    Future<void> logo(BuildContext ctx, {bool draw = true}) async {
+      final up = await orgPickAndUpload('/api/v1/org/logo', extensions: const ['png', 'jpg', 'jpeg', 'webp'], context: ctx);
+      if (up == null) return;
+      s.preview = null;
+      s.setLogo('${up['url']}');
+      if (draw) preview();
+    }
+
     final rows = asInt(_data?['total']);
+    if (!_super && !widget.embedded) {
+      await showAppDrawer<void>(
+        context,
+        title: 'ad6_exp_title'.tr.replaceAll('{name}', _set == null ? '' : _setTitle(_set!)),
+        width: AppWidth.strip + AppWidth.chip * 2,
+        builder: (ctx) => AdmExportDesignBody(state: s, rows: List.of(_rows), cell: _cell, total: rows, onPreview: preview, onLogo: () => logo(ctx, draw: false)),
+        actions: [
+          ListenableBuilder(
+            listenable: s,
+            builder: (ctx, _) => AdmExportFoot(
+              exporting: s.exporting,
+              saving: s.saving,
+              onExport: () => exportNow(ctx),
+              onSave: () => saveOnly(ctx),
+            ),
+          ),
+        ],
+      );
+      s.dispose();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => preview());
     await showAppDrawer<void>(
       context,
       title: 'a2f_design_title'.tr,
@@ -259,13 +395,7 @@ class _DataCenterPageState extends State<DataCenterPage> {
       builder: (ctx) => DataExportDesignBody(
         state: s,
         onPreview: preview,
-        onLogo: () async {
-          final up = await orgPickAndUpload('/api/v1/org/logo', extensions: const ['png', 'jpg', 'jpeg', 'webp'], context: ctx);
-          if (up != null) {
-            s.setLogo('${up['url']}');
-            preview();
-          }
-        },
+        onLogo: () => logo(ctx),
       ),
       actions: [
         ListenableBuilder(
@@ -282,14 +412,7 @@ class _DataCenterPageState extends State<DataCenterPage> {
           builder: (ctx, _) => AppButton.secondary(
             label: 'a2f_design_save'.tr,
             busy: s.saving,
-            onPressed: s.saving || s.exporting
-                ? null
-                : () async {
-                    s.setSaving(true);
-                    final ok = await save();
-                    s.setSaving(false);
-                    if (ok && ctx.mounted) Navigator.of(ctx).maybePop();
-                  },
+            onPressed: s.saving || s.exporting ? null : () => saveOnly(ctx),
           ),
         ),
       ],
@@ -429,53 +552,30 @@ class _DataCenterPageState extends State<DataCenterPage> {
         ),
       );
 
-  Widget _tilesPicker() {
-    final c = context.colors;
-    final role = c.kit.role(AppRoleAccent.admin).tone;
-    return SupCard(
-      title: 'a2f_dc_pick'.tr,
-      trailing: Text('a2f_dc_pick_sub'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-      child: Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
-        for (final s in _sets)
-          Builder(builder: (context) {
-            final on = _key == s['key'];
-            return Semantics(
-              button: true,
-              selected: on,
-              child: Material(
-                color: on ? role.tint.withValues(alpha: .4) : c.cardBg,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.tile),
-                  side: BorderSide(color: on ? role.ink : c.divider, width: on ? AppBorder.strong : AppBorder.hairline),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => _open('${s['key']}'),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpace.sm),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      SupGlyph(_setIcon('${s['key']}'), role, size: AppTouch.min - AppSpace.xxs),
-                      const SizedBox(width: AppSpace.sm),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: AppWidth.chip),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                          Text(_setTitle(s),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
-                          if (on && _data != null)
-                            Text(supNumber(asInt(_data!['total'])), style: AppType.meta(context)),
-                        ]),
-                      ),
-                    ]),
+  Widget _tilesPicker() => AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          AdmSecHeading(title: 'a2f_dc_pick'.tr, note: 'a2f_dc_pick_sub'.tr),
+          AppSpace.gapSm,
+          AppHScroll(
+            child: Row(children: [
+              for (final s in _sets)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
+                  child: DataSetTile(
+                    key: ValueKey('dc.set.${s['key']}'),
+                    icon: _setIcon('${s['key']}'),
+                    tone: _setTone(context, '${s['key']}'),
+                    title: _setTitle(s),
+                    // the server's own count of each set, or the open set's total
+                    count: s['count'] is num ? s['count'] as num : (_key == s['key'] && _data != null && _search.isEmpty && _range == null && _status == null ? asInt(_data!['total']) : null),
+                    selected: _key == s['key'],
+                    onTap: () => _open('${s['key']}'),
                   ),
                 ),
-              ),
-            );
-          }),
-      ]),
-    );
-  }
+            ]),
+          ),
+        ]),
+      );
 
   // ── the two cards ─────────────────────────────────────────────────────────
 
@@ -499,11 +599,16 @@ class _DataCenterPageState extends State<DataCenterPage> {
     final perDay = asMapList(asMap(d['summary'])['per_day']);
     final values = [for (final x in perDay) asInt(x['count']).toDouble()];
     final first = perDay.isEmpty ? null : DateTime.tryParse('${perDay.first['date']}');
-    final color = _super ? c.kit.warmTone.color : c.kit.role(AppRoleAccent.admin).tone.color;
+    final color = _super ? c.kit.warmTone.color : c.kit.accent(AppAccent.sky).color;
+    // how the 30 days compare with the 30 before them, when the server says
+    final delta = asMap(d['summary'])['delta_pct'];
     return SupCard(
       title: 'a2f_dc_activity'.tr,
+      trailing: delta is num
+          ? AppStatusBadge(label: '${delta > 0 ? '+' : ''}${appPercent(delta.round())}', tone: delta < 0 ? AppTone.danger : AppTone.success, dense: true)
+          : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        SupMiniBars(values: values, color: color, label: 'a2f_dc_activity'.tr),
+        SupMiniBars(values: values, color: color, height: _super ? AppSpace.xxxl : AppSpace.xxxl * 2 - AppSpace.sm, label: 'a2f_dc_activity'.tr),
         if (!_super && first != null) ...[
           AppSpace.gapXs,
           Row(children: [
@@ -568,9 +673,11 @@ class _DataCenterPageState extends State<DataCenterPage> {
     return '${AppTime.wall(r.start, pattern: 'd MMM')} – ${AppTime.wall(r.end, pattern: 'd MMM')}';
   }
 
+  bool get _canImport => _key == 'parents' && _sets.any((s) => s['key'] == 'parents' && s['can_import'] == true);
+
   Widget _tools(List<Map<String, dynamic>> cols) {
     final field = _data == null ? 'status' : _summaryField(_data!);
-    final canImport = _key == 'parents' && _sets.any((s) => s['key'] == 'parents' && s['can_import'] == true);
+    final canImport = _canImport;
     final search = AppSearchField(
       hint: 'a2f_dc_search'.tr,
       dense: true,
@@ -603,7 +710,7 @@ class _DataCenterPageState extends State<DataCenterPage> {
           },
         ),
       AppChoiceChip(label: 'a2f_dc_columns'.tr, icon: Icons.view_column_outlined, selected: _hidden.isNotEmpty, onTap: () => _pickColumns(cols)),
-      if (canImport) ...[
+      if (canImport && (_super || widget.embedded)) ...[
         AppChoiceChip(label: 'a2f_dc_template'.tr, icon: Icons.description_outlined, selected: false, onTap: _parentsTemplate),
         AppChoiceChip(
           label: 'a2f_dc_import'.tr,
@@ -612,7 +719,7 @@ class _DataCenterPageState extends State<DataCenterPage> {
           onTap: _importing ? null : _importParents,
         ),
       ],
-      if (widget.embedded)
+      if (widget.embedded || !_super)
         AppChoiceChip(label: 'a2f_export'.tr, icon: Icons.file_download_outlined, selected: false, onTap: _designing ? null : _designExport),
     ]);
     return LayoutBuilder(builder: (context, box) {
@@ -632,6 +739,10 @@ class _DataCenterPageState extends State<DataCenterPage> {
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _tools(all),
+        if (_canImport && !_super && !widget.embedded) ...[
+          AppSpace.gapSm,
+          DataImportBanner(busy: _importing, onTemplate: _parentsTemplate, onImport: _importParents),
+        ],
         AppSpace.gapSm,
         if (_error != null)
           AppErrorState(compact: true, message: appErrorMessage(_error), onRetry: () => _open(_key!))
@@ -639,6 +750,35 @@ class _DataCenterPageState extends State<DataCenterPage> {
           const AppLoadingState(shape: AppLoadingShape.table, items: 4)
         else if (_rows.isEmpty)
           AppEmpty(icon: Icons.inbox_rounded, title: 'a2f_dc_empty'.tr)
+        else if (!_super && !widget.embedded)
+          AdmTable<Map<String, dynamic>>(
+            rows: _rows,
+            columns: [
+              // the name leads the row; the row's number is in the export
+              for (final (i, col) in [
+                if (firstText >= 0) cols[firstText],
+                for (final (i, x) in cols.indexed) if (i != firstText && x['key'] != 'id') x,
+              ].indexed)
+                AdmCol(
+                  label: t('${col['ar']}', '${col['en']}'),
+                  id: '${col['key']}',
+                  flex: switch ('${col['key']}') { 'email' || 'parent_email' || 'student_email' || 'title' || 'subject' => 3, _ => 2 },
+                  phone: i == 0 || const {'status', 'phone', 'created_at'}.contains('${col['key']}'),
+                  cell: (context, row) {
+                    final k = '${col['key']}';
+                    final v = row[k];
+                    if (k == 'status') return Align(alignment: AlignmentDirectional.centerStart, child: AppStatusBadge(label: _cell(k, v), tone: _toneOf('$v'), dense: true));
+                    return Text(
+                      _cell(k, v).isEmpty ? '—' : (k.endsWith('phone') ? appDigits(_cell(k, v)) : _cell(k, v)),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: const {'email', 'phone', 'parent_email', 'parent_phone', 'student_email'}.contains(k) ? TextDirection.ltr : null,
+                      style: i == 0 ? AppType.bodyStrong(context) : AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w400),
+                    );
+                  },
+                ),
+            ],
+          )
         else
           SupTable(
             columns: [
@@ -696,7 +836,7 @@ class _DataCenterPageState extends State<DataCenterPage> {
       if (_super)
         AppHeroStat(value: supNumber(_sets.length), label: 'a2f_dc_sets'.tr)
       else if (top != null && total > 0)
-        AppHeroStat(value: '${(asInt(top.value) * 100 / total).round()}%', label: _cell(field, top.key)),
+        AppHeroStat(value: appPercent((asInt(top.value) * 100 / total).round()), label: _cell(field, top.key)),
       if (_monthExports != null) AppHeroStat(value: supNumber(_monthExports!), label: 'a2f_dc_month_exports'.tr),
     ];
   }
@@ -715,6 +855,7 @@ class _DataCenterPageState extends State<DataCenterPage> {
     } else {
       content = LayoutBuilder(
         builder: (context, box) => ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: widget.embedded ? const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xxl) : SupPage.bodyPadding(context),
           children: [
             _super || widget.embedded ? _chipsPicker() : _tilesPicker(),
@@ -723,9 +864,9 @@ class _DataCenterPageState extends State<DataCenterPage> {
             else if (d == null)
               const Padding(padding: EdgeInsets.only(top: AppSpace.md), child: AppLoadingState(shape: AppLoadingShape.table, items: 4))
             else ...[
-              AppSpace.gapSm,
+              const SizedBox(height: AdmSplit.gap),
               supPair(box.maxWidth, _breakdown(d), _activity(d)),
-              AppSpace.gapSm,
+              const SizedBox(height: AdmSplit.gap),
               _table(d),
             ],
           ],
@@ -737,7 +878,8 @@ class _DataCenterPageState extends State<DataCenterPage> {
     final total = asInt(d?['total']);
     return AdmPage(
       kicker: 'a2f_dc_kicker'.tr,
-      width: AppWidth.wide,
+      width: AppWidth.full,
+      ride: !_super,
       title: t('مركز البيانات', 'Data Center'),
       headline: _super || set == null || d == null
           ? 'a2f_dc_head'.tr
@@ -748,10 +890,11 @@ class _DataCenterPageState extends State<DataCenterPage> {
       stats: _stats(),
       primaryAction: _sets.isEmpty
           ? null
-          : AppButton.primary(
+          : (_super ? AppButton.primary : AppButton.hot)(
               label: 'a2f_export'.tr,
               icon: Icons.file_download_outlined,
               busy: _designing,
+              expand: MediaQuery.sizeOf(context).width < AppWidth.strip + AppWidth.chip,
               onPressed: _key == null || _designing ? null : _designExport,
             ),
       body: content,
@@ -1114,17 +1257,36 @@ Future<void> showDataImportResult(BuildContext context, Map<String, dynamic> r) 
     body: DataImportResultView(created: created, linked: asInt(r['linked']), errors: errors, credentials: creds),
     actions: [
       if (creds.isNotEmpty)
-        AppButton.primary(
-          label: 'a2f_imp_copy'.tr,
-          icon: Icons.copy_rounded,
-          onPressed: () async {
+        DataImportFoot(
+          onCopy: () async {
             await Clipboard.setData(ClipboardData(text: creds.map((c) => '${c['email']}\t${c['password']}').join('\n')));
             showAppNotice(t('تم النسخ', 'Copied'));
           },
+          onExcel: () => exportAppTable(
+            AppTableExport(id: 'admin.parents.passwords', title: 'a2f_imp_passwords'.tr, columns: [
+              AppExportColumn('name', t('الاسم', 'Name')),
+              AppExportColumn('email', t('البريد', 'Email')),
+              AppExportColumn('password', t('كلمة المرور', 'Password')),
+            ], rows: creds),
+            AppExportFormat.xlsx,
+          ),
         ),
-      Builder(builder: (ctx) => AppButton.secondary(label: 'close'.tr, onPressed: () => Navigator.pop(ctx))),
+      Builder(builder: (ctx) => AppButton.ghost(label: 'close'.tr, onPressed: () => Navigator.pop(ctx))),
     ],
   );
+}
+
+/// The import dialog's foot: copy every password (wide), or keep them as an Excel file.
+class DataImportFoot extends StatelessWidget {
+  const DataImportFoot({super.key, required this.onCopy, required this.onExcel});
+
+  final VoidCallback onCopy, onExcel;
+
+  @override
+  Widget build(BuildContext context) => AdmFootRow(
+        main: AppButton.primary(label: 'a2f_imp_copy'.tr, icon: Icons.copy_rounded, expand: true, onPressed: onCopy),
+        other: (wide) => AppButton.secondary(label: 'ad6_imp_excel'.tr, icon: Icons.file_download_outlined, expand: !wide, onPressed: onExcel),
+      );
 }
 
 /// The body of [showDataImportResult] from plain values (the layout test pumps it).
@@ -1134,9 +1296,18 @@ class DataImportResultView extends StatelessWidget {
   final int created, linked;
   final List<Map<String, dynamic>> errors, credentials;
 
+  /// "Rows 14, 22 and 37: the phone number is missing."
+  static String _rowsLine(List<String> rows, String error) => appDigits(rows.length == 1
+      ? '${'a2f_imp_row'.tr} ${rows.single}: $error'
+      : 'ad6_imp_rows'.tr.replaceAll('{rows}', rows.join(t('، ', ', '))).replaceAll('{e}', error));
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final groups = <String, List<String>>{};
+    for (final e in errors) {
+      (groups['${e['error']}'] ??= []).add('${e['row']}');
+    }
     Widget figure(int n, String label, {bool bad = false}) => Container(
           padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
@@ -1145,8 +1316,8 @@ class DataImportResultView extends StatelessWidget {
             border: Border.all(color: bad ? c.kit.error.color.withValues(alpha: .4) : c.divider, width: AppBorder.hairline),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(supNumber(n), style: AppType.figure(context).copyWith(color: bad ? c.kit.error.ink : c.textDark)),
-            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            Text(supNumber(n), style: AppType.headline(context).copyWith(color: bad ? c.kit.error.ink : c.textDark)),
+            Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
           ]),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -1161,29 +1332,20 @@ class DataImportResultView extends StatelessWidget {
       ),
       if (errors.isNotEmpty) ...[
         AppSpace.gapSm,
-        Container(
-          padding: const EdgeInsets.all(AppSpace.sm),
-          decoration: BoxDecoration(
-            color: c.kit.error.tint.withValues(alpha: .35),
-            borderRadius: BorderRadius.circular(AppRadius.tile),
-            border: Border.all(color: c.kit.error.color.withValues(alpha: .4), width: AppBorder.hairline),
+        SupBanner(
+          tone: SupBannerTone.bad,
+          text: [for (final g in groups.entries.take(6)) _rowsLine(g.value, g.key)].join('\n') +
+              (groups.length > 6 ? '\n${'a2f_imp_more_errors'.tr.replaceAll('{n}', appNumber(groups.entries.skip(6).fold<int>(0, (n, g) => n + g.value.length)))}' : ''),
+          action: AdmLink(
+            label: 'ad6_imp_err_file'.tr,
+            onTap: () => exportAppTable(
+              AppTableExport(id: 'admin.parents.import_errors', title: 'a2f_imp_errors'.tr, columns: [
+                AppExportColumn('row', 'a2f_imp_row'.tr),
+                AppExportColumn('error', t('الخطأ', 'Error')),
+              ], rows: errors),
+              AppExportFormat.xlsx,
+            ),
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            for (final e in errors.take(6))
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(Icons.warning_amber_rounded, size: AppIconSize.sm, color: c.kit.error.ink),
-                  const SizedBox(width: AppSpace.xs),
-                  Expanded(
-                    child: Text('${'a2f_imp_row'.tr} ${e['row']}: ${e['error']}',
-                        style: AppType.meta(context).copyWith(color: c.kit.error.ink)),
-                  ),
-                ]),
-              ),
-            if (errors.length > 6)
-              Text('a2f_imp_more_errors'.tr.replaceAll('{n}', '${errors.length - 6}'), style: AppType.meta(context)),
-          ]),
         ),
       ],
       if (credentials.isNotEmpty) ...[
@@ -1193,7 +1355,7 @@ class DataImportResultView extends StatelessWidget {
           Text('a2f_imp_once'.tr, style: AppType.meta(context)),
         ]),
         AppSpace.gapXs,
-        for (final cr in credentials.take(8))
+        for (final cr in credentials.take(4))
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
             child: Row(children: [
@@ -1203,20 +1365,14 @@ class DataImportResultView extends StatelessWidget {
                     style: AppType.row(context).copyWith(color: c.textDark)),
               ),
               const SizedBox(width: AppSpace.sm),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-                decoration: BoxDecoration(
-                  color: c.inputBg,
-                  borderRadius: BorderRadius.circular(AppRadius.chip),
-                  border: Border.all(color: c.divider, width: AppBorder.hairline),
-                ),
+              AdmCodeBox(
                 child: SelectableText('${cr['password']}',
                     textDirection: TextDirection.ltr, style: AppType.meta(context).copyWith(color: c.textDark)),
               ),
             ]),
           ),
-        if (credentials.length > 8)
-          Text('a2f_imp_more'.tr.replaceAll('{n}', '${credentials.length - 8}'), style: AppType.meta(context)),
+        if (credentials.length > 4)
+          Text('a2f_imp_more'.tr.replaceAll('{n}', appNumber(credentials.length - 4)), style: AppType.meta(context)),
       ],
     ]);
   }

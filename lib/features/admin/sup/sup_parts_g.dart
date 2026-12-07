@@ -29,6 +29,8 @@ import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly;
 
+import '../adm_frame.dart' show AdmSquare;
+
 /// The hero's figures of a people list ([role] `student` or `teacher`).
 class AdmUserCounts extends ChangeNotifier {
   AdmUserCounts(this.role, {ApiClient? api}) : _api = api ?? ApiClient();
@@ -259,7 +261,10 @@ class AdmFiltersChip extends StatelessWidget {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(icon ?? Icons.filter_alt_outlined, size: AppIconSize.sm, color: c.textDark),
                   const SizedBox(width: AppSpace.xxs + AppSpace.xxs / 2),
-                  Text(label, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                  Flexible(
+                    child: Text(label,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                  ),
                   if (count > 0) ...[
                     const SizedBox(width: AppSpace.xs),
                     Container(
@@ -315,16 +320,18 @@ class AdmFact extends StatelessWidget {
   }
 }
 
-/// [AdmFact]s two per row (one under 280 px).
+/// [AdmFact]s two per row (one under 280 px), or [columns] when there is room.
 class AdmFactGrid extends StatelessWidget {
-  const AdmFactGrid({super.key, required this.facts});
+  const AdmFactGrid({super.key, required this.facts, this.columns = 2});
 
   final List<AdmFact> facts;
+  final int columns;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final two = box.maxWidth >= AppWidth.chip * 1.75;
-        final w = two ? (box.maxWidth - AppSpace.xs) / 2 : box.maxWidth;
+        final n = !two ? 1 : (columns > 2 && box.maxWidth >= AppWidth.strip ? columns : 2);
+        final w = ((box.maxWidth - AppSpace.xs * (n - 1)) / n).floorToDouble();
         return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (final f in facts) SizedBox(width: w, child: f),
         ]);
@@ -345,11 +352,11 @@ class AdmSecHeading extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.xxs),
       child: Row(children: [
-        Expanded(child: Text(title, style: AppType.section(context), maxLines: 1, overflow: TextOverflow.ellipsis)),
+        Expanded(flex: 3, child: Text(title, style: AppType.section(context), maxLines: 1, overflow: TextOverflow.ellipsis)),
         if (n != null) ...[
           AppSpace.gapXs,
-          Flexible(
-            flex: 2,
+          Expanded(
+            flex: 3,
             child: Text(n, maxLines: 2, textAlign: TextAlign.end, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
           ),
         ],
@@ -362,12 +369,12 @@ class AdmSecHeading extends StatelessWidget {
 /// One line of a detail list: a glyph box, a title and a line under it, something at the end; a dashed rule under
 /// it unless [last].
 class AdmListLine extends StatelessWidget {
-  const AdmListLine({super.key, required this.title, this.line, this.icon, this.trailing, this.last = false, this.tone});
+  const AdmListLine({super.key, required this.title, this.line, this.icon, this.leading, this.trailing, this.last = false, this.tone});
 
   final String title;
   final String? line;
   final IconData? icon;
-  final Widget? trailing;
+  final Widget? leading, trailing;
   final bool last;
   final KitTone? tone;
 
@@ -382,6 +389,7 @@ class AdmListLine extends StatelessWidget {
         border: last ? null : Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline)),
       ),
       child: Row(children: [
+        if (leading != null) ...[leading!, AppSpace.gapSm],
         if (icon != null) ...[
           Container(
             width: AppIconSize.xl,
@@ -545,11 +553,7 @@ class AdmSheetHead extends StatelessWidget {
         ),
         AppSpace.gapSm,
         Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
-        AppIconButton(
-          icon: Icons.close_rounded,
-          tooltip: 'close'.tr,
-          onPressed: onClose ?? () => Navigator.of(context).maybePop(),
-        ),
+        AdmSquare(icon: Icons.close_rounded, label: 'close'.tr, onTap: onClose ?? () => Navigator.of(context).maybePop()),
       ]),
     );
   }

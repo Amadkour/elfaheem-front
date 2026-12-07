@@ -13,6 +13,8 @@ import '../../core/api_client.dart';
 import '../../config/app_config.dart' show AppConfig;
 import '../../core/app_time.dart';
 import '../../design/app_table_export.dart';
+import '../../core/entities/entity_models.dart' show EnrollmentRow;
+import '../../design/master_detail/entity_specs.dart' show mdStateLabel;
 import '../../design/export/export_job.dart' show ExportJob, runExportWithProgress;
 import 'admin_common.dart';
 import 'admin_filter_models.dart' show encodeFilters;
@@ -283,6 +285,29 @@ AppTableExport adminCoursesExport(List<Map<String, dynamic>> rows) => AppTableEx
             'name': _localName(r, fallback: asStr(r['name'])),
             'published': asBool(r['is_published']) ? 'yes' : 'no',
             'category_name': _localName(asMap(r['category'])),
+          },
+      ],
+    );
+
+/// The students of one course (the course panel's Students tab).
+AppTableExport adminCourseStudentsExport(String course, List<EnrollmentRow> rows) => AppTableExport(
+      id: 'admin.course_students',
+      title: t('طلاب $course', 'Students of $course'),
+      columns: [
+        AppExportColumn('name', t('الطالب', 'Student'), locked: true, total: AppTotal.count),
+        AppExportColumn('state', t('الحالة', 'Status')),
+        AppExportColumn('progress', t('التقدم %', 'Progress %'), type: AppColType.number),
+        AppExportColumn('enrolled_at', t('تاريخ الاشتراك', 'Joined'), type: AppColType.date),
+        AppExportColumn('last_activity_at', t('آخر نشاط', 'Last active'), type: AppColType.date),
+      ],
+      rows: [
+        for (final r in rows)
+          {
+            'name': r.subject.name,
+            'state': mdStateLabel(r.enrollment.state),
+            'progress': r.enrollment.progress,
+            'enrolled_at': r.enrollment.enrolledAt?.toIso8601String(),
+            'last_activity_at': r.enrollment.lastActivityAt?.toIso8601String(),
           },
       ],
     );

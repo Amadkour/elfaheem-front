@@ -6,6 +6,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_data_table.dart' show AppDataTable;
 import 'package:flutter_education_app/features/admin/admin_parents_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -34,7 +35,7 @@ void main() {
   testWidgets('parents', (t) => render(t, 'parents', () => const AdminParentsPage(), a2lParentRoutes(), langs: ['ar', 'en']));
   testWidgets('parents open', (t) => render(t, 'parents_open', () => const AdminParentsPage(), a2lParentRoutes(),
       sizes: const [Size(1100, 900)], langs: ['ar', 'en'], act: (t) async {
-        await t.tap(find.byType(ParentRow).first);
+        await t.tap(find.byKey(AppDataTable.rowKey(501)).first);
         await t.pumpAndSettle();
       }));
   testWidgets('parents empty', (t) => render(t, 'parents_empty', () => const AdminParentsPage(), a2lParentRoutes(empty: true)));

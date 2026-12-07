@@ -41,15 +41,15 @@ class SupFact extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      padding: const EdgeInsets.all(AppSpace.md),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs + AppSpace.hair),
       decoration: BoxDecoration(
         color: c.kit.well,
-        borderRadius: BorderRadius.circular(AppRadius.tile),
+        borderRadius: BorderRadius.circular(AppRadius.control),
         border: Border.all(color: c.divider, width: AppBorder.hairline),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-        const SizedBox(height: AppSpace.xxs),
+        const SizedBox(height: AppSpace.hair),
         child ??
             Text(value.isEmpty ? '—' : value,
                 maxLines: 2,
@@ -63,7 +63,7 @@ class SupFact extends StatelessWidget {
 
 /// Fact boxes two to a row (one on a column narrower than two chips; up to [perRow] when every box still gets a
 /// chip's width), each row as tall as its tallest box.
-Widget supFactGrid(List<Widget> facts, {double gap = AppSpace.sm, int perRow = 2}) => LayoutBuilder(builder: (context, box) {
+Widget supFactGrid(List<Widget> facts, {double gap = AppSpace.xs + AppSpace.hair, int perRow = 2}) => LayoutBuilder(builder: (context, box) {
       final fit = (box.maxWidth / AppWidth.chip).floor();
       final step = fit < 2 ? 1 : (fit < perRow ? 2 : perRow);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [

@@ -6,6 +6,7 @@
 // choice cards with the size of each whole-role audience, the message, and at the end the reach card with Send and
 // the last messages (GET /admin/messages); Send asks in the reference's confirm sheet (096).
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:provider/provider.dart' show ProviderNotFoundException;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -13,13 +14,20 @@ import 'package:flutter_education_app/core/plural.dart';
 
 import '../../config/app_config.dart';
 import 'admin_common.dart';
+import 'admin_message_parts.dart';
 import 'admin_page.dart';
+import 'adm_frame.dart';
 import 'adm_kit.dart' show AdmPage;
+import 'sup/sup_kit.dart' show SupPage;
 import 'sup/sup_parts_e.dart';
 import 'sup/sup_parts_e_ads.dart' show SupOption;
+import 'sup/sup_parts_f.dart' show supGrid;
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_fold_head.dart' show AppFieldPaint;
 import 'package:flutter_education_app/design/app_username.dart';
+import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdAgo;
 
 class AdminSendMessagePage extends StatefulWidget {
   const AdminSendMessagePage({super.key, this.student, this.teacher});
@@ -57,6 +65,10 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
   Map<String, int?> _counts = const {'all_students': null, 'all_teachers': null};
   List<Map<String, dynamic>> _history = const [];
   int? _historyTotal;
+
+  /// OPTIONAL `totals {month, read_pct, scheduled}` of GET /admin/messages (need_adm.md).
+  Map<String, dynamic> _totals = const {};
+  bool _all = false;
 
   @override
   void initState() {
@@ -224,6 +236,8 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
     _refreshReach();
   }
 
+  void _changed([VoidCallback? f]) => setState(f ?? () {});
+
   void _snack(String m, {bool error = false}) {
     if (!mounted) return;
     showAppNotice(m, error: error);
@@ -241,14 +255,14 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
     final r = await showSupConfirm(
       context,
       icon: Icons.send_rounded,
-      title: n == null ? 'a2e_ads_bc_send_q0'.tr : 'a2e_ads_bc_send_q'.tr.replaceAll('{n}', '$n'),
+      title: n == null ? 'a2e_ads_bc_send_q0'.tr : 'a2e_ads_bc_send_q'.tr.replaceAll('{n}', appNumber(n)),
       message: '«${_title.text.trim()}»${'a2e_ads_comma'.tr}$display',
       consequences: [
         if (_display != 'dialog' && _display != 'dialog_action') SupConseq('a2e_ads_bc_c_final'.tr),
         if (_display == 'dialog' || _display == 'dialog_action') SupConseq('a2e_ads_bc_c_dialog'.tr, tone: AppTone.info),
         SupConseq('a2e_ads_bc_c_background'.tr, tone: AppTone.info),
       ],
-      confirmLabel: n == null ? 'lk_send_btn'.tr : 'a2e_ads_bc_send_n'.tr.replaceAll('{n}', '$n'),
+      confirmLabel: n == null ? 'lk_send_btn'.tr : 'a2e_ads_bc_send_n'.tr.replaceAll('{n}', appNumber(n)),
     );
     return r != null;
   }
@@ -275,7 +289,7 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
     final f = await Future.wait<Object?>([
       total('student'),
       total('teacher'),
-      _api.get('/api/v1/admin/messages', queryParams: {'size': 3}).then<Object?>((r) => r, onError: (_) => null),
+      _api.get('/api/v1/admin/messages', queryParams: {'size': _all ? 50 : 4}).then<Object?>((r) => r, onError: (_) => null),
     ]);
     if (!mounted) return;
     final h = f[2];
@@ -284,14 +298,15 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
       if (h is Map) {
         _history = ((h['items'] as List?) ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _historyTotal = (h['total'] as num?)?.toInt();
+        if (h['totals'] is Map) _totals = Map<String, dynamic>.from(h['totals'] as Map);
       }
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!_superHere(context)) return _adminPage(context);
     final c = context.colors;
-    final sup = _superHere(context);
 
     Widget pickerBtn(String text, IconData icon, VoidCallback on) => Align(
           alignment: AlignmentDirectional.centerStart,
@@ -320,7 +335,7 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
                 key: ValueKey('admin.msg.audience.${o.$1}'),
                 title: o.$2,
                 icon: o.$3,
-                figure: _counts[o.$1] == null ? null : '${_counts[o.$1]}',
+                figure: _counts[o.$1] == null ? null : appNumber(_counts[o.$1]!),
                 figureUnit: _counts[o.$1] == null ? null : 'a2e_ads_bc_people'.tr,
                 subtitle: _counts.containsKey(o.$1) ? null : 'a2e_ads_bc_pick'.tr,
                 selected: _audience == o.$1,
@@ -390,47 +405,7 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
       ),
       if (_display == 'dialog_action') ...[
         AppSpace.gapSm,
-        LayoutBuilder(builder: (context, box) {
-          final module = AppDropdown<String>(
-            key: ValueKey('module_$_toTeachers'),
-            initialValue: _module,
-            decoration: InputDecoration(labelText: 'admin_button_opens'.tr),
-            items: [
-              if (!_toTeachers) DropdownMenuItem(value: 'course', child: Text('admin_course_profile'.tr)),
-              DropdownMenuItem(value: 'profile', child: Text('admin_profile'.tr)),
-              if (!_toTeachers) DropdownMenuItem(value: 'my_courses', child: Text('admin_my_courses'.tr)),
-              DropdownMenuItem(value: 'notifications', child: Text('admin_notifications'.tr)),
-              if (!_toTeachers) DropdownMenuItem(value: 'subscription', child: Text('admin_subscription'.tr)),
-              DropdownMenuItem(value: _customModuleValue, child: Text('admin_custom_module'.tr)),
-            ],
-            onChanged: (v) => setState(() {
-              _module = v ?? 'course';
-              if (!_isCustomModule) _customModule.clear();
-            }),
-          );
-          final label = AppField(controller: _label, label: 'admin_button_text_optional'.tr, maxLength: 80);
-          if (box.maxWidth < AppWidth.control * 1.4) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [module, AppSpace.gapSm, label]);
-          }
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: module),
-            AppSpace.gapSm,
-            Expanded(child: label),
-          ]);
-        }),
-        if (_isCustomModule) ...[
-          AppSpace.gapSm,
-          AppField(
-            controller: _customModule,
-            maxLength: 255,
-            label: 'admin_custom_module_name'.tr,
-            hint: 'admin_custom_module_name_hint'.tr,
-          ),
-        ],
-        if (_needsCourseForButton && _audience != 'course') ...[
-          AppSpace.gapXs,
-          pickerBtn(_course?['name']?.toString() ?? 'admin_choose_the_course_it_opens'.tr, Icons.menu_book_rounded, () => _pick(course: true)),
-        ],
+        _buttonFields(context),
       ],
     ]);
 
@@ -449,7 +424,7 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
           fit: BoxFit.scaleDown,
           alignment: AlignmentDirectional.centerStart,
           child: Text(
-            reach == null ? '—' : '$reach ${'a2e_ads_bc_people'.tr}',
+            reach == null ? '—' : '${appNumber(reach)} ${'a2e_ads_bc_people'.tr}',
             style: AppType.display(context).copyWith(color: gold),
           ),
         ),
@@ -486,7 +461,7 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text('${_history[i]['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
                 Text(
-                  'a2e_ads_bc_got'.tr.replaceAll('{n}', '${_history[i]['recipients'] ?? 0}'),
+                  'a2e_ads_bc_got'.tr.replaceAll('{n}', appNumber((_history[i]['recipients'] as num?) ?? 0)),
                   style: AppType.meta(context),
                 ),
               ]),
@@ -495,18 +470,18 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
     ]);
 
     return AdmPage(
-      kicker: sup ? 'a2e_ads_bc_kicker'.tr : 'admin_group_people'.tr,
+      kicker: 'a2e_ads_bc_kicker'.tr,
       width: AppWidth.wide,
       refreshable: false,
       title: 'send_message'.tr,
-      headline: sup ? 'a2e_ads_bc_head'.tr : 'a1_msg_head'.tr,
-      subtitle: sup ? 'a2e_ads_bc_line'.tr : 'a1_msg_line'.tr,
+      headline: 'a2e_ads_bc_head'.tr,
+      subtitle: 'a2e_ads_bc_line'.tr,
       icon: Icons.mark_email_unread_rounded,
       dirty: _dirty && !_sending,
       stats: [
-        AppHeroStat(value: reach == null ? '—' : '$reach', label: 'a2e_ads_bc_s_reach'.tr),
-        AppHeroStat(value: '${_historyTotal ?? 0}', label: 'a2e_ads_bc_s_sent'.tr),
-        AppHeroStat(value: last == null ? '—' : '${last['recipients'] ?? 0}', label: 'a2e_ads_bc_s_last_got'.tr),
+        AppHeroStat(value: reach == null ? '—' : appNumber(reach), label: 'a2e_ads_bc_s_reach'.tr),
+        AppHeroStat(value: appNumber(_historyTotal ?? 0), label: 'a2e_ads_bc_s_sent'.tr),
+        AppHeroStat(value: last == null ? '—' : appNumber((last['recipients'] as num?) ?? 0), label: 'a2e_ads_bc_s_last_got'.tr),
         AppHeroStat(value: lastAt == null ? '—' : shortDate(lastAt.toIso8601String()), label: 'a2e_ads_bc_s_last'.tr),
       ],
       body: ListView(
@@ -515,6 +490,256 @@ class _AdminSendMessagePageState extends State<AdminSendMessagePage> {
           SupSplit(main: [who, how, message], side: [_preview(context), reachCard, lastCard]),
         ],
       ),
+    );
+  }
+}
+
+/// The button of a window (what it opens, its text, the course) and the admin's page.
+extension on _AdminSendMessagePageState {
+  Widget _buttonFields(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        LayoutBuilder(builder: (context, box) {
+          final module = AppDropdown<String>(
+            key: ValueKey('module_$_toTeachers'),
+            initialValue: _module,
+            decoration: InputDecoration(labelText: 'admin_button_opens'.tr),
+            items: [
+              if (!_toTeachers) DropdownMenuItem(value: 'course', child: Text('admin_course_profile'.tr)),
+              DropdownMenuItem(value: 'profile', child: Text('admin_profile'.tr)),
+              if (!_toTeachers) DropdownMenuItem(value: 'my_courses', child: Text('admin_my_courses'.tr)),
+              DropdownMenuItem(value: 'notifications', child: Text('admin_notifications'.tr)),
+              if (!_toTeachers) DropdownMenuItem(value: 'subscription', child: Text('admin_subscription'.tr)),
+              DropdownMenuItem(value: _AdminSendMessagePageState._customModuleValue, child: Text('admin_custom_module'.tr)),
+            ],
+            onChanged: (v) => _changed(() {
+              _module = v ?? 'course';
+              if (!_isCustomModule) _customModule.clear();
+            }),
+          );
+          final label = AppField(controller: _label, label: 'admin_button_text_optional'.tr, inputFormatters: [LengthLimitingTextInputFormatter(80)], onChanged: (_) => _changed());
+          if (box.maxWidth < AppWidth.control * 1.4) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [module, AppSpace.gapSm, label]);
+          }
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: module),
+            AppSpace.gapSm,
+            Expanded(child: label),
+          ]);
+        }),
+        if (_isCustomModule) ...[
+          AppSpace.gapSm,
+          AppField(
+            controller: _customModule,
+            maxLength: 255,
+            label: 'admin_custom_module_name'.tr,
+            hint: 'admin_custom_module_name_hint'.tr,
+          ),
+        ],
+        if (_needsCourseForButton && _audience != 'course') ...[
+          AppSpace.gapXs,
+          AdmPickedRow(
+            icon: Icons.menu_book_rounded,
+            hint: 'admin_choose_the_course_it_opens'.tr,
+            value: _course?['name']?.toString(),
+            onTap: () => _pick(course: true),
+          ),
+        ],
+      ]);
+
+  String _audienceLabel(String a) => switch (a) {
+        'course' => 'a1_course_students'.tr,
+        'student' => 'admin_one_student'.tr,
+        'teacher' => 'admin_one_teacher'.tr,
+        'all_teachers' => 'admin_all_teachers'.tr,
+        _ => 'admin_all_students'.tr,
+      };
+
+  /// "3 days ago" of a naive UTC server time.
+  String _when(Object? at) {
+    final d = DateTime.tryParse('${at ?? ''}');
+    return d == null ? '—' : mdAgo(d.isUtc ? d : DateTime.utc(d.year, d.month, d.day, d.hour, d.minute, d.second));
+  }
+
+  IconData _displayIcon(String d) => switch (d) {
+        'email' => Icons.mail_outline_rounded,
+        'dialog' => Icons.web_asset_rounded,
+        'dialog_action' => Icons.link_rounded,
+        _ => Icons.notifications_none_rounded,
+      };
+
+  /// AdmPeople 030: the three steps in one card, the preview and the reach beside it, what was sent before under both.
+  Widget _adminPage(BuildContext context) {
+    final kit = context.colors.kit;
+    final reach = _reach;
+    final last = _history.isEmpty ? null : _history.first;
+    num? total(String k) => _totals[k] is num ? _totals[k] as num : null;
+    final who = [
+      ('all_students', Icons.groups_outlined, kit.primaryTone),
+      ('course', Icons.menu_book_rounded, kit.warmTone),
+      ('student', Icons.person_outline_rounded, kit.accent(AppAccent.mint)),
+      ('all_teachers', Icons.school_outlined, kit.accent(AppAccent.grape)),
+      ('teacher', Icons.school_outlined, kit.accent(AppAccent.pink)),
+    ];
+    String line(String a) => switch (a) {
+          'course' => 'admin_choose_a_course'.tr,
+          'student' || 'teacher' => 'ad6_msg_search'.tr,
+          _ => _counts[a] == null ? '—' : appNumber(_counts[a]!),
+        };
+    final person = _audience == 'teacher' ? _teacher : _student;
+    double cell(double w) => w < AppWidth.strip ? w / 2 : AppWidth.chip * .7;
+    final form = AdmListCard(children: [
+      AdmStep(1, 'a1_msg_who'.tr),
+      LayoutBuilder(
+        builder: (context, box) => supGrid(
+          box.maxWidth,
+          [
+            for (final o in who)
+              AdmOptionTile(
+                key: ValueKey('admin.msg.audience.${o.$1}'),
+                icon: o.$2,
+                tone: o.$3,
+                title: _audienceLabel(o.$1),
+                line: line(o.$1),
+                selected: _audience == o.$1,
+                onTap: () => _setAudience(o.$1),
+              ),
+          ],
+          cell: cell(box.maxWidth),
+          max: 5,
+        ),
+      ),
+      if (_audience == 'course')
+        AdmPickedRow(
+          icon: Icons.menu_book_rounded,
+          hint: 'admin_choose_a_course'.tr,
+          value: _course?['name']?.toString(),
+          onTap: () => _pick(course: true),
+        ),
+      if (_audience == 'student' || _audience == 'teacher')
+        AdmPickedRow(
+          icon: Icons.person_outline_rounded,
+          hint: _audience == 'teacher' ? 'admin_choose_a_teacher'.tr : 'admin_choose_a_student'.tr,
+          value: person?['name']?.toString(),
+          onTap: () => _pick(course: false, teacher: _audience == 'teacher'),
+        ),
+      AdmStep(2, 'a2j_msg_how'.tr),
+      LayoutBuilder(
+        builder: (context, box) => supGrid(
+          box.maxWidth,
+          [
+            for (final d in const ['email', 'notification', 'dialog', 'dialog_action'])
+              AdmOptionTile(
+                key: ValueKey('admin.msg.display.$d'),
+                icon: _displayIcon(d),
+                title: _displayLabel(d),
+                selected: _display == d,
+                onTap: () => _changed(() => _display = d),
+              ),
+          ],
+          cell: cell(box.maxWidth),
+          max: 4,
+        ),
+      ),
+      if (_display == 'dialog_action') _buttonFields(context),
+      AdmStep(3, 'admin_message_2'.tr),
+      AppField(controller: _title, label: t('العنوان', 'Title'), inputFormatters: [LengthLimitingTextInputFormatter(255)], onChanged: (_) => _changed()),
+      AppField(controller: _body, label: 'admin_message'.tr, maxLines: 4, inputFormatters: [LengthLimitingTextInputFormatter(4000)], onChanged: (_) => _changed()),
+    ]);
+    final preview = AppCard(
+      key: const ValueKey('admin.msg.preview'),
+      variant: AppCardVariant.tint,
+      title: 'a2j_msg_preview'.tr,
+      action: admEnd(AppStatusBadge(label: _displayLabel(_display), tone: AppTone.info, dense: true)),
+      child: AdmPhonePreview(
+        display: _display,
+        title: _title.text.trim().isEmpty ? 'a2j_msg_preview_title'.tr : _title.text.trim(),
+        body: _body.text.trim().isEmpty ? 'a2j_msg_preview_body'.tr : _body.text.trim(),
+        button: _display != 'dialog_action' ? null : (_label.text.trim().isEmpty ? 'a2j_msg_preview_open'.tr : _label.text.trim()),
+      ),
+    );
+    final send = AdmListCard(key: const ValueKey('admin.msg.reach'), children: [
+      AdmReachBox(
+        value: reach == null ? '—' : '${appNumber(reach)} ${'a2e_ads_bc_people'.tr}',
+        line: reach == null ? 'a2e_ads_bc_reach_unknown'.tr : 'ad6_msg_reach'.tr,
+      ),
+      AppButton.hot(
+        key: const ValueKey('admin.msg.send'),
+        label: 'ad6_msg_send'.tr,
+        icon: Icons.send_rounded,
+        busy: _sending,
+        expand: true,
+        onPressed: _sending ? null : _send,
+      ),
+      Text('ad6_msg_confirm_note'.tr, textAlign: TextAlign.center, style: AppType.meta(context)),
+    ]);
+    final tones = [kit.warmTone, kit.primaryTone, kit.accent(AppAccent.grape), kit.accent(AppAccent.mint)];
+    final sent = AppCard(
+      title: 'ad6_msg_before'.tr,
+      action: _all || (_historyTotal ?? 0) <= _history.length
+          ? null
+          : admEnd(AdmLink(
+              key: const ValueKey('admin.msg.log'),
+              label: 'ad6_msg_log'.tr,
+              onTap: () {
+                _all = true;
+                _loadSide();
+              },
+            )),
+      child: _history.isEmpty
+          ? Text('a2e_ads_bc_none_yet'.tr, style: AppType.meta(context))
+          : Column(mainAxisSize: MainAxisSize.min, children: [
+              for (final (i, m) in _history.indexed)
+                AdmSentRow(
+                  icon: _displayIcon('${m['display_type']}'),
+                  tone: tones[i % tones.length],
+                  title: '${m['title'] ?? ''}',
+                  line: '${_audienceLabel('${m['audience']}')} · ${_displayLabel('${m['display_type']}')}',
+                  count: '${appNumber((m['recipients'] as num?) ?? 0)} ${'a2e_ads_bc_people'.tr}',
+                  when: _when(m['created_at']),
+                  last: i == _history.length - 1,
+                ),
+            ]),
+    );
+    const gap = SizedBox(height: AdmSplit.gap);
+    return AdmPage(
+      kicker: 'send_message'.tr,
+      width: AppWidth.full,
+      ride: true,
+      refreshable: false,
+      title: 'send_message'.tr,
+      headline: 'a1_msg_head'.tr,
+      subtitle: 'a1_msg_line'.tr,
+      icon: Icons.mark_email_unread_rounded,
+      dirty: _dirty && !_sending,
+      stats: [
+        if (total('month') != null)
+          AppHeroStat(value: appNumber(total('month')!), label: 'ad6_msg_s_month'.tr)
+        else
+          AppHeroStat(value: appNumber(_historyTotal ?? 0), label: 'a2e_ads_bc_s_sent'.tr),
+        if (total('read_pct') != null)
+          AppHeroStat(value: appPercent(total('read_pct')!), label: 'ad6_msg_s_read'.tr)
+        else
+          AppHeroStat(value: reach == null ? '—' : appNumber(reach), label: 'a2e_ads_bc_s_reach'.tr),
+        AppHeroStat(value: last == null ? '—' : appNumber((last['recipients'] as num?) ?? 0), label: 'ad6_msg_s_last'.tr),
+        if (total('scheduled') != null)
+          AppHeroStat(value: appNumber(total('scheduled')!), label: 'ad6_msg_s_sched'.tr)
+        else
+          AppHeroStat(value: last == null ? '—' : _when(last['created_at']), label: 'a2e_ads_bc_s_last'.tr),
+      ],
+      body: LayoutBuilder(builder: (context, box) {
+        final pad = SupPage.bodyPadding(context);
+        final split = box.maxWidth - pad.resolve(Directionality.of(context)).horizontal >= AdmSplit.minWidth;
+        return ListView(padding: pad, children: [
+          if (split)
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: form),
+              const SizedBox(width: AdmSplit.gap),
+              SizedBox(width: AppWidth.control + AppSpace.ml, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [preview, gap, send])),
+            ])
+          else ...[form, gap, preview, gap, send],
+          gap,
+          sent,
+        ]);
+      }),
     );
   }
 }

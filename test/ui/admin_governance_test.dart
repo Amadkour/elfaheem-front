@@ -169,7 +169,7 @@ void main() {
   testWidgets('audit log row and details', (tester) async {
     await expectNoLayoutErrors(
       tester,
-      () => ListView(children: [AuditLogTile(row: _row, onTap: () {}), AuditLogDetails(row: _row)]),
+      () => ListView(children: [AuditLogTable(rows: [_row], onTap: (_) {}), AuditLogDetails(row: _row)]),
     );
   });
 

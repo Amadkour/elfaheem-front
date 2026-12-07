@@ -209,7 +209,7 @@ Map<String, dynamic> a2xfImportResult() => {
 
 /// A still copy of the kit's drawer (drawer: true, flush to the end edge) or dialog panel over a scrimmed page, for
 /// the review renders: the real ones are routes, outside the golden's frame.
-Widget a2xfOverlay(Widget page, {required String title, required Widget body, List<Widget> actions = const [], bool drawer = true, IconData? icon, String? subtitle}) =>
+Widget a2xfOverlay(Widget page, {required String title, required Widget body, List<Widget> actions = const [], bool drawer = true, double width = 520, IconData? icon, String? subtitle}) =>
     Builder(builder: (context) {
       final c = context.colors;
       final wide = MediaQuery.sizeOf(context).width >= 600;
@@ -257,7 +257,7 @@ Widget a2xfOverlay(Widget page, {required String title, required Widget body, Li
         page,
         Positioned.fill(child: ColoredBox(color: Colors.black.withValues(alpha: .45))),
         if (drawer && wide)
-          PositionedDirectional(top: 0, bottom: 0, end: 0, width: 520, child: panel)
+          PositionedDirectional(top: 0, bottom: 0, end: 0, width: width, child: panel)
         else if (drawer)
           Positioned(left: 0, right: 0, bottom: 0, top: 80, child: panel)
         else

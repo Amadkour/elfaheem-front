@@ -12,17 +12,19 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
-import 'package:intl/intl.dart' show NumberFormat;
 
 import 'admin_common.dart' show asMapList;
-import 'adm_kit.dart' show AdmPage, admRole;
-import 'sup/sup_kit.dart' show SupPage;
-import 'sup/sup_parts_e.dart' show SupCardHead, SupGlyph;
+import 'adm_frame.dart';
+import 'adm_kit.dart' show AdmPage;
+import 'adm_table.dart' show AdmMenuItem, AdmTableMenu;
+import 'admin_message_parts.dart' show AdmMiniBar;
+import 'sup/sup_parts_e.dart' show SupCardHead;
 
 const _url = '/api/v1/admin/requirements';
 
@@ -40,8 +42,10 @@ String _audience(Map<String, dynamic> it) {
 
 bool _active(Map<String, dynamic> it) => it['is_active'] != false;
 
-/// 21402 → "21,402".
-String _n(int v) => NumberFormat('#,##0', 'en').format(v);
+/// How many the requirement asks: the OPTIONAL `audience_total` of the row (need_adm.md), null when it is not sent.
+int? _asked(Map<String, dynamic> it) => (it['audience_total'] as num?)?.toInt();
+
+int _acks(Map<String, dynamic> it) => (it['acks'] as num?)?.toInt() ?? 0;
 
 class AdminRequirementsPage extends StatefulWidget {
   const AdminRequirementsPage({super.key});
@@ -55,7 +59,6 @@ class _AdminRequirementsPageState extends State<AdminRequirementsPage> {
   List<Map<String, dynamic>>? _items;
   Object? _error;
   bool _loading = true;
-  DateTime? _loadedAt;
 
   /// The requirement in the side panel: null = the first one, 0 = a new one.
   int? _selected;
@@ -79,7 +82,6 @@ class _AdminRequirementsPageState extends State<AdminRequirementsPage> {
       if (!mounted) return;
       setState(() {
         _items = asMapList(r is Map ? r['items'] : null);
-        _loadedAt = DateTime.now();
         _loading = false;
         _formRound++;
       });
@@ -129,104 +131,86 @@ class _AdminRequirementsPageState extends State<AdminRequirementsPage> {
   @override
   Widget build(BuildContext context) {
     final items = _items ?? const <Map<String, dynamic>>[];
-    final side = MediaQuery.sizeOf(context).width >= Breakpoints.desktop;
     final active = items.where(_active).length;
-    final handled = items.fold<int>(0, (n, it) => n + ((it['acks'] as num?)?.toInt() ?? 0));
-    Map<String, dynamic>? sel;
-    if (side && _items != null) {
-      sel = _selected == 0 ? null : items.where((it) => (it['id'] as num?)?.toInt() == _selected).firstOrNull ?? items.firstOrNull;
-    }
-    final newOpen = side && (_selected == 0 || (_items != null && items.isEmpty));
+    final handled = items.fold<int>(0, (n, it) => n + _acks(it));
+    final sized = [for (final it in items) if (_active(it) && (_asked(it) ?? 0) > 0) it];
+    final asked = sized.fold<int>(0, (n, it) => n + _asked(it)!);
+    final rate = asked == 0 ? null : sized.fold<int>(0, (n, it) => n + _acks(it)) * 100 / asked;
+    final newOpen = _selected == 0 || (_items != null && items.isEmpty);
+    final sel = newOpen ? null : items.where((it) => (it['id'] as num?)?.toInt() == _selected).firstOrNull ?? items.firstOrNull;
     final selId = (sel?['id'] as num?)?.toInt();
-
-    void open(Map<String, dynamic>? it) {
-      if (side) {
-        setState(() => _selected = it == null ? 0 : (it['id'] as num?)?.toInt());
-      } else {
-        _editInSheet(it);
-      }
-    }
-
-    final addButton = AppButton.primary(
-      key: const ValueKey('req.new'),
-      label: 'a2k_req_new'.tr,
-      icon: Icons.add_rounded,
-      onPressed: _items == null ? null : () => open(null),
-    );
-
-    Widget list;
-    if (_loading && _items == null) {
-      list = const AppListSkeleton(items: 3);
-    } else if (_error != null && _items == null) {
-      list = AppErrorState(message: appErrorMessage(_error), onRetry: _load);
-    } else if (items.isEmpty) {
-      list = AppEmpty(icon: Icons.fact_check_rounded, title: 'a2k_req_empty_title'.tr, message: 'a2k_req_empty_body'.tr);
-    } else {
-      list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) AppSpace.gapSm,
-          _RequirementCard(
-            item: items[i],
-            selected: side && !newOpen && (items[i]['id'] as num?)?.toInt() == selId,
-            onTap: () => open(items[i]),
-            onDelete: () => _delete(items[i]),
-          ),
-        ],
-      ]);
-    }
-    final main = AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        SupCardHead('a2k_req_current'.tr, trailing: Align(alignment: AlignmentDirectional.centerEnd, child: addButton)),
-        Text('a2k_req_current_line'.tr, style: AppType.meta(context)),
-        AppSpace.gapMd,
-        list,
-      ]),
-    );
-    final panel = !side || _items == null || (sel == null && !newOpen)
-        ? null
-        : AppCard(
-            child: RequirementEditor(
-              key: ValueKey('req-${newOpen ? 'new' : selId}-$_formRound'),
-              item: newOpen ? null : sel,
-              onSaved: _load,
-              onDelete: newOpen || sel == null ? null : () => _delete(sel!),
-            ),
-          );
 
     return AdmPage(
       kicker: 'a2k_req_kicker'.tr,
-      width: AppWidth.wide,
+      width: AppWidth.full,
+      ride: true,
       title: 'a2k_req_title'.tr,
       headline: 'a2k_req_headline'.tr,
       subtitle: 'a2k_req_line'.tr,
       icon: Icons.fact_check_rounded,
       onRefresh: _loading ? null : _load,
-      updatedAt: _loadedAt,
-      // the server counts who handled each requirement's current version; it has no audience size, so no rate
       stats: _items == null
           ? const []
           : [
-              AppHeroStat(value: '$active', label: 'a2k_req_stat_active'.tr),
-              AppHeroStat(value: _n(handled), label: 'a2k_req_stat_handled'.tr),
-              AppHeroStat(value: '${items.length - active}', label: 'a2k_req_stat_off'.tr),
+              AppHeroStat(value: appNumber(active), label: 'a2k_req_stat_active'.tr),
+              AppHeroStat(value: appNumber(handled), label: 'ad6_req_handled'.tr),
+              if (rate != null) AppHeroStat(value: appPercent(rate.round()), label: 'ad6_req_rate'.tr),
+              AppHeroStat(value: appNumber(items.length - active), label: 'a2k_req_stat_off'.tr),
             ],
-      body: ListView(padding: SupPage.bodyPadding(context), children: [
-        if (panel == null)
-          main
-        else
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(flex: 3, child: main),
-            AppSpace.gapMd,
-            Expanded(flex: 2, child: panel),
-          ]),
-      ]),
+      body: AdmSplit(
+        paneWidth: AppWidth.control + AppSpace.ml,
+        pane: _items == null || (sel == null && !newOpen)
+            ? null
+            : AppCard(
+                variant: AppCardVariant.tint,
+                child: RequirementEditor(
+                  key: ValueKey('req-${newOpen ? 'new' : selId}-$_formRound'),
+                  item: newOpen ? null : sel,
+                  onSaved: _load,
+                  onDelete: sel == null ? null : () => _delete(sel),
+                ),
+              ),
+        children: (context, split) {
+          void open(Map<String, dynamic>? it) =>
+              split ? setState(() => _selected = it == null ? 0 : (it['id'] as num?)?.toInt()) : _editInSheet(it);
+          return [
+            AdmListCard(
+              title: 'a2k_req_current'.tr,
+              action: AppButton.hot(
+                key: const ValueKey('req.new'),
+                label: 'a2k_req_new'.tr,
+                icon: Icons.add_rounded,
+                size: AppButtonSize.sm,
+                onPressed: _items == null ? null : () => open(null),
+              ),
+              children: [
+                Text('a2k_req_current_line'.tr, style: AppType.meta(context)),
+                if (_loading && _items == null)
+                  const AppListSkeleton(items: 3)
+                else if (_error != null && _items == null)
+                  AppErrorState(message: appErrorMessage(_error), onRetry: _load)
+                else if (items.isEmpty)
+                  AppEmpty(icon: Icons.fact_check_rounded, title: 'a2k_req_empty_title'.tr, message: 'a2k_req_empty_body'.tr)
+                else
+                  for (final it in items)
+                    RequirementCard(
+                      item: it,
+                      selected: split && (it['id'] as num?)?.toInt() == selId,
+                      onTap: () => open(it),
+                      onDelete: () => _delete(it),
+                    ),
+              ],
+            ),
+          ];
+        },
+      ),
     );
   }
 }
 
 /// One requirement: the glyph, the title with its version, the kind and state, who sees it, how many handled it.
-class _RequirementCard extends StatelessWidget {
-  const _RequirementCard({required this.item, required this.selected, required this.onTap, required this.onDelete});
+class RequirementCard extends StatelessWidget {
+  const RequirementCard({super.key, required this.item, required this.selected, required this.onTap, required this.onDelete});
 
   final Map<String, dynamic> item;
   final bool selected;
@@ -234,100 +218,69 @@ class _RequirementCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final role = c.kit.role(admRole(context));
+    final kit = context.colors.kit;
     final ack = item['kind'] == 'ack';
     final on = _active(item);
-    final acks = (item['acks'] as num?)?.toInt() ?? 0;
-    return Material(
-      color: selected ? role.tint : c.cardBg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        side: BorderSide(color: selected ? role.ink : c.divider, width: selected ? AppBorder.focus : AppBorder.hairline),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SupGlyph(ack ? Icons.description_outlined : Icons.campaign_outlined,
-                tone: !on ? AppTone.neutral : (ack ? AppTone.info : AppTone.warning)),
-            AppSpace.gapSm,
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Row(children: [
-                  Flexible(
-                    child: Text('${item['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
-                  ),
-                  AppSpace.gapXs,
-                  _Version('v${item['version'] ?? 1}'),
-                ]),
-                AppSpace.gapXs,
-                Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  AppStatusBadge(
-                    label: ack ? 'a2k_req_kind_ack'.tr : 'a2k_req_kind_info'.tr,
-                    tone: ack ? AppTone.warning : AppTone.info,
-                    dense: true,
-                  ),
-                  AppStatusBadge(
-                    label: on ? 'a2k_req_on'.tr : 'a2k_req_off'.tr,
-                    tone: on ? AppTone.success : AppTone.neutral,
-                    dense: true,
-                  ),
-                  Text(_audience(item), style: AppType.meta(context)),
-                ]),
-                AppSpace.gapXs,
-                Row(children: [
-                  Icon(Icons.how_to_reg_outlined, size: AppIconSize.sm, color: c.textMedium),
-                  const SizedBox(width: AppSpace.xxs),
-                  Flexible(
-                    child: Text(
-                      countText(acks,
-                          ar0: 'لسه محدش اتعامل معاه',
-                          ar1: 'واحد اتعامل معاه',
-                          ar2: 'اتنين اتعاملوا معاه',
-                          arFew: '{n} اتعاملوا معاه',
-                          arMany: '{n} اتعاملوا معاه',
-                          en0: 'Nobody has handled it yet',
-                          en1: '1 person handled it',
-                          en: '{n} people handled it').replaceAll('$acks', _n(acks)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppType.meta(context),
-                    ),
-                  ),
-                ]),
-              ]),
-            ),
-            PopupMenuButton<int>(
-              tooltip: 'a2k_more'.tr,
-              icon: Icon(Icons.more_vert_rounded, size: AppIconSize.md, color: c.textMedium),
-              onSelected: (v) => v == 0 ? onTap() : onDelete(),
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 0, child: Text('a2k_edit'.tr)),
-                PopupMenuItem(value: 1, child: Text('a2k_delete'.tr, style: AppType.label(context).copyWith(color: c.danger))),
-              ],
-            ),
+    final acks = _acks(item);
+    final asked = _asked(item);
+    final roles = (item['roles'] as List?) ?? const [];
+    final (icon, tone) = !ack
+        ? (Icons.event_outlined, kit.warmTone)
+        : roles.length == 1 && roles.first == 'teacher'
+            ? (Icons.school_outlined, kit.accent(AppAccent.grape))
+            : roles.isNotEmpty
+                ? (Icons.verified_user_outlined, kit.accent(AppAccent.mint))
+                : (Icons.description_outlined, kit.primaryTone);
+    return AdmPickBox(
+      selected: selected,
+      bar: false,
+      onTap: onTap,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        AdmGlyph(icon, tone),
+        AppSpace.gapSm,
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Flexible(child: Text('${item['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
+              AppSpace.gapXs,
+              AdmKeyChip('v${item['version'] ?? 1}'),
+            ]),
+            AppSpace.gapXs,
+            Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              AppStatusBadge(
+                label: ack ? 'a2k_req_kind_ack'.tr : 'a2k_req_kind_info'.tr,
+                tone: ack ? AppTone.warning : AppTone.info,
+                dense: true,
+              ),
+              AppStatusBadge(label: on ? 'a2k_req_on'.tr : 'a2k_req_off'.tr, tone: on ? AppTone.success : AppTone.neutral, dense: true),
+              Text(_audience(item), style: AppType.meta(context)),
+            ]),
+            AppSpace.gapXs,
+            if (asked != null && asked > 0)
+              AdmMiniBar(
+                value: acks / asked,
+                text: 'ad6_req_of'.tr.replaceAll('{n}', appNumber(acks)).replaceAll('{all}', appNumber(asked)),
+              )
+            else
+              Text(
+                acks == 0
+                    ? 'ad6_req_none'.tr
+                    : countText(acks,
+                        ar1: 'تعامل معه شخص واحد',
+                        ar2: 'تعامل معه شخصان',
+                        arFew: 'تعامل معه {n} أشخاص',
+                        arMany: 'تعامل معه {n} شخصًا',
+                        en1: '1 person handled it',
+                        en: '{n} people handled it'),
+                style: AppType.meta(context),
+              ),
           ]),
         ),
-      ),
-    );
-  }
-}
-
-class _Version extends StatelessWidget {
-  const _Version(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-      decoration: BoxDecoration(color: c.kit.well, borderRadius: BorderRadius.circular(AppRadius.pill)),
-      child: Text(text, textDirection: TextDirection.ltr, style: AppType.meta(context)),
+        AdmTableMenu(items: [
+          AdmMenuItem(label: 'a2k_edit'.tr, icon: Icons.edit_outlined, onTap: onTap),
+          AdmMenuItem(label: 'a2k_delete'.tr, icon: Icons.delete_outline_rounded, onTap: onDelete),
+        ]),
+      ]),
     );
   }
 }

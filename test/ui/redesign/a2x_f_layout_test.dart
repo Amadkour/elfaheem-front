@@ -113,7 +113,7 @@ void main() {
     await expectNoLayoutErrors(
       tester,
       () => ListView(children: [
-        for (final r in rows) AuditLogTile(row: r, onTap: () {}),
+        AuditLogTable(rows: rows, onTap: (_) {}),
         AuditLogDetails(row: rows.first),
         AppCard(child: AuditLogDetails(row: rows[4])),
       ]),

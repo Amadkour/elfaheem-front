@@ -25,7 +25,9 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly;
@@ -34,6 +36,8 @@ import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
 import 'package:flutter_education_app/design/app_shell_nav.dart' show ShellChrome;
 import 'package:flutter_education_app/features/help/help_info_button.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
+
+import '../adm_table.dart' show AdmTableMenu;
 
 /// The Super Admin page frame (see the file header).
 class SupPage extends StatelessWidget {
@@ -62,10 +66,15 @@ class SupPage extends StatelessWidget {
     this.leading,
     this.chips = const [],
     this.overlap,
+    this.ride = false,
   });
 
   /// The page's first block (a tabless page): it starts over the hero's lower edge and scrolls away with it.
   final Widget? overlap;
+
+  /// The body rides up over the hero's lower edge (the design's `.k-body`, 66 px, 62 on phones). Only for a body whose
+  /// first block is a card and whose padding is [bodyPadding]: text on the canvas would land on the dark hero.
+  final bool ride;
 
   /// An avatar before the hero's text (the account page).
   final Widget? leading;
@@ -142,6 +151,11 @@ class SupPage extends StatelessWidget {
     final Future<void> Function()? refresh = reload == null ? null : () async => await reload();
 
     final heroActions = actions.take(3).toList();
+    // every figure in the app's digits, whatever the page built it from
+    final stats = [
+      for (final s in this.stats)
+        AppHeroStat(key: s.key, icon: s.icon, value: appDigits(s.value), label: s.label, delta: s.delta == null ? null : appDigits(s.delta!), onTap: s.onTap, chip: s.chip),
+    ];
     final tabItems = tabs;
     // the reference's order on a phone: the text, the buttons (sharing the row), the figures, then the tabs
     final phoneStats = !wide && stats.isNotEmpty;
@@ -157,6 +171,7 @@ class SupPage extends StatelessWidget {
           children: heroActions,
         ),
       if (phoneStats) supHeroStatGrid(stats, 2),
+      if (wide && ride && stats.isNotEmpty) supHeroStatGrid(stats, stats.length.clamp(1, 4), gap: AppSpace.md + AppSpace.hair),
       if (tabItems != null && tabItems.length > 1)
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -175,12 +190,17 @@ class SupPage extends StatelessWidget {
       if (at != null) appUpdatedText(at, DateTime.now()),
     ].join(' · ');
 
+    // the room under the hero's content that the body rides over (the design's 96 / 84 px bottom padding)
+    final rideRoom = (wide ? AppHeroMetrics.overlapWide : AppHeroMetrics.overlapPhone) +
+        AppSpace.hair * 3 -
+        (bottom.isEmpty ? AppSpace.md : 0);
+
     final hero = AppHero(
       title: headline,
       subtitle: lineText.isEmpty ? null : lineText,
       kicker: kicker,
       leading: leading,
-      stats: phoneStats ? const [] : stats,
+      stats: phoneStats || ride ? const [] : stats,
       statsOnPhone: true,
       overlap: overlap != null,
       wipe: false,
@@ -188,12 +208,15 @@ class SupPage extends StatelessWidget {
       headAction: wide && heroActions.isNotEmpty
           ? Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: heroActions)
           : null,
-      bottom: bottom.isEmpty
+      bottom: bottom.isEmpty && !ride
           ? null
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               for (var i = 0; i < bottom.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.sm), bottom[i]],
+              if (ride) SizedBox(height: rideRoom),
             ]),
     );
+    // how much of the hero lies behind the body: the overlap plus the body's own top padding
+    final cut = ride ? (wide ? AppHeroMetrics.overlapWide : AppHeroMetrics.overlapPhone) + AppSpace.md : 0.0;
 
     final over = overlap;
     final g = AppSpace.gutter(MediaQuery.sizeOf(context).width);
@@ -215,27 +238,28 @@ class SupPage extends StatelessWidget {
     // build no rows, so the body is laid out at least half as tall as the scroll view (a desktop body that already
     // has more keeps its own height, the table's pager in sight); what falls below the screen's edge is clipped until
     // the hero scrolls away.
-    final scroll = LayoutBuilder(
-      builder: (context, outer) => NestedScrollView(
-        headerSliverBuilder: (context, _) => [SliverToBoxAdapter(child: head)],
-        body: Builder(
-          builder: (context) => PrimaryScrollController(
-            controller: PrimaryScrollController.of(context),
-            automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
-            child: LayoutBuilder(
-              builder: (context, c) => OverflowBox(
-                alignment: AlignmentDirectional.topCenter,
-                minWidth: 0,
-                maxWidth: c.maxWidth < width.max ? c.maxWidth : width.max,
-                minHeight: 0,
-                maxHeight: outer.maxHeight.isFinite && outer.maxHeight / 2 > c.maxHeight ? outer.maxHeight / 2 : c.maxHeight,
-                child: body,
+    Widget nested(Widget head, Widget Function(Widget body) under) => LayoutBuilder(
+          builder: (context, outer) => NestedScrollView(
+            headerSliverBuilder: (context, _) => [SliverToBoxAdapter(child: head)],
+            body: Builder(
+              builder: (context) => PrimaryScrollController(
+                controller: PrimaryScrollController.of(context),
+                automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
+                child: LayoutBuilder(
+                  builder: (context, c) => under(OverflowBox(
+                    alignment: AlignmentDirectional.topCenter,
+                    minWidth: 0,
+                    maxWidth: c.maxWidth < width.max ? c.maxWidth : width.max,
+                    minHeight: 0,
+                    maxHeight: outer.maxHeight.isFinite && outer.maxHeight / 2 > c.maxHeight ? outer.maxHeight / 2 : c.maxHeight,
+                    child: body,
+                  )),
+                ),
               ),
             ),
           ),
-        ),
-      ),
-    );
+        );
+    final scroll = ride ? _HeroRide(hero: hero, cut: cut, builder: nested) : nested(head, (b) => b);
 
     final appBar = inShell
         ? null
@@ -278,15 +302,133 @@ class SupPage extends StatelessWidget {
   }
 }
 
+/// A hero the body rides over inside a NestedScrollView: the head's sliver is the hero less its last [cut] px, and the
+/// body paints those px itself behind its first card (a header sliver paints over the body, never under it). The strip
+/// leaves with the body's own scroll.
+class _HeroRide extends StatefulWidget {
+  const _HeroRide({required this.hero, required this.cut, required this.builder});
+
+  final Widget hero;
+  final double cut;
+  final Widget Function(Widget head, Widget Function(Widget body) under) builder;
+
+  @override
+  State<_HeroRide> createState() => _HeroRideState();
+}
+
+class _HeroRideState extends State<_HeroRide> {
+  /// The whole hero's height, known after its first layout.
+  final _height = ValueNotifier<double>(0);
+  final _scrolled = ValueNotifier<double>(0);
+
+  @override
+  void dispose() {
+    _height.dispose();
+    _scrolled.dispose();
+    super.dispose();
+  }
+
+  void _sized(double h) {
+    if (h == _height.value) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _height.value = h;
+    });
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth == 0 && n.metrics.axis == Axis.vertical) _scrolled.value = n.metrics.pixels.clamp(0.0, widget.cut);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(
+        _HeroTrim(cut: widget.cut, onHeight: _sized, child: widget.hero),
+        (body) => Stack(clipBehavior: Clip.none, children: [
+          PositionedDirectional(
+            top: 0,
+            start: 0,
+            end: 0,
+            height: widget.cut,
+            child: IgnorePointer(
+              child: ListenableBuilder(
+                listenable: Listenable.merge([_height, _scrolled]),
+                builder: (context, _) => _height.value <= 0
+                    ? const SizedBox.shrink()
+                    : ClipRect(
+                        child: Transform.translate(
+                          offset: Offset(0, -_scrolled.value),
+                          child: ClipRect(
+                            child: OverflowBox(
+                              alignment: Alignment.bottomCenter,
+                              minHeight: _height.value,
+                              maxHeight: _height.value,
+                              child: const AppHeroSurface(child: SizedBox.expand()),
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+          Positioned.fill(child: NotificationListener<ScrollNotification>(onNotification: _onScroll, child: body)),
+        ]),
+      );
+}
+
+/// Lays its child out whole and takes (and shows) all but its last [cut] px.
+class _HeroTrim extends SingleChildRenderObjectWidget {
+  const _HeroTrim({required this.cut, required this.onHeight, super.child});
+
+  final double cut;
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderHeroTrim(cut, onHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderHeroTrim renderObject) => renderObject
+    ..onHeight = onHeight
+    ..cut = cut;
+}
+
+class _RenderHeroTrim extends RenderProxyBox {
+  _RenderHeroTrim(this._cut, this.onHeight);
+
+  ValueChanged<double> onHeight;
+  double _cut;
+  set cut(double v) {
+    if (v == _cut) return;
+    _cut = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    final ch = child;
+    if (ch == null) {
+      size = constraints.smallest;
+      return;
+    }
+    ch.layout(constraints, parentUsesSize: true);
+    onHeight(ch.size.height);
+    size = constraints.constrain(Size(ch.size.width, (ch.size.height - _cut).clamp(0.0, double.infinity)));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child != null) context.pushClipRect(needsCompositing, offset, Offset.zero & size, super.paint);
+  }
+}
+
 /// The hero's figures [per] to a row (the phone's 2 × 2 grid under the buttons).
-Widget supHeroStatGrid(List<AppHeroStat> stats, int per) => Column(mainAxisSize: MainAxisSize.min, children: [
+Widget supHeroStatGrid(List<AppHeroStat> stats, int per, {double gap = AppSpace.xs}) => Column(mainAxisSize: MainAxisSize.min, children: [
       for (var i = 0; i < stats.length; i += per) ...[
         if (i > 0) AppSpace.gapXs,
         // equal tiles: one of them may carry a second line
         IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (var j = i; j < i + per; j++) ...[
-              if (j > i) AppSpace.gapXs,
+              if (j > i) SizedBox(width: gap),
               Expanded(child: j < stats.length ? stats[j] : const SizedBox.shrink()),
             ],
           ]),
@@ -295,8 +437,11 @@ Widget supHeroStatGrid(List<AppHeroStat> stats, int per) => Column(mainAxisSize:
     ]);
 
 /// A button on the hero: glass with the on-hero ink (the reference's `.k-btn.light`), jelly press (M9).
+/// [hot]: the page's one forward action (the design's `.k-btn.hot`).
 class SupHeroButton extends StatelessWidget {
-  const SupHeroButton({super.key, required this.label, required this.onTap, this.icon, this.busy = false});
+  const SupHeroButton({super.key, required this.label, required this.onTap, this.icon, this.busy = false, this.hot = false});
+
+  final bool hot;
 
   final String label;
   final IconData? icon;
@@ -305,6 +450,10 @@ class SupHeroButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (hot) {
+      return AppButton.hot(
+          label: label, icon: icon, busy: busy, expand: MediaQuery.sizeOf(context).width < Breakpoints.mobile, onPressed: onTap);
+    }
     final c = context.colors;
     final radius = BorderRadius.circular(AppRadius.pill);
     final enabled = onTap != null && !busy;
@@ -391,7 +540,7 @@ class SupCard extends StatelessWidget {
               ],
             ]),
           ),
-          if (trailing != null) ...[const SizedBox(width: AppSpace.sm), Flexible(child: trailing!)],
+          if (trailing != null) ...[const SizedBox(width: AppSpace.sm), Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: trailing!))],
         ]),
         const SizedBox(height: AppSpace.sm),
         child,

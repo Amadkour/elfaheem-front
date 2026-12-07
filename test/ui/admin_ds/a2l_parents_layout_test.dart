@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_data_table.dart' show AppDataTable;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/features/admin/admin_parents_page.dart';
@@ -47,7 +48,7 @@ void main() {
   testWidgets('parents list, empty', (t) => layout(t, a2lParentRoutes(empty: true), () => const AdminParentsPage()));
   testWidgets('parents list with the side panel', (t) => layout(t, a2lParentRoutes(), () => const AdminParentsPage(),
       act: (t) async {
-        final rows = find.byType(ParentRow);
+        final rows = find.byKey(AppDataTable.rowKey(501));
         if (rows.evaluate().isEmpty) return;
         await t.tap(rows.first, warnIfMissed: false);
         for (var i = 0; i < 12; i++) {
@@ -58,11 +59,9 @@ void main() {
       () => ChangeNotifierProvider(create: (_) => AdminParentsProvider(), child: const AdminParentDetailPage(id: 501))));
   testWidgets('parent page, no children', (t) => layout(t, a2lParentRoutes(),
       () => ChangeNotifierProvider(create: (_) => AdminParentsProvider(), child: const AdminParentDetailPage(id: 508))));
-  testWidgets('parent row and linked child', (t) => layout(t, const {}, () => Scaffold(
-      body: ListView(children: [
-        for (final r in a2lParentRows()) ParentRow(r: r, table: true),
-        for (final r in a2lParentRows()) ParentRow(r: r, table: false),
-        const ChildLinkTile(name: 'عبدالرحمن بن عبدالعزيز الشمري', line: 'الثاني الثانوي، 6 دورات، متقدم', seed: 3),
+  testWidgets('linked child', (t) => layout(t, const {}, () => Scaffold(
+      body: ListView(children: const [
+        ChildLinkTile(name: 'عبدالرحمن بن عبدالعزيز الشمري', line: 'الثاني الثانوي، 6 دورات، متقدم', seed: 3),
       ]))));
   testWidgets('filters sheet', (t) => layout(t, const {}, () => Scaffold(
       body: ParentFiltersSheet(status: 'never', linked: false, signedIn: '90d', onApply: (_, _, _) {}))));
