@@ -353,7 +353,7 @@ class _QuranHubViewState extends State<QuranHubView> {
   }
 
   static String _studentsText(int n) =>
-      n == 0 ? t('لا طلاب بعد', 'No students yet') : appDigits(countText(n, ar1: 'طالب واحد', ar2: 'طالبان', arFew: 'طلاب', arMany: 'طالبًا', en1: '1 student', en: 'students'));
+      n == 0 ? t('لا طلاب بعد', 'No students yet') : appDigits(countText(n, ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students'));
 
   @override
   Widget build(BuildContext context) {
@@ -715,7 +715,7 @@ class _QuranCardFormState extends State<QuranCardForm> {
         ]),
         if (card.verified) ...[
           AppSpace.gapXs,
-          AppStatusBadge(label: t('موثّق من المنصة', 'Verified by the platform'), tone: AppTone.success, icon: Icons.verified_rounded, dense: true),
+          Align(alignment: AlignmentDirectional.centerStart, child: AppStatusBadge(label: t('موثّق من المنصة', 'Verified by the platform'), tone: AppTone.success, icon: Icons.verified_rounded, dense: true)),
         ],
         if (widget.locked) ...[
           AppSpace.gapSm,
