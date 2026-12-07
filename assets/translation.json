@@ -29644,5 +29644,9 @@
   "p5s_open_invite": {"en": "See the invitation", "ar": "اعرض الدعوة"},
   "p5s_details": {"en": "Details", "ar": "التفاصيل"},
   "p5s_cancelled": {"en": "Cancelled", "ar": "أُلغي"},
-  "p5s_past": {"en": "Past appointments", "ar": "المواعيد السابقة"}
+  "p5s_past": {"en": "Past appointments", "ar": "المواعيد السابقة"},
+  "more_cat_account_sub": {"en": "Your details, password and messages", "ar": "بياناتك وكلمة المرور ورسائلك"},
+  "more_cat_settings_sub": {"en": "Language, display, dark mode and support", "ar": "اللغة والعرض والوضع الداكن والدعم"},
+  "more_cat_prefs_sub": {"en": "Language, display and dark mode", "ar": "اللغة والعرض والوضع الداكن"},
+  "more_cat_legal_sub": {"en": "Privacy policy and terms of use", "ar": "سياسة الخصوصية وشروط الاستخدام"}
 }

@@ -14,6 +14,7 @@
 // and no Connect; a connect that still meets 503 `cloud_provider_unconfigured` shows that line as a notice and never
 // opens a browser page (the consent page of an unconfigured client is the provider's own 400).
 // Strings use t(ar, en).
+import '../../design/app_settings_drill.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -1022,7 +1023,7 @@ class _CloudDrivesPageState extends State<CloudDrivesPage> {
 
 /// "Connected drives" group for the settings screen, next to the MFA entry. Hidden by the `profile.cloud_drives`
 /// kill switch, and never for a guest or while a super admin views as someone else (the drive is the caller's).
-class CloudDrivesSettingsEntry extends StatelessWidget {
+class CloudDrivesSettingsEntry extends StatelessWidget implements AppSettingsVisibility {
   const CloudDrivesSettingsEntry({super.key, this.gap = 20, this.padding = EdgeInsets.zero, this.api, this.rowOnly = false});
 
   /// Only the "Connected drives" row, no "Cloud" heading or card: it joins a section of the page around it (the
@@ -1032,6 +1033,9 @@ class CloudDrivesSettingsEntry extends StatelessWidget {
   final double gap;
   final EdgeInsetsGeometry padding;
   final MeetingRecordingApi? api;
+
+  @override
+  bool get visibleNow => !(GuestState.active || ViewAsState.active);
 
   @override
   Widget build(BuildContext context) {

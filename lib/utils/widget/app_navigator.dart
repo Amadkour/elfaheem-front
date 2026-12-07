@@ -70,6 +70,32 @@ class AppNavigator {
   /// AppShell listens to this: set it to a ShellPage.id (e.g. 'profile') to switch tab.
   static final ValueNotifier<String?> requestedTab = ValueNotifier<String?>(null);
 
+  /// The More page of the open role listens to this (AppMoreCategoryHost): set it to a category id ('learning',
+  /// 'prefs', …) and the page opens that category, then clears it. An id the page does not list is dropped.
+  static final ValueNotifier<String?> requestedMoreCategory = ValueNotifier<String?>(null);
+
+  /// Opens More's category [id] of the role home on screen (re-fires when the same id is asked twice).
+  static void openMoreCategory(String id) {
+    requestedMoreCategory.value = null;
+    requestedMoreCategory.value = id;
+  }
+
+  /// `/more/<id>` (a reload, a shared link, the address bar) → the category id; null for any other route name.
+  static String? moreCategoryOf(String? routeName) {
+    if (routeName == null) return null;
+    final segs = (Uri.tryParse(routeName)?.pathSegments ?? const <String>[]).where((s) => s.isNotEmpty).toList();
+    if (segs.length != 2 || segs[0] != 'more') return null;
+    return segs[1];
+  }
+
+  /// The tab that holds More for [role] (its page lists the categories).
+  static String moreTabFor(String? role) => switch (role) {
+        'parent' => 'pl_tab_more',
+        'admin' || 'super-admin' || 'developer' => 'admin_more',
+        'org-admin' || 'org-staff' => 'ws_profile',
+        _ => 'profile',
+      };
+
   /// Teachers have their own course screen. Set this once (e.g. in main()) to build it:
   ///   AppNavigator.teacherCourseBuilder = (course) => TeacherCourseScreen(course: course);
   /// Left null → teachers also get the shared CourseDetailScreen.

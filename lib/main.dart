@@ -877,6 +877,13 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
       }
       return _fade(_Guard(child: PublicProfileScreen(username: profile.username)), settings);
     }
+    // /more/<id> — a More category (D-2220): the role's home on its More tab, then that category opens on top
+    final moreId = AppNavigator.moreCategoryOf(settings.name);
+    if (moreId != null) {
+      return _fade(
+          _Guard(child: _RedirectHome(tab: AppNavigator.moreTabFor(context.read<MyAuthProvider>().currentUser?.role), moreCategory: moreId)),
+          settings);
+    }
     // pages of the route registry that have a path of their own (core/routing/app_routes.dart, D-170): opened by URL,
     // a refresh, the browser's Forward, the assistant's page links
     final page = AppRoutes.match(settings.name);
@@ -1331,7 +1338,10 @@ class _GuardState extends State<_Guard> {
 
 /// Sends the user to their own home screen (used when a route has no usable arguments).
 class _RedirectHome extends StatefulWidget {
-  const _RedirectHome({this.tab});
+  const _RedirectHome({this.tab, this.moreCategory});
+
+  /// A More category to open once the tab shows (the `/more/<id>` route, D-2220).
+  final String? moreCategory;
 
   /// The dashboard tab to show ('profile' for the `/profile` route, N10): back to the home under this page, or
   /// the home in its place, which then switches to the tab.
@@ -1351,6 +1361,8 @@ class _RedirectHomeState extends State<_RedirectHome> {
       if (widget.tab != null) {
         AppNavigator.requestedTab.value = null; // re-fire even if the same tab is requested twice
         AppNavigator.requestedTab.value = widget.tab;
+        final more = widget.moreCategory;
+        if (more != null) AppNavigator.openMoreCategory(more);
         if (nav.canPop()) {
           nav.pop();
           return;

@@ -46,6 +46,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show asM
 import 'package:flutter_education_app/features/rag/chat/bot_face.dart' show LiveBotFace;
 import 'package:flutter_education_app/features/rag/rag_chat_screen.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_settings_drill.dart' show AppSettingsVisibility;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase;
 
 /// Kill-switch id (admin "Features" page / theme disable list).
@@ -938,11 +939,12 @@ class AppAssistantHeader extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// "App assistant" row of a settings / More page: opens the pop-up directly (kill switch `rag.app_assistant`).
-class AppAssistantOpenTile extends StatelessWidget implements AppSettingsSearchable {
+class AppAssistantOpenTile extends StatelessWidget implements AppSettingsSearchable, AppSettingsVisibility {
   const AppAssistantOpenTile({super.key, this.color});
   final Color? color;
 
-  /// False while the kill switch hides the row (F1's AppSettingsVisibility interface, when merged, reads this).
+  /// False while the kill switch hides the row.
+  @override
   bool get visibleNow => !AppConfig.disableList.contains(appAssistantFeatureKey);
 
   @override
@@ -961,11 +963,12 @@ class AppAssistantOpenTile extends StatelessWidget implements AppSettingsSearcha
 }
 
 /// "Floating assistant button" switch of a settings / More page (remembered per user on this device).
-class AppAssistantBubbleTile extends StatelessWidget implements AppSettingsSearchable {
+class AppAssistantBubbleTile extends StatelessWidget implements AppSettingsSearchable, AppSettingsVisibility {
   const AppAssistantBubbleTile({super.key, this.color});
   final Color? color;
 
-  /// False while the kill switch hides the row (F1's AppSettingsVisibility interface, when merged, reads this).
+  /// False while the kill switch hides the row.
+  @override
   bool get visibleNow => !AppConfig.disableList.contains(appAssistantFeatureKey);
 
   @override

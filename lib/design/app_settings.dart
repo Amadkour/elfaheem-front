@@ -50,6 +50,7 @@ import 'app_gradients.dart' show AppGradientIcon;
 import 'kit_line_icons.dart';
 import 'app_responsive.dart';
 import 'app_tokens.dart';
+import 'app_settings_drill.dart';
 
 /// A row the settings search can read.
 abstract class AppSettingsSearchable {
@@ -344,7 +345,28 @@ class AppSettingsGroup extends StatelessWidget {
     this.danger = false,
     this.spaceAbove = true,
     this.accent,
+    this.id,
+    this.featureKey,
+    this.section = 0,
+    this.badge = 0,
+    this.childrenBuilder,
   });
+
+  /// Rebuilds the rows on the category page with that page's own context (a row that shows a live value, such as a
+  /// switch, reads its provider there instead of freezing the value it had when the page was opened).
+  final List<Widget> Function(BuildContext context)? childrenBuilder;
+
+  /// The category id of a drill-down More page (route `/more/<id>`, key `more.cat.<id>`); null = never listed as one.
+  final String? id;
+
+  /// A group switch (`profile.settings`, …): the category disappears with it.
+  final String? featureKey;
+
+  /// Which card of the category list the row sits in.
+  final int section;
+
+  /// A count pill on the category row.
+  final int badge;
 
   final String title;
   final String? subtitle;
@@ -361,14 +383,19 @@ class AppSettingsGroup extends StatelessWidget {
   /// without a colour of their own wear it. Null: the editorial heading above a plain card.
   final Color? accent;
 
-  AppSettingsGroup copyWith({List<Widget>? children}) => AppSettingsGroup(
+  AppSettingsGroup copyWith({List<Widget>? children, String? id, int? section, int? badge, String? subtitle}) => AppSettingsGroup(
       key: key,
       title: title,
-      subtitle: subtitle,
+      subtitle: subtitle ?? this.subtitle,
       icon: icon,
       danger: danger,
       spaceAbove: spaceAbove,
       accent: accent,
+      id: id ?? this.id,
+      featureKey: featureKey,
+      section: section ?? this.section,
+      badge: badge ?? this.badge,
+      childrenBuilder: childrenBuilder,
       children: children ?? this.children);
 
   @override
@@ -626,7 +653,13 @@ class AppSettingsPage extends StatefulWidget {
     this.gutter,
     this.columns = false,
     this.bleedHeader,
+    this.drill = false,
   });
+
+  /// Drill-down mode: the body is a list of category rows (groups with an [AppSettingsGroup.id]); each opens its rows
+  /// on its own page. A search shows today's flat rows. Danger groups stay inline after the list. Fewer than three
+  /// categories stay flat.
+  final bool drill;
 
   final Widget? header;
 
@@ -665,6 +698,8 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     super.dispose();
   }
 
+  bool get _drilling => widget.drill && widget.groups.where((g) => !g.danger && g.id != null).length >= 3;
+
   int get _tileCount => widget.groups.fold(0, (n, g) => n + g.children.length);
 
   /// Groups that match [q] (every group when the query is empty).
@@ -696,7 +731,8 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
           final groups = _filtered(searchable ? q.text : '');
           final searching = searchable && q.text.trim().isNotEmpty;
           return LayoutBuilder(builder: (context, box) {
-          final two = widget.columns && box.maxWidth >= AppSettingsPage.twoColumnMin && groups.length > 1;
+          final drill = !searching && _drilling;
+          final two = !drill && widget.columns && box.maxWidth >= AppSettingsPage.twoColumnMin && groups.length > 1;
           final content = ContentBox(
               width: two ? AppWidth.content : null,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -734,7 +770,24 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                     ]),
                   ),
                 // every group brings its own 32 above its heading (the editorial rhythm): nothing between them
-                if (two)
+                if (drill)
+                  Padding(
+                    padding: side,
+                    child: Align(
+                      alignment: AlignmentDirectional.topStart,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: AppWidth.reading.max),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          AppSettingsCategoryList(
+                            groups: [for (final g in groups) if (!g.danger && g.id != null) g],
+                            onOpen: (g) => openSettingsCategory(context, g),
+                          ),
+                          for (final g in groups) if (g.danger || g.id == null) g,
+                        ]),
+                      ),
+                    ),
+                  )
+                else if (two)
                   Padding(
                     padding: side,
                     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
