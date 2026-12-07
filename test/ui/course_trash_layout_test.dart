@@ -91,7 +91,7 @@ void main() {
   });
 
   testWidgets('purge button needs a reason and the typed id', (tester) async {
-    await tester.pumpWidget(layoutHost(TrashPurgeForm(courseId: 42, plan: _plan('erased'), onCancel: () {}, onConfirm: (_) {})));
+    await tester.pumpWidget(layoutHost(SingleChildScrollView(child: TrashPurgeForm(courseId: 42, plan: _plan('erased'), onCancel: () {}, onConfirm: (_) {}))));
     bool enabled() => tester.widget<AppButton>(find.byKey(const ValueKey('sup_confirm.ok'))).onPressed != null;
 
     expect(enabled(), isFalse);

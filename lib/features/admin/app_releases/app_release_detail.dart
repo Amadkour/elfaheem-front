@@ -852,12 +852,15 @@ class _Artifacts extends StatelessWidget {
                 ]),
               ),
               AppSpace.gapXs,
-              AppButton.secondary(
-                key: ValueKey('release.download.${a.name}'),
-                label: release.active ? t('بعد البناء', 'After the build') : t('تنزيل', 'Download'),
-                size: AppButtonSize.sm,
-                busy: busy == 'artifact:${a.name}',
-                onPressed: release.active || onDownload == null || busy != null ? null : () => onDownload!(a),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AppWidth.chip),
+                child: AppButton.secondary(
+                  key: ValueKey('release.download.${a.name}'),
+                  label: release.active ? t('بعد البناء', 'After the build') : t('تنزيل', 'Download'),
+                  size: AppButtonSize.sm,
+                  busy: busy == 'artifact:${a.name}',
+                  onPressed: release.active || onDownload == null || busy != null ? null : () => onDownload!(a),
+                ),
               ),
             ]),
           ),

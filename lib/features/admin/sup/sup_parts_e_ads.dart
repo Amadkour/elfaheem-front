@@ -348,13 +348,14 @@ class SupAdCard extends StatelessWidget {
         AppSpace.gapSm,
         Row(children: [
           Expanded(
+            flex: 4,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(supAdOwner(ad), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
               Text(supAdCostLine(ad), style: AppType.meta(context)),
             ]),
           ),
           AppSpace.gapXs,
-          AppStatusBadge(label: status, tone: tone, dense: true),
+          Flexible(flex: 3, child: Align(alignment: AlignmentDirectional.centerEnd, child: AppStatusBadge(label: status, tone: tone, dense: true))),
         ]),
         Row(children: [
           Expanded(child: Text(supAdPerf(ad), style: AppType.meta(context))),

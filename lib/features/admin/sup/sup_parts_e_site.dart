@@ -211,10 +211,13 @@ class _SupSitePreviewCardState extends State<SupSitePreviewCard> {
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700))),
               AppSpace.gapXs,
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-                decoration: BoxDecoration(color: role.btnA, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                child: Text('a2e_site_preview_start'.tr, maxLines: 1, style: AppType.meta(context).copyWith(color: role.btnFg, fontWeight: FontWeight.w700)),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                  decoration: BoxDecoration(color: role.btnA, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                  child: Text('a2e_site_preview_start'.tr,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: role.btnFg, fontWeight: FontWeight.w700)),
+                ),
               ),
             ]),
             AppSpace.gapMd,

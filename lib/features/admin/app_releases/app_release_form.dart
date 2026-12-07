@@ -531,15 +531,19 @@ class NewAppReleasePageState extends State<NewAppReleasePage> {
                 SupBox(title: t('آخر الإصدارات', 'Latest releases'), children: [
                   for (var i = 0; i < widget.recent.length && i < 4; i++)
                     SupRow(last: i == widget.recent.length - 1 || i == 3, children: [
-                      Text(widget.recent[i].label,
-                          textDirection: TextDirection.ltr,
-                          style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark)),
+                      Flexible(
+                        child: Text(widget.recent[i].label,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textDirection: TextDirection.ltr,
+                            style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark)),
+                      ),
                       Expanded(
                         child: Text(releasePlatformShort(widget.recent[i].platform),
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark)),
                       ),
                       if (widget.recent[i].createdAt != null) Text(AppTime.date(widget.recent[i].createdAt!, pattern: 'd MMM'), style: AppType.meta(context)),
-                      Flexible(child: releaseChipOf(widget.recent[i])),
+                      Flexible(flex: 2, child: Align(alignment: AlignmentDirectional.centerEnd, child: FittedBox(fit: BoxFit.scaleDown, child: releaseChipOf(widget.recent[i])))),
                     ]),
                 ]),
             ],
@@ -867,22 +871,18 @@ class _ChoiceCard extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.subtitle,
-    this.badge,
-    this.color,
   });
 
   final IconData icon;
   final String title;
   final String? subtitle;
-  final String? badge;
   final bool selected;
   final VoidCallback onTap;
-  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final col = color ?? c.primary;
+    final col = c.primary;
     return Semantics(
       selected: selected,
       button: true,
@@ -903,10 +903,6 @@ class _ChoiceCard extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(title, style: AppType.row(context).copyWith(fontFamily: AppFonts.family, fontWeight: FontWeight.w700)),
-                  if (badge != null) ...[
-                    const SizedBox(height: AppSpace.xxs),
-                    AppBadgePill(badge!, color: c.textMedium),
-                  ],
                   if (subtitle != null && subtitle!.isNotEmpty) ...[
                     const SizedBox(height: AppSpace.xxs),
                     Text(subtitle!, style: AppType.meta(context).copyWith(fontFamily: AppFonts.family, height: 1.4)),

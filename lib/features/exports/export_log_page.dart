@@ -246,7 +246,7 @@ class _ExportLogPageState extends State<ExportLogPage> {
               chips,
             ]);
           }
-          return Row(children: [Expanded(child: search), AppSpace.gapSm, chips, AppSpace.gapXs, menu]);
+          return Row(children: [Expanded(child: search), AppSpace.gapSm, ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .6), child: chips), AppSpace.gapXs, menu]);
         }),
         AppSpace.gapSm,
         if (_loading)
