@@ -24,6 +24,9 @@ import 'package:flutter_education_app/core/home/me_home.dart';
 import 'package:flutter_education_app/core/providers.dart';
 import 'package:flutter_education_app/design/app_area.dart';
 import 'package:flutter_education_app/design/app_shell.dart' show DashboardItem, ShellGroupSheet;
+import 'package:flutter_education_app/design/app_kit.dart' show AppAccent, AppSettingsTile;
+import 'package:flutter_education_app/features/org/org_more_entry.dart';
+import 'package:flutter_education_app/features/profile/student_profile_view.dart' show SdMoreGroup;
 import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace;
 import 'package:flutter_education_app/design/gallery/kit_gallery_sections.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
@@ -284,6 +287,28 @@ void main() {
                   builder: (c) => ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
                         for (final i in const [2, 5, 8]) sections[i].build(c),
                       ])),
+            ));
+  });
+
+  // P5-M: the student's More page (the join card in its prominent state, a group of rows)
+  testWidgets('student more (P5-M)', (tester) async {
+    await expectA11y(
+        tester,
+        'student more',
+        () => AppAreaScope(
+              area: AppArea.me,
+              child: ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
+                OrgMoreCard(state: OrgMoreState.none, onTap: () {}),
+                const SizedBox(height: AppSpace.md),
+                SdMoreGroup(
+                  id: 'a',
+                  title: 'تعلّمي',
+                  subtitle: 'ملفك وتنزيلاتك',
+                  icon: Icons.auto_stories_outlined,
+                  accent: AppAccent.sky,
+                  rows: [AppSettingsTile(icon: Icons.download_rounded, label: 'التنزيلات', onTap: () {})],
+                ),
+              ]),
             ));
   });
 

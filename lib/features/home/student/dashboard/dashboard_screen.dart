@@ -124,7 +124,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         'home',
             () async => context.read<HomeProvider>().init(context),
         const HomeScreen(),
-        // badges (GET /me/attention): Home = my to-dos, Profile = complaint replies — a guest has no account
+        // badges (GET /me/attention): Home = my to-dos, More = complaint replies — a guest has no account
         attentionKeys: GuestState.active ? const [] : const [AttentionTabs.home],
         area: AppArea.home, glyph: 'home',
       ),
@@ -211,7 +211,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         hint: 'learn_hint_nahw',
         area: AppArea.nahw,
       ),
-      // D-1340: analysis sits with the Learn group, so the phone bar reads Home · My courses · Schedule · Learn · Profile (the redesign's order)
+      // D-1340: analysis sits with the Learn group, so the phone bar reads Home · My courses · Schedule · Learn · More (the redesign's order)
       DashboardItem(
         Icons.analytics_outlined,
         Icons.analytics,
@@ -227,8 +227,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         area: AppArea.exam, glyph: 'chart',
       ),
       DashboardItem(
-        CupertinoIcons.person,
-        CupertinoIcons.person_alt,
+        Icons.grid_view_outlined,
+        Icons.grid_view_rounded,
         'my_profile',
         null,
         const GuestGate(
@@ -237,7 +237,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: ProfileScreen(),
         ),
         attentionKeys: GuestState.active ? const [] : const [AttentionTabs.profile],
-        area: AppArea.me, glyph: 'profile',
+        titleKey: 'stu_more_title',
+        area: AppArea.me, glyph: 'grid',
       ),
     ]);
     _applyDisableList();

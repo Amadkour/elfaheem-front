@@ -83,7 +83,15 @@ import 'package:flutter_education_app/features/profile/teacher/t2b_account.dart'
 import 'package:flutter_education_app/features/courses/teacher/component/teacher_stats.dart' show TeacherStats;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal;
 import 'package:flutter_education_app/design/app_tokens.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppAccent, AppArea, AppButton, AppButtonSize;
+import 'package:flutter_education_app/design/app_kit.dart' show AppAccent, AppArea, AppButton, AppButtonSize, AppHeroStat;
+import 'package:flutter_education_app/core/home/me_home.dart' show MeHomeService;
+import 'package:flutter_education_app/features/home/student/home_hero.dart' show studentStreakDays;
+import 'package:flutter_education_app/features/guest/guest_state.dart' show GuestState;
+import 'package:flutter_education_app/utils/widget/app_navigator.dart' show AppNavigator;
+import 'package:flutter_education_app/features/org/org_more_entry.dart';
+import 'package:flutter_education_app/features/org/org_providers.dart' show OrgMembershipProvider, OrgSession;
+import 'package:flutter_education_app/features/org/org_common.dart' show orgTypeIcons;
+import 'package:flutter_education_app/features/org/org_access_joining.dart' show openOrgJoin;
 import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/profile/student_profile_view.dart';
@@ -102,9 +110,20 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
     context,
   ).push(MaterialPageRoute(builder: (_) => screen));
 
+  /// The student's memberships, for the join-your-university card (null for every other role, a guest, or when the
+  /// card is switched off).
+  OrgMembershipProvider? _orgs;
+
   @override
   void initState() {
     super.initState();
+    if (context.read<MyAuthProvider>().currentUser?.role == 'student' &&
+        !GuestState.active &&
+        !AppConfig.disableList.contains('student_home.org')) {
+      _orgs = OrgMembershipProvider()
+        ..addListener(_onOrgsChanged)
+        ..loadMine();
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _refresh(context);
     });
@@ -118,6 +137,9 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
   @override
   void dispose() {
     AppModeController.instance.removeListener(_onOrgsChanged);
+    _orgs
+      ?..removeListener(_onOrgsChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -701,8 +723,8 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
 
   static const double _twoColumnsFrom = 900;
 
-  /// The student's "حسابي" (Stu2Profile `screen=profile`): the identity hero, four shortcut cards, two cards of rows,
-  /// "إعدادات متقدمة" and the exits. Every row of the old page is kept with its kill switch (PARITY x_profile_page).
+  /// The student's "المزيد" (it was "حسابي", P5-M): the identity hero, the join-your-university card, four shortcut
+  /// cards, five titled groups of rows and the exits. Every row of the old page is kept with its kill switch (PARITY x_profile_page).
   Widget _studentPage(
     BuildContext context,
     ProfileProvider p,
@@ -749,158 +771,237 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
         onTap: () => _push(const FavouriteCoursesScreen()),
       ),
     ];
-    final menuA = <Widget>[
-      if (PersonalAccess.enabled)
-        const SdAccentRow(accent: AppAccent.sky, child: ParentComponent(featureKey: 'profile.my_profile', child: MyProfileTile())),
+    // Five titled groups (P5-M); every row keeps its own kill switch, the group supplies the accent. G3 and G5 answer to
+    // profile.settings / profile.help_group together, as the rows did one by one.
+    final learning = <Widget>[
+      if (PersonalAccess.enabled) const ParentComponent(featureKey: 'profile.my_profile', child: MyProfileTile()),
+      StudyProfileTile(onOpen: () => _push(const StudyProfilePage())),
       if (!kIsWeb)
-        SdAccentRow(
-          accent: AppAccent.mint,
-          // Stu2Profile: how many lessons are saved on this device, from the device's own list (no request)
-          child: ValueListenableBuilder<Set<String>>(
-            valueListenable: OfflineVideoService.instance.downloadedIds,
-            builder: (context, ids, _) => AppSettingsTile(
-              featureKey: 'profile.downloads',
-              icon: Icons.download_rounded,
-              label: offlineT('downloads'),
-              subtitle: ids.isEmpty
-                  ? null
-                  : appDigits(countText(ids.length,
-                      ar1: 'درس واحد على جوالك',
-                      ar2: 'درسين على جوالك',
-                      arFew: '{n} دروس على جوالك',
-                      arMany: '{n} درس على جوالك',
-                      en1: '1 lesson on this device',
-                      en: '{n} lessons on this device')),
-              onTap: () => _push(const DownloadsScreen()),
-            ),
+        // Stu2Profile: how many lessons are saved on this device, from the device's own list (no request)
+        ValueListenableBuilder<Set<String>>(
+          valueListenable: OfflineVideoService.instance.downloadedIds,
+          builder: (context, ids, _) => AppSettingsTile(
+            featureKey: 'profile.downloads',
+            icon: Icons.download_rounded,
+            label: offlineT('downloads'),
+            subtitle: ids.isEmpty
+                ? null
+                : appDigits(countText(ids.length,
+                    ar1: 'درس واحد على جهازك',
+                    ar2: 'درسان على جهازك',
+                    arFew: '{n} دروس على جهازك',
+                    arMany: '{n} درسًا على جهازك',
+                    en1: '1 lesson on this device',
+                    en: '{n} lessons on this device')),
+            onTap: () => _push(const DownloadsScreen()),
           ),
         ),
-      SdAccentRow(accent: AppAccent.sun, child: MyRewardsTile(onOpen: () => _push(const MyRewardsPage()))),
-      SdAccentRow(
-        accent: AppAccent.grape,
-        child: AppSettingsTile(
-          featureKey: 'profile.parent_link',
-          icon: Icons.link_rounded,
-          label: 'sd_profile_parent_link'.tr,
-          onTap: () => _push(const StudentLinkCodeScreen()),
-        ),
-      ),
-    ];
-    final menuB = <Widget>[
-      SdAccentRow(
-        accent: AppAccent.pink,
-        child: ParentComponent(
-          featureKey: 'profile.settings',
-          child: AppSettingsTile(
-            featureKey: 'profile.notifications',
-            icon: Icons.notifications_none_rounded,
-            label: 'notifications'.tr,
-            subtitle: 'sd_profile_notifications_sub'.tr,
-            trailing: AppSwitch(value: p.notificationsEnabled, onChanged: p.toggleNotifications, semanticLabel: 'notifications'.tr),
-          ),
-        ),
-      ),
-      // V5 E4c: "Reminders to come back and play" (kill switch engage.nudges hides the row)
-      const SdAccentRow(accent: AppAccent.pink, child: ParentComponent(featureKey: 'profile.settings', child: EngagementNudgesTile())),
-      const SdAccentRow(accent: AppAccent.sky, child: ParentComponent(featureKey: 'profile.settings', child: DisplaySettingsTile())),
-      SdAccentRow(
-        accent: AppAccent.mint,
-        child: AppSettingsTile(
-          featureKey: 'profile.change_password',
-          icon: Icons.verified_user_outlined,
-          label: 'change_password'.tr,
-          onTap: () => _push(const ChangePasswordScreen()),
-        ),
-      ),
-      const SdAccentRow(accent: AppAccent.mint, child: MfaSettingsEntry(rowsOnly: true)),
-      SdAccentRow(
-        accent: AppAccent.pink,
-        child: ParentComponent(
-          featureKey: 'profile.help_group',
-          child: AppSettingsTile(
-            featureKey: 'profile.help_center',
-            badge: context.select<ComplaintProvider?, int>((p) => p?.count ?? 0),
-            onTap: () async {
-              final shared = Provider.of<ComplaintProvider?>(context, listen: false);
-              await _push(const ComplaintsHubPage());
-              shared?.refreshCount();
-            },
-            icon: Icons.support_agent_rounded,
-            label: 'complaints_and_support'.tr,
-            keywords: 'help center support complaints مساعدة دعم شكاوى',
-          ),
-        ),
-      ),
-    ];
-    final advanced = <Widget>[
-      // every row wears an accent like the cards above (the owner, D-1928): study sky, talk grape, time sun, media pink
-      SdAccentRow(accent: AppAccent.sky, child: StudyProfileTile(onOpen: () => _push(const StudyProfilePage()))),
-      const SdAccentRow(accent: AppAccent.grape, child: ChatEntryTile()),
-      const SdAccentRow(accent: AppAccent.sun, child: CalendarEntryTile()),
-      SdAccentRow(accent: AppAccent.pink, child: RecordsSettingsTile(onOpen: () => _push(const RecordsPage()))),
-      const SdAccentRow(accent: AppAccent.sky, child: CloudDrivesSettingsEntry(rowOnly: true)),
+      MyRewardsTile(onOpen: () => _push(const MyRewardsPage())),
+      RecordsSettingsTile(onOpen: () => _push(const RecordsPage())),
+      const CloudDrivesSettingsEntry(rowOnly: true),
       if (examHubTeachesInAnyOrg(AppModeController.instance.liveEntries))
-        SdAccentRow(accent: AppAccent.mint, child: AppSettingsTile(
+        AppSettingsTile(
           featureKey: kExamHubFeatureKey,
           icon: Icons.fact_check_rounded,
           label: t('الاختبارات', 'Exams'),
           subtitle: t('أنشئ وصحّح وانشر النتائج من مكان واحد', 'Create, correct and publish results in one place'),
           onTap: () => _push(deferredExamHub()),
-        )),
-      ParentComponent(
-        featureKey: 'profile.settings',
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const SdAccentRow(accent: AppAccent.grape, child: AppLanguageTile()),
-          SdAccentRow(accent: AppAccent.grape, child: AppSettingsTile(
-            featureKey: 'profile.dark_mode',
-            icon: Icons.dark_mode_outlined,
-            label: 'dark_mode'.tr,
-            trailing: AppSwitch(value: p.darkMode, onChanged: (b) async => p.changeMode(b), semanticLabel: 'dark_mode'.tr),
-          )),
-          const SdAccentRow(accent: AppAccent.sun, child: AppAssistantOpenTile()),
-          const SdAccentRow(accent: AppAccent.sun, child: AppAssistantBubbleTile()),
-          if (GetAppTile.available) const SdAccentRow(accent: AppAccent.mint, child: GetAppTile()),
-        ]),
-      ),
-      const SdAccentRow(accent: AppAccent.sky, child: PersonalAccountTile()),
-      const SdAccentRow(accent: AppAccent.sky, child: SwitchAccountTile()),
-      ParentComponent(
-        featureKey: 'profile.help_group',
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SdAccentRow(accent: AppAccent.sun, child: AppSettingsTile(
-            featureKey: 'profile.app_assistant',
-            icon: Icons.question_answer_outlined,
-            label: 'app_assistant'.tr,
-            onTap: () => _push(const RagChatScreen(app: true)),
-          )),
-          SdAccentRow(accent: AppAccent.mint, child: AppSettingsTile(
-            featureKey: 'profile.data_export',
-            icon: Icons.inventory_2_outlined,
-            label: dataExportEntryLabel(),
-            onTap: () => _push(const DataExportPage()),
-          )),
-          const SdAccentRow(accent: AppAccent.mint, child: CertVerifyEntryTile()),
-          SdAccentRow(accent: AppAccent.grape, child: AppSettingsTile(
-            featureKey: 'profile.terms',
-            icon: Icons.gavel_rounded,
-            label: 'terms_of_service'.tr,
-            onTap: () => _push(const TermsScreen()),
-          )),
-          SdAccentRow(accent: AppAccent.grape, child: AppSettingsTile(
-            featureKey: 'profile.privacy',
-            icon: Icons.privacy_tip_outlined,
-            label: 'privacy_policy'.tr,
-            onTap: () => _push(const TermsScreen(privacy: true)),
-          )),
-          SdAccentRow(accent: AppAccent.sky, child: AppSettingsTile(
-            featureKey: 'profile.about',
-            icon: Icons.info_outline_rounded,
-            label: 'about'.tr,
-            onTap: () => _push(ChangeNotifierProvider(create: (_) => AboutTermsProvider(), child: AboutScreen())),
-          )),
-        ]),
+        ),
+    ];
+    final talk = <Widget>[
+      const ChatEntryTile(),
+      const CalendarEntryTile(),
+      AppSettingsTile(
+        featureKey: 'profile.parent_link',
+        icon: Icons.link_rounded,
+        label: 'sd_profile_parent_link'.tr,
+        onTap: () => _push(const StudentLinkCodeScreen()),
       ),
     ];
+    final prefs = <Widget>[
+      AppSettingsTile(
+        featureKey: 'profile.notifications',
+        icon: Icons.notifications_none_rounded,
+        label: 'notifications'.tr,
+        subtitle: 'sd_profile_notifications_sub'.tr,
+        trailing: AppSwitch(value: p.notificationsEnabled, onChanged: p.toggleNotifications, semanticLabel: 'notifications'.tr),
+      ),
+      // V5 E4c: "Reminders to come back and play" (kill switch engage.nudges hides the row)
+      const EngagementNudgesTile(),
+      const AppLanguageTile(),
+      AppSettingsTile(
+        featureKey: 'profile.dark_mode',
+        icon: Icons.dark_mode_outlined,
+        label: 'dark_mode'.tr,
+        trailing: AppSwitch(value: p.darkMode, onChanged: (b) async => p.changeMode(b), semanticLabel: 'dark_mode'.tr),
+      ),
+      const DisplaySettingsTile(),
+      const AppAssistantOpenTile(),
+      const AppAssistantBubbleTile(),
+      if (GetAppTile.available) const GetAppTile(),
+    ];
+    final security = <Widget>[
+      AppSettingsTile(
+        featureKey: 'profile.change_password',
+        icon: Icons.verified_user_outlined,
+        label: 'change_password'.tr,
+        onTap: () => _push(const ChangePasswordScreen()),
+      ),
+      const MfaSettingsEntry(rowsOnly: true),
+      const PersonalAccountTile(),
+      const SwitchAccountTile(),
+    ];
+    final help = <Widget>[
+      AppSettingsTile(
+        featureKey: 'profile.help_center',
+        badge: context.select<ComplaintProvider?, int>((p) => p?.count ?? 0),
+        onTap: () async {
+          final shared = Provider.of<ComplaintProvider?>(context, listen: false);
+          await _push(const ComplaintsHubPage());
+          shared?.refreshCount();
+        },
+        icon: Icons.support_agent_rounded,
+        label: 'complaints_and_support'.tr,
+        keywords: 'help center support complaints مساعدة دعم شكاوى',
+      ),
+      AppSettingsTile(
+        featureKey: 'profile.app_assistant',
+        icon: Icons.question_answer_outlined,
+        label: 'app_assistant'.tr,
+        onTap: () => _push(const RagChatScreen(app: true)),
+      ),
+      const CertVerifyEntryTile(),
+      AppSettingsTile(
+        featureKey: 'profile.data_export',
+        icon: Icons.inventory_2_outlined,
+        label: dataExportEntryLabel(),
+        onTap: () => _push(const DataExportPage()),
+      ),
+      AppSettingsTile(
+        featureKey: 'profile.terms',
+        icon: Icons.gavel_rounded,
+        label: 'terms_of_service'.tr,
+        onTap: () => _push(const TermsScreen()),
+      ),
+      AppSettingsTile(
+        featureKey: 'profile.privacy',
+        icon: Icons.privacy_tip_outlined,
+        label: 'privacy_policy'.tr,
+        onTap: () => _push(const TermsScreen(privacy: true)),
+      ),
+      AppSettingsTile(
+        featureKey: 'profile.about',
+        icon: Icons.info_outline_rounded,
+        label: 'about'.tr,
+        onTap: () => _push(ChangeNotifierProvider(create: (_) => AboutTermsProvider(), child: AboutScreen())),
+      ),
+    ];
+    final groups = <(int, Widget)>[
+      (
+        7,
+        SdMoreGroup(
+          id: 'learning',
+          title: 'stu_more_sec_learning'.tr,
+          subtitle: 'stu_more_sec_learning_sub'.tr,
+          icon: Icons.auto_stories_outlined,
+          accent: AppAccent.sky,
+          rows: learning,
+        )
+      ),
+      (
+        3,
+        SdMoreGroup(
+          id: 'talk',
+          title: 'stu_more_sec_talk'.tr,
+          subtitle: 'stu_more_sec_talk_sub'.tr,
+          icon: Icons.forum_outlined,
+          accent: AppAccent.grape,
+          rows: talk,
+        )
+      ),
+      if (!AppConfig.disableList.contains('profile.settings'))
+        (
+          8,
+          ParentComponent(
+            featureKey: 'profile.settings',
+            child: SdMoreGroup(
+              id: 'prefs',
+              title: 'stu_more_sec_prefs'.tr,
+              subtitle: 'stu_more_sec_prefs_sub'.tr,
+              icon: Icons.tune_rounded,
+              accent: AppAccent.sun,
+              rows: prefs,
+            ),
+          )
+        ),
+      (
+        4,
+        SdMoreGroup(
+          id: 'security',
+          title: 'stu_more_sec_security'.tr,
+          subtitle: 'stu_more_sec_security_sub'.tr,
+          icon: Icons.shield_outlined,
+          accent: AppAccent.mint,
+          rows: security,
+        )
+      ),
+      if (!AppConfig.disableList.contains('profile.help_group'))
+        (
+          7,
+          ParentComponent(
+            featureKey: 'profile.help_group',
+            child: SdMoreGroup(
+              id: 'help',
+              title: 'stu_more_sec_help'.tr,
+              subtitle: 'stu_more_sec_help_sub'.tr,
+              icon: Icons.help_outline_rounded,
+              accent: AppAccent.pink,
+              rows: help,
+            ),
+          )
+        ),
+    ];
+    // the hero's quick figures (wide screens only), all from memory: no request of their own
+    final home = MeHomeService.instance.home;
+    final streak = studentStreakDays(home);
+    final stats = <AppHeroStat>[
+      if (home != null)
+        AppHeroStat(
+          icon: Icons.menu_book_outlined,
+          value: '${home.coursesProgress.length}',
+          label: 'sa_stat_courses'.tr,
+          onTap: () => AppNavigator.requestedTab.value = 'my_courses',
+        ),
+      if (streak != null)
+        AppHeroStat(icon: Icons.local_fire_department_outlined, value: '$streak', label: 'sa_stat_streak'.tr),
+      if (!kIsWeb && !AppConfig.disableList.contains('profile.downloads'))
+        AppHeroStat(
+          icon: Icons.download_rounded,
+          value: '${OfflineVideoService.instance.downloadedIds.value.length}',
+          label: 'stu_more_stat_downloads'.tr,
+          onTap: () => _push(const DownloadsScreen()),
+        ),
+    ];
+    // the join-your-university card (it left the home), under the same kill switch
+    Widget? orgCard;
+    var orgProminent = false;
+    if (_orgs != null) {
+      final orgs = _orgs!;
+      final o = orgMoreOf(loaded: orgs.loaded, mine: orgs.mine, seed: AppModeController.instance.liveEntries);
+      orgProminent = o.state == OrgMoreState.none;
+      orgCard = ParentComponent(
+        featureKey: 'student_home.org',
+        child: OrgMoreCard(
+          state: o.state,
+          orgName: o.org == null ? null : OrgSession.nameOf(o.org!),
+          orgIcon: o.org == null ? null : orgTypeIcons[o.org!['type']],
+          orgCount: o.count,
+          onTap: () => o.state == OrgMoreState.none && orgs.loaded
+              ? openOrgJoin(context, onDone: orgs.loadMine)
+              : _push(deferredOrgMemberships()).then((_) => orgs.loadMine()),
+        ),
+      );
+    }
     // Stu2Profile: two quiet pill buttons under the cards (sign out, delete the account), centred
     final exits = <Widget>[
       if (logout != null)
@@ -931,13 +1032,13 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
       child: BasePage(
         key: const ValueKey('profile'),
         enableFooterWidget: false,
-        appBar: context.showSidebar ? AppHeader(title: 'sd_profile_title'.tr, showBack: Navigator.of(context).canPop()) : null,
+        appBar: context.showSidebar ? AppHeader(title: 'stu_more_title'.tr, showBack: Navigator.of(context).canPop()) : null,
         child: StudentProfileView(
-          hero: StudentProfileHero(name: p.name, username: p.username, onEdit: editAccount),
+          hero: StudentProfileHero(name: p.name, username: p.username, role: appRoleLabel('student'), stats: stats, onEdit: editAccount),
           shortcuts: shortcuts,
-          menuA: menuA,
-          menuB: menuB,
-          advanced: advanced,
+          org: orgCard,
+          orgProminent: orgProminent,
+          groups: groups,
           exits: exits,
           extra: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             // V5 B3: the course books shelf (hidden while empty)
