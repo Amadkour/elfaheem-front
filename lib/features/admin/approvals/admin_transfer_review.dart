@@ -14,24 +14,25 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
-import 'package:flutter_education_app/design/master_detail/entity_chip.dart' show EntityGuardedChip;
-import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdAgo;
+import 'package:flutter_education_app/design/master_detail/entity_navigator.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart';
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_provider.dart';
 import 'package:flutter_education_app/utils/widget/swipe_request_card.dart' show SwipeRequestCard, showRequestSnack;
 import 'package:provider/provider.dart';
 
-import '../adm_kit.dart' show AdmPage;
-import '../sup/sup_kit.dart' show SupHeroButton, SupPage;
+import '../adm_hub.dart';
+import '../adm_kit.dart';
+import '../sup/sup_kit.dart' show SupHeroButton;
 import '../sup/sup_parts_e.dart' show SupCardHead;
 import '../sup/sup_parts_k.dart';
 
-/// "450.00 SAR".
-String _money(double v, String currency) => '${v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2)} $currency';
+/// "450 EGP", in the app's digits.
+String _money(double v, String currency) => appMoney(v, currencySymbolFor(currency), decimals: v.truncateToDouble() == v ? 0 : 2);
 
 /// The review of the transfers waiting (see the file header). Reads the app-wide [TeacherTransfersProvider].
 class AdminTransferReview extends StatefulWidget {
@@ -43,6 +44,17 @@ class AdminTransferReview extends StatefulWidget {
 
 class _AdminTransferReviewState extends State<AdminTransferReview> {
   int _at = 0;
+
+  /// The approval rate and the review time (optional, see adm_hub.dart).
+  AdmHubData? _hub;
+
+  @override
+  void initState() {
+    super.initState();
+    AdmHubData.fetch('approvals').then((d) {
+      if (mounted && d != null) setState(() => _hub = d);
+    });
+  }
 
   static List<String> get _reasons => [
         'transfer_reason_unclear_receipt'.tr,
@@ -101,13 +113,13 @@ class _AdminTransferReviewState extends State<AdminTransferReview> {
     } else if (failed) {
       body = AppErrorState(message: p.errorMessage, onRetry: p.load);
     } else if (x == null) {
-      body = AppEmpty(icon: Icons.task_alt_rounded, title: 'no_pending_requests'.tr);
+      body = AppCard(child: AppEmpty(icon: Icons.task_alt_rounded, title: 'no_pending_requests'.tr));
     } else if (wide) {
       body = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(flex: 3, child: _ReceiptCard(x: x)),
-        AppSpace.gapMd,
-        Expanded(
-          flex: 2,
+        Expanded(child: _ReceiptCard(x: x)),
+        const SizedBox(width: AdmSplit.gap),
+        SizedBox(
+          width: AppWidth.strip,
           child: _StudentCard(
             x: x,
             busy: p.isProcessing(x.paymentId),
@@ -127,7 +139,7 @@ class _AdminTransferReviewState extends State<AdminTransferReview> {
         onRemoved: () => p.removeItem(x.paymentId),
         builder: (context, ctl) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _ReceiptCard(x: x),
-          AppSpace.gapMd,
+          const SizedBox(height: AdmSplit.gap),
           _StudentCard(x: x, busy: ctl.busy, onApprove: ctl.approve, onReject: ctl.reject),
         ]),
       );
@@ -135,13 +147,14 @@ class _AdminTransferReviewState extends State<AdminTransferReview> {
 
     final c = context.colors;
     final counter = Container(
-      constraints: const BoxConstraints(minHeight: AppTouch.min),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+      height: AppDashSize.glyph - AppSpace.xs,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
       alignment: Alignment.center,
       decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.pill)),
-      child: Text('a2k_tr_of'.tr.replaceAll('{i}', '${at + 1}').replaceAll('{n}', '$n'),
+      child: Text('a2k_tr_of'.tr.replaceAll('{i}', appNumber(at + 1)).replaceAll('{n}', appNumber(n)),
           maxLines: 1, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
     );
+    final rate = _hub?.figure('transfers_approval_rate'), minutes = _hub?.figure('transfers_review_minutes');
     return AdmPage(
       kicker: 'a2k_tr_kicker'.tr,
       title: 'a2k_tr_title'.tr,
@@ -150,23 +163,22 @@ class _AdminTransferReviewState extends State<AdminTransferReview> {
           : 'a2k_tr_headline'.tr.replaceAll('{name}', x.studentName).replaceAll('{amount}', _money(x.amount, x.currency)),
       subtitle: 'a2k_tr_line'.tr,
       onRefresh: p.load,
-      width: AppWidth.wide,
+      width: AppWidth.full,
+      ride: true,
       actions: n < 2
           ? const []
           : [
-              SupHeroButton(label: 'a2k_prev'.tr, icon: Icons.arrow_back_rounded, onTap: at > 0 ? () => setState(() => _at = at - 1) : null),
+              SupHeroButton(label: 'a2k_prev'.tr, icon: Icons.chevron_left_rounded, onTap: at > 0 ? () => setState(() => _at = at - 1) : null),
               counter,
-              SupHeroButton(label: 'a2k_next'.tr, icon: Icons.arrow_forward_rounded, onTap: at < n - 1 ? () => setState(() => _at = at + 1) : null),
+              SupHeroButton(label: 'a2k_next'.tr, icon: Icons.chevron_right_rounded, onTap: at < n - 1 ? () => setState(() => _at = at + 1) : null),
             ],
       stats: [
-        if (p.hasLoaded) AppHeroStat(value: '${p.total > n ? p.total : n}', label: 't1_hm_tr_waiting'.tr),
+        if (p.hasLoaded) AppHeroStat(value: appNumber(p.total > n ? p.total : n), label: 't1_hm_tr_waiting'.tr),
         if (p.hasLoaded && n > 0 && currencies.length == 1) AppHeroStat(value: _money(total, currencies.first), label: 't1_hm_tr_total'.tr),
-        if (x != null) AppHeroStat(value: mdAgo(x.submittedAt.toUtc()), label: 'a2k_tr_sent'.tr),
+        if (rate != null) AppHeroStat(value: appPercent(rate), label: 'ad6_approval_rate'.tr),
+        if (minutes != null) AppHeroStat(value: admDuration(minutes), label: 'ad6_review_time'.tr),
       ],
-      body: ListView(padding: SupPage.bodyPadding(context), children: [
-        if (!wide && x != null) ...[const _SwipeHint(), AppSpace.gapSm],
-        body,
-      ]),
+      body: AdmSplit(children: (_, _) => [if (!wide && x != null) const _SwipeHint(), body]),
     );
   }
 }
@@ -178,15 +190,19 @@ class _SwipeHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppType.meta(context);
-    return Row(children: [
+    final set = AppAreaScope.of(context);
+    final style = AppType.meta(context).copyWith(color: set.ink, fontWeight: FontWeight.w600);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+      decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      child: Row(children: [
       Icon(Icons.arrow_back_rounded, size: AppIconSize.sm, color: style.color),
       const SizedBox(width: AppSpace.xxs),
       Expanded(child: Text('a2k_tr_swipe_reject'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
       Expanded(child: Text('a2k_tr_swipe_approve'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: style)),
       const SizedBox(width: AppSpace.xxs),
       Icon(Icons.arrow_forward_rounded, size: AppIconSize.sm, color: style.color),
-    ]);
+    ]));
   }
 }
 
@@ -199,16 +215,14 @@ class _ReceiptCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = x.proofImageUrl;
-    Widget tool(IconData icon, String tip, VoidCallback? onTap) => AppIconButton(icon: icon, tooltip: tip, onPressed: onTap);
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         SupCardHead(
           'a2k_tr_receipt'.tr,
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            tool(Icons.zoom_in_rounded, 'a2k_zoom'.tr,
-                url.isEmpty ? null : () => showSupReceipt(context, url: url, subtitle: '${x.studentName}، ${x.transferReference ?? '#${x.paymentId}'}')),
-            AppSpace.gapXs,
-            tool(Icons.link_rounded, 'a2k_open_browser'.tr, url.isEmpty ? null : () => openExternalLink(url, webOnlyWindowName: '_blank')),
+            AdmSquare(icon: Icons.zoom_in_rounded, label: 'a2k_zoom'.tr,
+                onTap: url.isEmpty ? null : () => showSupReceipt(context, url: url, subtitle: '${x.studentName}، ${x.transferReference ?? '#${x.paymentId}'}')),
+            AdmSquare(icon: Icons.link_rounded, label: 'a2k_open_browser'.tr, onTap: url.isEmpty ? null : () => openExternalLink(url, webOnlyWindowName: '_blank')),
           ]),
         ),
         SupReceiptCanvas(url: url),
@@ -225,6 +239,15 @@ class _StudentCard extends StatelessWidget {
   final bool busy;
   final Future<void> Function() onApprove, onReject;
 
+  /// A name that opens its person or course.
+  Widget _open(BuildContext context, EntityRef ref, TextStyle style) => Semantics(
+        link: true,
+        child: InkWell(
+          onTap: () => EntityNavigator.open(context, ref),
+          child: Text(ref.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -238,66 +261,70 @@ class _StudentCard extends StatelessWidget {
       if (f != null && f.gatewayFee > 0) ('a2k_tr_gateway_fee'.tr, _money(f.gatewayFee, cur)),
       ('a2k_tr_due'.tr, _money(x.amount, cur)),
     ];
-    return AppCard(
+    final who = AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          AppAvatar(name: x.studentName, size: AppTouch.min),
+          AdmAvatar(name: x.studentName, seed: x.studentId, size: AppDashSize.ringSm),
           AppSpace.gapSm,
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              // D-290: a teacher and an admin both read this queue, so the server says per mention whether it opens
-              EntityGuardedChip(EntityRef(EntityKind.student, x.studentId, label: x.studentName), maxWidth: AppWidth.chip),
+              _open(context, EntityRef(EntityKind.student, x.studentId, label: x.studentName), AppType.bodyStrong(context)),
               if ((x.studentPhone ?? '').isNotEmpty)
-                Text(x.studentPhone!, textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                Text(appDigits(x.studentPhone!), textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             ]),
           ),
           AppSpace.gapXs,
-          AppStatusBadge(label: 'pl_status_pending'.tr, tone: AppTone.warning, dense: true),
+          AppStatusBadge(label: 'ad6_waiting'.tr, tone: AppTone.warning, dense: true),
         ]),
         AppSpace.gapMd,
         supFactGrid([
           SupFact(
             label: 'a2k_tr_course'.tr,
             value: x.courseName,
-            child: EntityGuardedChip(EntityRef(EntityKind.course, x.courseId, label: x.courseName), maxWidth: AppWidth.chip),
+            child: _open(context, EntityRef(EntityKind.course, x.courseId, label: x.courseName), AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
           ),
           SupFact(label: 'plan_label'.tr, value: x.plan == null ? '' : PlanKeys.titleKey(x.plan!).tr),
           SupFact(label: 'payment_method_title'.tr, value: x.isBankTransfer ? 'transfer_bank_title'.tr : 'transfer_instapay_title'.tr),
           SupFact(label: 'reference_number'.tr, value: x.transferReference ?? '', ltr: true),
           SupFact(label: 'sender_name_label'.tr, value: x.senderName),
-          SupFact(label: 'sender_phone_short'.tr, value: x.senderPhone ?? '', ltr: true),
+          SupFact(label: 'sender_phone_short'.tr, value: appDigits(x.senderPhone ?? ''), ltr: true),
         ]),
         AppSpace.gapMd,
         SupPriceRows(rows: rows),
-        AppSpace.gapLg,
-        Row(children: [
-          Expanded(
-            child: AppButton.danger(
-              key: const ValueKey('transfer_review.reject'),
-              label: 'pl_reject'.tr,
-              icon: Icons.close_rounded,
-              dangerOutline: true,
-              expand: true,
-              onPressed: busy ? null : onReject,
-            ),
-          ),
+        if (f != null && (f.total - x.amount).abs() < .01) ...[
           AppSpace.gapSm,
-          Expanded(
-            flex: 2,
-            child: AppButton.primary(
-              key: const ValueKey('transfer_review.approve'),
-              label: 'a2k_tr_approve'.tr,
-              icon: Icons.check_rounded,
-              busy: busy,
-              expand: true,
-              onPressed: busy ? null : onApprove,
-            ),
-          ),
-        ]),
-        AppSpace.gapSm,
-        Text('a2k_tr_approve_note'.tr, textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: c.textMedium)),
+          AdmNoticeBanner(icon: Icons.check_rounded, text: 'ad6_receipt_matches'.tr, tone: c.kit.ok),
+        ],
       ]),
     );
+    final decision = AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        AppButton.primary(
+          key: const ValueKey('transfer_review.approve'),
+          label: 'ad6_approve_student'.tr,
+          icon: Icons.check_rounded,
+          busy: busy,
+          expand: true,
+          onPressed: busy ? null : onApprove,
+        ),
+        AppSpace.gapSm,
+        AppButton.danger(
+          key: const ValueKey('transfer_review.reject'),
+          label: 'ad6_reject_with_reason'.tr,
+          icon: Icons.close_rounded,
+          dangerOutline: true,
+          expand: true,
+          onPressed: busy ? null : onReject,
+        ),
+        AppSpace.gapSm,
+        Text('ad6_decision_note'.tr, textAlign: TextAlign.center, style: AppType.meta(context)),
+      ]),
+    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      who,
+      const SizedBox(height: AdmSplit.gap),
+      decision,
+    ]);
   }
 }
 

@@ -17,13 +17,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/utils/live_events.dart';
 import 'package:provider/provider.dart';
 
-import '../adm_kit.dart' show admRole;
+import '../adm_kit.dart';
 import '../approvals/admin_approvals_inbox.dart' show admAgeText;
 import '../cfg_common.dart';
 import '../sup/sup_kit.dart';
@@ -86,9 +87,9 @@ String publishAvgText(double? hours) {
   if (hours == null) return '–';
   if (hours < 24) {
     final h = hours < 1 ? 1 : hours.round();
-    return countText(h, ar1: 'ساعة', ar2: 'ساعتين', arFew: '{n} ساعات', arMany: '{n} ساعة', en1: '1 hour', en: '{n} hours');
+    return countText(h, ar1: 'ساعة', ar2: 'ساعتان', arFew: '{n} ساعات', arMany: '{n} ساعة', en1: '1 hour', en: '{n} hours');
   }
-  return countText((hours / 24).round(), ar1: 'يوم', ar2: 'يومين', arFew: '{n} أيام', arMany: '{n} يوم', en1: '1 day', en: '{n} days');
+  return countText((hours / 24).round(), ar1: 'يوم', ar2: 'يومان', arFew: '{n} أيام', arMany: '{n} يومًا', en1: '1 day', en: '{n} days');
 }
 
 /// One course of the queue: cover glyph, name, teacher, age, the reason when rejected, and the two decisions while
@@ -238,6 +239,17 @@ class _AdminPublishQueuePageState extends State<AdminPublishQueuePage> {
     }
   }
 
+  List<String> get _labels => ['ow_pq_tab_waiting'.tr, 'ow_pq_tab_approved'.tr, 'ow_pq_tab_rejected'.tr];
+
+  void _pick(int i) {
+    if (i == _tab) return;
+    setState(() {
+      _tab = i;
+      _page = null;
+    });
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = _page;
@@ -259,18 +271,15 @@ class _AdminPublishQueuePageState extends State<AdminPublishQueuePage> {
         : null;
     final children = <Widget>[
       // while the review is off the switch leads (it is the only thing to do here); once on, it waits at the end
-      if (setting != null && _required == false) ...[setting, AppSpace.gapMd],
-      if (_required == false && _tab == 0) ...[
-        AppCard(child: Text('ow_pq_off_line'.tr, style: AppType.meta(context))),
-        AppSpace.gapMd,
-      ],
+      if (_tab != 0) AdmStatusTag(label: _labels[_tab], onClear: () => _pick(0)),
+      if (setting != null && _required == false) setting,
+      if (_required == false && _tab == 0) AppCard(child: Text('ow_pq_off_line'.tr, style: AppType.meta(context))),
       if (p == null)
         const AppListSkeleton(withAvatar: false)
       else if (p.items.isEmpty)
-        AppEmpty(icon: Icons.fact_check_outlined, title: 'ow_pq_empty'.tr, message: 'ow_pq_empty_d'.tr)
+        AppCard(child: AppEmpty(icon: Icons.fact_check_outlined, title: 'ow_pq_empty'.tr, message: 'ow_pq_empty_d'.tr))
       else
-        for (var i = 0; i < p.items.length; i++) ...[
-          if (i > 0) _tab == 0 ? AppSpace.gapXl : AppSpace.gapSm,
+        for (var i = 0; i < p.items.length; i++)
           if (_tab == 0 && p.items[i].status == 'pending_review')
             PublishReviewBlock(
               key: ValueKey('publish_queue.block.${p.items[i].courseId}'),
@@ -288,8 +297,7 @@ class _AdminPublishQueuePageState extends State<AdminPublishQueuePage> {
               onApprove: () => _decide(p.items[i], true),
               onReject: () => _decide(p.items[i], false),
             ),
-        ],
-      if (setting != null && _required == true) ...[AppSpace.gapXl, setting],
+      if (setting != null && _required == true) setting,
     ];
     final st = p?.stats;
     return SupPage(
@@ -312,31 +320,19 @@ class _AdminPublishQueuePageState extends State<AdminPublishQueuePage> {
       stats: st == null
           ? const []
           : [
-              AppHeroStat(value: '${st.pending}', label: 'v8q_st_pending'.tr),
-              AppHeroStat(value: '${st.approvedMonth}', label: 'v8q_st_month'.tr),
-              AppHeroStat(value: '${st.rejected}', label: 'v8q_st_back'.tr),
+              AppHeroStat(value: appNumber(st.pending), label: 'v8q_st_pending'.tr),
+              AppHeroStat(value: appNumber(st.approvedMonth), label: 'v8q_st_month'.tr),
+              AppHeroStat(value: appNumber(st.rejected), label: 'v8q_st_back'.tr),
               AppHeroStat(value: publishAvgText(st.avgReviewHours), label: 'v8q_st_avg'.tr),
             ],
-      tabs: [
-        AppTabItem('ow_pq_tab_waiting'.tr, count: waiting),
-        AppTabItem('ow_pq_tab_approved'.tr),
-        AppTabItem('ow_pq_tab_rejected'.tr),
-      ],
-      tab: _tab,
-      onTab: (i) {
-        if (i == _tab) return;
-        setState(() {
-          _tab = i;
-          _page = null;
-        });
-        _load();
-      },
+      ride: true,
+      actions: [AdmStatusMenu(labels: _labels, index: _tab, onChanged: _pick)],
       onRefresh: _load,
       helpPageId: 'admin.users',
-      width: AppWidth.content,
+      width: AppWidth.full,
       body: _error != null && p == null
           ? cfgErrorState(_error, onRetry: _load)
-          : ListView(padding: SupPage.bodyPadding(context), children: children),
+          : AdmSplit(children: (_, _) => children),
     );
   }
 }

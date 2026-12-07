@@ -11,13 +11,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/stu_home_tokens.dart' show StuHome;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart' show roadmapLevelLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
 
-import '../approvals/admin_approvals_inbox.dart' show admAgeText;
-import '../sup/sup_parts_k.dart' show SupFact, supFactGrid;
+import '../adm_kit.dart';
+import '../approvals/admin_request.dart' show admAgeText;
+import '../sup/sup_parts_k.dart' show supFactGrid;
 import 'gov_api.dart';
 
 /// "Sent 2 days ago" / "أرسلها قبل يومين".
@@ -31,35 +34,9 @@ String _planLabel(String plan) => switch (plan) {
 
 String _lessonsLine(PublishItem it) {
   final total = countText(it.lessonsTotal,
-      ar1: 'درس واحد', ar2: 'درسين', arFew: '{n} دروس', arMany: '{n} درس', en1: '1 lesson', en: '{n} lessons');
+      ar1: 'درس واحد', ar2: 'درسان', arFew: '{n} دروس', arMany: '{n} درسًا', en1: '1 lesson', en: '{n} lessons');
   if (it.lessonsLive == 0) return total;
-  return '$total، ${countText(it.lessonsLive, ar1: 'مباشرة واحدة', ar2: 'مباشرتين', arFew: '{n} مباشرة', arMany: '{n} مباشرة', en1: '1 live', en: '{n} live')}';
-}
-
-/// The course's cover: the image when there is one, else a tinted tile with the book glyph.
-class PublishCover extends StatelessWidget {
-  const PublishCover({super.key, this.url, this.size = AppDashSize.ring});
-
-  final String? url;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = context.colors.kit.accent(AppAccent.mint);
-    final glyph = Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: k.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
-      child: Icon(Icons.menu_book_rounded, size: AppIconSize.xl, color: k.ink),
-    );
-    if (url == null) return ExcludeSemantics(child: glyph);
-    return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.tile),
-        child: Image.network(url!, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => glyph),
-      ),
-    );
-  }
+  return '$total، ${countText(it.lessonsLive, ar1: 'مباشرة واحدة', ar2: 'مباشرتان', arFew: '{n} مباشرة', arMany: '{n} مباشرة', en1: '1 live', en: '{n} live')}';
 }
 
 /// One lesson row: the kind's glyph (play = recorded, calendar = live), the name, and "recorded, 24 min" /
@@ -81,26 +58,52 @@ class PublishLessonRow extends StatelessWidget {
         : [
             'v8q_recorded'.tr,
             if ((lesson.minutes ?? 0) > 0)
-              countText(lesson.minutes!, ar1: 'دقيقة', ar2: 'دقيقتين', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 min', en: '{n} min'),
+              countText(lesson.minutes!, ar1: 'دقيقة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 min', en: '{n} min'),
           ].join('، ');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       child: Row(children: [
         Container(
-          width: AppTouch.min,
-          height: AppTouch.min,
-          decoration: BoxDecoration(color: k.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
-          child: Icon(lesson.live ? Icons.event_rounded : Icons.play_arrow_rounded, size: AppIconSize.md, color: k.ink),
+          width: AppSpace.xl - AppSpace.hair,
+          height: AppSpace.xl - AppSpace.hair,
+          decoration: BoxDecoration(color: k.tint, borderRadius: BorderRadius.circular(AppRadius.chip)),
+          child: Icon(lesson.live ? Icons.event_rounded : Icons.play_arrow_rounded, size: AppIconSize.sm, color: k.ink),
         ),
         AppSpace.gapSm,
-        Expanded(
-          child: Text(lesson.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textDark)),
-        ),
+        Expanded(child: Text(lesson.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
         AppSpace.gapSm,
-        Flexible(child: Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: AppType.meta(context))),
+        Expanded(child: Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: AppType.meta(context))),
       ]),
     );
   }
+}
+
+/// A dashed hairline between two lines of a list.
+class _DashedLine extends StatelessWidget {
+  const _DashedLine();
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: const Size.fromHeight(AppBorder.hairline), painter: _DashedLinePainter(context.colors.kit.line));
+}
+
+class _DashedLinePainter extends CustomPainter {
+  const _DashedLinePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = AppBorder.hairline;
+    for (var x = 0.0; x < size.width; x += AppSpace.xs) {
+      canvas.drawLine(Offset(x, 0), Offset((x + AppSpace.xxs).clamp(0, size.width), 0), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedLinePainter old) => old.color != color;
 }
 
 /// The waiting course as the students will see it.
@@ -126,11 +129,11 @@ class PublishCourseCard extends StatelessWidget {
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          PublishCover(url: item.imageUrl),
-          AppSpace.gapMd,
+          AdmBook(seed: item.courseId, url: item.imageUrl, height: AppDashSize.ring + AppSpace.sm),
+          const SizedBox(width: StuHome.cardInnerGap),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(item.name, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.headline(context).copyWith(color: c.textDark)),
+              Text(item.name, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.headline(context).copyWith(color: c.textDark, fontSize: AppType.section(context).fontSize! + AppSpace.hair)),
               if (who.isNotEmpty) ...[
                 const SizedBox(height: AppSpace.xxs),
                 Text(who, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
@@ -144,11 +147,9 @@ class PublishCourseCard extends StatelessWidget {
           AppSpace.gapMd,
           Text(item.description, maxLines: 6, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textDark)),
         ],
-        AppSpace.gapMd,
-        Row(children: [
-          Expanded(child: Text('v8q_lessons'.tr, style: AppType.section(context).copyWith(color: c.textDark))),
-          Text(_lessonsLine(item), style: AppType.meta(context)),
-        ]),
+        AppSpace.gapSm,
+        AdmSecHeading(title: 'v8q_lessons'.tr, note: _lessonsLine(item)),
+        AppSpace.gapXs,
         if (item.lessons.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.xs),
@@ -156,18 +157,18 @@ class PublishCourseCard extends StatelessWidget {
           )
         else
           for (var i = 0; i < item.lessons.length; i++) ...[
-            if (i > 0) Divider(height: AppSpace.xxs, thickness: AppBorder.hairline, color: c.kit.line),
+            if (i > 0) const _DashedLine(),
             PublishLessonRow(lesson: item.lessons[i]),
           ],
         if (item.lessonsTotal > item.lessons.length)
           Text(
               countText(item.lessonsTotal - item.lessons.length,
-                  ar1: 'ودرس تاني', ar2: 'ودرسين كمان', arFew: 'و{n} دروس كمان', arMany: 'و{n} درس كمان', en1: 'and 1 more lesson', en: 'and {n} more lessons'),
+                  ar1: 'ودرس آخر', ar2: 'ودرسان آخران', arFew: 'و{n} دروس أخرى', arMany: 'و{n} درسًا آخر', en1: 'and 1 more lesson', en: 'and {n} more lessons'),
               style: AppType.meta(context)),
         if (item.prices.isNotEmpty) ...[
           AppSpace.gapMd,
           supFactGrid([
-            for (final p in item.prices) SupFact(label: _planLabel(p.plan), value: coursePriceLabel(currency, p.price)),
+            for (final p in item.prices) AdmFact(label: _planLabel(p.plan), value: appDigits(coursePriceLabel(currency, p.price))),
           ], perRow: 3),
         ],
       ]),
@@ -192,17 +193,17 @@ List<PublishCheck> publishChecks(PublishItem item) {
         'v8q_ck_desc'.tr,
         chars == 0
             ? 'v8q_ck_missing'.tr
-            : countText(chars, ar1: 'حرف واحد', ar2: 'حرفين', arFew: '{n} حروف', arMany: '{n} حرف', en1: '1 character', en: '{n} characters'),
+            : countText(chars, ar1: 'حرف واحد', ar2: 'حرفان', arFew: '{n} أحرف', arMany: '{n} حرفًا', en1: '1 character', en: '{n} characters'),
         chars >= 80),
     PublishCheck(
         'v8q_lessons'.tr,
-        countText(item.lessonsTotal, ar1: 'درس واحد', ar2: 'درسين', arFew: '{n} دروس', arMany: '{n} درس', en1: '1 lesson', en: '{n} lessons'),
+        countText(item.lessonsTotal, ar1: 'درس واحد', ar2: 'درسان', arFew: '{n} دروس', arMany: '{n} درسًا', en1: '1 lesson', en: '{n} lessons'),
         item.lessonsTotal > 0),
     PublishCheck(
         'v8q_ck_prices'.tr,
         item.prices.isEmpty
             ? 'free'.tr
-            : countText(item.prices.length, ar1: 'باقة واحدة', ar2: 'باقتين', arFew: '{n} باقات', arMany: '{n} باقة', en1: '1 plan', en: '{n} plans'),
+            : countText(item.prices.length, ar1: 'باقة واحدة', ar2: 'باقتان', arFew: '{n} باقات', arMany: '{n} باقة', en1: '1 plan', en: '{n} plans'),
         true),
     PublishCheck('v8q_ck_level'.tr, item.level == null ? 'v8q_ck_missing'.tr : roadmapLevelLabel(item.level), item.level != null),
     PublishCheck('v8q_ck_video'.tr, item.hasIntroVideo ? 'v8q_ck_there'.tr : 'v8q_ck_missing'.tr, item.hasIntroVideo),
@@ -225,14 +226,14 @@ class PublishChecklist extends StatelessWidget {
             child: Semantics(header: true, child: Text('v8q_checklist'.tr, style: AppType.section(context).copyWith(color: c.textDark))),
           ),
           AppStatusBadge(
-            label: 'v8q_of'.tr.replaceAll('{a}', '$done').replaceAll('{b}', '${checks.length}'),
-            tone: done == checks.length ? AppTone.success : AppTone.warning,
+            label: 'v8q_of'.tr.replaceAll('{a}', appNumber(done)).replaceAll('{b}', appNumber(checks.length)),
+            tone: done >= checks.length - 1 ? AppTone.success : AppTone.warning,
             dense: true,
           ),
         ]),
         AppSpace.gapSm,
         for (var i = 0; i < checks.length; i++) ...[
-          if (i > 0) Divider(height: AppSpace.xxs, thickness: AppBorder.hairline, color: c.kit.line),
+          if (i > 0) const _DashedLine(),
           _CheckRow(check: checks[i]),
         ],
       ]),
@@ -247,7 +248,6 @@ class _CheckRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final k = appKitTone(context, check.ok ? AppTone.success : AppTone.danger);
     return Semantics(
       label: '${check.label}: ${check.value}',
@@ -256,15 +256,15 @@ class _CheckRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
         child: Row(children: [
           Container(
-            width: AppIconSize.xl,
-            height: AppIconSize.xl,
+            width: AppSpace.lg + AppSpace.hair,
+            height: AppSpace.lg + AppSpace.hair,
             decoration: BoxDecoration(color: k.tint, shape: BoxShape.circle),
             child: Icon(check.ok ? Icons.check_rounded : Icons.close_rounded, size: AppIconSize.sm, color: k.ink),
           ),
           AppSpace.gapSm,
-          Expanded(child: Text(check.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textDark))),
+          Expanded(child: Text(check.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
           AppSpace.gapSm,
-          Flexible(child: Text(check.value, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: AppType.meta(context))),
+          Expanded(child: Text(check.value, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: AppType.meta(context))),
         ]),
       ),
     );
@@ -294,7 +294,6 @@ class _PublishDecisionState extends State<PublishDecision> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final ready = _note.text.trim().length >= 3;
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -307,23 +306,18 @@ class _PublishDecisionState extends State<PublishDecision> {
           onPressed: widget.busy ? null : widget.onApprove,
         ),
         AppSpace.gapMd,
-        Text('v8q_or_changes'.tr, style: AppType.section(context).copyWith(color: c.textDark)),
-        AppSpace.gapXs,
         AppField(
           key: const ValueKey('publish_queue.reason'),
           controller: _note,
-          label: 'ow_pq_reason'.tr,
+          label: 'v8q_or_changes'.tr,
           hint: 'v8q_changes_hint'.tr,
           maxLines: 3,
-          maxLength: 500,
           onChanged: (_) => setState(() {}),
         ),
         AppSpace.gapXs,
-        AppButton.danger(
+        AppButton.secondary(
           key: const ValueKey('publish_queue.reject'),
-          dangerOutline: true,
           label: 'v8q_send_back'.tr,
-          icon: Icons.undo_rounded,
           expand: true,
           onPressed: widget.busy || !ready ? null : () => widget.onReject(_note.text.trim()),
         ),
@@ -355,17 +349,17 @@ class PublishReviewBlock extends StatelessWidget {
     final course = PublishCourseCard(item: item, now: now);
     final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       PublishChecklist(checks: publishChecks(item)),
-      AppSpace.gapMd,
+      const SizedBox(height: AdmSplit.gap),
       PublishDecision(key: ValueKey('publish_queue.decision.${item.courseId}'), onApprove: onApprove, onReject: onReject, busy: busy),
     ]);
     return LayoutBuilder(builder: (context, box) {
-      if (box.maxWidth < AppWidth.reading.max) {
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [course, AppSpace.gapMd, side]);
+      if (box.maxWidth < AdmSplit.minWidth) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [course, const SizedBox(height: AdmSplit.gap), side]);
       }
       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(flex: 3, child: course),
-        AppSpace.gapMd,
-        Expanded(flex: 2, child: side),
+        Expanded(child: course),
+        const SizedBox(width: AdmSplit.gap),
+        SizedBox(width: AppWidth.strip, child: side),
       ]);
     });
   }
