@@ -88,7 +88,6 @@ class AuthGateLayout extends StatelessWidget {
         );
     const overlap = AppDashSize.avatar; // 72
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _GateBar(title: barTitle, line: barLine, back: back, onBack: onBack, gutter: gutter),
       Expanded(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -98,11 +97,14 @@ class AuthGateLayout extends StatelessWidget {
               overlap: overlap,
               hero: AppHeroSurface(
                 shapes: false,
-                child: Padding(
-                  padding: EdgeInsets.only(
-                      top: wide ? AppSpace.xl - AppSpace.hair : AppSpace.ml, bottom: overlap + (wide ? AppSpace.xl - AppSpace.xxs : AppSpace.md)),
-                  child: inner(_words(context, wide), gutter),
-                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  _GateBar(title: barTitle, line: barLine, back: back, onBack: onBack, gutter: gutter),
+                  Padding(
+                    padding: EdgeInsets.only(
+                        top: wide ? AppSpace.md : AppSpace.xs, bottom: overlap + (wide ? AppSpace.xl - AppSpace.xxs : AppSpace.md)),
+                    child: inner(_words(context, wide), gutter),
+                  ),
+                ]),
               ),
               body: inner(
                 AuthEntrance(
@@ -156,7 +158,7 @@ class AuthGateLayout extends StatelessWidget {
   }
 }
 
-/// The dark bar: it stays while the page scrolls.
+/// The bar's row, on the same field as the hero under it (one block, the owner's order).
 class _GateBar extends StatelessWidget {
   const _GateBar({required this.title, required this.line, required this.back, required this.onBack, required this.gutter});
 
@@ -169,14 +171,9 @@ class _GateBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final set = AppAreaScope.of(context);
     final wide = gateWide(context);
-    return Container(
+    return Padding(
       padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(c.heroGlass, set.heroEnd),
-        border: Border(bottom: BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline)),
-      ),
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
