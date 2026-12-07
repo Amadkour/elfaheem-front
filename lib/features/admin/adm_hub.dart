@@ -311,7 +311,7 @@ const admHubOrder = <String, List<String>>{
     'svc_pending_accounts', 'svc_datacenter', 'help_center', 'students',
   ],
   'learning': [
-    'categories', 'admin_quran', 'admin_games', 'admin_store', //
+    'categories', 'admin_quran', 'admin_games', 'ad6_st_title', 'admin_store', //
     'a1_help_admin', 'ow_pq_title', 'required_documents_title', 'admin_teacher_review',
   ],
   'support': ['help_center', 'ad6_sessions', 'ow_al_title', 'a1_device_requests', 'mfa', 'exs_center_title'],

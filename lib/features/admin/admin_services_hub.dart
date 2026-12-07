@@ -18,7 +18,6 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/features/profile/compalints/complaint_provider.dart';
-import 'package:flutter_education_app/features/profile/compalints/complaints_screen.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:provider/provider.dart';
 
@@ -67,6 +66,7 @@ import 'admin_parents_page.dart' show AdminParentsPage;
 import 'admin_parent_linking_page.dart';
 import 'admin_parent_requests_page.dart' show AdminParentRequestsPage;
 import 'approvals/admin_approvals_inbox.dart' show AdminApprovalsInboxPage;
+import 'approvals/admin_device_requests_page.dart';
 import 'governance/admin_roles_page.dart' show AdminRolesPage;
 import 'governance/audit_log_page.dart' show AdminAuditLogPage;
 import 'governance/gov_api.dart' show kAdminRolesKey, kAuditLogKey, kPublishQueueKey;
@@ -74,7 +74,6 @@ import 'governance/publish_queue_page.dart' show AdminPublishQueuePage;
 import 'governance/cert_queue_page.dart' show AdminCertificateQueuePage;
 import 'governance/gov_api.dart' show kCertQueueKey;
 import 'help/admin_help_page.dart' show AdminHelpPage;
-import 'package:flutter_education_app/features/profile/teacher/switch_device_requests/teacher_device_requests_screen.dart' show TeacherDeviceRequestsScreen;
 import 'admin_recents.dart';
 import 'admin_users_page.dart' show AdminUsersPage;
 import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
@@ -86,6 +85,10 @@ import 'consoles/admin_demand_page.dart' show AdminTeacherDemandPage, kAdminTeac
 import 'consoles/admin_markets_page.dart' show AdminPaymentMarketsPage, kAdminPaymentMarketsKey;
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'live_settings/live_settings_page.dart' show LiveSettingsPage, kLiveSettingsFeatureKey, liveSettingsTitle;
+import 'content/admin_store_review_page.dart' show AdminStoreReviewPage;
+import 'data/admin_exports_page.dart' show AdminExportsPage;
+import 'support/admin_sessions_page.dart' show AdminSessionsPage;
+import 'support/admin_tickets_page.dart' show AdminTicketsPage;
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_provider.dart';
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_screen.dart';
 import 'package:flutter_education_app/features/ads/ads_pages.dart';
@@ -361,7 +364,7 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           descKey: 'a1_device_requests_d',
           icon: Icons.phonelink_setup_rounded,
           colors: AdminPalette.slate,
-          onTap: () => push(const TeacherDeviceRequestsScreen()),
+          onTap: () => push(const AdminDeviceRequestsPage()),
         ),
         // D-2010: the requests still waiting on their teachers, late ones counted on the badge
         AdminService(
@@ -573,6 +576,16 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           onTap: () => push(StoreAdminHubPage(superAdmin: isSuper)),
         ),
         AdminService(
+          labelKey: 'ad6_st_title',
+          perm: 'store.manage',
+          descKey: 'ad6_st_d',
+          icon: Icons.fact_check_rounded,
+          colors: AdminPalette.blue,
+          featureKey: kAdminStoreFeatureKey,
+          visible: isSuper,
+          onTap: () => push(const AdminStoreReviewPage()),
+        ),
+        AdminService(
           labelKey: 'a1_help_admin',
           perm: 'help.manage',
           descKey: 'a1_help_admin_d',
@@ -736,12 +749,20 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
             await push(
               ChangeNotifierProvider<ComplaintProvider>.value(
                 value: provider,
-                child: const ComplaintsScreen(),
+                child: const AdminTicketsPage(),
               ),
             );
             provider
                 .refreshCount(); // read / replied / status changed → recount
           },
+        ),
+        AdminService(
+          labelKey: 'ad6_sessions',
+          perm: 'devices.manage',
+          descKey: 'svc_sessions_d',
+          icon: Icons.devices_rounded,
+          colors: AdminPalette.blue,
+          onTap: () => push(const AdminSessionsPage()),
         ),
         AdminService(
           labelKey: 'admin_devices',
@@ -878,7 +899,8 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           desc: t('سجل التصدير، التصدير المجدول، والروابط المشتركة', 'The export log, scheduled exports and shared links'),
           icon: Icons.ios_share_rounded,
           colors: AdminPalette.teal,
-          onTap: () => Navigator.pushNamed(context, '/exports', arguments: true),
+          // the super admin keeps the tabbed page (its own design); an admin has everything on one
+          onTap: () => isSuper ? Navigator.pushNamed(context, '/exports', arguments: true) : push(const AdminExportsPage()),
         ),
         AdminService(
           labelKey: 'svc_app_assistant',
@@ -1068,7 +1090,7 @@ class _AdminServicesHubState extends State<AdminServicesHub> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.groupId != 'approvals') _load();
   }
 
   Future<void> _load() async {
@@ -1089,6 +1111,14 @@ class _AdminServicesHubState extends State<AdminServicesHub> {
     final everywhere = {for (final g in groups) for (final s in g.visibleServices) if (on(s)) s.labelKey: s, 'students': _students(context)};
     final first = [for (final k in admHubOrder[group.id] ?? const <String>[]) ?everywhere[k]];
     final all = [...first, for (final s in own) if (!first.any((f) => f.labelKey == s.labelKey)) s];
+    // the design's tab is the inbox itself; the queues' own pages stand under it
+    if (group.id == 'approvals') {
+      return AdminApprovalsInboxPage(
+        tab: true,
+        onRefresh: widget.onRefresh,
+        services: [for (final s in all) if (s.labelKey != 'a1_inbox') s],
+      );
+    }
     final waiting = own.fold<int>(0, (a, s) => a + (s.badge ?? 0));
     final copy = adminHubCopy(group.id, waiting);
     final open = adminHubPrimary(context, group.id);
