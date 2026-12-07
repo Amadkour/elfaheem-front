@@ -282,8 +282,8 @@ class VodLessonList extends StatelessWidget {
                 child: Align(
                   alignment: AlignmentDirectional.bottomEnd,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs + 1),
-                    decoration: BoxDecoration(color: kit.deep.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(AppSpace.xxs + 2)),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+                    decoration: BoxDecoration(color: kit.deep.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(AppSpace.xxs + AppSpace.hair)),
                     child: Text(appDigits(e.badge!),
                         maxLines: 1,
                         textDirection: TextDirection.ltr,

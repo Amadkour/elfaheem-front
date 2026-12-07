@@ -217,7 +217,7 @@ void main() {
   });
 
   group('control bar lobby button', () {
-    testWidgets('is in the phone pill's More, with its count', (tester) async {
+    testWidgets('is in the phone More sheet, with its count', (tester) async {
       List<LiveControlAction> actions() => [
             LiveControlAction(key: const ValueKey('live_room.mic'), icon: Icons.mic_rounded, label: 'Mute', active: true, onTap: () {}),
             LiveControlAction(key: const ValueKey('live_room.camera'), icon: Icons.videocam_rounded, label: 'Camera', active: true, onTap: () {}),

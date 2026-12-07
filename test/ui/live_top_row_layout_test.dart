@@ -362,7 +362,7 @@ void main() {
       if (en) {
         expect(find.text('Minimize').hitTestable(), wide ? findsOneWidget : findsNothing);
         expect(find.text('Full view').hitTestable(), wide ? findsOneWidget : findsNothing);
-        expect(find.text('Locked').hitTestable(), wide ? findsOneWidget : findsNothing);
+        expect(find.text('Room locked').hitTestable(), wide ? findsOneWidget : findsNothing);
       }
     });
   });

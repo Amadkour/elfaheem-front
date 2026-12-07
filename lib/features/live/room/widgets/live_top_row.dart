@@ -1815,7 +1815,7 @@ class _RecDisc extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: SizedBox(
-          width: 32,
+          width: AppSpace.xl,
           height: _kPill,
           child: Center(
             child: Container(
