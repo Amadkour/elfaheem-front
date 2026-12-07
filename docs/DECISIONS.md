@@ -6425,7 +6425,7 @@ Owner order: a student gets no Day / Week / Month grid, no mini month, no week s
 
 ## D-2210 — Every student area wears the home's petrol · 2026-12-07 · accepted
 
-Owner order ("make them all petrol like the home"), a deviation from the reference, which gives each area its own colour. Under a gradient kit `KitColors.area` answers the home set for every `AppArea`, so heroes, top bars, buttons and selected states are one colour. The palette (server and defaults) still carries a set per area; subject, status and accent colours are unchanged.
+Owner order ("make them all petrol like the home"), a deviation from the reference, which gives each area its own colour. Under a gradient kit `KitColors.area` answers the home set for every `AppArea`, so heroes, top bars, buttons and selected states are one colour. The palette (server and defaults) still carries a set per area; subject, status and accent colours are unchanged. It is a product setting, `kKitOneBrandHero` in `kit_palette_defaults.dart` (false = the design's hero per area). The roles (parent, teacher, admin) also draw the home's hero and keep their own accent and buttons.
 
 ## D-2230 — The address is chosen on a Google map, with one key per platform and addresses from our server · 2026-12-07 · accepted
 

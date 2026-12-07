@@ -1,6 +1,5 @@
 // S13: the checkout's review card, payment card and coupon / invite cards draw with no overflow on a 320 px phone and
 // a wide window, Arabic and English, text scale 1.3. Over FakeApi, through the real EnrollmentScreen.
-import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_screen.dart';
 import 'package:flutter_education_app/features/rewards/my_rewards_page.dart' show MyRewardsView;

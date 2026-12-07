@@ -7,6 +7,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
 import '../../design/app_contrast.dart' show ensureContrast;
+import 'kit_palette_defaults.dart' show kKitOneBrandHero;
 
 /// "#AARRGGBB", the shape the theme cache writes.
 String kitHex(Color c) => '#${c.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase()}';
@@ -931,17 +932,18 @@ class KitColors {
   /// Under a gradient kit (D-2030 / D-2031): a set whose start is the primary or the field's bright corner is a brand
   /// hero and draws the field (the dark field in dark mode); a middle stop equal to the field's (every role hero) follows
   /// the mode's field; [KitAccentSet.heroEnd] is a non-brand area's own end, kept in both modes (it is dark already).
-  KitSet _set(KitAccentSet s, {bool role = false}) {
-    final brandHero = s.heroA == _b.primary || (gradient && s.heroA == _b.fieldA);
-    final flat = brandHero ? field.first : ensureContrast(s.heroA, const [Color(0xFFFFFFFF)], min: 6.0);
-    final heroA = gradient ? (brandHero ? field.first : s.heroA) : flat;
-    final heroMid = gradient ? ((brandHero && dark) || s.heroMid == _b.fieldMid ? field[1] : s.heroMid) : flat;
+  KitSet _set(KitAccentSet s, {bool role = false, KitAccentSet? hero}) {
+    final h = hero ?? s; // whose hero stops are drawn
+    final brandHero = h.heroA == _b.primary || (gradient && h.heroA == _b.fieldA);
+    final flat = brandHero ? field.first : ensureContrast(h.heroA, const [Color(0xFFFFFFFF)], min: 6.0);
+    final heroA = gradient ? (brandHero ? field.first : h.heroA) : flat;
+    final heroMid = gradient ? ((brandHero && dark) || h.heroMid == _b.fieldMid ? field[1] : h.heroMid) : flat;
     return KitSet(
       a: s.a,
       b: s.b,
       heroA: heroA,
       heroMid: heroMid,
-      heroEnd: gradient && !brandHero && s.heroEnd != null && s.heroEnd != _b.deep ? s.heroEnd! : heroEnd,
+      heroEnd: gradient && !brandHero && h.heroEnd != null && h.heroEnd != _b.deep ? h.heroEnd! : heroEnd,
       gradient: gradient,
       role: role,
       tint: dark ? s.tintDark : s.tint,
@@ -953,11 +955,15 @@ class KitColors {
     );
   }
 
-  /// Under a gradient kit every student area wears the home's brand set (the owner, D-2210): the palette keeps its own
-  /// set per area, unused there.
-  KitSet area(AppArea a) => _set(palette.areas[(gradient ? AppArea.home : a).name]!);
+  /// The product draws every hero in the brand field ([kKitOneBrandHero], the owner, D-2210): each student area wears
+  /// the home's set (the palette keeps its own set per area, unused there) and a role keeps its accent and buttons under
+  /// the home's hero. Off = the design's own hero per area and role.
+  bool get _oneHero => gradient && kKitOneBrandHero;
 
-  KitSet role(AppRoleAccent r) => _set(palette.roles[r.key]!, role: true);
+  KitSet area(AppArea a) => _set(palette.areas[(_oneHero ? AppArea.home : a).name]!);
+
+  KitSet role(AppRoleAccent r) =>
+      _set(palette.roles[r.key]!, role: true, hero: _oneHero ? palette.areas[AppArea.home.name] : null);
 
   /// Unknown / null key -> 'other'.
   ({KitTone tone, Color fg}) subject(String? key) {

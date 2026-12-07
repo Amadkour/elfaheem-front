@@ -5,6 +5,9 @@ import 'dart:ui' show Color;
 
 import 'kit_palette.dart';
 
+/// Product setting (D-2210): every area's and role's hero is the brand field. False = the design's hero per area.
+const bool kKitOneBrandHero = true;
+
 const KitPalette kKitPaletteDefaults = KitPalette(
   v: 1,
   brand: KitBrand(

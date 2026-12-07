@@ -25,7 +25,6 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly, AppWipeSwitcher;
 import 'package:flutter_education_app/design/edu_pickers.dart';
 import 'package:flutter_education_app/features/auth/register_levels_step.dart' show ContactOnlyNote, TeachingLevelsStep;
-import 'package:flutter_education_app/features/profile/study_profile/study_profile_form.dart' show StudyInterestsPicker;
 
 import 'join_draft.dart';
 

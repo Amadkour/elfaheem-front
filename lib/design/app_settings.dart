@@ -770,6 +770,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                     ]),
                   ),
                 // every group brings its own 32 above its heading (the editorial rhythm): nothing between them
+                if (drill && (searchable || widget.header != null)) const SizedBox(height: AppSpace.lg),
                 if (drill)
                   Padding(
                     padding: side,
