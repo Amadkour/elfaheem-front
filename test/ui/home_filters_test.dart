@@ -1,12 +1,11 @@
-// The student home's filtered strip (D-1326): the dashboard call carries the remembered filters and the bar starts
-// from the server's `applied_filters`; a bar change asks GET /courses (limit 12) and shows the server's total, the
-// enrolled courses left out, without reloading the dashboard.
+// The student home's dashboard call (D-1326): it carries the remembered filters, so the catalogue's other courses (the
+// search's suggestions) follow them. The home's filtered strip moved to the Explore page (v11 P5).
 import 'dart:convert';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/courses/category/model.dart';
-import 'package:flutter_education_app/features/courses/course_filters.dart';
+import 'package:flutter_education_app/features/courses/course_filters.dart' show kCourseFiltersKey;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/home/student/home_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,11 +38,6 @@ void main() {
             'best_teachers': {'items': []},
             'applied_filters': {'country': 'EG', 'stage_id': 3},
           },
-      'GET /api/v1/courses': (_) => {
-            'items': [for (final i in [1, 4, 5, 6, 7, 8, 9, 10]) _course(i)],
-            'total': 20,
-            'has_more': true,
-          },
     }, latency: const Duration(milliseconds: 1))
       ..install();
   });
@@ -53,32 +47,14 @@ void main() {
     GuestState.instance.stop();
   });
 
-  test('the dashboard call carries the remembered filters; the bar starts from applied_filters', () async {
+  test('the dashboard call carries the remembered filters', () async {
     final p = HomeProvider(api: ApiClient());
     await p.fetchStudentDashboard();
     final call = api.calls.single;
     expect(call.path, '/api/v1/teacher/student-dashboard');
     expect(call.query['stage_id'], anyOf(3, '3'));
     expect(call.query.containsKey('level'), isFalse, reason: 'a guest never sends level=profile');
-    expect(p.homeFilters.toQuery(), {'country': 'EG', 'stage_id': 3});
-    expect(p.otherCoursesTotal, 9);
     expect(p.otherCourses, hasLength(2));
-    p.dispose();
-  });
-
-  test('a bar change asks GET /courses and shows its total, the enrolled course left out', () async {
-    final p = HomeProvider(api: ApiClient());
-    await p.fetchStudentDashboard();
-    api.reset();
-    await p.applyHomeFilters(const CourseFilters(country: 'EG', stageId: 3, gradeId: 10));
-    final call = api.calls.single;
-    expect(call.path, '/api/v1/courses');
-    expect(call.query['limit'], anyOf(12, '12'));
-    expect(call.query['grade_id'], anyOf(10, '10'));
-    expect([for (final c in p.otherCourses) c.id], ['4', '5', '6', '7', '8', '9']);
-    expect(p.otherCoursesTotal, 19, reason: 'the server total minus the enrolled course on that page');
-    expect(p.homeFilters.gradeId, 10);
-    expect(p.filtering, isFalse);
     p.dispose();
   });
 

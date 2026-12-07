@@ -82,6 +82,7 @@ import '../utils/widget/app_network_image.dart';
 import '../utils/widget/base_page.dart';
 import 'app_focus_mode.dart' show AppFocusMode, AppFocusToggle;
 import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppEllipseTransform;
+import 'app_hero.dart' show AppHeroBarFill, AppHeroBarInfo, appHeroBarOf;
 import 'app_area.dart';
 import 'app_contrast.dart' show ensureContrast, contrastRatio;
 import 'app_gradients.dart' show AppBrandLayer, BrandInk;
@@ -2215,7 +2216,6 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     // focus mode keeps the slim canvas bar it always had: the title and the way out
     if (focus) {
       return Semantics(
@@ -2240,6 +2240,16 @@ class _TopBar extends StatelessWidget {
         ),
       );
     }
+    // a tab's first page that opens on a full-bleed hero: the bar wears the hero's colour, one block (v11 P5)
+    final root = ShellScope.maybeOf(context)?.active?.root;
+    if (root == null) return _bar(context, null);
+    return ValueListenableBuilder<AppHeroBarInfo?>(valueListenable: appHeroBarOf(root), builder: (context, hero, _) => _bar(context, hero));
+  }
+
+  /// The bar itself; [hero] non-null = over that hero, in its colour with the on-hero inks and glass controls.
+  Widget _bar(BuildContext context, AppHeroBarInfo? hero) {
+    final c = context.colors;
+    final onHero = hero != null;
     final palette = AppCommandPaletteScope.openerOf(context);
     final top = MediaQuery.paddingOf(context).top;
     final onBar = [for (final t in _barToolsFor(_shellRole(user))) if (_toolOn(t, helpPageId: helpPageId)) t];
@@ -2249,7 +2259,7 @@ class _TopBar extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: (c.kit.gradient ? StuHomeType.topSmall(context) : AppType.meta(context))
-                .copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
+                .copyWith(color: onHero ? c.onHeroMuted : c.textMedium, fontWeight: FontWeight.w600)),
       Semantics(
         header: true,
         child: Text(
@@ -2257,18 +2267,19 @@ class _TopBar extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: (c.kit.gradient ? StuHomeType.topTitleWide(context) : AppType.pageTitle(context))
-              .copyWith(color: c.textDark, height: 1.3),
+              .copyWith(color: onHero ? c.onHero : c.textDark, height: 1.3),
         ),
       ),
     ]);
+    Widget fill(Widget child) => hero == null
+        ? ChromeGhost(child: _BarBlur(enabled: c.kit.gradient, child: child))
+        : ChromeBar(child: AppHeroBarFill(set: hero.set, heroHeight: hero.height, child: child));
     return Semantics(
       container: true,
       explicitChildNodes: true,
       label: 'shell_top_bar'.tr,
-      child: ChromeGhost(
-        child: _BarBlur(
-          enabled: c.kit.gradient,
-          child: Container(
+      child: fill(
+          Container(
           key: const ValueKey('app.shell.top'),
           // 68 high; a large text scale grows it rather than clipping the title
           constraints: BoxConstraints(minHeight: AppDashSize.topBarWide + top),
@@ -2277,11 +2288,14 @@ class _TopBar extends StatelessWidget {
               // the avatar's 48 target overhangs its 28 inset by 3
               end: c.kit.gradient ? StuHome.topBarPadWide - 3 : AppSpace.lg,
               top: top),
-          decoration: BoxDecoration(
-            // the design's bar: the page colour at 88 % over a 12 px blur
-            color: c.kit.gradient ? c.background.withValues(alpha: 0.88) : c.background,
-            border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
-          ),
+          // over a hero the fill is the hero's own (no rule: the bar and the hero are one block)
+          decoration: onHero
+              ? null
+              : BoxDecoration(
+                  // the design's bar: the page colour at 88 % over a 12 px blur
+                  color: c.kit.gradient ? c.background.withValues(alpha: 0.88) : c.background,
+                  border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
+                ),
           child: LayoutBuilder(builder: (context, box) {
             final search = palette == null ? 0.0 : _ShellMetrics.searchIn(box.maxWidth);
             return Row(children: [
@@ -2294,7 +2308,7 @@ class _TopBar extends StatelessWidget {
               ],
               if (palette != null) ...[
                 const Flexible(child: SizedBox(width: AppSpace.md)),
-                SizedBox(width: search, child: _TopSearch(onTap: palette, role: _shellRole(user))),
+                SizedBox(width: search, child: _TopSearch(onTap: palette, glass: onHero, role: _shellRole(user))),
               ],
               // design: 14 between the search and the first tool (the tool's plate sits 3 inside its 48 target)
               Flexible(child: SizedBox(width: c.kit.gradient ? 11 : AppSpace.xxs)),
@@ -2330,7 +2344,6 @@ class _TopBar extends StatelessWidget {
               ),
             ]);
           }),
-        ),
         ),
       ),
     );

@@ -14,6 +14,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitSet;
@@ -87,6 +88,166 @@ class AppHeroSurface extends StatelessWidget {
         child,
       ]),
     );
+  }
+}
+
+/// A page's full-bleed hero as the bar above it needs it: its colour set and its height (the bar continues the hero's
+/// gradient from above the hero's top edge).
+@immutable
+class AppHeroBarInfo {
+  const AppHeroBarInfo({required this.set, required this.height});
+
+  final KitSet set;
+  final double height;
+
+  @override
+  bool operator ==(Object other) => other is AppHeroBarInfo && other.set == set && other.height == height;
+
+  @override
+  int get hashCode => Object.hash(set, height);
+}
+
+/// The hero a route shows, as its claims set it: [AppHero] claims its own route; the bar above it — the shell's top
+/// bar over a tab's first page, a pushed page's [AppKitPageBar] — listens.
+class _HeroBarNote extends ValueNotifier<AppHeroBarInfo?> {
+  _HeroBarNote() : super(null);
+
+  Object? owner;
+}
+
+final Expando<_HeroBarNote> _heroBars = Expando('appHeroBars');
+
+/// The full-bleed hero on [route] (null = none), for the bar above it (the owner, v11 P5: "the top bar takes the top
+/// component's colour when the page has one").
+ValueListenable<AppHeroBarInfo?> appHeroBarOf(Route<dynamic> route) => _heroBars[route] ??= _HeroBarNote();
+
+/// The bar over a page whose first block is a full-bleed [AppHero] (the owner, v11 P5): the bar wears the hero's
+/// colour so the two read as one block. Under a gradient kit it paints the hero's own gradient as if the hero
+/// began [heroHeight] px tall right under the bar (its bottom row meets the hero's top row); the flat kit paints its
+/// piece of the window's field, as the hero does.
+class AppHeroBarFill extends StatelessWidget {
+  const AppHeroBarFill({super.key, required this.set, required this.heroHeight, required this.child});
+
+  final KitSet set;
+  final double heroHeight;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.colors.kit.gradient) return AppFieldPaint(child: child);
+    return CustomPaint(painter: _HeroBarPainter(AppHeroSurface.gradientOf(context, set), heroHeight), child: child);
+  }
+}
+
+class _HeroBarPainter extends CustomPainter {
+  _HeroBarPainter(this.gradient, this.heroHeight);
+
+  final Gradient gradient;
+  final double heroHeight;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final hero = Rect.fromLTWH(0, size.height, size.width, math.max(heroHeight, 1));
+    canvas.drawRect(Offset.zero & size, Paint()..shader = gradient.createShader(hero));
+  }
+
+  @override
+  bool shouldRepaint(_HeroBarPainter old) => old.gradient != gradient || old.heroHeight != heroHeight;
+}
+
+/// Tells the route this full-bleed hero is on (and how tall it is), so the bar above it wears the hero's colour
+/// ([AppHeroBarFill]); a hero outside a route claims nothing.
+class _HeroBarClaim extends StatefulWidget {
+  const _HeroBarClaim({required this.set, required this.child});
+
+  final KitSet set;
+  final Widget child;
+
+  @override
+  State<_HeroBarClaim> createState() => _HeroBarClaimState();
+}
+
+class _HeroBarClaimState extends State<_HeroBarClaim> {
+  _HeroBarNote? _note;
+  double _height = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    final note = route == null ? null : appHeroBarOf(route) as _HeroBarNote;
+    if (identical(note, _note)) return;
+    _release();
+    _note = note;
+    _claimSoon();
+  }
+
+  @override
+  void didUpdateWidget(_HeroBarClaim old) {
+    super.didUpdateWidget(old);
+    if (old.set != widget.set) _claimSoon();
+  }
+
+  void _sized(double h) {
+    if (h == _height) return;
+    _height = h;
+    _claimSoon();
+  }
+
+  void _claimSoon() {
+    if (_note == null || _height <= 0) return;
+    // the bars listening are being built in this frame: they hear it right after it
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final note = _note;
+      if (!mounted || note == null) return;
+      note.owner = this;
+      note.value = AppHeroBarInfo(set: widget.set, height: _height);
+    });
+  }
+
+  void _release() {
+    final note = _note;
+    if (note == null) return;
+    // the tree is locked while this state is disposed: the bar hears it right after the frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!identical(note.owner, this)) return; // a newer hero claimed the route meanwhile
+      note.owner = null;
+      note.value = null;
+    });
+  }
+
+  @override
+  void dispose() {
+    _release();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _SizeProbe(onHeight: _sized, child: widget.child);
+}
+
+/// Reports its child's laid-out height whenever it changes.
+class _SizeProbe extends SingleChildRenderObjectWidget {
+  const _SizeProbe({required this.onHeight, super.child});
+
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderSizeProbe(onHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSizeProbe renderObject) => renderObject.onHeight = onHeight;
+}
+
+class _RenderSizeProbe extends RenderProxyBox {
+  _RenderSizeProbe(this.onHeight);
+
+  ValueChanged<double> onHeight;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    onHeight(size.height);
   }
 }
 
@@ -527,7 +688,10 @@ class AppHero extends StatelessWidget {
     final content = Padding(padding: pad, child: DefaultTextStyle.merge(style: TextStyle(color: c.onHero), child: body));
     Widget hero = content;
     // inside the shell the surface is the window's green field (AppHeroSurface)
-    if (surface) hero = AppCarvedHead(child: AppHeroSurface(set: s, scroll: scroll, child: content));
+    if (surface) {
+      // a tab's first page: the shell's top bar above wears this hero's colour (one block, the owner's v11 P5)
+      hero = _HeroBarClaim(set: s, child: AppCarvedHead(child: AppHeroSurface(set: s, scroll: scroll, child: content)));
+    }
     if (wipe) hero = AppWipe(group: 'hero', child: hero);
     return hero;
   }

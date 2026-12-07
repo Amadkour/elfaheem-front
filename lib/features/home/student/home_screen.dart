@@ -25,9 +25,12 @@
 //     my library  the newest books I own (≤ 8, /me/home's `library`) on a shelf (StoreBookShelf, D-1925) · All my
 //                 library → StoreLibraryPage; empty = the bare shelf + Browse the store; hidden with the store off
 //     inbox       ONE slim entry (InboxEntry: "3 to do · 2 unread · 1 overdue", the actionable count = to-dos +
-//                 unread notifications) → the inbox page on To do; beside Today on a wide window
-//     feeds       ads · organizations · other courses · categories · best teachers (HomeProvider's marketing call,
-//                 never awaited for the first paint; each leaf listens on its own)
+//                 unread notifications) → the inbox page on To do
+//     feeds       ads · categories · best teachers (HomeProvider's marketing call, never awaited for the first paint;
+//                 each leaf listens on its own). The filtered "Other courses" strip moved to the Explore page and the
+//                 "Join your university" entry (OrgHomeEntry, org_member_pages.dart) to the More page (the owner, v11 P5)
+//   v11 P5 (the owner): the body is ONE column at every width; "Needs your attention" and "Today" sit inside the
+//   petrol hero as two glass panels (StudentHeroPanels, home_hero_panels.dart)
 //   Organization: OrgMemberHome of the selected organization (from the same payload's org_overview).
 //
 // Motion: ONE orchestrated entrance — the greeting block leads, the first two blocks under it follow 50 ms apart
@@ -71,6 +74,7 @@ import 'package:flutter_education_app/features/courses/roadmap/recommendations.d
 import 'package:flutter_education_app/features/home/student/home_continue.dart';
 import 'package:flutter_education_app/features/home/student/home_event_rows.dart';
 import 'package:flutter_education_app/features/home/student/home_hero.dart';
+import 'package:flutter_education_app/features/home/student/home_hero_panels.dart';
 import 'package:flutter_education_app/features/home/student/home_sections.dart';
 import 'package:flutter_education_app/features/courses/category/subject_tiles.dart' show SubjectsCard;
 import 'package:flutter_education_app/features/home/student/home_journey.dart';
@@ -94,7 +98,6 @@ import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/courses/category/categories_provider.dart';
 import 'package:flutter_education_app/features/courses/category/categories_screen.dart';
 import 'package:flutter_education_app/features/courses/course_access.dart';
-import 'package:flutter_education_app/features/courses/course_filters.dart' show CourseFilterEmpty, CourseFilterScope;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/guest/guest_home_parts.dart' show GuestCoursesCard, GuestFeatureCard, guestBooksOf;
 import 'package:flutter_education_app/features/courses/student/list/courses_list_screen.dart';
@@ -287,6 +290,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   // what comes after the live class / next today ("Then the functions quiz, it closes at 9 PM")
                   daySummary: guest ? null : studentHeroSubline(home, AppTime.now(), live: svc.liveNow.isNotEmpty),
                   onTab: _tab,
+                  // v11 P5: "Needs your attention" and "Today" live in the hero (the body is one column)
+                  panels: guest || home == null
+                      ? null
+                      : _HomeClock(
+                          fixed: null,
+                          builder: (context, now) => studentHeroPanelsOf(
+                            home,
+                            now,
+                            orgWaiting: contextSwitchVisible(ctl) ? ctl.pendingTotal : 0,
+                            onOpenTodoItem: (x) => openAttentionItem(context, AttentionItem(x.raw)).then((_) => svc.refresh()),
+                            onOpenTodo: () => showAttentionItems(context, AttentionTabs.home),
+                            onOpenOrgs: () => showContextSwitcherSheet(context),
+                            onOpenEvent: (e) => openHomeEvent(context, e),
+                            onSchedule: _studentTabOn('my_schedule') ? () => _tab('my_schedule') : null,
+                          ),
+                        ),
                 ),
               );
               final body = StudentHomeBody(
@@ -311,16 +330,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 onPickInterests: () => showInterestsSheet(context).then((saved) {
                   if (saved == true) svc.refresh();
                 }),
-                onOpenEvent: (e) => openHomeEvent(context, e),
                 // what was answered there leaves the counts: the home reloads when the inbox closes
                 onOpenInbox: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const InboxScreen()))
                     .then((_) => svc.refresh()),
                 onOpenNotifications: () => Navigator.of(context).pushNamed('/notifications'),
-                onOpenTodo: () => showAttentionItems(context, AttentionTabs.home),
-                // one row of "Needs your attention": that item, then the home reloads (it leaves the list)
-                onOpenTodoItem: (x) => openAttentionItem(context, AttentionItem(x.raw)).then((_) => svc.refresh()),
-                onOpenOrgs: () => showContextSwitcherSheet(context),
                 onOpenApplication: (x) => openHomeApplication(context, x, onClosed: svc.refresh),
                 // an ask of an organization (D-1400) → my ask page; the answer leaves the card on return
                 onOpenAsk: (x) => AppNavigator.openModule('student_ask', targetId: x.id, orgId: x.orgId).then((_) => svc.refresh()),
@@ -605,12 +619,8 @@ class StudentHomeBody extends StatelessWidget {
     this.onOpenCourse,
     this.onOpenJourney,
     this.onPickInterests,
-    this.onOpenEvent,
     this.onOpenInbox,
     this.onOpenNotifications,
-    this.onOpenTodo,
-    this.onOpenTodoItem,
-    this.onOpenOrgs,
     this.onOpenApplication,
     this.onOpenAsk,
     this.onCompleteStudy,
@@ -630,12 +640,8 @@ class StudentHomeBody extends StatelessWidget {
 
   /// The "Plan your learning path" invitation → the interests sheet (D-309).
   final VoidCallback? onPickInterests;
-  final ValueChanged<CalEvent>? onOpenEvent;
   final VoidCallback? onOpenInbox;
-  final VoidCallback? onOpenNotifications, onOpenTodo, onOpenOrgs;
-
-  /// One row of "Needs your attention" → that item (openAttentionItem).
-  final ValueChanged<StudentTodo>? onOpenTodoItem;
+  final VoidCallback? onOpenNotifications;
 
   /// A case of "Your application" → its applicant page (D-1210).
   final ValueChanged<MeOnboardingItem>? onOpenApplication;
@@ -740,19 +746,14 @@ class _Sections extends StatelessWidget {
 
   Widget _build(BuildContext context, bool wide) {
     final data = body.data;
-    final todo = home.attentionCount(AttentionTabs.home);
     final inboxCounts = inboxEntryCounts(home.inboxPreview.map(InboxItem.new).toList(), counts: home.inboxCounts, now: now);
     // the inbox entry carries the actionable count (to-dos + unread notifications)
     final entryShown = inboxEntryShown(inboxCounts, unread: home.notificationsUnread);
     final live = data.liveNow;
     final events = [...home.today, ...home.upcoming];
-    String? courseName(int id) {
-      final x = home.coursesProgress.where((c) => c.courseId == id).firstOrNull;
-      return x == null ? null : (AppConfig.lang == 'ar' ? x.nameAr : x.nameEn);
-    }
 
-    // StuHome (v7): live · [pick up where you left off, my library | needs your attention, today] — a phone stacks
-    // them in that order: live, continue, needs you, today, library
+    // v11 P5 (the owner): ONE column at every width — live · pick up where you left off · my library · the rest;
+    // "Needs your attention" and "Today" are in the hero (StudentHeroPanels)
     final nextOf = homeCourseNextEvents(events), lastOf = homeCourseLastEvents(events);
     final cont = home.coursesProgress.isEmpty
         ? null
@@ -766,33 +767,6 @@ class _Sections extends StatelessWidget {
             onShowAll: _studentTabOn('my_courses') ? () => body.onTab('my_courses') : null,
             streakDays: studentStreakDays(home),
           );
-
-    // ── needs you: one row per waiting thing (the attention items), the count is every waiting thing + the
-    //    organizations' (each count once)
-    final waiting = todo + data.orgWaiting;
-    final queue = HelpTourTarget(
-      pageId: 'home.student',
-      id: 'needs_you',
-      child: StudentNeedsCard(
-        items: studentTodoRows(home),
-        count: waiting,
-        onOpen: (x) => body.onOpenTodoItem?.call(x),
-        onOpenAll: data.orgWaiting > 0 && todo == 0 ? body.onOpenOrgs : body.onOpenTodo,
-        empty: HomeCaughtUp(
-          message: home.firstUpcoming == null ? null : homeFreeDaySummary('home_nothing_waiting'.tr, home.firstUpcoming),
-        ),
-      ),
-    );
-
-    // ── today: one row per event (live first by the clock), a free day is one line
-    final today = StudentTodayCard(
-      events: home.today,
-      now: now,
-      courseName: courseName,
-      freeLine: homeFreeDaySummary('home_no_classes_today'.tr, home.firstUpcoming),
-      onOpen: _open,
-      onSchedule: _studentTabOn('my_schedule') ? () => body.onTab('my_schedule') : null,
-    );
 
     // ── inbox: ONE slim entry, only while it holds something (its count is the actionable one)
     final inbox = !entryShown ? null : InboxEntry(counts: inboxCounts, unread: home.notificationsUnread, onTap: body.onOpenInbox, padding: EdgeInsets.zero);
@@ -886,29 +860,14 @@ class _Sections extends StatelessWidget {
       if (home.onboarding.isNotEmpty && !homeApplicationNeedsAction(home.onboarding))
         HomeApplicationCard(items: home.onboarding, onOpen: body.onOpenApplication),
     ];
-    final side = <Widget>[HomeEntrance(index: 1, child: queue), HomeEntrance(index: 2, child: today), ?inbox, ?champion];
-
-    // StuHome: the gap between blocks is 18 (phone 14); the web grid is `1fr | 340`
+    // StuHome: the gap between blocks is 18 (phone 14)
     final gap = wide ? StuHome.gapWide : StuHome.gapPhone;
-    List<Widget> spaced(List<Widget> xs) => [
-          for (var i = 0; i < xs.length; i++) ...[if (i > 0) SizedBox(height: gap), xs[i]],
-        ];
-    final Widget work = wide
-        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced(main))),
-            SizedBox(width: gap),
-            SizedBox(
-                width: StuHome.sideColumn,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced(side))),
-          ])
-        // a phone: live, continue, needs you, today, library, then the rest
-        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced([
-            ?cont,
-            ?courses,
-            ...side,
-            ?shelf,
-            ...main.where((w) => w != cont && w != courses && w != shelf),
-          ]));
+    final Widget work = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final (i, w) in [?cont, ?courses, ?shelf, ?inbox, ?champion, ...main.where((w) => w != cont && w != courses && w != shelf)].indexed) ...[
+        if (i > 0) SizedBox(height: gap),
+        if (i < 2) HomeEntrance(index: i + 1, child: w) else w,
+      ],
+    ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: EdgeInsets.symmetric(horizontal: _homeInset(context)),
@@ -921,14 +880,48 @@ class _Sections extends StatelessWidget {
       ?body.feeds,
     ]);
   }
+}
 
-  void _open(CalEvent? e) {
-    if (e == null) {
-      body.onTab('my_schedule');
-    } else {
-      body.onOpenEvent?.call(e);
-    }
+/// The hero's two glass panels (v11 P5) from the /me/home payload: "Needs your attention" (the attention items; the
+/// count is every waiting thing plus the organizations', each counted once) and "Today" (one row per event, a free
+/// day is one line). [now] is UTC.
+Widget studentHeroPanelsOf(
+  MeHome home,
+  DateTime now, {
+  int orgWaiting = 0,
+  ValueChanged<StudentTodo>? onOpenTodoItem,
+  VoidCallback? onOpenTodo,
+  VoidCallback? onOpenOrgs,
+  ValueChanged<CalEvent>? onOpenEvent,
+  VoidCallback? onSchedule,
+}) {
+  final todo = home.attentionCount(AttentionTabs.home);
+  String? courseName(int id) {
+    final x = home.coursesProgress.where((c) => c.courseId == id).firstOrNull;
+    return x == null ? null : (AppConfig.lang == 'ar' ? x.nameAr : x.nameEn);
   }
+
+  return StudentHeroPanels(
+    needs: HelpTourTarget(
+      pageId: 'home.student',
+      id: 'needs_you',
+      child: StudentHeroNeeds(
+        items: studentTodoRows(home),
+        count: todo + orgWaiting,
+        onOpen: onOpenTodoItem,
+        onOpenAll: orgWaiting > 0 && todo == 0 ? onOpenOrgs : onOpenTodo,
+        caughtUpLine: home.firstUpcoming == null ? null : homeFreeDaySummary('home_nothing_waiting'.tr, home.firstUpcoming),
+      ),
+    ),
+    today: StudentHeroToday(
+      events: home.today,
+      now: now,
+      courseName: courseName,
+      freeLine: homeFreeDaySummary('home_no_classes_today'.tr, home.firstUpcoming),
+      onOpen: onOpenEvent,
+      onSchedule: onSchedule,
+    ),
+  );
 }
 
 /// The desktop figures (D-631): my courses · today · average progress · courses finished — every figure from the
@@ -1017,12 +1010,10 @@ class _Feeds extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // ── Featured (ads) — after personal content, never above the greeting
       HomeAdsSlider(padding: EdgeInsets.fromLTRB(_homeInset(context), AppSpace.xxs, _homeInset(context), AppSpace.md)), // the sections' inset
-      // ── Organizations (join a university / faculty)
-      if (!guest)
-        ParentComponent(
-            key: const ValueKey('student_home.org'),
-            child: Padding(padding: EdgeInsets.symmetric(horizontal: _homeInset(context)), child: const HomeOrgMix())),
-      // ── the marketing call (GET /teacher/student-dashboard): other courses · categories · best teachers
+      // ── the organizations' required items and blocking requests (sheets); the "Join your university" entry
+      //    (OrgHomeEntry) moved to the More page (v11 P5)
+      if (!guest) const ParentComponent(key: ValueKey('student_home.org'), child: HomeOrgMix(showJoin: false)),
+      // ── the marketing call (GET /teacher/student-dashboard): categories · best teachers
       Consumer<HomeProvider>(builder: (context, provider, _) => _MarketingFeeds(provider: provider, guest: guest)),
     ]);
   }
@@ -1065,59 +1056,6 @@ class _MarketingFeeds extends StatelessWidget {
             onTap: (CourseModel c) => openCourse(context, c, provider.api),
             hasMore: false,
           ),
-        ),
-      ],
-
-      // ── Other courses under the course filter bar (D-1325, D-1326): the server filters them — the dashboard call
-      //    carries the remembered filters (else the study profile's level) and answers `applied_filters`; a bar
-      //    change asks GET /courses on its own, without reloading the home. "Show more" with filters opens the
-      //    explorer with them.
-      if (!guest && (provider.otherCourses.isNotEmpty || !provider.homeFilters.isEmpty)) ...[
-
-        const SizedBox(height: AppSpace.xl),
-        ParentComponent(
-          featureKey: 'student_home.other_courses',
-          child: CourseFilterScope(
-            value: provider.homeFilters,
-            onChanged: provider.applyHomeFilters,
-            builder: (context, filters, bar) {
-            final shown = provider.otherCourses;
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              HomeSectionTitle(
-                'other_courses'.tr,
-                actionLabel: 'show_more'.tr,
-                onAction: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => filters.isEmpty
-                        ? CoursesListScreen(homeCourses: provider.otherCourses, forMyCourses: false)
-                        : CategoriesScreen(filters: filters.toQuery()))),
-              ),
-              const SizedBox(height: AppSpace.sm),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: _homeInset(context)),
-                // the count is the server's total for these filters (the strip shows the first few)
-                child: bar(resultCount: filters.isEmpty || provider.filtering ? null : provider.otherCoursesTotal),
-              ),
-              const SizedBox(height: AppSpace.sm),
-              if (provider.filtering && shown.isEmpty)
-                AppListSkeleton(items: 1, padding: EdgeInsets.symmetric(horizontal: _homeInset(context)))
-              else if (shown.isEmpty)
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: _homeInset(context), vertical: AppSpace.sm),
-                  child: CourseFilterEmpty(filters: filters, onChanged: provider.applyHomeFilters, compact: true),
-                )
-              else
-                HomeCourseList(
-                  pageName: 'home-other-courses',
-                  // the home's full width: a narrower centred strip broke the dashboard's edges on a desktop
-                  maxWidth: kHomeWideMax,
-                  courses: shown,
-                  isTeacher: false,
-                  // Private courses ask for the access code first.
-                  onTap: (CourseModel c) => openCourse(context, c, provider.api),
-                  hasMore: false,
-                ),
-            ]);
-          }),
         ),
       ],
 

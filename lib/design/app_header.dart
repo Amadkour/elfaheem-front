@@ -43,6 +43,7 @@ import 'app_fold_head.dart' show AppFieldPaint, AppCarveClipper, AppCarveAccent,
 import 'app_focus_mode.dart';
 import 'app_responsive.dart';
 import 'app_shell_nav.dart' show ShellChrome, ShellScope;
+import 'app_hero.dart' show AppHeroBarFill, AppHeroBarInfo, appHeroBarOf;
 import 'shell_pins.dart' show ShellPinButton, shellPageBuilderOf;
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'sync_status_chip.dart' show SyncStatusChip;
@@ -740,18 +741,45 @@ class AppKitPageBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // a page that opens on a full-bleed hero: the bar wears the hero's colour, one block (the owner, v11 P5)
+    final route = ModalRoute.of(context);
+    if (route == null) return _bar(context, null);
+    return ValueListenableBuilder<AppHeroBarInfo?>(valueListenable: appHeroBarOf(route), builder: (context, hero, _) => _bar(context, hero));
+  }
+
+  /// The bar; [hero] non-null = over that hero, in its colour with the on-hero inks and glass controls.
+  Widget _bar(BuildContext context, AppHeroBarInfo? hero) {
     final c = context.colors;
+    final onHero = hero != null;
     final top = MediaQuery.paddingOf(context).top;
     final k = kicker;
     final lead = leading;
+    Widget fill(Widget child) {
+      if (hero == null) {
+        return ChromeGhost(
+            child: ClipRect(child: BackdropFilter(filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur), child: child)));
+      }
+      // a page's own icon / text buttons take the on-hero ink (chrome buttons draw as glass on a ChromeBar)
+      final theme = Theme.of(context);
+      return ChromeBar(
+        child: AppHeroBarFill(
+          set: hero.set,
+          heroHeight: hero.height,
+          child: Theme(
+            data: theme.copyWith(
+              iconTheme: theme.iconTheme.copyWith(color: c.onHero),
+              iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: c.onHero)),
+              textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: c.onHero)),
+            ),
+            child: IconTheme.merge(data: IconThemeData(color: c.onHero), child: child),
+          ),
+        ),
+      );
+    }
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      child: ChromeGhost(
-        child: ClipRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-            child: Container(
+      child: fill(Container(
               key: const ValueKey('app.header.kit_bar'),
               constraints: BoxConstraints(minHeight: StuHome.topBarWide + top),
               padding: EdgeInsetsDirectional.only(
@@ -759,10 +787,13 @@ class AppKitPageBar extends StatelessWidget {
                   start: lead != null ? StuHome.topBarPadWide - AppSpace.sm : StuHome.topBarPadWide,
                   end: StuHome.topBarPadWide - AppSpace.xxs,
                   top: top),
-              decoration: BoxDecoration(
-                color: c.background.withValues(alpha: 0.88),
-                border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
-              ),
+              // over a hero the fill is the hero's own (no rule: the bar and the hero are one block)
+              decoration: onHero
+                  ? null
+                  : BoxDecoration(
+                      color: c.background.withValues(alpha: 0.88),
+                      border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
+                    ),
               child: Row(children: [
                 if (lead != null) ...[lead, const SizedBox(width: AppSpace.xs)],
                 Expanded(
@@ -771,15 +802,15 @@ class AppKitPageBar extends StatelessWidget {
                       Text(k,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: StuHomeType.topSmall(context)
-                              .copyWith(color: c.textMedium, fontWeight: FontWeight.w600, fontFamilyFallback: AppFonts.fallback)),
+                          style: StuHomeType.topSmall(context).copyWith(
+                              color: onHero ? c.onHeroMuted : c.textMedium, fontWeight: FontWeight.w600, fontFamilyFallback: AppFonts.fallback)),
                     Semantics(
                       header: true,
                       child: Text(title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: StuHomeType.topTitleWide(context)
-                              .copyWith(color: c.textDark, height: 1.3, fontFamilyFallback: AppFonts.fallback)),
+                          style: StuHomeType.topTitleWide(context).copyWith(
+                              color: onHero ? c.onHero : c.textDark, height: 1.3, fontFamilyFallback: AppFonts.fallback)),
                     ),
                   ]),
                 ),
@@ -792,10 +823,7 @@ class AppKitPageBar extends StatelessWidget {
                     ),
                   ),
               ]),
-            ),
-          ),
-        ),
-      ),
+            )),
     );
   }
 }

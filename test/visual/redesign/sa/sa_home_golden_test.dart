@@ -53,7 +53,33 @@ MeHome _home() => MeHome.fromJson({
         },
         {'course_id': 4, 'name_ar': 'القدرات: القسم الكمي', 'name_en': 'Qudurat: quantitative', 'progress': 100},
       ],
+      // v11 P5: the hero's panels (needs you · today)
+      'attention': {
+        'counts': {'home': 4},
+        'total': 4,
+        'items': [
+          {'key': 'e1', 'tab': 'home', 'kind': 'exam', 'title': _ar ? 'اختبار الدوال الأسية' : 'Exponential functions quiz', 'subtitle': _ar ? 'يُغلق الساعة ٩ مساءً' : 'Closes at 9 pm'},
+          {'key': 't1', 'tab': 'home', 'kind': 'assignment', 'title': _ar ? 'واجب قوانين نيوتن' : "Newton's laws homework", 'subtitle': _ar ? 'التسليم غدًا' : 'Due tomorrow'},
+          {'key': 'c1', 'tab': 'home', 'kind': 'chat', 'title': _ar ? 'رسالة من أ. ماجد' : 'A message from Mr. Majed'},
+        ],
+      },
+      'today': [
+        _ev('s1', 1, '2026-11-25T13:00:00', '2026-11-25T14:00:00'),
+        _ev('s2', 1, '2026-11-25T16:30:00', '2026-11-25T17:30:00'),
+        _ev('s3', 2, '2026-11-25T18:00:00', '2026-11-25T19:00:00'),
+        {..._ev('x1', 1, '2026-11-25T18:00:00', '2026-11-25T18:00:00'), 'source': 'exam', 'title': _ar ? 'اختبار الدوال' : 'Functions quiz'},
+      ],
     });
+
+Map<String, dynamic> _ev(String id, int course, String from, String to) => {
+      'id': id,
+      'source': 'course_session',
+      'title': _ar ? 'حصة مباشرة' : 'Live class',
+      'starts_at': from,
+      'ends_at': to,
+      'course_id': course,
+      'mode': 'online',
+    };
 
 List<MeLiveRoom> _live() => [
       MeLiveRoom.fromJson({
@@ -87,6 +113,7 @@ Widget _homePage({bool live = true}) {
             now: _now,
             line: studentHeroLine(live: live ? _live() : const [], featured: h.coursesProgress.first),
             daySummary: _ar ? 'بعدها اختبار الدوال، يقفل ٩ المساء' : 'Then the functions quiz, it closes at 9 pm',
+            panels: studentHeroPanelsOf(h, _now, onOpenTodoItem: (_) {}, onOpenTodo: () {}, onOpenEvent: (_) {}, onSchedule: () {}),
           ),
           body: StudentHomeBody(
             data: StudentHomeData(home: h, now: _now, liveNow: live ? _live() : const []),
