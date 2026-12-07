@@ -12,6 +12,9 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/map_picker/app_place.dart';
+
+export 'package:flutter_education_app/design/map_picker/app_place.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
@@ -161,6 +164,9 @@ class EduAreaPicker extends StatelessWidget {
     this.level2,
     this.labels = const EduGeoLabels(),
     this.address,
+    this.onPlace,
+    this.place,
+    this.country,
     this.label,
     this.required = false,
   });
@@ -170,6 +176,15 @@ class EduAreaPicker extends StatelessWidget {
   final EduGeoLabels labels;
   final void Function(EduArea level1, EduArea? level2) onChanged;
   final TextEditingController? address;
+
+  /// The person confirmed a point on the map ([address] already holds its text). Null = no map button.
+  final ValueChanged<AppPlace>? onPlace;
+
+  /// The point saved before: the map opens on it.
+  final AppPlace? place;
+
+  /// ISO code of the chosen country, to find the area's name on the map.
+  final String? country;
   final String? label;
   final bool required;
 
