@@ -15,6 +15,7 @@ import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show toast, showAdminSheet, SheetHeader;
 
 import 'package:flutter_education_app/design/app_switch.dart';
@@ -28,10 +29,10 @@ import 'package:flutter_education_app/design/app_kit.dart' show showAppSideSheet
 String _tr(String key, String fallback) => dlTr(key, fallback);
 
 Future<void> showColumnStyleSheet(BuildContext context, DataLabProvider p, DlColumn col) =>
-    showAdminSheet(context, (_) => _StyleSheet(p: p, col: p.columnOf(col.key) ?? col));
+    showAdminSheet(context, (_) => T2Scope(child: _StyleSheet(p: p, col: p.columnOf(col.key) ?? col)));
 
 Future<void> showSheetLookSheet(BuildContext context, DataLabProvider p) =>
-    showAdminSheet(context, (_) => _SheetLookSheet(p: p));
+    showAdminSheet(context, (_) => T2Scope(child: _SheetLookSheet(p: p)));
 
 const _ops = <(String, String)>[
   ('>', '>'),
@@ -161,7 +162,7 @@ class _StyleSheetState extends State<_StyleSheet> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: 7),
-              decoration: BoxDecoration(color: it.$1 == value ? c.primaryFill : Colors.transparent, borderRadius: BorderRadius.circular(AppRadius.chip)),
+              decoration: BoxDecoration(color: it.$1 == value ? dlTone(context) : Colors.transparent, borderRadius: BorderRadius.circular(AppRadius.chip)),
               child: IconTheme(
                 data: IconThemeData(size: 18, color: it.$1 == value ? c.onHero : c.textMedium),
                 child: DefaultTextStyle.merge(style: TextStyle(color: it.$1 == value ? c.onHero : c.textDark), child: it.$2),
@@ -249,9 +250,9 @@ class _StyleSheetState extends State<_StyleSheet> {
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsetsDirectional.fromSTEB(12, AppSpace.xs, AppSpace.xxs, 6),
                   decoration: BoxDecoration(
-                    color: (dlStyleColor(context, _s.rules[i].bg) ?? c.primary).withValues(alpha: 0.10),
+                    color: (dlStyleColor(context, _s.rules[i].bg) ?? dlTone(context)).withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(AppRadius.control),
-                    border: Border.all(color: (dlStyleColor(context, _s.rules[i].bg) ?? c.primary).withValues(alpha: 0.4)),
+                    border: Border.all(color: (dlStyleColor(context, _s.rules[i].bg) ?? dlTone(context)).withValues(alpha: 0.4)),
                   ),
                   child: Row(children: [
                     Text('${i + 1}', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: c.textLight)),
@@ -285,7 +286,7 @@ class _StyleSheetState extends State<_StyleSheet> {
                 padding: const EdgeInsets.only(top: 8),
                 child: AppSwitchTile(
                   value: _s.scale,
-                  activeColor: c.primary,
+                  activeColor: dlTone(context),
                   onChanged: (v) => _set(_s.copyWith(scale: v)),
                   title: _tr('dl_scale', 'Colour scale'),
                   subtitleWidget: Row(children: [
@@ -454,7 +455,7 @@ class _RuleEditorState extends State<_RuleEditor> {
                 padding: const EdgeInsets.fromLTRB(18, AppSpace.md, AppSpace.md, 18),
                 children: [
                   Row(children: [
-                    Icon(Icons.rule_rounded, color: c.primary),
+                    Icon(Icons.rule_rounded, color: dlTone(context)),
                     const SizedBox(width: AppSpace.xs),
                     Expanded(child: Text(_tr('dl_rule_title', 'Highlight when…'), style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
                   ]),
@@ -504,20 +505,20 @@ class _RuleEditorState extends State<_RuleEditor> {
                       style: mono,
                       decoration: InputDecoration(
                         prefixText: '=  ',
-                        prefixStyle: mono.copyWith(color: c.primary),
+                        prefixStyle: mono.copyWith(color: dlTone(context)),
                         hintText: '[@] < [${_cols.isNotEmpty ? _cols.first.label : 'Midterm'}]',
                         hintStyle: AppType.label(context).copyWith(color: c.textLight).copyWith(fontFamily: 'monospace'),
                         filled: true,
                         fillColor: c.inputBg,
                         border: b(c.divider),
                         enabledBorder: b(c.divider),
-                        focusedBorder: b(c.primary, 1.6),
+                        focusedBorder: b(dlTone(context), 1.6),
                       ),
                     ),
                     const SizedBox(height: AppSpace.xs),
                     Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
                       _Insert(label: '[@] ${_tr('dl_rule_this', 'this cell')}', color: c.danger, onTap: () => _ins('[@]')),
-                      for (final col in _cols.take(12)) _Insert(label: col.label, color: c.primary, onTap: () => _ins('[${col.label}]')),
+                      for (final col in _cols.take(12)) _Insert(label: col.label, color: dlTone(context), onTap: () => _ins('[${col.label}]')),
                       for (final o in const ['AND()', 'OR()', ' >= ', ' < ', ' = ', '""'])
                         _Insert(label: o.trim(), color: o.contains('(') ? c.purple : c.warning, onTap: () => _ins(o, back: o.endsWith(')') || o == '""' ? 1 : 0)),
                     ]),
@@ -629,7 +630,7 @@ class _SheetLookSheet extends StatelessWidget {
               if (p.avgPlace != 'off')
                 AppSwitchTile(
                   value: p.avgHighlight,
-                  activeColor: c.primary,
+                  activeColor: dlTone(context),
                   onChanged: (v) => p.setSheetLook(avgHighlight: v),
                   title: _tr('dl_avg_highlight', 'Highlight the averages'),
                   subtitle: _tr('dl_avg_highlight_sub', 'Tinted band and numbers in pills.'),

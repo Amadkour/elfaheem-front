@@ -7,6 +7,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show showAdminSheet, SheetHeader;
 
 import 'package:flutter_education_app/features/data_lab/data_lab_api.dart';
@@ -18,7 +19,7 @@ import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton;
 
 Future<void> showHistorySheet(BuildContext context, DataLabProvider p, {int? rowId, String? columnKey, String? title}) =>
-    showAdminSheet(context, (_) => _HistorySheet(p: p, rowId: rowId, columnKey: columnKey, title: title));
+    showAdminSheet(context, (_) => T2Scope(child: _HistorySheet(p: p, rowId: rowId, columnKey: columnKey, title: title)));
 
 class _HistorySheet extends StatefulWidget {
   const _HistorySheet({required this.p, this.rowId, this.columnKey, this.title});
@@ -73,7 +74,7 @@ class _HistorySheetState extends State<_HistorySheet> {
   }
 
   (IconData, Color, String) _look(ThemeConfigProvider c, DlAuditEntry e) => switch (e.action) {
-    'cell' => (Icons.edit_rounded, c.primary, dlTr('dl_h_cell', 'Value changed')),
+    'cell' => (Icons.edit_rounded, dlTone(context), dlTr('dl_h_cell', 'Value changed')),
     'import' => (Icons.upload_file_rounded, c.success, dlTr('dl_h_import', 'Sheet imported')),
     'column_create' => (Icons.add_chart_rounded, c.purple, dlTr('dl_h_col_new', 'Column added')),
     'column_update' => (Icons.tune_rounded, c.purple, dlTr('dl_h_col_edit', 'Column changed')),
@@ -116,8 +117,8 @@ class _HistorySheetState extends State<_HistorySheet> {
                     Container(
                       width: 64,
                       height: 64,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: c.primaryFill.withValues(alpha: 0.08)),
-                      child: Icon(Icons.history_toggle_off_rounded, size: 30, color: c.primary),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: dlTone(context).withValues(alpha: 0.08)),
+                      child: Icon(Icons.history_toggle_off_rounded, size: 30, color: dlTone(context)),
                     ),
                     const SizedBox(height: AppSpace.sm),
                     Text(dlTr('dl_history_empty', 'No changes yet'), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
@@ -171,7 +172,7 @@ class _HistorySheetState extends State<_HistorySheet> {
                   _ValuePill(e.oldValue, c.textMedium, strike: true),
                   Icon(Icons.arrow_forward_rounded,   // auto-mirrored in RTL
                       size: 14, color: c.textLight),
-                  _ValuePill(e.newValue, c.primary),
+                  _ValuePill(e.newValue, dlTone(context)),
                 ]),
               ],
               if ((e.note ?? '').isNotEmpty) ...[
