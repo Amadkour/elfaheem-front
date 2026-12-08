@@ -8,6 +8,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/exams/exam_insights_screen.dart' show StudentAppealSheet;
+import 'package:flutter_education_app/features/exams/exam_insights.dart' show Appeal;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/features/analytics/student/flags/student_flags_provider.dart';
@@ -39,7 +42,7 @@ Map<String, dynamic> takeStart() {
     final answered = n != 19;
     qs.add(switch (n) {
       1 => _q(n, 'mcq_single', 2, {
-          'prompt': 'إذا كانت د(س) = 2 أُس س، فما قيمة د(3)؟',
+          'prompt': 'إذا كانت د(س) = 2^س، فما قيمة د(3)؟',
           'options': [
             {'id': 'a', 'text': '6'},
             {'id': 'b', 'text': '8'},
@@ -47,19 +50,19 @@ Map<String, dynamic> takeStart() {
             {'id': 'd', 'text': '16'},
           ],
         }, {'option': 'b'}),
-      4 => _q(n, 'true_false', 1, {'prompt': 'الدالة ص = (0.5) أُس س تزايدية.'}, {'value': false}),
-      7 => _q(n, 'fill_blank', 2, {'prompt': 'أكمل الفراغ: 2 أُس 5 = ___', 'blanks_count': 1}, {'blanks': ['32']}),
+      4 => _q(n, 'true_false', 1, {'prompt': 'الدالة ص = (0.5)^س تزايدية.'}, {'value': false}),
+      7 => _q(n, 'fill_blank', 2, {'prompt': 'إذا كان 3^س = 81 فإن س = ___ وإذا كان 2^ص = 32 فإن ص = ___', 'blanks_count': 2}, {'blanks': ['4', '']}),
       9 => _q(n, 'matching', 2, {
           'prompt': 'وصّل كل قوة بقيمتها:',
-          'left': ['2 أُس 0', '2 أُس 3', '3 أُس 2', '10 أُس 2'],
+          'left': ['2^0', '2^3', '3^2', '10^2'],
           'right': ['100', '1', '9', '8'],
-        }, {'pairs': {'2 أُس 0': '1', '2 أُس 3': '8'}}),
-      12 => _q(n, 'numeric', 2, {'prompt': 'حط سعد 100 ريال بربح 5٪ كل سنة يتراكم. كم تصير بعد سنتين؟'}, {'value': '110.25'}),
+        }, {'pairs': {'2^0': '1', '2^3': '8'}}),
+      12 => _q(n, 'numeric', 2, {'prompt': 'ادّخر سعد 100 جنيه بربح مركب 5٪ كل سنة. كم تصبح بعد سنتين؟', 'units': ['جنيه']}, {'value': '110.25'}),
       15 => _q(n, 'essay', 4, {'prompt': 'من الرسم: متى تكون الدالة الأسية تزايدية؟ وضّح مع مثال.'},
-          {'text': 'تكون تزايدية لما يكون الأساس أكبر من 1، مثل ص = 2 أُس س.'}),
+          {'text': 'تكون تزايدية إذا كان الأساس أكبر من 1، مثل ص = 2^س.'}),
       18 => _q(n, 'file_upload', 3, {'prompt': 'حل المسألة 7 من ورقة العمل بخط يدك، وصوّر الحل.'},
           {'file': {'name': 'حل-المسألة-7.jpg'}}),
-      20 => _q(n, 'paper', 5, {'prompt': 'ارسم منحنى ص = 2 أُس س على ورقة المربعات.'}),
+      20 => _q(n, 'paper', 5, {'prompt': 'ارسم منحنى ص = 2^س على ورقة المربعات.'}),
       _ => _q(n, 'mcq_single', 1, {
           'prompt': 'سؤال $n',
           'options': [
@@ -72,7 +75,7 @@ Map<String, dynamic> takeStart() {
   return {
     'exam_session': 's1',
     'attempt': {
-      'id': 7, 'state': 'in_progress', 'remaining_seconds': 1934, 'locked': false,
+      'id': 7, 'state': 'in_progress', 'remaining_seconds': 1934, 'started_at': '2026-12-01T10:00:00Z', 'deadline_at': '2026-12-01T10:45:00Z', 'locked': false,
       'paper': {
         'sections': [
           {'section_id': 1, 'title': '', 'mode': 'online', 'navigation': 'free', 'questions': qs},
@@ -97,12 +100,14 @@ Future<void> Function(WidgetTester) nextTimes(int n) => (tester) async {
     };
 
 final resultAnswers = [
-  {'question_id': 1, 'position': 1, 'type': 'mcq_single', 'prompt': 'إذا كانت د(س) = 2 أُس س، فما قيمة د(3)؟', 'your_answer': '8', 'score': 2, 'max': 2},
-  {'question_id': 4, 'position': 2, 'type': 'true_false', 'prompt': 'الدالة ص = (0.5) أُس س تزايدية.', 'your_answer': true, 'score': 0, 'max': 1,
+  {'question_id': 1, 'position': 1, 'type': 'mcq_single', 'prompt': 'إذا كانت د(س) = 2^س، فما قيمة د(3)؟', 'your_answer': '8', 'score': 2, 'max': 2},
+  {'question_id': 4, 'position': 2, 'type': 'true_false', 'prompt': 'الدالة ص = (0.5)^س تزايدية.', 'your_answer': true, 'score': 0, 'max': 1,
     'correct_answer': false},
   {'question_id': 15, 'position': 3, 'type': 'essay', 'prompt': 'من الرسم: متى تكون الدالة الأسية تزايدية؟ وضّح مع مثال.',
     'your_answer': 'لما يكون الأساس أكبر من 1', 'score': 3, 'max': 4},
-  {'question_id': 7, 'position': 4, 'type': 'fill_blank', 'prompt': 'أكمل الفراغ: 2 أُس 5 = ___', 'your_answer': '32', 'score': 2, 'max': 2},
+  {'question_id': 7, 'position': 4, 'type': 'fill_blank', 'prompt': 'حل المعادلة 3^س = 81', 'your_answer': 'س = 4', 'score': 2, 'max': 2},
+  {'question_id': 9, 'position': 5, 'type': 'numeric', 'prompt': 'احسب 100 × (1.05)^2', 'your_answer': '110.25', 'score': 2, 'max': 2},
+  {'question_id': 12, 'position': 6, 'type': 'matching', 'prompt': 'وصّل كل قوة بقيمتها', 'your_answer': '2 من 4', 'score': 0, 'max': 2, 'correct_answer': 'كلها'},
 ];
 
 void main() {
@@ -123,7 +128,7 @@ void main() {
     await kitRender(tester, 'stu_exams_consent', () => ConsentBody(
           title: 'إقرار قبل الاختبار', body: 'نص الإقرار', version: 2, requires: const {}, capabilities: const [],
           accepted: false, busy: false, onAccept: () {}, examTitle: 'اختبار الدوال الأسية', subtitle: 'الرياضيات، أ. ماجد الشهري',
-          closes: _ar ? 'يقفل بكرة 9:00 م' : 'Closes tomorrow 9:00 PM', firstName: _ar ? 'فيصل' : 'Faisal', questions: 20, minutes: 45, attempts: 2,
+          closes: _ar ? 'يُغلق غدًا ٩:٠٠ م' : 'Closes tomorrow 9:00 PM', firstName: _ar ? 'فيصل' : 'Faisal', questions: 20, minutes: 45, attempts: 2,
         ), storage: storage, modes: const [false], grow: false);
   });
 
@@ -145,9 +150,37 @@ void main() {
 
   testWidgets('result pass', (tester) async {
     await kitRender(tester, 'stu_exams_result_pass', () => ExamResultBody(
-          examTitle: 'اختبار الدوال الأسية، الرياضيات', firstName: _ar ? 'فيصل' : 'Faisal', onDone: () {}, onAppeal: (_) {},
-          result: {'visible': true, 'state': 'graded', 'score': 44, 'max_score': 50, 'percentage': 88, 'passed': true, 'answers': resultAnswers},
+          examTitle: 'اختبار الدوال الأسية، الرياضيات', firstName: _ar ? 'فيصل' : 'Faisal', onDone: () {}, onAppeal: (_) {}, onReview: () {},
+          result: {'visible': true, 'state': 'graded', 'score': 44, 'max_score': 50, 'percentage': 88, 'passed': true, 'attempt_no': 2, 'max_attempts': 3, 'answers': resultAnswers},
         ), storage: storage, modes: const [false]);
+  });
+
+  testWidgets('result with a request sent', (tester) async {
+    await kitRender(tester, 'stu_exams_result_appeal_sent', () => ExamResultBody(
+          examTitle: 'اختبار الدوال الأسية، الرياضيات', firstName: _ar ? 'فيصل' : 'Faisal', onDone: () {}, onAppeal: (_) {}, onReview: () {},
+          appeals: {
+            15: Appeal(id: 1, attemptId: 7, questionId: 15, state: 'in_review', reason: 'r', position: 3,
+                createdAt: DateTime.now().toUtc().toIso8601String()),
+          },
+          result: {'visible': true, 'state': 'graded', 'score': 44, 'max_score': 50, 'percentage': 88, 'passed': true, 'answers': resultAnswers},
+        ), storage: storage, modes: const [false], langs: const ['ar']);
+  });
+
+  testWidgets('result, no attempts left', (tester) async {
+    await kitRender(tester, 'stu_exams_result_frozen', () => ExamResultBody(
+          examTitle: 'اختبار الدوال الأسية، الرياضيات', firstName: _ar ? 'فيصل' : 'Faisal', onDone: () {}, onAppeal: (_) {}, onReview: () {},
+          result: {'visible': true, 'state': 'graded', 'score': 22, 'max_score': 40, 'percentage': 55, 'passed': false, 'attempt_no': 3, 'max_attempts': 3, 'answers': resultAnswers},
+        ), storage: storage, modes: const [false], langs: const ['ar']);
+  });
+
+  testWidgets('appeal sheet', (tester) async {
+    await kitRender(tester, 'stu_exams_sheet_appeal', () => Align(
+          alignment: Alignment.bottomCenter,
+          child: AppAreaScope(
+            area: AppArea.exam,
+            child: Material(child: StudentAppealSheet(questions: const [(4, 'السؤال 4'), (2, 'السؤال 2'), (6, 'السؤال 6')], onSubmit: (_, _) async => null)),
+          ),
+        ), storage: storage, modes: const [false], langs: const ['ar'], grow: false);
   });
 
   testWidgets('result pending', (tester) async {
@@ -159,7 +192,7 @@ void main() {
 
   testWidgets('result fail', (tester) async {
     await kitRender(tester, 'stu_exams_result_fail', () => ExamResultBody(
-          examTitle: 'اختبار الدوال الأسية، الرياضيات', firstName: _ar ? 'فيصل' : 'Faisal', onDone: () {}, onAppeal: (_) {},
+          examTitle: 'اختبار الدوال الأسية، الرياضيات', firstName: _ar ? 'فيصل' : 'Faisal', onDone: () {}, onAppeal: (_) {}, onReview: () {},
           result: {'visible': true, 'state': 'graded', 'score': 27, 'max_score': 50, 'percentage': 54, 'passed': false, 'answers': resultAnswers},
         ), storage: storage, modes: const [false], langs: const ['ar']);
   });

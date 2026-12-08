@@ -11,6 +11,9 @@ class StudentExamListItem {
   final String? description;
   final int courseId;
   final String? courseName;
+
+  /// The course's teacher (the server does not send it yet: need_conf1.md).
+  final String? teacherName;
   /// Session this exam is attached to (null = course-level exam).
   final int? sessionId;
   final DateTime? startDate;
@@ -37,6 +40,7 @@ class StudentExamListItem {
     this.description,
     required this.courseId,
     this.courseName,
+    this.teacherName,
     this.sessionId,
     this.startDate,
     this.duration,
@@ -61,6 +65,7 @@ class StudentExamListItem {
       description: j['description'] as String?,
       courseId: j['course_id'] as int,
       courseName: j['course_name'] as String?,
+      teacherName: j['teacher_name'] as String?,
       sessionId: j['session_id'] as int?,
       startDate: j['start_date'] != null
           ? DateTime.tryParse(j['start_date'].toString())

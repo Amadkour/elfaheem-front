@@ -2,6 +2,7 @@
 // Presentational parts (`AppealCard`, `ExamAnalyticsBody`, `ScoreHistogram`) take plain values and are tested under the
 // layout harness (test/org/exam_insights_test.dart); the screens own the API calls.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -147,11 +148,13 @@ class _AppealDecisionSheetState extends State<AppealDecisionSheet> {
   }
 }
 
-/// The student's request: one question, a reason.
+/// The student's request (Stu2Exams?sheet=appeal): which question, what looks wrong.
 class StudentAppealSheet extends StatefulWidget {
-  const StudentAppealSheet({super.key, required this.questionLabel, required this.onSubmit});
-  final String questionLabel;
-  final Future<String?> Function(String reason) onSubmit;
+  const StudentAppealSheet({super.key, required this.questions, required this.onSubmit});
+
+  /// (question id, "Question 3").
+  final List<(int, String)> questions;
+  final Future<String?> Function(int questionId, String reason) onSubmit;
 
   @override
   State<StudentAppealSheet> createState() => _StudentAppealSheetState();
@@ -159,6 +162,7 @@ class StudentAppealSheet extends StatefulWidget {
 
 class _StudentAppealSheetState extends State<StudentAppealSheet> {
   final _reason = TextEditingController();
+  late int _question = widget.questions.first.$1;
   bool _busy = false;
   String? _error;
 
@@ -171,7 +175,7 @@ class _StudentAppealSheetState extends State<StudentAppealSheet> {
   Future<void> _send() async {
     if (_reason.text.trim().length < 10) return setState(() => _error = appealCodeText('reason_required', ''));
     setState(() { _busy = true; _error = null; });
-    final err = await widget.onSubmit(_reason.text);
+    final err = await widget.onSubmit(_question, _reason.text);
     if (!mounted) return;
     setState(() { _busy = false; _error = err; });
     if (err == null) Navigator.of(context).pop(true);
@@ -179,21 +183,27 @@ class _StudentAppealSheetState extends State<StudentAppealSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        AppSectionTitle(t('طلب إعادة تصحيح', 'Request a regrade'), subtitle: widget.questionLabel),
-        Text(t('اشرح لماذا تستحق إجابتك درجة مختلفة. يقرر معلمك ويرى قراره مع السبب.',
-                'Explain why your answer deserves a different mark. Your teacher decides and you will see the reason.'),
-            style: appText(13, c: c.textMedium)),
-        const SizedBox(height: 10),
-        AppField(controller: _reason, label: t('السبب', 'Reason'), maxLines: 4),
-        if (_error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_error!, style: appText(12.5, c: c.danger))),
-        const SizedBox(height: 14),
-        AppPrimaryButton(label: t('إرسال الطلب', 'Send the request'), onPressed: _busy ? null : _send, busy: _busy, icon: Icons.send_rounded),
+    return AppSheetContent(title: t('مراجعة سؤال', 'Review a question'), children: [
+      Text(t('أي سؤال؟', 'Which question?'), style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
+      AppSpace.gapXs,
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        for (final (id, text) in widget.questions)
+          AppChip(label: appDigits(text), selected: _question == id, onTap: () => setState(() => _question = id)),
       ]),
-    );
+      AppSpace.gapMd,
+      AppField(
+          controller: _reason,
+          label: t('ما الذي تراه خطأ؟', 'What looks wrong?'),
+          hint: t('مثال: كتبت الخطوات كاملة والجواب صحيح، لكن الدرجة ناقصة', 'For example: my steps are complete and the answer is right, but marks are missing'),
+          maxLines: 4),
+      if (_error != null) ...[AppSpace.gapXs, Text(_error!, style: AppType.label(context).copyWith(color: context.colors.kit.error.ink))],
+      AppSpace.gapMd,
+      Row(children: [
+        Expanded(child: AppButton.primary(label: t('أرسل إلى المعلم', 'Send to the teacher'), expand: true, busy: _busy, onPressed: _busy ? null : _send)),
+        const SizedBox(width: AppSpace.sm),
+        AppButton.secondary(label: t('إلغاء', 'Cancel'), onPressed: () => Navigator.maybePop(context)),
+      ]),
+    ]);
   }
 }
 

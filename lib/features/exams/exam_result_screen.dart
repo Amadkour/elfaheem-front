@@ -16,6 +16,9 @@ import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart' 
 import 'package:flutter_education_app/features/exams/exam_insights.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 import 'package:flutter_education_app/features/exams/exam_insights_screen.dart' show StudentAppealSheet;
+import 'package:flutter_education_app/features/analytics/student/flags/student_flags_screen.dart' show StudentFlagsScreen;
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
+import 'package:flutter_education_app/features/exams/stu_exam_result_parts.dart';
 
 /// The attempt's state in the result header: graded once marked (a paper exam's attempt is "submitted" by the scan),
 /// else submitted — automatically when the time ran out.
@@ -35,15 +38,19 @@ const double examTopMarkPercent = 90;
 /// in, M2, the "Passed" stamp slaps on, M4, and a pass fires the bounded burst, M11), then "Your answers" with one
 /// filter row (all · right · wrong · partial) and the regrade request on each marked answer.
 class ExamResultBody extends StatelessWidget {
-  const ExamResultBody({super.key, required this.result, required this.examTitle, this.appeals = const {}, this.onAppeal, this.firstName, this.onDone});
+  const ExamResultBody({super.key, required this.result, required this.examTitle, this.appeals = const {}, this.onAppeal, this.firstName, this.onDone, this.onReview});
   final Map<String, dynamic> result;
   final String examTitle;
 
   /// question id → the latest appeal on it (Phase 8)
   final Map<int, Appeal> appeals;
 
-  /// null = appeals not offered (not allowed, not loaded, or the window closed)
-  final void Function(int questionId)? onAppeal;
+  /// null = appeals not offered (not allowed, not loaded, or the window closed). The marked questions it may be about,
+  /// as (id, "Question 3").
+  final void Function(List<(int, String)> questions)? onAppeal;
+
+  /// Opens the review page (the questions got wrong).
+  final VoidCallback? onReview;
 
   /// The student's first name for the hero ("Well done, Faisal").
   final String? firstName;
@@ -64,12 +71,17 @@ class ExamResultBody extends StatelessWidget {
     final max = fmtScore(result['max_score'] ?? '');
     final name = firstName == null ? '' : t(' يا $firstName', ', $firstName');
     final word = t('مبروك', 'Well done');
+    // the attempt's number when the server sends it
+    final attempt = (result['attempt_no'] as num?)?.toInt(), attempts = (result['max_attempts'] as num?)?.toInt();
+    final tries = attempt == null || attempts == null ? null : t('المحاولة $attempt من $attempts', 'attempt $attempt of $attempts');
+    final outOfTries = attempt != null && attempts != null && attempt >= attempts;
     final (title, sub) = !visible
         ? (t('وصلت إجاباتك إلى المعلم', 'Your answers reached the teacher'), t('سنُعلمك فور صدور النتيجة', "We'll tell you as soon as the result is out"))
         : passed == true
-            ? (t('$word$name، نجحت', '$word$name, you passed'), score == null ? resultStateText(state, needsReview: needsReview) : t('$score من $max', '$score of $max'))
+            ? (t('$word$name، نجحت', '$word$name, you passed'), score == null ? resultStateText(state, needsReview: needsReview) : [t('$score من $max', '$score of $max'), ?tries].join(t('، ', ', ')))
             : passed == false
-                ? (t('اقتربت$name', 'Almost there$name'), score == null ? resultStateText(state, needsReview: needsReview) : t('$score من $max', '$score of $max'))
+                ? (outOfTries ? t('انتهت محاولاتك في هذا الاختبار', 'You used all your attempts') : t('اقتربت$name', 'Almost there$name'),
+                    score == null ? resultStateText(state, needsReview: needsReview) : [t('$score من $max', '$score of $max'), ?tries].join(t('، ', ', ')))
                 : (resultStateText(state, needsReview: needsReview), score == null ? null : t('$score من $max', '$score of $max'));
     final hero = AppHero(
       kicker: examTitle,
@@ -91,15 +103,17 @@ class ExamResultBody extends StatelessWidget {
           stateText: resultStateText(state, needsReview: needsReview),
           memoryKey: 'exam.result.${result['attempt_id'] ?? examTitle}',
           onDone: onDone,
+          onReview: answers.any((a) => examVerdictOf(score: a.score, max: a.max, voided: a.isVoided) == ExamVerdict.wrong) ? onReview : null,
+          headline: needsReview ? null : _headline(passed, percentage, outOfTries),
         ),
       if (visible && answers.isNotEmpty)
-        _AnswersCard(answers: answers, appealLine: (a) => a.score == null || a.isVoided ? null : _appealLine(context, a.questionId, true))
+        _AnswersCard(answers: answers, appealLine: (a) => a.score == null || a.isVoided ? null : _appealLine(context, a.questionId))
       else if (visible && questions.isNotEmpty)
         AppCard(
           title: t('حسب السؤال', 'Per question'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final (i, q) in questions.indexed) ...[
-              if (i > 0) Divider(height: AppSpace.lg, thickness: AppBorder.hairline, color: context.colors.kit.line),
+              if (i > 0) const StuDashLine(gap: AppSpace.sm),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 ExamVerdictMark(verdict: q['score'] == null ? ExamVerdict.pending : examVerdictOf(score: (q['score'] as num?)?.toDouble(), max: (q['max'] as num?)?.toDouble())),
                 const SizedBox(width: AppSpace.sm),
@@ -111,7 +125,7 @@ class ExamResultBody extends StatelessWidget {
                       // D-1131: the question's place on the paper (an older server sends none: the row's order)
                       child: Text(appDigits(t('السؤال ${q['position'] ?? i + 1}', 'Question ${q['position'] ?? i + 1}')), style: AppType.bodyStrong(context)),
                     ),
-                    ?_appealLine(context, asInt(q['question_id']), q['score'] != null),
+                    ?_appealLine(context, asInt(q['question_id'])),
                   ]),
                 ),
                 const SizedBox(width: AppSpace.sm),
@@ -138,24 +152,47 @@ class ExamResultBody extends StatelessWidget {
           ]),
         ),
     ];
+    final marked = <(int, String)>[
+      if (answers.isNotEmpty)
+        for (final a in answers)
+          if (a.score != null && !a.isVoided && !appeals.containsKey(a.questionId)) (a.questionId, t('السؤال ${a.position}', 'Question ${a.position}')),
+      if (answers.isEmpty)
+        for (final (i, q) in questions.indexed)
+          if (q['score'] != null && !appeals.containsKey(asInt(q['question_id'])))
+            (asInt(q['question_id']), t('السؤال ${q['position'] ?? i + 1}', 'Question ${q['position'] ?? i + 1}')),
+    ];
+    final latest = appeals.isEmpty ? null : (appeals.values.toList()..sort((a, b) => b.id.compareTo(a.id))).first;
+    final ask = onAppeal == null || marked.isEmpty ? null : () => onAppeal!(marked);
+    final wrong = answers.where((a) => examVerdictOf(score: a.score, max: a.max, voided: a.isVoided) == ExamVerdict.wrong).length;
+    final side2 = <Widget>[
+      if (visible && (latest != null || ask != null)) ExamAppealCard(appeal: latest, onAsk: ask),
+      if (visible && wrong > 0 && onReview != null) ExamBankCard(count: wrong, onOpen: onReview),
+    ];
     return AppAreaScope(
       area: AppArea.exam,
       child: ExamPageWidth(
-        width: AppWidth.reading,
+        width: side2.isEmpty ? AppWidth.reading : AppWidth.wide,
         builder: (side) => ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
           AppHeroOverlap(
             hero: hero,
             body: Padding(
               padding: EdgeInsets.symmetric(horizontal: side),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.md), cards[i]],
-              ]),
+              child: StuTwoColumns(main: cards, side: side2),
             ),
           ),
         ]),
       ),
     );
   }
+
+  /// One calm line over the marks: what to do next, never a verdict on the student.
+  static String _headline(bool? passed, double? pct, bool outOfTries) => passed == false
+      ? (outOfTries
+          ? t('راجع إجاباتك أو تحدث مع معلمك', 'Go through your answers or talk to your teacher')
+          : t('راجع الدرس ثم جرّب مرة أخرى', 'Go through the lesson, then try again'))
+      : (pct ?? 0) >= examTopMarkPercent
+          ? t('أداء ممتاز، واصل هكذا', 'Excellent work, keep it up')
+          : t('أداء جيد، واصل هكذا', 'Good work, keep going');
 }
 
 /// The result before it is published: why and when it will appear, calm (a result is never an error).
@@ -185,10 +222,10 @@ class _PendingBlock extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
               Container(
-                width: AppTouch.min + AppSpace.md,
-                height: AppTouch.min + AppSpace.md,
-                decoration: BoxDecoration(color: sun.tint, borderRadius: BorderRadius.circular(AppRadius.cardWide)),
-                child: Icon(Icons.schedule_rounded, size: AppIconSize.xl, color: sun.ink),
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: sun.tint, borderRadius: BorderRadius.circular(AppRadius.nav)),
+                child: Icon(Icons.schedule_rounded, size: AppIconSize.lg, color: sun.ink),
               ),
               AppSpace.gapXs,
               Text(t('عند المعلم', 'With the teacher'), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
@@ -220,18 +257,22 @@ class _PendingBlock extends StatelessWidget {
 /// the next step. A pass fires the burst once.
 class ExamScoreCard extends StatefulWidget {
   const ExamScoreCard({super.key, required this.percentage, required this.score, required this.maxScore, required this.passed,
-      this.needsReview = false, this.stateText, this.memoryKey, this.onDone});
+      this.needsReview = false, this.stateText, this.memoryKey, this.onDone, this.onReview, this.headline});
   final double? percentage;
   final String? score;
   final String maxScore;
   final bool? passed;
   final bool needsReview;
   final String? stateText;
+
+  /// "Go through your mistakes".
+  final VoidCallback? onReview;
+  final String? headline;
   final String? memoryKey;
   final VoidCallback? onDone;
 
   /// The ring of the result: the area's large ring.
-  static const double ring = AppDashSize.ring + AppSpace.xxl;
+  static const double ring = 136;
 
   @override
   State<ExamScoreCard> createState() => _ExamScoreCardState();
@@ -255,9 +296,10 @@ class _ExamScoreCardState extends State<ExamScoreCard> {
     final k = context.colors.kit;
     final pct = widget.percentage;
     final passed = widget.passed;
-    final tone = passed == true ? k.ok : (passed == false ? k.warn : AppAreaScope.of(context).tone);
-    final figure = pct == null ? '—' : '${pct.toStringAsFixed(pct == pct.roundToDouble() ? 0 : 1)}%';
-    final stamp = passed == null
+    final tone = passed == true ? k.ok : (passed == false ? k.warmTone : AppAreaScope.of(context).tone);
+    final figure = pct == null ? '—' : appPercent(pct, decimals: pct == pct.roundToDouble() ? 0 : 1);
+    final big = AppType.figureLarge(context).copyWith(fontSize: 34, height: 1.15, fontWeight: FontWeight.w700);
+    final stamp = passed == null || passed == false
         ? null
         : AppSlap(
             child: Container(
@@ -265,19 +307,19 @@ class _ExamScoreCardState extends State<ExamScoreCard> {
               decoration: BoxDecoration(
                 color: context.colors.cardBg,
                 borderRadius: BorderRadius.circular(AppRadius.glyph),
-                border: Border.all(color: tone.color, width: AppBorder.focus + AppBorder.hairline),
+                border: Border.all(color: tone.color, width: 3),
+                boxShadow: [BoxShadow(color: tone.ink.withValues(alpha: .25), blurRadius: 14, offset: const Offset(0, 6))],
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(passed ? Icons.check_rounded : Icons.replay_rounded, size: AppIconSize.sm, color: tone.ink),
+                Icon(Icons.check_rounded, size: AppIconSize.sm, color: tone.ink),
                 const SizedBox(width: AppSpace.xxs),
-                Text(passed ? t('ناجح', 'Passed') : t('لم يجتز', 'Not passed'),
-                    style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600)),
+                Text(t('ناجح', 'Passed'), style: AppType.bodyStrong(context).copyWith(color: tone.ink, height: 1.4, fontWeight: FontWeight.w700)),
               ]),
             ),
           );
     final ring = SizedBox(
           width: ExamScoreCard.ring + AppSpace.xxl,
-          height: ExamScoreCard.ring + AppSpace.md,
+          height: ExamScoreCard.ring + AppSpace.xs,
           child: Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none, children: [
             AppProgressRing(
               key: _anchor,
@@ -286,25 +328,30 @@ class _ExamScoreCardState extends State<ExamScoreCard> {
               stroke: AppSpace.sm,
               tone: tone,
               showPercent: false,
+              // the ring wears the tone itself (the figure inside is drawn on its own, in ink)
+              labelStyle: big,
               semanticLabel: figure,
             ),
             SizedBox(
               width: ExamScoreCard.ring - AppSpace.xl,
               height: ExamScoreCard.ring,
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: pct == null
-                        ? Text(figure, style: AppType.figureLarge(context))
-                        : AppOdometer(appDigits(figure), memoryKey: widget.memoryKey, style: AppType.figureLarge(context)),
-                  ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: pct == null
+                      ? Text(figure, style: big)
+                      // the sign follows the digits in the page's own direction
+                      : Row(mainAxisSize: MainAxisSize.min, children: [
+                          Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: AppOdometer(figure.substring(0, figure.length - 1), memoryKey: widget.memoryKey, style: big)),
+                          Text(figure.substring(figure.length - 1), style: big),
+                        ]),
                 ),
-                Text(t('درجتك', 'Your mark'), style: AppType.meta(context)),
+                Text(t('درجتك', 'Your mark'), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w700)),
               ]),
             ),
-            if (stamp != null) PositionedDirectional(top: 0, start: 0, child: stamp),
+            if (stamp != null) PositionedDirectional(top: 0, end: 0, child: stamp),
           ]),
         );
     Widget chips(WrapAlignment al) => Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: al, children: [
@@ -322,6 +369,11 @@ class _ExamScoreCardState extends State<ExamScoreCard> {
           passed == true
               ? AppButton.hot(label: t('أكمل الدورة', 'Continue the course'), icon: Icons.play_arrow_rounded, onPressed: widget.onDone)
               : AppButton.primary(label: t('العودة إلى الدورة', 'Back to the course'), onPressed: widget.onDone));
+    final review = widget.onReview == null
+        ? null
+        : StuLink(t('راجع أخطاءك', 'Go through your mistakes'), ink: context.colors.textDark, onTap: widget.onReview);
+    Widget head(TextAlign al) =>
+        Text(widget.headline ?? '', textAlign: al, style: AppType.section(context).copyWith(fontWeight: FontWeight.w700));
     // Stu2Exams: on a wide card the ring stands at the start and the chips and the next step beside it
     return AppCard(
       child: LayoutBuilder(builder: (context, box) {
@@ -331,8 +383,12 @@ class _ExamScoreCardState extends State<ExamScoreCard> {
             const SizedBox(width: AppSpace.lg),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                if (widget.headline != null) ...[head(TextAlign.start), AppSpace.gapSm],
                 chips(WrapAlignment.start),
-                if (button != null) ...[AppSpace.gapMd, button],
+                if (button != null || review != null) ...[
+                  AppSpace.gapMd,
+                  Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [?button, ?review]),
+                ],
               ]),
             ),
           ]);
@@ -340,8 +396,10 @@ class _ExamScoreCardState extends State<ExamScoreCard> {
         return Column(crossAxisAlignment: CrossAxisAlignment.center, children: [
           ring,
           AppSpace.gapMd,
+          if (widget.headline != null) ...[head(TextAlign.center), AppSpace.gapSm],
           chips(WrapAlignment.center),
-          if (button != null) ...[AppSpace.gapMd, button],
+          if (button != null) ...[AppSpace.gapMd, SizedBox(width: double.infinity, child: button)],
+          if (review != null) ...[AppSpace.gapSm, review],
         ]);
       }),
     );
@@ -383,7 +441,7 @@ class _AnswersCardState extends State<_AnswersCard> {
         ]),
         AppSpace.gapSm,
         for (final (i, a) in shown.indexed) ...[
-          if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: context.colors.kit.line),
+          if (i > 0) const StuDashLine(),
           AppReveal(index: i, group: 'exam.result', child: ResultAnswerCard(answer: a, footer: widget.appealLine(a))),
         ],
       ]),
@@ -491,7 +549,8 @@ class ExamScoreBlock extends StatelessWidget {
 }
 
 extension on ExamResultBody {
-  Widget? _appealLine(BuildContext context, int questionId, bool scored) {
+  /// The request already made about a question (a new one starts from the side card).
+  Widget? _appealLine(BuildContext context, int questionId) {
     final c = context.colors;
     final a = appeals[questionId];
     if (a != null) {
@@ -499,12 +558,7 @@ extension on ExamResultBody {
               : t('تظلم ${appealStateText(a.state)}: ${a.note}', 'Appeal ${appealStateText(a.state)}: ${a.note}'),
           style: AppType.meta(context).copyWith(color: a.state == 'accepted' ? c.success : c.textMedium), maxLines: 3, overflow: TextOverflow.ellipsis);
     }
-    if (!scored || onAppeal == null) return null;
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: AppButton.ghost(onPressed: () => onAppeal!(questionId), icon: Icons.flag_outlined, size: AppButtonSize.sm,
-          label: t('طلب إعادة تصحيح', 'Request a regrade')),
-    );
+    return null;
   }
 }
 
@@ -543,20 +597,10 @@ class _ExamResultScreenState extends State<ExamResultScreen> {
     });
   }
 
-  /// "Question 3 · 2 / 5" from the result's own rows (D-1131 / D-1135), never the database id.
-  String _questionLabel(int questionId) {
-    for (final q in asMapList(widget.result['questions'])) {
-      if (asInt(q['question_id']) != questionId || q['position'] == null) continue;
-      final pos = asInt(q['position']);
-      return t('السؤال $pos', 'Question $pos');
-    }
-    return t('السؤال', 'Question');
-  }
-
-  Future<void> _appeal(int questionId) async {
+  Future<void> _appeal(List<(int, String)> questions) async {
     final sent = await showAppSheet<bool>(context, (_) => StudentAppealSheet(
-          questionLabel: _questionLabel(questionId),
-          onSubmit: (reason) async {
+          questions: questions,
+          onSubmit: (questionId, reason) async {
             final r = await _api.appeal(_attemptId, questionId, reason);
             return r.ok ? null : appealCodeText(r.code, r.message);
           },
@@ -574,7 +618,8 @@ class _ExamResultScreenState extends State<ExamResultScreen> {
         key: const ValueKey('exam.result'),
         appBar: AppHeader(title: t('نتيجة الاختبار', 'Exam result'), actions: const [HelpInfoButton(pageId: 'exam.result')]),
         child: ExamResultBody(result: widget.result, examTitle: widget.examTitle, appeals: _appeals, onAppeal: _canAppeal ? _appeal : null,
-            firstName: _firstName(context), onDone: () => Navigator.maybePop(context)),
+            firstName: _firstName(context), onDone: () => Navigator.maybePop(context),
+            onReview: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StudentFlagsScreen(initialTab: 1)))),
       );
 }
 
