@@ -44,7 +44,7 @@ Map<String, dynamic> _profile({String status = 'approved'}) => {
     };
 
 Map<String, dynamic> _pkg(int id, String title, {String subject = 'quran', int taken = 3, int max = 10, String status = 'published', double price = 300, String overbook = 'waitlist'}) => {
-      ...packageJson(seatsTaken: taken, max: max, status: status, price: price, overbook: overbook),
+      ...packageJson(owner: true, seatsTaken: taken, max: max, status: status, price: price, overbook: overbook),
       'id': id,
       'title': title,
       'subject': subject,

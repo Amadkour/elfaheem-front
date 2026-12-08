@@ -11,8 +11,12 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/edu/edu_catalog.dart' show EduArea, EduCatalog, EduGeoLabels;
+import 'package:flutter_education_app/core/edu/edu_countries.dart' show EduCountries, pickEduCountry;
+import 'package:flutter_education_app/design/edu_pickers.dart' show EduAreaLoader, EduAreaPicker;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show RecurrenceRule, describeRule;
+import 'package:flutter_education_app/features/hubs/packages_hub.dart' show packagesPhoneOff;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
@@ -33,6 +37,31 @@ String seatsLeftText(int n) => countText(n,
     arMany: '{n} مقعداً متبقياً',
     en1: '1 seat left',
     en: '{n} seats left');
+
+/// The seats of a package for a learner: "3 seats left" when the server says the number, "" when it does not.
+String packageSeatsText(TeacherPackage p) => p.isClosedFull
+    ? 'u6_full'.tr
+    : p.seatsLeft == null || p.seatsLeft! <= 0
+        ? ''
+        : seatsLeftText(p.seatsLeft!);
+
+/// The taken seats for the seat squares, from the server's own words only; null = not said, draw no squares.
+int? packageSeatsShown(TeacherPackage p) => p.isClosedFull
+    ? p.maxStudents
+    : p.seatsLeft == null
+        ? null
+        : (p.maxStudents - p.seatsLeft!).clamp(0, p.maxStudents);
+
+/// Where an in-person package is held: the address, the area, or "agreed with the teacher"; null for an online one.
+String? packagePlaceText({required bool inPerson, String? location, TeacherArea? area, bool arrange = false, bool teacherView = false}) {
+  if (!inPerson) return null;
+  final where = [
+    if ((location ?? '').trim().isNotEmpty) location!.trim(),
+    ?area?.label,
+    if (arrange) (teacherView ? 'u6_place_arrange_t' : 'u6_place_arrange').tr,
+  ];
+  return where.isEmpty ? null : where.join(' · ');
+}
 
 String studentsText(int n) =>
     countText(n, ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالباً', en1: '1 student', en: '{n} students');
@@ -374,7 +403,14 @@ class PackageCard extends StatelessWidget {
     final c = context.colors;
     final p = package;
     final state = packageJoinState(p);
-    final mine = packageJoinMine(state);
+    final mine = packageJoinMine(state) || packageJoinRefund(state);
+    final badge = mine
+        ? packageJoinLabel(state, position: p.myEnrollment?.position)
+        // full with an open waiting list is still a way in, not a dead end (D-1653)
+        : state == PackageJoinState.joinWaitlist
+            ? t('قائمة انتظار مفتوحة', 'Waiting list open')
+            : packageSeatsText(p);
+    final place = packagePlaceText(inPerson: p.inPerson, location: p.location, area: TeacherArea.of(p.hub), arrange: p.hub.arrangeWithStudent);
     return AppCard(
       key: ValueKey('package.card.${p.id}'),
       onTap: onTap,
@@ -401,6 +437,7 @@ class PackageCard extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: AppSpace.sm),
+        if (place != null) AppInfoRow(Icons.place_outlined, place),
         AppInfoRow(Icons.event_repeat_rounded, '${sessionsText(p.sessionsCount)} × ${minutesText(p.sessionMinutes)}'),
         if (packageScheduleText(p.schedule, p.sessionsCount) case final sched?)
           KeyedSubtree(key: ValueKey('package.card.schedule.${p.id}'), child: AppInfoRow(Icons.schedule_rounded, sched)),
@@ -413,13 +450,9 @@ class PackageCard extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             PackagePriceText(price: p.price, finalPrice: p.finalPrice, currency: p.currency, discountPercent: p.discountPercent),
-            AppStatusBadge(
-              label: mine
-                  ? packageJoinLabel(state, position: p.myEnrollment?.position)
-                  // full with an open waiting list is still a way in, not a dead end (D-1653)
-                  : state == PackageJoinState.joinWaitlist
-                      ? t('قائمة انتظار مفتوحة', 'Waiting list open')
-                      : seatsLeftText(p.seatsLeft),
+            if (badge.isNotEmpty) AppStatusBadge(
+              key: ValueKey('package.seats.${p.id}'),
+              label: badge,
               tone: mine
                   ? switch (state) {
                       PackageJoinState.active => AppTone.success,
@@ -428,7 +461,7 @@ class PackageCard extends StatelessWidget {
                     }
                   : state == PackageJoinState.joinWaitlist
                       ? AppTone.warning
-                      : p.isFull
+                      : p.isClosedFull
                           ? AppTone.danger
                           : AppTone.info,
               dense: true,
@@ -437,6 +470,99 @@ class PackageCard extends StatelessWidget {
         ),
       ]),
     );
+  }
+}
+
+// ── the area (hubs U6) ───────────────────────────────────────────────────────
+
+/// The platform country's areas: what its two levels are called, and the loader of the shared picker.
+class TeacherAreas {
+  const TeacherAreas({required this.load, this.labels = const EduGeoLabels()});
+
+  final EduAreaLoader load;
+  final EduGeoLabels labels;
+
+  /// The platform country is the first one the server lists (the course form's rule). Every call is kept in memory.
+  static Future<TeacherAreas> platform() async {
+    final code = pickEduCountry(await EduCountries.load(), null)?.code ?? 'EG';
+    final cat = await EduCatalog.instance.load(code);
+    return TeacherAreas(
+      labels: cat?.geoLabels ?? const EduGeoLabels(),
+      load: (parent) => EduCatalog.instance.areas(code, parentId: parent),
+    );
+  }
+}
+
+/// Picks an area with the shared picker. A city picked in the filter can be widened to its whole governorate
+/// ([widen]; the server finds every city inside it), and "any area" takes it off.
+class TeacherAreaField extends StatefulWidget {
+  const TeacherAreaField({super.key, required this.areas, required this.value, required this.onChanged, required this.label, this.widen = false});
+
+  final Future<TeacherAreas> Function() areas;
+  final TeacherArea? value;
+  final ValueChanged<TeacherArea?> onChanged;
+  final String label;
+  final bool widen;
+
+  @override
+  State<TeacherAreaField> createState() => _TeacherAreaFieldState();
+}
+
+class _TeacherAreaFieldState extends State<TeacherAreaField> {
+  late final Future<TeacherAreas> _areas = widget.areas();
+
+  /// The city picked here, so "all of Cairo" can be taken back.
+  TeacherArea? _city;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = widget.value;
+    final city = v?.parentId != null ? v : _city;
+    final whole = widget.widen && city?.parentId != null && city!.parentName.isNotEmpty && (v == city || v?.id == city.parentId);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      FutureBuilder<TeacherAreas>(
+        future: _areas,
+        builder: (context, s) {
+          final a = s.data;
+          return EduAreaPicker(
+            label: widget.label,
+            labels: a?.labels ?? const EduGeoLabels(),
+            loadAreas: a?.load ?? (p) async => (await _areas).load(p),
+            level1: v == null ? null : EduArea(id: v.id, key: '', nameAr: v.label, nameEn: v.label),
+            onChanged: (l1, l2) {
+              _city = l2 == null ? null : TeacherArea(id: l2.id, name: l2.name, parentId: l1.id, parentName: l1.name);
+              widget.onChanged(_city ?? TeacherArea(id: l1.id, name: l1.name));
+            },
+          );
+        },
+      ),
+      if (v != null) ...[
+        const SizedBox(height: AppSpace.xs),
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          if (whole) ...[
+            AppChip(key: const ValueKey('area.city'), label: city.name, selected: v.id == city.id, onTap: () => widget.onChanged(city)),
+            AppChip(
+              key: const ValueKey('area.whole'),
+              label: 'u6_area_all'.tr.replaceFirst('{n}', city.parentName),
+              selected: v.id == city.parentId,
+              onTap: () {
+                _city = city;
+                widget.onChanged(TeacherArea(id: city.parentId!, name: city.parentName));
+              },
+            ),
+          ],
+          AppButton.ghost(
+            key: const ValueKey('area.clear'),
+            label: (widget.widen ? 'u6_area_any' : 'clear').tr,
+            size: AppButtonSize.sm,
+            onPressed: () {
+              _city = null;
+              widget.onChanged(null);
+            },
+          ),
+        ]),
+      ],
+    ]);
   }
 }
 
@@ -468,7 +594,11 @@ class PackageSummaryCard extends StatelessWidget {
         line(Icons.menu_book_rounded,
             '${d.subject == null ? t('المادة لم تُختر', 'No subject yet') : teacherSubjectLabel(d.subject!)} · ${packageLevelLabel(d.level)}'),
         line(Icons.place_rounded,
-            d.needsLocation && d.location.trim().isNotEmpty ? '${packageDeliveryLabel(d.delivery)} · ${d.location.trim()}' : packageDeliveryLabel(d.delivery)),
+            [
+              packageDeliveryLabel(d.delivery),
+              ?packagePlaceText(inPerson: d.needsLocation, location: d.location, area: d.area, arrange: d.arrangeWithStudent, teacherView: true),
+            ].join(' · ')),
+        if (d.showPhone && !packagesPhoneOff()) line(Icons.phone_outlined, 'u6_wz_phone_on'.tr),
         line(Icons.event_repeat_rounded, '${sessionsText(d.sessionsCount)} × ${minutesText(d.sessionMinutes)}'),
         if (d.durationWeeks != null || d.outline.isNotEmpty)
           line(Icons.view_agenda_outlined, [

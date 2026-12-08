@@ -42,6 +42,8 @@ import 'package:flutter_education_app/features/courses/course_price_tag.dart' sh
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppInkRing;
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/features/teachers/teacher_discovery.dart' show openTeachers;
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show teacherDiscoveryOff;
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show packagesText, teacherInitialName;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -191,7 +193,7 @@ class _QuranTabState extends State<QuranTab> {
       onReview: memo && quranReviewReady ? () => _visit(openQuranReview) : null,
       onLearn: quranLearnReady && h?.learn != false ? () => openQuranLearn(context) : null,
       onGames: on && !gamesOff() && !gamesHubMixOff() ? () => openQuranGames(context) : null,
-      onTeachers: _toTeachers,
+      onTeachers: teacherDiscoveryOff() ? _toTeachers : () => openTeachers(context, subject: 'quran'),
       due: _progress?.cardsDue ?? 0,
     );
     if (on) return doors;

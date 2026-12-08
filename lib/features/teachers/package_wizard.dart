@@ -2,7 +2,8 @@
 // D-1625 .. D-1628).
 //
 //   PackageWizardPage    five steps with sensible defaults: Basics (subject: only the teacher's VERIFIED specialties,
-//                        title, description, goal, level, delivery + location) → Cover (picked, cropped 16:9, shown;
+//                        title, description, goal, level, delivery + the area / address / agreed with the
+//                        student, and "show my phone") → Cover (picked, cropped 16:9, shown;
 //                        sent after the save: POST /packages/{id}/cover needs the id) → Outline (the length in weeks
 //                        and the parts with their points: add, reorder, remove, the server's limits) → Schedule
 //                        (sessions, minutes, start date, the recurrence slot) → Price & seats (price, currency,
@@ -28,7 +29,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_image_cropper.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/hubs/packages_hub.dart' show packagesPhoneOff;
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_picker.dart' show RecurrencePicker;
@@ -239,6 +242,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
           error: _error,
           recurrenceSlot: widget.recurrenceSlot,
           initialStep: widget.initialStep,
+          areas: TeacherAreas.platform,
           onSave: _save,
         ),
       ),
@@ -263,7 +267,11 @@ class PackageWizardForm extends StatefulWidget {
     this.initialStep = PackageStep.basics,
     this.today,
     this.onPickCover,
+    this.areas,
   });
+
+  /// Where the area picker reads from (the page gives the platform country's); null = no area field.
+  final Future<TeacherAreas> Function()? areas;
 
   final PackageDraft draft;
 
@@ -461,16 +469,49 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         ),
         if (_d.needsLocation) ...[
           _gap(),
-          AppField(
-            key: const ValueKey('package.location'),
-            controller: _location,
-            label: t('المكان', 'Location'),
-            hint: t('المسجد أو المركز والحي', 'The mosque or centre and the area'),
-            icon: Icons.place_rounded,
-            required: true,
-            maxLength: 300,
-            errorText: _errs['location'],
-            onChanged: (v) => _set(() => _d.location = v),
+          AppFieldLabel('u6_wz_place'.tr, required: true),
+          Text('u6_wz_place_sub'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
+          const SizedBox(height: AppSpace.sm),
+          TeaGrid(min: 220, gap: AppSpace.md, children: [
+            if (widget.areas != null)
+              TeacherAreaField(
+                key: const ValueKey('package.area'),
+                areas: widget.areas!,
+                label: 'u6_area_wz'.tr,
+                value: _d.area,
+                onChanged: (a) => _set(() => _d.area = a),
+              ),
+            AppField(
+              key: const ValueKey('package.location'),
+              controller: _location,
+              label: 'u6_wz_address'.tr,
+              hint: t('المسجد أو المركز والحي', 'The mosque or centre and the area'),
+              icon: Icons.place_rounded,
+              maxLength: 300,
+              onChanged: (v) => _set(() => _d.location = v),
+            ),
+          ]),
+          const SizedBox(height: AppSpace.xs),
+          AppSwitchTile(
+            key: const ValueKey('package.arrange'),
+            icon: Icons.handshake_outlined,
+            title: 'u6_wz_arrange'.tr,
+            subtitle: 'u6_wz_arrange_sub'.tr,
+            value: _d.arrangeWithStudent,
+            onChanged: (v) => _set(() => _d.arrangeWithStudent = v),
+          ),
+          if (_errs['location'] != null) Text(_errs['location']!, key: const ValueKey('package.place.error'), style: AppType.meta(context).copyWith(color: c.danger)),
+        ],
+        if (!packagesPhoneOff()) ...[
+          const SizedBox(height: AppSpace.xs),
+          AppSwitchTile(
+            key: const ValueKey('package.phone'),
+            icon: Icons.phone_outlined,
+            title: 'u6_wz_phone'.tr,
+            // who sees it, by the server's own rule (POST /packages/{id}/contact)
+            subtitle: (_d.needsLocation ? 'u6_wz_phone_open' : 'u6_wz_phone_seat').tr,
+            value: _d.showPhone,
+            onChanged: (v) => _set(() => _d.showPhone = v),
           ),
         ],
       ]);
@@ -1391,6 +1432,7 @@ String packageEnrollmentStatusLabel(String s) => switch (s) {
       'offered' => t('عُرض عليه مقعد', 'Offered a seat'),
       'expired' => t('انتهت المهلة', 'Expired'),
       'cancelled' => t('انسحب', 'Left'),
+      'refund_due' => 'u6_roster_refund'.tr,
       _ => s,
     };
 

@@ -4,6 +4,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/share/external_link.dart' show openExternalLink;
+import 'package:flutter_education_app/features/hubs/packages_hub.dart' show PackageContact;
 import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuFramed;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -85,8 +89,9 @@ class PackageFactsTable extends StatelessWidget {
         children.add(Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
           child: Row(children: [
-            Expanded(flex: 2, child: Text(day, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
-            Expanded(flex: 4, child: Text(what, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium))),
+            Expanded(flex: 3, child: Text(day, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(flex: 5, child: Text(what, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium))),
             if (time.isNotEmpty) ...[const SizedBox(width: AppSpace.xs), AppStatusBadge(label: time, tone: AppTone.neutral, dense: true)],
           ]),
         ));
@@ -136,7 +141,9 @@ class PackageStateBox extends StatelessWidget {
     this.link,
   });
 
-  final int seatsTaken, seatsMax;
+  /// Null: the server did not say (many seats, or no limit): no seats row.
+  final int? seatsTaken;
+  final int seatsMax;
   final PackageBoxTone tone;
   final String headline;
   final IconData? headlineIcon;
@@ -179,14 +186,14 @@ class PackageStateBox extends StatelessWidget {
         color: tinted ? null : c.background,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
+        if (seatsTaken != null) ...[Row(children: [
           Text(packageSeatsLabel(), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
           const SizedBox(width: AppSpace.sm),
           Expanded(
-            child: Align(alignment: AlignmentDirectional.centerEnd, child: TeacherSeatDots(taken: seatsTaken, max: seatsMax, color: seatColor)),
+            child: Align(alignment: AlignmentDirectional.centerEnd, child: TeacherSeatDots(taken: seatsTaken!, max: seatsMax, color: seatColor)),
           ),
         ]),
-        const SizedBox(height: AppSpace.sm),
+        const SizedBox(height: AppSpace.sm)],
         Row(children: [
           if (headlineIcon != null) ...[Icon(headlineIcon, size: AppIconSize.md, color: headlineColor ?? accent.ink), const SizedBox(width: AppSpace.xs)],
           Expanded(child: Text(headline, style: AppType.section(context).copyWith(color: headlineColor ?? accent.ink))),
@@ -228,6 +235,122 @@ class PackageStateBox extends StatelessWidget {
   }
 }
 
+/// "An in-person class: agree the place and the time with the teacher" and its button, under the state box.
+class PackageContactBox extends StatelessWidget {
+  const PackageContactBox({super.key, required this.icon, required this.title, required this.message, required this.label, this.busy = false, this.onTap});
+
+  final IconData icon;
+  final String title, message, label;
+  final bool busy;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.cardWide),
+        border: Border.all(color: c.kit.line, width: AppBorder.strong),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          AppIconBox(icon: icon, tone: AppAreaScope.of(context).tone),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+              Text(message, style: AppType.meta(context).copyWith(color: c.textMedium)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: AppSpace.sm),
+        AppButton.secondary(
+            key: const ValueKey('package.contact'), label: label, icon: Icons.chat_bubble_outline_rounded, expand: true, busy: busy, onPressed: busy ? null : onTap),
+      ]),
+    );
+  }
+}
+
+/// What the server answered to "Agree with the teacher": the chat when it is open, the phone ONLY when it was sent, and
+/// why there is no chat. The number lives in this sheet and nowhere else.
+class PackageContactSheet extends StatelessWidget {
+  const PackageContactSheet({super.key, required this.contact, this.teacher = '', this.onChat});
+
+  final PackageContact contact;
+  final String teacher;
+  final VoidCallback? onChat;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final phone = contact.phone;
+    final why = switch (contact.chat) {
+      'chat_off' => 'u6_contact_off',
+      'blocked' => 'u6_contact_blocked',
+      'request_sent' => 'u6_contact_sent',
+      _ => 'u6_contact_none',
+    };
+    return AppSheetContent(
+      title: 'u6_agree_action'.tr,
+      subtitle: teacher.isEmpty ? null : teacher,
+      icon: Icons.handshake_outlined,
+      children: [
+        if (!contact.canChat) ...[
+          Text('${why.tr} ${(phone == null ? 'u6_contact_other' : 'u6_contact_by_phone').tr}',
+              key: const ValueKey('contact.why'), style: AppType.body(context).copyWith(color: c.textDark)),
+          AppSpace.gapMd,
+        ],
+        if (phone != null) ...[
+          Container(
+            key: const ValueKey('contact.phone'),
+            padding: AppSpace.card,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(AppRadius.tile), border: Border.all(color: c.kit.line, width: AppBorder.strong)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                AppIconBox(icon: Icons.phone_outlined, tone: AppAreaScope.of(context).tone),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('u6_contact_phone'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                    Text(phone, textDirection: TextDirection.ltr, style: AppType.section(context).copyWith(color: c.textDark)),
+                  ]),
+                ),
+                IconButton(
+                  key: const ValueKey('contact.copy'),
+                  tooltip: 'u6_contact_copy'.tr,
+                  constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+                  icon: Icon(Icons.copy_rounded, size: AppIconSize.md, color: c.textMedium),
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: phone));
+                    showAppNotice('u6_contact_copied'.tr);
+                  },
+                ),
+              ]),
+              AppSpace.gapSm,
+              AppButton.secondary(
+                key: const ValueKey('contact.call'),
+                label: 'u6_contact_call'.tr,
+                icon: Icons.call_outlined,
+                expand: true,
+                onPressed: () => openExternalLink('tel:${phone.replaceAll(RegExp(r'[^0-9+]'), '')}', allowTel: true),
+              ),
+            ]),
+          ),
+          AppSpace.gapXs,
+          Text('u6_contact_tip'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
+          AppSpace.gapMd,
+        ],
+        if (contact.canChat)
+          AppButton.hot(
+              key: const ValueKey('contact.chat'), label: 'u6_contact_chat'.tr, icon: Icons.chat_bubble_outline_rounded, expand: true, onPressed: onChat),
+        AppSpace.gapMd,
+      ],
+    );
+  }
+}
+
 /// The two fixed words of the state box.
 String packageSeatsLabel() => t('المقاعد', 'Seats');
 String packageAmountLabel() => t('المبلغ', 'Amount');
@@ -256,7 +379,10 @@ class TeacherPackageRow extends StatelessWidget {
 
   final String sessions, sessionsWord, title, meta, leftLabel, price;
   final String? priceNote;
-  final int seatsTaken, seatsMax;
+
+  /// Null: not said by the server, no squares; an empty [leftLabel] draws no words.
+  final int? seatsTaken;
+  final int seatsMax;
   final KitTone leftTone;
   final VoidCallback? onTap;
 
@@ -292,11 +418,13 @@ class TeacherPackageRow extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
                 Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
-                const SizedBox(height: AppSpace.xxs),
-                Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  TeacherSeatDots(taken: seatsTaken, max: seatsMax),
-                  Text(leftLabel, style: AppType.label(context).copyWith(color: leftTone.ink, fontWeight: FontWeight.w700)),
-                ]),
+                if (seatsTaken != null || leftLabel.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.xxs),
+                  Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    if (seatsTaken != null) TeacherSeatDots(taken: seatsTaken!, max: seatsMax),
+                    if (leftLabel.isNotEmpty) Text(leftLabel, style: AppType.label(context).copyWith(color: leftTone.ink, fontWeight: FontWeight.w700)),
+                  ]),
+                ],
               ]),
             ),
             const SizedBox(width: AppSpace.sm),

@@ -48,6 +48,8 @@ bool packagesReviewOff() => AppConfig.disableList.contains(kPackagesReviewFeatur
 /// What to show for a failed teacher / package call (every code is in apiErrorText).
 String teachersErrorText(Object e) {
   if (e is TimeoutException) return ApiMessages.timeout;
+  // a seat held again and again without paying (B8): the page shows it with the time left (PackageView.holdUntil)
+  if (teachersErrorCode(e) == 'seat_hold_limit') return 'u6_limit_body'.tr;
   return apiErrorText(ApiException.from(e));
 }
 

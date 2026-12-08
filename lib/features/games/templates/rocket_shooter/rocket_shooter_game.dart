@@ -18,6 +18,20 @@
 //
 // Reduce motion: no particles, no shake, no tilt, no flicker and a still sky; an explosion is one disc that fades;
 // everything falls 28 % slower.
+//
+// Hubs U1, the guns and the power-ups:
+//   - the rocket has gun 1 (one bolt), 2 (twin bolts from the wing cannons) or 3 (a triple spread, a nose cannon).
+//     The round starts on the gun the learner keeps ([startGun], from the draw's `upgrades`) and a run of right
+//     answers inside the round gives the next one (`shooterGunFor`); it is never lost in the round. Each gun has its
+//     own rocket picture, bolts, muzzle light and pace of fire, and from gun 2 the wrong capsules break up when the
+//     right one is hit. AIM never changes: a capsule is answered only by a volley whose centre line is under it, so
+//     a wider gun can never pick a neighbour by accident; a side bolt that touches a capsule just sparks;
+//   - a power-up is a bubble that drifts across the field once every third question (`shooterPowerFor`): a bolt
+//     that touches it takes it, the volley and the bolts behind it end there and the trigger rests for 0.4 s, so
+//     reaching for a bubble under a capsule does not answer the question by accident. `shield` = a ring round the rocket that takes the next lost heart
+//     (the answer itself is still sent as it was); `slow` = everything falls at half pace for six seconds;
+//   - Reduce motion keeps all of it playable: the bubble goes straight and slower, the rings do not pulse, a new gun
+//     is a still ring that fades, and there is no muzzle light.
 library;
 
 import 'dart:math' as math;
@@ -39,7 +53,7 @@ enum ShooterPhase { idle, intro, play, outro, won, lost, stopped }
 
 enum ShooterTargetState { live, hit, dud, reveal, fade, gone }
 
-enum ShooterCue { shot, hit, miss, escape, bossHit, bossDown, wave, bossWave, won, lost }
+enum ShooterCue { shot, hit, miss, escape, bossHit, bossDown, wave, bossWave, won, lost, gunUp, power, shield, slow, saved }
 
 /// How a finished round ended on the scene.
 enum ShooterOutcome { won, lost }
@@ -58,6 +72,11 @@ class ShooterHud {
     this.shots = 0,
     this.prompt = '',
     this.outcome,
+    this.gun = 1,
+    this.run = 0,
+    this.nextRun,
+    this.shield = false,
+    this.slowS = 0,
   });
 
   final int lives, maxLives, points, combo, bestCombo;
@@ -71,17 +90,38 @@ class ShooterHud {
   final String prompt;
   final ShooterOutcome? outcome;
 
+  /// The gun now (1..3), the run of right answers so far and the run that gives the next gun (null = the top).
+  final int gun, run;
+  final int? nextRun;
+
+  /// A shield is held; seconds of slow time left (0 = none).
+  final bool shield;
+  final int slowS;
+
   /// Right hits out of the shots fired, 0..100.
   int get accuracy => shots == 0 ? 0 : (hits * 100 / shots).round().clamp(0, 100);
 }
 
 /// The words the scene itself draws.
 class ShooterLabels {
-  const ShooterLabels({this.wave = _wave, this.boss = 'BOSS', this.combo = 'COMBO'});
+  const ShooterLabels({
+    this.wave = _wave,
+    this.boss = 'BOSS',
+    this.combo = 'COMBO',
+    this.gun = _gun,
+    this.shield = 'SHIELD',
+    this.slow = 'SLOW TIME',
+    this.saved = 'SHIELD USED',
+  });
   final String Function(int n) wave;
   final String boss, combo;
 
+  /// What the scene says when gun [n] (2 or 3) is earned, a bubble is taken and a shield takes a hit.
+  final String Function(int n) gun;
+  final String shield, slow, saved;
+
   static String _wave(int n) => 'WAVE $n';
+  static String _gun(int n) => n >= 3 ? 'TRIPLE GUNS' : 'TWIN GUNS';
 }
 
 /// One thing to shoot. The game owns and reuses nothing of it across waves: a wave makes its targets once.
@@ -110,7 +150,16 @@ class _Particle {
 
 class _Bullet {
   double x = 0, y = 0;
+
+  /// Sideways share of the climb (0 = straight up) and the centre line of the volley it belongs to.
+  double slope = 0, aim = 0;
+
+  /// A side bolt of the triple spread: it never answers.
+  bool side = false;
   bool on = false;
+
+  /// The volley it was fired in.
+  int volley = 0;
 }
 
 class _Pop {
@@ -137,11 +186,16 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
     this.labels = const ShooterLabels(),
     this.quiet = false,
     this.textScale = 1,
+    this.powerUps = true,
     int? lives,
+    int gun = 1,
   })  : maxLives = lives == null || lives <= 0 ? kShooterLives : lives,
+        startGun = shooterGun(gun),
         _rng = math.Random(session.seed * 31 + 11) {
     _lives = maxLives;
-    hud = ValueNotifier<ShooterHud>(ShooterHud(lives: _lives, maxLives: maxLives, waves: waves.length));
+    _gun = startGun;
+    hud = ValueNotifier<ShooterHud>(
+        ShooterHud(lives: _lives, maxLives: maxLives, waves: waves.length, gun: _gun, nextRun: shooterNextGunRun(_gun)));
     _ramps = [look.gold, look.star, look.tints[0], look.tints[1], look.danger, look.flame].map(shooterRamp).toList();
   }
 
@@ -157,6 +211,12 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
   /// The device's text size, 1 .. 1.3: the capsules' text follows it.
   final double textScale;
   final int maxLives;
+
+  /// The gun the learner keeps (1..3): the round starts on it.
+  final int startGun;
+
+  /// False = no bubbles (a test of the plain game).
+  final bool powerUps;
   final math.Random _rng;
 
   late final ValueNotifier<ShooterHud> hud;
@@ -164,7 +224,8 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
   /// Sounds and vibration are the view's: it hears what happened here.
   void Function(ShooterCue cue)? onCue;
 
-  static const int _maxParticles = 240, _maxBullets = 14;
+  static const int _maxParticles = 240, _maxBullets = 24;
+  static const double _spread = 0.2;
   static const double _baseFall = 12.5;
 
   // ---- the scene's fixed parts ----
@@ -183,6 +244,7 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
   final Paint _glow = Paint()..blendMode = BlendMode.plus;
   final Paint _boltGlow = Paint()..strokeCap = StrokeCap.round, _boltCore = Paint()..strokeCap = StrokeCap.round;
   ui.Picture? _sky, _rocket, _bossPic;
+  final List<ui.Picture?> _bubPics = [null, null];
   int _cursor = 0, _alive = 0;
 
   // ---- layout ----
@@ -206,6 +268,16 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
   double? _aim;
   Offset? _lastPointer;
   bool _queued = false, _rocketGone = false;
+
+  // the guns and the power-ups
+  int _gun = 1, _run = 0, _bestRun = 0, _slowShown = 0, _volley = 0;
+  double _gunT = 9, _muzzle = 0, _slowT = 0, _guardT = 9, _gunOff = 0;
+  bool _guard = false, _multiClean = true;
+  bool _bubOn = false;
+  ShooterPower _bubKind = ShooterPower.shield;
+  double _bubX = 0, _bubY = 0, _bubT = 0, _bubGot = -1, _bubR = 18, _bubDir = 1;
+  TextPainter? _notice;
+  double _noticeT = 9;
 
   // the falling wave
   double _spawnY = 0, _fallD = 1, _prog = 0, _tierGap = 0, _sway = 0;
@@ -237,10 +309,45 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
   double get escapeY => _escapeY;
   int get particleCount => _alive;
   int get bulletCount => _bullets.where((b) => b.on).length;
+
+  /// The gun now, the run of right answers so far and the best one of the round.
+  int get gun => _gun;
+  int get run => _run;
+  int get bestRun => _bestRun;
+  bool get shielded => _guard;
+  bool get slowed => _slowT > 0;
+
+  /// The bubble on the field, null when there is none to take.
+  ShooterPower? get bubble => _bubOn && _bubGot < 0 ? _bubKind : null;
+  Offset get bubbleAt => Offset(_bubX, _bubY);
+
+  /// Everything alive on the scene now (the frame budget's count): targets, bolts, words, the bubble, the boss and
+  /// the rocket. The particles are points of a fixed pool with their own cap ([particleCount]).
+  int get liveEntities {
+    var n = 1 + (_bubOn ? 1 : 0) + ((_wave?.boss ?? false) && !_bossGone ? 1 : 0);
+    for (final t in _targets) {
+      if (t.state != ShooterTargetState.gone) n++;
+    }
+    for (final b in _bullets) {
+      if (b.on) n++;
+    }
+    for (final p in _pops) {
+      if (p.on) n++;
+    }
+    for (final f in _fades) {
+      if (f.on) n++;
+    }
+    return n;
+  }
+
+  /// A test: wave [k] starts now, whatever was on the scene.
+  @visibleForTesting
+  void debugStartWave(int k) => _startWave(k.clamp(0, waves.length - 1));
   bool get shaking => _shakeT > 0;
 
   /// Pixels a second the capsules of this wave fall (a boss: its ship).
-  double get fallSpeed => _fallD / _fallTime;
+  double get fallSpeed => _fallD / _fallTime * _slowK;
+  double get _slowK => _slowT > 0 ? kShooterSlowFactor : 1.0;
   double get _pace => shooterPace(math.max(0, _waveIndex), speed: session.settings.speed, slow: reduced);
   double get _fallTime => math.max(4.2, _baseFall / _pace);
   double get _bossTime => math.max(9.0, (20 + 2.5 * _targets.length) * (_scroll ? 1.5 : 1) / _pace);
@@ -312,21 +419,32 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
     if (pictures) {
       _sky?.dispose();
       _sky = paintShooterBackdrop(Size(_w, _h), look, seed: session.seed + 7);
-      _rocket?.dispose();
-      _rocket = paintShooterRocket(_rocketH, look);
+      _dressRocket();
+      _bubR = 19 * _u;
+      for (final k in ShooterPower.values) {
+        _bubPics[k.index]?.dispose();
+        _bubPics[k.index] = paintShooterBubble(_bubR, look, k);
+      }
       _seedStars();
       _flameOut.shader = ui.Gradient.linear(Offset.zero, const Offset(0, 1), [look.flame, look.flame.withValues(alpha: 0.85), look.trim.withValues(alpha: 0)], const [0, 0.45, 1]);
       _flameIn.shader = ui.Gradient.linear(Offset.zero, const Offset(0, 1), [look.star, look.star.withValues(alpha: 0.8), look.flame.withValues(alpha: 0)], const [0, 0.5, 1]);
       _engine.shader = ui.Gradient.radial(Offset.zero, _rocketW * 1.5, [look.flame.withValues(alpha: 0.42), look.flame.withValues(alpha: 0)]);
       _glow.shader = ui.Gradient.radial(Offset.zero, 1, [look.star, look.star.withValues(alpha: 0.5), look.star.withValues(alpha: 0)], const [0, 0.35, 1]);
-      _boltGlow
-        ..strokeWidth = 8 * _u
-        ..color = look.bolt.withValues(alpha: 0.3);
-      _boltCore
-        ..strokeWidth = 3 * _u
-        ..color = look.star;
     }
     if (_wave != null && (_phase == ShooterPhase.play || _phase == ShooterPhase.outro || _phase == ShooterPhase.intro)) _sizeTargets();
+  }
+
+  /// The rocket of the gun it has now, and its bolts.
+  void _dressRocket() {
+    _rocket?.dispose();
+    _rocket = paintShooterRocket(_rocketH, look, gun: _gun);
+    _gunOff = shooterGunOffset(_rocketH);
+    _boltGlow
+      ..strokeWidth = const [8.0, 9.0, 10.0][_gun - 1] * _u
+      ..color = [look.bolt, look.trim, look.gold][_gun - 1].withValues(alpha: 0.34);
+    _boltCore
+      ..strokeWidth = const [3.0, 3.4, 3.8][_gun - 1] * _u
+      ..color = look.star;
   }
 
   void _seedStars() {
@@ -584,6 +702,14 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
     if (_shieldT > 0) _shieldT = math.max(0, _shieldT - dt);
     if (_recoil > 0) _recoil = math.max(0, _recoil - dt * 8);
     if (_bossFlash > 0) _bossFlash = math.max(0, _bossFlash - dt);
+    if (_muzzle > 0) _muzzle = math.max(0, _muzzle - dt * 12);
+    _gunT += dt;
+    _guardT += dt;
+    _noticeT += dt;
+    if (_noticeT >= 1.4 && _notice != null) {
+      _notice!.dispose();
+      _notice = null;
+    }
     if (_boost > 0 && _phase != ShooterPhase.won) _boost = math.max(0, _boost - dt * 1.4);
     _comboT += dt;
   }
@@ -656,20 +782,45 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
     }
   }
 
+  /// One volley of the gun: one bolt, twin bolts from the wing cannons, or a triple spread. One shot in the count.
   void _shoot(double cooldown) {
     if (_rocketGone) return;
+    final nose = _rocketY - _rocketH * 0.5, wing = _rocketY - _rocketH * 0.14;
+    _volley++;
+    var fired = false;
+    switch (_gun) {
+      case 1:
+        fired = _bolt(_x, nose, 0, false);
+      case 2:
+        fired = _bolt(_x - _gunOff, wing, 0, false);
+        fired = _bolt(_x + _gunOff, wing, 0, false) || fired;
+      default:
+        fired = _bolt(_x, nose - _rocketH * 0.08, 0, false);
+        fired = _bolt(_x - _gunOff, wing, -_spread, true) || fired;
+        fired = _bolt(_x + _gunOff, wing, _spread, true) || fired;
+    }
+    if (!fired) return;
+    _cool = cooldown * shooterGunCooldown(_gun);
+    _recoil = 1;
+    if (!reduced) _muzzle = 1;
+    _shots++;
+    onCue?.call(ShooterCue.shot);
+  }
+
+  bool _bolt(double x, double y, double slope, bool side) {
     for (final b in _bullets) {
       if (b.on) continue;
       b
         ..on = true
-        ..x = _x
-        ..y = _rocketY - _rocketH * 0.5;
-      _cool = cooldown;
-      _recoil = 1;
-      _shots++;
-      onCue?.call(ShooterCue.shot);
-      return;
+        ..x = x
+        ..y = y
+        ..slope = slope
+        ..aim = _x
+        ..side = side
+        ..volley = _volley;
+      return true;
     }
+    return false;
   }
 
   void _moveBullets(double dt, {required bool hits}) {
@@ -678,7 +829,20 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
       if (!b.on) continue;
       final from = b.y;
       b.y -= v;
+      if (b.slope != 0) b.x += v * b.slope;
       if (hits) {
+        // a bubble is taken by any bolt, and its whole volley ends there: nothing behind the bubble is answered
+        if (_bubOn && _bubGot < 0 && (b.x - _bubX).abs() <= _bubR + 3 && b.y <= _bubY + _bubR && from >= _bubY - _bubR) {
+          _take();
+          // its volley, and every bolt already on its way up to the bubble; the trigger rests for a moment, so a
+          // held button does not send the next volley through to the capsule above
+          for (final o in _bullets) {
+            if (o.on && (o.volley == b.volley || ((o.x - _bubX).abs() <= _bubR + 3 && o.y >= _bubY - _bubR))) o.on = false;
+          }
+          _cool = math.max(_cool, 0.4);
+          _queued = false;
+          continue;
+        }
         ShooterTarget? hit;
         var low = -1e9;
         for (final t in _targets) {
@@ -692,6 +856,11 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
         }
         if (hit != null) {
           b.on = false;
+          // only the volley's centre line answers: a wing or a side bolt over a neighbour is a spark
+          if (b.side || (b.aim - hit.x).abs() > hit.w / 2 + 3) {
+            _sparks(b.x, hit.y + hit.h / 2, _rStar, 4);
+            continue;
+          }
           _onHit(hit);
           if (_phase != ShooterPhase.play) hits = false;
           continue;
@@ -703,7 +872,7 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
           continue;
         }
       }
-      if (b.y < _top - 30) b.on = false;
+      if (b.y < _top - 30 || b.x < _left - 24 || b.x > _right + 24) b.on = false;
     }
   }
 
@@ -721,6 +890,8 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
     _bossLift = 0;
     _bossGone = false;
     _multiSent = false;
+    _multiClean = true;
+    _bubOn = false;
     _chain = 0;
     _picks.clear();
     for (final t in _targets) {
@@ -743,10 +914,101 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
       t.t = 0;
     }
     _sizeTargets();
+    final power = powerUps
+        ? shooterPowerFor(_waveIndex, boss: _wave!.boss, lives: _lives, maxLives: maxLives, shield: _guard)
+        : null;
+    if (power != null) _launch(power);
+  }
+
+  // ---- the power-ups ----
+
+  double get _bubTime => reduced ? 8.0 : 5.6;
+
+  void _launch(ShooterPower kind) {
+    _bubKind = kind;
+    _bubOn = true;
+    _bubGot = -1;
+    _bubT = 0;
+    _bubDir = _waveIndex.isEven ? -1 : 1;
+    _placeBubble();
+    onCue?.call(ShooterCue.power);
+  }
+
+  void _placeBubble() {
+    final k = _bubT / _bubTime, a = _left - _bubR, z = _right + _bubR;
+    _bubX = _bubDir > 0 ? a + (z - a) * k : z - (z - a) * k;
+    _bubY = _top + (_escapeY - _top) * 0.74 + (reduced ? 0 : math.sin(_bubT * 2.2) * 8 * _u);
+  }
+
+  void _stepBubble(double dt) {
+    if (!_bubOn) return;
+    if (_bubGot >= 0) {
+      if ((_bubGot += dt) >= 0.3) _bubOn = false;
+      return;
+    }
+    _bubT += dt;
+    if (_bubT >= _bubTime) {
+      _bubOn = false;
+      return;
+    }
+    _placeBubble();
+  }
+
+  /// A bolt touched the bubble.
+  void _take() {
+    _bubGot = 0;
+    final shield = _bubKind == ShooterPower.shield;
+    _burst(_bubX, _bubY, shield ? _rA : _rB, _rStar, n: 14, shards: 0, ring: 44, speed: 320);
+    if (shield) {
+      _guard = true;
+      _say(labels.shield, look.tints[0]);
+      onCue?.call(ShooterCue.shield);
+    } else {
+      _slowT = kShooterSlowSeconds;
+      _slowShown = kShooterSlowSeconds.ceil();
+      _say(labels.slow, look.tints[1]);
+      onCue?.call(ShooterCue.slow);
+    }
+    _pushHud();
+  }
+
+  void _stepSlow(double dt) {
+    if (_slowT <= 0) return;
+    _slowT = math.max(0, _slowT - dt);
+    final s = _slowT.ceil();
+    if (s != _slowShown) {
+      _slowShown = s;
+      _pushHud();
+    }
+  }
+
+  /// One more right answer in a row: the run that earns the next gun.
+  void _ran() {
+    _run++;
+    if (_run > _bestRun) _bestRun = _run;
+    final g = shooterGunFor(startGun, _bestRun);
+    if (g > _gun) {
+      _gun = g;
+      if (_w > 0) _dressRocket();
+      _gunT = 0;
+      _burst(_x, _rocketY, _rGold, _rStar, n: 22, shards: 0, ring: 84, speed: 420);
+      _say(labels.gun(g), look.gold);
+      onCue?.call(ShooterCue.gunUp);
+    }
+    _pushHud();
+  }
+
+  /// A word over the field for a moment (a new gun, a bubble taken, a shield spent).
+  void _say(String s, Color c) {
+    _notice?.dispose();
+    _notice = _text(s, 22 * _u, c, w: FontWeight.w900, maxWidth: math.max(60, _right - _left - 48), maxLines: 1);
+    _noticeT = 0;
   }
 
   void _stepFalling(double dt) {
-    _prog += dt / _fallTime;
+    _stepSlow(dt);
+    _stepBubble(dt);
+    _prog += dt * _slowK / _fallTime;
     _placeFalling();
     for (final t in _targets) {
       if (t.state != ShooterTargetState.live) continue;
@@ -758,7 +1020,7 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
       if (t.y - t.h / 2 > _h) t.state = ShooterTargetState.gone;
     }
     // no live target can clear the wave any more (no right one on the sky): it ends, no life lost, never a hang
-    if (_phase == ShooterPhase.play && !_targets.any((t) => t.correct && t.state == ShooterTargetState.live)) {
+    if (_phase == ShooterPhase.play && !_rightLeft()) {
       for (final t in _targets) {
         if (t.state != ShooterTargetState.live) continue;
         t.state = ShooterTargetState.fade;
@@ -768,10 +1030,19 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
     }
   }
 
+  /// True while a right target can still be hit (a plain loop: called every frame).
+  bool _rightLeft() {
+    for (final t in _targets) {
+      if (t.correct && t.state == ShooterTargetState.live) return true;
+    }
+    return false;
+  }
+
   void _stepBoss(double dt) {
+    _stepSlow(dt);
     _bossT += dt;
-    _prog += dt / _bossTime;
-    if (_scroll) _conv += dt * _pitch / (reduced ? 3.6 : 2.4);
+    _prog += dt * _slowK / _bossTime;
+    if (_scroll) _conv += dt * _slowK * _pitch / (reduced ? 3.6 : 2.4);
     _placeBoss();
     for (final t in _targets) {
       t.t += dt;
@@ -781,6 +1052,7 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
 
   void _stepOutro(double dt) {
     final wv = _wave;
+    _stepBubble(dt);
     for (final t in _targets) {
       t.t += dt;
       switch (t.state) {
@@ -842,6 +1114,8 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
       if (identical(t, hit) || t.state != ShooterTargetState.live) continue;
       t.state = reveal && t.correct ? ShooterTargetState.reveal : ShooterTargetState.fade;
       t.t = 0;
+      // a bigger gun: the blast of the right one breaks the others up
+      if (!reveal && _gun >= 2) _sparks(t.x, t.y, t.col.isEven ? _rA : _rB, 4 + 3 * _gun);
     }
   }
 
@@ -858,6 +1132,7 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
     if (session.answer(wv.item, t.value) == null) return;
     if (t.correct) {
       _score(t, wv.boss ? kShooterBossPoints : kShooterHitPoints);
+      _ran();
       if (wv.boss) {
         _bossDown();
       } else {
@@ -879,12 +1154,15 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
     if (t.correct) {
       _score(t, kShooterBossPoints);
       _bossFlash = 0.25;
-      if (_targets.any((x) => x.correct && x.state == ShooterTargetState.live)) {
+      if (_rightLeft()) {
         onCue?.call(ShooterCue.bossHit);
       } else {
+        // every weak point and no wrong one: the whole answer is right, one more in the run
+        if (_multiClean) _ran();
         _bossDown();
       }
     } else {
+      _multiClean = false;
       _dud(t);
       _loseLife(ShooterCue.miss);
     }
@@ -906,8 +1184,8 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
     t.state = ShooterTargetState.hit;
     t.t = 0;
     _boost = 1;
-    _burst(t.x, t.y, _rGold, t.col.isEven ? _rA : _rB, n: 38, shards: 8, ring: 64);
-    _shake(0.16, 4);
+    _burst(t.x, t.y, _rGold, t.col.isEven ? _rA : _rB, n: 30 + 4 * _gun, shards: 6 + 2 * _gun, ring: 56.0 + 8 * _gun);
+    _shake(0.16, 3.0 + _gun);
     _pop('+$gain', t.x, t.y, look.gold);
     if (_combo >= 2) _showCombo();
     _pushHud();
@@ -960,6 +1238,19 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
 
   void _loseLife(ShooterCue cue) {
     if (_lives <= 0) return;
+    _run = 0;
+    if (_guard) {
+      // the shield takes it: no heart lost, the run and the combo still end
+      _guard = false;
+      _guardT = 0;
+      _combo = 0;
+      _comboT = 0;
+      _burst(_x, _rocketY, _rA, _rStar, n: 18, shards: 0, ring: 70, speed: 360);
+      _say(labels.saved, look.tints[0]);
+      onCue?.call(ShooterCue.saved);
+      _pushHud();
+      return;
+    }
     _lives--;
     session.loseLife();
     _combo = 0;
@@ -996,6 +1287,11 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
       shots: _shots,
       prompt: _wave?.prompt ?? '',
       outcome: outcome ?? hud.value.outcome,
+      gun: _gun,
+      run: _run,
+      nextRun: shooterNextGunRun(_gun),
+      shield: _guard,
+      slowS: _slowT.ceil(),
     );
   }
 
@@ -1150,6 +1446,13 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
       ..strokeWidth = 1
       ..color = _fadeOf(_shieldT > 0 ? _rDanger : _rA, _shieldT > 0 ? 0.7 : 0.2);
     canvas.drawLine(Offset(_left + 8, _escapeY), Offset(_right - 8, _escapeY), _stroke);
+    if (_slowT > 0) {
+      // slow time: a cool wash over the whole sky, lifting in its last second
+      _p
+        ..style = PaintingStyle.fill
+        ..color = _fadeOf(_rB, 0.13 * math.min(1.0, _slowT));
+      canvas.drawRect(Rect.fromLTRB(-24, -24, _w + 24, _h + 24), _p);
+    }
     _paintCombo(canvas);
     final wv = _wave;
     if (wv != null && _phase != ShooterPhase.idle && _phase != ShooterPhase.stopped) {
@@ -1160,9 +1463,11 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
         }
       }
     }
+    _paintBubble(canvas);
+    final len = (14.0 + 4 * _gun) * _u;
     for (final b in _bullets) {
       if (!b.on) continue;
-      final a = Offset(b.x, b.y), z = Offset(b.x, b.y + 16 * _u);
+      final a = Offset(b.x, b.y), z = Offset(b.x - b.slope * len, b.y + len);
       canvas.drawLine(a, z, _boltGlow);
       canvas.drawLine(a, z, _boltCore);
     }
@@ -1258,7 +1563,10 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
     final wv = _wave!;
     final total = wv.rightCount;
     if (total > 1) {
-      final left = _targets.where((t) => t.correct && t.state == ShooterTargetState.live).length;
+      var left = 0;
+      for (final t in _targets) {
+        if (t.correct && t.state == ShooterTargetState.live) left++;
+      }
       final gap = 9.0 * _u;
       for (var i = 0; i < total; i++) {
         _p.color = i < left ? look.gold : look.star.withValues(alpha: 0.22);
@@ -1293,11 +1601,74 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
     // hit: the rocket blinks for a second
     final hidden = !reduced && _blinkT > 0 && ((_blinkT * 12).floor()).isOdd;
     if (!hidden) canvas.drawPicture(pic);
+    // the light at the muzzles of the gun that just fired
+    if (_muzzle > 0) {
+      final r = _rocketW * (0.26 + 0.05 * _gun), a = _muzzle * 0.9;
+      if (_gun != 2) _light(canvas, 0, -_rocketH * (_gun == 3 ? 0.6 : 0.52), r, a);
+      if (_gun >= 2) {
+        _light(canvas, -_gunOff, -_rocketH * 0.16, r * 0.86, a);
+        _light(canvas, _gunOff, -_rocketH * 0.16, r * 0.86, a);
+      }
+    }
+    // a new gun: a gold ring opens round the rocket (Reduce motion: it stands and fades)
+    if (_gunT < 0.7) {
+      final k = _gunT / 0.7;
+      _stroke
+        ..strokeWidth = (reduced ? 3 : 5 * (1 - k) + 1) * _u
+        ..color = _fadeOf(_rGold, 1 - k);
+      canvas.drawCircle(Offset.zero, _rocketH * (reduced ? 0.8 : 0.5 + 0.9 * Curves.easeOutCubic.transform(k)), _stroke);
+    }
+    // the shield: a ring that holds, and opens when it is spent
+    if (_guard) {
+      final r = _rocketH * 0.74 + (reduced ? 0 : math.sin(_time * 3.2) * 1.6 * _u);
+      _p
+        ..style = PaintingStyle.fill
+        ..color = _fadeOf(_rA, 0.12);
+      canvas.drawCircle(Offset.zero, r, _p);
+      _stroke
+        ..strokeWidth = 2.6 * _u
+        ..color = _fadeOf(_rA, 0.9);
+      canvas.drawCircle(Offset.zero, r, _stroke);
+    } else if (_guardT < 0.45) {
+      final k = _guardT / 0.45;
+      _stroke
+        ..strokeWidth = 2.6 * _u
+        ..color = _fadeOf(_rA, 0.9 * (1 - k));
+      canvas.drawCircle(Offset.zero, _rocketH * (0.74 + (reduced ? 0 : 0.5 * k)), _stroke);
+    }
     if (_shieldT > 0) {
       _stroke
         ..strokeWidth = 3 * _u
         ..color = _fadeOf(_rDanger, _shieldT * 2);
       canvas.drawCircle(Offset.zero, _rocketH * (reduced ? 0.74 : 0.6 + (0.5 - _shieldT) * 0.5), _stroke);
+    }
+    canvas.restore();
+  }
+
+  void _paintBubble(Canvas canvas) {
+    final pic = _bubPics[_bubKind.index];
+    if (!_bubOn || pic == null) return;
+    canvas.save();
+    canvas.translate(_bubX, _bubY);
+    if (_bubGot >= 0) {
+      // taken: it opens and goes
+      final k = (_bubGot / 0.3).clamp(0.0, 1.0);
+      _layer.color = look.star.withValues(alpha: 1 - k);
+      canvas.saveLayer(Rect.fromCircle(center: Offset.zero, radius: _bubR * 2.2), _layer);
+      if (!reduced) canvas.scale(1 + 0.6 * k);
+      canvas.drawPicture(pic);
+      canvas.restore();
+    } else {
+      // it fades in at one edge and out at the other
+      final edge = math.min(_bubT, _bubTime - _bubT) / 0.4;
+      if (edge < 1) {
+        _layer.color = look.star.withValues(alpha: edge.clamp(0.0, 1.0));
+        canvas.saveLayer(Rect.fromCircle(center: Offset.zero, radius: _bubR * 1.5), _layer);
+        canvas.drawPicture(pic);
+        canvas.restore();
+      } else {
+        canvas.drawPicture(pic);
+      }
     }
     canvas.restore();
   }
@@ -1387,6 +1758,25 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
       if (a < 0.99) canvas.restore();
       canvas.restore();
     }
+    // a new gun, a bubble taken, a shield spent: one line on a dark plate, low over the field
+    final n = _notice;
+    if (n != null && _noticeT < 1.4) {
+      final a = (_noticeT < 0.12 ? _noticeT / 0.12 : (_noticeT > 1.05 ? (1.4 - _noticeT) / 0.35 : 1.0)).clamp(0.0, 1.0);
+      final plate = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset.zero, width: n.width + 28 * _u, height: n.height + 10 * _u), Radius.circular(n.height));
+      canvas.save();
+      canvas.translate((_left + _right) / 2, _top + (_escapeY - _top) * 0.86);
+      _layer.color = look.star.withValues(alpha: a);
+      canvas.saveLayer(plate.outerRect.inflate(4), _layer);
+      if (!reduced) canvas.scale(0.92 + 0.08 * Curves.easeOutBack.transform((_noticeT / 0.2).clamp(0.0, 1.0)));
+      _p
+        ..style = PaintingStyle.fill
+        ..color = look.deep.withValues(alpha: 0.82);
+      canvas.drawRRect(plate, _p);
+      n.paint(canvas, Offset(-n.width / 2, -n.height / 2));
+      canvas.restore();
+      canvas.restore();
+    }
     // the wave's title
     final b = _banner;
     if (b != null && _phase == ShooterPhase.intro) {
@@ -1421,6 +1811,12 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
     _rocket = null;
     _bossPic?.dispose();
     _bossPic = null;
+    for (var i = 0; i < _bubPics.length; i++) {
+      _bubPics[i]?.dispose();
+      _bubPics[i] = null;
+    }
+    _notice?.dispose();
+    _notice = null;
     for (final t in _targets) {
       t._pic?.dispose();
       t._pic = null;

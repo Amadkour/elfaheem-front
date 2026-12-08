@@ -12,6 +12,7 @@
 //
 //   RocketShooterTemplate   the template
 //   RocketShooterLoader     loads the deferred half, then builds the view
+//   shooterGunEarned        the result page's line for a gun the server says is now kept (Hubs U1)
 library;
 
 import 'package:flutter/material.dart';
@@ -23,7 +24,12 @@ import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart';
 
+import 'rocket_shooter_round.dart' show kShooterGunKey;
 import 'rocket_shooter_view.dart' deferred as view;
+
+// Hubs U1: who starts a round tells it the gun the learner keeps, before the template builds:
+//   shooterKeepGun(session, draw.upgrades);
+export 'rocket_shooter_round.dart' show kShooterGunKey, kShooterGunMax, shooterKeepGun, shooterKeptGun;
 
 /// The registry key of Rocket Shooter (`games.engine`).
 const String kRocketShooterKey = 'rocket_shooter';
@@ -105,4 +111,15 @@ class _RocketShooterLoaderState extends State<RocketShooterLoader> with Deferred
       ),
     );
   }
+}
+
+/// The result page's line for the gun this play earned for good, out of the play's `upgrades_unlocked` as plain
+/// values (`[(template, key, level)]`); null when no gun is among them.
+({IconData icon, String label})? shooterGunEarned(Iterable<({String template, String key, int level})> unlocked) {
+  var level = 0;
+  for (final u in unlocked) {
+    if (u.template == kRocketShooterKey && u.key == kShooterGunKey && u.level > level) level = u.level;
+  }
+  if (level < 2) return null;
+  return (icon: Icons.rocket_launch_rounded, label: translate(level >= 3 ? 'hub_shooter_kept_3' : 'hub_shooter_kept_2'));
 }

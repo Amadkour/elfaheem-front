@@ -65,6 +65,8 @@ class _EnrollView extends StatelessWidget {
     final courseTitle = (AppConfig.lang == 'ar' ? enroll.course.titleAr : enroll.course.titleEn) ?? '';
     Widget hero(String kicker) => enrollResultHero(kicker: kicker, course: courseTitle, teacher: enroll.course.teacher?.name);
 
+    final paidFull = enroll.seatRefusal == SeatRefusal.paidInReview; // the money is with us: never a failure
+
     return ValueListenableBuilder<bool>(
       valueListenable: offlineReadsOnline(),
       builder: (context, online, _) => EnrollScaffold(
@@ -86,22 +88,27 @@ class _EnrollView extends StatelessWidget {
                 key: const ValueKey('pending'),
                 kind: ResultKind.pending,
                 hero: hero('sc_enroll_k_pending'.tr),
-                title: enroll.pendingIsManualReview
+                title: paidFull
+                    ? 'u6_paid_full_title'.tr
+                    : enroll.pendingIsManualReview
                     ? ResultCopy.pendingReviewTitle
                     : ResultCopy.pendingTitle,
-                message: enroll.pendingIsManualReview
+                message: paidFull
+                    ? 'u6_paid_full_body'.tr
+                    : enroll.pendingIsManualReview
                     ? ResultCopy.pendingReviewMessage
                     : ResultCopy.pendingMessage,
-                steps: enroll.pendingIsManualReview ? const ReceiptReviewSteps(bare: true) : null,
+                icon: paidFull ? Icons.verified_outlined : null,
+                steps: !paidFull && enroll.pendingIsManualReview ? const ReceiptReviewSteps(bare: true) : null,
                 heading: 'c1_en_got_receipt'.tr,
-                facts: enroll.pendingIsManualReview ? EnrollReviewFacts(enroll: enroll, readOnly: true) : null,
+                facts: !paidFull && enroll.pendingIsManualReview ? EnrollReviewFacts(enroll: enroll, readOnly: true) : null,
                 amount: enrollAmountText(enroll),
                 primaryLabel: 'back_to_home'.tr,
                 onPrimary: () => popToHome(context),
                 // Manual-transfer review only: let the student withdraw the
                 // pending proof and go send a corrected one right away, instead
                 // of waiting for the teacher to reject it first.
-                secondaryLabel: enroll.pendingIsManualReview
+                secondaryLabel: !paidFull && enroll.pendingIsManualReview
                     ? 'resend_transfer_request'.tr
                     : null,
                 // The old proof is withdrawn when the new one is submitted
@@ -210,6 +217,7 @@ class _MethodStep extends StatelessWidget {
                     )
                   else if (full)
                     EnrollFullCard(
+                      message: enroll.seatRefusal == SeatRefusal.full ? 'u6_course_full_body'.tr : null,
                       facts: EnrollReviewFacts(enroll: enroll, readOnly: true),
                       notify: NotifyMeButton(
                           kind: NotifyMeKind.courseSeat, targetId: int.tryParse(enroll.course.id), label: 'w3_notify_seat'.tr, expand: true),
@@ -236,7 +244,10 @@ class _MethodStep extends StatelessWidget {
 
 /// No place in the course now: its facts, and "tell me when a place opens" instead of paying.
 class EnrollFullCard extends StatelessWidget {
-  const EnrollFullCard({super.key, required this.facts, required this.notify});
+  const EnrollFullCard({super.key, required this.facts, required this.notify, this.message});
+
+  /// After a refused checkout: that nothing was charged.
+  final String? message;
 
   final Widget facts, notify;
 
@@ -249,7 +260,7 @@ class EnrollFullCard extends StatelessWidget {
             icon: Icons.group_outlined,
             tone: context.colors.kit.warn,
             title: 'w3_full_title'.tr,
-            message: 'w3_full_body'.tr,
+            message: message ?? 'w3_full_body'.tr,
             child: notify,
           ),
         ),
