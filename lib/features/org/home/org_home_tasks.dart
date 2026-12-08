@@ -34,6 +34,7 @@ import '../org_dashboard_home.dart' show OrgAttentionSpec;
 import '../org_providers.dart';
 import '../org_ui.dart' show relTime;
 import 'org_home_logic.dart';
+import 'package:flutter_education_app/design/app_names.dart';
 
 /// The kind's icon when a task has no person.
 IconData orgTaskKindIcon(String kind) => switch (kind) {
@@ -335,7 +336,7 @@ class OrgPersonAvatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(shape: BoxShape.circle, color: c.primaryFill.withValues(alpha: 0.12)),
-      child: Text(n.isEmpty ? '?' : n.characters.first.toUpperCase(),
+      child: Text(n.isEmpty ? '?' : n.withoutTitle.characters.first.toUpperCase(),
           style: AppType.label(context).copyWith(
               fontSize: size * 0.4, fontWeight: FontWeight.w600, color: appInk(context, c.primary))),
     );

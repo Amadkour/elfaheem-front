@@ -14,12 +14,15 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
+import 'package:flutter_education_app/design/export_layout/layout_element_view.dart';
+import 'package:flutter_education_app/design/export_layout/layout_model.dart';
 import 'package:flutter_education_app/features/certificates/certificate_requests_screen.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_api.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_flow.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_history.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_parts.dart' show IssueCourseList, IssuePastePanel;
 import 'package:flutter_education_app/features/certificates/studio/cert_engine_api.dart';
+import 'package:flutter_education_app/features/certificates/studio/cert_engine_studio.dart';
 import 'package:flutter_education_app/features/certificates/studio/cert_template_gallery.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -43,6 +46,38 @@ Future<Uint8List> _drawPng() async {
   final img = await rec.endRecording().toImage(w.toInt(), h.toInt());
   final data = await img.toByteData(format: ui.ImageByteFormat.png);
   return data!.buffer.asUint8List();
+}
+
+/// The studio over one gold certificate in both languages.
+class _StudioApi extends CertEngineApi {
+  static Map<String, dynamic> _text(String id, String value, double y, double h, double size, String color, {bool bold = false}) => {
+        'id': id, 'kind': 'text', 'x': 38.5, 'y': y, 'w': 220, 'h': h, 'value': value, 'name': id, //
+        'style': {'size': size, 'align': 'center', 'color': color, 'weight': bold ? 700 : 400, 'padding': 0},
+      };
+
+  static Map<String, dynamic> _design(bool rtl) => {
+        'mode': 'page',
+        'page': {'size': 'A4', 'orientation': 'landscape', 'margins': {'top': 0, 'right': 0, 'bottom': 0, 'left': 0}, 'rtl': rtl, 'font': 'tajawal', 'font_size': 14, 'background': '#FFFBF2'},
+        'row': {
+          'height': 210,
+          'elements': [
+            {'id': 'frame', 'kind': 'rect', 'x': 12, 'y': 8, 'w': 273, 'h': 194, 'locked': true, 'name': 'frame', 'style': {'padding': 0, 'border': {'width': 1, 'color': '#B7791F'}}},
+            {'id': 'medal', 'kind': 'ellipse', 'x': 137.5, 'y': 30, 'w': 22, 'h': 22, 'name': 'medal', 'style': {'padding': 0, 'bg': '#B7791F'}},
+            _text('title', rtl ? 'شهادة إتمام' : 'Certificate of Completion', 60, 22, 40, '#B7791F', bold: true),
+            {'id': 'name', 'kind': 'field', 'x': 98.5, 'y': 100, 'w': 100, 'h': 20, 'name': rtl ? 'اسم الطالب' : 'Student name', 'bind': {'field': 'student_name'}, 'style': {'size': 34, 'align': 'center', 'color': '#0E2350', 'weight': 700, 'padding': 0}},
+            _text('body', rtl ? 'أتمّ دورة {{course_name}} بتقدير {{grade}}' : 'completed {{course_name}} with {{grade}}', 128, 12, 16, '#5B6B8C'),
+            {'id': 'date', 'kind': 'field', 'x': 60, 'y': 164, 'w': 70, 'h': 10, 'name': 'date', 'bind': {'field': 'date'}, 'style': {'size': 13, 'align': 'center', 'color': '#5B6B8C', 'padding': 0}},
+            {'id': 'qr', 'kind': 'qr', 'x': 28, 'y': 158, 'w': 25, 'h': 25, 'name': 'qr', 'value': '{{verify_url}}'},
+          ],
+        },
+      };
+
+  @override
+  Future<CertDocLoad> load(int id) async => CertDocLoad(
+        document: LayoutDocument.fromJson({'schema': 4, 'purpose': 'certificate', 'name': 'الكلاسيكي الذهبي', 'languages': ['ar', 'en'], 'designs': {'ar': _design(true), 'en': _design(false)}}),
+        version: 3,
+        converted: false,
+      );
 }
 
 const _base = '/api/v1/certificate-issuing';
@@ -193,8 +228,8 @@ void main() {
   setUp(() async {
     storage = await kitGoldenSetUp();
     // the strings of this task, until the lead folds the sidecar into translation.json
-    final side = jsonDecode(File('docs/v11-home/strings/new_t7.json').readAsStringSync()) as Map<String, dynamic>;
-    translation.addAll(side);
+    final side = File('docs/v11-home/strings/new_t7.json');
+    if (side.existsSync()) translation.addAll(jsonDecode(side.readAsStringSync()) as Map<String, dynamic>);
   });
 
   Future<void> render(WidgetTester tester, String name, Widget Function() build, {Future<void> Function(WidgetTester t)? act, bool grow = true}) async {
@@ -220,7 +255,7 @@ void main() {
         await settle(t);
       }));
   testWidgets('t7 history', (t) => render(t, 'history', () => const CertIssueHistoryPage(), grow: false));
-  testWidgets('t7 wizard', (t) => render(t, 'wizard', () => Scaffold(body: CertTemplateGalleryView(
+  testWidgets('t7 gallery', (t) => render(t, 'gallery', () => Scaffold(body: CertTemplateGalleryView(
         templates: const [
           CertServerTemplate(key: 'classic_gold', nameAr: 'الملكي الكلاسيكي', nameEn: 'Royal classic', orientation: 'landscape', category: 'formal'),
           CertServerTemplate(key: 'night', nameAr: 'الليلي', nameEn: 'Night', orientation: 'landscape', category: 'formal'),
@@ -233,6 +268,16 @@ void main() {
         onPick: (_) {},
         onClose: () {},
       ))));
+  testWidgets('t7 wizard', (t) => render(t, 'wizard', () => certificateDesignerPage()));
+  // Tea2Certs designer: the student's name selected, then nothing (the phone's variables)
+  for (final selected in [false, true]) {
+    testWidgets('t7 designer ${selected ? 'selected' : 'open'}', (t) => render(t, selected ? 'designer_selected' : 'designer', () => CertEngineStudio(designId: 7, api: _StudioApi(), drafts: CertEngineMemoryDrafts(), userId: 'u1', imageLoader: (_) async => null), grow: false, act: (t) async {
+          await settle(t);
+          if (!selected) return;
+          await t.tap(find.byWidgetPredicate((w) => w is LayoutElementView && w.element.id == 'name').first, warnIfMissed: false);
+          await settle(t);
+        }));
+  }
   testWidgets('t7 issue 1 how', (t) => render(t, 'issue1', () => CertIssueFlowPage(designId: 1, designName: 'الكلاسيكي الذهبي', api: CertIssueApi()), act: (t) async {
         await tapText(t, 'ci_mode_course');
         await t.tap(find.descendant(of: find.byType(IssueCourseList), matching: find.byType(InkWell)).first, warnIfMissed: false);

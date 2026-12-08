@@ -27,12 +27,15 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_area.dart' show AppAreaScope;
 import 'package:flutter_education_app/design/app_badges.dart';
 import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_image_cropper.dart';
 import 'package:flutter_education_app/design/app_inputs.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
+import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
 import 'package:flutter_education_app/design/app_kit.dart' show AppHeroStat, AppRoleAccent, AppListSkeleton, AppSettingsTile, AppSheetContent, AppWidth, appConfirm, showAppSheet;
 import 'package:flutter_education_app/design/app_language_switch.dart' show AppLanguageSegmented, switchAppLanguage;
 import 'package:flutter_education_app/design/app_notice.dart';
@@ -61,6 +64,7 @@ import 'admin_more_page.dart' show adminSettingsGroups;
 import 'sup/sup_kit.dart';
 import 'sup/sup_parts_e.dart' show SupBox, SupFields, SupGlyph, SupRow, SupStatusPill;
 import 'package:flutter_education_app/core/api_error_text.dart';
+import 'package:flutter_education_app/design/app_names.dart';
 
 class _ProfileApi {
   static const me = '/api/v1/admin/me';
@@ -110,6 +114,9 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
 
   /// The server can end the other sessions (`can_end_others` of the sessions answer).
   bool _canEndOthers = false, _ending = false;
+
+  /// The server can end ONE session (`can_end_one`): each other device gets its own sign-out.
+  bool _canEndOne = false;
   String _thisDevice = '';
 
   bool get _isSuper => isSuperNow(context);
@@ -185,6 +192,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
         _sessions = [for (final r in (items is List ? items : const [])) if (r is Map) asMap(r)];
         _sessionsFailed = false;
         _canEndOthers = raw is Map && raw['can_end_others'] == true;
+        _canEndOne = raw is Map && raw['can_end_one'] == true;
       });
     } catch (_) {
       if (mounted) setState(() => _sessionsFailed = true);
@@ -388,39 +396,39 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
 
     final line = [
       if (_email.text.trim().isNotEmpty) _email.text.trim(),
-      if (last != null) 'a2_acc_last_login'.tr.replaceAll('{t}', AppTime.dateTime(last)),
-    ].join(' · ');
+      if (last != null) 'a2_acc_last_login'.tr.replaceAll('{t}', AppTime.friendly(last)),
+    ].join(t('، ', ', '));
 
     return SupPage(
       role: admRole(context),
       title: 'admin_my_account'.tr,
       showBack: !widget.asTab,
-      kicker: 'a2_account_kicker'.tr,
+      kicker: superRole ? 'a2_account_kicker'.tr : null,
       headline: name.isEmpty ? 'a2_account_head'.tr : name,
       line: line.isEmpty || superRole ? null : line,
-      ride: superRole,
+      ride: true,
       dirty: dirty,
       onRefresh: () async {
         await _load();
         await _loadSecurity();
       },
-      leading: _HeroAvatar(gold: superRole, name: name, bytes: p.imageByte, url: p.imageUrl, onTap: _changePhoto),
+      leading: AdminHeroAvatar(gold: superRole, name: name, bytes: p.imageByte, url: p.imageUrl, onTap: _changePhoto),
+      titleTag: ready && !superRole ? AdminHeroTag('admin_role_admin'.tr) : null,
       chips: [
-        if (ready && superRole)
-          _SuperPill('admin_role_super_admin'.tr)
-        else if (ready)
-          AppStatusBadge(label: 'admin_role_admin'.tr, tone: AppTone.neutral),
-        if (mfa != null && mfa.enabled) SupStatusPill(label: 'a2_acc_mfa_on'.tr),
-        if (mfa != null && !mfa.enabled && mfa.allowed) SupStatusPill(label: 'a2_acc_mfa_off'.tr, ok: false),
+        if (ready && superRole) _SuperPill('admin_role_super_admin'.tr),
+        // an admin's own card says it (the reference)
+        if (superRole && mfa != null && mfa.enabled) SupStatusPill(label: 'a2_acc_mfa_on'.tr),
+        if (superRole && mfa != null && !mfa.enabled && mfa.allowed) SupStatusPill(label: 'a2_acc_mfa_off'.tr, ok: false),
       ],
       actions: [
         // the super admin's hero is the person alone (the reference): the avatar itself changes the photo
         if (!superRole)
-          SupHeroButton(
+          AppButton.onHero(
             key: const ValueKey('profile_photo'),
             label: 'a2_acc_change_photo'.tr,
-            icon: Icons.file_upload_outlined,
-            onTap: _changePhoto,
+            glyph: 'uploadup',
+            size: AppButtonSize.sm,
+            onPressed: _changePhoto,
           ),
       ],
       stats: !superRole || !ready
@@ -625,7 +633,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
       else
         for (final (i, r) in rows.take(5).indexed)
           SupRow(last: i == rows.length - 1 && !others, children: [
-            Expanded(child: _DeviceRow(row: r, quiet: true, here: _thisDevice.isNotEmpty && asStr(r['device_id']) == _thisDevice)),
+            Expanded(child: _DeviceRow(row: r, here: _thisDevice.isNotEmpty && asStr(r['device_id']) == _thisDevice)),
           ]),
       // only on a server that can end the other sessions
       if (others && _canEndOthers) ...[
@@ -670,6 +678,23 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
     ]);
   }
 
+  bool _isHere(Map<String, dynamic> r) => _thisDevice.isNotEmpty && asStr(r['device_id']) == _thisDevice;
+
+  Future<void> _endOne(Map<String, dynamic> r) async {
+    final ok = await appConfirm(context,
+        danger: true,
+        confirmLabel: t('تسجيل الخروج منه', 'Sign it out'),
+        message: t('يخرج حسابك من «${_DeviceRow.describe(asStr(r['user_agent'])).$1}». تحتاج إلى تسجيل الدخول من جديد عليه.',
+            'Your account is signed out of "${_DeviceRow.describe(asStr(r['user_agent'])).$1}". It must sign in again.'));
+    if (!ok || !mounted) return;
+    try {
+      await _api.delete('${_ProfileApi.sessions}/${Uri.encodeComponent('${r['id']}')}');
+      await _loadSecurity();
+    } catch (e) {
+      showAppNotice(ApiException.from(e).message, error: true);
+    }
+  }
+
   Future<void> _endOthers() async {
     final ok = await appConfirm(
       context,
@@ -711,33 +736,60 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
           const SizedBox(width: AppSpace.sm),
           Expanded(child: b),
         ])
-      : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, b]);
+      : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: AppSpace.md), b]);
 
   Widget _personalCard(bool two) {
     final isSuper = _isSuper;
     final c = context.colors;
+    final dob = DateTime.tryParse(_dob.text);
     return SupCard(
       title: 'admin_section_personal'.tr,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _pair(
           two,
-          Field(
-            controller: _name,
-            label: '${'name_label'.tr} *',
-            validator: (v) => (v == null || v.trim().length < 2) ? 'admin_name_is_required'.tr : null,
+          _labelled(
+            '${'name_label'.tr} *',
+            TextFormField(
+              controller: _name,
+              style: appFieldTextStyle(context),
+              decoration: appFieldDecoration(context),
+              validator: (v) => (v == null || v.trim().length < 2) ? 'admin_name_is_required'.tr : null,
+            ),
           ),
-          GestureDetector(
-            onTap: _pickDob,
-            child: AbsorbPointer(child: Field(controller: _dob, label: 'dob_label'.tr, ltr: true)),
+          _labelled(
+            'dob_label'.tr,
+            InkWell(
+              key: const ValueKey('profile_dob'),
+              onTap: _pickDob,
+              borderRadius: AppRadius.controlAll,
+              child: InputDecorator(
+                isEmpty: dob == null,
+                decoration: appFieldDecoration(context, hint: '—'),
+                child: dob == null ? null : Text(AppTime.wall(dob, pattern: 'dd / MM / y'), style: appFieldTextStyle(context)),
+              ),
+            ),
           ),
         ),
-        AppEmailField(controller: _email, label: 'admin_email'.tr, enabled: isSuper),
-        if (!isSuper)
-          Row(children: [
-            Icon(Icons.lock_outline_rounded, size: AppIconSize.xs, color: c.textLight),
-            const SizedBox(width: AppSpace.xs),
-            Expanded(child: Text('admin_email_super_only_hint'.tr, style: AppType.meta(context))),
-          ]),
+        const SizedBox(height: AppSpace.md),
+        if (isSuper)
+          AppEmailField(controller: _email, label: 'admin_email'.tr)
+        else ...[
+          _labelled(
+            'admin_email'.tr,
+            InputDecorator(
+              key: const ValueKey('profile_email_locked'),
+              decoration: appFieldDecoration(context).copyWith(
+                enabled: false,
+                filled: true,
+                fillColor: c.background,
+                prefixIcon: Center(widthFactor: 1, heightFactor: 1, child: KitLineIcon('lock', size: AppIconSize.sm, color: c.textLight)),
+              ),
+              child: Text(_email.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: appFieldTextStyle(context).copyWith(color: c.textMedium)),
+            ),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          Text('admin_email_super_only_hint'.tr, style: AppType.meta(context)),
+        ],
       ]),
     );
   }
@@ -746,36 +798,44 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
         title: 'admin_section_contact'.tr,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           AppPhoneField(controller: _phone, label: 'admin_phone'.tr),
-          Field(controller: _country, label: 'admin_country_code'.tr, ltr: true),
+          const SizedBox(height: AppSpace.md),
+          _labelled(
+            'admin_country_code'.tr,
+            TextFormField(controller: _country, textDirection: TextDirection.ltr, style: appFieldTextStyle(context), decoration: appFieldDecoration(context)),
+          ),
         ]),
       );
 
-  Widget _passwordCard(bool two, bool dirty) => SupCard(
-        title: 'a2_acc_password'.tr,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _pair(
-            two,
-            AppPasswordField(controller: _password, label: 'admin_new_password_optional'.tr, required: false),
-            AppPasswordField(controller: _confirm, label: 'confirm_new_password'.tr, mustMatch: _password),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          Wrap(
-            spacing: AppSpace.md,
-            runSpacing: AppSpace.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              AppButton.primary(
-                key: const ValueKey('profile_save'),
-                label: 'save_changes'.tr,
-                icon: Icons.check_rounded,
-                busy: _saving,
-                onPressed: dirty ? _save : null,
-              ),
-              Text(dirty ? 'a2_acc_unsaved'.tr : 'a2_acc_no_changes'.tr, style: AppType.meta(context)),
-            ],
-          ),
-        ]),
-      );
+  Widget _passwordCard(bool two, bool dirty) {
+    final changed = parseUtc(_original['password_changed_at']);
+    return SupCard(
+      title: 'a2_acc_password'.tr,
+      trailing: changed == null ? null : Text('${t('آخر تغيير', 'Last changed')} ${mdAgo(changed)}', style: AppType.meta(context)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _pair(
+          two,
+          AppPasswordField(controller: _password, label: t('كلمة مرور جديدة', 'New password'), required: false),
+          AppPasswordField(controller: _confirm, label: t('أعد كتابتها', 'Type it again'), mustMatch: _password, required: false),
+        ),
+        const SizedBox(height: AppSpace.md),
+        Wrap(
+          spacing: AppSpace.md,
+          runSpacing: AppSpace.xs,
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(dirty ? 'a2_acc_unsaved'.tr : 'a2_acc_no_changes'.tr, style: AppType.meta(context)),
+            AppButton.primary(
+              key: const ValueKey('profile_save'),
+              label: 'save_changes'.tr,
+              busy: _saving,
+              onPressed: dirty ? _save : null,
+            ),
+          ],
+        ),
+      ]),
+    );
+  }
 
   Widget _mfaCard() {
     final s = _mfa;
@@ -786,7 +846,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
     } else if (on) {
       final at = s.confirmedAt;
       text = (at == null ? 'a2_acc_mfa_on_d2'.tr : 'a2_acc_mfa_on_d'.tr.replaceAll('{date}', AppTime.date(at)))
-          .replaceAll('{n}', '${s.recoveryCodesLeft}');
+          .replaceAll('{n}', appNumber(s.recoveryCodesLeft));
     } else {
       text = 'a2_acc_mfa_off_d'.tr;
     }
@@ -804,19 +864,16 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
         const SizedBox(height: AppSpace.sm),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: on || s == null
-              ? AppButton.secondary(
-                  key: const ValueKey('profile_mfa'),
-                  label: 'a2_acc_mfa_manage'.tr,
-                  icon: Icons.key_rounded,
-                  onPressed: _openMfa,
-                )
-              : AppButton.primary(
-                  key: const ValueKey('profile_mfa'),
-                  label: 'a2_acc_mfa_turn_on'.tr,
-                  icon: Icons.shield_rounded,
-                  onPressed: _openMfa,
-                ),
+          child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            AppButton.primary(
+              key: const ValueKey('profile_mfa'),
+              label: on || s == null ? t('رموز الاسترداد', 'Recovery codes') : 'a2_acc_mfa_turn_on'.tr,
+              size: AppButtonSize.sm,
+              onPressed: _openMfa,
+            ),
+            // the two-step page turns it off (it asks for a code)
+            if (on) AppButton.danger(label: t('إيقاف', 'Turn off'), size: AppButtonSize.sm, dangerOutline: true, onPressed: _openMfa),
+          ]),
         ),
       ]),
     );
@@ -837,17 +894,23 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
       content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < shown.length; i++) ...[
           if (i > 0) Divider(height: AppSpace.lg, color: c.divider),
-          _DeviceRow(row: shown[i], here: _thisDevice.isNotEmpty && asStr(shown[i]['device_id']) == _thisDevice),
+          _DeviceRow(
+            row: shown[i],
+            here: _isHere(shown[i]),
+            onEnd: _canEndOne && !_isHere(shown[i]) && shown[i]['id'] != null ? () => _endOne(shown[i]) : null,
+          ),
         ],
       ]);
     }
     return SupCard(
       title: 'a2_acc_devices'.tr,
-      trailing: rows == null || rows.length <= 5
+      trailing: rows == null || rows.length < 2 || !_canEndOthers
           ? null
-          : Text(
-              countText(rows.length, ar1: 'جهاز', ar2: 'جهازين', arFew: 'أجهزة', arMany: 'جهاز', en1: 'device', en: 'devices'),
-              style: AppType.meta(context)),
+          : _TextAction(
+              key: const ValueKey('profile_others'),
+              label: t('خروج من البقية', 'Sign out of the rest'),
+              onTap: _ending ? null : _endOthers,
+            ),
       child: content,
     );
   }
@@ -896,22 +959,70 @@ class _SuperPill extends StatelessWidget {
   }
 }
 
+/// A glass tag after a hero's title (the reference's `.k-tag` on the hero).
+class AdminHeroTag extends StatelessWidget {
+  const AdminHeroTag(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+      decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.pill)),
+      child: Text(label, maxLines: 1, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+/// A word that acts at the end of a title or a row.
+class _TextAction extends StatelessWidget {
+  const _TextAction({super.key, required this.label, required this.onTap, this.plain = false});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  /// Body ink instead of the area's.
+  final bool plain;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: InkWell(
+          borderRadius: AppRadius.chipAll,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min, minWidth: AppTouch.min),
+            child: Center(
+              widthFactor: 1,
+              child: Text(label,
+                  style: AppType.label(context).copyWith(color: plain ? context.colors.textDark : AppAreaScope.of(context).ink, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ),
+      );
+}
+
 /// The hero's avatar: the photo (or the picked one, not saved yet) or the initial, in a glass ring; tap to change.
-class _HeroAvatar extends StatelessWidget {
-  const _HeroAvatar({this.gold = false, required this.name, required this.bytes, required this.url, required this.onTap});
+class AdminHeroAvatar extends StatelessWidget {
+  const AdminHeroAvatar({super.key, this.gold = false, required this.name, this.bytes, required this.url, this.onTap});
 
   /// The super admin's gold disc (the reference).
   final bool gold;
   final String name;
   final Uint8List? bytes;
   final String url;
-  final VoidCallback onTap;
+
+  /// Null: a plain avatar (the More page).
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final k = c.kit.role(AppRoleAccent.superAdmin);
-    final initial = name.isEmpty ? '' : name.characters.first.toUpperCase();
+    final set = AppAreaScope.of(context);
+    final initial = name.isEmpty ? '' : name.withoutTitle.characters.first.toUpperCase();
     final b = bytes;
     final ImageProvider? image = b != null
         ? MemoryImage(b)
@@ -919,8 +1030,8 @@ class _HeroAvatar extends StatelessWidget {
             ? null
             : NetworkImage(url);
     return Semantics(
-      button: true,
-      label: 'a2_acc_change_photo'.tr,
+      button: onTap != null,
+      label: onTap == null ? null : 'a2_acc_change_photo'.tr,
       excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,
@@ -928,12 +1039,12 @@ class _HeroAvatar extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpace.xxs),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: gold ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [k.btnA, k.btnB]) : null,
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: gold ? [k.btnA, k.btnB] : [set.b, set.a]),
             border: Border.all(color: gold ? k.btnB.withValues(alpha: .6) : c.heroGlassBorder, width: AppSpace.xxs),
           ),
           child: CircleAvatar(
             radius: gold ? AppTouch.min - AppSpace.xs : AppTouch.min,
-            backgroundColor: gold ? Colors.transparent : c.primaryFill,
+            backgroundColor: Colors.transparent,
             backgroundImage: image,
             child: image == null
                 ? FittedBox(
@@ -953,10 +1064,10 @@ class _HeroAvatar extends StatelessWidget {
 /// One signed-in device: what it is (from the browser's or the app's user agent), where from and when, and
 /// "This device" for the one in hand.
 class _DeviceRow extends StatelessWidget {
-  const _DeviceRow({required this.row, required this.here, this.quiet = false});
+  const _DeviceRow({required this.row, required this.here, this.onEnd});
 
-  /// The super admin's card: the place and how long ago, no address.
-  final bool quiet;
+  /// Signs this device out (a server that can end one session).
+  final VoidCallback? onEnd;
 
   final Map<String, dynamic> row;
   final bool here;
@@ -999,15 +1110,11 @@ class _DeviceRow extends StatelessWidget {
     final (name, phone) = describe(asStr(row['user_agent']));
     final at = DateTime.tryParse(asStr(row['last_used_at'])) ?? DateTime.tryParse(asStr(row['created_at']));
     final place = asStr(row['city']);
-    final sub = quiet
-        ? [
-            if (place.isNotEmpty) place else if (asStr(row['ip']).isNotEmpty) asStr(row['ip']),
-            if (here) t('الآن', 'now') else if (at != null) mdAgo(at.isUtc ? at : DateTime.parse('${at.toIso8601String()}Z')),
-          ].join(t('، ', ', '))
-        : [
-            if (asStr(row['ip']).isNotEmpty) asStr(row['ip']),
-            if (at != null) AppTime.dateTime(at),
-          ].join(' · ');
+    // the place and how long ago; the address only while the server names no place
+    final sub = [
+      if (place.isNotEmpty) place else if (asStr(row['ip']).isNotEmpty) asStr(row['ip']),
+      if (here) t('نشط الآن', 'active now') else if (at != null) mdAgo(at.isUtc ? at : DateTime.parse('${at.toIso8601String()}Z')),
+    ].join(t('، ', ', '));
     return Row(children: [
       Container(
         width: AppTouch.min,
@@ -1025,7 +1132,8 @@ class _DeviceRow extends StatelessWidget {
       if (here) ...[
         const SizedBox(width: AppSpace.xs),
         AppStatusBadge(label: 'a2_acc_this_device'.tr, tone: AppTone.success, dense: true),
-      ],
+      ] else if (onEnd != null)
+        _TextAction(label: t('خروج', 'Sign out'), onTap: onEnd, plain: true),
     ]);
   }
 }

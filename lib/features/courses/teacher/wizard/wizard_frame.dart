@@ -533,7 +533,7 @@ class _Initial extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final set = AppAreaScope.of(context);
-    final n = name.replaceAll(RegExp(r'^(أ\.|د\.|Mr\.?|Ms\.?|Dr\.?)\s*'), '').trim();
+    final n = name.withoutTitle;
     return ExcludeSemantics(
       child: Container(
         width: _size,

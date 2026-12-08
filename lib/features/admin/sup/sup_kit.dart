@@ -63,6 +63,7 @@ class SupPage extends StatelessWidget {
     this.role = AppRoleAccent.superAdmin,
     this.pageKey,
     this.leading,
+    this.titleTag,
     this.chips = const [],
     this.overlap,
     this.ride = false,
@@ -77,6 +78,9 @@ class SupPage extends StatelessWidget {
 
   /// An avatar before the hero's text (the account page).
   final Widget? leading;
+
+  /// A tag right after the headline (the person's role).
+  final Widget? titleTag;
 
   /// Small chips right under the hero's text (a role, a status), before the buttons and the figures.
   final List<Widget> chips;
@@ -199,6 +203,7 @@ class SupPage extends StatelessWidget {
       subtitle: lineText.isEmpty ? null : lineText,
       kicker: kicker,
       leading: leading,
+      titleTag: titleTag,
       stats: phoneStats || ride ? const [] : stats,
       statsOnPhone: true,
       overlap: overlap != null,

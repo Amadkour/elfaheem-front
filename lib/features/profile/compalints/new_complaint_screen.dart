@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart' show T2bDropZone;
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:provider/provider.dart';
@@ -157,7 +158,8 @@ class _NewComplaintScreenState extends State<NewComplaintScreen>
       key: const ValueKey('new_complaint'),
       useWebCard: !student && !teacher,
       width: AppWidth.reading,
-      appBar: student || teacher ? AppHeader(title: title) : ScreenAppBar(title: title),
+      // a teacher's phone page wears the same flat band as the list it came from; the wide side sheet keeps the kit's head
+      appBar: student || (teacher && MediaQuery.sizeOf(context).width >= 900) ? AppHeader(title: title) : ScreenAppBar(title: title),
       child: SafeArea(
         child: Column(
           children: [
@@ -530,7 +532,7 @@ class _FormTab extends StatelessWidget {
       label: 'send_complaint_btn'.tr,
       busy: isSending,
       onPressed: isSending ? null : onSubmit,
-      icon: Icons.send_rounded,
+      glyph: 'send',
       size: teacher ? AppButtonSize.md : AppButtonSize.lg,
       expand: true,
     );
@@ -589,6 +591,7 @@ class _FormTab extends StatelessWidget {
             _label(context, 'stu_nc_files'.tr),
             _AttachmentSection(
               bare: true,
+              zone: teacher,
               attachments: pendingAttachments,
               onPickGallery: onPickGallery,
               onPickCamera: onPickCamera,
@@ -768,7 +771,7 @@ class _FormTab extends StatelessWidget {
                   label: 'send_complaint_btn'.tr,
                   busy: isSending,
                   onPressed: isSending ? null : onSubmit,
-                  icon: Icons.send_rounded,
+                  glyph: 'send',
                   size: AppButtonSize.lg,
                   expand: true,
                 ),
@@ -1277,10 +1280,14 @@ class _AttachmentSection extends StatelessWidget {
     required this.onPickFile,
     required this.onRemove,
     this.bare = false,
+    this.zone = false,
   });
 
   /// The tiles alone, under the form's own label (the student's form).
   final bool bare;
+
+  /// The add button as a wide dashed zone.
+  final bool zone;
 
   final List<PendingAttachment> attachments;
   final VoidCallback onPickGallery;
@@ -1296,7 +1303,7 @@ class _AttachmentSection extends StatelessWidget {
     final canAdd = attachments.length < _max;
     final tiles = Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
       for (final (i, a) in attachments.indexed) _AttachmentThumb(index: i, attachment: a, onRemove: onRemove),
-      if (canAdd) _AddImageButton(onPickGallery: onPickGallery, onPickCamera: onPickCamera, onPickFile: onPickFile),
+      if (canAdd) _AddImageButton(zone: bare && zone, onPickGallery: onPickGallery, onPickCamera: onPickCamera, onPickFile: onPickFile),
     ]);
     if (bare) return tiles;
     return _SectionCard(
@@ -1417,8 +1424,11 @@ class _AddImageButton extends StatelessWidget {
     required this.onPickGallery,
     required this.onPickCamera,
     required this.onPickFile,
+    this.zone = false,
   });
 
+  /// A wide dashed drop zone instead of the small square (the teacher's form).
+  final bool zone;
   final VoidCallback onPickGallery;
   final VoidCallback onPickCamera;
   final VoidCallback onPickFile;
@@ -1428,6 +1438,12 @@ class _AddImageButton extends StatelessWidget {
     final c = context.colors;
     final ink = c.blockAccentInk(c.primary, c.inputBg);
     final radius = BorderRadius.circular(AppRadius.control);
+    if (zone) {
+      return SizedBox(
+        width: double.infinity,
+        child: T2bDropZone(icon: Icons.file_upload_outlined, label: 'add_attachment'.tr, line: AppConfig.lang == 'ar' ? 'صور أو PDF أو فيديو قصير' : 'Pictures, PDF or a short video', onTap: () => _show(context)),
+      );
+    }
     return Material(
       color: c.inputBg,
       shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.divider, width: AppBorder.hairline)),

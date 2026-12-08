@@ -445,7 +445,7 @@ class _Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final letter = name.trim().isEmpty ? '' : name.trim().characters.first;
+    final letter = name.trim().isEmpty ? '' : name.withoutTitle.characters.first;
     final url = imageUrl;
     return Container(
       width: AppIconSize.hero,

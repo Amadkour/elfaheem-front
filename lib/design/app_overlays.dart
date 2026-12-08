@@ -38,17 +38,18 @@ Future<T?> showAppDialog<T>(
   bool danger = false,
   bool? closeButton,
 }) {
+  final scoped = AppAreaScope.keeper(context);
   return showDialog<T>(
     context: context,
     barrierDismissible: dismissible,
     barrierColor: appScrimColor(context),
-    builder: (ctx) => _AppDialog(
-        title: title,
-        body: body,
-        actions: actions,
-        icon: icon,
-        danger: danger,
-        close: closeButton ?? (dismissible && actions.isEmpty)),
+    builder: (ctx) => scoped(_AppDialog(
+            title: title,
+            body: body,
+            actions: actions,
+            icon: icon,
+            danger: danger,
+            close: closeButton ?? (dismissible && actions.isEmpty))),
   );
 }
 
@@ -195,13 +196,14 @@ Future<T?> showAppDrawer<T>(
   final rtl = Directionality.of(context) == TextDirection.rtl;
   final label = MaterialLocalizations.of(context).modalBarrierDismissLabel;
   final motion = AppMotion.of(context);
+  final scoped = AppAreaScope.keeper(context);
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: true,
     barrierLabel: label,
     barrierColor: appScrimColor(context),
     transitionDuration: motion.off ? Duration.zero : _drawerIn,
-    pageBuilder: (ctx, _, _) => _DrawerPanel(title: title, width: width, icon: icon, footer: foot, builder: builder),
+    pageBuilder: (ctx, _, _) => scoped(_DrawerPanel(title: title, width: width, icon: icon, footer: foot, builder: builder)),
     transitionBuilder: (ctx, anim, _, child) {
       final curved = CurvedAnimation(parent: anim, curve: AppMotionSpec.drawerCurve, reverseCurve: _drawerOut);
       return SlideTransition(

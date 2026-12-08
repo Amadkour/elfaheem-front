@@ -22,11 +22,8 @@ String sbLiveTr(String key, [Map<String, String> args = const {}]) {
 
 /// The first letter of a person's name for an avatar: a title (أ. / د. / Mr / Dr …) is skipped.
 String liveInitial(String? name) {
-  final parts = (name ?? '').trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-  if (parts.isEmpty) return '؟';
-  const titles = {'أ.', 'أ', 'د.', 'د', 'م.', 'mr', 'mr.', 'mrs', 'mrs.', 'ms', 'ms.', 'dr', 'dr.', 'prof.', 'prof'};
-  final word = parts.firstWhere((p) => !titles.contains(p.toLowerCase()), orElse: () => parts.first);
-  return word.characters.first.toUpperCase();
+  final n = (name ?? '').withoutTitle;
+  return n.isEmpty ? '؟' : n.characters.first.toUpperCase();
 }
 
 /// Whole minutes since [startsAt] (null before it starts or when it is not known).

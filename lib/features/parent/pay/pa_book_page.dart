@@ -200,7 +200,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
                               _loadOptions(s.id, gradeId);
                             },
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              AppIconBox(icon: parentSubjectIcon(s.name), tone: subjectColors(context, s.key).tone),
+                              paIconBox(parentSubjectIcon(s.name), tone: subjectColors(context, s.key).tone),
                               const SizedBox(height: AppSpace.xs),
                               Text(s.name, maxLines: 2, style: AppType.tileTitle(context)),
                               if (_facts case final Map<int, PaBookSubject> f) ..._subjectFacts(context, f[s.id]),
@@ -406,7 +406,6 @@ class _PickCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.tile),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
             gradient: selected ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [tone?.tint ?? set.tint, c.cardBg]) : null,
             color: selected ? null : c.cardBg,
@@ -414,10 +413,13 @@ class _PickCard extends StatelessWidget {
             border: Border.all(color: selected ? edge : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
           ),
           child: Stack(children: [
-            Align(alignment: centre ? Alignment.topCenter : AlignmentDirectional.topStart, child: child),
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: centre ? AppSpace.xxs : AppSpace.sm),
+              child: Align(alignment: centre ? Alignment.topCenter : AlignmentDirectional.topStart, child: child),
+            ),
             PositionedDirectional(
-              top: 0,
-              end: 0,
+              top: AppSpace.xs,
+              end: AppSpace.xs,
               child: Icon(selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
                   size: AppIconSize.md, color: selected ? edge : c.kit.line),
             ),

@@ -27,6 +27,7 @@ import 'package:flutter_education_app/design/app_inputs.dart' show AppFieldLabel
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_avatar_fill.dart';
+import 'package:flutter_education_app/design/app_names.dart';
 
 /// Translation with a friendly English fallback while a key is not in the language files yet.
 String dlTr(String key, String fallback) {
@@ -338,7 +339,7 @@ class DlAvatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(shape: BoxShape.circle, gradient: look.fill),
-      child: Text(name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase(),
+      child: Text(name.trim().isEmpty ? '?' : name.withoutTitle.characters.first.toUpperCase(),
           // the letter scales with the avatar it sits in
           style: AppType.bodyStrong(context).copyWith(fontSize: size * 0.42, fontWeight: FontWeight.w700, color: look.ink)),
     );

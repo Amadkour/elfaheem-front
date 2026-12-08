@@ -94,6 +94,7 @@ export 'app_gradients.dart';
 export 'app_buttons.dart';
 export 'app_badges.dart';
 export 'app_area.dart';
+export 'app_names.dart';
 export 'app_subject_colors.dart';
 export 'app_tiles.dart';
 export 'app_chips.dart';
@@ -177,12 +178,14 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget Function(BuildContext) b
 /// mark on top, the message centred in the body role, and two equal buttons: Cancel, then Confirm — the danger fill
 /// when [danger]. Resolves true only on Confirm.
 Future<bool> appConfirm(BuildContext context, {required String message, bool danger = false, String? confirmLabel}) async {
+  final scoped = AppAreaScope.keeper(context);
   final r = await showDialog<bool>(
     context: context,
     barrierColor: appScrimColor(context),
-    builder: (ctx) => Directionality(
-      textDirection: admin.dir,
-      child: AppConfirmDialog(message: message, danger: danger, confirmLabel: confirmLabel),
+    builder: (ctx) => scoped(Directionality(
+        textDirection: admin.dir,
+        child: AppConfirmDialog(message: message, danger: danger, confirmLabel: confirmLabel),
+      ),
     ),
   );
   return r ?? false;

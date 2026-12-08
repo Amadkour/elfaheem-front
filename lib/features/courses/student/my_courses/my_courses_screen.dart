@@ -226,7 +226,7 @@ class MyCoursesHead extends StatelessWidget {
           ? null
           : Align(
               alignment: AlignmentDirectional.bottomEnd,
-              child: _HeroGlassButton(icon: Icons.search_rounded, label: 'sa_my_browse'.tr, onTap: onBrowse!),
+              child: AppButton.onHero(icon: Icons.search_rounded, label: 'sa_my_browse'.tr, onPressed: onBrowse),
             ),
     );
     if (pick == null) return hero;
@@ -558,36 +558,6 @@ class _DashedRim extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedRim old) => old.color != color || old.radius != radius;
-}
-
-/// A glass button on the hero ("Browse new courses").
-class _HeroGlassButton extends StatelessWidget {
-  const _HeroGlassButton({required this.icon, required this.label, required this.onTap});
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return TextButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon, size: AppIconSize.md),
-      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      style: TextButton.styleFrom(
-        minimumSize: const Size(AppTouch.min, AppTouch.min),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.ml),
-        foregroundColor: c.onHero,
-        backgroundColor: c.heroGlass,
-        textStyle: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          side: BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline),
-        ),
-      ),
-    );
-  }
 }
 
 /// The organization's own catalogue (its courses the student has not joined yet).

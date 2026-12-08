@@ -333,7 +333,7 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
         AppButton.primary(
           key: const ValueKey('pa.link.submit'),
           label: advanced ? 'pl_submit_request'.tr : 'pa_link_now'.tr,
-          icon: Icons.link_rounded,
+          glyph: 'link',
           busy: p.isLoading,
           expand: true,
           onPressed: p.isLoading ? null : () => _submit(p),

@@ -172,7 +172,7 @@ class _CertHubHeroState extends State<CertHubHero> {
     final phone = MediaQuery.sizeOf(context).width < AppWidth.phoneMax;
     final issue = ParentComponent(
       featureKey: 'certificates.standalone',
-      child: AppButton.hot(label: 't2_certd_issue'.tr, icon: Icons.workspace_premium_outlined, onPressed: _issue),
+      child: AppButton.hot(label: 't2_certd_issue'.tr, glyph: 'cert', onPressed: _issue),
     );
     return AppHero(
       kicker: phone ? null : 't2_cert_kicker'.tr,
@@ -193,7 +193,7 @@ class _CertHubHeroState extends State<CertHubHero> {
               const SizedBox(width: AppSpace.sm),
               AppButton.secondary(
                 label: 'cert_new_design'.tr,
-                icon: Icons.add_rounded,
+                glyph: 'addline',
                 onPressed: widget.onNewDesign ?? () => openCertificateStudio(context, orgId: widget.orgId),
               ),
             ]),

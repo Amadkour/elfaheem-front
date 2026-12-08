@@ -109,6 +109,7 @@ class AdminAlert {
     required this.count,
     this.deepLink = '',
     this.byKind = const {},
+    this.jobs = const [],
     this.days,
     this.title,
     this.hint,
@@ -125,6 +126,7 @@ class AdminAlert {
         count: asInt(j['count']),
         deepLink: asStr(j['deep_link']),
         byKind: asMap(j['by_kind']).map((k, v) => MapEntry(k, asInt(v))),
+        jobs: asMapList(j['jobs']),
         days: j['days'] == null ? null : asInt(j['days']),
         oldestAt: parseUtc(j['oldest_at']),
         amount: j['amount'] is num ? (j['amount'] as num).toDouble() : null,
@@ -142,6 +144,9 @@ class AdminAlert {
 
   /// `jobs_failed_24h`: failures per job kind.
   final Map<String, int> byKind;
+
+  /// The failed jobs themselves, `{id, kind, title, reason, failed_at, count, can_retry}` (a newer server; need_last).
+  final List<Map<String, dynamic>> jobs;
 
   /// `payouts_overdue`: the age that makes a payout overdue.
   final int? days;
@@ -208,7 +213,11 @@ class AdminHomeData {
     this.liveNow,
     this.parents,
     this.activeToday,
+    this.analytics = const {},
   });
+
+  /// The analytics page's optional numbers (`sup/sup_analytics_extra.dart`); empty on a server without them.
+  final Map<String, dynamic> analytics;
 
   /// Tolerant of every missing key: an empty map gives a home with every block hidden.
   factory AdminHomeData.fromOverview(Map<String, dynamic> j) {
@@ -216,6 +225,7 @@ class AdminHomeData {
     final orgs = j['organizations'] is Map ? asMap(j['organizations']) : null;
     final rt = j['realtime'] is Map ? asMap(j['realtime']) : null;
     return AdminHomeData(
+      analytics: asMap(j['analytics']),
       students: asInt(j['students']),
       teachers: asInt(j['teachers']),
       courses: asInt(j['courses']),
@@ -369,6 +379,7 @@ class AdminHomeData {
 
   /// Failed background jobs in 24 h (0 when the server reports none).
   int get jobsFailed24h => alert('jobs_failed_24h')?.count ?? 0;
+  List<Map<String, dynamic>> get jobsFailedRows => alert('jobs_failed_24h')?.jobs ?? const [];
   Map<String, int> get jobsFailedByKind => alert('jobs_failed_24h')?.byKind ?? const {};
 
   /// What the "Needs you" grid draws beside the alerts: a count the alerts already carry is drawn ONCE.

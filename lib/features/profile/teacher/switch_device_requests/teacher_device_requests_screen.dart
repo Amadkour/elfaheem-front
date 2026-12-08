@@ -241,7 +241,7 @@ class _Card extends StatelessWidget {
                 children: [
                   // the new device as the well's headline (Tea2Account devices): a tinted glyph box, its name large
                   Row(children: [
-                    AppIconBox(icon: Icons.phone_iphone_rounded, tone: c.kit.primaryTone),
+                    AppIconBox(glyph: 'phone', tone: c.kit.primaryTone),
                     const SizedBox(width: AppSpace.sm),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

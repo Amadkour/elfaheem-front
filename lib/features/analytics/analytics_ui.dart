@@ -600,7 +600,7 @@ class AnAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final letter = name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
+    final letter = name.trim().isEmpty ? '?' : name.withoutTitle.characters.first.toUpperCase();
     final tone = AppBlockColors.of(context, AppBlockTone.forKey(name));
     final col = color ?? c.primary;
     final fallback = Container(

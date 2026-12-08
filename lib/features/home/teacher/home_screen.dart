@@ -503,7 +503,7 @@ class TeacherHomeHero extends StatelessWidget {
       ...actions,
       if (!HomeHeader.shellTopBar(context)) ...[...shellActions, if (helpPageId != null) HelpInfoButton(pageId: helpPageId!)],
     ];
-    final initial = name.trim().isEmpty ? '' : name.trim().characters.first.toUpperCase();
+    final initial = name.trim().isEmpty ? '' : name.withoutTitle.characters.first.toUpperCase();
     return Padding(
       padding: padding,
       child: ValueListenableBuilder<int>(

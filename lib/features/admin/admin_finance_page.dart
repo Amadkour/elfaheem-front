@@ -76,7 +76,7 @@ class _View extends StatelessWidget {
       filters: {
         if (f.search.isNotEmpty) t('بحث', 'Search'): f.search,
         if (f.statuses.isNotEmpty) t('الحالة', 'Status'): f.statuses.map(_statusLabel).join(', '),
-        if (f.methods.isNotEmpty) t('الطريقة', 'Method'): f.methods.map(_methodLabel).join(', '),
+        if (f.methods.isNotEmpty) t('الطريقة', 'Method'): f.methods.map(financeMethodLabel).join(', '),
         if (f.kind != 'all') t('النوع', 'Type'): f.kind,
         if (f.range != null) t('الفترة', 'Period'): '${shortDate(f.range!.start.toIso8601String())} – ${shortDate(f.range!.end.toIso8601String())}',
       },
@@ -228,7 +228,9 @@ String _statusLabel(String s) => switch (s) {
   _ => s,
 };
 
-String _methodLabel(String? m) => switch (m) {
+/// A payment method as the reader says it.
+String financeMethodLabel(String? m) => switch (m) {
+  'card' => t('بطاقة', 'Card'),
   'bank_transfer' => t('تحويل بنكي', 'Bank transfer'),
   'instapay' => t('إنستاباي', 'InstaPay'),
   'mada' => t('مدى', 'mada'),
@@ -359,7 +361,7 @@ class _HistoryTabState extends State<_HistoryTab> {
     final days = r == null ? 0 : r.end.difference(r.start).inDays + 1;
     return [
       for (final s in f.statuses) (_statusLabel(s), () => drop(() => f.statuses.remove(s))),
-      for (final m in f.methods) (_methodLabel(m), () => drop(() => f.methods.remove(m))),
+      for (final m in f.methods) (financeMethodLabel(m), () => drop(() => f.methods.remove(m))),
       if (f.kind != 'all') (f.kind == 'online' ? t('أونلاين', 'Online') : t('تحويل', 'Transfer'), () => drop(() => f.kind = 'all')),
       if (f.hasAttachment != null)
         (f.hasAttachment! ? t('بمرفق', 'With receipt') : t('بدون مرفق', 'No receipt'), () => drop(() => f.hasAttachment = null)),
@@ -457,7 +459,7 @@ class _HistoryTabState extends State<_HistoryTab> {
             1 => Text(asStr(asMap(item['student'])['name'], '—')),
             2 => Text(AppLangPick.name(asMap(item['course']))),
             3 => FinAmount(asDouble(item['amount']), _cur(item['currency'])),
-            4 => Text(_methodLabel(asStrOrNull(item['method']))),
+            4 => Text(financeMethodLabel(asStrOrNull(item['method']))),
             _ => AppStatusBadge(
                 label: _statusLabel(asStr(item['status'])),
                 tone: asStr(item['status']) == 'refunded' ? AppTone.neutral : _statusTone(asStr(item['status'])),
@@ -555,7 +557,7 @@ Future<void> _refund(BuildContext context, AdminFinanceProvider fin, Map<String,
     refundable: r.refundable,
     currency: _cur(item['currency']),
     payer: asStrOrNull(asMap(item['student'])['name']),
-    method: _methodLabel(asStrOrNull(item['method'])),
+    method: financeMethodLabel(asStrOrNull(item['method'])),
   );
   if (changed) {
     fin.loadSummary();
@@ -835,7 +837,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   label(t('طريقة الدفع', 'Method')),
                   Wrap(spacing: 8, runSpacing: 6, children: [
                     for (final m in methods)
-                      chip(_methodLabel(m), _d.methods.contains(m), () => _toggle(_d.methods, m)),
+                      chip(financeMethodLabel(m), _d.methods.contains(m), () => _toggle(_d.methods, m)),
                   ]),
                 ],
                 label(t('الفترة', 'Date range')),
@@ -1112,7 +1114,7 @@ class _PaymentCardState extends State<_PaymentCard> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              _miniChip(_methodIcon(asStrOrNull(p['method'])), _methodLabel(asStrOrNull(p['method'])), AppTone.brand),
+              _miniChip(_methodIcon(asStrOrNull(p['method'])), financeMethodLabel(asStrOrNull(p['method'])), AppTone.brand),
               _miniChip(
                 p['kind'] == 'transfer' ? Icons.swap_horiz_rounded : Icons.language_rounded,
                 p['kind'] == 'transfer' ? t('تحويل', 'Transfer') : t('أونلاين', 'Online'),
@@ -1251,7 +1253,7 @@ class _PaymentCardState extends State<_PaymentCard> {
     // what the platform and the gateway add on top of the course price
     final fee = fees == null ? 0.0 : asDouble(fees['platform_fee']) + asDouble(fees['vat_on_platform']) + asDouble(fees['gateway_fee']);
     final plan = _planLabel(asStrOrNull(p['plan']));
-    final method = _methodLabel(asStrOrNull(p['method']));
+    final method = financeMethodLabel(asStrOrNull(p['method']));
     final paper = '${t('إيصال', 'Receipt:')} $method';
     Widget kv(String label, Widget value) => Padding(
           padding: const EdgeInsets.only(top: AppSpace.xs + AppSpace.hair),

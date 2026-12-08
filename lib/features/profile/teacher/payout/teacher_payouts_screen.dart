@@ -86,13 +86,13 @@ class TeacherPayoutsView extends StatelessWidget {
       final request = AppButton.hot(
         key: const ValueKey('teacher_payouts.request'),
         label: 't2_pay_request'.tr,
-        icon: Icons.payments_outlined,
+        glyph: 'money',
         onPressed: canRequest ? () => _requestSheet(context, p) : null,
       );
-      final statement = _GlassButton(
+      final statement = AppButton.onHero(
         key: const ValueKey('teacher_payouts.statement'),
         label: 't2_pay_statement'.tr,
-        icon: Icons.download_rounded,
+        glyph: 'download',
         onPressed: p.earnings.isEmpty ? null : () => _statement(context, p),
       );
       // the three running totals side by side on every width (the reference's one row)
@@ -151,47 +151,6 @@ class TeacherPayoutsView extends StatelessWidget {
         onRefresh: p.load,
         hero: hero,
         children: body,
-      ),
-    );
-  }
-}
-
-/// A quiet button on the hero: the glass fill and edge, the on-hero ink (the reference's "Statement").
-class _GlassButton extends StatelessWidget {
-  const _GlassButton({super.key, required this.label, required this.icon, required this.onPressed});
-
-  final String label;
-  final IconData icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final ink = onPressed == null ? c.onHeroMuted : c.onHero;
-    final radius = BorderRadius.circular(AppRadius.pill);
-    return Semantics(
-      button: true,
-      enabled: onPressed != null,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onPressed,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: AppTouch.min),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.ml),
-            decoration: BoxDecoration(
-              color: c.heroGlass,
-              borderRadius: radius,
-              border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: AppIconSize.sm, color: ink),
-              const SizedBox(width: AppSpace.xs),
-              Text(label, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
-            ]),
-          ),
-        ),
       ),
     );
   }
@@ -288,7 +247,7 @@ class _AccountsCard extends StatelessWidget {
           key: const ValueKey('teacher_payouts.add_account'),
           size: AppButtonSize.sm,
           label: 't2_pay_add'.tr,
-          icon: Icons.add_rounded,
+          glyph: 'addline',
           onPressed: p.allowed ? () => _accountSheet(context, p) : null,
         ),
         child: p.accounts.isEmpty
@@ -716,7 +675,7 @@ class _RequestFormState extends State<_RequestForm> {
       footer: _SheetFooter(
         primary: AppButton.primary(
           label: 'admin_send_request'.tr,
-          icon: Icons.send_rounded,
+          glyph: 'send',
           busy: _busy,
           expand: true,
           onPressed: () => _send(p, acct),

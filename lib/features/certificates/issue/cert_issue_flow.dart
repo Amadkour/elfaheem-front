@@ -1001,15 +1001,17 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
         icon: Icons.mail_outline_rounded,
       ),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        OutlinedButton.icon(
+        AppButton.secondary(
+          size: AppButtonSize.sm,
           onPressed: _openList,
-          icon: const Icon(Icons.folder_open_rounded, size: AppIconSize.md),
-          label: Text('ci_open_list'.tr),
+          icon: Icons.folder_open_rounded,
+          label: 'ci_open_list'.tr,
         ),
-        OutlinedButton.icon(
+        AppButton.secondary(
+          size: AppButtonSize.sm,
           onPressed: _draft.isEmpty ? null : _saveList,
-          icon: const Icon(Icons.bookmark_add_outlined, size: AppIconSize.md),
-          label: Text('ci_save_list'.tr),
+          icon: Icons.bookmark_add_outlined,
+          label: 'ci_save_list'.tr,
         ),
       ]),
       const SizedBox(height: AppSpace.md),

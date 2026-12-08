@@ -1023,7 +1023,7 @@ class _Initial extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final kit = context.colors.kit;
-    final clean = name.replaceFirst(RegExp(r'^(أ\.|د\.|Mr\.?|Ms\.?|Dr\.?)\s*'), '').trim();
+    final clean = name.withoutTitle;
     return Container(
       width: AppIconSize.xl,
       height: AppIconSize.xl,

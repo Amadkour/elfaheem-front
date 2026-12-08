@@ -18,13 +18,15 @@
 //   Usage    live classes and complaints per day · what people use · system health · the recommendation engine
 //            with "Adjust the weights" (the weights sheet, row 8).
 //
-// The reference also draws visits before sign-up, the users' cities, weekly cohorts, monthly series, the course
-// ratings, top teachers, peak hours and devices: the server carries none of them, so the closest real numbers stand
-// in their place (listed in the group's report).
+// The visits before sign-up, the users' cities, weekly cohorts, the months, top teachers, peak hours and devices come
+// from the overview's optional `analytics` (sup/sup_analytics_extra.dart); without it the closest real numbers stand
+// in their place.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appPercent;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appPercent;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -34,10 +36,12 @@ import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoin
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart' show RecStats, RoadmapApi, kRecsAdminKey;
 
 import 'adm_kit.dart';
-import 'admin_common.dart' show asDouble, asInt, asMapList, asStr, isSuperNow;
+import 'admin_common.dart' show asDouble, asInt, asMapList, asStr, isSuperNow, t;
 import 'admin_home_data.dart';
 import 'admin_income_breakdown.dart' show showIncomeBreakdown;
 import 'admin_recs_page.dart' show showRecsWeightsSheet;
+import 'admin_finance_page.dart' show AdminFinancePage;
+import 'sup/sup_analytics_extra.dart';
 import 'sup/sup_home_body.dart' show supCurrency, supDelta, supMoney;
 import 'sup/sup_kit.dart';
 import 'sup/sup_parts_a.dart';
@@ -68,6 +72,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
   bool _recsAsked = false;
 
   AdminHomeData get d => widget.data;
+  SupAnalyticsExtra get _x => SupAnalyticsExtra(d.analytics);
 
   int get _days => AdminAnalyticsPage.windows[_window];
 
@@ -189,13 +194,12 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
     final cur = d.mainCurrency;
     final revenue = cur == null ? 0.0 : recent.fold<double>(0, (s, p) => s + (p.revenue[cur] ?? 0));
     final period = AppTabs(
-      hug: wide,
-      expand: !wide,
+      hug: true,
       items: [for (final n in AdminAnalyticsPage.windows) AppTabItem(daysText(n))],
       index: _window,
       onChanged: (i) => setState(() => _window = i),
     );
-    final export = d.hasSeries ? SupHeroButton(label: 'a1_export_report'.tr, icon: Icons.download_rounded, onTap: _export) : null;
+    final export = d.hasSeries ? AppButton.onHero(label: 'a1_export_report'.tr, glyph: 'download', expand: !wide, onPressed: _export) : null;
     return SupPage(
       role: admRole(context),
       title: 'a1_analytics'.tr,
@@ -208,11 +212,11 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
           ? [period, ?export]
           : [
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                period,
+                Align(alignment: AlignmentDirectional.centerStart, child: period),
                 if (export != null) ...[AppSpace.gapSm, export],
               ]),
             ],
-      stats: [
+      stats: _x.stats ?? [
         AppHeroStat(value: supMoney(sum((p) => p.signups)), label: 'admin_home_signups'.tr, delta: _delta((p) => p.signups)),
         AppHeroStat(value: supMoney(sum((p) => p.enrollments)), label: 'admin_home_enrollments'.tr, delta: _delta((p) => p.enrollments)),
         AppHeroStat(
@@ -246,25 +250,26 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
 
   List<Widget> _growth(BuildContext context, List<AdminDayPoint> recent) {
     final kit = context.colors.kit;
-    final steps = <(String, int)>[
+    final steps = _x.funnel ?? <(String, int)>[
       ('a2a_f_signed_up'.tr, d.students),
       ('a2a_f_active'.tr, d.activeStudents),
       if (d.activeSubscriptions > 0) ('a2a_f_subscribed'.tr, d.activeSubscriptions),
     ];
     final first = steps.first.$2;
     final funnel = SupCardLike(
-      title: 'a2a_funnel'.tr,
-      subtitle: 'a2a_all_time'.tr,
+      title: _x.funnel == null ? 'a2a_funnel'.tr : t('رحلة المستخدم من الزيارة للدفع', 'From a visit to a payment'),
+      subtitle: _x.funnel == null ? 'a2a_all_time'.tr : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < steps.length; i++) ...[
           if (i > 0) AppSpace.gapSm,
           SupFunnelRow(
             label: steps[i].$1,
             value: supMoney(steps[i].$2),
-            share: first <= 0 ? 0 : steps[i].$2 / first,
+            // visits dwarf every later step: their bars go by magnitude, so the steps still compare
+            share: first <= 0 ? 0 : _x.funnel == null ? steps[i].$2 / first : math.log(steps[i].$2 + 1) / math.log(first + 1),
             note: i == 0 || steps[i - 1].$2 <= 0
                 ? null
-                : (i == 1 ? 'a2a_of_signed_up' : 'a2a_of_prev').tr.replaceAll('{p}', _pct(steps[i].$2 / steps[i - 1].$2 * 100)),
+                : (i != 1 ? 'a2a_of_prev'.tr : _x.funnel == null ? 'a2a_of_signed_up'.tr : t('{p} من الزوار', '{p} of visitors')).replaceAll('{p}', _pct(steps[i].$2 / steps[i - 1].$2 * 100)),
           ),
         ],
       ]),
@@ -290,7 +295,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
       child: d.hasActivity
           ? AppBarChart(
               title: 'a2a_new_per_day'.tr,
-              labels: [for (final p in recent) p.dayLabel],
+              labels: [for (final p in recent) appDigits(p.dayLabel)],
               series: [
                 AppChartSeries('admin_home_signups'.tr, [for (final p in recent) p.signups.toDouble()], color: supSet(context).mark),
                 AppChartSeries('admin_home_enrollments'.tr, [for (final p in recent) p.enrollments.toDouble()], color: kit.accent(AppAccent.sky).color),
@@ -310,9 +315,12 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
         SupLightStat(value: supMoney(d.activeStudents), caption: 'a2h_active_students'.tr),
       ]),
     );
+    final cities = _x.cities(context), months = _x.newMonthly(context), cohorts = _x.cohorts(context);
     return [
-      SupPair(a: funnel, b: byRole, flexA: 16, flexB: 10),
+      SupPair(a: funnel, b: cities ?? byRole, flexA: 16, flexB: 10, level: true),
+      if (months != null || cohorts != null) SupPair(a: months ?? cohorts!, b: months == null ? null : cohorts),
       SupPair(a: daily, b: now),
+      if (cities != null) byRole,
       ?_topCourses(context),
     ];
   }
@@ -338,7 +346,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
         );
     return SupCardLike(
       title: 'a2a_top_courses'.tr,
-      trailing: TextButton(onPressed: () => showIncomeBreakdown(context), child: Text('a1_income_breakdown'.tr)),
+      trailing: AppButton.ghost(label: 'a1_income_breakdown'.tr, size: AppButtonSize.sm, onPressed: () => showIncomeBreakdown(context)),
       child: wide
           ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Padding(
@@ -425,12 +433,12 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
     final chart = SupCardLike(
       title: 'a1_revenue_per_day'.tr,
       subtitle: daysText(recent.length),
-      trailing: cur == null ? null : AppStatusBadge(label: cur, tone: AppTone.gold, dense: true),
+      trailing: cur == null ? null : SupCurrencyTag(cur),
       child: cur == null || byCurrency.isEmpty
           ? AppEmpty(icon: Icons.payments_outlined, title: 'admin_home_no_revenue'.tr)
           : AppBarChart(
               title: 'a1_revenue_per_day'.tr,
-              labels: [for (final p in recent) p.dayLabel],
+              labels: [for (final p in recent) appDigits(p.dayLabel)],
               series: [
                 AppChartSeries('admin_home_revenue_30d'.tr, [for (final p in recent) p.revenue[cur] ?? 0], color: supSet(context).mark),
               ],
@@ -444,7 +452,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
       final total = ms.fold<double>(0, (s, m) => s + asDouble(m['collected']));
       methods = SupCardLike(
         title: 'a2a_by_method'.tr,
-        trailing: TextButton(onPressed: () => showIncomeBreakdown(context), child: Text('a1_income_breakdown'.tr)),
+        trailing: AppButton.ghost(label: 'a1_income_breakdown'.tr, size: AppButtonSize.sm, onPressed: () => showIncomeBreakdown(context)),
         child: ms.isEmpty
             ? Text('admin_home_no_revenue'.tr, style: AppType.meta(context))
             : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -461,8 +469,11 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
               ]),
       );
     }
+    final net = _x.netMonthly(context, cur);
+    final teachers = _x.teachers(context, onLedger: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AdminFinancePage())));
     return [
       ?figures,
+      if (net != null || teachers != null) SupPair(a: net ?? teachers!, b: net == null ? null : teachers, flexA: 16, flexB: 10),
       SupPair(a: chart, b: methods, flexA: 16, flexB: 10),
       if (byCurrency.length > 1)
         SupCardLike(
@@ -532,7 +543,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
         if (d.hasRealtime)
           health(Icons.bolt_rounded, kit.ok, 'admin_home_events_24h'.tr, d.eventsLast24h == null ? '—' : supMoney(d.eventsLast24h!)),
         if (d.hasAlerts)
-          health(Icons.warning_amber_rounded, d.jobsFailed24h > 0 ? kit.live : kit.ok, 'admin_home_jobs_failed'.tr, '${d.jobsFailed24h}'),
+          health(Icons.warning_amber_rounded, d.jobsFailed24h > 0 ? kit.live : kit.ok, 'admin_home_jobs_failed'.tr, supMoney(d.jobsFailed24h)),
         health(Icons.videocam_rounded, kit.accent(AppAccent.sky), 'admin_home_live_sessions_30d'.tr, supMoney(d.liveSessions30)),
         health(Icons.chat_bubble_outline_rounded, kit.warn, 'admin_home_complaints_30d'.tr, supMoney(d.complaints30)),
       ]),
@@ -542,16 +553,19 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
       subtitle: daysText(recent.length),
       child: AppBarChart(
         title: 'a2a_live_per_day'.tr,
-        labels: [for (final p in recent) p.dayLabel],
+        labels: [for (final p in recent) appDigits(p.dayLabel)],
         series: [
           AppChartSeries('a2a_live_classes'.tr, [for (final p in recent) p.liveSessions.toDouble()], color: supSet(context).mark),
           AppChartSeries('a2a_complaints'.tr, [for (final p in recent) p.complaints.toDouble()], color: kit.live.color),
         ],
       ),
     );
+    final devices = _x.devices(context), used = _x.features(context);
     return [
+      ?_x.hours(context),
+      if (used != null || devices != null) SupPair(a: used ?? devices!, b: used == null ? null : devices, flexA: 16, flexB: 10),
       perDay,
-      SupPair(a: using, b: healthCard, flexA: 16, flexB: 10),
+      SupPair(a: used == null ? using : healthCard, b: used == null ? healthCard : null, flexA: 16, flexB: 10),
       ?_recsCard(context),
     ];
   }

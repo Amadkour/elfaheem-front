@@ -817,7 +817,7 @@ class _TeacherChip extends StatelessWidget {
                 child: hasImage
                     ? null
                     : Text(
-                        name.characters.first,
+                        name.withoutTitle.characters.first,
                         style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: b.ink),
                       ),
               ),

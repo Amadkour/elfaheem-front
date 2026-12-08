@@ -23,6 +23,9 @@ const knownMissing = <String, String>{
   // fallback for an older backend: tried only after GET /api/v1/my-enrolled-courses answers 404
   'GET /api/v1/my-enrollments': 'legacy fallback route (student_analytics_api.dart fetchMyEnrollments)',
 
+  // design-match need_last.md §1, §2: hidden until the server says can_end_one / a failed job can_retry
+  'DELETE /api/v1/auth/me/sessions/{}': 'sign out one device: hidden until the sessions answer says can_end_one',
+  'POST /api/v1/admin/ops/jobs/retry': 'try failed jobs again: hidden until the overview lists jobs with can_retry',
 };
 
 void main() {

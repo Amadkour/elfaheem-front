@@ -320,7 +320,7 @@ class _T1LiveCardState extends State<T1LiveCard> with SingleTickerProviderStateM
                 height: AppSpace.xl,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(gradient: kit.avatar, shape: BoxShape.circle, border: Border.all(color: c.onHero, width: AppBorder.focus)),
-                child: Text(host.replaceFirst(RegExp(r'^(أ\.|د\.|Mr\.|Ms\.|Dr\.)\s*'), '').trim().characters.firstOrNull ?? '',
+                child: Text(host.withoutTitle.characters.firstOrNull ?? '',
                     style: AppType.meta(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
               );
         final join = AppPressScale(

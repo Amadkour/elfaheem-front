@@ -12,6 +12,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppFill;
 
+import 'pa_kit.dart';
 import 'parent_widgets.dart';
 
 // ── colours by meaning ────────────────────────────────────────────────────────
@@ -67,7 +68,7 @@ class PlSection extends StatelessWidget {
       margin: flush ? null : const EdgeInsets.only(bottom: AppSpace.md),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          AppIconBox(icon: icon),
+          paIconBox(icon),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

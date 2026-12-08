@@ -1153,7 +1153,7 @@ class PaInvoiceView extends StatelessWidget {
         AppButton.primary(
           key: const ValueKey('pa.invoice.pdf'),
           label: 'pa_invoice_pdf'.tr,
-          icon: Icons.download_rounded,
+          glyph: 'download',
           expand: true,
           busy: pdfBusy,
           onPressed: onPdf,

@@ -495,6 +495,7 @@ class AppHero extends StatelessWidget {
     this.leadingBox,
     this.aboveTitle,
     this.belowTitle,
+    this.titleTag,
     this.actions = const [],
     this.trailing,
     this.headAction,
@@ -544,6 +545,9 @@ class AppHero extends StatelessWidget {
   /// A small control at the end of the title row (an icon button, a menu), on phones and wide pages alike; it sits
   /// after the text column, before the wide glyph. Keep it compact (one [AppTouch.min] square or a small chip).
   final Widget? headAction;
+
+  /// A small tag right after the title (a role); it drops under a title that fills the line.
+  final Widget? titleTag;
 
   /// Under everything, full width, still on the gradient (a search pill, a notice).
   final Widget? bottom;
@@ -666,7 +670,10 @@ class AppHero extends StatelessWidget {
                   : AppType.kicker(context).copyWith(color: kickerInk(context, s))),
         SizedBox(height: kickerPill ? AppSpace.xs : (playful ? StuHome.heroGreetGap : AppSpace.xxs)),
       ],
-      _title(context, titleStyle, c.kit.decoB),
+      if (titleTag == null)
+        _title(context, titleStyle, c.kit.decoB)
+      else
+        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [_title(context, titleStyle, c.kit.decoB), titleTag!]),
       if (sub != null && sub.isNotEmpty) ...[
         SizedBox(height: playful ? StuHome.heroSubGap : AppSpace.xs),
         Text(sub,
@@ -710,7 +717,7 @@ class AppHero extends StatelessWidget {
 
     final showStats = stats.isNotEmpty && (wide || (statsOnPhone ?? !playful));
     final children = <Widget>[head];
-    if (showStats) {
+    if (showStats && wide) {
       children
         ..add(const SizedBox(height: AppSpace.md))
         ..add(_Stats(stats: stats.take(4).toList(), wide: wide));
@@ -726,6 +733,13 @@ class AppHero extends StatelessWidget {
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   for (var i = 0; i < a.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.xs), a[i]],
                 ]));
+    }
+
+    // on a phone what the page is for comes first, the figures after it (`.k-hero` in one column)
+    if (showStats && !wide) {
+      children
+        ..add(const SizedBox(height: AppSpace.md))
+        ..add(_Stats(stats: stats.take(4).toList(), wide: wide));
     }
 
     Widget body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children);

@@ -608,10 +608,10 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
           ],
           stats: [
             if (stats.teacher != null || stats.totalCourses > 0) ...[
-              AppHeroStat(value: '${stats.totalCourses}', label: 'profile_fig_courses'.tr),
-              AppHeroStat(value: '${stats.totalStudents}', label: 'profile_fig_students'.tr),
+              AppHeroStat(value: appNumber(stats.totalCourses), label: 'profile_fig_courses'.tr),
+              AppHeroStat(value: appNumber(stats.totalStudents), label: 'profile_fig_students'.tr),
               if (stats.overallRating > 0)
-                AppHeroStat(value: stats.overallRating.toStringAsFixed(1), label: 'profile_fig_rating'.tr),
+                AppHeroStat(value: appNumber(stats.overallRating, decimals: 1), label: 'profile_fig_rating'.tr),
             ],
           ],
           onEdit: editAccount,

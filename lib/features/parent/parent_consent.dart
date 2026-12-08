@@ -20,6 +20,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/features/parent/pa_kit.dart';
 
 /// The version of the consent text below; sent as `text_version`. Change it with the text.
@@ -156,7 +157,7 @@ class ConsentNeededNotice extends StatelessWidget {
         decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.shield_outlined, size: AppIconSize.md, color: tone.ink),
+            KitLineIcon('shield', size: AppIconSize.md, color: tone.ink),
             AppSpace.gapXs,
             Expanded(
               child: Text(
@@ -235,7 +236,7 @@ class ConsentRequiredView extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: AppWidth.form.max),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-              AppIconBox(icon: Icons.lock_outline_rounded, size: AppDashSize.disc, tone: c.kit.accent(AppAccent.grape)),
+              AppIconBox(glyph: 'lock', size: AppDashSize.disc, tone: c.kit.accent(AppAccent.grape)),
               AppSpace.gapSm,
               Text('pa2_consent_need_title'.tr, textAlign: TextAlign.center, style: AppType.pageTitle(context)),
               AppSpace.gapXs,
@@ -327,7 +328,7 @@ class ParentRevokeSheet extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(AppSpace.md),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AppIconBox(icon: Icons.warning_amber_rounded, size: AppTouch.min, tone: context.colors.kit.live),
+        AppIconBox(icon: Icons.warning_amber_rounded, size: AppDashSize.avatarSm, tone: context.colors.kit.live),
         AppSpace.gapMd,
         Text(paFmt('pa2_revoke_title', {'name': first}), style: AppType.pageTitle(context)),
         AppSpace.gapXs,

@@ -123,7 +123,7 @@ class PlError extends StatelessWidget {
   Widget build(BuildContext context) => PlEmpty(
     message,
     icon: Icons.cloud_off_rounded,
-    action: AppButton.primary(onPressed: onRetry, icon: Icons.refresh_rounded, label: 'pl_retry'.tr),
+    action: AppButton.primary(onPressed: onRetry, glyph: 'refresh', label: 'pl_retry'.tr),
   );
 }
 

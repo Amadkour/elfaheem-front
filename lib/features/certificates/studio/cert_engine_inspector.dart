@@ -332,6 +332,57 @@ class CertInspector extends StatelessWidget {
       );
 }
 
+/// The page's own inks as one-tap squares (Tea2Certs: the selected text's colours).
+class _Inks extends StatelessWidget {
+  const _Inks({required this.inks, required this.value, required this.onPick});
+  final List<String> inks;
+  final String? value;
+  final ValueChanged<String> onPick;
+
+  static const int max = 5;
+  static const double _side = 30;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    if (inks.length < 2) return const SizedBox.shrink();
+    return Row(children: [
+      for (final hex in inks)
+        Semantics(
+          button: true,
+          selected: hex == value?.toUpperCase(),
+          label: '${t('لون النص', 'Text colour')} $hex',
+          child: InkWell(
+            key: ValueKey('cert-ink-$hex'),
+            borderRadius: AppRadius.chipAll,
+            onTap: () => onPick(hex),
+            child: SizedBox(
+              width: AppTouch.min - AppSpace.xs,
+              height: AppTouch.min,
+              child: Center(
+                child: Container(
+                  width: _side,
+                  height: _side,
+                  decoration: BoxDecoration(
+                    color: layoutColor(hex),
+                    borderRadius: AppRadius.chipAll,
+                    border: Border.all(color: c.divider, width: AppBorder.hairline),
+                    boxShadow: hex == value?.toUpperCase()
+                        ? [
+                            BoxShadow(color: layoutColor(hex)!, spreadRadius: AppBorder.focus * 2),
+                            BoxShadow(color: c.cardBg, spreadRadius: AppBorder.focus),
+                          ]
+                        : null,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ]);
+  }
+}
+
 /// The inspector's header: what is selected and its quick actions.
 class _Head extends StatelessWidget {
   const _Head({required this.icon, required this.title, this.subtitle, this.actions = const []});
@@ -437,8 +488,9 @@ class _ElementInspector extends StatelessWidget {
             ),
           ],
         ),
-        _section('content', t('المحتوى', 'Content'), _content(context), first: true),
-        if (showText) _section('style', t('النص', 'Text'), _textStyle(context)),
+        // Tea2Certs: what one changes first about a text is its look
+        if (showText) _section('style', t('النص المحدد', 'Selected text'), _textStyle(context), first: true),
+        _section('content', t('المحتوى', 'Content'), _content(context), first: !showText),
         if (_decor) _section('shape', t('الشكل', 'Shape'), _shape(context)),
         _section('position', t('الموضع (مم)', 'Position (mm)'), _position()),
         if (_textual || e.kind == 'page_number') _section('spacing', t('التباعد', 'Spacing'), _spacing(), open: false),
@@ -603,6 +655,21 @@ class _ElementInspector extends StatelessWidget {
         onChanged: (col) => onChanged(col == null ? null : layoutHex(col)),
       );
 
+  /// The colours this page already writes in (this text's own first), at most five.
+  List<String> _pageInks() {
+    final out = <String>[];
+    void see(String? hex) {
+      final h = hex?.toUpperCase();
+      if (h != null && RegExp(r'^#[0-9A-F]{6}$').hasMatch(h) && !out.contains(h) && out.length < _Inks.max) out.add(h);
+    }
+
+    see(e.style.color);
+    for (final i in ctl.items) {
+      if (i.payload.kind == 'text' || i.payload.kind == 'field') see(i.payload.style.color);
+    }
+    return out;
+  }
+
   List<Widget> _textStyle(BuildContext context) {
     final s = e.style;
     // the page is physical: the first segment is the left side in both languages
@@ -610,9 +677,10 @@ class _ElementInspector extends StatelessWidget {
     return [
       if (fontControl != null) fontControl!(context, ctl, [e], sampleOf ?? (e) => e.value ?? ''),
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(child: StudioStepper(label: t('الحجم (pt)', 'Size (pt)'), value: s.size ?? pageFontSize, min: 4, max: 96, step: .5, decimals: 1, onChanged: (v) => _edit('size', () => s.size = v, coalesce: true))),
+        Expanded(flex: 6, child: StudioStepper(label: t('الحجم (pt)', 'Size (pt)'), value: s.size ?? pageFontSize, min: 4, max: 96, step: .5, decimals: 1, onChanged: (v) => _edit('size', () => s.size = v, coalesce: true))),
         const SizedBox(width: AppSpace.xs),
         Expanded(
+          flex: 5,
           child: StudioWeightPicker(
             value: s.bold ? FontWeight.w700 : FontWeight.w400,
             options: const [FontWeight.w400, FontWeight.w700],
@@ -620,6 +688,7 @@ class _ElementInspector extends StatelessWidget {
           ),
         ),
       ]),
+      _Inks(inks: _pageInks(), value: s.color, onPick: (v) => _edit('colour', () => s.color = v)),
       _color(t('لون النص', 'Text colour'), s.color, (v) => _edit('colour', () => s.color = v ?? '#1A1A1A')),
       Row(children: [
         Expanded(

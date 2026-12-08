@@ -104,7 +104,7 @@ class T3PublicHeroPanel extends StatelessWidget {
                       AppButton.primary(
                         key: const ValueKey('t3.public.edit'),
                         label: t('تعديل الملف', 'Edit profile'),
-                        icon: Icons.edit_outlined,
+                        glyph: 'edit',
                         onPressed: onEdit,
                       ),
                     if (onShare != null)

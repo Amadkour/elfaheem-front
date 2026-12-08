@@ -1091,7 +1091,7 @@ class _SquarePhoto extends StatelessWidget {
       ),
       child: (url ?? '').isNotEmpty
           ? AppAvatar(name: name, url: url, size: size)
-          : Text(name.isEmpty ? '' : name.characters.first, style: AppType.headline(context).copyWith(color: c.onHero)),
+          : Text(name.isEmpty ? '' : name.withoutTitle.characters.first, style: AppType.headline(context).copyWith(color: c.onHero)),
     );
   }
 }

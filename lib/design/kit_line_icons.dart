@@ -10,6 +10,36 @@ import 'package:path_parsing/path_parsing.dart';
 
 /// Glyph name -> SVG path data (24x24).
 const Map<String, String> kitLineGlyphs = {
+  // the certificate studio and its wizard (Tea2Certs)
+  'studioundo': 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
+  'studioredo': 'M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3',
+  'studiomove': 'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',
+  'studioswap': 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
+  'zoomout': 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3M8 11h6',
+  'zoomin': 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3M8 11h6M11 8v6',
+  'grip': 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',
+  'addline': 'M12 5v14M5 12h14',
+  'tick': 'M5 12.5l4.5 4.5L19 7.5',
+  'picture': 'M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M9 9h.01',
+  'texttool': 'M5 6V4h14v2M12 4v16M9 20h6',
+  'signing': 'M3 17c3 0 4-8 6-8s1 6 3 6 2-4 4-4 2 3 5 3',
+  'uploadup': 'M12 15V3M7 8l5-5 5 5M4 21h16',
+  'blankpage': 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h4',
+  'magic': 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',
+  // the teacher's account, money and certificates (Tea2*); `send` points up and right in both directions, as drawn
+  'edit': 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  'send': 'M22 2L11 13M22 2l-7 20-4-9-9-4z',
+  'cert': 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.5 13.5L7 22l5-3 5 3-1.5-8.5',
+  'flag': 'M5 21V4h11l-2 4 2 4H5',
+  'clock': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
+  'history': 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
+  'doc': 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h4',
+  'money': 'M3 6h18v12H3zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 9v.01M18 15v.01',
+  'bank': 'M3 10l9-6 9 6zM5 10v8M10 10v8M14 10v8M19 10v8M3 21h18',
+  'mega': 'M3 10v4h4l6 4V6L7 10zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12',
+  'clip': 'M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7',
+  'qr': 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2',
+  'camera': 'M4 7h3l2-3h6l2 3h3v13H4zM12 10a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
   'home': 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
   'courses': 'M4 19V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14',
   'book': 'M4 19V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14',
@@ -176,6 +206,69 @@ Path _pathOf(String name) => _parsed.putIfAbsent(name, () {
       writeSvgPathDataToPath(kitLineGlyphs[name]!, _PathSink(p));
       return p;
     });
+
+/// The line drawing for an icon handed to a page's own widget, beyond the shells' [kitLineGlyphForIcon]; null = none.
+String? kitGlyphOf(IconData icon) => _drawnFor[icon];
+
+/// [icon] as the kit's line drawing when there is one, else the icon itself.
+Widget kitIcon(IconData icon, {required double size, required Color color}) {
+  final glyph = _drawnFor[icon];
+  if (glyph == null) return Icon(icon, size: size, color: color);
+  // keeps its size in a box that forces its own (as Icon does)
+  return Center(widthFactor: 1, heightFactor: 1, child: KitLineIcon(glyph, size: size, color: color));
+}
+
+final Map<IconData, String> _drawnFor = {
+  Icons.chat_bubble_outline_rounded: 'chat',
+  Icons.bar_chart_rounded: 'chart',
+  Icons.calendar_today_rounded: 'schedule',
+  Icons.calendar_month_outlined: 'schedule',
+  Icons.edit_calendar_outlined: 'schedule',
+  Icons.link_rounded: 'link',
+  Icons.receipt_long_outlined: 'receipt',
+  Icons.lock_outline_rounded: 'lock',
+  Icons.visibility_outlined: 'eye',
+  Icons.shield_outlined: 'shield',
+  Icons.people_outline_rounded: 'kids',
+  Icons.notifications_none_rounded: 'bell',
+  Icons.videocam_outlined: 'video',
+  Icons.help_outline_rounded: 'help',
+  Icons.menu_book_rounded: 'quran',
+  Icons.menu_book_outlined: 'book',
+  Icons.short_text_rounded: 'nahw',
+  Icons.local_fire_department_outlined: 'flame',
+  Icons.sports_esports_outlined: 'play',
+  Icons.inbox_outlined: 'inbox',
+  Icons.schedule_rounded: 'clock',
+  Icons.description_outlined: 'doc',
+  Icons.edit_outlined: 'edit',
+  Icons.photo_camera_outlined: 'camera',
+  Icons.image_outlined: 'picture',
+  Icons.outlined_flag_rounded: 'flag',
+  Icons.flag_outlined: 'flag',
+  Icons.send_outlined: 'send',
+  Icons.history_rounded: 'history',
+  Icons.workspace_premium_outlined: 'cert',
+  Icons.workspace_premium_rounded: 'cert',
+  Icons.payments_outlined: 'money',
+  Icons.account_balance_outlined: 'bank',
+  Icons.campaign_outlined: 'mega',
+  Icons.attach_file_rounded: 'clip',
+  Icons.qr_code_rounded: 'qr',
+  Icons.qr_code_2_rounded: 'qr',
+  Icons.person_outline_rounded: 'profile',
+  Icons.groups_outlined: 'users',
+  Icons.groups_rounded: 'users',
+  Icons.fact_check_outlined: 'exam',
+  Icons.add_photo_alternate_outlined: 'picture',
+  Icons.upload_file_outlined: 'uploadup',
+  Icons.file_upload_outlined: 'uploadup',
+  Icons.add_rounded: 'addline',
+  Icons.check_rounded: 'tick',
+  Icons.calculate_outlined: 'math',
+  Icons.translate_rounded: 'en',
+  Icons.school_outlined: 'learn',
+};
 
 class KitLineIcon extends StatelessWidget {
   const KitLineIcon(this.glyph, {super.key, required this.size, required this.color, this.stroke = 1.9, this.fill = false});

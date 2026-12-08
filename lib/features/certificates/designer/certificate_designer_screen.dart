@@ -44,6 +44,7 @@ import 'package:flutter_education_app/design/studio/studio.dart';
 
 import 'package:dio/dio.dart';
 
+import 'package:flutter_education_app/features/certificates/studio/cert_new_design.dart';
 import 'package:flutter_education_app/features/certificates/designer/cert_canvas_item.dart';
 import 'package:flutter_education_app/features/certificates/designer/cert_designer_panels.dart';
 import 'package:flutter_education_app/features/certificates/designer/cert_studio_adapter.dart';
@@ -204,6 +205,8 @@ class _DesignerViewState extends State<_DesignerView> {
     final c = context.colors;
     final hasDesign = p.design != null;
     final working = p.busy || p.saving;
+    // the new-design page brings its own header and hero
+    if (!hasDesign && !_initializing && (!p.isLoading || p.busy)) return _Wizard(orgId: widget.orgId);
 
     return PopScope(
       canPop: !p.dirty,
@@ -253,17 +256,15 @@ class _DesignerViewState extends State<_DesignerView> {
           ),
         ),
         body: SafeArea(
-          child: _initializing || (p.isLoading && !hasDesign && !p.busy)
+          child: _initializing || !hasDesign
               ? const _DesignerSkeleton()
               : AbsorbPointer(
                   absorbing: working,
-                  child: hasDesign
-                      ? Column(children: [
-                          // read-only (organization / someone else's design): offer an editable copy
-                          if (!p.design!.canEdit) _CustomizeBanner(certificateId: widget.certificateId),
-                          const Expanded(child: _Editor()),
-                        ])
-                      : _Wizard(orgId: widget.orgId),
+                  child: Column(children: [
+                    // read-only (organization / someone else's design): offer an editable copy
+                    if (!p.design!.canEdit) _CustomizeBanner(certificateId: widget.certificateId),
+                    const Expanded(child: _Editor()),
+                  ]),
                 ),
         ),
       ),
@@ -365,136 +366,21 @@ class _DesignerSkeleton extends StatelessWidget {
 // Wizard (no design yet)
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// The shared new-design page with the ready designs as a strip under it.
 class _Wizard extends StatelessWidget {
   final int? orgId;
 
   const _Wizard({this.orgId});
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.watch<CertificateDesignerProvider>();
-    final c = context.colors;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-
-    Widget section(String title, Widget child) => Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.sm),
-          child: AppCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(title, style: AppType.section(context)),
-              const SizedBox(height: AppSpace.sm),
-              child,
-            ]),
-          ),
-        );
-
-    Future<void> generate() async {
-      final ok = await p.createDraft(themeColorHex: colorToHex(c.primary), dark: dark, orgId: orgId);
-      if (!ok && context.mounted) _failed(p, 'certificate_action_failed');
-    }
-
-    Future<void> fromTemplate() async {
-      final bytes = await _pickImage(context, allowBackground: false); // a whole certificate page
-      if (bytes == null) return;
-      final ok = await p.createFromTemplateImage(bytes, orgId: orgId);
-      if (!ok && context.mounted) _failed(p, 'certificate_action_failed');
-    }
-
-    Future<void> blank() async {
-      final ok = await p.createBlank(orgId: orgId);
-      if (!ok && context.mounted) _failed(p, 'certificate_action_failed');
-    }
-
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
-        child: ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
-          Text('cert_wizard_intro'.tr, style: AppType.row(context).copyWith(height: 1.5)),
-          const SizedBox(height: AppSpace.md),
-          section('certd_templates'.tr, _TemplateStrip(orgId: orgId)),
-          section(
-            'cert_orientation'.tr,
-            StudioSegmented<String>(
-              segments: [
-                StudioSegment(value: 'landscape', label: 'cert_orientation_landscape'.tr),
-                StudioSegment(value: 'portrait', label: 'cert_orientation_portrait'.tr),
-              ],
-              value: p.wizardOrientation,
-              onChanged: p.setWizardOrientation,
-            ),
-          ),
-          section(
-            'cert_style'.tr,
-            StudioSegmented<String>(
-              segments: [for (final s in const ['classic', 'modern', 'dark']) StudioSegment(value: s, label: 'cert_style_$s'.tr)],
-              value: p.wizardStyle,
-              onChanged: p.setWizardStyle,
-            ),
-          ),
-          section(
-            'cert_logo'.tr,
-            CertAssetRow(
-              title: 'certd_default_logo'.tr,
-              url: p.pendingLogoUrl,
-              state: p.pendingLogoUrl == null ? CertInherit.none : CertInherit.own,
-              hint: orgId != null ? 'cert_logo_org_hint'.tr : null,
-              onUpload: () async {
-                final b = await _pickImage(context);
-                if (b != null && !await p.uploadLogo(b) && context.mounted) _failed(p);
-              },
-              onRemove: p.removePendingLogo,
-            ),
-          ),
-          section(
-            'cert_signature'.tr,
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              CertAssetRow(
-                title: 'certd_default_signature'.tr,
-                url: p.pendingSignatureUrl,
-                state: p.pendingSignatureUrl == null ? CertInherit.none : CertInherit.own,
-                hint: 'cert_signature_hint'.tr,
-                onUpload: () async {
-                  final b = await _pickImage(context);
-                  if (b != null && !await p.uploadSignature(b) && context.mounted) _failed(p, 'cert_signature_failed');
-                },
-                onRemove: p.removePendingSignature,
-              ),
-              if (p.pendingSignatureUrl != null && p.canReprocess('pending'))
-                CertSignatureTuner(
-                  ink: p.sigInk('pending'),
-                  strength: p.sigStrength('pending'),
-                  enabled: !p.busy,
-                  onInk: (ink) => p.reprocessSignature('pending', inkColor: ink),
-                  onStrength: (v) => p.reprocessSignature('pending', keepInk: true, strength: v),
-                ),
-            ]),
-          ),
-          const SizedBox(height: AppSpace.xxs),
-          AppPrimaryButton(
-            label: 'cert_generate_draft'.tr,
-            icon: Icons.auto_awesome_rounded,
-            busy: p.busy,
-            onPressed: generate,
-          ),
-          const SizedBox(height: AppSpace.xs),
-          SizedBox(
-            height: 50,
-            child: OutlinedButton.icon(
-              onPressed: p.busy ? null : fromTemplate,
-              icon: const Icon(Icons.upload_file_rounded, size: 18),
-              label: Text('cert_use_my_template'.tr, style: appText(14, w: FontWeight.w600)),
-            ),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          TextButton(
-            onPressed: p.busy ? null : blank,
-            style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-            child: Text('cert_start_blank'.tr, style: appText(14, w: FontWeight.w600)),
-          ),
+  Widget build(BuildContext context) => CertNewDesignView(
+        provider: context.read<CertificateDesignerProvider>(),
+        orgId: orgId,
+        ready: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          AppFieldLabel('certd_templates'.tr),
+          _TemplateStrip(orgId: orgId),
         ]),
-      ),
-    );
-  }
+      );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -223,6 +223,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
     _overview.addListener(_onOverview);
     _link.addListener(_onLink);
     ParentChildPage.codeBlock = PaChildCodeBlock.forRow;
+    _kids.onAdd = _addChild;
     ParentChildPage.onBook = paBookingOn() ? (ctx, id) => paPush<void>(ctx, ParentBookPage(childId: id)) : null;
     _byKey = {
       'today': DashboardItem(

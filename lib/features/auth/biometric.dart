@@ -33,6 +33,7 @@ import '../../config/app_config.dart';
 import '../../core/api_client.dart';
 import '../../core/token_storage.dart';
 import 'package:flutter_education_app/features/courses/student/security/device_id_service.dart';
+import 'package:flutter_education_app/design/app_names.dart';
 
 /// Kill switch: hides the login button, the offer and the Security switch.
 const kBiometricFeatureKey = 'auth.biometric';
@@ -162,7 +163,7 @@ class BiometricRecord {
 
   /// Up to two initials for the avatar fallback.
   String get initials {
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = name.withoutTitle.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.isEmpty) return '?';
     String lead(String s) => String.fromCharCode(s.runes.first);
     final first = lead(parts.first);

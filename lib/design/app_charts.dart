@@ -30,7 +30,6 @@ import 'package:flutter/material.dart';
 import '../config/app_config.dart';
 import '../config/theme/theme_config_provider.dart';
 import '../core/app_digits.dart';
-import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'app_badges.dart';
 import 'app_motion_kit.dart';
@@ -602,7 +601,10 @@ class _BarPainter extends CustomPainter {
         }
       }
       // category label
-      final tp = _text(labels[i], tickStyle, maxWidth: math.max(8, geo.band - AppSpace.xxs));
+      // thin bars (a month of days on a phone): every few labels, each with room to be read
+      final step = geo.band >= AppSpace.lg ? 1 : (AppSpace.lg / geo.band).ceil();
+      if (i % step != 0) continue;
+      final tp = _text(labels[i], tickStyle, maxWidth: math.max(8, geo.band * step - AppSpace.xxs));
       tp.paint(canvas, Offset(geo.bandLeft(i) + (geo.band - tp.width) / 2, geo.baseline + AppSpace.xxs));
     }
   }
@@ -702,7 +704,7 @@ class AppDonut extends StatelessWidget {
       for (var i = 0; i < parts.length; i++)
         AppLegendEntry(
           // the percent reads left to right in Arabic too ("ناجح · 100%", not "%100"), as everywhere else in the app
-          total > 0 ? '${parts[i].label} · ${ltrIsolate('${(parts[i].value / total * 100).round()}%')}' : parts[i].label,
+          total > 0 ? '${parts[i].label} · ${appPercent((parts[i].value / total * 100).round())}' : parts[i].label,
           colors[i],
         ),
     ];

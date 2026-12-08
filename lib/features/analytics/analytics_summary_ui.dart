@@ -1107,7 +1107,7 @@ class AnPersonRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final initial = name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
+    final initial = name.trim().isEmpty ? '?' : name.withoutTitle.characters.first.toUpperCase();
     Widget figure(IconData icon, double? v, double limit) {
       final low = v != null && v < limit;
       final ink = low ? appInk(context, c.danger) : c.textMedium;

@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly;
 
 /// One pill of [T2bHeroPills].
@@ -82,26 +83,28 @@ class _HeroPill extends StatelessWidget {
       label: n > 0 ? '${item.label}, $n' : item.label,
       excludeSemantics: true,
       child: AppJelly(
-        child: AnimatedContainer(
-          duration: AppMotion.of(context).base,
-          curve: AppMotion.curve,
-          decoration: BoxDecoration(
-            color: selected ? c.cardBg : c.heroGlass,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
             borderRadius: radius,
-            border: Border.all(color: selected ? c.cardBg : c.heroGlassBorder, width: AppBorder.hairline),
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              borderRadius: radius,
-              onTap: onTap,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: AppTouch.min),
+            onTap: onTap,
+            // 48 to touch, 40 to see (`.hero-tabs button`)
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+              child: AnimatedContainer(
+                duration: AppMotion.of(context).base,
+                curve: AppMotion.curve,
+                constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
+                decoration: BoxDecoration(
+                  color: selected ? c.cardBg : c.heroGlass,
+                  borderRadius: radius,
+                  border: Border.all(color: selected ? c.cardBg : c.heroGlassBorder, width: AppBorder.hairline),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (item.icon != null) ...[
-                      Icon(item.icon, size: AppIconSize.md, color: ink),
+                      kitIcon(item.icon!, size: AppIconSize.md, color: ink),
                       const SizedBox(width: AppSpace.xs),
                     ],
                     Text(item.label,
@@ -236,7 +239,7 @@ class T2bHeroButton extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (icon != null) ...[
-                    Icon(icon, size: AppIconSize.md, color: c.onHero),
+                    kitIcon(icon!, size: AppIconSize.md, color: c.onHero),
                     const SizedBox(width: AppSpace.xs),
                   ],
                   Flexible(
@@ -253,4 +256,65 @@ class T2bHeroButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A dashed drop zone (Tea2 `.dropz`): the icon, what to do, the accepted files.
+class T2bDropZone extends StatelessWidget {
+  const T2bDropZone({super.key, required this.icon, required this.label, required this.onTap, this.line});
+
+  final IconData icon;
+  final String label;
+  final String? line;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      child: CustomPaint(
+        foregroundPainter: _DashEdge(c.textLight.withValues(alpha: .6)),
+        child: Material(
+          color: c.kit.well,
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.md),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                kitIcon(icon, size: AppIconSize.md, color: c.textDark),
+                const SizedBox(height: AppSpace.xxs),
+                Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                if (line != null) Text(line!, textAlign: TextAlign.center, style: AppType.meta(context)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashEdge extends CustomPainter {
+  _DashEdge(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.strong;
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(AppRadius.tile)));
+    for (final m in path.computeMetrics()) {
+      for (double at = 0; at < m.length; at += AppSpace.xs + AppSpace.xxs) {
+        canvas.drawPath(m.extractPath(at, at + AppSpace.xs), pen);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashEdge old) => old.color != color;
 }

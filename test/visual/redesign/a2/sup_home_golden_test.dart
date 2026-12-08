@@ -66,7 +66,7 @@ void main() {
         builder: (context) => Align(
           alignment: AlignmentDirectional.centerEnd,
           child: SizedBox(
-            width: 390,
+            width: MediaQuery.sizeOf(context).width < 500 ? 390 : 520,
             child: Material(
               color: Theme.of(context).colorScheme.surface,
               child: IncomeBreakdownView(data: a2IncomeBreakdown(), onExport: () {}, onLedger: () {}),
@@ -75,7 +75,7 @@ void main() {
         ),
       ),
       storage: storage,
-      sizes: const [Size(390, 1500)],
+      sizes: const [Size(390, 1500), Size(1100, 1400)],
       modes: const [false],
       grow: false,
       scaffold: false,
@@ -91,7 +91,16 @@ void main() {
       () => Builder(
         builder: (context) => Material(
           color: Theme.of(context).colorScheme.surface,
-          child: SupJobsSheetView(byKind: const {'outbox': 2, 'schedule_run': 1}, total: 3, onClose: () {}),
+          child: SupJobsSheetView(
+            byKind: const {'outbox': 2, 'schedule_run': 1},
+            total: 3,
+            jobs: const [
+              {'id': 'outbox:1', 'kind': 'outbox', 'title': 'إرسال بريد التحقق', 'reason': 'انتهت مهلة الاتصال', 'failed_at': '2026-12-01T13:12:00Z', 'count': 2, 'can_retry': true, 'detail': 'SMTP timeout'},
+              {'id': 'export:9', 'kind': 'export', 'title': 'تصدير مجدول: تقرير الحضور الأسبوعي', 'reason': 'الملف أكبر من الحد المسموح', 'count': 1, 'can_retry': true, 'detail': 'File too large'},
+            ],
+            onRetry: (_) async {},
+            onClose: () {},
+          ),
         ),
       ),
       storage: storage,

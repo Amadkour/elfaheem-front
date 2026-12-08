@@ -311,7 +311,7 @@ class LandingReviewRow extends StatelessWidget {
           margin: const EdgeInsets.only(top: AppSpace.xxs),
           decoration: BoxDecoration(gradient: LinearGradient(colors: [k.btnA, k.btnB]), shape: BoxShape.circle),
           alignment: Alignment.center,
-          child: Text(name.isEmpty ? '?' : name.characters.first, style: AppType.label(context).copyWith(color: k.btnFg, fontWeight: FontWeight.w700)),
+          child: Text(name.isEmpty ? '?' : name.withoutTitle.characters.first, style: AppType.label(context).copyWith(color: k.btnFg, fontWeight: FontWeight.w700)),
         ),
         const SizedBox(width: AppSpace.sm),
         Expanded(

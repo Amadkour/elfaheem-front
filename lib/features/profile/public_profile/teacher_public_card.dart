@@ -179,9 +179,8 @@ class TeacherPublicCard extends StatelessWidget {
 
   /// The first letter of the name itself, past a title ("أ. ماجد" → "م").
   static String _initial(String name) {
-    final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty && !w.endsWith('.')).toList();
-    final w = words.isEmpty ? name.trim() : words.first;
-    return w.isEmpty ? '?' : w.characters.first.toUpperCase();
+    final n = name.withoutTitle;
+    return n.isEmpty ? '?' : n.characters.first.toUpperCase();
   }
 }
 

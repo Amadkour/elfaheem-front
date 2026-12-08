@@ -43,6 +43,7 @@ export 'org_settings_groups.dart' show orgStaffCannotLeave, orgDangerGroup, orgL
 import 'org_ui.dart' show orgPickAndUpload;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import '../../design/app_async.dart';
+import 'package:flutter_education_app/design/app_names.dart';
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  Settings ("More" on phones)
@@ -176,7 +177,7 @@ class OrgProfileCard extends StatelessWidget {
           radius: 24,
           backgroundColor: c.primaryFill,
           foregroundImage: imageUrl.isEmpty ? null : NetworkImage(imageUrl),
-          child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+          child: Text(name.isEmpty ? '?' : name.withoutTitle.characters.first.toUpperCase(),
               style: AppType.section(context).copyWith(color: c.onHero)),
         ),
         AppSpace.gapSm,

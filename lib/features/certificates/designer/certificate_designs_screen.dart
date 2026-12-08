@@ -249,7 +249,7 @@ class _View extends StatelessWidget {
               kicker: 't2_cert_kicker'.tr,
               title: 't2_certd_title'.tr,
               stats: p.items.isEmpty ? const [] : [AppHeroStat(value: appNumber(p.items.length), label: 't2_certd_stat'.tr)],
-              actions: [AppButton.secondary(label: 'cert_new_design'.tr, icon: Icons.add_rounded, onPressed: () => _open(context))],
+              actions: [AppButton.secondary(label: 'cert_new_design'.tr, glyph: 'addline', onPressed: () => _open(context))],
             ),
       children: [
         if (standalone) T2TileGrid(maxColumns: 4, minTile: 200, children: shortcuts),
@@ -534,7 +534,7 @@ class _DesignCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.sm),
               child: AppButton.secondary(
                 expand: true,
-                icon: Icons.workspace_premium_outlined,
+                glyph: 'cert',
                 label: 'ci_issue_action'.tr,
                 onPressed: busy
                     ? null
@@ -547,7 +547,7 @@ class _DesignCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.sm),
             child: AppButton.primary(
               expand: true,
-              icon: Icons.check_rounded,
+              glyph: 'tick',
               label: 'cert_use_design'.tr,
               onPressed: busy
                   ? null

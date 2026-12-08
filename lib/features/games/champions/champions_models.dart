@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/games_models.dart' show gameCategoryName;
+import 'package:flutter_education_app/design/app_names.dart';
 
 Map<String, dynamic> _m(Object? v) => v is Map ? v.map((k, x) => MapEntry('$k', x)) : const <String, dynamic>{};
 
@@ -92,7 +93,7 @@ class ChampionRow {
   /// The first letter of the name, for the podium's tinted circle (no avatar).
   String get initial {
     final n = name.trim();
-    return n.isEmpty ? '؟' : n.characters.first.toUpperCase();
+    return n.isEmpty ? '؟' : n.withoutTitle.characters.first.toUpperCase();
   }
 
   static ChampionRow? maybe(Object? v) {

@@ -64,6 +64,7 @@ class AppTile extends StatefulWidget {
   const AppTile({
     super.key,
     this.icon,
+    this.glyph,
     this.leading,
     this.tone,
     required this.title,
@@ -77,6 +78,9 @@ class AppTile extends StatefulWidget {
   });
 
   final IconData? icon;
+
+  /// A kit line glyph (KitLineIcon) in the icon box instead of [icon].
+  final String? glyph;
 
   /// Replaces the icon box (an avatar, a cover).
   final Widget? leading;
@@ -134,7 +138,7 @@ class _AppTileState extends State<AppTile> with AppAsyncGuardMixin {
 
     final Widget? lead = w.locked
         ? AppIconBox(icon: Icons.lock_outline_rounded, tone: KitTone(kit.lock, kit.track, kit.lockInk))
-        : w.leading ?? (w.icon == null ? null : AppIconBox(icon: w.icon!, tone: tone));
+        : w.leading ?? (w.icon == null && w.glyph == null ? null : AppIconBox(icon: w.icon, glyph: w.glyph, tone: tone));
 
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

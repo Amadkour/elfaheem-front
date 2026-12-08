@@ -202,7 +202,7 @@ class HomeHeader extends StatelessWidget {
         valueListenable: AppTime.version,
         builder: (context, _, _) => LayoutBuilder(builder: (context, box) {
           final wide = wideTrailing != null && homeIsWide(box.maxWidth);
-          final initial = name.trim().isEmpty ? '' : name.trim().characters.first.toUpperCase();
+          final initial = name.trim().isEmpty ? '' : name.withoutTitle.characters.first.toUpperCase();
           final hero = AppGreetingHero(
             greeting: greetingLine(name),
             summary: subtitle,
@@ -2111,7 +2111,7 @@ class _LiveCard extends StatelessWidget {
         host: u != null && u.startsWith('http')
             ? AppNetworkImage(url: u, width: AppDashSize.ringSm, height: AppDashSize.ringSm)
             : null,
-        hostInitial: name.isEmpty ? null : name.characters.first.toUpperCase(),
+        hostInitial: name.isEmpty ? null : name.withoutTitle.characters.first.toUpperCase(),
         actionLabel: x.actionLabel ?? 'home_live_join'.tr,
         onAction: x.onJoin,
         onTap: x.onOpen ?? x.onJoin,

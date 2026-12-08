@@ -161,7 +161,7 @@ class _ParentChildPageState extends State<ParentChildPage> {
       plainKicker: true,
       title: name,
       subtitle: linked == null ? null : paFmt('pa_linked_since', {'date': AppTime.date(linked)}),
-      leading: PaKidAvatar(id: id, name: name, size: AppHero.leadingSize(wide)),
+      leading: PaKidAvatar(id: id, name: name, size: AppHero.leadingSize(wide), ring: true),
       // Pa2 `.hero-acts`: Book a subject (glass) beside View the report (hot), side by side on a phone too
       action: LayoutBuilder(builder: (context, box) {
         final report = AppButton.hot(
@@ -436,7 +436,7 @@ class _CourseFoldState extends State<_CourseFold> {
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.sm),
           child: Row(children: [
-            AppIconBox(icon: parentSubjectIcon(b.title), tone: c.kit.sparkFor(AppAreaScope.of(context)) ?? c.kit.warmTone),
+            paIconBox(parentSubjectIcon(b.title), tone: c.kit.sparkFor(AppAreaScope.of(context)) ?? c.kit.warmTone),
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -666,7 +666,7 @@ class _ParentChildCoursePageState extends State<ParentChildCoursePage> {
       stroke: AppSpace.xs,
       tone: kitTone,
       label: _pct(b.progress),
-      labelStyle: AppType.section(context).copyWith(fontWeight: FontWeight.w800),
+      labelStyle: AppType.headline(context).copyWith(fontWeight: FontWeight.w800),
       semanticLabel: _pct(b.progress),
     );
     final words = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

@@ -15,7 +15,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -261,7 +261,7 @@ class RequestCardShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final accent = this.accent ?? c.primary;
+    final accent = this.accent;
     return AnimatedOpacity(
       duration: AppMotion.of(context).base,
       opacity: busy ? 0.65 : 1,
@@ -276,7 +276,7 @@ class RequestCardShell extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ColoredBox(color: accent, child: const SizedBox(height: AppBorder.focus)),
+            if (accent != null) ColoredBox(color: accent, child: const SizedBox(height: AppBorder.focus)),
             Padding(padding: AppSpace.card, child: child),
           ],
         ),
@@ -296,16 +296,23 @@ class RequestAvatar extends StatelessWidget {
     final trimmed = name.trim();
     final initial = trimmed.isEmpty
         ? '?'
-        : String.fromCharCode(trimmed.runes.first);
-    final block = AppBlockColors.of(context, AppBlockTone.forKey('person-$trimmed'));
+        : trimmed.withoutTitle.characters.first;
+    final tone = context.colors.kit.accent(AppAccent.values[trimmed.hashCode.abs() % AppAccent.values.length]);
     return Container(
       width: AppTouch.min,
       height: AppTouch.min,
       alignment: Alignment.center,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: block.surface),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [tone.color, Color.lerp(tone.color, tone.ink, .35)!],
+        ),
+      ),
       child: Text(
         initial,
-        style: AppType.section(context).copyWith(color: block.ink, height: 1),
+        style: AppType.section(context).copyWith(color: context.colors.onHero, height: 1),
       ),
     );
   }
@@ -388,22 +395,22 @@ class RequestActionButtons extends StatelessWidget {
     return Row(
       children: [
         Expanded(
+          child: AppButton.primary(
+            expand: true,
+            busy: ctl.busy,
+            onPressed: ctl.approve,
+            glyph: 'tick',
+            label: approveLabel ?? 'request_accept'.tr,
+          ),
+        ),
+        AppSpace.gapSm,
+        Expanded(
           child: AppButton.danger(
             dangerOutline: true,
             expand: true,
             onPressed: ctl.busy ? null : ctl.reject,
             icon: Icons.close_rounded,
             label: rejectLabel ?? 'request_reject'.tr,
-          ),
-        ),
-        AppSpace.gapSm,
-        Expanded(
-          child: AppButton.primary(
-            expand: true,
-            busy: ctl.busy,
-            onPressed: ctl.approve,
-            icon: Icons.check_rounded,
-            label: approveLabel ?? 'request_accept'.tr,
           ),
         ),
       ],
@@ -440,7 +447,13 @@ class SwipeHintBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      appDigits('$count ${'requests_pending_review'.tr}'),
+                      countText(count,
+                          ar1: 'طلب واحد بانتظار المراجعة',
+                          ar2: 'طلبان بانتظار المراجعة',
+                          arFew: '{n} طلبات بانتظار المراجعة',
+                          arMany: '{n} طلبًا بانتظار المراجعة',
+                          en1: '1 request waiting for review',
+                          en: '{n} requests waiting for review'),
                       style: AppType.bodyStrong(context).copyWith(color: ink.ink),
                     ),
                     const SizedBox(height: AppSpace.xxs / 2),

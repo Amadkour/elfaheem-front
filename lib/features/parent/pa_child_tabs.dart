@@ -242,7 +242,7 @@ class _BigFigure extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AppIconBox(icon: icon, tone: tone),
+          paIconBox(icon, tone: tone),
           const SizedBox(height: AppSpace.xs),
           Text(label, style: AppType.meta(context)),
           Text(value,

@@ -208,7 +208,10 @@ class SupGlyph extends StatelessWidget {
 /// Two cards side by side on a screen from [min] px wide ([flexA] : [flexB], the reference's `.k-side2` is 1.6 : 1),
 /// else stacked. Top aligned: a chart inside measures itself, so the pair cannot ask for intrinsic heights.
 class SupPair extends StatelessWidget {
-  const SupPair({super.key, required this.a, this.b, this.flexA = 1, this.flexB = 1, this.min = AppWidth.strip * 2});
+  const SupPair({super.key, required this.a, this.b, this.flexA = 1, this.flexB = 1, this.min = AppWidth.strip * 2, this.level = false});
+
+  /// Both cards as tall as the taller one (not for a card that measures itself, such as a chart).
+  final bool level;
 
   final Widget a;
   final Widget? b;
@@ -220,11 +223,12 @@ class SupPair extends StatelessWidget {
     final second = b;
     if (second == null) return a;
     if (MediaQuery.sizeOf(context).width >= min) {
-      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      final row = Row(crossAxisAlignment: level ? CrossAxisAlignment.stretch : CrossAxisAlignment.start, children: [
         Expanded(flex: flexA, child: a),
         AppSpace.gapMd,
         Expanded(flex: flexB, child: second),
       ]);
+      return level ? IntrinsicHeight(child: row) : row;
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, AppSpace.gapMd, second]);
   }
@@ -244,12 +248,14 @@ class SupFigureGrid extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (var i = 0; i < children.length; i += n) ...[
         if (i > 0) AppSpace.gapSm,
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (var j = i; j < i + n; j++) ...[
-            if (j > i) AppSpace.gapSm,
-            Expanded(child: j < children.length ? children[j] : const SizedBox.shrink()),
-          ],
-        ]),
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var j = i; j < i + n; j++) ...[
+              if (j > i) AppSpace.gapSm,
+              Expanded(child: j < children.length ? children[j] : const SizedBox.shrink()),
+            ],
+          ]),
+        ),
       ],
     ]);
   }

@@ -941,18 +941,13 @@ class TeaFace extends StatelessWidget {
   final String? url;
   final double size;
 
-  static const List<String> _titles = ['أ.', 'د.', 'Mr.', 'Ms.', 'Dr.'];
-
   @override
   Widget build(BuildContext context) {
     if ((url ?? '').isNotEmpty) return AppAvatar(name: name, url: url, size: size);
     final c = context.colors;
     final kit = c.kit;
     final tones = [kit.ok.color, kit.primaryTone.color, AppAreaScope.of(context).a, kit.warmTone.color, kit.warn.color];
-    var clean = name.trim();
-    for (final x in _titles) {
-      if (clean.startsWith(x)) clean = clean.substring(x.length).trim();
-    }
+    final clean = name.withoutTitle;
     final a = tones[clean.runes.fold<int>(0, (n, r) => n + r) % tones.length];
     return ExcludeSemantics(
       child: Container(

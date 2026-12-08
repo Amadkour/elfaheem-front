@@ -168,7 +168,7 @@ class _Choice extends StatelessWidget {
     final accent = revisionAccent(context);
     final x = candidate;
     final tone = x.alreadyMatched ? c.textMedium : accent;
-    final initial = x.name.trim().isEmpty ? '?' : x.name.trim().characters.first;
+    final initial = x.name.trim().isEmpty ? '?' : x.name.withoutTitle.characters.first;
     return Semantics(
       button: true,
       child: Material(

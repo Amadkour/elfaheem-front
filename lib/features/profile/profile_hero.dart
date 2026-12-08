@@ -272,7 +272,7 @@ class ProfileAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final b = AppBlock.colorsOf(context);
-    final initial = name.trim().isEmpty ? '' : name.trim().characters.first.toUpperCase();
+    final initial = name.trim().isEmpty ? '' : name.withoutTitle.characters.first.toUpperCase();
     final box = Container(
       width: ProfileHero.avatar,
       height: ProfileHero.avatar,

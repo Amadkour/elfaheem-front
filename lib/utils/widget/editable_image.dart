@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_image_cropper.dart';
+import 'package:flutter_education_app/design/app_names.dart';
 
 class EditableImage extends StatelessWidget {
   const EditableImage(
@@ -120,7 +121,7 @@ class EditableImage extends StatelessWidget {
       return Container(
         color: block.surface,
         alignment: Alignment.center,
-        child: Text(n.isNotEmpty ? n.characters.first.toUpperCase() : '?',
+        child: Text(n.isNotEmpty ? n.withoutTitle.characters.first.toUpperCase() : '?',
             style: AppType.figureLarge(context).copyWith(fontSize: size * 0.36, height: 1, color: block.ink)),
       );
     }

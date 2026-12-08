@@ -24,7 +24,7 @@ Future<void> _tab(WidgetTester t, String ar, String en) async {
 }
 
 void main() {
-  Future<void> page(WidgetTester tester, String name, {String? ar, String? en, List<String> langs = const ['ar']}) async {
+  Future<void> page(WidgetTester tester, String name, {String? ar, String? en, List<String> langs = const ['ar'], bool extra = false}) async {
     final storage = await kitGoldenSetUp();
     await a1SignIn(role: 'super-admin');
     mockRequestPlugins();
@@ -33,7 +33,7 @@ void main() {
     await kitRender(
       tester,
       name,
-      () => AdminAnalyticsPage(data: a2xHome()),
+      () => AdminAnalyticsPage(data: a2xHome(extra: extra)),
       storage: storage,
       sizes: _sizes,
       langs: langs,
@@ -46,6 +46,11 @@ void main() {
   testWidgets('growth', (t) => page(t, 'a2a_analytics_growth', langs: const ['ar', 'en']));
   testWidgets('money', (t) => page(t, 'a2a_analytics_money', ar: 'المال', en: 'Money'));
   testWidgets('usage', (t) => page(t, 'a2a_analytics_usage', ar: 'الاستخدام', en: 'Usage'));
+
+  // with the overview's optional `analytics`: the reference's own sections
+  testWidgets('full growth', (t) => page(t, 'a2a_analytics_full_growth', extra: true));
+  testWidgets('full money', (t) => page(t, 'a2a_analytics_full_money', extra: true, ar: 'المال', en: 'Money'));
+  testWidgets('full usage', (t) => page(t, 'a2a_analytics_full_usage', extra: true, ar: 'الاستخدام', en: 'Usage'));
 
   testWidgets('weights sheet', (tester) async {
     final storage = await kitGoldenSetUp();

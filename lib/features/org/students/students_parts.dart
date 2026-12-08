@@ -145,7 +145,7 @@ class StudentAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final name = user.displayName.trim();
-    final letter = name.isEmpty ? '?' : name.characters.first.toUpperCase();
+    final letter = name.isEmpty ? '?' : name.withoutTitle.characters.first.toUpperCase();
     final fallback = Container(
       width: size,
       height: size,

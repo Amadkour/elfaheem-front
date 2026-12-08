@@ -566,7 +566,7 @@ class _Initial extends StatelessWidget {
         height: AppTouch.min,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
-        child: Text(t.isEmpty ? '?' : t.characters.first,
+        child: Text(t.isEmpty ? '?' : t.withoutTitle.characters.first,
             style: AppType.section(context).copyWith(color: context.colors.onHero)),
       ),
     );
