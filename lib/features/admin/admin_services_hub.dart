@@ -94,6 +94,13 @@ import 'package:flutter_education_app/features/payments/enrollment_request/teach
 import 'package:flutter_education_app/features/ads/ads_pages.dart';
 import 'package:flutter_education_app/features/admin/admin_datacenter_page.dart';
 import 'package:flutter_education_app/features/exams/parent_grade_visibility.dart' show kParentVisibilityKey, openParentGradeVisibility;
+import 'approvals/packages_right.dart';
+import 'content/content_bank_page.dart' show ContentBankPage;
+import 'content/content_history_page.dart' show ContentHistoryPage;
+import 'content/content_words.dart' show kContentPerm;
+import 'content/question_reports_page.dart' show QuestionReportsPage;
+import 'package:flutter_education_app/features/games/admin/v4/bank_page.dart' show BankPage;
+import 'package:flutter_education_app/features/hubs/admin_content.dart' show contentManagerOff, kContentManagerFeature;
 import 'landing/admin_landing_page.dart' show AdminLandingPage, landingTitle;
 import 'landing/landing_admin_api.dart' show kLandingAdminFeatureKey;
 import 'modules/admin_modules_page.dart' show AdminModulesPage;
@@ -648,10 +655,10 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           featureKey: kTeacherOnboardingFeature,
           onTap: () => push(const TeacherReviewPage()),
         ),
-        // V5: teacher packages wait for a super admin before students see them (decision 13)
+        // V5: teacher packages wait for a decision before students see them: a super admin, or a role with packages.review
         AdminService(
           labelKey: 'admin_package_review',
-          perm: 'teachers.manage',
+          perm: kPackagesReviewPerm,
           descKey: 'admin_package_review_d',
           label: t('مراجعة الباقات', 'Package review'),
           desc: t('باقات المعلمين الجديدة وتعديلات الباقات المعتمدة: اعتماد أو رفض مع السبب',
@@ -659,7 +666,7 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           icon: Icons.inventory_2_rounded,
           colors: AdminPalette.green,
           featureKey: kPackagesFeature,
-          visible: isSuper,
+          visible: canReviewPackages(context),
           onTap: () => push(const PackageReviewQueuePage()),
         ),
         // V5: the teaching specialties, their badges and the documents each asks for
@@ -675,18 +682,61 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           visible: isSuper,
           onTap: () => push(const TeacherSpecialtiesPage()),
         ),
-        // grammar (nahw) content editor (6.R #8, D-1349); super admin only, kill switch admin.nahw
+        // the content manager (learning hubs): every admin with learning.manage; the server guards each bank
         AdminService(
-          labelKey: 'admin_nahw',
-          perm: 'learning.manage',
-          descKey: 'admin_nahw_d',
-          label: t('محتوى النحو', 'Grammar content'),
-          desc: t('مستويات النحو ودروسها وتمارينها', 'The grammar levels, lessons and exercises'),
+          labelKey: 'cm_svc_reports',
+          perm: kContentPerm,
+          descKey: 'cm_svc_reports_d',
+          icon: Icons.visibility_off_outlined,
+          colors: AdminPalette.rose,
+          featureKey: kContentManagerFeature,
+          onTap: () => push(const QuestionReportsPage()),
+        ),
+        AdminService(
+          labelKey: 'cm_svc_reminders',
+          perm: kContentPerm,
+          descKey: 'cm_svc_reminders_d',
+          icon: Icons.notifications_active_outlined,
+          colors: AdminPalette.green,
+          featureKey: kContentManagerFeature,
+          onTap: () => push(const ContentBankPage.reminders()),
+        ),
+        AdminService(
+          labelKey: 'cm_svc_notes',
+          perm: kContentPerm,
+          descKey: 'cm_svc_notes_d',
+          icon: Icons.menu_book_outlined,
+          colors: AdminPalette.teal,
+          featureKey: kContentManagerFeature,
+          onTap: () => push(const ContentBankPage.quranNotes()),
+        ),
+        AdminService(
+          labelKey: 'cm_svc_questions',
+          perm: kContentPerm,
+          descKey: 'cm_svc_questions_d',
+          icon: Icons.quiz_outlined,
+          colors: AdminPalette.violet,
+          featureKey: 'admin.games_content',
+          onTap: () => push(const BankPage()),
+        ),
+        AdminService(
+          labelKey: 'cm_svc_history',
+          perm: kContentPerm,
+          descKey: 'cm_svc_history_d',
+          icon: Icons.history_rounded,
+          colors: AdminPalette.blue,
+          featureKey: kContentManagerFeature,
+          onTap: () => push(const ContentHistoryPage()),
+        ),
+        // the grammar bank: rules, lessons and exercises (levels: NahwAdminPage); kill switch admin.nahw
+        AdminService(
+          labelKey: 'cm_svc_nahw',
+          perm: kContentPerm,
+          descKey: 'cm_svc_nahw_d',
           icon: Icons.spellcheck_rounded,
           colors: AdminPalette.indigo,
           featureKey: 'admin.nahw',
-          visible: isSuper,
-          onTap: () => push(const NahwAdminPage()),
+          onTap: () => push(contentManagerOff() ? const NahwAdminPage() : const ContentBankPage.nahw()),
         ),
         // Games v4 hub: templates, subjects, content, review, levels, analytics + the classic editor (T64); kill switch admin.games_content
         AdminService(

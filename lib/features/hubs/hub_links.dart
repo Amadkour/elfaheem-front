@@ -3,11 +3,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/admin/content/question_reports_page.dart';
 import 'package:flutter_education_app/features/hubs/admin_content.dart' show contentManagerOff;
 
-/// The content manager opened on one reported question ([id] = ReportedQuestion.id). U7 FILLS THIS IN with its page
-/// (`ContentManagerPage(openReport: id)`); while it answers null the tap lands on the notifications list.
-Widget? questionReportPage(int id) => null;
+/// The hidden-question queue opened on one reported question ([id] = ReportedQuestion.id).
+Widget? questionReportPage(int id) => QuestionReportsPage(openId: id);
 
 /// `question_report`: admins only, everyone else (and a link without its report) → the notifications list.
 Future<void> openQuestionReport(NavigatorState nav, int? id, {String? role}) async {

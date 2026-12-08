@@ -23,6 +23,7 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/admin/admin_page.dart';
+import 'package:flutter_education_app/features/games/admin/v4/items_api.dart' show itemDifficultyName;
 import 'package:flutter_education_app/features/learn_kit/learn_kit.dart' show LearnMark;
 
 import '../nahw_exercise_view.dart';
@@ -1373,6 +1374,19 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
             _ => t('في التدريب: يرى الطالب الشرح بعد كل إجابة.', 'In the practice: the student sees the explanation after every answer.'),
           },
           style: AppType.meta(context),
+        ),
+        AppSpace.gapSm,
+        Text(t('الصعوبة', 'Difficulty'), style: AppType.label(context)),
+        AppSpace.gapXs,
+        AppDropdown<int>(
+          key: const ValueKey('nahw.admin.difficulty'),
+          value: d.difficulty,
+          items: [
+            for (var i = 1; i <= 5; i++) DropdownMenuItem(value: i, child: Text(itemDifficultyName(i), overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (v) {
+            if (v != null) _changed(() => d.difficulty = v);
+          },
         ),
         AppSpace.gapSm,
         AppField(

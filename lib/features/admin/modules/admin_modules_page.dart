@@ -25,6 +25,7 @@ import 'package:flutter_education_app/features/self_learning/admin/sl_admin_page
 
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_icons.dart';
+import '../content/hub_switches_section.dart';
 import '../../org/org_v3.dart' show orgCall;
 import '../admin_ai_controls.dart' show AiControlsSection;
 import '../admin_common.dart' show ErrorRetry, asMapList, t;
@@ -476,6 +477,9 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
   /// Bumped after an emergency switch so the Features tab reloads the same list.
   int _featGen = 0;
 
+  /// Bumped by a refresh and by the page's other switches: the hub switches are read again.
+  int _hubsGen = 0;
+
   List<Map<String, dynamic>> get _features => asMapList(_catalog?['items']);
 
   Map<String, dynamic>? _feature(String key) {
@@ -537,6 +541,7 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
     setState(() => _killBusy.remove(key));
     if (r.ok) {
       _featGen++;
+      _hubsGen++;
       await _loadCatalog();
       showAppNotice(stop ? 'a2d_kill_done'.tr.replaceAll('{x}', name) : 'a2d_kill_back_done'.tr.replaceAll('{x}', name));
     }
@@ -555,6 +560,7 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
       width: AppWidth.content,
       title: t('مفاتيح الوحدات', 'Module switches'),
       onRefresh: _saving ? null : () async {
+        _hubsGen++;
         await Future.wait([_load(), _loadCatalog()]);
       },
       updatedAt: _loadedAt,
@@ -664,6 +670,19 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
         }
       }
       children.addAll([if (children.isNotEmpty) AppSpace.gapMd, SupGrid(min: AppWidth.reading.max, children: cards)]);
+      // the hub switches are the whole platform's: they have no country or organization layer
+      if (_scopeName == 'platform') {
+        children.addAll([
+          AppSpace.gapLg,
+          HubSwitchesSection(
+            key: ValueKey('modules.hubs.$_hubsGen'),
+            onChanged: () {
+              _featGen++;
+              _loadCatalog();
+            },
+          ),
+        ]);
+      }
       if (_scopeName == 'country' && c != null && _tabsDraft != null) {
         children.addAll([
           AppSpace.gapMd,

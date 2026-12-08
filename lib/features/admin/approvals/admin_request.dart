@@ -15,7 +15,7 @@ import '../adm_kit.dart';
 import '../sup/sup_parts_k.dart' show SupReceiptCanvas, showSupReceipt;
 
 /// The kinds of request the inbox gathers, in the order of its chips.
-enum AdmRequestKind { account, transfer, subscription, points, device, certificate, course, parentLink }
+enum AdmRequestKind { account, transfer, subscription, points, device, certificate, course, package, parentLink }
 
 /// One request of the inbox (plain values and its two decisions).
 class AdmRequest {
@@ -27,6 +27,7 @@ class AdmRequest {
     this.at,
     this.amount,
     this.facts = const [],
+    this.changes = const [],
     this.receipt,
     this.amountMatches = false,
     this.approveLabel,
@@ -46,6 +47,9 @@ class AdmRequest {
   /// The pane's facts (label, value); empty values are left out.
   final List<(String, String)> facts;
 
+  /// What an edit changes: (field, the value on show, the value asked for).
+  final List<(String, String, String)> changes;
+
   /// The payment proof, when the request carries one.
   final String? receipt;
 
@@ -53,7 +57,7 @@ class AdmRequest {
   final bool amountMatches;
   final String? approveLabel;
 
-  /// Both throw when the server refuses.
+  /// Both throw when the server refuses. Both null: this admin may not decide (no buttons are drawn).
   final Future<void> Function()? approve;
   final Future<void> Function(String reason)? reject;
 
@@ -77,6 +81,7 @@ String admRequestKindLabel(AdmRequestKind k) => switch (k) {
       AdmRequestKind.certificate => 'a1_kind_certificate'.tr,
       AdmRequestKind.parentLink => 'a1_kind_parent_link'.tr,
       AdmRequestKind.course => 'ow_kind_course'.tr,
+      AdmRequestKind.package => 'cm_kind_package'.tr,
     };
 
 IconData admRequestKindIcon(AdmRequestKind k) => switch (k) {
@@ -88,6 +93,7 @@ IconData admRequestKindIcon(AdmRequestKind k) => switch (k) {
       AdmRequestKind.certificate => Icons.workspace_premium_rounded,
       AdmRequestKind.parentLink => Icons.link_rounded,
       AdmRequestKind.course => Icons.menu_book_rounded,
+      AdmRequestKind.package => Icons.inventory_2_outlined,
     };
 
 KitTone admRequestKindTone(BuildContext context, AdmRequestKind k) {
@@ -100,6 +106,7 @@ KitTone admRequestKindTone(BuildContext context, AdmRequestKind k) {
     AdmRequestKind.device => kit.accent(AppAccent.pink),
     AdmRequestKind.certificate => kit.ok,
     AdmRequestKind.parentLink || AdmRequestKind.course => kit.accent(AppAccent.mint),
+    AdmRequestKind.package => kit.accent(AppAccent.grape),
   };
 }
 
@@ -212,30 +219,39 @@ class _AdmRequestPaneState extends State<AdmRequestPane> {
           ]),
         if (r.amountMatches) AdmNoticeBanner(icon: Icons.check_rounded, text: 'ad6_amount_matches'.tr, tone: context.colors.kit.ok),
         if (facts.isNotEmpty) AdmFactGrid(facts: facts),
-        Text('ad6_note_${r.kind.name}'.tr, style: AppType.meta(context)),
-        Align(alignment: AlignmentDirectional.centerStart, child: AdmLink(label: 'ad6_open_full'.tr, onTap: widget.onFull)),
-        AdmDecision(children: [
-          Row(children: [
-            Expanded(
-              child: AppButton.primary(
-                key: const ValueKey('inbox.approve'),
-                label: r.approveLabel ?? 'ad6_approve'.tr,
-                icon: Icons.check_rounded,
-                expand: true,
-                busy: _busy,
-                onPressed: _busy || r.approve == null ? null : () => _go(true),
-              ),
-            ),
-            AppSpace.gapXs,
-            AppButton.danger(
-              key: const ValueKey('inbox.reject'),
-              label: 'pl_reject'.tr,
-              icon: Icons.close_rounded,
-              dangerOutline: true,
-              onPressed: _busy || r.reject == null ? null : () => _go(false),
-            ),
+        for (final x in r.changes)
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Text(x.$1, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: AppSpace.xxs),
+            AdmBeforeAfter(before: appDigits(x.$2), after: appDigits(x.$3)),
           ]),
-        ]),
+        Text((r.kind == AdmRequestKind.package ? 'cm_note_package' : 'ad6_note_${r.kind.name}').tr, style: AppType.meta(context)),
+        Align(alignment: AlignmentDirectional.centerStart, child: AdmLink(label: 'ad6_open_full'.tr, onTap: widget.onFull)),
+        if (r.approve == null && r.reject == null)
+          Text('cm_who_decides'.tr, key: const ValueKey('inbox.who'), style: AppType.meta(context))
+        else
+          AdmDecision(children: [
+            Row(children: [
+              Expanded(
+                child: AppButton.primary(
+                  key: const ValueKey('inbox.approve'),
+                  label: r.approveLabel ?? 'ad6_approve'.tr,
+                  icon: Icons.check_rounded,
+                  expand: true,
+                  busy: _busy,
+                  onPressed: _busy || r.approve == null ? null : () => _go(true),
+                ),
+              ),
+              AppSpace.gapXs,
+              AppButton.danger(
+                key: const ValueKey('inbox.reject'),
+                label: 'pl_reject'.tr,
+                icon: Icons.close_rounded,
+                dangerOutline: true,
+                onPressed: _busy || r.reject == null ? null : () => _go(false),
+              ),
+            ]),
+          ]),
       ],
     );
   }
