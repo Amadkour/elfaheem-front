@@ -32,7 +32,7 @@ const _longTitle = 'أحكام النون الساكنة والتنوين وال
 
 PackageReviewItem _item({String? kind = 'new', String? status = 'pending', Map<String, dynamic>? pending, Map<String, dynamic>? live, String? reason}) =>
     PackageReviewItem.fromJson({
-      ...packageJson(status: kind == 'new' ? 'draft' : 'published', price: 12345.5, discount: 15),
+      ...packageJson(owner: true, status: kind == 'new' ? 'draft' : 'published', price: 12345.5, discount: 15),
       'title': _longTitle,
       'description': 'ثماني جلسات أسبوعية للمبتدئين. ' * 6,
       'teacher': {'user_id': 7, 'name': 'الشيخة فاطمة عبد الرحمن محمد الأنصاري الحافظة المجازة', 'gender': 'female'},
@@ -141,7 +141,7 @@ void main() {
         'GET /api/v1/packages/42': (_) {
           reads++;
           return {
-            ...packageJson(status: 'draft', price: 100),
+            ...packageJson(owner: true, status: 'draft', price: 100),
             'id': 42,
             'kind': 'new',
             'review_status': 'pending',
@@ -154,7 +154,7 @@ void main() {
         },
         'POST /api/v1/admin/packages/42/reject': (o) {
           bodies['reject'] = o.data;
-          return {...packageJson(status: 'draft', price: 100), 'id': 42};
+          return {...packageJson(owner: true, status: 'draft', price: 100), 'id': 42};
         },
       }, latency: const Duration(milliseconds: 1))
         ..install();

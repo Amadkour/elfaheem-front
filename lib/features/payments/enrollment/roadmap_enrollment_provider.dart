@@ -11,6 +11,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart';
 import 'package:flutter_education_app/features/payments/enrollment/payment_flow_provider.dart';
@@ -74,13 +75,13 @@ class RoadmapEnrollmentProvider extends PaymentFlowProvider {
       try {
         return await api.get('/api/v1/payments/roadmap/$courseId/quote?payment_method=creditcard');
       } on ApiException catch (e) {
-        _keepBlock(e);
+        if (!keepCourseFull(e)) _keepBlock(e);
         rethrow;
       }
     }));
 
     if (json == null) {
-      _loadFailed = _block == null;
+      _loadFailed = _block == null && seatRefusal == SeatRefusal.none;
     } else {
       _quote = RoadmapQuote.fromJson(json);
     }
@@ -89,6 +90,9 @@ class RoadmapEnrollmentProvider extends PaymentFlowProvider {
 
   @override
   void onCheckoutError(ApiException e) => _keepBlock(e);
+
+  @override
+  String get courseFullText => 'u6_course_full_path'.tr;
 
   @override
   bool get handledCheckoutError => _block != null;

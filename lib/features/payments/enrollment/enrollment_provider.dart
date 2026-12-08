@@ -33,9 +33,10 @@ import 'package:flutter_education_app/features/rewards/rewards_models.dart' show
 import 'package:flutter_education_app/features/payments/enrollment/payment_flow_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/core/api_error_text.dart' show apiErrorText;
+import 'package:flutter_education_app/core/course_access.dart' show CourseAccessApi;
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
 
-export 'package:flutter_education_app/features/payments/enrollment/payment_flow_provider.dart' show EnrollStep;
+export 'package:flutter_education_app/features/payments/enrollment/payment_flow_provider.dart' show EnrollStep, SeatRefusal;
 
 /// Shown on the Apple Pay sheet / Paymob SDK. Change to your app's display name.
 const _kWalletAppName = 'Education App';
@@ -96,7 +97,7 @@ class EnrollmentProvider extends PaymentFlowProvider {
   ClassFacts? _classFacts;
 
   /// No place now: nothing is sold (a student renewing their own place still pays).
-  bool get isFull => _classFacts?.isFull == true && (course.access == null || course.access!.reason == 'not_enrolled');
+  bool get isFull => seatRefusal == SeatRefusal.full || _classFacts?.isFull == true && (course.access == null || course.access!.reason == 'not_enrolled');
   List<PriceOption> get priceOptions => _options;
   String get selectedPlan => _plan;
 
@@ -119,13 +120,32 @@ class EnrollmentProvider extends PaymentFlowProvider {
   /// A 403 of the enrol / checkout call: the failure page with the server's bilingual reason, no retry.
   @override
   void onCheckoutError(ApiException e) {
-    if (e.statusCode != 403) return;
+    if (keepCourseFull(e) || e.statusCode != 403) return;
     _refused = true;
     setStep(EnrollStep.failed, reason: apiErrorText(e));
   }
 
   @override
   bool get handledCheckoutError => _refused;
+
+  /// The course's own "full" page, with "tell me when a place opens".
+  @override
+  EnrollStep get courseFullStep => EnrollStep.method;
+
+  /// The result page also says `initiated` when the money arrived after the course filled, so ask what the course says:
+  /// open, or paid and waiting for the team.
+  @override
+  Future<void> handleCheckoutResult(String status, List<int> paymentIds) async {
+    await super.handleCheckoutResult(status, paymentIds);
+    if (step != EnrollStep.pending || isDisposed) return;
+    final id = int.tryParse(course.id);
+    if (id == null) return;
+    try {
+      final a = await CourseAccessApi(client: api).one(id);
+      if (a == null || isDisposed || step != EnrollStep.pending) return;
+      if (a.flags.contains('paid_no_access')) showPaidInReview();
+    } catch (_) {} // the plain "being confirmed" page stays
+  }
 
   /// [fn] with a 403 turned into the refusal page ([onCheckoutError]); null on any failure.
   Future<T?> _refusable<T>(Future<T> Function() fn) => run(() async {
@@ -399,7 +419,7 @@ class EnrollmentProvider extends PaymentFlowProvider {
     final cached = _quotes[key];
     if (cached != null) return cached;
 
-    final json = asJsonMap(await run(() async => api.get(
+    final json = asJsonMap(await runSeat(() async => api.get(
         '/api/v1/payments/fees/preview?course_id=${course.id}&payment_method=$method&plan=$plan${coupon == null ? '' : '&coupon_code=${Uri.encodeQueryComponent(coupon)}'}')));
     if (json == null) return null;
 
@@ -479,6 +499,7 @@ class EnrollmentProvider extends PaymentFlowProvider {
     // method's fee) — the same number the server computes and the teacher sees.
     final fees = await ensureQuote();
     if (fees == null) {
+      if (seatRefusal != SeatRefusal.none) return;
       setStep(EnrollStep.failed, reason: 'payment_fees_load_failed'.tr);
       return;
     }
@@ -516,6 +537,7 @@ class EnrollmentProvider extends PaymentFlowProvider {
     }
     final fees = await ensureQuote();
     if (fees == null) {
+      if (seatRefusal != SeatRefusal.none) return;
       setStep(EnrollStep.failed, reason: 'payment_fees_load_failed'.tr);
       return;
     }
@@ -562,7 +584,7 @@ class EnrollmentProvider extends PaymentFlowProvider {
   /// checks the amount, then activates the enrollment.
   Future<void> _recordSdkPayment(String gatewayPaymentId, {String? wallet}) async {
     setStep(EnrollStep.verifying);
-    final r = asJsonMap(await run(() async => api.post(
+    final r = asJsonMap(await runSeat(charged: true, () async => api.post(
       '/api/v1/payments/record-sdk-payment',
       body: {
         'course_id': course.id,
@@ -574,7 +596,7 @@ class EnrollmentProvider extends PaymentFlowProvider {
     )));
     if (r?['status'] == 'completed') {
       await succeed((r!['payment_id'] as num?)?.toInt());
-    } else {
+    } else if (seatRefusal == SeatRefusal.none) {
       // The card WAS charged but verification didn't complete — don't say "failed".
       setStep(EnrollStep.pending);
     }
@@ -608,6 +630,7 @@ class EnrollmentProvider extends PaymentFlowProvider {
     }
     final fees = await ensureQuote();
     if (fees == null) {
+      if (seatRefusal != SeatRefusal.none) return;
       setStep(EnrollStep.failed, reason: 'payment_fees_load_failed'.tr);
       return;
     }
@@ -639,7 +662,7 @@ class EnrollmentProvider extends PaymentFlowProvider {
       '/api/v1/payments/create-wallet-session',
       body: {'course_id': course.id, 'wallet': wallet, 'plan': _plan, 'coupon_code': ?_coupon},
     )));
-    if (session == null && _refused) return;
+    if (session == null && (_refused || seatRefusal != SeatRefusal.none)) return;
     if (session == null) {
       setStep(EnrollStep.failed, reason: 'payment_session_create_failed'.tr);
       return;
@@ -675,7 +698,7 @@ class EnrollmentProvider extends PaymentFlowProvider {
   // ── Saved card (Moyasar) ──────────────────────────────────────────────────
 
   Future<void> _chargeSavedCard(SavedPaymentMethod card) async {
-    final r = asJsonMap(await run(() async => api.post('/api/v1/payments', queryParams: {
+    final r = asJsonMap(await runSeat(() async => api.post('/api/v1/payments', queryParams: {
       'course_id': course.id,
       'payment_method': card.cardBrand?.apiKey ?? 'mada',
       'saved_method_id': card.id,
@@ -717,10 +740,11 @@ class EnrollmentProvider extends PaymentFlowProvider {
         await watch.next(const Duration(seconds: 5), fallbackEvery: const Duration(seconds: 5));
         if (isDisposed) return;
 
-        final r = asJsonMap(await run(() async => api.post(
+        final r = asJsonMap(await runSeat(charged: true, () async => api.post(
           '/api/v1/payments/$paymentId/verify',
           queryParams: {'transaction_id': transactionId},
         )));
+        if (seatRefusal != SeatRefusal.none) return; // paid after the course filled
         final status = r?['status'] as String?;
         if (status == 'completed' || status == 'paid') {
           await succeed(paymentId);

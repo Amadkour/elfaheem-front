@@ -104,7 +104,7 @@ Future<void> _render(WidgetTester tester, String name, Widget Function() build) 
 const _reason = 'الوصف لا يذكر عدد الحصص الأسبوعية ولا المستوى المطلوب للطالب، أضفهما ثم أعد الإرسال';
 
 TeacherPackage _pkg({String status = 'draft', String? review, String? reason, Map<String, dynamic>? pending}) => TeacherPackage.fromJson({
-      ...packageJson(status: status, price: 450),
+      ...packageJson(owner: true, status: status, price: 450),
       'review_status': review,
       'review_reason': reason,
       'review_submitted_at': review == 'pending' ? '2026-11-30T10:00:00' : null,

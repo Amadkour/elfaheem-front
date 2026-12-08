@@ -16,13 +16,20 @@ import 'package:flutter_education_app/config/app_config.dart' show translation;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/teachers/teacher_discovery.dart';
+import 'package:flutter_education_app/core/edu/edu_catalog.dart';
+import 'package:flutter_education_app/features/hubs/packages_hub.dart';
+import 'package:flutter_education_app/features/teachers/package_wizard.dart';
+import 'package:flutter_education_app/features/teachers/teachers_hub_parts.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
+import 'package:flutter_education_app/features/teachers/teachers_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/fake_api.dart';
+import '../../../ui/course_full_checkout_test.dart' show confirmCheckout, courseFullApi, courseFullScreen;
 import '../kit_golden_harness.dart';
 import 'sd_demo.dart';
 
-TeacherPackage _pkg(int id, String ar, String en, {int sessions = 8, double price = 680, int max = 10, int taken = 4, String overbook = 'none', Map<String, dynamic>? mine}) =>
+TeacherPackage _pkg(int id, String ar, String en, {int sessions = 8, double price = 680, int max = 10, int taken = 4, String overbook = 'none', Map<String, dynamic>? mine, Map<String, dynamic> more = const {}}) =>
     TeacherPackage.fromJson({
       'id': id,
       'teacher_id': 1,
@@ -43,10 +50,19 @@ TeacherPackage _pkg(int id, String ar, String en, {int sessions = 8, double pric
       'currency': 'EGP',
       'final_price': price,
       'status': 'published',
-      'seats_taken': taken,
-      'waitlist_count': overbook == 'waitlist' ? 3 : 0,
+      ..._seats(max, taken),
       'my_enrollment': mine,
+      ...more,
     });
+
+/// A learner's answer: full or not, the number only when 5 or fewer are left, never the taken seats.
+Map<String, dynamic> _seats(int max, int taken) => {'full': taken >= max, 'seats_left': max - taken <= 5 ? max - taken : null};
+
+Map<String, dynamic> _area(int id, String ar, String en) => {'id': id, 'name_ar': ar, 'name_en': en, 'level': 2, 'parent_id': 1};
+
+Future<TeacherAreas> _areas() async => TeacherAreas(
+      load: (parent) async => parent == null ? const [EduArea(id: 1, key: 'cairo', nameAr: 'القاهرة', nameEn: 'Cairo', hasChildren: true)] : const [EduArea(id: 11, key: 'nasr', nameAr: 'مدينة نصر', nameEn: 'Nasr City', level: 2)],
+    );
 
 TeacherProfile _teacher() => TeacherProfile.fromJson({
       'user_id': 1,
@@ -87,7 +103,7 @@ Map<String, dynamic> _pkgJson(int id, String title, {int sessions = 8, double pr
       'final_price': price,
       'currency': 'EGP',
       'status': 'published',
-      'seats_taken': taken,
+      ..._seats(max, taken),
     };
 
 TeacherProfile _tp(int id, String ar, String en, List<String> subs) => TeacherProfile.fromJson({
@@ -107,6 +123,8 @@ void main() {
     storage = await kitGoldenSetUp();
     final sp = File('docs/v11-home/strings/new_s11.json');
     if (sp.existsSync()) translation.addAll(jsonDecode(sp.readAsStringSync()) as Map<String, dynamic>);
+    final u6 = File('docs/hubs/strings/new_u6.json');
+    if (u6.existsSync()) translation.addAll(jsonDecode(u6.readAsStringSync()) as Map<String, dynamic>);
   });
 
   testWidgets('filter sheet', (tester) async {
@@ -117,6 +135,7 @@ void main() {
         area: AppArea.learn,
         child: TeachersBrowseView(
           filters: TeacherFilters.none,
+          areas: _areas,
           onFilters: (_) {},
           total: 3,
           items: [_tp(1, 'أ. ماجد الشهري', 'Mr Majed Alshehri', ['fiqh']), _tp(2, 'أ. فهد المطيري', 'Mr Fahad Almutairi', ['nahw'])],
@@ -204,5 +223,59 @@ void main() {
       modes: const [false],
       langs: const ['ar'],
     );
+  });
+
+  testWidgets('u6 checkout', (tester) async {
+    mockRequestPlugins();
+    for (final paid in const [true, false]) {
+      final api = courseFullApi(paid: paid)..install();
+      await kitRender(tester, paid ? 'u6_course_full_paid' : 'u6_course_full', courseFullScreen,
+          storage: storage, modes: const [false], langs: const ['ar', 'en'], grow: false, scaffold: false, act: confirmCheckout);
+      api.uninstall();
+    }
+  });
+
+  // hubs U6, into D:/platform/design-match/hubs/u6
+  testWidgets('u6', (tester) async {
+    const soon = {'status': 'pending_payment'};
+    final in25 = DateTime.now().toUtc().add(const Duration(minutes: 25)).toIso8601String().replaceAll('Z', '');
+    TeacherPackage pk({int taken = 4, Map<String, dynamic>? mine, Map<String, dynamic> more = const {}}) =>
+        _pkg(32, 'باقة التأسيس، ٨ حصص', 'Foundation pack, 8 sessions', taken: taken, mine: mine, more: more);
+    final person = {'delivery': 'offline', 'area': _area(11, 'مدينة نصر', 'Nasr City'), 'area_id': 11, 'arrange_with_student': true, 'show_phone': true};
+    Future<void> render(String name, Widget Function() w, {bool both = false, bool grow = true, bool root = false, Future<void> Function(WidgetTester)? act}) =>
+        kitRender(tester, name, () => SdArea(area: AppArea.learn, child: w()),
+            storage: storage, modes: both ? const [false, true] : const [false], langs: both ? const ['ar', 'en'] : const ['ar'], grow: grow, root: root, act: act);
+    Widget view(TeacherPackage p, {bool unconfirmed = false, DateTime? until}) => PackageView(
+        package: p, unconfirmed: unconfirmed, holdUntil: until, onJoin: () {}, onLeave: () {}, onContact: () {}, onOthers: () {}, onRefresh: () async {});
+
+    await render(
+        'u6_area',
+        both: true,
+        () => TeachersBrowseView(
+              filters: const TeacherFilters(area: TeacherArea(id: 11, name: 'مدينة نصر', parentId: 1, parentName: 'القاهرة'), delivery: 'offline'),
+              onFilters: (_) {},
+              items: const [],
+              total: 3,
+              areas: _areas,
+              onMine: () {},
+              packages: [pk(taken: 8, more: person), pk(more: {...person, 'id': 33}), pk(taken: 10, more: {...person, 'id': 34, 'location': sdT('مركز النور، شارع عباس العقاد', 'Al Noor centre, Abbas El Akkad St')})],
+            ));
+    await render('u6_area_empty', () => TeachersBrowseView(filters: const TeacherFilters(area: TeacherArea(id: 1, name: 'القاهرة')), onFilters: (_) {}, items: const [], packages: const [], areas: _areas));
+    await render('u6_in_person', both: true, () => view(pk(taken: 8, more: person)));
+    await render('u6_full', () => view(pk(taken: 10)));
+    await render('u6_hold', () => view(pk(mine: {...soon, 'expires_at': in25}), unconfirmed: true));
+    await render('u6_retry', () => view(pk(more: {'retry_payment': true})));
+    await render('u6_refund', both: true, () => view(pk(taken: 10, mine: {'status': 'refund_due'})));
+    await render('u6_refund_free', () => view(pk(taken: 8, mine: {'status': 'refund_due'})));
+    await render('u6_limit', () => view(pk(), until: DateTime.now().add(const Duration(hours: 3, minutes: 12))));
+    await render('u6_review', () => view(pk(more: {'status': 'draft', 'review_status': 'pending'})));
+    await render('u6_contact', both: true, grow: false, root: true, () => Builder(
+        builder: (c) => TextButton(
+            key: const ValueKey('go'),
+            onPressed: () => showAppSheet<void>(c, (_) => PackageContactSheet(
+                teacher: sdT('أ. ماجد الشهري', 'Mr Majed Alshehri'), contact: const PackageContact(teacherId: 1, conversationId: 3, chat: 'open', phone: '+20 100 000 0000'), onChat: () {})),
+            child: const SizedBox(height: 40, width: 40))), act: (t) async => t.tap(find.byKey(const ValueKey('go'))));
+    await render('u6_wizard', both: true, () => PackageWizardForm(
+        draft: PackageDraft.of(pk(more: person))..area = const TeacherArea(id: 11, name: 'مدينة نصر', parentId: 1, parentName: 'القاهرة'), areas: _areas, onSave: ({required bool publish}) {}));
   });
 }

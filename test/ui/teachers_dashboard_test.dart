@@ -25,7 +25,7 @@ final _png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 
 TeacherPackage _pkg({String status = 'draft', String? review, String? reason, Map<String, dynamic>? pending, bool? approved}) =>
     TeacherPackage.fromJson({
-      ...packageJson(status: status, price: 450),
+      ...packageJson(owner: true, status: status, price: 450),
       'title': _longTitle,
       'review_status': review,
       'review_reason': reason,
