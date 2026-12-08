@@ -49,7 +49,7 @@ void main() {
       GameSession(items: items, sacred: true, settings: GameSettings.fromJson(null, sacred: true), templateKey: key)..start();
 
   test('the hub templates are registered and the app says v=5', () {
-    expect(kReadyTemplates.map((t) => t.key), containsAll(['catch_basket', 'jump_runner']));
+    expect(kReadyTemplates.map((t) => t.key), containsAll(['catch_basket', 'jump_runner', 'tf_swipe', 'quiz_rush', 'memory_match']));
     expect(kGamesAppVersion, 5);
   });
 

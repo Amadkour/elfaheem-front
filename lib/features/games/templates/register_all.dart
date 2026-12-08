@@ -15,12 +15,15 @@ import 'package:flutter_education_app/features/games/templates/fractions_farm/fr
 import 'package:flutter_education_app/features/games/templates/growing_tree/growing_tree.dart';
 import 'package:flutter_education_app/features/games/templates/irab_hunter/irab_hunter.dart';
 import 'package:flutter_education_app/features/games/templates/drag_place/drag_place.dart';
+import 'package:flutter_education_app/features/games/templates/memory_match/memory_match.dart';
 import 'package:flutter_education_app/features/games/templates/platform_jumper/platform_jumper.dart';
+import 'package:flutter_education_app/features/games/templates/quiz_rush/quiz_rush.dart';
 import 'package:flutter_education_app/features/games/templates/robot_coding/robot_coding.dart';
 import 'package:flutter_education_app/features/games/templates/rocket_shooter/rocket_shooter.dart';
 import 'package:flutter_education_app/features/games/templates/space_rocket/space_rocket.dart';
 import 'package:flutter_education_app/features/games/templates/science_lab/science_lab.dart';
 import 'package:flutter_education_app/features/games/templates/soldier/soldier.dart';
+import 'package:flutter_education_app/features/games/templates/tf_swipe/tf_swipe.dart';
 import 'package:flutter_education_app/features/games/templates/verse_builder/verse_builder.dart';
 import 'package:flutter_education_app/features/games/templates/word_fishing/word_fishing.dart';
 import 'package:flutter_education_app/features/games/templates/word_train/word_train.dart';
@@ -48,12 +51,9 @@ final List<GameTemplate> kReadyTemplates = [
   const SoldierTemplate(),
   const CatchBasketTemplate(),
   const JumpRunnerTemplate(),
-  // Hubs E3 (branch hubs/e3): at its merge add the imports
-  //   templates/tf_swipe/tf_swipe.dart · templates/quiz_rush/quiz_rush.dart · templates/memory_match/memory_match.dart
-  // and these lines. `v=5` (kGamesAppVersion) already tells the server this app draws them: ship neither without the other.
-  // const TfSwipeTemplate(),
-  // const QuizRushTemplate(),
-  // const MemoryMatchTemplate(),
+  const TfSwipeTemplate(),
+  const QuizRushTemplate(),
+  const MemoryMatchTemplate(),
 ];
 
 /// Registers every ready template (idempotent).

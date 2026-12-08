@@ -110,38 +110,42 @@ class _HideQuestionSheetState extends State<HideQuestionSheet> {
     final error = _error == null
         ? null
         : Padding(
-            padding: const EdgeInsetsDirectional.only(top: AppSpace.md),
+            padding: const EdgeInsetsDirectional.only(bottom: AppSpace.sm),
             child: Semantics(
               liveRegion: true,
-              child: Text(_error!, style: AppType.body(context).copyWith(color: context.colors.error)),
+              child: Text(_error!, style: AppType.body(context).copyWith(color: context.colors.danger)),
             ),
           );
+    // a failure sits with the buttons: the body may be scrolled away from it
+    Widget foot(Widget buttons) => error == null
+        ? buttons
+        : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [error, buttons]);
     if (done) {
       return AppSheetContent(
         key: const ValueKey('hide_question_done'),
         title: 'hub_hide_done'.tr,
         icon: Icons.visibility_off_outlined,
-        footer: AppButtonRow(
+        footer: foot(AppButtonRow(
           primary: AppButton.primary(
               key: const ValueKey('hide_question_close'), label: 'hub_hide_go_on'.tr, onPressed: () => Navigator.of(context).pop()),
           secondary: [
             AppButton.secondary(key: const ValueKey('hide_question_undo'), label: 'hub_hide_undo'.tr, busy: _busy, onPressed: _busy ? null : _undo),
           ],
-        ),
-        children: [Text('hub_hide_done_sub'.tr, style: AppType.body(context)), ?error],
+        )),
+        children: [Text('hub_hide_done_sub'.tr, style: AppType.body(context))],
       );
     }
     return AppSheetContent(
       title: 'hub_hide_title'.tr,
       subtitle: 'hub_hide_sub'.tr,
       icon: Icons.visibility_off_outlined,
-      footer: AppButton.primary(
+      footer: foot(AppButton.primary(
         key: const ValueKey('hide_question_send'),
         label: 'hub_hide_send'.tr,
         expand: true,
         busy: _busy,
         onPressed: _reason == null || _busy ? null : _hide,
-      ),
+      )),
       children: [
         Text('hub_hide_why'.tr, style: AppType.bodyStrong(context)),
         AppSpace.gapSm,
@@ -163,7 +167,6 @@ class _HideQuestionSheetState extends State<HideQuestionSheet> {
           maxLength: kQuestionReportNoteMax,
           enabled: !_busy,
         ),
-        ?error,
       ],
     );
   }

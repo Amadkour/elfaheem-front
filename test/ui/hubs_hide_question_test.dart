@@ -93,6 +93,7 @@ void main() {
   testWidgets('a refusal stays in the sheet', (tester) async {
     await open(tester);
     api.fail = true;
+    await tester.ensureVisible(key('other'));
     await tester.tap(key('other'));
     await tester.pump();
     await tester.enterText(find.byType(EditableText), 'kept');

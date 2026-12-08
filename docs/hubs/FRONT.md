@@ -26,8 +26,8 @@ never throw on a missing field. Errors: `apiErrorText(ApiException.from(e))` has
   `V4PlaySubmission` (game_play_page) does not pass `shown_ids` or use the ladder yet: U2.
 - Links: `AppNavigator.openModule('games_hub', kind: 'culture')` sets `requestedGameHub`: the games home opens it, then
   clears it. Nobody listens yet: U2.
-- `catch_basket` and `jump_runner` are registered. E3's three are comments in `templates/register_all.dart`. The app
-  already sends `v=5` (`kGamesAppVersion`), so the server may send levels of all five: merge E3 before a release.
+- The five hub templates are registered (`templates/register_all.dart`) and the app sends `v=5` (`kGamesAppVersion`).
+  `quiz_rush` plays on its own `RushSession`: its clock is fractional, starts half full and stands still between questions.
 
 ## Quran (U3a, U3b)
 - Reader: `surahs()`, `surah(n, from:, to:, reciter:)`, `page(p)`, `juz(n)`. Show `text` / `words` exactly as sent, the
