@@ -5,7 +5,8 @@
 //
 //   NahwSession          the round and its result. The answers stay until the server took them: a lost answer is sent again
 //                        with the same token (the server counts it once); a token that died offers a new set
-//   nahwHubRows          the result's rows (pure): a question with no verdict is "not counted", never wrong
+//   nahwHubRows          the result's rows (pure): a question with no verdict is "not counted" and one the student hid is "left
+//                        out" (`excluded`), never wrong. No answer is sent for a hidden question; the total is the server's
 //   NahwRuleMovesCard    how each rule moved
 //   nahwStateText / nahwStateAccent   where the student stands on a rule
 library;
@@ -60,15 +61,16 @@ NahwExercise nahwHubExercise(NahwHubQuestion q, int i, {Object? expected, String
   final byKey = {for (final r in result.results) r.key: r};
   final exercises = <NahwExercise>[], results = <NahwResult>[];
   for (final (i, q) in questions.indexed) {
-    if (leave.contains(i)) continue;
-    final r = byKey[q.key];
+    final r = byKey[q.key], out = r?.excluded ?? false;
+    if (leave.contains(i) && !out) continue;
     exercises.add(nahwHubExercise(q, i, expected: r?.expected, explanation: r?.explanation ?? ''));
     results.add(NahwResult(
       exerciseId: i + 1,
       kind: q.kind,
       answered: r?.answered ?? true,
       correct: r?.correct ?? false,
-      graded: r != null,
+      graded: r != null && !out,
+      leftOut: out,
       expected: r?.expected,
       explanation: r?.explanation ?? '',
     ));
@@ -191,12 +193,13 @@ class _NahwSessionState extends State<NahwSession> {
     final gone = {for (var k = 0; k < _all.length; k++) if (_all[k].source == q.source && h.refs.contains(_all[k].ref)) k};
     setState(() {
       _hidden.addAll(gone);
+      if (_result == null) _responses.removeWhere((k, _) => gone.contains(k));
       final live = _live;
       if (_result == null && live.isNotEmpty && _hidden.contains(_at)) _at = live.firstWhere((k) => k > _at, orElse: () => live.last);
     });
     if (_result != null || _live.isNotEmpty) return;
-    // nothing left to ask: an answer given before it was hidden still counts
-    _responses.isEmpty ? widget.onRestart() : _send();
+    // nothing left to ask
+    widget.onRestart();
   }
 
   Widget _body(BuildContext context) {

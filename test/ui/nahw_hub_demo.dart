@@ -9,8 +9,10 @@ import 'package:flutter_education_app/features/hubs/nahw_hub.dart';
 /// The new strings are folded into assets/translation.json at the merge; until then the tests read both.
 void loadNahwStrings() {
   if (translation.isEmpty) translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
-  final f = File('docs/hubs/strings/new_u5.json');
-  if (f.existsSync()) translation.addAll(jsonDecode(f.readAsStringSync()) as Map<String, dynamic>);
+  for (final n in ['u5', 'u2']) {
+    final f = File('docs/hubs/strings/new_$n.json');
+    if (f.existsSync()) translation.addAll(jsonDecode(f.readAsStringSync()) as Map<String, dynamic>);
+  }
 }
 
 const _titles = [
