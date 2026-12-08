@@ -226,6 +226,7 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
         width: AppWidth.reading,
         appBar: ScreenAppBar(
           title: quranPlaceTitle(_place, _index),
+          helpPageId: 'quran.reader',
           actions: [
             if (!off)
               ChromeIconButton(key: const ValueKey('quran.read.contents'), icon: Icons.toc_rounded, label: 'hub_q_index'.tr, onTap: _contents),

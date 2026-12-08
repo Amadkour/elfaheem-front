@@ -143,7 +143,7 @@ class _QuranSettingsPageState extends State<QuranSettingsPage> {
       area: AppArea.quran,
       child: BasePage(
         key: const ValueKey(kQuranTabKey),
-        appBar: ScreenAppBar(title: 'hub_qs_title'.tr),
+        appBar: ScreenAppBar(title: 'hub_qs_title'.tr, helpPageId: 'quran.settings'),
         child: s == null
             ? (_error != null ? ErrorRetry(message: _error!, onRetry: _load) : const AppListSkeleton(items: 4))
             : QuranSettingsView(

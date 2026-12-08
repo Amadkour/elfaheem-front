@@ -129,7 +129,7 @@ class _QuranLearnPageState extends State<QuranLearnPage> {
     }
     return SdArea(
       area: AppArea.quran,
-      child: BasePage(width: AppWidth.reading, appBar: ScreenAppBar(title: 'hub_q_learn'.tr), child: SafeArea(child: body)),
+      child: BasePage(width: AppWidth.reading, appBar: ScreenAppBar(title: 'hub_q_learn'.tr, helpPageId: 'quran.learn'), child: SafeArea(child: body)),
     );
   }
 }

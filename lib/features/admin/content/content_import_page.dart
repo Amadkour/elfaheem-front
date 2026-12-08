@@ -70,6 +70,7 @@ class ContentImportPageState extends State<ContentImportPage> with BankImportFlo
       kicker: contentBankName(b),
       headline: 'cm_import_head'.tr.replaceAll('{x}', contentBankName(b)),
       subtitle: 'cm_import_line'.tr,
+      helpPageId: 'admin.content_import',
       width: AppWidth.reading,
       refreshable: false,
       ride: true,

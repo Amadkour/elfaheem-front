@@ -116,7 +116,7 @@ class _QuranTodayPageState extends State<QuranTodayPage> {
     }
     return SdArea(
       area: AppArea.quran,
-      child: BasePage(width: AppWidth.content, appBar: ScreenAppBar(title: 'hub_q_today'.tr), child: SafeArea(child: body)),
+      child: BasePage(width: AppWidth.content, appBar: ScreenAppBar(title: 'hub_q_today'.tr, helpPageId: 'quran.today'), child: SafeArea(child: body)),
     );
   }
 }
@@ -421,7 +421,7 @@ class _QuranMemoSessionState extends State<QuranMemoSession> {
         area: AppArea.quran,
         child: BasePage(
           width: AppWidth.reading,
-          appBar: ScreenAppBar(title: 'hub_q_today'.tr),
+          appBar: ScreenAppBar(title: 'hub_q_today'.tr, helpPageId: 'quran.today'),
           child: SafeArea(
             child: _done
                 ? SdHeroList(hero: AppHero(title: 'hub_q_today'.tr, subtitle: quranRefsText(widget.ayat, quranNames(widget.index)), wipe: false), children: [

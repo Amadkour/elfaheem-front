@@ -185,6 +185,7 @@ class _ContentHistoryPageState extends State<ContentHistoryPage> {
       kicker: 'cm_history'.tr,
       headline: (one ? 'cm_history_one' : 'cm_history_head').tr,
       subtitle: 'cm_history_line'.tr,
+      helpPageId: 'admin.content_history',
       width: AppWidth.full,
       ride: true,
       onRefresh: _load,
