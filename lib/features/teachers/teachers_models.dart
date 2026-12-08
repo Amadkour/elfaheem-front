@@ -1594,7 +1594,10 @@ class TeacherListPage {
 
 /// GET /me/teachers: a teacher of mine with the packages I am in and the next session.
 class MyTeacher {
-  const MyTeacher({required this.teacher, this.activePackages = const [], this.nextSession});
+  const MyTeacher({required this.teacher, this.activePackages = const [], this.nextSession, this.sessionsDone = 0, this.sessionsTotal = 0});
+
+  /// The first active package's classes held, of how many; 0 of 0 when the server does not say (the bar is not drawn).
+  final int sessionsDone, sessionsTotal;
 
   factory MyTeacher.fromJson(Map<String, dynamic> j) {
     final next = j['next_session'];
@@ -1602,6 +1605,8 @@ class MyTeacher {
       teacher: TeacherProfile.fromJson(j['teacher'] is Map ? j['teacher'] : j),
       activePackages: [for (final p in _maps(j['active_packages'])) TeacherPackage.fromJson(p)],
       nextSession: next is Map ? teachersParseUtc(next['starts_at']) : teachersParseUtc(next),
+      sessionsDone: _int(j['sessions_done']),
+      sessionsTotal: _int(j['sessions_total']),
     );
   }
 
