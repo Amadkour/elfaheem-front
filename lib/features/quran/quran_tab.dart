@@ -255,13 +255,14 @@ class _QuranTabState extends State<QuranTab> {
           title: 'sd_quran_title'.tr,
           showBack: false,
           actions: [
-            AppIconButton(
+            // on a wide window the shell's bar holds the title and the hero the progress: no second band
+            if (MediaQuery.sizeOf(context).width < Breakpoints.mobile) AppIconButton(
               key: const ValueKey('quran.progress'),
               tooltip: t('تقدّمي في الحفظ', 'My memorization'),
               icon: Icons.auto_graph_rounded,
               onPressed: _openProgress,
             ),
-            const StuPhoneTools(),
+            if (StuPhoneTools.on(context)) const StuPhoneTools(),
           ],
         ),
         child: SafeArea(
