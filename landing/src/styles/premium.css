@@ -21,7 +21,7 @@
 .pv {
   position: relative;
   border-radius: 24px;
-  box-shadow: 0 32px 64px -24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 32px 64px -24px color-mix(in srgb, var(--k-black) 50%, transparent);
 }
 .pv::before {
   content: '';
@@ -29,7 +29,7 @@
   inset: 0;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.6), color-mix(in srgb, var(--gold-soft) 30%, transparent) 45%, rgba(255, 255, 255, 0.08));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--k-white) 60%, transparent), color-mix(in srgb, var(--gold-soft) 30%, transparent) 45%, color-mix(in srgb, var(--k-white) 8%, transparent));
   -webkit-mask: linear-gradient(var(--k-black) 0 0) content-box, linear-gradient(var(--k-black) 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -37,7 +37,7 @@
 }
 .pv__in {
   border-radius: 24px;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.06));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--k-white) 17%, transparent), color-mix(in srgb, var(--k-white) 6%, transparent));
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   padding: 14px 16px 18px;
@@ -56,14 +56,14 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.4);
+  background: color-mix(in srgb, var(--k-white) 40%, transparent);
 }
 .pv__bar span {
   margin-inline-start: auto;
   width: 84px;
   height: 8px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.22);
+  background: color-mix(in srgb, var(--k-white) 22%, transparent);
 }
 .pv__list {
   display: grid;
@@ -91,7 +91,7 @@
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
-  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--k-black) 35%, transparent);
 }
 a.pc:hover {
   background: color-mix(in srgb, var(--surface) 92%, var(--primary));
@@ -194,7 +194,7 @@ a.pc:focus-visible {
   color: var(--on-gold);
   font-size: 0.95rem;
   line-height: 1.4;
-  box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 24px -10px color-mix(in srgb, var(--k-black) 50%, transparent);
   white-space: nowrap;
 }
 .pv__chip[hidden] {
@@ -223,7 +223,7 @@ a.pc:focus-visible {
   }
   [data-state='loading'] .pc--sk .pc__cover,
   [data-state='loading'] .pc--sk .pc__body b {
-    background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+    background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--k-white) 55%, transparent) 50%, transparent 70%);
     background-size: 200% 100%;
     animation: nb-shimmer 1.6s linear infinite;
   }

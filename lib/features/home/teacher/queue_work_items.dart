@@ -809,7 +809,7 @@ class _TimeBlock extends StatelessWidget {
   final ScheduleSession session;
   final Color accent;
 
-  const _TimeBlock({required this.session,  this.accent=Colors.red});
+  const _TimeBlock({required this.session, required this.accent});
 
   @override
   Widget build(BuildContext context) {

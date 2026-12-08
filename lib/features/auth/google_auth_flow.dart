@@ -816,7 +816,7 @@ class _GoogleRoleSheetState extends State<_GoogleRoleSheet> {
               top: -60,
               start: -90,
               child: IgnorePointer(
-                child: _Glow(color: const Color(0xFF4285F4), size: 200, opacity: 0.10),
+                child: _Glow(color: _GoogleGPainter._blue, size: 200, opacity: 0.10),
               ),
             ),
             SingleChildScrollView(

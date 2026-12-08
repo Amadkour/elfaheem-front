@@ -42,7 +42,7 @@ Color chatBrandOn(Color bg, Color tone, {double min = 4.5}) {
 /// [wanted] when it reads on [bg], else whichever of black and white reads best.
 Color chatReadableOn(Color bg, Color wanted, {double min = 4.5}) {
   if (chatContrast(wanted, bg) >= min) return wanted;
-  return chatContrast(Colors.white, bg) >= chatContrast(const Color(0xFF111418), bg) ? Colors.white : const Color(0xFF111418);
+  return chatContrast(Colors.white, bg) >= chatContrast(Colors.black, bg) ? Colors.white : Colors.black;
 }
 
 /// The background behind the messages: the warm canvas itself (D-610); paper bubbles stand off it by tone and a

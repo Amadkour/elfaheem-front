@@ -326,12 +326,13 @@ class CompanionIncomingLayout extends StatelessWidget {
     final where = originLabel == null || originLabel!.isEmpty ? t('جهازك الآخر', 'your other device') : originLabel!;
     TextStyle s(double size, Color color, {FontWeight w = FontWeight.w500}) =>
         TextStyle(fontFamily: AppFonts.family, fontSize: size, color: color, fontWeight: w, height: 1.3);
+    LivePalette.sync(context);
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF17233F), Color(0xFF0B1020)],
+          colors: [LivePalette.surfaceHi, LivePalette.bg],
         ),
       ),
       child: SafeArea(
@@ -524,8 +525,9 @@ class CompanionPhoneLayout extends StatelessWidget {
     };
     final hasMic = sources.contains(CompanionSource.microphone);
     final hasCam = sources.contains(CompanionSource.camera);
+    LivePalette.sync(context);
     return ColoredBox(
-      color: const Color(0xFF0B1020),
+      color: LivePalette.bg,
       child: Stack(fit: StackFit.expand, children: [
         if (preview != null && camOn)
           Positioned.fill(child: preview!)
@@ -664,7 +666,7 @@ class _PhoneBtn extends StatelessWidget {
         width: 72,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Material(
-            color: bg.withValues(alpha: onTap == null ? 0.4 : 1),
+            color: onTap == null ? bg.withValues(alpha: bg.a * 0.4) : bg,
             shape: const CircleBorder(side: BorderSide(color: LivePalette.glassBorder)),
             child: InkWell(
               customBorder: const CircleBorder(),

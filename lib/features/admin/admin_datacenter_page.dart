@@ -15,6 +15,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter_education_app/config/theme/app_theme.dart' show AppTheme;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:file_picker/file_picker.dart';
@@ -928,8 +929,8 @@ class DataExportDesign extends ChangeNotifier {
     final cfg = Map<String, dynamic>.from(asMap(r['config']));
     final all = asMapList(r['columns']);
     // the brand swatch: petrol since D-1910; a config saved with the old emerald brand key opens on it too
-    var accent = '${cfg['accent'] ?? '#0E5E6B'}';
-    if (accent.toUpperCase() == '#0F7B5F') accent = '#0E5E6B';
+    var accent = '${cfg['accent'] ?? '#${AppTheme.primaryHex}'}';
+    if (accent.toUpperCase() == '#0F7B5F') accent = '#${AppTheme.primaryHex}';
     final chosen = <String>[...((cfg['columns'] as List?) ?? const []).map((e) => '$e')];
     final order = <String>[...chosen, ...all.map((c) => '${c['key']}').where((k) => !chosen.contains(k))];
     if (chosen.isEmpty) chosen.addAll(order);
@@ -1023,7 +1024,7 @@ class DataExportDesignBody extends StatelessWidget {
       builder: (context, _) {
         final c = context.colors;
         final s = state;
-        final colors = {'#0E5E6B': c.primary, '#7C3AED': c.purple, '#C98A3E': c.accent2, '#2563EB': hexColor('#2563EB', c.charcoal),
+        final colors = {'#${AppTheme.primaryHex}': c.primary, '#7C3AED': c.purple, '#C98A3E': c.accent2, '#2563EB': hexColor('#2563EB', c.charcoal),
           '#DC2626': c.danger, '#1F2430': hexColor('#1F2430', c.textDark)};
         final label = AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w700);
         Widget field(TextEditingController ctl, String l) => AppField(controller: ctl, label: l, onChanged: (_) => s.change(() {}));
