@@ -6,13 +6,16 @@
 //   QuranProgressPage.child     GET /api/v1/parent/children/{id}/quran/progress (a linked child; read only)
 //
 //   QuranProgressView  plain values (test/ui/quran_layout_test.dart): the hero (one ring + three figures), the 30-juz
-//                      map (tap a juz → its surahs) and the recent entries.
+//                      map (tap a juz → its surahs) and the recent entries. The student's own page also has the plans and
+//                      how well the memorised ayat stay ([QuranProgressView.own], never on a teacher's or parent's page),
+//                      and a surah opens in the reader.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -21,26 +24,33 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/parent/pa_child_tabs.dart';
 import 'package:flutter_education_app/features/parent/parent_consent.dart' show isConsentRequired;
+import 'package:flutter_education_app/features/hubs/quran_hub.dart' show QuranHubApi, QuranHubProgress, quranMemorizeOff;
+import 'package:flutter_education_app/features/quran/memo/plan_list_page.dart' show QuranPlanBar;
+import 'package:flutter_education_app/features/quran/memo/plan_text.dart';
 import 'package:flutter_education_app/features/quran/quran_api.dart';
 import 'package:flutter_education_app/features/quran/quran_models.dart';
 import 'package:flutter_education_app/features/quran/quran_record_sheet.dart';
+import 'package:flutter_education_app/features/quran/quran_routes.dart';
+import 'package:flutter_education_app/features/quran/reader/quran_place.dart' show QuranPlace;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 enum _Source { mine, student, child }
 
 class QuranProgressPage extends StatefulWidget {
-  const QuranProgressPage.mine({super.key, this.api})
+  const QuranProgressPage.mine({super.key, this.api, this.hub})
       : _source = _Source.mine,
         personId = null,
         personName = null;
 
   const QuranProgressPage.student({super.key, required int studentId, required String name, this.api})
       : _source = _Source.student,
+        hub = null,
         personId = studentId,
         personName = name;
 
   const QuranProgressPage.child({super.key, required int childId, required String name, this.api})
       : _source = _Source.child,
+        hub = null,
         personId = childId,
         personName = name;
 
@@ -48,6 +58,9 @@ class QuranProgressPage extends StatefulWidget {
   final int? personId;
   final String? personName;
   final QuranApi? api;
+
+  /// The student's own progress.
+  final QuranHubApi? hub;
 
   @override
   State<QuranProgressPage> createState() => _QuranProgressPageState();
@@ -57,6 +70,7 @@ class _QuranProgressPageState extends State<QuranProgressPage> {
   late final QuranApi _api = widget.api ?? QuranApi();
   QuranMeta? _meta;
   QuranProgress? _progress;
+  QuranHubProgress? _own;
   bool _selfLog = false;
   List<QuranEntry> _waiting = const [];
   bool _loading = true;
@@ -79,8 +93,12 @@ class _QuranProgressPageState extends State<QuranProgressPage> {
     super.dispose();
   }
 
+  late final QuranHubApi _hub = widget.hub ?? QuranHubApi();
+
+  Future<QuranProgress> _readMine() async => (_own = await _hub.progress()).base;
+
   Future<QuranProgress> _read() => switch (widget._source) {
-        _Source.mine => _api.myProgress(),
+        _Source.mine => _readMine(),
         _Source.student => _api.studentProgress(widget.personId!),
         _Source.child => _api.childProgress(widget.personId!),
       };
@@ -133,6 +151,11 @@ class _QuranProgressPageState extends State<QuranProgressPage> {
     if (saved && mounted) _load();
   }
 
+  Future<void> _visit(Future<void> Function(BuildContext) open) async {
+    await open(context);
+    if (mounted) _load();
+  }
+
   String get _title => switch (widget._source) {
         _Source.mine => t('تقدّمي في الحفظ', 'My memorization'),
         _ => widget.personName?.isNotEmpty == true ? widget.personName! : t('تقدّم الحفظ', 'Memorization'),
@@ -175,6 +198,10 @@ class _QuranProgressPageState extends State<QuranProgressPage> {
                 onRecord: canRecord ? _record : null,
                 waiting: _waiting,
                 onRefresh: _load,
+                own: _own,
+                onPlans: _own == null || quranMemorizeOff() ? null : () => _visit(openQuranPlans),
+                onReview: _own != null && quranReviewReady ? () => _visit(openQuranReview) : null,
+                onSurah: widget._source == _Source.mine ? (n) => openQuranReader(context, QuranPlace.surah(n)) : null,
               ),
       ),
     ));
@@ -191,7 +218,25 @@ String quranDate(String? iso) {
 
 class QuranProgressView extends StatefulWidget {
   const QuranProgressView(
-      {super.key, required this.meta, required this.progress, this.mine = true, this.onRecord, this.onRefresh, this.title, this.waiting = const []});
+      {super.key,
+      required this.meta,
+      required this.progress,
+      this.mine = true,
+      this.onRecord,
+      this.onRefresh,
+      this.title,
+      this.waiting = const [],
+      this.own,
+      this.onPlans,
+      this.onReview,
+      this.onSurah});
+
+  /// The student's own cards and plans (null on a teacher's page).
+  final QuranHubProgress? own;
+
+  /// Opens the plans (null: no plans card) / today's review (null: no button) / a surah in the reader.
+  final VoidCallback? onPlans, onReview;
+  final ValueChanged<int>? onSurah;
 
   /// The entries still on the device (no connection yet): the note on the hero and the first rows of the list.
   final List<QuranEntry> waiting;
@@ -289,7 +334,12 @@ class _QuranProgressViewState extends State<QuranProgressView> {
         const SizedBox(height: AppSpace.xs),
         for (var i = 0; i < juzSurahs.length; i++) ...[
           if (i > 0) const StuDashLine(),
-          _JuzSurahRow(surah: juzSurahs[i], progress: p.surahs[juzSurahs[i].number], mine: widget.mine),
+          _JuzSurahRow(
+            surah: juzSurahs[i],
+            progress: p.surahs[juzSurahs[i].number],
+            mine: widget.mine,
+            onTap: widget.onSurah == null ? null : () => widget.onSurah!(juzSurahs[i].number),
+          ),
         ],
       ]),
     );
@@ -337,7 +387,16 @@ class _QuranProgressViewState extends State<QuranProgressView> {
       actions: [if (!wide && record != null) record],
       bottom: widget.waiting.isEmpty ? null : _WaitingNote(count: widget.waiting.length),
     );
-    final ordered = [StuTwoColumns(main: [cards[0]], side: [cards[1]])];
+    final own = widget.own;
+    final ordered = [
+      StuTwoColumns(main: [
+        cards[0],
+      ], side: [
+        if (own != null && widget.onPlans != null) _PlansCard(own: own, meta: m, onOpen: widget.onPlans!),
+        if (own != null && own.cardsTotal > 0) _StrengthCard(own: own, onReview: widget.onReview),
+        cards[1],
+      ]),
+    ];
     final list = ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
       AppHeroOverlap(
         hero: hero,
@@ -350,6 +409,105 @@ class _QuranProgressViewState extends State<QuranProgressView> {
       ),
     ]);
     return widget.onRefresh == null ? list : AppRefresh(onRefresh: widget.onRefresh!, child: list);
+  }
+}
+
+/// The running plans (at most three) and the way to all of them; without one, the way to start.
+class _PlansCard extends StatelessWidget {
+  const _PlansCard({required this.own, required this.meta, required this.onOpen});
+
+  final QuranHubProgress own;
+  final QuranMeta meta;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final running = [for (final p in own.plans) if (p.state == 'active' || p.state == 'paused') p].take(3).toList();
+    return AppCard(
+      key: const ValueKey('quran.progress.plans'),
+      title: 'hub_q_plans'.tr,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        if (running.isEmpty) Text('hub_q_plan_none_sub'.tr, style: AppType.body(context).copyWith(color: c.textMedium)),
+        for (final (i, p) in running.indexed) ...[
+          if (i > 0) const Padding(padding: EdgeInsets.symmetric(vertical: AppSpace.sm), child: StuDashLine()),
+          Text(quranPlanTitle(p, meta.surahName), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+          const SizedBox(height: AppSpace.xxs),
+          QuranPlanBar(plan: p),
+        ],
+        const SizedBox(height: AppSpace.md),
+        AppButton.secondary(label: (running.isEmpty ? 'hub_q_plan_start' : 'hub_q_plan_all').tr, expand: true, onPressed: onOpen),
+      ]),
+    );
+  }
+}
+
+/// How well the memorised ayat stay: what is due, what is weak, and how many sit at each review distance.
+class _StrengthCard extends StatelessWidget {
+  const _StrengthCard({required this.own, this.onReview});
+
+  final QuranHubProgress own;
+  final VoidCallback? onReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = c.kit;
+    Widget figure(int n, String label, KitTone tone) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(AppSpace.sm),
+            decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(appNumber(n), style: AppType.section(context).copyWith(color: appInkOn(context, tone.ink, tone.tint))),
+              Text(label, style: AppType.meta(context).copyWith(color: appInkOn(context, tone.ink, tone.tint))),
+            ]),
+          ),
+        );
+    return AppCard(
+      key: const ValueKey('quran.progress.strength'),
+      title: 'hub_q_strength'.tr,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Text('hub_q_strength_sub'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
+        const SizedBox(height: AppSpace.sm),
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            figure(own.cardsDue, 'hub_q_due_now'.tr, k.hotTone),
+            const SizedBox(width: AppSpace.sm),
+            figure(own.cardsWeak, 'hub_q_weak'.tr, k.accent(AppAccent.sun)),
+          ]),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        for (var b = 1; b <= 5; b++)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+            child: MergeSemantics(
+              child: Row(children: [
+                Expanded(
+                  flex: 2,
+                  child: Text('hub_q_box_$b'.tr.replaceAll('{n}', appDigits(b == 2 ? '3' : '2')),
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textDark)),
+                ),
+                const SizedBox(width: AppSpace.xs),
+                Expanded(
+                  flex: 3,
+                  child: ExcludeSemantics(
+                    child: AppProgressBar(value: (own.byBox[b] ?? 0).toDouble(), max: own.cardsTotal.toDouble(), height: AppSpace.xs, color: k.ok.color),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.xs),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: AppSpace.lg),
+                  child: Text(appNumber(own.byBox[b] ?? 0), textAlign: TextAlign.end, style: AppType.label(context).copyWith(color: c.textDark)),
+                ),
+              ]),
+            ),
+          ),
+        if (onReview != null && own.cardsDue > 0) ...[
+          const SizedBox(height: AppSpace.sm),
+          AppButton.primary(key: const ValueKey('quran.progress.review'), label: 'hub_q_review_now'.tr, expand: true, onPressed: onReview),
+        ],
+      ]),
+    );
   }
 }
 
@@ -423,7 +581,10 @@ class _HeroRing extends StatelessWidget {
 
 /// A surah of the picked juz: its name, "22 ayahs", the bar and the state as a pill.
 class _JuzSurahRow extends StatelessWidget {
-  const _JuzSurahRow({required this.surah, this.progress, required this.mine});
+  const _JuzSurahRow({required this.surah, this.progress, required this.mine, this.onTap});
+
+  /// Opens the surah in the reader.
+  final VoidCallback? onTap;
 
   final QuranSurah surah;
   final QuranSurahProgress? progress;
@@ -442,9 +603,16 @@ class _JuzSurahRow extends StatelessWidget {
             ? (appPercent(mem * 100 / total, decimals: 0), k.accent(AppAccent.sun))
             : (mine ? t('ما بدأت', 'Not begun') : t('ما بدأ', 'Not begun'), KitTone(c.textMedium, k.track, c.textMedium));
     return Semantics(
+      button: onTap != null,
       label: '${surah.name}: $mem / $total',
+      hint: onTap == null ? null : 'hub_q_open_surah'.tr,
+      onTap: onTap,
       child: ExcludeSemantics(
-        child: Padding(
+        child: InkWell(
+          key: ValueKey('quran.surah.${surah.number}'),
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          child: Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
           child: Row(children: [
             Expanded(
@@ -474,6 +642,7 @@ class _JuzSurahRow extends StatelessWidget {
               ),
             ),
           ]),
+        ),
         ),
       ),
     );

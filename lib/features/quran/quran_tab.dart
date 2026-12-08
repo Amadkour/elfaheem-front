@@ -1,8 +1,10 @@
-// lib/features/quran/quran_tab.dart — the student's Quran tab (Learning Hub Phase 6, D-1347; kill switch
-// `student_tab_quran`): find a memorization teacher, open their card, book one of their programs.
+// lib/features/quran/quran_tab.dart — the student's Quran home, the ONE door to the section (kill switch
+// `student_tab_quran`): Read · Memorise · Review · Learn · Play · Teachers (quran_doors.dart, each opened through
+// quran_routes.dart), the daily lessons, then the memorization teachers with their filters.
 //
-//   QuranTab           the tab: GET /api/v1/quran/teachers with the gender / goal / session-type filters, the
-//                      "My progress" button (students; a guest is asked to sign in)
+//   QuranTab           GET /me/quran/hub (the student's own switch), /me/quran/progress and /quran/teachers. The switch
+//                      off = the switch card, with the doors that work without it. The state stays in this widget:
+//                      never on the device. A guest is asked to sign in by the doors that need an account
 //   QuranBrowseView    the tab's body with plain values (test/ui/quran_layout_test.dart): Stu2Quran `screen=quran`
 //   QuranFilterChips   the design's one row of filter chips (the view's filters)
 //   QuranFilterBar     (kept; no longer on the tab) THE course filter bar's pattern (CourseFilterBar): a "Filters" button + the active chips and a
@@ -13,17 +15,24 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuFramed;
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/core/notify_me.dart';
+import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/games/games_api.dart' show gamesOff;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
+import 'package:flutter_education_app/features/hubs/games_hub.dart' show gamesHubMixOff;
+import 'package:flutter_education_app/features/hubs/quran_hub.dart' show QuranHubApi, QuranHubProgress, QuranHubState, quranMemorizeOff;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/quran/quran_api.dart';
 import 'package:flutter_education_app/features/quran/quran_models.dart';
-import 'package:flutter_education_app/features/quran/quran_progress.dart';
+import 'package:flutter_education_app/features/quran/quran_doors.dart';
+import 'package:flutter_education_app/features/quran/quran_routes.dart';
 import 'package:flutter_education_app/features/quran/quran_teacher_page.dart';
 import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' show openSelfLearning;
 import 'package:flutter_education_app/features/self_learning/sl_daily_cards.dart';
@@ -60,9 +69,10 @@ String quranTeacherCountText(int n, {String? gender}) => gender == 'f'
     en0: 'No teachers');
 
 class QuranTab extends StatefulWidget {
-  const QuranTab({super.key, this.api});
+  const QuranTab({super.key, this.api, this.hub});
 
   final QuranApi? api;
+  final QuranHubApi? hub;
 
   @override
   State<QuranTab> createState() => _QuranTabState();
@@ -70,6 +80,13 @@ class QuranTab extends StatefulWidget {
 
 class _QuranTabState extends State<QuranTab> {
   late final QuranApi _api = widget.api ?? QuranApi();
+  late final QuranHubApi _hubApi = widget.hub ?? QuranHubApi();
+
+  /// The student's own switch (null: not answered yet, a failure, or a guest).
+  QuranHubState? _hub;
+  bool _hubLoading = !GuestState.active;
+  bool _turningOn = false;
+  final _teachers = GlobalKey();
 
   QuranFilters _filters = QuranFilters.empty;
   List<QuranTeacher> _items = const [];
@@ -78,12 +95,13 @@ class _QuranTabState extends State<QuranTab> {
   bool _loading = true;
   String? _error;
   int _seq = 0;
-  QuranProgress? _progress;
+  QuranHubProgress? _progress;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadHub();
     _loadProgress();
   }
 
@@ -115,9 +133,73 @@ class _QuranTabState extends State<QuranTab> {
   Future<void> _loadProgress() async {
     if (GuestState.active) return;
     try {
-      final p = await _api.myProgress();
+      final p = await _hubApi.progress();
       if (mounted) setState(() => _progress = p);
     } catch (_) {}
+  }
+
+  /// A failure leaves the doors open: each page behind them says what is wrong itself.
+  Future<void> _loadHub() async {
+    if (GuestState.active) return;
+    try {
+      final h = await _hubApi.hub();
+      if (mounted) setState(() => _hub = h);
+    } catch (_) {
+    } finally {
+      if (mounted && _hubLoading) setState(() => _hubLoading = false);
+    }
+  }
+
+  Future<void> _turnOn() async {
+    if (offlineBlocked()) return;
+    setState(() => _turningOn = true);
+    try {
+      final h = await _hubApi.saveHub(enabled: true);
+      if (!mounted) return;
+      setState(() => _hub = h);
+      showAppNotice('hub_q_on_ok'.tr);
+    } catch (e) {
+      if (mounted) showAppNotice(apiErrorText(ApiException.from(e)), error: true);
+    } finally {
+      if (mounted) setState(() => _turningOn = false);
+    }
+  }
+
+  Future<void> _refresh() => Future.wait([_load(), _loadHub(), _loadProgress()]);
+
+  /// Opens a page, then reads again what it may have changed (the plans' page has the switch too).
+  Future<void> _visit(Future<void> Function(BuildContext) open) async {
+    await open(context);
+    if (!mounted) return;
+    _loadProgress();
+    if (_hub?.enabled != true) _loadHub();
+  }
+
+  void _toTeachers() {
+    final at = _teachers.currentContext;
+    if (at != null) Scrollable.ensureVisible(at, duration: AppMotion.of(context).slow, curve: AppMotion.curve);
+  }
+
+  Widget _doors() {
+    if (_hubLoading) return const AppListSkeleton(items: 2, padding: EdgeInsets.zero);
+    final h = _hub;
+    final on = h?.enabled != false;
+    final memo = on && !quranMemorizeOff() && h?.memorize != false;
+    final doors = QuranDoors(
+      onRead: () => openQuranIndex(context),
+      onMemorize: memo ? () => _visit(openQuranPlans) : null,
+      onReview: memo && quranReviewReady ? () => _visit(openQuranReview) : null,
+      onLearn: quranLearnReady && h?.learn != false ? () => openQuranLearn(context) : null,
+      onGames: on && !gamesOff() && !gamesHubMixOff() ? () => openQuranGames(context) : null,
+      onTeachers: _toTeachers,
+      due: _progress?.cardsDue ?? 0,
+    );
+    if (on) return doors;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      QuranHubOffCard(onTurnOn: _turnOn, busy: _turningOn),
+      const SizedBox(height: AppSpace.md),
+      doors,
+    ]);
   }
 
   void _onFilters(QuranFilters f) {
@@ -131,12 +213,7 @@ class _QuranTabState extends State<QuranTab> {
         builder: (_) => QuranTeacherPage(teacherId: it.userId, initial: it, api: _api),
       ));
 
-  void _openProgress() => GuestGuard.run(
-      context,
-      () => Navigator.of(context).push(MaterialPageRoute<void>(
-            settings: const RouteSettings(name: '/quran/progress'),
-            builder: (_) => QuranProgressPage.mine(api: _api),
-          )));
+  void _openProgress() => _visit(openQuranProgress);
 
   @override
   Widget build(BuildContext context) {
@@ -169,11 +246,13 @@ class _QuranTabState extends State<QuranTab> {
             error: _error,
             onOpen: _open,
             onRetry: _load,
-            onRefresh: _load,
+            onRefresh: _refresh,
+            top: _doors(),
+            teachersKey: _teachers,
             onProgress: _openProgress,
             notify: NotifyMeButton(kind: NotifyMeKind.quranTeachers, label: 'w3_notify_quran'.tr, onOpen: _load),
             // today's Quran / tajweed / fiqh progress; the lesson and the reviews are on the daily page (D-1603)
-            progress: _progress,
+            progress: _progress?.base,
             daily: daily,
             onDaily: () => openSelfLearning(context),
           ),
@@ -204,6 +283,7 @@ class QuranBrowseView extends StatelessWidget {
     this.onProgress,
     this.progress,
     this.top,
+    this.teachersKey,
     this.daily,
     this.notify,
     this.onDaily,
@@ -214,8 +294,11 @@ class QuranBrowseView extends StatelessWidget {
   /// The memorized totals for the hero figures and the phone card (null: a guest or not loaded).
   final QuranProgress? progress;
 
-  /// Drawn under the memorization card, before the daily lessons.
+  /// The doors: drawn under the memorization card, before the daily lessons.
   final Widget? top;
+
+  /// The teachers' card (the Teachers door scrolls to it).
+  final Key? teachersKey;
 
   /// "Tell me when a teacher is available", under the empty list (core/notify_me.dart).
   final Widget? notify;
@@ -305,6 +388,7 @@ class QuranBrowseView extends StatelessWidget {
     }
     final n = total;
     final teachers = AppCard(
+      key: teachersKey,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           Expanded(
